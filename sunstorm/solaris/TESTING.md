@@ -357,3 +357,33 @@ tasks on the same thread. A request outside a scheduler task may originate
 in direct event handling or a worker. No parent is inferred across threads.
 The trace bounds each library to 4096 records. The reader rejects limit
 markers and incomplete pairs. Do not use diagnostic runs for speed claims.
+
+### Short label shaping experiment
+
+Run short251.sh in /out/media251 in the private stock251 cross-build
+environment. Only the shared CommonSalLayout object changes. The resulting
+/tmp/shape39/libsofficeapp.so had SHA256
+a9360879116873cc7b425114909564f2ab67814d2a1dd14c30f9756e67e4ff0d.
+The defined symbol and dependency checks matched the stock build.
+Set SST251_SHORT_SHAPE=1 only in a separate test profile. Leave it unset
+for control runs. The 16 MiB configuration test runs without this change.
+
+With a host C++20 compiler and HarfBuzz development files run in media251
+
+    g++ -std=c++20 -O2 short-test251.cxx $(pkg-config --cflags --libs harfbuzz) -o /tmp/short-test251
+    g++ -std=c++20 -O2 short-bench251.cxx $(pkg-config --cflags --libs harfbuzz) -o /tmp/short-bench251
+    for font in /usr/share/fonts/truetype/dejavu/*.ttf; do /tmp/short-test251 "$font" || exit 1; done
+    /tmp/short-bench251 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+
+HarfBuzz 10.2.0 in the Linux build container passed 3456 comparisons for
+eight fonts including changes of scale and language. The checks include
+glyph ID, cluster, flags, positions, bucket release and capacity. The
+test observed 208 hits per font file in the repeated input fixture.
+Four results per font and eight live buckets use at most 11584 bytes of
+bucket payload on this host. The feature bypasses 128 eligible requests
+after 16 consecutive misses. It retains no reference to the font.
+In three host runs 60000 repetitions cycling four labels used 8.98 to
+9.50 ms with reuse and 30.50 to 31.34 ms without. Cycling 32 labels used
+34.98 to 36.31 ms with reuse and 31.56 to 32.20 ms without. The slowdown
+on misses is a reason to keep this disabled pending real application tests.
+No Solaris speedup or RAM reduction has been established.
