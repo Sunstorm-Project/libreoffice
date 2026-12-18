@@ -29,7 +29,9 @@ static Pixmap strip_icon251(Widget w,int shape) {
         {0x40,0x60,0x70,0x78,0x7c,0x78,0x70,0x60,0x40},
         {2,6,14,30,62,30,14,6,2},
         {0x42,0x46,0x4e,0x5e,0x7e,0x5e,0x4e,0x46,0x42},
-        {0,8,8,8,127,8,8,8,0}
+        {0,8,8,8,127,8,8,8,0},
+        {0,0,127,62,28,8,0,0,0},
+        {0,0,8,28,62,127,0,0,0}
     };
     XtVaGetValues(w,XmNforeground,&fg,XmNbackground,&bg,NULL);
     return XCreatePixmapFromBitmapData(display,RootWindowOfScreen(XtScreen(w)),
@@ -48,7 +50,7 @@ int sst251_strip_v1(void **handle,unsigned long parent,void *peer,strip_event251
         }
         return 1;
     }
-    if(icon<1 || icon>5 || width<1 || height<1 || !native_register() || !display) return 0;
+    if(icon<1 || icon>7 || width<1 || height<1 || !native_register() || !display) return 0;
     if(!k) {
         k=(struct strip_key251*)XtCalloc(1,sizeof(*k));
         k->peer=peer;k->send=send;

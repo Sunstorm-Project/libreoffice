@@ -54,9 +54,14 @@ elif k=='Expander':
 elif k=='ScrolledWindow':
     for axis in 'hv':
         body.append(f"""void set_{axis}policy(VclPolicyType policy) override {{
-            if(policy==VclPolicyType::NEVER) fail251(model->file,part.id,__func__);
+            if(model->stripView==&part) {{
+                part.policies[{int(axis=='v')}]=policy;
+                if(model->strip) static_cast<StripHost251*>(model->strip.get())->refresh();
+            }}
+            else if(policy==VclPolicyType::NEVER) fail251(model->file,part.id,__func__);
             else {{part.layout.value=policy==VclPolicyType::ALWAYS;part.dirtyState=true;}}
         }}
         VclPolicyType get_{axis}policy() const override {{
+            if(model->stripView==&part) return part.policies[{int(axis=='v')}];
             return part.layout.value?VclPolicyType::ALWAYS:VclPolicyType::AUTOMATIC;
         }}""")

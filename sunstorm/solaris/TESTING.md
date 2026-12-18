@@ -41,3 +41,22 @@ on private overlays. Keep storage settings and profile inputs fixed.
 Exercise the system clipboard in both directions and test native
 navigation controls with mouse and keyboard. Record physical results
 separately from emulation.
+
+## Embedded navigation retest
+
+On the 64 MiB Solaris 2.5.1 SS2 guest, the navigation group in aeb570f97
+cleared the tabbuttons.ui failure for both applications. Calc then rejected
+modules/scalc/ui/inputbar.ui. Draw painted its full page, rulers, toolbar
+and page thumbnail. One traced visible preview was 95 by 123 pixels,
+46,740 bytes, with supersampling off. This sample is not a cache total.
+Use preview-report251.py on individual application logs for comparisons.
+
+The Draw edit and normal exit checks were inconclusive. The emulated mouse
+did not move in response to monitor commands, and the window remained
+after the keyboard quit attempt. The main thread sampled in select inside
+Application::Yield. The private guest was closed. No successful save or
+reopen of the Draw document is claimed.
+
+The next change adds native embedding of Calc's application-managed editing
+surface and up/down buttons. Verify expansion, scrolling, focus, edits,
+resize and teardown in a guest before treating the formula bar as working.

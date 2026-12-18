@@ -2,6 +2,7 @@ class StripHost251 final : public SystemChildWindow {
     using Sync=int(*)(void**,unsigned long,void*,void(*)(void*,int,int,int,int,int),int,int,int,int,int,int);
     FormModel251& model;
     Sync sync;
+#include "embedded-canvas251.inc"
     static void event(void* data,int what,int x,int y,int button,int state) {
         SolarMutexGuard guard;
         auto handler=static_cast<Part251*>(data)->stripEvent;
@@ -19,6 +20,7 @@ public:
     }
     ~StripHost251() override {disposeOnce();}
     void dispose() override {
+        if(model.stripCanvas && (canvasShell || scrolling)) positionEditor(Size(0,0));
         for(auto& p:model.parts) remove(p);
         SystemChildWindow::dispose();
     }
@@ -28,6 +30,10 @@ public:
             w+=request(p.layout.width);
             h=std::max(h,request(p.layout.height));
         }
+        if(model.stripCanvas) {
+            w+=std::max(80,model.stripCanvas->layout.width);
+            h=std::max(h,request(model.stripCanvas->layout.height));
+        }
         return Size(w,h);
     }
     void Resize() override {SystemChildWindow::Resize();refresh();}
@@ -35,6 +41,7 @@ public:
         if(!sync || !GetSystemData()) fail251(model.file,{},"strip host");
         int x=model.stripStart;
         auto size=GetOutputSizePixel();
+        if(model.stripCanvas) x=positionEditor(size);
         for(auto& p:model.parts) if(p.stripIcon) {
             if(!p.visible || !p.stripEvent) {remove(p);continue;}
             int w=request(p.layout.width),h=request(p.layout.height);

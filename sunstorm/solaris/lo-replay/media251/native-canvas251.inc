@@ -144,3 +144,38 @@ static Widget make_canvas251(Widget parent,struct canvas251 *c) {
         False,canvas_input251,(XtPointer)binding);
     return w;
 }
+
+/* Embedded custom widgets share the same paint and input paths as dialogs.
+   No modal shell registration, grab or top-level placement is needed. */
+int sst251_embedded_canvas_v1(void **slot,unsigned long parent,struct canvas251 *c,
+                              int width,int height,int enabled) {
+    Widget shell=(Widget)*slot;
+    if(!parent) {
+        if(shell) {
+            if(c && c->widget) detach_canvas251((Widget)c->widget);
+            XUnmapWindow(display,XtWindow(shell));
+            XReparentWindow(display,XtWindow(shell),DefaultRootWindow(display),0,0);
+            XSync(display,False);
+            *slot=NULL;
+            XtDestroyWidget(shell);
+        }
+        return 1;
+    }
+    if(!native_register() || !display || !c || width<=0 || height<=0) return 0;
+    if(!shell) {
+        Widget child;
+        shell=XtVaAppCreateShell("embedded","Office",overrideShellWidgetClass,display,
+            XtNmappedWhenManaged,False,XtNwidth,width,XtNheight,height,NULL);
+        c->width=width;c->height=height;
+        child=make_canvas251(shell,c);
+        XtRealizeWidget(shell);
+        XReparentWindow(display,XtWindow(shell),parent,0,0);
+        *slot=shell;
+        configure_canvas251(child);
+        XtMapWidget(shell);
+    }
+    XtSetSensitive(shell,enabled);
+    XtVaSetValues(shell,XtNwidth,width,XtNheight,height,NULL);
+    XFlush(display);
+    return 1;
+}

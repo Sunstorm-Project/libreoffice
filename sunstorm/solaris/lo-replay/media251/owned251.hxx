@@ -130,6 +130,9 @@ struct Part251 {
     void* cursorData=nullptr;
     bool listBound=false;
     int stripIcon=0;
+    bool managedScroll=false;
+    VclPolicyType policies[2]={VclPolicyType::AUTOMATIC,VclPolicyType::AUTOMATIC};
+    std::function<void()> notifyScroll;
     void* stripHandle=nullptr;
     std::function<void(int,int,int,int,int)> stripEvent;
     std::function<void()> click;
@@ -206,6 +209,7 @@ struct FormModel251 {
     std::deque<Part251> parts;
     VclPtr<SystemChildWindow> strip;
     int stripStart=0,stripEnd=0;
+    Part251 *stripCanvas=nullptr,*stripView=nullptr;
     ~FormModel251(){strip.disposeAndClear();}
     std::vector<Peer251*> peers;
 
@@ -280,11 +284,7 @@ struct FormModel251 {
         if(assistant) {
             if(tree.nodes.size()!=1) return false;
             wizard=&parts.emplace_back();wizard->id=top.id;wizard->type=top.type;
-            if(interimHost && !tree.images.empty()) {
-            stripStart=top.props[u"margin-start"_ustr].toInt32();
-            stripEnd=top.props[u"margin-end"_ustr].toInt32();
-        }
-        title=top.props[u"title"_ustr];dialogId=top.id;
+            title=top.props[u"title"_ustr];dialogId=top.id;
             auto add=[&](int id,StandardButtonType type) {
                 auto& p=parts.emplace_back();p.kind=ACTION251;p.response=id;
                 p.id=u"wizard-action-"_ustr+OUString::number(id);p.type=u"GtkButton"_ustr;
@@ -506,11 +506,12 @@ struct FormModel251 {
                     p.ops.edit=p.edit.get();p.edit->columns=36;p.edit->limit=p.length;
                 }
             } else if(interimHost && n.type==u"GtkButton" && props.count(u"image"_ustr)
-                      && !tree.responses.count(p.id) && n.parent==&top && top.type==u"GtkBox") {
+                      && !tree.responses.count(p.id) && n.parent==&top && (top.type==u"GtkBox" || top.type==u"GtkGrid")) {
                 for(auto& im:tree.images) if(im.id==props[u"image"_ustr]) {
-                    const auto& name=im.props[u"icon-name"_ustr];
+                    const auto& name=im.props[im.props.count(u"icon-name"_ustr)?u"icon-name"_ustr:u"icon_name"_ustr];
                     p.stripIcon=name==u"go-first"?1:name==u"media-skip-backward"?2:
-                        name==u"media-skip-forward"?3:name==u"go-last"?4:name==u"document-new"?5:0;
+                        name==u"media-skip-forward"?3:name==u"go-last"?4:name==u"document-new"?5:
+                        name==u"pan-down-symbolic"?6:name==u"pan-up-symbolic"?7:0;
                     break;
                 }
                 if(!p.stripIcon || top.props[u"orientation"_ustr]==u"vertical") return false;
@@ -546,6 +547,16 @@ struct FormModel251 {
             p.active=p.kind==MULTILINE251?props[u"editable"_ustr]==u"False":props[u"active"_ustr]==u"True";
             auto it=tree.groups.find(p.id);
             p.group=it==tree.groups.end()?p.id:it->second;
+        }
+        if(interimHost && top.type==u"GtkGrid") {
+            for(auto& p:parts) if(p.type==u"GtkDrawingArea") {
+                auto* view=p.logicalParent;
+                while(view && view->kind!=VIEW251) view=view->logicalParent;
+                if(view && view->logicalParent && view->logicalParent->layout.cell[0]==0) {
+                    if(stripCanvas) return false;
+                    stripCanvas=&p;stripView=view;
+                }
+            }
         }
         for(auto& p:parts) {
             if(p.kind==BOOK251 && p.layout.count!=int(p.pages.size())) return false;

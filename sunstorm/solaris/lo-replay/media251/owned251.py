@@ -27,9 +27,9 @@ for k in families:
         fail251(model->file,id,__func__);
     }}'''
     if k=='DrawingArea':
-        methods[fn]=methods[fn].replace('const OUString& id)','const OUString& id,const rtl::Reference<comphelper::OAccessible>& a11y,FactoryFunction factory,void* data)').replace('if(p &&','if(p && a11y.is()) p->accessible251=a11y; if(!factory && !data && p &&').replace('weld_drawing_area(id);','weld_drawing_area(id,a11y,factory,data);')
+        methods[fn]=methods[fn].replace('const OUString& id)','const OUString& id,const rtl::Reference<comphelper::OAccessible>& a11y,FactoryFunction factory,void* data)').replace('if(p &&','if(!p || p->type!=u"GtkDrawingArea" || !p->surface) fail251(model->file,id,__func__); p->accessible251=a11y; p->surface->testFactory=std::move(factory); p->surface->testController=data; if(p &&').replace('weld_drawing_area(id);','weld_drawing_area(id,a11y,factory,data);')
     if k=='ScrolledWindow':
-        methods[fn]=methods[fn].replace('const OUString& id)','const OUString& id,bool managed)').replace('if(p &&','if(!managed && p &&').replace('weld_scrolled_window(id);','weld_scrolled_window(id,managed);')
+        methods[fn]=methods[fn].replace('const OUString& id)','const OUString& id,bool managed)').replace('if(p &&','if(p && p==model->stripView) p->managedScroll=managed; if((!managed || p==model->stripView) && p &&').replace('weld_scrolled_window(id);','weld_scrolled_window(id,managed);')
     bases=[] if k=='Menu' else ['Widget']
     if k=='MenuButton': bases.extend(['Button','Toggleable','ToggleButton'])
     if k in ('Box','Frame','Grid','Dialog','Popover','Assistant','MessageDialog'): bases.append('Container')
@@ -215,6 +215,10 @@ for k in families:
         body.append(P('embedded-owned251.inc').read_text())
         init='syncScroll251();'
         cleanup='scrollHost.disposeAndClear();'
+    if k=='ScrolledWindow':
+        init='if(model->stripView==&part) part.notifyScroll=[this](){signal_vadjustment_value_changed();};'
+        cleanup='part.notifyScroll={};'
+        body[:]=[frag.replace('a.mask|=bit;', 'a.mask|=bit;if(model->stripView==&part && model->strip) static_cast<StripHost251*>(model->strip.get())->refresh();') for frag in body]
     if k=='ComboBox': cleanup='part.combo->wire.owner=nullptr;part.combo->wire.render=nullptr;part.combo->wire.menu=nullptr;'
     if k in ('Menu','MenuButton'): cleanup='if(cancelPopup251) cancelPopup251->cancelled=1;'
     if k=='Button':
@@ -232,8 +236,8 @@ for k in families:
     if k=='Popover':
         cleanup='if(model->running){model->callback={};model->complete(RET_CANCEL);}'
     if k=='DrawingArea':
-        init='bind251();'
-        cleanup='part.surface->draw={};part.surface->mouse={};part.surface->callbacks.key=nullptr;part.surface->callbacks.keyOwner=nullptr;device.disposeAndClear();'
+        init='bind251();if(model->stripCanvas==&part && !part.surface->prepare(part.layout)) fail251(model->file,part.id,"prepare embedded canvas");'
+        cleanup='part.surface->draw={};part.surface->mouse={};part.surface->callbacks.key=nullptr;part.surface->callbacks.keyOwner=nullptr;part.surface->testFactory={};part.surface->testController=nullptr;if(model->stripCanvas==&part && model->strip) static_cast<StripHost251*>(model->strip.get())->refresh();device.disposeAndClear();'
     if k=='LinkButton':
         init='part.select=true;'
         cleanup='part.select=false;'

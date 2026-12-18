@@ -1,5 +1,7 @@
 struct Surface251 {
     canvas251 callbacks{};
+    FactoryFunction testFactory;
+    void* testController=nullptr;
     OUString name;
     Bitmap bitmap;
     std::unique_ptr<BitmapScopedReadAccess> access;

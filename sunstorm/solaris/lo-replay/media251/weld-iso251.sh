@@ -10,6 +10,7 @@ test "$(wc -l <weld-missing-signatures251.tsv)" -eq 1
 grep -q 'u"scrollbars.ui"' owned-files251.inc
 grep -q 'syncScroll251' owned-adapters251.inc
 for lib in stock251.so native-gen.so; do
+    LC_ALL=C grep -aq 'sst251_embedded_canvas_v1' "$lib"
     LC_ALL=C grep -aq 'sst251_strip_v1' "$lib"
     LC_ALL=C grep -aq 'sst251_embedded_scroll_v1' "$lib"
 done
