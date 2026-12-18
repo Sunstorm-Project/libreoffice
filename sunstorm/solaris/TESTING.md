@@ -387,3 +387,42 @@ In three host runs 60000 repetitions cycling four labels used 8.98 to
 34.98 to 36.31 ms with reuse and 31.56 to 32.20 ms without. The slowdown
 on misses is a reason to keep this disabled pending real application tests.
 No Solaris speedup or RAM reduction has been established.
+
+### Private ICU export experiments
+
+These are fixed-package diagnostics. Neither reduced ABI is a replacement
+for system ICU or a supported extension interface. C++ callers outside the
+inventory, symbols found by name at runtime, interposition and dynamic
+loading require separate testing. Do not enable these variants by default.
+
+Run in media251 on the exact staged program directory, including optional
+providers. Transfer the resulting file and the three build and audit scripts
+to the private cross container. The build uses the existing icu251 objects
+and prints its new temporary output directory.
+
+    python3 icu-inventory251.py "$STAGE/libreoffice/program" >imports.tsv
+    bash /out/media251/icu-private251.sh /tmp/icu39/imports.tsv
+
+Before any runtime comparison require both stripped control files to
+match the staged originals byte for byte. For lo37 the control matched
+libicuuc.so.78 8da58d4867b1510945ab25ba1a97c6d242d71a4674c335e9f9104cd2a50d39f8
+and libicui18n.so.78 05285f54e246217ed285a67a998e297c22c36d004774cb664f307ffbe16d0547.
+All builds emitted the existing warning about the unspecified type and
+size of icudt78_dat. The ICU data file was unchanged.
+
+The publicC variant preserves all non-C++ exports, package imports and
+overlapping definitions. The private variant only requires imports and
+overlapping definitions. The build checks for missing required symbols,
+changed dependencies and retained symbol types, binding, visibility and
+object sizes. The following totals cover both shared objects.
+
+| Variant | Stripped bytes | Dynamic metadata bytes | SPARC relocations |
+| --- | ---: | ---: | ---: |
+| control | 5423008 | 1315691 | 20470 |
+| publicC | 4137824 | 347780 | 14790 |
+| private | 3723656 | 266840 | 13860 |
+
+Metadata includes .hash, .dynsym, .dynstr, .rela.dyn, .rela.plt and
+.dynamic. The earlier lo37 Calc run read 22.59 MiB of those sections
+across these two libraries by initial idle. This includes rereads. Neither
+installed size nor the metadata reduction predicts the runtime benefit.

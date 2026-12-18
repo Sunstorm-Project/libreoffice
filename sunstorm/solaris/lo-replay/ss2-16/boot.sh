@@ -7,6 +7,24 @@ case ${SS2_TEST_RAM:-16} in
   64) ram=64; role=ui-development ;;
   *) echo 'SS2_TEST_RAM must be 16, 32 or 64' >&2; exit 2 ;;
 esac
+# Count allocated blocks, including the unpacked copies beside the ISOs.
+# Never prune here. A stopped guest may still be another run's backing disk.
+(
+    cd /private/tmp
+    shopt -s nullglob
+    disks=(lo-ss2.*/root.qcow2)
+    media=(lo-office251.??????{,.iso} lo-weld[0-9][0-9].??????{,.iso} lo-weld[0-9][0-9][0-9].??????{,.iso} lo-warn.??????{,.iso} lo-ufs*.??????)
+    used=0
+    if (( ${#disks[@]} + ${#media[@]} )); then
+        set -o pipefail
+        used=$(du -sk "${disks[@]}" "${media[@]}" | awk '{sum+=$1} END {print sum+0}')
+    fi
+    free=$(df -Pk . | awk 'END {print $4}')
+    echo "LibreOffice SS2 scratch: ${#disks[@]} disks, ${#media[@]} media/stages, $((used/1024)) MiB allocated, $((free/1024)) MiB free" >&2
+    if (( used >= 8*1024*1024 )); then
+        echo 'Review finished test disks and staging copies before the next run.' >&2
+    fi
+)
 lab=$(cd "../../../work/ss2-lab" && pwd)
 vm=$(mktemp -d /private/tmp/lo-ss2.XXXXXX)
 echo "$vm"
