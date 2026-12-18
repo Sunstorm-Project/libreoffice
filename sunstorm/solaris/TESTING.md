@@ -271,3 +271,46 @@ again with SST251_CUMULATIVE=1 on the paired trace to compare unions from
 launch through each checkpoint. Distinct package bytes increased from
 59.655 to 66.928 MiB. Thus only about 7.27 MiB of package reads during
 this edit were first touches since launch, including any read-ahead.
+
+### Shared configuration experiment
+
+The branch test is an incremental private build on the keys-demand objects.
+Use the staged registry from the paired 16 MiB build. Keep the original
+immutable. In media251 run the following with REG an unmodified copy of
+that registry and NEW a fresh directory name.
+
+    python3 -B test-registry251.py "$REG"
+    cp -R "$REG" "$NEW"
+    python3 -B branches251.py stage "$NEW"
+    python3 -B verify-branches251.py "$REG" "$NEW"
+
+In the cross-build container copy branches251.py and branches251.sh to
+/out/media251 and run bash branches251.sh. Use the resulting
+/tmp/branches251/libconfigmgrlo.so together with the new registry. A
+mismatched package will lose defaults. This is an experimental pairing.
+The library SHA256 for this run was
+9287d5b437ee0c471ba42575c6adabf1d93a23f17a0aca2b348a88a92b7d9c15.
+The staged main.xcd SHA256 was
+fd2615b56409ae9d8fa64ed1cff96ac968188b832a2c9d6d82eae1f3b0168018.
+
+The existing loader handles six additional component trees plus independent
+popup, toolbar, status bar, default fonts and font substitution sets. The
+set loader detaches pending work before parsing, including when a later
+override needs the set. The explicit eager diagnostic switches are
+SST251_EAGER_KEYS and SST251_EAGER_UI. Inspect both keys251 and ui251 in
+the application log. The original exercise driver only exports ui251 and
+pending251 for these paths, so collect keys251 separately.
+
+Host verification reconstructed all eight components and compared the
+other 132 registry entries. main.xcd fell from 669904 to 394904 bytes.
+Those bytes still ship separately. No RSS saving follows from this count.
+
+A separate package-only experiment runs python3 formats251.py on a
+disposable copy of the fully assembled registry. Do this only for a fixed
+installation without independently removable format packages. The test
+compared every default, remaining XML nodes, language files and optional
+overlays. It rejected conflicting replacements and verified idempotence.
+The stage had 428 unique type and filter defaults and 79 byte-identical
+extra copies across 44 keys. Removing copies saved 41796 XML bytes.
+This change does not defer format discovery. It is excluded from the
+branch test guest to keep the comparison attributable.
