@@ -1,0 +1,141 @@
+"""Private SPARC ELF32 layout for the four suite DSOs, based on relocation order."""
+import argparse
+from collections import OrderedDict
+from pathlib import Path
+import runpy
+import struct
+
+layout = runpy.run_path(str(Path(__file__).with_name('symbol-layout251.py')))
+Elf, check = layout['Elf'], layout['check']
+core = layout['CORE']
+apps = layout['APPS']
+
+
+def bucket(name, count):
+    value = 0
+    for char in name:
+        value = (value << 4) + char
+        high = value & 0xf0000000
+        value = (value ^ (high >> 24)) & ~high
+    return value % count
+
+
+def relocations(elf):
+    for section in ('.rela.dyn', '.rela.plt'):
+        yield from struct.iter_unpack('>III', elf.bytes(section))
+
+
+def requests(elf):
+    # A run of relocations referring to the same symbol needs only one lookup.
+    return list(dict.fromkeys(elf.names[info >> 8] for _, info, _ in
+                              struct.iter_unpack('>III', elf.bytes('.rela.dyn')) if info >> 8))
+
+
+def walk(elf, names):
+    chains = dict(elf.chains())
+    count = elf.word(elf.sec['.hash'][4])
+    for name in names:
+        for index in chains.get(bucket(name, count), []):
+            yield index
+            if elf.names[index] == name and elf.sy[index][-1]:
+                break
+
+
+def permute(elf, order):
+    # Preserve locals, bucket membership, lookup order, PLT slot order and addends.
+    count = len(elf.sy)
+    first = elf.ds[7]
+    check(sorted(order) == list(range(count)) and order[:first] == list(range(first)),
+          'not a global symbol permutation')
+    sections = list(elf.sec)
+    deps = {k for k, h in elf.sec.items() if h[6] == sections.index('.dynsym')}
+    check(deps == {'.hash', '.gnu.version', '.rela.dyn', '.rela.plt'}, deps)
+    inverse = [0] * count
+    for new, old in enumerate(order):
+        inverse[old] = new
+    data = bytearray(elf.b)
+    for name, width in (('.dynsym', 16), ('.gnu.version', 2)):
+        pos, length = elf.sec[name][4:6]
+        check(length == count*width, name)
+        table = elf.bytes(name)
+        data[pos:pos+length] = b''.join(table[i*width:(i+1)*width] for i in order)
+    pos = elf.sec['.hash'][4]
+    nb, ns = elf.unpack('II', pos)
+    check(ns == count and elf.sec['.hash'][5] == (nb+ns+2)*4, 'hash bounds')
+    for i in range(nb+ns):
+        j = i if i < nb else nb+inverse[i-nb]
+        struct.pack_into('>I', data, pos+8+4*j, inverse[elf.word(pos+8+4*i)])
+    for name in ('.rela.dyn', '.rela.plt'):
+        pos, length = elf.sec[name][4:6]
+        check(length % 12 == 0, name)
+        for off in range(pos+4, pos+length, 12):
+            info = elf.word(off)
+            if info >> 8:
+                struct.pack_into('>I', data, off, (inverse[info >> 8] << 8) | (info & 255))
+    return Elf(bytes(data)), inverse
+
+
+def arrange(elf, stream):
+    chains = dict(elf.chains())
+    nb = elf.word(elf.sec['.hash'][4])
+    check(all(bucket(elf.names[i], nb) == k for k, seq in chains.items() for i in seq),
+          'unexpected hash function')
+    # Include the complete chain even when a definition terminates lookup early.
+    keys = dict.fromkeys([bucket(name, nb) for name in stream] + list(chains))
+    order = list(range(elf.ds[7])) + [i for k in keys for i in chains.get(k, [])]
+    strings = elf.pack({i: -j for j, i in enumerate(order)})
+    out, inverse = permute(strings, order)
+    check(permute(out, inverse)[0].b == strings.b, 'permutation did not round trip')
+    check(dict(out.chains()) == {k: [inverse[i] for i in seq] for k, seq in chains.items()},
+          'lookup order changed')
+    for i, j in enumerate(inverse):
+        check(elf.names[i] == out.names[j] and elf.sy[i][1:] == out.sy[j][1:],
+              'symbol changed')
+        check(elf.unpack('H', elf.sec['.gnu.version'][4]+2*i) ==
+              out.unpack('H', out.sec['.gnu.version'][4]+2*j), 'version changed')
+    for (p, a, x), (q, b, y) in zip(relocations(elf), relocations(out), strict=True):
+        check((p, a & 255, inverse[a >> 8], x) == (q, b & 255, b >> 8, y), 'relocation changed')
+    return out
+
+
+def model(elf, stream, capacity):
+    # Limited model of reads of the symbol and name tables only, in file pages.
+    recent = OrderedDict()
+    misses = 0
+    for i in walk(elf, stream):
+        start = elf.ss[4]+elf.sy[i][0]
+        for page in [(elf.ds[4]+16*i)//4096, *range(start//4096, (start+len(elf.names[i]))//4096+1)]:
+            if page in recent:
+                recent.move_to_end(page)
+            else:
+                misses += 1
+                recent[page] = True
+                if len(recent) > capacity:
+                    recent.popitem(last=False)
+    return misses
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('program', type=Path)
+    parser.add_argument('out', type=Path)
+    args = parser.parse_args()
+    files = {name: Elf((args.program/name).read_bytes()) for name in (core, *apps)}
+    streams = {name: requests(e) for name, e in files.items()}
+    args.out.mkdir()
+    for name, elf in files.items():
+        stream = streams[name]
+        if name == core:
+            stream = stream + [s for app in apps for s in streams[app]]
+        out = arrange(elf, stream)
+        for app in apps if name == core else (name,):
+            lookups = streams[core] + streams[app] if name == core else streams[app]
+            for pages in (32, 128, 256):
+                print(name, app, pages, model(elf, lookups, pages), model(out, lookups, pages))
+        target = args.out/name
+        target.write_bytes(out.b)
+        target.chmod(0o755)
+
+
+if __name__ == '__main__':
+    main()

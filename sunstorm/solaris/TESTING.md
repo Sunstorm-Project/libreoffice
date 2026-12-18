@@ -1050,3 +1050,77 @@ optimization level with function sections to preserve exported symbols,
 avoid new imports or limit relocation growth. The final linked interface
 audit remains mandatory. Neither placement nor RAM savings follow from
 successful object compilation alone.
+
+### Combined shared build and application placement
+
+The selection-fix profile contained 1062271 records and zero reported
+drops. The shared core had 239724 matched block records. The linker
+received 13265 placement requests for 8559 different names. Of those,
+8542 have unique symbols in both linked files. Their complete bodies
+span 2345 versus 927 distinct 4096-byte file pages. There were 120
+adjacent order reversals among these matched names, so the request list
+alone does not prove the final order. Across all 19450 common traced
+functions the page count fell from 4246 to 2962.
+
+The limited core link preserved 23403 definitions, reduced imports from
+1527 to 1523 by deferring the four profile calls and increased SPARC
+relocations from 406801 to 407393. The four staged libraries together
+went from 113286384 to 108165312 bytes compared with the six-library
+image. The private UFS overlay matched the expected image.
+
+Calc through reopen on this build read 1272.65 MiB versus 1314.00 MiB.
+The sampled peaks were 9680 versus 9732 KiB and major faults were
+169786 versus 175106. The saved formula, result and all eight frames
+matched. Host workload differed across these runs. The revised run
+used 96.674 sampled CPU seconds, compared with 208.964 earlier.
+Do not interpret the CPU difference as a measured speedup.
+
+For the initial Calc opening, shared core code read decreased from 66.08
+to 63.12 MiB. Distinct ranges fell from 14.43 to 12.13 MiB. Repeated
+reads still accounted for 51.00 MiB. Across the package, dynamic symbol
+names accounted for 45.70 MiB and symbol entries for another 17.78 MiB.
+
+For the next build, generate one matched profile per application from
+the original trace using executed251.py. Store the output under each
+library name with .tsv appended. Copy the 31 numbered phase tags into
+tags52 in the same directory. Each phase starts after its named marker.
+Use the unmodified header build of Calc to identify the donor and the
+on-demand formatter build for the candidate. The other two donors are
+the info and preview-demand builds. Run from media251 with the existing
+module-private251.py inventory and an absolute private build directory.
+
+    export PYTHONPATH=/out/media251
+    python3 module-order251.py "$profiles" "$formatter" "$plan" "$build"
+    bash module-split251.sh "$build"
+    python3 module-order251.py "$profiles" "$formatter" "$plan" "$build" --link
+
+Rank ordinary input objects by the number of distinct intervals summed
+over matched functions in each object. Exclude matches outside the
+application's own phases. Preserve the replacement Calc interpreter
+context object. Verify final placements for each application using the
+appropriate app and library names.
+
+    python3 placement251.py "$build/reference/$lib" "$build/candidate/$lib" \
+        "$build/$lib.matched" "$build/$lib.ld" "$profiles/tags52" --app "$app"
+
+| Application | Split objects linked | Unique targeted functions | Target pages before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 100 | 2562 | 820 | 407 |
+| Calc | 99 | 2790 | 902 | 447 |
+| Draw | 100 | 1879 | 495 | 283 |
+
+Place the stripped modules and the staged combined core in a private
+input directory. Preserve the curl bridge. Run the following offline.
+
+    python3 lookup-layout251.py "$input" "$output"
+    python3 module-private251.py verify "$six_library_stage" "$output"
+
+The layout orders hash buckets by the first non-PLT relocation lookup
+and colocates their symbols, version entries and names. It preserves
+hash chain order and relocation targets, types, addends and symbol
+identities. The inverse symbol permutation must recover the string-packed
+image byte for byte. The package-wide import and definition lists matched
+the previous combined package after sorting. The model only simulates
+symbol and name page visits for a limited lookup stream. It omits other
+DSOs, interposition, loader caches, read-ahead and the rest of the working
+set. Measure the full guest workload before claiming any savings.
