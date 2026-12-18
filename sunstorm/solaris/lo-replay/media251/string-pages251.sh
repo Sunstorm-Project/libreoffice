@@ -1,0 +1,80 @@
+#!/bin/bash
+# Reuse prepared sal251.o inputs and validate against the installed control.
+set -euo pipefail
+recipes=$(cd "$(dirname "$0")" && pwd)
+trial=$(mktemp -d /tmp/strings251.XXXXXXXX)
+echo "$trial"
+cd /tmp/check
+m=${SST251_MEDIA:-/out/media251}
+o=${SST251_LIBS:-$m/combined}
+cc=sparc-sun-solaris2.7-gcc
+u=/tmp/lo-sdk251/usr
+args=()
+for unit in strimp string ustring strbuf ustrbuf; do
+    args+=(-W "/src/sal/rtl/$unit.cxx")
+done
+for lib in $(cat /tmp/desktop251-local/stock251/members) libuno_sal.so.3; do
+    args+=(-o "/tmp/check/workdir/Headers/Library/$lib")
+done
+for f in /tmp/check/workdir/ExternalProject/*; do args+=(-o "$f/build"); done
+BUILDDIR=$PWD make -f /src/Makefile.gbuild -j3 nodep=1 -n verbose=t "${args[@]}" Library_sal >"$trial/commands" 2>"$trial/make.log"
+cp "$recipes/string-pages251.hxx" "$trial/"
+cd "$trial"
+python3 - <<'PY'
+from pathlib import Path
+import shlex, subprocess
+p = Path('/src/sal/rtl/strimp.cxx')
+code = p.read_text()
+for name, old, new in [('rtl_allocateString', 'malloc', 'allocate'),
+                       ('rtl_freeString', 'free', 'release')]:
+    pattern = name+' = '+old+';'
+    if code.count(pattern) != 2:
+        raise ValueError(pattern)
+    code = code.replace(pattern, name+' = sst_strings::'+new+';')
+code = code.replace('#include "strimp.hxx"', '#include "strimp.hxx"\n#include "string-pages251.hxx"')
+Path('strimp.cxx').write_text(code)
+lines = Path('commands').read_text().splitlines()
+objects = Path('/tmp/lo-sdk251/sal.objects').read_text().split()
+for unit in ['strimp', 'string', 'ustring', 'strbuf', 'ustrbuf']:
+    path = 'sal/rtl/'+unit
+    line, = [l for l in lines if ' -c $S/'+path+'.cxx ' in l]
+    cmd = line[line.index('sparc-sun-solaris2.7-g++ '):]
+    for key, value in (('$S/', '/src/'), ('$W/', '/tmp/check/workdir/'),
+                       ('$B/', '/tmp/check/'), ('$I/', '/tmp/check/instdir/')):
+        cmd = cmd.replace(key, value)
+    args = shlex.split(cmd)
+    old = '/tmp/check/workdir/CxxObject/'+path+'.o'
+    i = args.index('-o')+1
+    if (args[i] != old or objects.count(old) != 1 or '-fPIC' not in args
+            or set(args) & {'&&','-MD','-MMD','-MF'}):
+        raise ValueError(unit)
+    args[i] = str(Path.cwd()/(unit+'.o'))
+    objects[objects.index(old)] = args[i]
+    if unit == 'strimp':
+        args[args.index(str(p))] = str(Path.cwd()/'strimp.cxx')
+        args.append('-I/src/sal/rtl')
+    subprocess.run([*args, '-Os'], cwd='/src', check=True)
+Path('objects').write_text(' '.join(objects)+'\n')
+PY
+crt() { "$cc" -print-file-name="$1.o"; }
+link=(-mcpu=v7 -nostdlib -L"$u/lib" -Wl,--eh-frame-hdr,-rpath-link,"$u/lib:$o" $(cat "$m/mutex/wrap.flags") -Wl,--wrap=sem_trywait)
+deps=("$o/libstdc++.so.6" "$o/libsolcompat.so.1" -lposix4 -lpthread -lthread -ldl -lnsl -lsocket -lm -lc -lw -lgcc_eh -lgcc)
+for variant in control candidate; do
+    objects=$trial/objects
+    if [[ $variant == control ]]; then objects=/tmp/lo-sdk251/sal.objects; fi
+    "$cc" "${link[@]}" -Wl,--wrap=dlsym -shared -Wl,-soname,libuno_sal.so.3,-z,defs,-z,text,--version-script=/src/sal/util/sal.map \
+        "$(crt crti)" "$(crt crtbeginS)" @"$objects" /tmp/check/workdir/LinkTarget/StaticLibrary/libzlib.a \
+        "${deps[@]}" "$(crt crtendS)" "$(crt crtn)" -o "$variant.so"
+    sparc-sun-solaris2.7-strip --strip-unneeded "$variant.so"
+done
+cmp control.so "${SST251_CONTROL:?}"
+python3 - "$recipes" <<'PY'
+from pathlib import Path
+import runpy, sys
+contract = runpy.run_path(str(Path(sys.argv[1])/'module-private251.py'))['contract']
+a, b = contract('control.so'), contract('candidate.so')
+if a != b:
+    raise ValueError((a[0]==b[0],a[1]-b[1],b[1]-a[1]))
+for name in ('control.so','candidate.so'):
+    print(name, Path(name).stat().st_size)
+PY

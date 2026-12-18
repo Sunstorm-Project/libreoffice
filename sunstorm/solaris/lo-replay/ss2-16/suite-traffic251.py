@@ -1,0 +1,126 @@
+"""Account for each UFS read in completed suite workloads, including swap.
+
+A swap offset can be reused. The swap total describes disk traffic only.
+"""
+import argparse
+from bisect import bisect_right
+from collections import Counter
+from pathlib import Path
+import runpy
+
+read_samples = runpy.run_path(str(Path(__file__).with_name('paired-io251.py')))['read_samples']
+stages = {
+    'open': ['open'],
+    'edit': ['first', 'formula', 'edit', 'break', 'second', 'select'],
+    'scroll': ['home', 'down', 'back'],
+    'save': ['save'],
+    'exit': ['open-exit', 'reopen-exit'],
+    'reopen': ['reopen', 'end'],
+}
+categories = ('swap', 'core', 'modules', 'cpp', 'sal', 'package', 'usr', 'other')
+prefix = '/export/home/lo37/'
+
+
+def category(path):
+    if path == '[swap]':
+        return 'swap'
+    if path.startswith('/usr/'):
+        return 'usr'
+    if not path.startswith(prefix):
+        return 'other'
+    name = path.rsplit('/', 1)[-1]
+    if name == 'libsofficeapp.so':
+        return 'core'
+    if name in ('libswlo.so', 'libsclo.so', 'libsdlo.so'):
+        return 'modules'
+    if name == 'libstdc++.so.6':
+        return 'cpp'
+    if name == 'libuno_sal.so.3':
+        return 'sal'
+    return 'package'
+
+
+def extents(path):
+    ranges = []
+    for line in path.read_text().splitlines():
+        start, size, _, name = line.split('\t', 3)
+        ranges.append((int(start), int(start)+int(size), category(name)))
+    ranges.sort()
+    if any(a >= b for a, b, _ in ranges) or any(a[1] > b[0] for a,b in zip(ranges, ranges[1:])):
+        raise ValueError('invalid extent map')
+    if not set(categories[:-1]).issubset({c for _, _, c in ranges}):
+        raise ValueError('expected the lo37 UFS map including swap')
+    return ranges
+
+
+def read(stream):
+    row = next(stream).split()
+    if row[0] != 'blk_co_preadv' or row[5] != 'offset' or row[7] != 'bytes':
+        raise ValueError(row)
+    return int(row[6]), int(row[8])
+
+
+def report(vm, ranges, apps):
+    starts = [a for a, _, _ in ranges]
+    markers = {}
+    for label, sample in read_samples(vm/'symbol-io.tsv'):
+        markers[label] = sample
+    last = apps[-1]+'-reopen-exit'
+    if last not in markers:
+        raise ValueError('missing '+last)
+    totals = {}
+    index = count = 0
+    with (vm/'reads.trace').open() as stream:
+        if read(stream) != (0, 512):
+            raise ValueError('missing label probe')
+        for tag, (_, size, _, ops, _) in markers.items():
+            values = Counter()
+            while index < ops:
+                off, length = read(stream)
+                index += 1
+                count += length
+                end = off+length
+                while off < end:
+                    i = bisect_right(starts, off)-1
+                    if i >= 0 and off < ranges[i][1]:
+                        _, boundary, kind = ranges[i]
+                        stop = min(end, boundary)
+                    else:
+                        kind = 'other'
+                        stop = min(end, starts[i+1]) if i+1 < len(starts) else end
+                    values[kind] += stop-off
+                    off = stop
+            if count != size:
+                raise ValueError((tag, count, size))
+            app, step = tag.split('-', 1)
+            if app in apps and step != 'open-start':
+                if step == 'reopen-start':
+                    group = 'between'
+                else:
+                    group, = [g for g, steps in stages.items() if step in steps]
+                totals.setdefault((app, group), Counter()).update(values)
+            if tag == last:
+                break
+    for app in apps:
+        total = Counter()
+        for phase in (*stages, 'between'):
+            values = totals[app, phase]
+            total.update(values)
+            print(vm.name, app, phase, sum(values.values()), *(values[k] for k in categories))
+        expected = markers[app+'-reopen-exit'][1]-markers[app+'-open-start'][1]
+        if sum(total.values()) != expected:
+            raise ValueError(app)
+        print(vm.name, app, 'total', expected, *(total[k] for k in categories))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('map', type=Path)
+    parser.add_argument('vm', nargs='+', type=Path)
+    parser.add_argument('--through', choices=('calc','writer','draw'), default='draw')
+    opts = parser.parse_args()
+    apps = ['calc','writer','draw']
+    ranges = extents(opts.map)
+    print('run app phase read_bytes', *categories)
+    for vm in opts.vm:
+        report(vm, ranges, apps[:apps.index(opts.through)+1])

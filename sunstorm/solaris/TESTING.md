@@ -1124,3 +1124,58 @@ the previous combined package after sorting. The model only simulates
 symbol and name page visits for a limited lookup stream. It omits other
 DSOs, interposition, loader caches, read-ahead and the rest of the working
 set. Measure the full guest workload before claiming any savings.
+
+### Per-workload traffic and small RTL strings
+
+From ss2-16, pass the common lo37 extent map and the completed guest
+directories in chronological order. Use --through calc or --through writer
+only when the later applications are still running. Output is in bytes.
+
+    python3 suite-traffic251.py "$map" "$control_vm" "$candidate_vm"
+
+The tool consumes the trace through the final requested exit. It verifies
+the cumulative disk bytes at each checkpoint against the system disk
+counters. The swap slice can contain data from any guest process. Slot
+reuse prevents attribution to an allocation or to a live heap size.
+
+Calc in the combined shared build, before the application placement,
+lookup ordering and RTL string changes. All counts are MiB read.
+
+| Interval | Whole guest | Swap | Core | App modules |
+| --- | ---: | ---: | ---: | ---: |
+| Open | 367.25 | 67.97 | 117.72 | 26.66 |
+| First entry and formula | 125.96 | 28.22 | 34.96 | 14.04 |
+| Home, Page Down, return | 54.39 | 16.68 | 14.01 | 7.20 |
+| Save | 89.56 | 21.17 | 28.84 | 9.43 |
+| Both exits | 222.58 | 73.07 | 54.06 | 11.96 |
+| Reopen | 412.91 | 79.92 | 135.36 | 33.49 |
+| Total | 1272.65 | 287.03 | 384.95 | 102.79 |
+
+The previous six-library Calc run read 289.78 MiB from swap and 410.06
+MiB from the core. Edit swap increased from 25.07 MiB. Navigation swap
+was essentially unchanged at 16.69 versus 16.68 MiB.
+
+The private SAL trial uses 4080-byte malloc chunks for ordinary RTL
+string allocations of 1 through 128 bytes, rounded to eight bytes. The
+pre-initialization arena stays separate. Larger requests stay with libc.
+The allocator gives an empty chunk back to libc, which may retain the
+memory. Sparse partially occupied chunks and mutex traffic can also cost
+memory and CPU. Rebuild the string and buffer units with -Os. From
+media251 run the following host stress check and cross build separately.
+
+    clang++ -O1 -g -std=c++20 -pthread -fsanitize=address,undefined \
+        -fno-sanitize-recover=all string-pages-test251.cxx -o "$tmp/stress"
+    "$tmp/stress"
+
+    SST251_CONTROL="$staged/libreoffice/program/libuno_sal.so.3" bash string-pages251.sh
+
+The build uses the prepared sal251 object list. SST251_MEDIA locates
+mutex/wrap.flags and SST251_LIBS locates the private runtime libraries
+when building from a local scratch copy. The host stress run passed all
+sizes, cross-thread destruction, reuse, mixed libc storage and empty
+pool checks. The rebuilt control matched the staged SAL byte for byte.
+The SPARC candidate was 455292 bytes versus 468116, with unchanged
+dynamic symbol contract and package-wide imports and exports. The trial
+is staged alongside application placement and symbol lookup ordering.
+Guest measurements cover their combined effect. The host stress result
+does not establish Solaris locking behavior or a RAM saving.
