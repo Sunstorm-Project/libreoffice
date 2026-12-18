@@ -183,3 +183,51 @@ and Calc control then paired in the initial guest. The corrected guest ran
 Draw, Writer and Calc paired then Calc control. CPU and RSS should be
 repeated without diagnostic interposition before claiming speed or
 steady-state memory benefits. The change is opt-in pending those tests.
+
+### Paired Cairo and disk previews at 16 MiB
+
+The untraced image combines libsdlo.so e0defb1d44e7b3f39f21ba954f489146dd36a49c8b2269b2d923ad7d8fe82a48
+and libcairo-lo.so.2 b56718c77c43a6978898211d2f716f435973b947402c77969509812ef01055a7.
+Use the exercise and office-run scripts without the large allocation
+interposer. Copy the staged CD contents into a new /export/home/lo37 in
+the staging guest. Verify with diff -r, sync, halt and exit the emulator.
+Use that disk as SS2_UFS_BASE with SS2_TEST_RAM=16 and SS2_DISK_CAP=4
+in boot.sh, with a fresh overlay per application and no CD.
+
+Run paired-ufs251.sh VM APP OUTPUT from ss2-16 with a focused CDE terminal.
+APP is writer, calc or draw. OUTPUT must be a new directory. The driver
+expects the neighboring media251 metrics251.py and verify-saved.py on
+the helper path. Use paired-io251.py on the resulting APP-io.tsv.
+Each action includes a four-interval disk settling check. Intervals
+include test waits. Disk counters are whole guest, including swap.
+The three QEMU SS2 guests ran concurrently with Solaris 2.5.1, 8-bit GX
+and CDE. Each disk had a combined 4194304 byte/s throughput cap. This does
+not reproduce physical SPARC timing or BlueSCSI latency.
+
+| Initial run | Reads to open MiB | Save reads MiB | CPU through exit s | Major faults | Peak brk KiB | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Writer | 418.53 | 111.05 | 108.141 | 116962 | 9880 | 9636 |
+| Calc | 443.11 | 94.17 | 96.917 | 117248 | 8992 | 9820 |
+| Draw | 501.01 | 84.83 | 109.725 | 116426 | 9472 | 9620 |
+
+All three produced valid archives. Writer saved two paragraphs on
+separate pages. Calc saved numeric 21, numeric 42 and of:=[.A1]*2.
+Draw saved the edited first text box and retained all 24 pages.
+The observed disk pressure is excessive even when operations finish.
+
+Each application exited normally, reopened the saved document in a new
+process with a fresh profile, then exited again. Writer displayed the
+saved paragraphs on the first and second pages. Calc's two digit images
+matched at the alternate grid offset (105,151). Draw showed Sunstorm SS2
+on page one and the status bar showed 24 pages.
+
+| Reopen | Reads to display MiB | CPU through exit s | Major faults | Peak brk KiB | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writer | 455.62 | 70.102 | 78209 | 7456 | 9688 |
+| Calc | 490.01 | 78.048 | 83589 | 9368 | 9656 |
+| Draw | 501.05 | 65.438 | 84226 | 8712 | 9568 |
+
+Read totals run to the settled checkpoint. Process counter maxima come
+from watch251 samples and can miss short peaks. In particular RSS on a
+constrained guest reflects page eviction. It cannot establish that the
+working set fits in RAM. No hardware or responsiveness claim follows.

@@ -1,0 +1,106 @@
+#!/bin/bash
+# One fresh private UFS overlay, CDE terminal focused, no other office process.
+set -eu
+vm=$1
+app=$2
+dest=$3
+media=${MEDIA251:-../media251}
+case "$app" in
+    writer) ext=odt; menu='Styles.*Table|LibreOfficeDev Writer';;
+    calc) ext=ods; menu='Sheet.*Data|LibreOfficeDev Calc';;
+    draw) ext=odg; menu='Page.*Shape|LibreOfficeDev Draw';;
+    *) exit 2;;
+esac
+grep -qx ram_MiB=16 "$vm/test-mode.txt"
+grep -qx disk_bytes_per_second=4194304 "$vm/test-mode.txt"
+mkdir "$dest"
+out=$dest/$app
+type_text(){ python3 keys.py "$vm" "$1" 2; }
+key(){ python3 mouse.py "$vm" "sendkey $1" wait2; }
+io(){ python3 symbol-io251.py "$vm" "$app-$1" "$2"; }
+snap(){
+    io "$1" 1200
+    python3 mouse.py "$vm" wait1
+    sleep 1
+    magick "$vm/screen.ppm" "$out-$1.png"
+    magick "$out-$1.png" -crop 1110x125+5+0 -resize 160% png:- |
+        tesseract stdin stdout --psm 6 2>/dev/null >"$out-$1.ocr"
+}
+run_app(){
+    mode=$1
+    start=$(wc -c <"$vm/serial.log")
+    arg=
+    if [[ $mode = reopen || $app = draw ]]; then arg=reopen; fi
+    io "$mode-start" 0
+    type_text "SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/exercise251.sh $app $arg
+"
+    sleep 35
+    snap "$mode"
+    grep -Eiq "$menu" "$out-$mode.ocr" || { echo "Check $mode window"; exit 3; }
+}
+finish(){
+    sample=$1
+    key ctrl-q
+    for i in {1..300}; do
+        tail -c "+$((start+1))" "$vm/serial.log" >"$out-$mode.log"
+        if grep -aq " $app-$sample.txt" "$out-$mode.log" &&
+           python3 "$media/metrics251.py" "$out-$mode.log" "$app-$sample.txt" "$out-$mode.txt" 2>"$out-$mode.err"; then
+            io "$mode-exit" 0
+            cp "$vm/symbol-io.tsv" "$out-io.tsv"
+            return
+        fi
+        sleep 3
+    done
+    echo "Missing completed $mode metrics" >&2
+    exit 4
+}
+type_text $'cd /var/tmp; umask 077; mount -F lofs -o ro /export/home/lo37 /mnt\n'
+if [[ $app = draw ]]; then
+    type_text $'cp /mnt/pages.odg draw.odg; chmod 600 draw.odg\n'
+fi
+run_app open
+case $app in
+    writer)
+        type_text 'Sunstorm SS2'
+        snap edit
+        key ctrl-ret
+        snap break
+        type_text 'Second page'
+        snap second
+        key ctrl-home;;
+    calc)
+        type_text $'21\n'
+        snap first
+        type_text $'=A1*2\n'
+        snap formula
+        key ctrl-home;;
+    draw)
+        key tab
+        key f2
+        snap select
+        key ctrl-a
+        type_text 'Sunstorm SS2'
+        key esc
+        key esc;;
+esac
+snap home
+key pgdn
+snap down
+if [[ $app = draw ]]; then key pgup; else key ctrl-home; fi
+snap back
+key ctrl-s
+snap save
+if [[ $app = draw ]]; then
+    finish again
+    type_text $'uuencode draw.odg saved.odg >/dev/cua/a\n'
+    sleep 5
+else
+    finish test
+fi
+python3 "$media/verify-saved.py" "$vm/serial.log" "$out.$ext"
+run_app reopen
+if [[ $app = calc ]]; then
+    python3 check-cells251.py "$out-save.png" "$out-reopen.png"
+fi
+if [[ $app = writer ]]; then key ctrl-end; snap end; fi
+finish again
