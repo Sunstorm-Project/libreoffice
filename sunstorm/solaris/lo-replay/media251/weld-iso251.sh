@@ -22,6 +22,10 @@ cp stock251.so "$p/libsofficeapp.so"
 cp native-gen.so "$p/libvclplug_genlo.so"
 cmp stock251.so "$p/libsofficeapp.so"
 cmp native-gen.so "$p/libvclplug_genlo.so"
+# The stock relink above replaces the already staged DT_NEEDED entry.
+if test -f "$p/lo_curl.so.4"; then
+    python3 curl-stage251.py "$p" "$p/lo_curl.so.4"
+fi
 if [[ ${PREVIEW251:-0} == 1 ]]; then
     test "$(shasum -a 256 "$p/libsdlo.so" | cut -d' ' -f1)" = 4b73a9ce73b60ffa03c7f2498637ed7fc06c47ea1cfc19aedb66ba4557b8e03c
     tar xf preview-demand251.tar -C "$p" libsdlo.so

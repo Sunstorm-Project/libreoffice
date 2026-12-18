@@ -927,3 +927,34 @@ file pages versus 12 with function sections alone. Both limited links
 retained 23403 definitions, 1527 imports and 407227 SPARC relocations.
 These page counts describe the synthetic sample only. Compare actual
 execution profiles, page faults and rendering before using this layout.
+
+### Preserve transfer demand loading through Weld staging
+
+On the selection-fix and six-library images, the original staged
+LanguageTool and UUI libraries referenced lo_curl.so.4 but the replacement
+libsofficeapp.so referenced libcurl.so.4 directly. A direct dependency
+there makes the provider part of the loader's startup work. The packaged
+provider has 27214 non-PLT relocation entries covering 280 KiB of target
+pages. This is potential page traffic, not a measured RSS saving.
+
+When the bridge is installed, weld-iso251.sh now reapplies the staging
+step after copying the core. In media251, verify the exact staged
+package and repeat staging after subsequent private core replacements.
+
+    python3 curl-stage-test251.py "$stage/libreoffice/program"
+    p="$private_copy/libreoffice/program"
+    python3 curl-stage251.py "$p" "$p/lo_curl.so.4"
+
+On the six-library package the three clients had 7, 8 and 0 curl
+references. Tests covered initial setup, repeated setup, a replaced core,
+linked reference inputs and refusal of a provider missing curl_easy_init.
+The fixed core changed only two bytes in DT_NEEDED's string. The private
+UFS overlay passed a complete image comparison. Guest validation of this
+overlay is pending. Compare unused startup, editing, saving and reopening
+against the six-library image. Check provider mappings and first, repeat
+and missing provider behavior separately before drawing conclusions.
+
+In the unmodified six-library replay Writer startup read 347.31 MiB
+versus 390.57 MiB in the selection-fix control. First edit read 93.84 MiB
+versus 97.20 MiB and the page break read 36.89 MiB versus 36.80 MiB.
+All three screenshots matched. These figures precede the bridge fix.
