@@ -15,7 +15,8 @@ def union(items):
         size+=max(0,b-max(a,stop))
         stop=max(stop,b)
     return size
-detail=os.getenv('SST251_BY_FILE')=='1'
+by_section=os.getenv('SST251_BY_SECTION')=='1'
+detail=by_section or os.getenv('SST251_BY_FILE')=='1'
 if detail:
     table=csv.writer(sys.stdout,delimiter='\t',lineterminator='\n')
     table.writerow(('start','end','path','category','read_bytes','distinct_bytes','reread_bytes'))
@@ -41,6 +42,8 @@ for first,last in phases:
         for name,section,pos,n in data['classify'](off,length,full_path=True):
             if name.startswith('['):continue
             kind='text' if section=='.text' else 'link' if section in metadata else 'other'
+            if by_section:
+                kind=section or 'unclassified'
             spans[name,kind].append((pos,pos+n))
             totals[kind]+=n
     for (name,kind),items in spans.items():

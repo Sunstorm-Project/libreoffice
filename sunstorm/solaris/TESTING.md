@@ -627,3 +627,38 @@ and a missing provider. Change one of two configured locales before
 first use and verify both after discovery. Repeat with a disabled
 provider and an extension change. Confirm grammar still runs. Compare
 CPU, paging, RAM and first-use latency with the earlier language mask.
+
+### Solaris symbol lookup locality
+
+For the 16 MiB SS2 QEMU selection-fix control, use the matching UFS map
+and installed ELF files. SST251_BY_SECTION=1 enables detailed output
+grouped by ELF section, including read-ahead. Run from lo-replay.
+
+    SST251_UFS_PREFIX=/export/home/lo37/ SST251_OPEN_ONLY=1 SST251_BY_SECTION=1 \
+        python3 ss2-16/read-reuse251.py "$trace" "$map" "$stage"
+    python3 media251/symbol-layout251.py --by-bucket "$combined/libreoffice/program" "$newdir"
+
+Repeated reads within startup for libsofficeapp.so, in bytes
+
+| App | .dynstr | .dynsym | .hash | .text |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 26654860 | 9640128 | 3116216 | 58318308 |
+| Writer | 24020692 | 8601260 | 3057976 | 50696748 |
+
+The trial places names in the same SysV hash chain near one another.
+It preserves lookup order, symbol indices and names, pinned strings and
+all bytes outside symbol name offsets and the dynamic string table.
+For each nonempty chain, count distinct 4 KiB string pages touched by
+visiting all its names, then sum across chains. The second model sums
+the same count over every nonempty prefix of each chain.
+
+| Combined build | Full chains before / after | Prefixes before / after |
+| --- | ---: | ---: |
+| Shared core | 25206 / 13182 | 44432 / 25596 |
+| Writer | 20104 / 11806 | 32308 / 20335 |
+| Calc | 14371 / 6959 | 26951 / 14652 |
+| Draw | 8383 / 5287 | 12688 / 8488 |
+
+These counts weight each lookup equally and ignore cache residency.
+Compare actual reads, paging, CPU and rendering against the unchanged
+combined build before adopting this placement. Guest validation pending.

@@ -132,6 +132,8 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('program',type=Path)
     ap.add_argument('out',type=Path)
+    ap.add_argument('--by-bucket',action='store_true',
+                    help='place names from each SysV hash chain together')
     args=ap.parse_args()
     args.out.mkdir(exist_ok=False)
     imports={}
@@ -161,7 +163,18 @@ def main():
                     ids.update(seq[:last+1])
                 profiles[app,eager]=ids
                 for i in ids: weights[i]+=1 if eager else 8
+        if args.by_bucket:
+            # A failed lookup may compare every name in the bucket.
+            # Change only placement, preserving lookup order and indices.
+            weights=collections.Counter({i:bucket_count-bucket
+                                         for bucket,seq in chains for i in seq})
         out=e.pack(weights)
+        if args.by_bucket:
+            for label,obj in [('before',e),('after',out)]:
+                misses=sum(obj.pages(seq) for _,seq in chains)
+                hits=sum(obj.pages(seq[:j+1]) for _,seq in chains for j in range(len(seq)))
+                print(name,label,'modeled string pages summed over chains',misses,
+                      'summed over prefixes',hits)
         for (app,eager),ids in profiles.items():
             print(name,app,'all PLT' if eager else 'non-PLT',len(ids),'symbol strings, modeled pages',e.pages(ids),'->',out.pages(ids))
         (args.out/name).write_bytes(out.b)
