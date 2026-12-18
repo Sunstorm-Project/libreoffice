@@ -426,3 +426,47 @@ Metadata includes .hash, .dynsym, .dynstr, .rela.dyn, .rela.plt and
 .dynamic. The earlier lo37 Calc run read 22.59 MiB of those sections
 across these two libraries by initial idle. This includes rereads. Neither
 installed size nor the metadata reduction predicts the runtime benefit.
+
+### X11 selection shutdown and 16 MiB startup
+
+On a Solaris 2.5.1 SS2 QEMU guest with 16 MiB, 8-bit CDE and a 4 MiB/s
+UFS limit, run Calc through save, exit, reopen and exit. In the same
+session run the Writer two-paragraph test. Require the saved content,
+process exit, metrics and successful reopen. A disappearing window alone
+does not demonstrate exit.
+
+The original Writer saved both paragraphs but stayed alive for over ten
+host minutes after the save checkpoint. The guest stack showed a one-byte
+write and plugin offset 0x35020. A byte-identical control relink placed
+that call in SelectionManager::notifyTermination. The worker polls the
+shutdown pipe without consuming its data. The old shutdown loop could
+fill the pipe while the worker closed it. The gen251 preparation now
+creates the pipe before resuming the worker, sends one wakeup with EINTR
+retry and keeps both ends open until join. Test both termination and
+destruction, including clipboard exchange, before qualifying the change.
+
+The first Calc opening with this plugin matched the prior screenshot.
+The device counter delta was 436.43 MiB, including 79.05 MiB of swap reads.
+The UFS trace accounted for 136.61 MiB of package text and 119.20 MiB of
+link metadata. The respective distinct byte ranges were only 30.10 MiB
+and 14.77 MiB. These measurements include read-ahead and do not measure
+live heap size. No speedup is attributed to the shutdown change.
+
+### Private graphics dispatch experiment
+
+Use the same complete package inventory as the ICU experiment. In the
+cross container run the following with the staged libepoxy.so digest.
+
+    python3 /out/media251/epoxy-private251.py /tmp/icu39/imports.tsv \
+        750fea9c931a0ab0ad0995e99ccf5aca5b68277a3873b9f715f75546a22ffffe
+
+The script requires a matching control, rebuilds the two generated
+dispatch objects with separate function and data sections, and limits
+the exported GL dispatch entries before garbage collection at link time.
+It checks the retained symbol contracts, dependencies and new imports.
+The lo37 package referenced 51 distinct names. The stripped control had
+847972 bytes and 6838 SPARC relocations. The trial had 127632 bytes and
+146 relocations. It is private to this inventory. Runtime lookups by name
+and unlisted extensions are outside the audit. Keep it out of default
+packages pending runtime testing. This is a size experiment, with no
+measured RAM or startup savings yet.

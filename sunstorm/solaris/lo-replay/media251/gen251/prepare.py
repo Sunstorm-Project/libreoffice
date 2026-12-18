@@ -43,7 +43,42 @@ void SalX11Display::SimulateKeyPress(sal_uInt16) {}
 KeyIndicatorState SalX11Display::GetIndicatorState() const { return KeyIndicatorState::NONE; }
 
 """+s[end:]
-for stem,src,count in [('saldisp',s,2),('X11_selection',load('dtrans/X11_selection'),1)]:
+def selection_shutdown(src):
+    # Solaris STREAMS pipes can block a writer while the worker closes the
+    # pipe. The worker polls without consuming data, so one byte suffices.
+    start=src.index('    if( m_aThread )\n        osl_resumeThread( m_aThread );')
+    pipe=src.index('    if (pipe(m_EndThreadPipe)',start)
+    end=src.index('\n}',pipe)
+    src=src[:start]+src[pipe:end].replace('if (pipe(', 'if (m_aThread && pipe(')+'\n'+src[start:pipe]+src[end:]
+    start=src.index('    // close write end on exit')
+    end=src.index('#if OSL_DEBUG_LEVEL',start)
+    assert src[start:end].count('close(This->m_EndThreadPipe[')==2
+    src=src[:start]+src[end:]
+    start=src.index('            // trigger poll()')
+    end=src.index('\n        }',start)
+    assert 'write(m_EndThreadPipe[1]' in src[start:end]
+    src=src[:start]+src[end:]
+    stop='        osl_terminateThread( m_aThread );'
+    join='        osl_joinWithThread( m_aThread );'
+    assert src.count(stop)==src.count(join)==2
+    src=src.replace(stop,stop+'''
+        if (m_EndThreadPipe[0] != m_EndThreadPipe[1])
+        {
+            char wake = 0;
+            ssize_t n;
+            do { n = write(m_EndThreadPipe[1], &wake, 1); }
+            while (n < 0 && errno == EINTR);
+            SAL_WARN_IF(n != 1, "vcl.unx.dtrans", "Selection wakeup failed");
+        }''')
+    return '#include <cerrno>\n'+src.replace(join,join+'''
+        if (m_EndThreadPipe[0] != m_EndThreadPipe[1])
+        {
+            close(m_EndThreadPipe[1]);
+            close(m_EndThreadPipe[0]);
+            m_EndThreadPipe[0] = m_EndThreadPipe[1] = 0;
+        }''')
+
+for stem,src,count in [('saldisp',s,2),('X11_selection',selection_shutdown(load('dtrans/X11_selection')),1)]:
     src,n=re.subn(r'XkbKeycodeToKeysym\(([^;]+?),\s*0,\s*0\s*\)',r'XKeycodeToKeysym(\1, 0)',src)
     assert n==count
     save(stem,src)
