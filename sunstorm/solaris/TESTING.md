@@ -603,3 +603,27 @@ limited graphics library, the demand-paged type reader and the size
 optimized demand formatter. The refreshed package inventory found no
 new unresolved imports. Compare the combined result against the selection
 fix alone. It cannot isolate the effect of individual changes.
+
+### Writer shutdown and deferred thesaurus discovery
+
+On the 16 MiB SS2 QEMU selection-fix baseline, Writer exited after
+saving and again after reopening. The ODT contained both paragraphs
+("Sunstorm SS2" and "Second page"). Final and reopened views matched
+the earlier paired replay except for the blinking caret. The first
+open and reopen sampled peak RSS of 9784 and 9908 KiB respectively.
+The guest still recorded 113707 and 78563 major faults in these phases.
+
+The next language trial is separate from the six-library comparison.
+With SST251_LINGU_DEMAND set, leave grammar discovery active because
+Writer checks HasGrammarChecker before requesting the iterator. Defer
+thesaurus discovery until a query or configuration operation needs it.
+The isolated SPARC link was 66931584 stripped bytes. Combining with
+the limited size build produced 66480848 bytes and 406775 relocations,
+with the same 23403 dynamic definitions and 1527 imports as control.
+
+Runtime validation remains pending. With SST251_LINGU_TRACE enabled,
+check unused startup, edit and save, first and repeated synonym queries,
+and a missing provider. Change one of two configured locales before
+first use and verify both after discovery. Repeat with a disabled
+provider and an extension change. Confirm grammar still runs. Compare
+CPU, paging, RAM and first-use latency with the earlier language mask.
