@@ -3,7 +3,7 @@ from collections import Counter
 from pathlib import Path
 from sys import argv
 import xml.etree.ElementTree as ET
-from branches251 import filename, groups, ns, trees
+from branches251 import filename, groups, ns, trees, placeholder
 
 def signature(n):
     return (n.tag, tuple(sorted(n.attrib.items())), n.text, tuple(map(signature, n)))
@@ -37,3 +37,7 @@ for n in moved:
             target.extend(part)
     assert signature(combined) == signature(n), k
 print('Verified', len(moved), 'components and', len(remaining), 'unchanged registry entries')
+
+for overlay in (before/'res').glob('*.xcd'):
+    expected = [signature(n) for n in roots(overlay) if not placeholder(n)]
+    assert expected == list(map(signature, roots(after/'res'/overlay.name))), overlay

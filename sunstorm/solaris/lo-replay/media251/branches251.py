@@ -14,6 +14,24 @@ ns = '{http://openoffice.org/2001/registry}'
 def filename(key, path):
     return key + '.' + path.replace('/', '.') + '.set251'
 
+def placeholder(node):
+    return (node.tag == ns+'component-data' and len(node)==0
+            and not (node.text or '').strip()
+            and set(node.attrib)=={ns+'package', ns+'name'}
+            and node.get(ns+'package')+'.'+node.get(ns+'name') in trees)
+
+def strip_placeholders(p):
+    # Even an empty overlay does a component lookup and forces pending defaults.
+    raw = p.read_bytes()
+    def check(m):
+        node = ET.fromstring(b'<root xmlns:oor="http://openoffice.org/2001/registry">'+m[0]+b'</root>')[0]
+        return b'' if placeholder(node) else m[0]
+    out = re.sub(rb'<oor:component-data\b[^>]*?/>',check,raw)
+    if out != raw:
+        expected = [ET.tostring(n) for n in ET.fromstring(raw) if not placeholder(n)]
+        assert expected == [ET.tostring(n) for n in ET.fromstring(out)]
+        p.write_bytes(out)
+
 def stage(root):
     p = root / 'main.xcd'
     raw = p.read_bytes()
@@ -69,6 +87,8 @@ def stage(root):
         (root/f).write_bytes(b)
         print(f,len(b))
     p.write_bytes(out)
+    for overlay in (root/"res").glob("*.xcd"):
+        strip_placeholders(overlay)
 
 def generate(root):
     p = root/'components.cxx'

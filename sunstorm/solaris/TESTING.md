@@ -314,3 +314,46 @@ The stage had 428 unique type and filter defaults and 79 byte-identical
 extra copies across 44 keys. Removing copies saved 41796 XML bytes.
 This change does not defer format discovery. It is excluded from the
 branch test guest to keep the comparison attributable.
+
+### Shared configuration first Calc pass and trace attribution
+
+The first split test used a new SS2 QEMU 16 MiB overlay with the paired
+disk cap and a fresh profile. Seven frames (open, first, formula, home,
+down, back and save) matched the previous paired Calc captures exactly.
+The archive retained 21, 42 and of:=[.A1]*2. Through initial exit the
+measured process reached 8672 KiB heap span, 9584 KiB RSS, 116259 major
+faults and 118.172 CPU seconds. Opening read 444.67 MiB and launching
+through exit read 870.85 MiB across the guest. A single comparison
+does not establish a speedup. The first test still loaded FormWizard
+and GenericCategories. Both had empty en-US overlays. Subsequent staging
+skips empty resource components in the six additional trees, preserving
+actual overrides. This last change has host tests only.
+
+To attribute the previous lo37 Calc trace, first compare the stripped
+library with the staged libsofficeapp.so. Both had SHA256
+4658470791cdd56f78cdc907bf5a897a1c40de19af75ca491a9b93e04792b971.
+Use the matching stock251/layout.map, never an instrumented library map.
+In ss2-16 with SST251_UFS_PREFIX exported as above run
+
+    python3 text-layout251.py "$MAP" > layout.tsv
+    python3 text-reads251.py "$TRACE" ufs37.tsv "$STAGE" layout.tsv >objects.tsv
+
+The 21407 ranges partition all 47778088 bytes of .text in this build.
+Startup read 71780636 bytes from this section including VCL 17719956,
+SFX 7753180, framework 6287800 and HarfBuzz 4893468. Across the complete
+trace basic and connectivity paths in this section account for 70108 and
+12976 bytes respectively. Read-ahead and shared pages prevent interpreting
+these byte counts as calls or memory savings. Other libraries and other
+sections are outside this object breakdown.
+
+In media251 the private events251.sh cross-build requires the stock251
+object set and the existing uno251.sh build inputs. Run in a scratch
+cross-build container. The instrumented scheduler and service manager
+were compiled and linked with unchanged dynamic dependencies, sonames
+and defined dynamic symbol names and types. Guest validation pending.
+Enable SST251_EVENTS=1 in a diagnostic run only and pass the application
+log to event-report251.py. It matches overlapping requests and nested
+tasks on the same thread. A request outside a scheduler task may originate
+in direct event handling or a worker. No parent is inferred across threads.
+The trace bounds each library to 4096 records. The reader rejects limit
+markers and incomplete pairs. Do not use diagnostic runs for speed claims.
