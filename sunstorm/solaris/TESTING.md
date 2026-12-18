@@ -662,3 +662,35 @@ the same count over every nonempty prefix of each chain.
 These counts weight each lookup equally and ignore cache residency.
 Compare actual reads, paging, CPU and rendering against the unchanged
 combined build before adopting this placement. Guest validation pending.
+
+### Private application exports
+
+Use the exact combined package before symbol layout changes. The inventory
+requires all shipped modules and providers. Rebuild the plan after every
+package change. From lo-replay/media251 on the host, then in the existing
+cross container with the same plan mounted, then back on the host, run
+
+    python3 module-private251.py inventory "$stage" "$plan"
+    python3 module-private251.py link "$plan" "$formatter/demand"
+    python3 module-private251.py verify "$stage" "$trial/private"
+
+The link step prints the scratch trial path. It needs the info and
+preview-demand builds plus the matching Calc formatter objects. Each
+stripped control must reproduce the staged SHA256. The trial localizes
+only strong C++ functions with default visibility unique to one ELF.
+It checks the dynamic interface delta, object sizes, SONAME and dependency
+order. The host verification rescans the other staged images for references.
+
+| Library | Localized names | Control bytes | Trial bytes |
+| --- | ---: | ---: | ---: |
+| Writer | 8899 | 19763288 | 19092128 |
+| Calc | 4913 | 18326936 | 17960432 |
+| Draw | 1643 | 8715944 | 8568888 |
+
+Fresh program directory scans found 22156 distinct imported names on
+both sides and identical sets of 793 names undefined within the directory.
+The existing private-data251.py inventory still emitted the same 5745
+type names. This trial does not establish compatibility with additional
+plugins or runtime string lookups. Check startup, editing, scrolling,
+save, reopen, optional provider activation and first and repeated dialog
+use in the guest before adoption. RAM and I/O effects remain unmeasured.
