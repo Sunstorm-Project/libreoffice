@@ -88,3 +88,24 @@ a repeat of the first page. These counts do not measure retained RAM.
 Draw reopened with Sunstorm SS2 visible on page one and exited normally.
 The reopen run peaked at 43716 KiB RSS and 13536 KiB brk, with 5535 major
 faults, 16715 ms user CPU and 3033 ms system CPU.
+
+### Draw disk preview experiment
+
+Build with preview-demand251.sh and stage with PREVIEW251=1. Use a writable
+copy of pages.odg and SST251_PREVIEW_TRACE=1. Compare SST251_PREVIEW_VISIBLE=1
+alone with SST251_PREVIEW_DISK=1, starting a new process for each run.
+Scroll from the start into the middle, to the end, then back. Resize the
+pane and edit a page. Save, close, and reopen. Keep each full log separate
+and run preview-report251.py on each.
+
+The disk mode requests the visible range plus the immediately preceding
+and following pages when present. Check range251 (zero-based indices)
+against preview251 (internal Draw page numbers). Verify disk251 reads
+on return, fresh writes after editing, no compactor-init in disk mode,
+and correct images after resizing. Cache byte counters include marked
+copies and exclude transient buffers, allocator overhead and file pages.
+Check RSS, CPU, faults and scroll latency independently. Test an unavailable
+store and full disk for a usable document and correct re-rendering.
+The temporary store uses /var/tmp, unlinks at creation, and limits the
+shared file to 4096 blocks of 16 KiB. Check the filesystem backing /var/tmp
+before treating guest results as disk-backed. A new process starts cold.

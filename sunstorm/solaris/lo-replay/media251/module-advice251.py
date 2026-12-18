@@ -82,6 +82,11 @@ if copy8: names=['libvclplug_genlo.so']
 if pages:
     names=['libsdlo.so']
     d.liblists[names[0]]=d.m/(stem+'251.list')
+    if stem=='preview-demand':
+        # Keep the disk store's shared_ptr support internal to Draw.
+        script=out/'preview.map'
+        script.write_text('{ local: _ZTVSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE; };')
+        d.flags=[*d.flags,'-Wl,--version-script='+str(script)]
 if info_writer:
     names=['libswlo.so']
     d.liblists[names[0]]=d.m/'info251.list'
