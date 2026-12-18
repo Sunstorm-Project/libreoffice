@@ -231,3 +231,43 @@ Read totals run to the settled checkpoint. Process counter maxima come
 from watch251 samples and can miss short peaks. In particular RSS on a
 constrained guest reflects page eviction. It cannot establish that the
 working set fits in RAM. No hardware or responsiveness claim follows.
+
+### Calc startup read attribution on the paired 16 MiB image
+
+For the separate SS2 trace run use the same immutable UFS base and stage
+as above. Export SST251_UFS_PREFIX=/export/home/lo37/ for both mapping
+and reporting. The default remains /export/home/lo251/ for earlier disks.
+Run these from ss2-16, with RAW a flattened copy of the halted base disk,
+STAGE the directory containing libreoffice, and TRACE containing the
+QEMU blk_co_preadv reads.trace and driver symbol-io.tsv.
+
+    python3 ufs-map251.py "$RAW" "$STAGE" >ufs37.tsv
+    python3 faults251.py "$TRACE" ufs37.tsv "$STAGE"
+    python3 read-reuse251.py "$TRACE" ufs37.tsv "$STAGE"
+
+The map used for this run had the lo37 prefix set directly. The sample
+ends at the last calc-open counter before entering data. Reads went from
+51859968 to 505772544 bytes over 68761 requests, excluding guest boot.
+The Calc menu was visible. This is one QEMU run with disk settling waits.
+
+| Guest read source | MiB | Distinct package MiB | Repeated package MiB |
+| --- | ---: | ---: | ---: |
+| Code | 138.687 | 29.999 | 108.688 |
+| Link metadata | 117.814 | 14.767 | 103.047 |
+| Other package bytes | 43.232 | 14.889 | 28.343 |
+| Swap | 77.44 | | |
+| Solaris /usr | 30.68 | | |
+| Remaining disk reads | 25.04 | | |
+
+Distinct ranges are unioned by immutable file path and byte offset within
+each phase. They include filesystem read-ahead. These counts cannot
+establish resident memory or predict the savings from removing a library.
+The shared libsofficeapp.so accounted for 130.22 MiB across all sections.
+libepoxy.so accounted for 3.82 MiB. Both are included in the package rows.
+
+Entering 21 and pressing Return added 92.21 MiB of guest reads, including
+18.39 MiB from swap and 64.76 MiB from package files. Run read-reuse251.py
+again with SST251_CUMULATIVE=1 on the paired trace to compare unions from
+launch through each checkpoint. Distinct package bytes increased from
+59.655 to 66.928 MiB. Thus only about 7.27 MiB of package reads during
+this edit were first touches since launch, including any read-ahead.

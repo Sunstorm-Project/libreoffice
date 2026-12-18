@@ -15,7 +15,14 @@ def union(items):
         stop=max(stop,b)
     return size
 print('start end category read_MiB distinct_MiB reread_MiB')
-for first,last in [('test-base','blank'),('blank','formula'),('formula','recalc'),('recalc','back'),('back','saved'),('again-base','reopen')]:
+phases=[('test-base','blank'),('blank','formula'),('formula','recalc'),('recalc','back'),('back','saved'),('again-base','reopen')]
+tags=list(check)
+if tags and tags[0] in ('writer-open-start','calc-open-start','draw-open-start'):
+    phases=list(zip(tags,tags[1:]))
+    # Compare cumulative unions to find newly touched bytes after startup.
+    if os.getenv('SST251_CUMULATIVE')=='1':
+        phases=[(tags[0],end) for end in tags[1:]]
+for first,last in phases:
     spans=defaultdict(list)
     totals=Counter()
     unique=Counter()

@@ -1,5 +1,9 @@
 """Classify guest reads by UFS backing file and ELF section, with exact counter checks."""
 from pathlib import Path
+import os
+prefix=os.environ.get('SST251_UFS_PREFIX','/export/home/lo251/')
+if prefix not in ('/export/home/lo251/','/export/home/lo37/'):
+    raise ValueError('Unexpected guest installation prefix')
 from collections import Counter,defaultdict
 from bisect import bisect_right
 from functools import lru_cache
@@ -9,10 +13,11 @@ ranges=[]
 for line in blockmap.read_text().splitlines():
     start,size,pos,name=line.split('\t',3)
     ranges.append((int(start),int(start)+int(size),int(pos),name))
+if not any(name==prefix+'libreoffice/program/soffice.bin' for _,_,_,name in ranges):
+    raise ValueError('No soffice.bin in block map for '+prefix)
 ranges.sort()
 starts=[x[0] for x in ranges]
 assert all(a[1]<=b[0] for a,b in zip(ranges,ranges[1:]))
-prefix='/export/home/lo251/'
 @lru_cache(None)
 def sections(path):
     with path.open('rb') as f:

@@ -1,6 +1,10 @@
 """Read-only block map for the private Sun-labelled big-endian Solaris UFS1 disk."""
 import mmap,sys,struct,stat
 from pathlib import Path
+import os
+prefix=os.environ.get('SST251_UFS_PREFIX','/export/home/lo251/')
+if prefix not in ('/export/home/lo251/','/export/home/lo37/'):
+    raise ValueError('Unexpected guest installation prefix')
 def unpack(fmt,off):
     return struct.unpack_from('>'+fmt,disk,off)
 def mounted(base,capacity):
@@ -31,7 +35,7 @@ def mounted(base,capacity):
         assert size<=capacity
         pos=0
         children=[]
-        check=path.startswith('/export/home/lo251/libreoffice/program/') and Path(path).name in verify
+        check=path.startswith(prefix+'libreoffice/program/') and Path(path).name in verify
         content=bytearray()
         for j,ptr in enumerate(unpack('15I',addr+40)):
             if pos>=size:break
