@@ -537,3 +537,34 @@ Both pairs passed module-advice251.py's dynamic definition and dependency
 checks. Guest validation remains open. Check plain numeric entry, explicit
 currency formats, locale changes, grouped formula calculation and reopen
 before considering adoption. Measure the locale reads on each path.
+
+### Shared package rereads by file
+
+Use a trace ending at a completed checkpoint, with its UFS block map and
+the exact staged libraries. For the lo37 UFS layout run in ss2-16
+
+    SST251_UFS_PREFIX=/export/home/lo37/ SST251_BY_FILE=1 SST251_OPEN_ONLY=1 \
+        python3 read-reuse251.py "$TRACE" ufs37.tsv "$STAGE" >by-file.tsv
+
+The TSV reports exact bytes by guest path and category. Each interval
+counts repeated reads as total bytes minus the union of file ranges.
+The optional cumulative mode resets at each application's open-start.
+The gap between applications is omitted. The aggregate mode reproduced
+the original single-app Calc report byte for byte. A two-application
+fixture checked duplicate basenames, cross-phase reuse and counter reset.
+
+In the selection-fix run, opening Calc read 436.43 MiB across the guest.
+Writer opened after Calc exited twice and read 390.57 MiB. The rows below
+are repeated package reads within each opening, in MiB, including
+read-ahead. Totals include sections other than text and link metadata.
+
+| File | Calc text | Calc link | Calc total | Writer text | Writer link | Writer total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| libsofficeapp.so | 55.62 | 38.17 | 106.71 | 48.35 | 34.58 | 93.57 |
+| libicui18n.so.78 | 0.31 | 16.16 | 16.57 | 0.54 | 13.86 | 14.53 |
+| libstdc++.so.6 | 2.14 | 10.84 | 14.19 | 1.48 | 9.61 | 11.84 |
+| libuno_cppuhelpergcc3.so.3 | 6.67 | 1.50 | 8.97 | 6.48 | 1.18 | 8.44 |
+| libicuuc.so.78 | 0.83 | 5.37 | 7.48 | 0.73 | 4.60 | 6.34 |
+
+These figures identify repeated I/O. They do not identify the calling
+service or establish how much can be avoided by changing a library.

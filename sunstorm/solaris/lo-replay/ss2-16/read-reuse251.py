@@ -1,9 +1,10 @@
 """Exact re-reads of immutable UFS file ranges. Includes filesystem read-ahead."""
 from collections import Counter,defaultdict
-import sys,runpy,contextlib,os
+from pathlib import Path
+import csv,sys,runpy,contextlib,os
 # Reuse the counter checks, UFS and ELF classifications in faults251.py.
 with open(os.devnull,'w') as sink,contextlib.redirect_stdout(sink),contextlib.redirect_stderr(sink):
-    data=runpy.run_path('faults251.py')
+    data=runpy.run_path(str(Path(__file__).with_name('faults251.py')))
 reads=data['reads']
 check=data['check']
 metadata={'.dynstr','.dynsym','.hash','.gnu.version','.gnu.version_r','.rela.dyn','.rela.plt','.dynamic'}
@@ -14,14 +15,24 @@ def union(items):
         size+=max(0,b-max(a,stop))
         stop=max(stop,b)
     return size
-print('start end category read_MiB distinct_MiB reread_MiB')
+detail=os.getenv('SST251_BY_FILE')=='1'
+if detail:
+    table=csv.writer(sys.stdout,delimiter='\t',lineterminator='\n')
+    table.writerow(('start','end','path','category','read_bytes','distinct_bytes','reread_bytes'))
+else:
+    print('start end category read_MiB distinct_MiB reread_MiB')
 phases=[('test-base','blank'),('blank','formula'),('formula','recalc'),('recalc','back'),('back','saved'),('again-base','reopen')]
 tags=list(check)
 if tags and tags[0] in ('writer-open-start','calc-open-start','draw-open-start'):
-    phases=list(zip(tags,tags[1:]))
-    # Compare cumulative unions to find newly touched bytes after startup.
-    if os.getenv('SST251_CUMULATIVE')=='1':
-        phases=[(tags[0],end) for end in tags[1:]]
+    phases=[]
+    cumulative=os.getenv('SST251_CUMULATIVE')=='1'
+    for a,b in zip(tags,tags[1:]):
+        if a.endswith('-open-start'):
+            baseline=a
+        if not b.endswith('-open-start'):
+            phases.append((baseline if cumulative else a,b))
+    if os.getenv('SST251_OPEN_ONLY')=='1':
+        phases=[(a,b) for a,b in phases if b.endswith('-open')]
 for first,last in phases:
     spans=defaultdict(list)
     totals=Counter()
@@ -32,7 +43,14 @@ for first,last in phases:
             kind='text' if section=='.text' else 'link' if section in metadata else 'other'
             spans[name,kind].append((pos,pos+n))
             totals[kind]+=n
-    for (_,kind),items in spans.items(): unique[kind]+=union(items)
+    for (name,kind),items in spans.items():
+        size=union(items)
+        unique[kind]+=size
+        if detail:
+            read=sum(b-a for a,b in items)
+            assert read>=size
+            table.writerow((first,last,name,kind,read,size,read-size))
+    if detail:continue
     for category in ['text','link','other']:
         a,b=totals[category],unique[category]
         assert a>=b
