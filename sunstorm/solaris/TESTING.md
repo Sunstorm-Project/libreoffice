@@ -694,3 +694,52 @@ type names. This trial does not establish compatibility with additional
 plugins or runtime string lookups. Check startup, editing, scrolling,
 save, reopen, optional provider activation and first and repeated dialog
 use in the guest before adoption. RAM and I/O effects remain unmeasured.
+
+### Shared code reads while scrolling
+
+For the sequential SS2 QEMU replay with the selection shutdown fix,
+16 MiB RAM and 4 MiB/s UFS, run from lo-replay/ss2-16
+
+    python3 phase-cost251.py "$vm" --apps calc writer draw --modes open
+    SST251_UFS_PREFIX=/export/home/lo37/ SST251_SCROLL_PAGES=1 \
+        python3 read-reuse251.py "$vm" "$map" "$stage"
+
+The process sampler and the host checkpoints use different clocks.
+Estimate process boundaries from successive periods without major faults
+and with CPU below 20 ms per guest second. Require the same boundaries at
+15 and 18 seconds and one per expected action. This cannot rule out a
+coincidental match. Quiet CPU is reported separately. Each first session's
+active plus quiet CPU, summed major faults and peak sampled RSS reproduced
+the original process totals. Device reads include the entire guest.
+The action intervals include driver waits and do not measure input latency.
+
+| App and action | Estimated active CPU ms | Estimated major faults | Guest reads MiB |
+| --- | ---: | ---: | ---: |
+| Calc open | 50609 | 56189 | 436.43 |
+| Calc Page Down | 4001 | 2803 | 22.51 |
+| Calc save | 8992 | 14089 | 97.60 |
+| Writer open | 55746 | 51401 | 390.57 |
+| Writer Page Down | 7184 | 2154 | 16.14 |
+| Writer save | 13037 | 16333 | 114.39 |
+| Draw open existing drawing | 46225 | 62173 | 468.32 |
+| Draw Page Down | 1952 | 2383 | 19.65 |
+| Draw save | 8069 | 12270 | 83.38 |
+
+Count distinct 4 KiB file pages intersecting libsofficeapp.so .text
+in each direction. These include filesystem read-ahead. A read does
+not prove execution of a particular function.
+
+| App | Page Down | Return | Read in both |
+| --- | ---: | ---: | ---: |
+| Calc | 1057 | 1064 | 963 |
+| Writer | 777 | 777 | 706 |
+| Draw | 1144 | 1049 | 1007 |
+
+All six intervals read the same 451 pages in common. Repeated reads of
+linker metadata within each Page Down were at most 0.21 MiB per app.
+Evaluate scrolling separately from startup when changing symbol layout.
+Draw's first session peaked at 9960 KiB RSS with 93107 ms CPU and
+112760 major faults. The saved 7450-byte ODG passed ZIP and XML checks
+with 24 paragraphs including Sunstorm SS2. Opening, editing, both scroll
+views and save matched the earlier paired screenshots. Selection differed
+in a 2 by 17 pixel caret rectangle.

@@ -15,6 +15,34 @@ def union(items):
         size+=max(0,b-max(a,stop))
         stop=max(stop,b)
     return size
+if os.getenv('SST251_SCROLL_PAGES')=='1':
+    # File offsets, not virtual addresses. Include all read-ahead intersecting .text.
+    common=[]
+    print('app down_pages back_pages both_pages')
+    for app in ('calc','writer','draw'):
+        tags=[app+'-'+suffix for suffix in ('home','down','back')]
+        if not any(tag in check for tag in tags):
+            continue
+        start,turn,end=[check[tag][1] for tag in tags]
+        if not start < turn < end:
+            raise ValueError(tags)
+        pair=[]
+        for lo,hi in ((start,turn),(turn,end)):
+            pages=set()
+            for off,length in reads[lo:hi]:
+                for name,section,pos,n in data['classify'](off,length,full_path=True):
+                    if section=='.text' and name.endswith('/libsofficeapp.so'):
+                        pages.update(range(pos//4096,(pos+n+4095)//4096))
+            if not pages:
+                raise ValueError('missing shared core text reads for '+app)
+            pair.append(pages)
+        overlap=pair[0]&pair[1]
+        print(app,len(pair[0]),len(pair[1]),len(overlap))
+        common.append(overlap)
+    if not common:
+        raise ValueError('missing scroll phases')
+    print('shared across',len(common),'apps',len(set.intersection(*common)))
+    sys.exit(0)
 by_section=os.getenv('SST251_BY_SECTION')=='1'
 detail=by_section or os.getenv('SST251_BY_FILE')=='1'
 if detail:
