@@ -1,0 +1,328 @@
+#include <string.h>
+#include <stdlib.h>
+#include <Xm/Xm.h>
+#include <Xm/TextF.h>
+#include <Xm/RowColumn.h>
+#include <Xm/CascadeB.h>
+#include <Xm/PushBG.h>
+#include <Xm/ToggleBG.h>
+#include <Xm/SeparatoG.h>
+#include <Xm/Form.h>
+#include <Xm/BulletinB.h>
+#include "wrap251.h"
+#include <X11/Shell.h>
+#include <stdio.h>
+static Display *display;
+static Display *owner;
+static Colormap roleMap;
+static XColor roles[7];
+__attribute__((visibility("hidden")))
+int rolePixel251(Colormap map,unsigned red,unsigned green,unsigned blue,unsigned long *pixel) {
+    unsigned i;
+    if(!display || display!=owner || !roleMap || map!=roleMap) return 0;
+    for(i=0;i<7;i++) {
+        if((roles[i].red>>8)==red && (roles[i].green>>8)==green && (roles[i].blue>>8)==blue) {
+            *pixel=roles[i].pixel;
+            return 1;
+        }
+    }
+    return 0;
+}
+#include "icon-pixmap251.h"
+#include "native-scroll251.inc"
+static XtAppContext ctx;
+static int busy;
+extern void native_activate(void *);
+extern void native_fill(void *,void *);
+extern void native_free(void *);
+static void run(Widget w,XtPointer data,XtPointer unused) {native_activate(data);}
+static void release(Widget w,XtPointer data,XtPointer unused) {native_free(data);}
+static void fill(Widget w,XtPointer data,XtPointer unused) {
+    Widget pane,*children;
+    Cardinal count;
+    XtVaGetValues(w,XmNsubMenuId,&pane,NULL);
+    XtVaGetValues(pane,XmNchildren,&children,XmNnumChildren,&count,NULL);
+    if(count) {
+        Cardinal i;
+        for(i=count;i>0;--i) XtDestroyWidget(children[i-1]);
+    }
+    native_fill(data,pane);
+    if(getenv("SST251_MENU_TRACE")) {
+        XtVaGetValues(pane,XmNnumChildren,&count,NULL);
+        fprintf(stderr,"menu cascade items=%u\n",(unsigned)count);
+    }
+}
+int native_pending(int fd,void *unused) {
+    return display && !busy && (XtAppPending(ctx)&XtIMXEvent);
+}
+#ifdef DIALOG_PLUGIN251
+static void drain_form251(void);
+#endif
+int native_dispatch(int fd,void *unused) {
+    if(!native_pending(fd,NULL)) return 0;
+    busy=1;
+    XtAppProcessEvent(ctx,XtIMXEvent);
+    busy=0;
+#ifdef DIALOG_PLUGIN251
+    drain_form251();
+#endif
+    return 1;
+}
+int native_start(void) {
+    static char name[]="soffice";
+    char *argv[]={name,NULL};
+    int argc=1;
+    XtToolkitInitialize();
+    ctx=XtCreateApplicationContext();
+    display=XtOpenDisplay(ctx,NULL,name,"Office",NULL,0,&argc,argv);
+    return display ? ConnectionNumber(display) : -1;
+}
+void native_stop(void) {
+    while(scrolls) drop_scroll(&scrolls);
+    if(display) XtCloseDisplay(display);
+    memset(icons,0,sizeof(icons)); initialized=0;
+    display=NULL; owner=NULL; roleMap=0;
+    if(ctx) XtDestroyApplicationContext(ctx);
+    ctx=NULL;
+}
+void *native_create(unsigned width,void **menu,void **tools) {
+    Widget shell=XtVaAppCreateShell("office","Office",overrideShellWidgetClass,display,
+        XtNallowShellResize,True,XtNmappedWhenManaged,False,XtNwidth,width,XtNheight,64,NULL);
+    Widget form=XtVaCreateManagedWidget("panel",xmFormWidgetClass,shell,NULL);
+    *menu=XtVaCreateManagedWidget("menu",xmRowColumnWidgetClass,form,
+        XmNrowColumnType,XmMENU_BAR,XmNtopAttachment,XmATTACH_FORM,
+        XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
+    *tools=XtVaCreateManagedWidget("tools",xmBulletinBoardWidgetClass,form,
+        XmNresizePolicy,XmRESIZE_NONE,XmNmarginWidth,0,XmNmarginHeight,0,XmNshadowThickness,0,
+        XmNtopAttachment,XmATTACH_WIDGET,XmNtopWidget,*menu,XmNbottomAttachment,XmATTACH_FORM,
+        XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
+    return shell;
+}
+void native_tool(Widget parent,const char *label,int boundary,int id,void *data) {
+    Pixmap pix=icon251(parent,id);
+    XmString text=XmStringCreateLocalized((char*)label);
+    Widget w=XtVaCreateWidget("tool",xmPushButtonGadgetClass,parent,
+        XmNlabelType,pix ? XmPIXMAP : XmSTRING,XmNlabelPixmap,pix ? pix : XmUNSPECIFIED_PIXMAP,
+        XmNuserData,(XtPointer)(long)boundary, XmNlabelString,text,
+        XmNmarginWidth,3,XmNmarginHeight,1,XmNhighlightThickness,1,NULL);
+    XmStringFree(text);
+    XtAddCallback(w,XmNactivateCallback,run,(XtPointer)data);
+    XtAddCallback(w,XmNdestroyCallback,release,(XtPointer)data);
+}
+int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
+    WidgetList kids;
+    Cardinal n,i;
+    Dimension menuHeight;
+    Position toolsY;
+    struct slot251 *slots;
+    int height;
+    XtVaGetValues(tools,XmNchildren,&kids,XmNnumChildren,&n,NULL);
+    slots=(struct slot251*)XtCalloc(n,sizeof(*slots));
+    for(i=0;i<n;i++) {
+        Dimension w,h;
+        XtPointer tag;
+        XtVaGetValues(kids[i],XmNwidth,&w,XmNheight,&h,XmNuserData,&tag,NULL);
+        slots[i].width=w; slots[i].height=h; slots[i].boundary=(int)(long)tag;
+    }
+    height=wrap251(slots,n,width>4 ? width-4:1)+4;
+    /* The menu's geometry changes when the shell is realized. Measure
+       the toolbar origin after Motif lays out the parent and the menu. */
+    XtVaSetValues(shell,XtNwidth,width,NULL);
+    if(!XtIsRealized(shell)) {
+        XtRealizeWidget(shell);
+        XReparentWindow(display,XtWindow(shell),parent,x,y);
+    }
+    XtVaGetValues(menu,XmNheight,&menuHeight,NULL);
+    XtVaGetValues(tools,XmNy,&toolsY,NULL);
+    if(toolsY>menuHeight) menuHeight=toolsY;
+    XtVaSetValues(shell,XtNheight,height+menuHeight,NULL);
+    for(i=0;i<n;i++)
+        XtVaSetValues(kids[i],XmNx,slots[i].x+2,XmNy,slots[i].y+2,NULL);
+    XtFree((char*)slots);
+    if(n && !XtIsManaged(kids[0])) XtManageChildren(kids,n);
+
+    XtVaGetValues(tools,XmNy,&toolsY,NULL);
+    if(toolsY>menuHeight) menuHeight=toolsY;
+    XtVaSetValues(shell,XtNheight,height+menuHeight,NULL);
+    XMoveResizeWindow(display,XtWindow(shell),x,y,width,height+menuHeight);
+    XtMapWidget(shell);
+    fprintf(stderr,"toolbar y=%d height=%d menu=%d\n",toolsY,height,menuHeight);
+    XFlush(display);
+    return height+menuHeight;
+}
+void native_destroy(Widget shell) {XtDestroyWidget(shell);}
+void native_add(Widget parent,const char *label,int cascade,int enabled,int kind,int checked,unsigned mnemonic,const char *shortcut,void *data) {
+    Widget w;
+    XmString text;
+    if(!label) {XtVaCreateManagedWidget("sep",xmSeparatorGadgetClass,parent,NULL); return;}
+    text=XmStringCreateLocalized((char*)label);
+    if(cascade) {
+        Widget pane=XmCreatePulldownMenu(parent,"sub",NULL,0);
+        w=XtVaCreateManagedWidget("menu",xmCascadeButtonWidgetClass,parent,
+            XmNsubMenuId,pane,XmNlabelString,text,NULL);
+        XtAddCallback(w,XmNcascadingCallback,fill,(XtPointer)data);
+    } else if(kind) {
+        w=XtVaCreateManagedWidget("choice",xmToggleButtonGadgetClass,parent,
+            XmNlabelString,text,XmNset,checked ? True : False,
+            XmNindicatorType,kind==2 ? XmONE_OF_MANY : XmN_OF_MANY,NULL);
+        XtAddCallback(w,XmNvalueChangedCallback,run,(XtPointer)data);
+    } else {
+        w=XtVaCreateManagedWidget("button",xmPushButtonGadgetClass,parent,
+            XmNlabelString,text,NULL);
+        XtAddCallback(w,XmNactivateCallback,run,(XtPointer)data);
+    }
+    XtAddCallback(w,XmNdestroyCallback,release,(XtPointer)data);
+    if(mnemonic) XtVaSetValues(w,XmNmnemonic,(KeySym)mnemonic,NULL);
+    /* VCL owns the actual shortcuts, so avoid installing a second grab. */
+    if(!cascade && shortcut && *shortcut) {
+        XmString acc=XmStringCreateLocalized((char*)shortcut);
+        XtVaSetValues(w,XmNacceleratorText,acc,NULL);
+        XmStringFree(acc);
+    }
+    XtSetSensitive(w,enabled);
+    XmStringFree(text);
+}
+int native_focus(Widget menu, XKeyEvent *key) {
+    XEvent event;
+    WidgetList buttons;
+    Cardinal count,i;
+    KeySym wanted=NoSymbol;
+    int trace=getenv("SST251_MENU_TRACE")!=NULL;
+    if(trace) fprintf(stderr,"menu focus state=%x mapped=%d\n",key->state,XtIsRealized(menu));
+    if(!XtIsRealized(menu)) return 0;
+    if(key->state & Mod1Mask) {
+        wanted=XLookupKeysym(key,0);
+        if(wanted>='A' && wanted<='Z') wanted+='a'-'A';
+        if(wanted<'a' || wanted>'z') return 0;
+    }
+    XtVaGetValues(menu,XmNchildren,&buttons,XmNnumChildren,&count,NULL);
+    for(i=0;i<count;i++) {
+        Widget child=buttons[i];
+        if(!XtIsManaged(child) || !XtIsSensitive(child) || !XmIsCascadeButton(child)) continue;
+        if(wanted!=NoSymbol) {
+            KeySym sym=NoSymbol;
+            XtVaGetValues(child,XmNmnemonic,&sym,NULL);
+            if(sym>='A' && sym<='Z') sym+='a'-'A';
+            if(sym!=wanted) continue;
+        }
+        memset(&event,0,sizeof(event));
+        event.xkey=*key;
+        event.xkey.display=display;
+        event.xkey.window=XtWindow(child);
+        event.xkey.subwindow=None;
+        event.xkey.serial=LastKnownRequestProcessed(display);
+        /* The reparented Xt shell has no traversal focus. Invoke the
+           native cascade's press/release actions locally, without sending
+           pointer events to the X server or moving the user's pointer. */
+        if(trace) fprintf(stderr,"menu select index=%u\n",(unsigned)i);
+        {
+            Dimension width,height;
+            Position rx,ry;
+            XtVaGetValues(child,XmNwidth,&width,XmNheight,&height,NULL);
+            XtTranslateCoords(child,width/2,height/2,&rx,&ry);
+            event.xbutton.type=ButtonPress;
+            event.xbutton.x=width/2;
+            event.xbutton.y=height/2;
+            event.xbutton.x_root=rx;
+            event.xbutton.y_root=ry;
+            event.xbutton.button=Button1;
+            event.xbutton.state=0;
+            event.xbutton.same_screen=True;
+            XtCallActionProc(child,"MenuBarSelect",&event,NULL,0);
+            event.xbutton.type=ButtonRelease;
+            event.xbutton.state=Button1Mask;
+            XtCallActionProc(child,"DoSelect",&event,NULL,0);
+        }
+        XFlush(display);
+        return 1;
+    }
+    return 0;
+}
+
+void *native_strip(void **box) {
+    Widget shell=XtVaAppCreateShell("drawing","Office",overrideShellWidgetClass,display,
+        XtNallowShellResize,True,XtNmappedWhenManaged,False,XtNwidth,32,XtNheight,400,NULL);
+    *box=XtVaCreateManagedWidget("drawingTools",xmBulletinBoardWidgetClass,shell,
+        XmNresizePolicy,XmRESIZE_NONE,XmNmarginWidth,0,XmNmarginHeight,0,
+        XmNshadowThickness,0,NULL);
+    return shell;
+}
+int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int height) {
+    WidgetList kids;
+    Cardinal count,i;
+    int w;
+    struct slot251 *slots;
+    if(height<40 || width<80) {
+        if(XtIsRealized(shell)) XtUnmapWidget(shell);
+        return 0;
+    }
+    XtVaGetValues(box,XmNchildren,&kids,XmNnumChildren,&count,NULL);
+    slots=(struct slot251*)XtCalloc(count,sizeof(*slots));
+    for(i=0;i<count;++i) {
+        Dimension bw,bh;
+        XtPointer tag;
+        XtVaGetValues(kids[i],XmNwidth,&bw,XmNheight,&bh,XmNuserData,&tag,NULL);
+        slots[i].width=bw; slots[i].height=bh; slots[i].boundary=(int)(long)tag;
+    }
+    w=vertical251(slots,count,height-4)+4;
+    if(w>width-48) {
+        XtFree((char*)slots);
+        if(XtIsRealized(shell)) XtUnmapWidget(shell);
+        return 0;
+    }
+    XtVaSetValues(shell,XtNwidth,w,XtNheight,height,NULL);
+    if(!XtIsRealized(shell)) {
+        XtRealizeWidget(shell);
+        XReparentWindow(display,XtWindow(shell),parent,x,y);
+    }
+    for(i=0;i<count;++i)
+        XtVaSetValues(kids[i],XmNx,slots[i].x+2,XmNy,slots[i].y+2,NULL);
+    XtFree((char*)slots);
+    if(count && !XtIsManaged(kids[0])) XtManageChildren(kids,count);
+    XMoveResizeWindow(display,XtWindow(shell),x,y,w,height);
+    XtMapWidget(shell);
+    XFlush(display);
+    return w;
+}
+
+#include "palette251.h"
+/* Get the actual X pixel roles from CDE instead of an office color scheme. */
+int native_palette(unsigned *out) {
+    static unsigned palette[7];
+
+    if(!display) return 0;
+    if(owner!=display) {
+        Widget shell=XtVaAppCreateShell("office","Office",overrideShellWidgetClass,display,NULL);
+        Widget panel=XtVaCreateWidget("panel",xmFormWidgetClass,shell,NULL);
+        Widget field=XtVaCreateWidget("field",xmTextFieldWidgetClass,panel,NULL);
+        XColor colors[7];
+        Colormap cmap;
+        unsigned i;
+        XtVaGetValues(panel,XmNbackground,&colors[0].pixel,XmNforeground,&colors[1].pixel,
+            XmNtopShadowColor,&colors[2].pixel,XmNbottomShadowColor,&colors[3].pixel,
+            XmNhighlightColor,&colors[4].pixel,XmNcolormap,&cmap,NULL);
+        XtVaGetValues(field,XmNbackground,&colors[5].pixel,XmNforeground,&colors[6].pixel,NULL);
+        XQueryColors(display,cmap,colors,7);
+        for(i=0;i<7;++i)
+            palette[i]=ui_color251(colors[i].red>>8,colors[i].green>>8,colors[i].blue>>8);
+        if(getenv("SST251_FILL")) {
+            roleMap=cmap;
+            memcpy(roles,colors,sizeof(roles));
+            palette[0]=((unsigned)(colors[0].red>>8)<<16) |
+                       ((unsigned)(colors[0].green>>8)<<8) | (colors[0].blue>>8);
+            if(getenv("SST251_FILL_TRACE"))
+                fprintf(stderr,"role251 face=%06x pixel=%lu\n",palette[0],roles[0].pixel);
+        }
+        XtDestroyWidget(shell);
+        owner=display;
+        fprintf(stderr,"CDE face=%06x text=%06x field=%06x ink=%06x\n",
+            palette[0],palette[1],palette[5],palette[6]);
+    }
+    if(palette[0]==palette[1] || palette[5]==palette[6]) return 0;
+    memcpy(out,palette,sizeof(palette));
+    return 1;
+}
+
+#ifdef NATIVE_WARNING251
+#include "native-warning251.inc"
+#endif

@@ -1,0 +1,90 @@
+#include <Xm/ScrollBar.h>
+#include "scroll251.h"
+extern int native_register(void);
+struct NativeScroll {
+    void *key;
+    Widget shell,bar;
+    struct Scroll251 state;
+    void (*notify)(void*,int,int);
+    int reverse;
+    struct NativeScroll *next;
+};
+static struct NativeScroll *scrolls;
+static void scroll_changed(Widget w,XtPointer arg,XtPointer data) {
+    struct NativeScroll *item=(struct NativeScroll*)arg;
+    XmScrollBarCallbackStruct *event=(XmScrollBarCallbackStruct*)data;
+    /* Only commit the drag on release. DoScroll can synchronously dispose us. */
+    item->state.value=event->value;
+    if(item->notify) {
+        int reason=5;
+        switch(event->reason) {
+        case XmCR_DECREMENT: reason=1;break;
+        case XmCR_INCREMENT: reason=2;break;
+        case XmCR_PAGE_DECREMENT: reason=3;break;
+        case XmCR_PAGE_INCREMENT: reason=4;break;
+        }
+        item->notify(item->key,event->value,reason);
+    } else item->state.change(item->key,event->value);
+}
+static void drop_scroll(struct NativeScroll **link) {
+    struct NativeScroll *item=*link;
+    *link=item->next;
+    XtRemoveAllCallbacks(item->bar,XmNvalueChangedCallback);
+    XtRemoveAllCallbacks(item->bar,XmNincrementCallback);
+    XtRemoveAllCallbacks(item->bar,XmNdecrementCallback);
+    XtRemoveAllCallbacks(item->bar,XmNpageIncrementCallback);
+    XtRemoveAllCallbacks(item->bar,XmNpageDecrementCallback);
+    if(item->notify) {
+        XUnmapWindow(display,XtWindow(item->shell));
+        XReparentWindow(display,XtWindow(item->shell),DefaultRootWindow(display),0,0);
+        XSync(display,False);
+    }
+    XtDestroyWidget(item->shell);
+    XtFree((char*)item);
+}
+int sst251_embedded_scroll_v1(void *key,const struct Scroll251 *s,int reverse,void (*notify)(void*,int,int)) {
+    struct NativeScroll **link=&scrolls,*item;
+    while(*link && (*link)->key!=key) link=&(*link)->next;
+    if(*link && (!s || (*link)->state.parent!=s->parent ||
+        (*link)->state.horizontal!=s->horizontal)) drop_scroll(link);
+    if(!s || (!notify && !scroll_valid251(s)) || !native_register() || !display) return 0;
+    item=*link;
+    if(!item || item->key!=key) {
+        item=(struct NativeScroll*)XtCalloc(1,sizeof(*item));
+        item->next=*link; *link=item; item->key=key;
+        item->shell=XtVaAppCreateShell("scroll","Office",overrideShellWidgetClass,display,
+            XtNmappedWhenManaged,False,XtNwidth,s->w,XtNheight,s->h,NULL);
+        item->bar=XtVaCreateManagedWidget("scrollbar",xmScrollBarWidgetClass,item->shell,
+            XmNorientation,s->horizontal?XmHORIZONTAL:XmVERTICAL,
+            XmNtraversalOn,False,XmNhighlightThickness,0,NULL);
+        XtAddCallback(item->bar,XmNvalueChangedCallback,scroll_changed,(XtPointer)item);
+        item->notify=notify;
+        if(notify) {
+            XtAddCallback(item->bar,XmNincrementCallback,scroll_changed,(XtPointer)item);
+            XtAddCallback(item->bar,XmNdecrementCallback,scroll_changed,(XtPointer)item);
+            XtAddCallback(item->bar,XmNpageIncrementCallback,scroll_changed,(XtPointer)item);
+            XtAddCallback(item->bar,XmNpageDecrementCallback,scroll_changed,(XtPointer)item);
+        }
+        XtRealizeWidget(item->shell);
+        XReparentWindow(display,XtWindow(item->shell),s->parent,s->x,s->y);
+    } else if(item->reverse==reverse && !memcmp(&item->state,s,sizeof(*s))) return 1;
+    item->reverse=reverse;
+    XtVaSetValues(item->bar,XmNprocessingDirection,s->horizontal?
+        (reverse?XmMAX_ON_LEFT:XmMAX_ON_RIGHT):(reverse?XmMAX_ON_TOP:XmMAX_ON_BOTTOM),
+        XmNminimum,s->min,XmNmaximum,s->max,
+        XmNvalue,s->value,XmNsliderSize,s->visible,XmNincrement,s->line,
+        XmNpageIncrement,s->page,XmNsensitive,s->enabled,NULL);
+    if(item->state.x!=s->x || item->state.y!=s->y ||
+       item->state.w!=s->w || item->state.h!=s->h) {
+        XtVaSetValues(item->shell,XtNwidth,s->w,XtNheight,s->h,NULL);
+        XMoveResizeWindow(display,XtWindow(item->shell),s->x,s->y,s->w,s->h);
+        XtMapWidget(item->shell);
+    }
+    item->state=*s;
+    XFlush(display);
+    return 1;
+}
+int sst251_scroll(void *key,const struct Scroll251 *s) {
+    return sst251_embedded_scroll_v1(key,s,0,NULL);
+}
+#include "native-strip251.inc"

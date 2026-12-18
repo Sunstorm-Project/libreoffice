@@ -1,0 +1,146 @@
+#include <Xm/DrawingA.h>
+#include <X11/Xutil.h>
+/* Widget-owned binding. The form detaches the borrowed Weld surface
+   before requesting widget destruction, including on partial builds. */
+struct canvas_binding251 { struct canvas251 *surface; unsigned refs; int im,focused,cursorShape; };
+#include "native-canvas-input251.inc"
+static void release_canvas251(struct canvas_binding251 *b) {
+    if(--b->refs==0) XtFree((char *)b);
+}
+static void detach_canvas251(Widget w) {
+    struct canvas_binding251 *b=NULL;
+    XtVaGetValues(w,XmNuserData,&b,NULL);
+    if(b && b->surface) {
+        if(b->im) {XmImUnregister(w);b->im=0;}
+        if(b->surface->widget==w) {
+            b->surface->widget=NULL;
+            b->surface->refresh=NULL;
+            b->surface->configure=NULL;
+        }
+        b->surface=NULL;
+    }
+}
+/* Per-expose scratch space, independent of the document size. Read the
+   installed colormap without allocating cells or dithering UI colors. */
+struct paint_cache251 {
+    XColor colors[256];
+    unsigned long keys[256],pixels[256];
+    int ready;
+};
+static int paint_at251(Widget w,Drawable dest,struct canvas251 *c,XWindowAttributes attr,
+                           int x,int y,int width,int height,int dx,int dy,struct paint_cache251 *cache) {
+    XColor *colors=cache->colors;
+    unsigned long *keys=cache->keys,*pixels=cache->pixels;
+    XImage *image;
+    GC gc;
+    int i,j,n,bg;
+    Pixel background;
+    n=attr.visual->map_entries;
+    if(n<1 || n>256) return 0;
+    XtVaGetValues(w,XmNbackground,&background,NULL);
+    bg=background<(Pixel)n?(int)background:0;
+    if(!cache->ready) {
+        for(i=0;i<n;i++) colors[i].pixel=i;
+        if(!XQueryColors(display,attr.colormap,colors,n)) return 0;
+        memset(keys,0,sizeof(cache->keys));
+        cache->ready=1;
+    }
+    image=XCreateImage(display,attr.visual,8,ZPixmap,0,NULL,width,8,8,0);
+    if(!image) return 0;
+    image->data=calloc(8,image->bytes_per_line);
+    if(!image->data) {XDestroyImage(image);return 0;}
+    gc=XCreateGC(display,dest,0,NULL);
+    if(!gc) {XDestroyImage(image);return 0;}
+    for(j=0;j<height;j++) {
+        int row=j%8;
+        for(i=0;i<width;i++) {
+            unsigned long pixel=c->pixel(c->data,x+i,y+j);
+            int a=(pixel>>24)&255;
+            int r=(pixel>>16)&255,g=(pixel>>8)&255,b=pixel&255;
+            int slot=(r*17+g*7+b*3+a)&255;
+            if(!a) {XPutPixel(image,i,row,background);continue;}
+            if(keys[slot]!=pixel) {
+                int k,best=200000;
+                if(a!=255) {
+                    r=(r*a+(colors[bg].red>>8)*(255-a))/255;
+                    g=(g*a+(colors[bg].green>>8)*(255-a))/255;
+                    b=(b*a+(colors[bg].blue>>8)*(255-a))/255;
+                }
+                for(k=0;k<n;k++) {
+                    int dr=r-(colors[k].red>>8),dg=g-(colors[k].green>>8),db=b-(colors[k].blue>>8);
+                    int score=dr*dr+dg*dg+db*db;
+                    if(score<best) {best=score;pixels[slot]=k;if(!score) break;}
+                }
+                keys[slot]=pixel;
+            }
+            XPutPixel(image,i,row,pixels[slot]);
+        }
+        if(row==7 || j==height-1)
+            XPutImage(display,dest,gc,image,0,0,dx,dy+j-row,width,row+1);
+    }
+    XFreeGC(display,gc);
+    XDestroyImage(image);
+    return 1;
+}
+static int paint_pixels251(Widget w,Drawable dest,struct canvas251 *c,XWindowAttributes attr,
+                           int x,int y,int width,int height) {
+    struct paint_cache251 cache;
+    cache.ready=0;
+    return paint_at251(w,dest,c,attr,x,y,width,height,x,y,&cache);
+}
+static void expose_canvas251(Widget w,XtPointer data,XtPointer event) {
+    struct canvas_binding251 *binding=(struct canvas_binding251 *)data;
+    struct canvas251 *c=binding->surface;
+    XmDrawingAreaCallbackStruct *cb=(XmDrawingAreaCallbackStruct *)event;
+    XWindowAttributes attr;
+    int x=0,y=0,width,height;
+    if(!c || !XtIsRealized(w) || !XGetWindowAttributes(display,XtWindow(w),&attr) || attr.depth!=8) return;
+    width=attr.width;height=attr.height;
+    if(cb && cb->event && cb->event->type==Expose) {
+        XExposeEvent *e=&cb->event->xexpose;
+        x=e->x;y=e->y;width=e->width;height=e->height;
+    }
+    if(width<=0 || height<=0) return;
+    ++binding->refs;
+    if(!c->begin(c->data,attr.width,attr.height,x,y,width,height) || !binding->surface) {
+        release_canvas251(binding);
+        return;
+    }
+    paint_pixels251(w,XtWindow(w),c,attr,x,y,width,height);
+    c->end(c->data);
+    release_canvas251(binding);
+}
+static void canvas_input251(Widget w,XtPointer data,XEvent *e,Boolean *dispatch) {
+    struct canvas_binding251 *binding=(struct canvas_binding251 *)data;
+    struct canvas251 *c=binding->surface;
+    if(!c || !c->input) return;
+    if(e->type!=ButtonPress && e->type!=ButtonRelease && e->type!=MotionNotify) {
+        canvas_key251(w,binding,e,dispatch);
+        return;
+    }
+    if(e->type==ButtonPress || e->type==ButtonRelease || e->type==MotionNotify) {
+        int kind=e->type==ButtonPress?1:e->type==ButtonRelease?2:3;
+        int button=kind==3?0:e->xbutton.button;
+        if(c->input(c->data,kind,e->xbutton.x,e->xbutton.y,button,e->xbutton.state)) *dispatch=False;
+    }
+}
+static void canvas_refresh251(void *widget,int x,int y,int w,int h) {
+    Widget canvas=(Widget)widget;
+    if(XtIsRealized(canvas)) XClearArea(display,XtWindow(canvas),x,y,w,h,True);
+}
+static void forget_canvas251(Widget w,XtPointer data,XtPointer unused) {
+    detach_canvas251(w);
+    release_canvas251((struct canvas_binding251 *)data);
+}
+static Widget make_canvas251(Widget parent,struct canvas251 *c) {
+    struct canvas_binding251 *binding=(struct canvas_binding251 *)XtCalloc(1,sizeof(*binding));
+    Widget w=XtVaCreateManagedWidget("canvas",xmDrawingAreaWidgetClass,parent,
+        XmNwidth,c->width,XmNheight,c->height,XmNresizePolicy,XmRESIZE_NONE,XmNuserData,binding,NULL);
+    binding->surface=c;binding->refs=1;
+    c->widget=w;c->refresh=canvas_refresh251;c->configure=configure_canvas251;
+    XtAddCallback(w,XmNexposeCallback,expose_canvas251,(XtPointer)binding);
+    XtAddCallback(w,XmNdestroyCallback,forget_canvas251,(XtPointer)binding);
+    if(c->input) XtAddEventHandler(w,ButtonPressMask|ButtonReleaseMask|ButtonMotionMask|KeyPressMask|KeyReleaseMask|FocusChangeMask|StructureNotifyMask,
+        False,canvas_input251,(XtPointer)binding);
+    return w;
+}

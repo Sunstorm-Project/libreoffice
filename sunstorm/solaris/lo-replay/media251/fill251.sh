@@ -1,0 +1,30 @@
+#!/bin/bash
+set -eu
+cd /out/media251
+export NATIVE_WARNING251=1 INFO_PLUGIN251=1 DIALOG_PLUGIN251=1
+source <(head -8 native-gen251.sh)
+python3 - <<'PY'
+from pathlib import Path as P
+s=P('copy8-251.cxx').read_text()
+k='void X11CairoSalGraphicsImpl::drawRect('
+a='    mrCairoCommon.drawRect('
+assert s.count(k)==s.count(a)==1 and 'SST251_XSCROLL' in s
+P('fill251.cxx').write_text(s.replace(k,'#include "fill251.inc"\n'+k).replace(a,'''    if (getenv("SST251_FILL") && fillIndexed251(mrCairoCommon,mrParent.maX11Common,nX,nY,nWidth,nHeight))
+        return;
+'''+a))
+s=P('dialog-plugin251.list').read_text()
+for old,new in [('copy8-251','fill251'),('native-widget','fill-widget251'),('native-panel','fill-panel251')]:
+    assert s.count('/'+old+'.o')==1
+    s=s.replace('/'+old+'.o','/'+new+'.o')
+P('fill251.list').write_text(s)
+PY
+for src in fill251 native-panel; do
+    target=$src
+    if [[ $src == native-panel ]]; then target=fill-panel251; fi
+    sparc-sun-solaris2.7-g++ "${flags[@]}" -I/src/vcl/unx/generic/gdi -UVCL_DLLIMPLEMENTATION -DVCLPLUG_GEN_IMPLEMENTATION -c "$src.cxx" -o "$target.o"
+done
+python3 fill-panel251.py
+source <(sed -n '/^cc=/,/^"\$cc"/p' native-gen251.sh|sed 's/native-widget.o/fill-widget251.o/;s/native-panel.c/fill-widget251.c/')
+COPY8251=1 SERVICE_ADVICE251=1 FILL251=1 python3 module-advice251.py
+tar -xOf fill251.tar libvclplug_genlo.so >fill251.so
+grep -aq SST251_FILL fill251.so

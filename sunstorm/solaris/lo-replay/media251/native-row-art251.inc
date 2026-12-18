@@ -1,0 +1,158 @@
+static void draw_cell_text251(Widget w,XmFontList font,const char *text,int align,
+    int x,int y,int width,int height,struct rowstyle251 *style) {
+    XGCValues values;
+    Pixel bg,fg;
+    GC gc;
+    XmString label;
+    XRectangle clip;
+    if(!text || !font || width<1 || height<1) return;
+    XtVaGetValues(w,XmNforeground,&fg,XmNbackground,&bg,NULL);
+    if(style->selected) {Pixel tmp=bg;bg=fg;fg=tmp;}
+    else if(style->rgb>=0) fg=desktop_ink251(w,fg,bg,style->rgb);
+    values.foreground=bg;
+    gc=XCreateGC(display,XtWindow(w),GCForeground,&values);
+    if(!gc) return;
+    XFillRectangle(display,XtWindow(w),gc,x,y,width,height);
+    if(!style->custom && *text) {
+        int alignment=align==2?XmALIGNMENT_END:align==1?XmALIGNMENT_CENTER:XmALIGNMENT_BEGINNING;
+        label=XmStringCreateLtoR((char *)text,XmFONTLIST_DEFAULT_TAG);
+        clip.x=x;clip.y=y;clip.width=width;clip.height=height;
+        XSetForeground(display,gc,fg);
+        XmStringDraw(display,XtWindow(w),font,label,gc,x,y,width,alignment,XmSTRING_DIRECTION_L_TO_R,&clip);
+        if(style->bold)
+            XmStringDraw(display,XtWindow(w),font,label,gc,x+1,y,width,alignment,XmSTRING_DIRECTION_L_TO_R,&clip);
+        XmStringFree(label);
+    }
+    XFreeGC(display,gc);
+}
+/* Defer until XmList finishes its own expose. A single pending redraw
+   covers a batch of input, scrollbar and expose events. */
+static void paint_rows251(XtPointer data,XtIntervalId *id) {
+    struct widget_binding251 *b=(struct widget_binding251 *)data;
+    Widget w=b->w;
+    struct widgetops251 *ops=b->state;
+    struct layout251 *l;
+    int i,top,count,visible,j,cols;
+    XmFontList fonts=NULL;
+    XWindowAttributes attrs;
+    struct paint_cache251 cache;
+    int haveAttrs=0;
+    cache.ready=0;
+    b->artTimer=0;
+    if(!w || !ops || !ops->art || !XtIsRealized(w) || !XtIsManaged(w)) return;
+    for(i=0;i<b->form->count;i++) if(b->form->widgets[i]==w) break;
+    if(i==b->form->count) return;
+    l=b->form->layout+i;
+    XtVaGetValues(w,XmNtopItemPosition,&top,XmNitemCount,&count,XmNvisibleItemCount,&visible,
+        XmNfontList,&fonts,NULL);
+    cols=l->ncols?l->ncols:1;
+    for(i=top;i<=count && i<top+visible;i++) {
+        Position x,y;
+        Dimension width,height;
+        int offset=0,size,prefix=0;
+        struct treehit251 *hit=l->hits?l->hits+i-1:NULL;
+        const char *cell=hit?hit->row:NULL;
+        if(!XmListPosToBounds(w,i,&x,&y,&width,&height)) continue;
+        size=height>16?16:height;
+        if(!size) continue;
+        if(hit) {
+            prefix=hit->indent+4*(hit->toggle+hit->branch);
+            if(l->ncols) cell+=strlen(cell)+1;
+            else cell+=prefix;
+        }
+        for(j=0;j<cols;j++) {
+            struct canvas251 *c;
+            struct rowstyle251 style={0};
+            int dx=offset,align=0;
+            const char *text=cell;
+            if(l->ncols) {
+                if(!cell) break;
+                align=*cell?*cell-1:l->columns[j].align;
+                text=cell+1;
+                cell=text+strlen(text)+1;
+                if(!l->columns[j].visible) continue;
+                offset+=l->columns[j].measured;
+            } else offset=width;
+            if(!j && prefix && fonts) dx+=prefix_width251(fonts,hit->row,prefix);
+            style.width=offset-dx;style.height=height;style.rgb=-1;
+            if(style.width<1) continue;
+            style.selected=XmListPosSelected(w,i);
+            c=ops->art(ops->artOwner,i-1,j,size,&style);
+            if(style.custom || style.bold || style.rgb>=0)
+                draw_cell_text251(w,fonts,text,align,x+dx,y,style.width,height,&style);
+            if(!c) continue;
+            if(!haveAttrs) {
+                if(!XGetWindowAttributes(display,XtWindow(w),&attrs) || attrs.depth!=8) return;
+                haveAttrs=1;
+            }
+            if(!c->begin(c->data,c->width,c->height,0,0,c->width,c->height)) continue;
+            paint_at251(w,XtWindow(w),c,attrs,0,0,c->width,c->height,x+dx,y+(height-c->height)/2,&cache);
+            c->end(c->data);
+        }
+    }
+}
+static void hide_row_tip251(struct widget_binding251 *b) {
+    if(b->tipTimer) {XtRemoveTimeOut(b->tipTimer);b->tipTimer=0;}
+    if(b->tipShell) {XtDestroyWidget(b->tipShell);b->tipShell=NULL;}
+}
+static void show_row_tip251(XtPointer data,XtIntervalId *id) {
+    struct widget_binding251 *b=(struct widget_binding251 *)data;
+    Widget w=b->w,label;
+    Window root,child;
+    int x,y,rx,ry,pos;
+    unsigned mask;
+    const char *text;
+    Dimension width,height;
+    b->tipTimer=0;
+    if(!w || !b->state || !b->state->tip || !XtIsRealized(w) ||
+       !XQueryPointer(display,XtWindow(w),&root,&child,&rx,&ry,&x,&y,&mask)) return;
+    pos=XmListYToPos(w,y);
+    if(pos<1 || !(text=b->state->tip(b->state->artOwner,pos-1))) return;
+    b->tipShell=XtVaCreatePopupShell("rowHelp",overrideShellWidgetClass,w,XtNallowShellResize,True,NULL);
+    label=XtVaCreateManagedWidget("help",xmLabelWidgetClass,b->tipShell,NULL);
+    label251(label,text);
+    XtVaGetValues(label,XmNwidth,&width,XmNheight,&height,NULL);
+    if(rx+width>WidthOfScreen(XtScreen(w))) rx=WidthOfScreen(XtScreen(w))-width;
+    ry+=18;
+    if(ry+height>HeightOfScreen(XtScreen(w))) ry-=height+24;
+    XtVaSetValues(b->tipShell,XtNx,rx<0?0:rx,XtNy,ry<0?0:ry,NULL);
+    XtPopup(b->tipShell,XtGrabNone);
+}
+static void queue_rows251(struct widget_binding251 *b) {
+    if(b && b->state && b->state->art && !b->artTimer)
+        b->artTimer=XtAppAddTimeOut(ctx,0,paint_rows251,(XtPointer)b);
+}
+static void row_input251(Widget w,XtPointer data,XEvent *ev,Boolean *dispatch) {
+    struct widget_binding251 *b=(struct widget_binding251 *)data;
+    if(!b->state || !b->state->art) return;
+    if(ev->type!=Expose) hide_row_tip251(b);
+    if(ev->type==MotionNotify && !(ev->xmotion.state&Button1Mask)) {
+        if(b->state->tip) b->tipTimer=XtAppAddTimeOut(ctx,600,show_row_tip251,data);
+    } else if(ev->type!=LeaveNotify) queue_rows251(b);
+}
+static void row_scroll251(Widget w,XtPointer data,XtPointer call) {
+    struct widget_binding251 *b=(struct widget_binding251 *)data;
+    hide_row_tip251(b);
+    queue_rows251(b);
+}
+static void watch_rows251(struct widget_binding251 *b,int attach) {
+    int i;
+    if(!attach) {
+        if(b->artTimer) XtRemoveTimeOut(b->artTimer);
+        b->artTimer=0;
+        hide_row_tip251(b);
+    }
+    if(attach) XtAddEventHandler(b->w,ExposureMask|StructureNotifyMask|PointerMotionMask|LeaveWindowMask|
+        ButtonPressMask|ButtonReleaseMask|KeyPressMask,False,row_input251,(XtPointer)b);
+    for(i=0;i<2;i++) {
+        Widget bar=find_bar251(b->w,i);
+        if(!bar) continue;
+        if(attach) {
+            XtAddCallback(bar,XmNvalueChangedCallback,row_scroll251,(XtPointer)b);
+            XtAddCallback(bar,XmNdragCallback,row_scroll251,(XtPointer)b);
+        } else {
+            XtRemoveCallback(bar,XmNvalueChangedCallback,row_scroll251,(XtPointer)b);
+            XtRemoveCallback(bar,XmNdragCallback,row_scroll251,(XtPointer)b);
+        }
+    }
+}

@@ -1,0 +1,67 @@
+#!/bin/ksh
+set -eu
+umask 077
+ulimit -c 0
+d=/var/tmp/lo251.$$
+mkdir "$d" "$d/profile" "$d/profile/user"
+cp /mnt/lean-profile.xcu "$d/profile/user/registrymodifications.xcu"
+cp /mnt/blank.odt "$d"
+chmod 600 "$d/blank.odt"
+base=/mnt/libreoffice/program
+export LD_LIBRARY_PATH="$base:/usr/openwin/lib:/usr/dt/lib" LC_ALL=C
+export SST251_MOTIF=1
+if test "${UFS251:-0}" = 1; then
+    # Stage before starting the process sampler. Use a fresh private path.
+    ufs=/export/home/lo251.$$
+    free=$(df -k /export/home | awk 'END {print $(NF-2)}')
+    case "$free" in ''|*[!0-9]*) exit 2;; esac
+    test "$free" -ge 98304 || { echo "Insufficient staging space"; exit 2; }
+    mkdir "$ufs"
+    cp "$base/libsofficeapp.so" "$ufs/"
+    cmp "$base/libsofficeapp.so" "$ufs/libsofficeapp.so"
+    export LD_LIBRARY_PATH="$ufs:$LD_LIBRARY_PATH"
+    echo "Verify mapping with pldd before attributing reads to $ufs"
+fi
+if test -f /mnt/fixed/libicuuc.so.78; then
+    export LD_LIBRARY_PATH=/mnt/fixed:$LD_LIBRARY_PATH
+fi
+if test "${PIPE251:-0}" = 1; then
+    test -f /mnt/pipewake/libuno_sal.so.3
+    export LD_LIBRARY_PATH=/mnt/pipewake:$LD_LIBRARY_PATH
+fi
+export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
+export HOME=$d TMPDIR=$d SAL_USE_VCLPLUGIN=gen FONTCONFIG_FILE=/mnt/fonts.conf FONTCONFIG_PATH=/mnt
+cd "$d"
+echo "$d"
+uname -a
+swap -s || echo swap-report-status=$?
+. "$base/start-prng.sh"
+if test "${1:-}" = version; then
+"$base/soffice.bin" "-env:UserInstallation=file://$d/profile" --version
+fi
+export SST251_CONCURRENCY=4 SAL_NO_XINITTHREADS=1
+case ${1:-writer} in
+  writer|version) target="$d/blank.odt";;
+  calc) target="$d/blank.ods";;
+  draw) target="$d/blank.odg";;
+  reopen) target="$2"; test -f "$target";;
+  *) exit 2;;
+esac
+case ${1:-writer} in
+  calc|draw) cp "/mnt/${target##*/}" "$target"; chmod 600 "$target";;
+esac
+echo "$target"
+if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
+"$base/soffice.bin" "-env:UserInstallation=file://$d/profile" --norestore --nologo "$target" >log 2>&1 &
+pid=$!
+echo pid=$pid
+/mnt/watch251 "$pid" >process.log 2>watch.err &
+if test "${SST251_LINGU_TRACE:-0}" = 1; then
+    /bin/ksh /mnt/lingu-watch251.sh "$pid" "$target" &
+fi
+sleep 5
+tail -5 log
+vmstat 5 6 | tee "$d/startup.vmstat"
+tail -5 log
+tail -4 process.log
+wait "$pid" || { echo status=$?; tail log; exit 1; }

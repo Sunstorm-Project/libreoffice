@@ -1,0 +1,28 @@
+--- a/src/cairo-xlib-surface.c
++++ b/src/cairo-xlib-surface.c
+@@ -1123,7 +1123,8 @@
+ 
+     is_rgb_image = _pixman_format_to_masks (image->pixman_format, &image_masks);
+ 
+-    if (is_rgb_image &&
++    /* Zero masks on PseudoColor require palette conversion, not raw RGB. */
++    if (is_rgb_image && (surface->visual == NULL || surface->visual->class != PseudoColor) &&
+ 	(image_masks.alpha_mask == surface->a_mask || surface->a_mask == 0) &&
+ 	(image_masks.red_mask   == surface->r_mask || surface->r_mask == 0) &&
+ 	(image_masks.green_mask == surface->g_mask || surface->g_mask == 0) &&
+@@ -1805,7 +1806,14 @@
+ 			 FALSE); /* is_vector */
+ 
+     surface->screen = screen;
+-    surface->compositor = display->compositor;
++    /* PseudoColor pixels index a colormap. The core solid-fill path
++     * packs RGB masks, which are zero on TCX. Xsun may also advertise
++     * RENDER without a matching picture format for this visual.
++     * Use the image path for both color conversion and readback. */
++    if (visual && visual->class == PseudoColor)
++        surface->compositor = _cairo_xlib_fallback_compositor_get ();
++    else
++        surface->compositor = display->compositor;
+     surface->shm = NULL;
+     surface->fallback = 0;
+ 

@@ -1,0 +1,90 @@
+ComboState251& combo251state() const {return *part.combo;}
+edit251& entry251() const {
+    if(!part.edit) fail251(model->file,part.id,"combo without entry");
+    return *part.edit;
+}
+void applyEntry251(int op) const {
+    if(part.ops.handle && !part.operate(op)) fail251(model->file,part.id,__func__);
+}
+void set_entry_text(const OUString& text) override {
+    auto& e=entry251();
+    auto& c=combo251state();
+    auto value=e.limit>0 && text.getLength()>e.limit?text.copy(0,e.limit):text;
+    if(!FormModel251::encode(value,c.current)) fail251(model->file,part.id,__func__);
+    part.text=value;part.choice=find_text(value);
+    c.wire.entry=c.current.getStr();
+    e.value=c.wire.entry;
+    applyEntry251(WRITETEXT251);
+    e.value=nullptr;
+    select_entry_region(-1,-1);
+}
+void select_entry_region(int start,int end) override {
+    auto& e=entry251();
+    int n=part.text.getLength();
+    e.anchor=start<0?n:std::min(n,start);
+    e.cursor=end<0?n:std::min(n,end);
+    e.positioned=1;
+    applyEntry251(SELECTTEXT251);
+}
+bool get_entry_selection_bounds(int& a,int& b) override {
+    auto& e=entry251();
+    applyEntry251(READTEXT251);
+    a=std::min(e.anchor,e.cursor);b=std::max(e.anchor,e.cursor);
+    return a!=b;
+}
+void set_entry_editable(bool enabled) override {
+    entry251().editable=enabled;applyEntry251(EDITCONFIG251);
+}
+void set_entry_max_length(int count) override {
+    entry251().limit=std::max(0,count);applyEntry251(EDITCONFIG251);
+}
+void set_entry_width_chars(int count) override {
+    entry251().columns=count>0?std::min(count,32767):20;applyEntry251(EDITCONFIG251);
+}
+void set_entry_completion(bool enabled,bool sensitive) override {
+    auto& c=combo251state();c.completion=enabled;c.matchCase=sensitive;
+}
+void clipboard251(int op) {
+    if(!part.edit || !part.operate(op)) fail251(model->file,part.id,__func__);
+}
+void copy_entry_clipboard() override {clipboard251(COPY251);}
+void cut_entry_clipboard() override {clipboard251(CUT251);}
+void paste_entry_clipboard() override {clipboard251(PASTE251);}
+vcl::Font get_entry_font() override {return get_font();}
+bool get_popup_shown() const override {return part.operate(POPUPSHOWN251);}
+int get_menu_button_width() const override {
+    int width=0;
+    if(part.operate(COMBO_WIDTH251,&width)) return width;
+    return get_text_height()+8;
+}
+void set_max_drop_down_rows(int n) override {
+    combo251state().wire.maxRows=std::max(0,n);
+    part.optionsChanged=true;
+}
+int get_max_mru_count() const override {return combo251state().limit;}
+void set_max_mru_count(int n) override {
+    auto& c=combo251state();c.limit=std::max(0,n);
+    if(int(c.recent.size())>c.limit) c.recent.resize(c.limit);
+    part.optionsChanged=true;
+}
+std::vector<OUString> get_mru_entries() const override {return combo251state().recent;}
+void set_mru_entries(const std::vector<OUString>& items) override {
+    auto& c=combo251state();c.recent.clear();
+    for(auto it=items.rbegin();it!=items.rend();++it)
+        if(find_text(*it)>=0) c.remember(*it);
+    part.optionsChanged=true;
+}
+void make_sorted() override {
+    auto& c=combo251state();
+    c.sorted=true;
+    int selected=part.choice;
+    if(valid(selected)) {
+        auto text=get_text(selected);
+        part.choice=0;
+        for(int i=0;i<get_count();++i)
+            if(get_text(i)<text || (i<selected && get_text(i)==text)) ++part.choice;
+    }
+    std::stable_sort(part.options.begin(),part.options.end(),
+        [](const auto& a,const auto& b){return a.m_sItem<b.m_sItem;});
+    part.optionsChanged=true;
+}

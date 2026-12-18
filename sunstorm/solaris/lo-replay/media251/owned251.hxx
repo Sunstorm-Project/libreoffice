@@ -1,0 +1,1133 @@
+// Private Motif Weld form model.
+#include "form251.h"
+#include "scroll251.h"
+#include <vcl/syschild.hxx>
+#include <cmath>
+#include <vcl/weld/Assistant.hxx>
+#include <vcl/weld/Popover.hxx>
+#include <vcl/weld/Menu.hxx>
+#include <vcl/weld/MenuButton.hxx>
+#include <vcl/weld/Toolbar.hxx>
+#include <vcl/weld/Image.hxx>
+#include <vcl/weld/DrawingArea.hxx>
+#include <vcl/weld/LinkButton.hxx>
+#include <com/sun/star/datatransfer/dnd/XDropTarget.hpp>
+#include <vcl/virdev.hxx>
+#include <vcl/windowstate.hxx>
+#include <vcl/image.hxx>
+#include <vcl/graph.hxx>
+#include <vcl/event.hxx>
+#include <vcl/BitmapReadAccess.hxx>
+#include <vcl/BitmapWriteAccess.hxx>
+#include <comphelper/processfactory.hxx>
+#include <com/sun/star/system/SystemShellExecute.hpp>
+#include <com/sun/star/system/SystemShellExecuteFlags.hpp>
+#include <vcl/weld/TreeView.hxx>
+#include <vcl/weld/TreeIter.hxx>
+#include <vcl/weld/IconView.hxx>
+#include <vcl/weld/EntryTreeView.hxx>
+#include <vcl/weld/ComboBox.hxx>
+#include <rtl/strbuf.hxx>
+#include <vcl/weld/Notebook.hxx>
+#include <vcl/weld/Expander.hxx>
+#include <vcl/weld/ScrolledWindow.hxx>
+#include <vcl/weld/Paned.hxx>
+#include <tools/date.hxx>
+#include <vcl/weld/Calendar.hxx>
+#include <rtl/math.hxx>
+#include <unotools/localedatawrapper.hxx>
+#include <vcl/weld/SpinButton.hxx>
+#include <vcl/weld/MetricSpinButton.hxx>
+#include <vcl/weld/FormattedSpinButton.hxx>
+#include <vcl/weld/EntryFormatter.hxx>
+#include <vcl/help.hxx>
+#include <vcl/weld/Spinner.hxx>
+#include <vcl/weld/Scale.hxx>
+#include <vcl/weld/Scrollbar.hxx>
+#include <vcl/weld/TextView.hxx>
+#include <vcl/weld/ToggleButton.hxx>
+#include <vcl/weld/ProgressBar.hxx>
+#include <vcl/weld/LevelBar.hxx>
+#include <vcl/weld/RadioButton.hxx>
+#include <vcl/weld/CheckButton.hxx>
+#include <vcl/weld/Label.hxx>
+#include <vcl/weld/Entry.hxx>
+#include <vcl/weld/Box.hxx>
+#include <vcl/weld/Grid.hxx>
+#include <vcl/weld/Frame.hxx>
+#include <vcl/inputctx.hxx>
+#include <vcl/ptrstyle.hxx>
+#include <X11/cursorfont.h>
+#include <cppuhelper/implbase.hxx>
+#include <com/sun/star/lang/DisposedException.hpp>
+#include <com/sun/star/lang/SystemDependent.hpp>
+#include <com/sun/star/awt/XWindow.hpp>
+#include <com/sun/star/awt/XSystemDependentWindowPeer.hpp>
+#include <com/sun/star/awt/SystemDependentXWindow.hpp>
+#include <com/sun/star/awt/XWindowListener.hpp>
+#include <com/sun/star/awt/XFocusListener.hpp>
+#include <com/sun/star/awt/XKeyListener.hpp>
+#include <com/sun/star/awt/XMouseListener.hpp>
+#include <com/sun/star/awt/XMouseMotionListener.hpp>
+#include <com/sun/star/awt/XPaintListener.hpp>
+#include <comphelper/OAccessible.hxx>
+#include <unotools/accessiblerelationsethelper.hxx>
+#include <com/sun/star/accessibility/AccessibleRelationType.hpp>
+#include <com/sun/star/accessibility/AccessibleRole.hpp>
+#include <com/sun/star/accessibility/AccessibleStateType.hpp>
+#include <com/sun/star/lang/IndexOutOfBoundsException.hpp>
+#include <vcl/transfer.hxx>
+#include <com/sun/star/datatransfer/dnd/XDragSource.hpp>
+#include <com/sun/star/datatransfer/dnd/DragGestureEvent.hpp>
+namespace weld {
+namespace {
+#include "canvas-owned251.hxx"
+#include "snapshot-owned251.hxx"
+#include "commands-owned251.hxx"
+struct FormModel251;
+#include "combo-state251.hxx"
+#include "hierarchy251.hxx"
+#include "selection251.hxx"
+#include "columns251.hxx"
+#include "style-owned251.hxx"
+#include "local-window251.hxx"
+struct Part251 {
+    rtl::Reference<comphelper::OAccessible> accessible251;
+    std::unique_ptr<WindowSet251> windows;
+    css::uno::Reference<css::awt::XWindow> component251(bool child) {
+        if(!windows) windows=std::make_unique<WindowSet251>();
+        if(!child) for(auto& p:windows->peers)
+            if(!p->state.child && !p->state.disposed) return p.get();
+        rtl::Reference<LocalWindow251> peer=new LocalWindow251(child);
+        windows->peers.push_back(peer);
+        peer->state.next=ops.local;ops.local=&peer->state;
+        if(ops.handle && !operate(ATTACHLOCAL251)) {
+            peer->dispose();
+            throw css::uno::RuntimeException(u"Cannot attach Motif component window"_ustr);
+        }
+        return peer.get();
+    }
+    std::unique_ptr<Hierarchy251> tree;
+    std::unique_ptr<Selection251> selection;
+    std::unique_ptr<Columns251> columns;
+    int eventRow=-1;
+    selection251* syncSelection251() {
+        if(!selection) return nullptr;
+        selection->sync(tree.get());
+        return &selection->wire;
+    }
+    std::unique_ptr<Style251> style;
+    std::unique_ptr<ComboState251> combo;
+    std::weak_ptr<FormModel251> content;
+    const void* clickOwner=nullptr;
+    widgetops251 ops{-1,0,-1,-1,0,0,0,0,0,0,DEFAULT_BG251,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr};
+    css::uno::Reference<css::datatransfer::dnd::XDropTarget> dropTarget;
+    std::unique_ptr<adjustment251[]> adjustments;
+    std::unique_ptr<edit251> edit;
+    int operate(int op,int* args=nullptr) const {return ops.handle && ops.op?ops.op(ops.handle,op,args):0;}
+    OUString help,accessibleName,description,tip,buildable;
+    bool hexpand=false,vexpand=false,rtl=false;
+    void* cursorData=nullptr;
+    bool listBound=false;
+    int stripIcon=0;
+    void* stripHandle=nullptr;
+    std::function<void(int,int,int,int,int)> stripEvent;
+    std::function<void()> click;
+
+    std::unique_ptr<Surface251> surface;
+    OUString uri;
+    std::shared_ptr<Commands251> commands;
+    Part251* frameTitle=nullptr;
+    OUString id, type, text, group;
+    OString bytes;
+    range251 range{0,100,0,1,10,0,0};
+    bool ranged() const {return kind==RANGE251 || kind==SCROLL251;}
+    bool validRange() const {
+        auto span=sal_Int64(range.upper)-range.lower;
+        return span>0 && span<=INT_MAX && range.step>0 && range.page>0 &&
+               range.size>=0 && range.size<=span && range.value>=range.lower &&
+               range.value<=range.upper-range.size && (kind!=SCROLL251 || range.size>0) &&
+               (kind!=RANGE251 || range.step==1);
+    }
+    double low=0,high=100,number=0,delta=1,jump=10;
+    unsigned digits=0;
+    int direction=0;
+    bool typing=false;
+    // Keep the UI hierarchy even when layout flattens boxes for Xt.
+    Part251* labeledBy=nullptr;
+    int order=0,ordinal=0;
+    bool detached=false;
+    Part251* logicalParent=nullptr;
+    Part251* parent=nullptr;
+    layout251 layout{-1,0,0,0,0,0,0};
+    std::vector<Part251*> pages;
+    OUString tab;
+    int requested=-1;
+    std::vector<ComboBoxTextItem> options;
+    int choice=-1;
+    bool optionsChanged=false;
+    calendar251 cal{};
+    void setDate(const Date& d) {
+        auto first=d;first.SetDay(1);
+        cal={d.GetYear(),d.GetMonth(),d.GetDay(),int(first.GetDayOfWeek()),d.GetDaysInMonth()};
+    }
+    Date date() const {return Date(cal.day,cal.month,cal.year);}
+    double percent=0;
+    int kind=-1, response=-1, length=0;
+    bool enabled=true, visible=true, active=false, select=false;
+#include "masked251.inc"
+    bool dirtyText=false,dirtyState=false,dirtySensitive=false,dirtyVisible=false;
+};
+struct PopupState251 {int cancelled=0;};
+struct Peer251 {
+    std::shared_ptr<PopupState251> popupLife;
+    std::weak_ptr<PopupState251> life251() {
+        if(!popupLife) popupLife=std::make_shared<PopupState251>();
+        return popupLife;
+    }
+    virtual void openPopup251(unsigned long,int,int,std::function<void()>) {
+        throw std::logic_error("Expected native popover");
+    }
+    virtual void closePopup251() {}
+    virtual Part251* spin251(){return nullptr;}
+    virtual void changed251(Part251&) {}
+    virtual void editEvent251(const celledit251&) {}
+    virtual bool supported251() const {return true;}
+    virtual Part251* part251() const=0;
+    virtual ~Peer251()=default;
+};
+#include "size-group251.inc"
+struct FormModel251 {
+#include "size-model251.inc"
+#include "order-model251.inc"
+    VclPtr<vcl::Window> parent;
+    OUString root,file,title,dialogId;
+    window251 window{1,1,0,0,0,0,0,0,0,0,0,nullptr,nullptr,nullptr,nullptr,nullptr};
+    std::deque<Part251> parts;
+    VclPtr<SystemChildWindow> strip;
+    int stripStart=0,stripEnd=0;
+    ~FormModel251(){strip.disposeAndClear();}
+    std::vector<Peer251*> peers;
+
+    std::vector<Part251*> rows;
+    std::vector<item251> items;
+    std::vector<layout251> layout;
+    OString caption;
+    int fields=0, def=-1, cancel=-1, defaultId=-1;
+    bool running=false,popup=false,embedded=false,interimHost=false;
+    Part251* wizard=nullptr;
+    std::weak_ptr<FormModel251> wizardOwner;
+    Part251* wizardPage=nullptr;
+
+#include "message-model251.inc"
+    int answerOverride=-1;
+    std::shared_ptr<FormModel251> livePage;
+    unsigned long popupWindow=0;
+    int anchorX=0,anchorY=0;
+    drop251 drop=nullptr;
+    std::shared_ptr<void> owner;
+    std::function<void(sal_Int32)> callback;
+    static bool trace(){ return std::getenv("SST251_DIALOG_TRACE"); }
+    Part251* find(const OUString& id) {
+        for(auto& p:parts) if(p.id==id) return &p;
+        return nullptr;
+    }
+    void materialize251(Part251& part) {
+        if(part.kind>=0 || part.id==dialogId) return;
+        if(running) fail251(file,part.id,"late layout container");
+        part.kind=GROUPBOX251;
+        part.visible=true;
+        for(auto& p:parts) {
+            auto* node=p.logicalParent;
+            while(node && node->kind<0) node=node->logicalParent;
+            if(node==&part) p.parent=node;
+        }
+    }
+    void activate(Part251& p,bool value) {
+        if(value && p.kind==RADIO251)
+            for(auto& q:parts) if(q.kind==RADIO251 && q.group==p.group) {
+                q.active=false; q.dirtyState=true;
+            }
+        p.active=value; p.dirtyState=true;
+    }
+    void indicator(Part251& p) {
+        if(!running || !owner) return;
+        using Update=void(*)(void*,int,int);
+        static auto update=reinterpret_cast<Update>(dlsym(plugin(),"sst251_indicator_v1"));
+        auto it=std::find(rows.begin(),rows.end(),&p);
+        if(update && it!=rows.end()) {
+            int index=it-rows.begin();
+            items[index].checked=p.kind==BUSY251?int(p.active):int(std::clamp(p.percent,0.0,100.0));
+            update(this,index,items[index].checked);
+        }
+    }
+    bool parse(MotifTree251& tree){
+        if(tree.unsupported) return false;
+        for(auto& menu:tree.menus) {
+            parts.emplace_back();
+            auto& p=parts.back();p.id=menu.id;p.type=menu.type;
+            p.commands=std::make_shared<Commands251>();
+            for(auto& item:tree.entries) if(item.parent==&menu && !p.commands->read(item)) return false;
+        }
+        if(tree.nodes.empty()) return !tree.menus.empty();
+        auto& top=tree.nodes.front();
+        popup=top.type==u"GtkPopover";
+        bool assistant=top.type==u"GtkAssistant";
+        if(top.parent || (!embedded && !popup && !assistant && top.type!=u"GtkDialog" && top.type!=u"GtkMessageDialog")) return false;
+        window.modal=top.props[u"modal"_ustr]!=u"False";
+        window.resizable=top.props[u"resizable"_ustr]!=u"False";
+        window.center=top.props[u"window-position"_ustr]==u"center-on-parent";
+        if(assistant) {
+            if(tree.nodes.size()!=1) return false;
+            wizard=&parts.emplace_back();wizard->id=top.id;wizard->type=top.type;
+            if(interimHost && !tree.images.empty()) {
+            stripStart=top.props[u"margin-start"_ustr].toInt32();
+            stripEnd=top.props[u"margin-end"_ustr].toInt32();
+        }
+        title=top.props[u"title"_ustr];dialogId=top.id;
+            auto add=[&](int id,StandardButtonType type) {
+                auto& p=parts.emplace_back();p.kind=ACTION251;p.response=id;
+                p.id=u"wizard-action-"_ustr+OUString::number(id);p.type=u"GtkButton"_ustr;
+                p.text=GetStandardText(type);
+            };
+            add(RET_HELP,StandardButtonType::Help);add(RET_NO,StandardButtonType::Back);
+            add(RET_YES,StandardButtonType::Next);add(RET_OK,StandardButtonType::Finish);
+            add(RET_CANCEL,StandardButtonType::Cancel);defaultId=RET_YES;
+            return true;
+        }
+        if(interimHost && !tree.images.empty()) {
+            stripStart=top.props[u"margin-start"_ustr].toInt32();
+            stripEnd=top.props[u"margin-end"_ustr].toInt32();
+        }
+        title=top.props[u"title"_ustr];dialogId=top.id;
+        int actions=0;
+        std::map<MotifNode251*,Part251*> nodes;
+        for(auto& n:tree.nodes){
+            if(n.parent && n.parent->type==u"GtkTreeView" && n.type==u"GtkTreeViewColumn") {
+                auto* list=nodes[n.parent];
+                if(!list) return false;
+                if(!list->columns) list->columns=std::make_unique<Columns251>();
+                auto& cols=*list->columns;
+                cols.headers=n.parent->props[u"headers-visible"_ustr]!=u"False";
+                auto& col=cols.at(cols.specs.size());
+                col.title=n.props[u"title"_ustr];
+                col.visible=n.props[u"visible"_ustr]!=u"False";
+                col.width=std::max(0,int(n.props[u"fixed-width"_ustr].toInt32()));
+                continue;
+            }
+            if(n.parent && n.parent->type==u"GtkTreeViewColumn" && n.type==u"GtkCellRendererText") continue;
+            if(n.parent && n.parent->type==u"GtkToolbar") {
+                auto* bar=nodes[n.parent];
+                if(!bar || !bar->commands || !bar->commands->read(n)) return false;
+                continue;
+            }
+            if(&n!=&top && !n.parent) return false;
+            if(!n.id.isEmpty() && find(n.id)) return false;
+            parts.emplace_back();
+            auto& p=parts.back();
+            nodes[&n]=&p;
+            p.id=n.id; p.type=n.type;
+            if(n.parent) {
+                p.logicalParent=p.parent=nodes[n.parent];
+                if(!p.parent) return false;
+                while(p.parent && p.parent->kind<0) p.parent=p.parent->parent;
+            }
+            if(&n==&top) {
+                if(top.type==u"GtkMessageDialog" && !parseMessage(p,top,!tree.responses.empty())) return false;
+                continue;
+            }
+            auto& props=n.props;
+            p.help=file.copy(0,std::max<sal_Int32>(0,file.lastIndexOf('.')))+"/"+p.id;
+            p.layout.cell[0]=n.packing[u"left-attach"_ustr].toInt32();
+            p.layout.cell[1]=n.packing[u"top-attach"_ustr].toInt32();
+            p.layout.span[0]=std::max(1,int(n.packing[u"width"_ustr].toInt32()));
+            p.layout.span[1]=std::max(1,int(n.packing[u"height"_ustr].toInt32()));
+            p.tip=props[u"tooltip-text"_ustr];
+            p.accessibleName=n.atk[u"AtkObject::accessible-name"_ustr];
+            p.description=n.atk[u"AtkObject::accessible-description"_ustr];
+            p.layout.width=props.count(u"width-request"_ustr)?props[u"width-request"_ustr].toInt32():-1;
+            p.layout.height=props.count(u"height-request"_ustr)?props[u"height-request"_ustr].toInt32():-1;
+            if(props.count(u"can-focus"_ustr)) p.ops.canFocus=props[u"can-focus"_ustr]==u"True";
+            p.ops.focus=props[u"has-focus"_ustr]==u"True";
+            p.enabled=props[u"sensitive"_ustr]!=u"False";
+            p.visible=props[u"visible"_ustr]==u"True";
+            if(p.parent && (p.parent->kind==BOOK251 || p.parent->kind==SPLIT251)) {
+                auto& container=*p.parent;
+                if(n.type!=u"GtkBox" && n.type!=u"GtkGrid" && n.type!=u"GtkFrame") return false;
+                if(container.kind==BOOK251) {
+                    size_t i=container.pages.size();
+                    if(i>=n.parent->tabs.size()) return false;
+                    p.kind=PAGE251;p.tab=n.parent->tabs[i].first;p.text=n.parent->tabs[i].second;
+                } else p.kind=PANE251;
+                container.pages.push_back(&p);
+                p.visible=true;
+                continue;
+            }
+            if(n.type==u"GtkNotebook" || n.type==u"GtkPaned" || n.type==u"GtkScrolledWindow" || n.type==u"GtkExpander") {
+                p.kind=n.type==u"GtkNotebook"?BOOK251:n.type==u"GtkPaned"?SPLIT251:n.type==u"GtkScrolledWindow"?VIEW251:EXPAND251;
+                p.layout.vertical=props[u"orientation"_ustr]==u"vertical";
+                p.layout.width=props[u"width-request"_ustr].toInt32();
+                p.layout.height=props[u"height-request"_ustr].toInt32();
+                if(p.kind==BOOK251) {
+                    p.layout.count=n.tabs.size();p.layout.value=props[u"page"_ustr].toInt32();
+                    p.layout.hidden=props[u"show-tabs"_ustr]==u"False";
+                } else if(p.kind==SPLIT251) p.layout.value=props[u"position"_ustr].toInt32();
+                else if(p.kind==EXPAND251) {p.active=props[u"expanded"_ustr]==u"True";p.text=props[u"label"_ustr];}
+                else p.layout.value=props[u"hscrollbar-policy"_ustr]==u"always" || props[u"vscrollbar-policy"_ustr]==u"always";
+                continue;
+            }
+            if(n.type==u"GtkViewport" || n.type==u"GtkBox" || n.type==u"GtkGrid" || n.type==u"GtkButtonBox" || n.type==u"GtkFrame") {
+                if(!p.enabled || props[u"visible"_ustr]==u"False") return false;
+                p.visible=true;
+                p.layout.vertical=props[u"orientation"_ustr]==u"vertical";
+                if(n.type==u"GtkFrame") {
+                    p.kind=GROUPBOX251;
+                    p.layout.frame=1;
+                    p.text=props[u"label"_ustr];
+                }
+                if(n.type==u"GtkGrid") p.kind=GRID251;
+                if(p.parent && p.parent->kind==GRID251 && n.type!=u"GtkGrid") p.kind=GROUPBOX251;
+                if(n.type==u"GtkBox") for(const auto& g:tree.sizeGroups251())
+                    if(std::find(g.m_aWidgets.begin(),g.m_aWidgets.end(),p.id)!=g.m_aWidgets.end()) {
+                        p.kind=GROUPBOX251;
+                        p.layout.vertical=props[u"orientation"_ustr]==u"vertical";
+                        p.visible=true;
+                    }
+                continue;
+            }
+            if(p.logicalParent && p.logicalParent->layout.frame==1 && n.role=="label") {
+                if(n.type!=u"GtkLabel" || p.logicalParent->frameTitle) return false;
+                p.logicalParent->frameTitle=&p;
+                p.layout.frame=2;
+            }
+            if(n.type==u"GtkLabel") p.kind=LABEL251;
+            else if(n.type==u"GtkRadioButton") p.kind=RADIO251;
+            else if(n.type==u"GtkCheckButton") p.kind=CHECK251;
+            else if(n.type==u"GtkToggleButton" || n.type==u"GtkProgressBar" || n.type==u"GtkLevelBar") {
+                if(!plugin() || !dlsym(plugin(),"sst251_meter_toggle_v1") ||
+                   props.count(u"image"_ustr) || props.count(u"text"_ustr) ||
+                   props.count(u"min-value"_ustr) || props.count(u"max-value"_ustr) ||
+                   props[u"orientation"_ustr]==u"vertical") return false;
+                p.kind=n.type==u"GtkToggleButton"?TOGGLE251:METER251;
+                if(p.kind==METER251) p.percent=100.0*props[n.type==u"GtkLevelBar"?u"value"_ustr:u"fraction"_ustr].toDouble();
+            }
+            else if(n.type==u"GtkSpinButton") {
+                if(!plugin() || !dlsym(plugin(),"sst251_spin_v1") || props[u"wrap"_ustr]==u"True" ||
+                   props[u"editable"_ustr]==u"False") return false;
+                p.kind=SPIN251;p.digits=props[u"digits"_ustr].toInt32();
+                if(p.digits>9) return false;
+                if(auto* a=tree.adjustment251(props[u"adjustment"_ustr])) {
+                    auto read=[&](const OUString& key,double& v){
+                        auto i=a->find(key); if(i!=a->end()) v=i->second.toDouble();
+                        return std::isfinite(v) && std::abs(v)<=9e18/SpinButton::Power10(p.digits);
+                    };
+                    if(!read(u"lower"_ustr,p.low)||!read(u"upper"_ustr,p.high)||!read(u"value"_ustr,p.number)||
+                       !read(u"step-increment"_ustr,p.delta)||!read(u"page-increment"_ustr,p.jump)||
+                       p.low>p.high || p.delta<=0) return false;
+                } else if(!props[u"adjustment"_ustr].isEmpty()) return false;
+                p.number=std::clamp(p.number,p.low,p.high);
+            }
+            else if(n.type==u"GtkToolbar" || n.type==u"GtkMenuButton") {
+                p.kind=n.type==u"GtkToolbar"?TOOLS251:MENU251;
+                p.layout.vertical=props[u"orientation"_ustr]==u"vertical";
+                if(p.kind==MENU251 && !props[u"popup"_ustr].isEmpty()) {
+                    auto* menu=find(props[u"popup"_ustr]);
+                    if(!menu || !menu->commands) return false;
+                    p.commands=menu->commands;
+                } else p.commands=std::make_shared<Commands251>();
+            }
+            else if(n.type==u"GtkImage" || n.type==u"GtkDrawingArea") {
+                if(props.count(u"pixbuf"_ustr) || props.count(u"stock"_ustr)) return false;
+                p.kind=CANVAS251;
+                p.surface=std::make_unique<Surface251>();
+                p.surface->name=props[u"icon-name"_ustr];
+                p.layout.width=props[u"width-request"_ustr].toInt32();
+                p.layout.height=props[u"height-request"_ustr].toInt32();
+            }
+            else if(n.type==u"GtkLinkButton") {p.kind=LINK251;p.uri=props[u"uri"_ustr];}
+            else if(n.type==u"GtkTreeView" || n.type==u"GtkIconView") {
+                if(n.parent && n.parent->type==u"GtkScrolledWindow") {
+                    p.parent=nodes[n.parent]->parent;
+                    nodes[n.parent]->kind=-1;
+                }
+                p.kind=LIST251;
+            }
+            else if(n.type==u"GtkComboBoxText" || n.type==u"GtkComboBox") {
+                if(props.count(u"model"_ustr)) return false;
+                p.combo=std::make_unique<ComboState251>();
+                p.kind=COMBO251;p.options=std::move(n.items);p.choice=n.active;
+                if(props.count(u"active"_ustr)) p.choice=props[u"active"_ustr].toInt32();
+                if(props[u"has-entry"_ustr]==u"True") {
+                    p.edit=std::make_unique<edit251>();p.ops.edit=p.edit.get();
+                    p.edit->editable=1;p.edit->columns=20;
+                }
+            }
+            else if(n.type==u"GtkCalendar") {
+                if(!plugin() || !dlsym(plugin(),"sst251_calendar_v1") ||
+                   props.count(u"year"_ustr) || props.count(u"month"_ustr) || props.count(u"day"_ustr)) return false;
+                p.kind=CALENDAR251;p.setDate(Date(Date::SYSTEM));
+            }
+            else if(n.type==u"GtkSpinner") {
+                if(!plugin() || !dlsym(plugin(),"sst251_indicator_v1")) return false;
+                p.kind=BUSY251;
+            }
+            else if(n.type==u"GtkScale" || n.type==u"GtkScrollbar") {
+                if(!plugin() || !dlsym(plugin(),"sst251_range_v1") || props[u"inverted"_ustr]==u"True") return false;
+                p.kind=n.type==u"GtkScale"?RANGE251:SCROLL251;
+                p.range.vertical=props[u"orientation"_ustr]==u"vertical";
+                if(auto* adj=tree.adjustment251(props[u"adjustment"_ustr])) {
+                    auto read=[&](const OUString& key,int& dest){
+                        auto it=adj->find(key);
+                        if(it==adj->end()) return true;
+                        auto value=it->second.toDouble();
+                        if(!(value>=INT_MIN && value<=INT_MAX) || value!=int(value)) return false;
+                        dest=int(value); return true;
+                    };
+                    if(!read(u"lower"_ustr,p.range.lower) || !read(u"upper"_ustr,p.range.upper) ||
+                       !read(u"value"_ustr,p.range.value) || !read(u"step-increment"_ustr,p.range.step) ||
+                       !read(u"page-increment"_ustr,p.range.page) || !read(u"page-size"_ustr,p.range.size)) return false;
+                } else if(!props[u"adjustment"_ustr].isEmpty()) return false;
+            }
+            else if(n.type==u"GtkTextView") {
+                if(!plugin() || !dlsym(plugin(),"sst251_multiline_v1") || props.count(u"buffer"_ustr)) return false;
+                p.kind=MULTILINE251;
+            }
+            else if(n.type==u"GtkEntry") {
+                if(props.count(u"input-purpose"_ustr) && props[u"input-purpose"_ustr]!=u"password" &&
+                   props[u"input-purpose"_ustr]!=u"pin") return false;
+                if(props.count(u"placeholder-text"_ustr)) {
+                    p.style=std::make_unique<Style251>();p.ops.style=&p.style->native;
+                    if(!encode(props[u"placeholder-text"_ustr],p.style->placeholder)) return false;
+                    p.ops.style->hint=p.style->placeholder.getStr();
+                }
+                p.kind=FIELD251; p.length=props[u"max-length"_ustr].toInt32();
+                if(props[u"editable"_ustr]==u"False") {
+                    p.edit=std::make_unique<edit251>();
+                    p.ops.edit=p.edit.get();p.edit->columns=36;p.edit->limit=p.length;
+                }
+            } else if(interimHost && n.type==u"GtkButton" && props.count(u"image"_ustr)
+                      && !tree.responses.count(p.id) && n.parent==&top && top.type==u"GtkBox") {
+                for(auto& im:tree.images) if(im.id==props[u"image"_ustr]) {
+                    const auto& name=im.props[u"icon-name"_ustr];
+                    p.stripIcon=name==u"go-first"?1:name==u"media-skip-backward"?2:
+                        name==u"media-skip-forward"?3:name==u"go-last"?4:name==u"document-new"?5:0;
+                    break;
+                }
+                if(!p.stripIcon || top.props[u"orientation"_ustr]==u"vertical") return false;
+                p.kind=PUSH251;
+            } else if(n.type==u"GtkButton" && !tree.responses.count(p.id) && !props.count(u"image"_ustr)){
+                p.kind=PUSH251;
+            } else if(n.type==u"GtkButton" && n.parent->type==u"GtkButtonBox"){
+                auto it=tree.responses.find(p.id);
+                if(it==tree.responses.end() || it->second<0 || props.count(u"image"_ustr)) return false;
+                p.kind=ACTION251; p.response=it->second; ++actions;
+                if(props[u"has-default"_ustr]==u"True") defaultId=p.response;
+            } else return false;
+            if(props[u"use-markup"_ustr]==u"True" || props[u"inconsistent"_ustr]==u"True" ||
+               props[u"use-stock"_ustr]==u"True") return false;
+            if((p.kind==FIELD251 || p.kind==SPIN251) && (props[u"visibility"_ustr]==u"False" ||
+                props[u"input-purpose"_ustr]==u"password" || props[u"input-purpose"_ustr]==u"pin")) p.mask251(true);
+            if((p.kind==FIELD251 || p.kind==SPIN251 || p.kind==MULTILINE251) &&
+               (props.count(u"xalign"_ustr) || props.count(u"justification"_ustr))) {
+                if(!p.edit) {
+                    p.edit=std::make_unique<edit251>();p.ops.edit=p.edit.get();
+                    p.edit->columns=p.kind==SPIN251?16:36;p.edit->limit=p.length;
+                    p.edit->editable=props[u"editable"_ustr]!=u"False";
+                }
+                double x=props[u"xalign"_ustr].toDouble();
+                auto& justify=props[u"justification"_ustr];
+                p.edit->align=justify==u"right" || x>=0.75?2:justify==u"center" || x>=0.25?1:0;
+            }
+            p.text=(p.kind==FIELD251 || p.kind==MULTILINE251)?props[u"text"_ustr]:BuilderUtils::convertMnemonicMarkup(props[u"label"_ustr]);
+            if(p.kind==COMBO251 && p.edit && p.choice>=0 && p.choice<int(p.options.size()))
+                p.text=p.options[p.choice].m_sItem;
+            if(p.kind==SPIN251) p.text=Application::GetSettings().GetLocaleDataWrapper().getNum(
+                std::llround(p.number*SpinButton::Power10(p.digits)),p.digits,false,true);
+            p.active=p.kind==MULTILINE251?props[u"editable"_ustr]==u"False":props[u"active"_ustr]==u"True";
+            auto it=tree.groups.find(p.id);
+            p.group=it==tree.groups.end()?p.id:it->second;
+        }
+        for(auto& p:parts) {
+            if(p.kind==BOOK251 && p.layout.count!=int(p.pages.size())) return false;
+            if(p.kind==SPLIT251 && p.pages.size()!=2) return false;
+        }
+        for(auto& p:parts) if(p.kind==RADIO251) {
+            auto* group=find(p.group);
+            if(!group || group->kind!=RADIO251 || group->group!=group->id) return false;
+        }
+        for(const auto& pair:tree.mnemonics) {
+            auto* label=find(pair.first);auto* target=find(pair.second);
+            if(!label || label->kind!=LABEL251 || !target) continue;
+            if(!label->style) label->style=std::make_unique<Style251>();
+            label->ops.style=&label->style->native;
+            label->ops.style->mnemonic=&target->ops;
+            target->labeledBy=label;
+        }
+        if(!readSizes(tree)) return false;
+        return (embedded || popup)?actions==0:(message || actions) && size_t(actions)==tree.responses.size();
+    }
+    static bool encode(const OUString& text,OString& out){
+        auto enc=osl_getThreadTextEncoding();
+        out=OUStringToOString(text,enc);
+        return out.indexOf(char(0))<0 && OStringToOUString(out,enc)==text;
+    }
+    static bool displayText251(const Part251& p,const OUString& text,OString& bytes) {
+        if(!p.mask) return encode(text,bytes);
+        bytes=OString(std::string(text.getLength(),'*').c_str());
+        return true;
+    }
+#include "combo-pack251.inc"
+    static bool packOptions(Part251& p,item251& item){
+        if(p.kind==COMBO251) return packCombo251(p,item);
+        if(p.selection) p.selection->wire.dirty=1;
+        if(p.columns) p.columns->prepare(p.layout);
+        OStringBuffer rows;
+        if(p.tree && p.tree->decorated) {
+            p.ops.artOwner=&p;
+            p.ops.art=[](void* data,int row,int col,int size,rowstyle251* style)->canvas251* {
+                auto& part=*static_cast<Part251*>(data);
+                auto& h=*part.tree;
+                if(size_t(row)>=h.visible.size() || h.visible[row]>=h.size()) return nullptr;
+                auto& d=h.nodes[h.visible[row]].decor;
+                if(d) {style->rgb=d->rgb;style->bold=d->emphasis(col);}
+                try {
+                    if(part.columns && col<int(part.columns->specs.size()) && part.columns->specs[col].render) {
+                        auto draw=part.columns->specs[col].render;
+                        OUString id=part.options[h.visible[row]].m_sId;
+                        auto bitmap=draw(id,style->width,style->height,style->selected);
+                        if(bitmap.IsEmpty()) return nullptr;
+                        if(!h.scratch) h.scratch=std::make_unique<Surface251>();
+                        auto& s=*h.scratch;
+                        s.bitmap=std::move(bitmap);s.fit=false;
+                        style->custom=1;
+                        return s.prepare(layout251{})?&s.callbacks:nullptr;
+                    }
+                    if(!d) return nullptr;
+                    for(auto& a:d->images) if(a.column==col) {
+                        if(!h.scratch) h.scratch=std::make_unique<Surface251>();
+                        auto& s=*h.scratch;
+                        s.bitmap=a.name.isEmpty()?a.image : ::Image(StockImage::Yes,a.name).GetBitmap();
+                        if(s.bitmap.IsEmpty()) return nullptr;
+                        s.fit=true;
+                        layout251 box{};box.width=box.height=size;
+                        return s.prepare(box)?&s.callbacks:nullptr;
+                    }
+                } catch(...) {return nullptr;}
+                return nullptr;
+            };
+            p.ops.tip=[](void* data,int row)->const char* {
+                auto& h=*static_cast<Part251*>(data)->tree;
+                if(size_t(row)>=h.visible.size() || h.visible[row]>=h.size()) return nullptr;
+                auto& d=h.nodes[h.visible[row]].decor;
+                if(!d) return nullptr;
+                try {
+                    auto& label=d->tip.isEmpty()?d->accessible:d->tip;
+                    return !label.isEmpty() && encode(label,h.tooltip)?h.tooltip.getStr():nullptr;
+                } catch(...) {return nullptr;}
+            };
+        }
+        if(p.tree) {p.tree->rebuild();p.tree->hits.resize(p.tree->visible.size());}
+        int count=p.tree?int(p.tree->visible.size()):int(p.options.size());
+        for(int j=0;j<count;++j) {
+            int i=p.tree?p.tree->visible[j]:j;
+            OString bytes;
+            if(!encode(p.options[i].m_sItem,bytes)) return false;
+            if(p.tree) {
+                const auto& node=p.tree->nodes[i];
+                for(int n=0;n<node.depth+node.indent;++n) rows.append("  ");
+                auto& hit=p.tree->hits[j];
+                hit.indent=2*(node.depth+node.indent);
+                hit.branch=p.tree->expanders && p.tree->branch(i);
+                hit.disabled=node.disabled;
+                hit.toggle=!node.separator && (p.tree->toggle || node.toggle);
+                if(hit.branch) rows.append(node.open?"[-] ":"[+] ");
+                if(hit.toggle) {
+                    if(p.tree->radio) rows.append(node.state==TRISTATE_TRUE?"(*) ":"( ) ");
+                    else rows.append(node.state==TRISTATE_TRUE?"[x] ":node.state==TRISTATE_INDET?"[-] ":"[ ] ");
+                }
+                if(node.separator) rows.append("----------------");
+                else if(node.decor && node.decor->hasImage(0) &&
+                    (!p.layout.ncols || p.layout.columns[0].visible)) rows.append("      ");
+            }
+            if(p.layout.ncols) {
+                rows.append(char(0)); // end expander and toggle prefix
+                for(int col=0;col<p.layout.ncols;++col) {
+                    const auto* cells=p.tree?p.tree->nodes[i].cells.get():nullptr;
+                    auto* cell=cells && col<int(cells->size())?&(*cells)[col]:nullptr;
+                    rows.append(char(cell && cell->align>=0?cell->align+1:0));
+                    if(col && p.tree && p.tree->nodes[i].decor && p.tree->nodes[i].decor->hasImage(col))
+                        rows.append("      ");
+                    if(!col) rows.append(bytes);
+                    else if(cell) {
+                        OString text;
+                        if(!encode(cell->text,text)) return false;
+                        rows.append(text);
+                    }
+                    rows.append(char(0));
+                }
+            } else {rows.append(bytes);rows.append(char(0));}
+        }
+        p.bytes=rows.makeStringAndClear();
+        if(p.tree) {
+            const char* text=p.bytes.getStr();
+            for(auto& hit:p.tree->hits) {
+                hit.row=text;text+=std::strlen(text)+1;
+                for(int col=0;col<p.layout.ncols;++col) text+=2+std::strlen(text+1);
+            }
+            p.layout.hits=p.tree->hits.data();
+        }
+        item={p.kind,p.enabled,p.tree?p.tree->screen(p.choice):p.choice,count,p.bytes.getStr(),1};
+        p.optionsChanged=false;
+        return true;
+    }
+    bool prepare(){
+        if(running || Application::GetDialogCancelMode()!=DialogCancelMode::Off ||
+           !encode(title,caption)) return false;
+        for(auto* peer:peers) if(!peer->supported251()) return false;
+        rows.clear(); items.clear(); def=cancel=-1;
+        collect251(rows,false);
+        livePage.reset();
+        if(wizard) {
+            int index=wizard->layout.value;
+            if(index<0 || index>=int(wizard->pages.size())) return false;
+            auto& page=*wizard->pages[index];
+            livePage=page.content.lock();
+            if(!livePage) return false;
+            for(auto* peer:livePage->peers) if(!peer->supported251()) return false;
+            if(!page.text.isEmpty() && !encode(title+u" - "_ustr+page.text,caption)) return false;
+            livePage->collect251(rows,false);
+        }
+        fields=rows.size();
+        std::vector<Part251*> buttons;
+        collect251(buttons,true);
+        for(auto* button:buttons) {
+            auto& p=*button;
+            if(p.enabled && p.response==defaultId) def=rows.size();
+            if(p.enabled && (p.response==RET_CANCEL || p.response==RET_CLOSE)) cancel=rows.size();
+            rows.push_back(&p);
+        }
+        if(message) {
+            if(cancel<0 && rows.size()==size_t(fields+1) && rows[fields]->enabled && rows[fields]->response==RET_OK)
+                cancel=fields;
+            if(cancel<0 && rows.size()==size_t(fields+2)) {
+                auto* a=rows[fields];auto* b=rows[fields+1];
+                if(a->enabled && b->enabled && ((a->response==RET_YES && b->response==RET_NO) ||
+                   (b->response==RET_YES && a->response==RET_NO))) cancel=a->response==RET_NO?fields:fields+1;
+            }
+            if(def<0 && defaultId<0) def=cancel;
+        }
+        if(wizard && def<0) for(int i=fields;i<int(rows.size());++i)
+            if(rows[i]->enabled && rows[i]->response==RET_OK) def=i;
+        if((!popup && (cancel<0 || def<0)) || rows.empty() || rows.size()>48) return false;
+        layout.clear();
+        for(auto* row:rows) row->layout.sizeGroup[0]=row->layout.sizeGroup[1]=0;
+        assignSizes(sizeSets);
+        if(livePage) assignSizes(livePage->sizeSets);
+        for(auto* p:rows) {
+            if(p->parent && p->kind!=ACTION251) {
+                auto it=std::find(rows.begin(),rows.end(),p->parent);
+                if(it==rows.end() || size_t(it-rows.begin())>=layout.size()) return false;
+                p->layout.parent=it-rows.begin();
+            }
+            if(p->kind==BOOK251 && p->pages.empty()) p->layout.value=-1;
+            else if(p->kind==BOOK251 && (p->layout.value<0 || p->layout.value>=int(p->pages.size()))) return false;
+            if(p->kind==BOOK251 || p->kind==SPLIT251) {
+                p->layout.count=p->pages.size();
+                int i=0;
+                for(auto* page:p->pages) {
+                    page->layout.value=p->kind==BOOK251?i:(i==0?p->layout.value:0);
+                    page->layout.hidden=p->layout.hidden;
+                    page->layout.vertical=p->layout.vertical;
+                    ++i;
+                }
+            }
+            if(p->commands) {
+                if(!p->commands->pack()) return false;
+                p->layout.commands=p->commands->wire.data();
+                p->length=p->commands->wire.size();
+            }
+            p->ops.width=p->layout.width;p->ops.height=p->layout.height;
+            if(p->layout.frame==1 && p->frameTitle) p->layout.frame=3;
+            p->layout.ops=&p->ops;
+            layout.push_back(p->layout);
+            if(p->kind==CANVAS251) {
+                if((p->type==u"GtkDrawingArea" && !p->surface->draw) || !p->surface->prepare(p->layout)) return false;
+                items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->surface->callbacks),0});
+                continue;
+            }
+            if(p->kind==LINK251 && !p->select) return false;
+            if(p->kind==COMBO251 || p->kind==LIST251) {
+                items.emplace_back();
+                if(!packOptions(*p,items.back())) return false;
+                layout.back().columns=p->layout.columns;layout.back().ncols=p->layout.ncols;
+                layout.back().hits=p->layout.hits;
+                layout.back().selection=p->syncSelection251();
+                continue;
+            }
+            if(p->kind==CALENDAR251) {
+                items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->cal),0});
+                continue;
+            }
+            auto& localPeers=livePage?livePage->peers:peers;
+            if(p->kind==SPIN251 && std::count_if(localPeers.begin(),localPeers.end(),[p](Peer251* w){return w->spin251()==p;})!=1) return false;
+            if(p->ranged()) {
+                if(!p->validRange()) return false;
+                items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->range),0});
+                continue;
+            }
+            if(!displayText251(*p,p->text,p->bytes) || (p->kind==ACTION251 && p->text.isEmpty())) return false;
+            int state=p->kind==METER251?int(std::clamp(p->percent,0.0,100.0)):int(p->active);
+            items.push_back({p->kind,p->enabled,state,p->length,p->bytes.getStr(),p->select});
+        }
+        if(!popup && !embedded) {
+            auto* top=find(dialogId);
+            if(!top || layout.empty()) return false;
+            window.ops=&top->ops;
+            layout.front().window=&window;
+        }
+        if(popup) {
+            layout.push_back({-1,0,0,0,0,anchorX,anchorY,nullptr});
+            if(auto* top=find(dialogId)) layout.back().ops=&top->ops;
+        }
+        return true;
+    }
+    static int change(void* ptr,int index,const char* value,int active) noexcept {
+        try {return changeImpl(ptr,index,value,active);}
+        catch(...) {std::fprintf(stderr,"weld251 failed native change callback\n");return 0;}
+    }
+    static int changeImpl(void* ptr,int index,const char* value,int active){
+        auto& s=*static_cast<FormModel251*>(ptr);
+        if(index<0 || index>=s.fields) return 0;
+        auto& p=*s.rows[index];
+        auto* editEvent=p.kind==LIST251 && active==-3?reinterpret_cast<const celledit251*>(value):nullptr;
+        if(editEvent) { /* dispatched to the owning tree peer below */ }
+        else if(p.kind==TOOLS251 || p.kind==MENU251) {
+            if(!p.commands->choose(active)) return 1;
+        }
+        else if(p.kind==LINK251 || p.kind==PUSH251) { /* handler below */ }
+        else if(p.kind==LIST251 && value && *value=='H') {
+            if(!p.columns || active<0 || active>=p.layout.ncols) return 0;
+            p.columns->clicked=active;
+        }
+        else if(p.kind==LIST251) {
+            if(p.tree) {
+                if(active<0 || active>=int(p.tree->visible.size())) return 1;
+                p.tree->action=value?value[0]-48:0;
+                active=p.tree->visible[active];
+                if(active>=p.tree->size() || p.tree->nodes[active].disabled) return 1;
+            }
+            if(active<0 || active>=int(p.options.size())) return 1;
+            p.active=value!=nullptr;
+            if(p.tree && p.tree->clicks==1) p.active=true;
+            p.eventRow=active;
+            if(p.selection) {
+                if(!value) p.selection->receive(p.tree.get());
+                p.choice=p.selection->first();
+            } else {
+                if(p.choice==active && !p.active) return 1;
+                p.choice=active;
+            }
+        }
+        else if(p.kind==COMBO251 && value && p.edit) {
+            p.typing=true;
+            auto text=OStringToOUString(OString(value),osl_getThreadTextEncoding());
+            auto& c=*p.combo;
+            bool complete=c.completion && text.getLength()>p.text.getLength();
+            p.text=text;p.choice=-1;p.edit->positioned=0;
+            for(int i=0;i<int(p.options.size());++i) {
+                const auto& option=p.options[i].m_sItem;
+                if(text==option) {p.choice=i;break;}
+                if(complete && (c.matchCase?option.startsWith(text):option.startsWithIgnoreAsciiCase(text))) {
+                    p.text=option;p.choice=i;p.edit->anchor=text.getLength();
+                    p.edit->cursor=option.getLength();p.edit->positioned=1;
+                    break;
+                }
+            }
+            if(!encode(p.text,c.current)) return 0;
+            c.wire.entry=c.current.getStr();
+        }
+        else if(p.kind==COMBO251) {
+            p.typing=false;
+            if(p.edit) p.edit->positioned=0;
+            if(active<0 || active>=int(p.options.size())) return 1;
+            p.choice=active;p.dirtyState=true;p.optionsChanged=true;
+            p.text=p.options[active].m_sItem;
+            p.combo->remember(p.text);
+        }
+        else if(p.kind==BOOK251) {
+            if(active<0 || active>=int(p.pages.size())) return 0;
+            p.requested=active;
+        }
+        else if(p.kind==EXPAND251) {p.active=active;p.dirtyState=true;}
+        else if(p.kind==CALENDAR251) {
+            Date d=p.date();
+            if(active==43 || active==44) {
+                if((active==43 && p.cal.year==1 && p.cal.month==1) ||
+                   (active==44 && p.cal.year==9999 && p.cal.month==12)) return 1;
+                d.SetDay(1);d.AddMonths(active==43?-1:1);
+                d.SetDay(std::min(p.cal.day,int(d.GetDaysInMonth())));
+            } else {
+                int day=active%100-p.cal.offset;
+                if(day<1 || day>p.cal.count) return 1;
+                d.SetDay(day);
+            }
+            p.setDate(d);p.active=active>100;p.dirtyState=true;
+        }
+        else if(p.mask && value && (p.kind==FIELD251 || p.kind==SPIN251)) {
+            if(!p.acceptMask251(value)) return 0;
+            p.dirtyText=true;
+            if(p.kind==SPIN251) {p.typing=true;p.direction=active;}
+        }
+        else if(p.kind==SPIN251) {
+            p.typing=value!=nullptr;p.direction=active;
+            if(value) p.text=OStringToOUString(OString(value),osl_getThreadTextEncoding());
+            p.dirtyText=true;
+        }
+        else if(p.ranged()) {
+            p.range.value=active;
+            p.range.reason=value && *value?*value-'0':0;
+        }
+        else if((p.kind==FIELD251 || p.kind==MULTILINE251) && value) {
+            p.text=OStringToOUString(OString(value),osl_getThreadTextEncoding());
+            p.dirtyText=true;
+        } else if(p.kind==TOGGLE251 || p.kind==CHECK251 || p.kind==RADIO251)
+            (s.livePage?*s.livePage:s).activate(p,p.kind==RADIO251 || active);
+        else return 0;
+        auto keep=s.owner;
+        auto page=s.livePage;
+        auto& current=page?page->peers:s.peers;
+        if(p.kind==PUSH251 && p.click) {
+            auto click=p.click;
+            click();
+            if(!s.running) return -1;
+        }
+        auto peers=current;
+        for(auto* peer:peers) {
+            if(std::find(current.begin(),current.end(),peer)!=current.end()) {
+                if(!editEvent) peer->changed251(p);
+                else if(peer->part251()==&p) peer->editEvent251(*editEvent);
+            }
+            if(!s.running) return -1;
+        }
+        if(p.ranged()) p.range.reason=0;
+        if(p.kind==BOOK251 && p.requested>=0) {p.layout.value=p.requested;p.requested=-1;}
+        for(size_t i=0;i<s.rows.size();i++) {
+            auto& row=*s.rows[i];
+            s.items[i].enabled=row.enabled;
+            if(row.commands) {
+                if(!row.commands->pack()) return 0;
+                row.layout.commands=row.commands->wire.data();
+                s.items[i].length=row.commands->wire.size();
+            }
+            auto* windowState=s.layout[i].window;
+            s.layout[i]=row.layout;
+            s.layout[i].window=windowState;
+            if(row.kind==COMBO251 || row.kind==LIST251) {
+                s.items[i].checked=row.tree?row.tree->screen(row.choice):row.choice;
+                if(row.optionsChanged && !packOptions(row,s.items[i])) return 0;
+                s.layout[i].columns=row.layout.columns;s.layout[i].ncols=row.layout.ncols;
+                s.layout[i].hits=row.layout.hits;
+                s.layout[i].selection=row.syncSelection251();
+                continue;
+            }
+            if(row.ranged()) {if(!row.validRange()) return 0; continue;}
+            s.items[i].checked=row.kind==METER251?int(std::clamp(row.percent,0.0,100.0)):int(row.active);
+            if(row.dirtyText && row.kind!=MULTILINE251) {
+                if(!displayText251(row,row.text,row.bytes)) return 0;
+                s.items[i].text=row.bytes.getStr();
+            }
+        }
+        return 1;
+    }
+    unsigned long handle(){
+        auto* data=parent?parent->GetSystemData():nullptr;
+        return data?data->GetWindowHandle(nullptr):0;
+    }
+    static void* plugin(){
+        static void* value=dlopen("libvclplug_genlo.so",RTLD_LAZY);
+        return value;
+    }
+    int result(int index){
+        if(index<fields || size_t(index)>=rows.size()) return -1;
+        int id=rows[index]->response;
+        if(id!=RET_CANCEL && id!=RET_CLOSE && id!=RET_HELP) {
+            for(int i=0;i<fields;++i) {
+                if(rows[i]->kind==SPIN251 && rows[i]->typing) {
+                    int status=change(this,i,nullptr,0);
+                    if(status<=0) return RET_CANCEL;
+                }
+            }
+        }
+        return id;
+    }
+    void help(){
+        if(file==u"<direct>") {
+            if(auto* h=Application::GetHelp()) h->Start(parts.front().help,parent.get());
+            return;
+        }
+        if(auto* h=Application::GetHelp()) h->Start(file.copy(0,file.lastIndexOf('.'))+"/"+dialogId,parent.get());
+    }
+    bool dispatchWizard(int id){
+
+        for(auto& p:parts) if(p.kind==ACTION251 && p.response==id && p.click) {
+            auto action=p.click;answerOverride=-1;
+            action();return true;
+        }
+        return false;
+    }
+    int run(){
+        using Fn=int(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,layout251*);
+        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_form_v29")):nullptr;
+        while(fn && prepare()){
+            running=true;
+            if(trace()) std::fprintf(stderr,"owned251 sync %s fields=%d\n",OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr(),fields);
+            int answer=result(fn(handle(),caption.getStr(),items.data(),fields,items.size(),def,cancel,change,this,layout.data()));
+            running=false;
+            if(dispatchWizard(answer)) {
+                if(answerOverride>=0) return answerOverride;
+                continue;
+            }
+            if(answer!=RET_HELP) return answer;
+            help();
+        }
+        return -1;
+    }
+    void complete(int id){
+        if(drop) { auto end=drop; drop=nullptr; end(this); }
+        running=false;
+        auto hold=std::move(owner);
+        auto cb=std::move(callback);
+        if(trace()) std::fprintf(stderr,"owned251 response=%d\n",id);
+        if(cb) cb(id);
+    }
+    static void finish(void* ptr,int index) noexcept {
+        auto& s=*static_cast<FormModel251*>(ptr);
+        auto keep=s.owner;
+        try {finishImpl(ptr,index);}
+        catch(...) {
+            std::fprintf(stderr,"weld251 failed native response callback\n");
+            if(s.running) {try {s.complete(RET_CANCEL);} catch(...) {}}
+        }
+    }
+    static void finishImpl(void* ptr,int index){
+        auto& s=*static_cast<FormModel251*>(ptr);
+        auto keep=s.owner;
+        const int id=s.result(index);
+        if(!s.running) return;
+        if(id==RET_HELP && !s.rows[index]->click){ s.help(); return; }
+        if(id>=0 && (s.wizard || (index>=0 && size_t(index)<s.rows.size() && s.rows[index]->click))) {
+            if(s.drop){auto end=s.drop;s.drop=nullptr;end(&s);}
+            s.running=false;
+            auto cb=std::move(s.callback);s.owner.reset();
+            if(s.dispatchWizard(id)) {
+                if(s.answerOverride>=0) cb(s.answerOverride);
+                else if(!s.begin(keep,cb)) cb(RET_CANCEL);
+            } else cb(id);
+            return;
+        }
+        s.complete(id<0?RET_CANCEL:id);
+    }
+    bool begin(std::shared_ptr<void> keep,const std::function<void(sal_Int32)>& cb){
+        using Fn=drop251(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,finish251,layout251*);
+        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_begin_form_v29")):nullptr;
+        if(!keep || !fn || !prepare()) return false;
+        drop=fn(popupWindow?popupWindow:handle(),caption.getStr(),items.data(),fields,items.size(),def,cancel,change,this,finish,layout.data());
+        if(!drop) return false;
+        running=true; owner=std::move(keep); callback=cb;
+        if(trace()) std::fprintf(stderr,"owned251 async %s fields=%d\n",OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr(),fields);
+        return true;
+    }
+};
+static std::unique_ptr<Container> parentContainer251(const std::shared_ptr<FormModel251>&,Part251&);
+static void focusChild251(FormModel251& form,Part251& container) {
+    for(auto& row:form.parts) {
+        if(!row.enabled || !row.visible || row.ops.canFocus==0 || row.kind<0) continue;
+        auto* ancestor=row.logicalParent;
+        while(ancestor && ancestor!=&container && ancestor->visible && ancestor->enabled)
+            ancestor=ancestor->logicalParent;
+        if(ancestor!=&container) continue;
+        if(row.ops.handle) {
+            if(!row.operate(FOCUS251)) continue;
+        } else if(row.ops.canFocus<0) {
+            switch(row.kind) {
+                case FIELD251: case CHECK251: case RADIO251: case LIST251: case SPIN251:
+                case TOGGLE251: case MULTILINE251: case RANGE251: case COMBO251:
+                case ACTION251: case PUSH251: case LINK251: case MENU251: break;
+                default: continue;
+            }
+        }
+        for(auto& item:form.parts) item.ops.focus=(&item==&row);
+        return;
+    }
+}
+void OwnedSizeGroup251::add_widget(weld::Widget* widget) {
+    auto* peer=dynamic_cast<Peer251*>(widget);
+    if(peer && !model->running) for(auto& row:model->parts) if(peer->part251()==&row) {
+        if(std::find(group.members.begin(),group.members.end(),&row)==group.members.end())
+            group.members.push_back(&row);
+        return;
+    }
+    fail251(model->file,OUString(),__func__);
+}
+#include "drag-source251.hxx"
+#include "embedded-scroll251.hxx"
+#include "embedded-strip251.hxx"
+#include "owned-adapters251.inc"
+static std::unique_ptr<Container> parentContainer251(const std::shared_ptr<FormModel251>& form,Part251& child) {
+    if(child.logicalParent)
+        return std::make_unique<OwnedContainer251>(form,*child.logicalParent);
+    if(form->wizardPage)
+        if(auto outer=form->wizardOwner.lock())
+            return std::make_unique<OwnedContainer251>(outer,*form->wizardPage);
+    return nullptr;
+}
+MessageDialog* directMessage251(vcl::Window* parent,const Prompt251& stock,const OUString& text) {
+    auto m=std::make_shared<FormModel251>();
+    m->parent=parent;m->file=u"<direct>"_ustr;m->title=stock.title;
+    auto& top=m->parts.emplace_back();
+    top.type=u"GtkMessageDialog"_ustr;top.id=m->dialogId=u"message"_ustr;
+    m->initMessage(top,text,OUString(),stock.kind);
+    m->addStandard(top,stock);
+    return new OwnedMessageDialog251(m,top);
+}
+std::unique_ptr<Builder> buildPage251(OwnedContainer251& container,const OUString& root,const OUString& file) {
+    auto outer=container.pageModel251();
+    auto& page=container.pagePart251();
+    if(page.content.expired()) {
+        MotifTree251 tree(root,file);
+        auto inner=std::make_shared<FormModel251>();
+        inner->embedded=true;inner->file=file;
+        if(!tree.nodes.empty() && (tree.nodes.front().type==u"GtkBox" || tree.nodes.front().type==u"GtkGrid") &&
+            inner->parse(tree)) {
+            inner->root=root;inner->file=file;inner->parent=outer->parent;
+            inner->wizardOwner=outer;inner->wizardPage=&page;page.content=inner;
+            return std::make_unique<OwnedBuilder251>(inner);
+        }
+    }
+    fail251(file,page.id,"buildPage");
+}
+std::unique_ptr<Builder> tryForm251(vcl::Window* parent,const OUString& root,const OUString& file,bool interim=false){
+    static constexpr std::u16string_view candidates[]={
+#include "owned-files251.inc"
+    };
+    auto name=std::u16string_view(file).substr(file.lastIndexOf('/')+1);
+    if(!std::binary_search(std::begin(candidates),std::end(candidates),name)) return {};
+    MotifTree251 tree(root,file);
+    auto model=std::make_shared<FormModel251>();
+    model->file=file;
+    if(interim && !tree.nodes.empty()) {
+        const auto& type=tree.nodes.front().type;
+        if(type==u"GtkBox" || type==u"GtkGrid" || type==u"GtkFrame") {
+            if(!parent) return {};
+            model->embedded=model->interimHost=true;
+        }
+    }
+    if(!model->parse(tree)) {
+        if(FormModel251::trace()) std::fprintf(stderr,"owned251 unsupported %s\n",OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr());
+        return {};
+    }
+    model->root=root; model->file=file; model->parent=parent;
+    return std::make_unique<OwnedBuilder251>(model);
+}
+}
+}

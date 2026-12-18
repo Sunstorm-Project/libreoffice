@@ -1,0 +1,39 @@
+#!/bin/bash
+# Fresh instance only. Requires the local SDK volume and host image from lo-first.
+set -euo pipefail
+cd "$(dirname "$0")"
+container=${LO_CONTAINER:-sst-lo-full-1215}
+mkdir -p downloads
+python3 fetch.py $(cat archives.txt) FONT_LIBERATION
+git -C ../../repos/sst-build-pipeline archive 48f64768ccaac69d2fcc59099cf3a0481bdf7407:libs/libx11compat pkgconfig sysroot-overlay >overlay.tar
+bash start.sh
+docker exec "$container" bash -ec '
+while read -r name; do cp "/out/downloads/$name" /src/external/tarballs/; done < /out/names.txt
+bash /out/xrender.sh
+bash /out/bridge.sh
+python3 /out/bridge-abi.py
+python3 /out/single.py
+bash /out/platform.sh
+python3 /out/compat-math.py
+bash /out/externals.sh
+bash /out/orcus.sh
+python3 /out/nss.py
+python3 /out/local-only.py
+python3 /out/meson-sparc.py
+bash /out/palette.sh
+bash /out/raptor.sh
+bash /out/posix.sh
+bash /out/font-export.sh
+bash /out/curl-platform.sh
+python3 /out/desktop-port.py
+python3 /out/depth8.py
+python3 /out/draw-align.py
+python3 /out/icu-hook.py
+python3 /out/break-port.py
+bash /out/configure.sh
+bash /out/make.sh gb_Side=build build-tools
+bash /out/uno-retry.sh
+bash /out/probe.sh
+bash /out/build.sh
+bash /out/verify-icu.sh
+bash /out/package.sh'

@@ -1,0 +1,7 @@
+FROM debian@sha256:e969bc4a6af81e66bf2ee7e79cecb24885929111d5eddb97dd80bed3b90a5e93
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+ build-essential autoconf automake pkg-config libtool cmake ninja-build gperf bison flex python3 python3-dev \
+ perl libarchive-zip-perl libxml-parser-perl libxml2-utils xsltproc zip unzip patch git file ca-certificates \
+ libmpc3 libisl23 libzstd1 libxml2-dev libxslt1-dev libexpat1-dev zlib1g-dev libpng-dev libssl-dev \
+ libfontconfig1-dev libfreetype-dev libicu-dev libharfbuzz-dev libgraphite2-dev libcppunit-dev \
+ libarchive-dev libjpeg-dev libcairo2-dev libcurl4-openssl-dev nasm gettext libcap-dev libx11-dev

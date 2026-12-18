@@ -1,0 +1,178 @@
+#include <vcl/menu.hxx>
+#include <vcl/keycod.hxx>
+#include <vcl/mnemonic.hxx>
+#include <vector>
+#include <cstdio>
+#include <cstdlib>
+#include <com/sun/star/uno/Sequence.hxx>
+#include <comphelper/dispatchcommand.hxx>
+#include <com/sun/star/beans/PropertyValue.hpp>
+#include <com/sun/star/frame/XDispatchResultListener.hpp>
+#include <com/sun/star/uno/Exception.hpp>
+#include "toolbar251.hxx"
+extern "C" {
+void* native_create(unsigned,void**,void**);
+int native_place(void*,unsigned long,int,int,unsigned,void*,void*);
+void native_tool(void*,const char*,int,int,void*);
+void native_destroy(void*);
+void *native_strip(void**);
+int native_dock(void*,void*,unsigned long,int,int,int,int);
+void native_add(void*,const char*,int,int,int,int,unsigned,const char*,void*);
+int native_register();
+int native_context251(unsigned long,int,int,void*,void(*)(void*,void*));
+}
+namespace {
+struct Binding {
+    VclPtr<Menu> root;
+    VclPtr<Menu> owner;
+    sal_uInt16 id;
+    const char *command;
+};
+struct Panel { void* key; void* shell; MenuBar* root; unsigned long parent; void *menu,*tools; int width,height; void *strip,*box; int sx,sy,sw,sh,dockWidth; };
+std::vector<Panel> panels;
+using Visible251=bool(*)(const Menu*,sal_uInt16);
+Visible251 visible251=nullptr;
+struct Context251 {Menu* root;VclPtr<Menu>* selected;sal_uInt16 id;};
+Context251 *context251=nullptr;
+void populate(Menu *root, Menu *owner, void *pane) {
+    for(sal_uInt16 pos=0; pos<owner->GetItemCount(); ++pos) {
+        if(!visible251(owner,pos)) continue;
+        auto id=owner->GetItemId(pos);
+        if(!id) { if(owner!=root || (context251 && root==context251->root)) native_add(pane,nullptr,0,0,0,0,0,nullptr,nullptr); continue; }
+        auto raw=owner->GetItemText(id);
+        unsigned mnemonic=0;
+        for(sal_Int32 k=0;k+1<raw.getLength();++k) {
+            if(raw[k]!='~') continue;
+            auto c=raw[++k];
+            if(c=='~') continue;
+            if(c>32 && c<127) mnemonic=c;
+            break;
+        }
+        auto text=MnemonicGenerator::EraseAllMnemonicChars(raw);
+        auto bits=owner->GetItemBits(id);
+        int kind=(bits & MenuItemBits::RADIOCHECK)!=MenuItemBits::NONE ? 2 :
+            ((bits & (MenuItemBits::CHECKABLE | MenuItemBits::AUTOCHECK))!=MenuItemBits::NONE || owner->IsItemChecked(id)) ? 1 : 0;
+        auto accel=owner->GetAccelKey(id);
+        OString shortcut;
+        if(accel.GetCode()) shortcut=OUStringToOString(accel.GetName(),RTL_TEXTENCODING_UTF8);
+        OString label=OUStringToOString(text,RTL_TEXTENCODING_UTF8);
+        native_add(pane,label.getStr(),owner->GetPopupMenu(id)!=nullptr,owner->IsItemEnabled(id),
+                   kind,owner->IsItemChecked(id),mnemonic,shortcut.getStr(),
+                   new Binding{VclPtr<Menu>(root),VclPtr<Menu>(owner),id,nullptr});
+    }
+}
+const Tool251 *moduleTools(MenuBar *bar) {
+    for(sal_uInt16 i=0;i<bar->GetItemCount();++i) {
+        auto cmd=bar->GetItemCommand(bar->GetItemId(i));
+        if(cmd==u".uno:SheetMenu" || cmd==u".uno:DataMenu") return scalcTools;
+        if(cmd==u".uno:ShapeMenu" || cmd==u".uno:PageMenu") return sdrawTools;
+    }
+    return swriterTools;
+}
+}
+extern "C" __attribute__((visibility("default")))
+int sst251_context_v1(PopupMenu *root,unsigned long parent,int x,int y,Visible251 check,VclPtr<Menu>* selected) {
+    if(!root || !parent || !check || !selected || context251 || !native_register()) return -1;
+    Context251 state{root,selected,0};
+    auto old=visible251;
+    visible251=check;
+    context251=&state;
+    int rc=native_context251(parent,x,y,root,[](void* ptr,void* pane){
+        auto* menu=static_cast<PopupMenu*>(ptr);
+        populate(menu,menu,pane);
+    });
+    context251=nullptr;
+    visible251=old;
+    return rc<0?-1:state.id;
+}
+extern "C" void native_free(void *ptr) {delete static_cast<Binding*>(ptr);}
+extern "C" void native_activate(void *ptr) {
+    auto item=*static_cast<Binding*>(ptr);
+    if(item.root->isDisposed() || item.owner->isDisposed()) return;
+    if(context251 && item.root.get()==context251->root) {
+        if(item.owner->IsItemEnabled(item.id)) {
+            *context251->selected=item.owner;
+            context251->id=item.id;
+        }
+        return;
+    }
+    if(item.command) {
+        try {
+            if(!comphelper::dispatchCommand(OUString::createFromAscii(item.command),
+                    css::uno::Sequence<css::beans::PropertyValue>()))
+                fprintf(stderr,"Unavailable toolbar command %s\n",item.command);
+        } catch(const css::uno::Exception&) {
+            fprintf(stderr,"Toolbar dispatch failed %s\n",item.command);
+        }
+    } else if(item.owner->IsItemEnabled(item.id))
+        item.root->HandleMenuCommandEvent(item.owner,item.id);
+}
+extern "C" void native_fill(void *ptr,void *pane) {
+    auto item=*static_cast<Binding*>(ptr);
+    if(item.root->isDisposed() || item.owner->isDisposed()) return;
+    VclPtr<PopupMenu> sub=item.owner->GetPopupMenu(item.id);
+    if(!sub) return;
+    item.root->HandleMenuActivateEvent(sub);
+    if(sub->isDisposed() || item.root->isDisposed()) return;
+    populate(item.root,sub,pane);
+    item.root->HandleMenuDeActivateEvent(sub);
+}
+extern "C" __attribute__((visibility("default")))
+int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int width,Visible251 check) {
+    if(bar) { if(!check) return 0; visible251=check; }
+    for(auto it=panels.begin();it!=panels.end();++it) {
+        if(it->key!=key) continue;
+        if(bar && bar==it->root && parent==it->parent && width>0) {
+            if(width!=it->width) {
+                it->width=width;
+                it->height=native_place(it->shell,parent,x,y,width,it->menu,it->tools);
+            }
+            return it->height;
+        }
+        void *old=it->shell;
+        void *strip=it->strip;
+        panels.erase(it);
+        if(strip) native_destroy(strip);
+        native_destroy(old);
+        break;
+    }
+    if(!bar || !parent || width<1 || !bar->GetItemCount() || !native_register()) return 0;
+    void *menu,*tools;
+    auto shell=native_create(width,&menu,&tools);
+    populate(bar,bar,menu);
+    const auto *buttons=moduleTools(bar);
+    void *strip=nullptr,*box=nullptr;
+    if(buttons==sdrawTools) strip=native_strip(&box);
+    unsigned n=0,section=0;
+    for(;buttons[n].command;++n) {
+        const auto &b=buttons[n];
+        if(b.boundary==2) ++section;
+        native_tool(box && section==2 ? box : tools,b.label,b.boundary,b.icon,new Binding{
+            VclPtr<Menu>(bar),VclPtr<Menu>(bar),0,b.command});
+    }
+    int height=native_place(shell,parent,x,y,width,menu,tools);
+    panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0});
+    fprintf(stderr,"Motif panel width=%d height=%d menus=%u tools=%u\n",width,height,bar->GetItemCount(),n);
+    return height;
+}
+extern "C" int native_focus(void *,void *);
+extern "C" int native_keyboard(unsigned long parent,void *key) {
+    if(std::getenv("SST251_MENU_TRACE"))
+        fprintf(stderr,"menu lookup parent=%lu panels=%u\n",parent,unsigned(panels.size()));
+    for(auto &p:panels)
+        if(p.parent==parent) return native_focus(p.menu,key);
+    return 0;
+}
+
+extern "C" __attribute__((visibility("default")))
+int sst251_dock(void *key,int x,int y,int w,int h,int place) {
+    for(auto &p:panels) {
+        if(p.key!=key || !p.strip) continue;
+        if(place && (x!=p.sx || y!=p.sy || w!=p.sw || h!=p.sh)) {
+            p.sx=x; p.sy=y; p.sw=w; p.sh=h;
+            p.dockWidth=native_dock(p.strip,p.box,p.parent,x,y,w,h);
+        }
+        return p.dockWidth;
+    }
+    return 0;
+}

@@ -1,0 +1,46 @@
+from pathlib import Path
+import sys,tempfile,struct,secrets,re
+sys.path.insert(0,'research/system-harness')
+from client import Harness
+base=Path(__file__).parent
+n=sys.argv[1]
+assert n.isdigit() and 40<=int(n)<=99
+root=base/n
+root.mkdir()
+d='/export/lo-5c320583649d22'
+out=d+'/stage'+n
+h=Harness.from_file('research/system-harness/connection.local.json')
+h.channel('admin').sock.settimeout(50)
+read=h.terminal_read
+buf=bytearray()
+seen=set()
+def collect(offset=0):
+ r=read(offset)
+ buf.extend(r['bytes'])
+ for k in re.findall(rb'SHOT_([a-z]+)\.',buf):
+  if k in seen:continue
+  seen.add(k)
+  name=k.decode()
+  print(name,flush=True)
+  try:
+   h.snapshot(root/(name+'.png'))
+   h.download(out+'/'+name+'.map',root/(name+'.map'))
+   print((root/(name+'.map')).read_text().splitlines()[0],flush=True)
+  except Exception as e:print(e,flush=True)
+ return r
+try:
+ assert h.shell('mkdir -m 700 '+out)['status']==0
+ for f in ['keys','map','blank.odt','trace-run.sh','trace.gz']:
+  h.upload(str(base/f),out+'/'+f,mode=0o700)
+ with tempfile.NamedTemporaryFile() as f:
+  f.write(b'\xff\xff')
+  for field in [b'',n.encode(),b'MIT-MAGIC-COOKIE-1',secrets.token_bytes(16)]:
+   f.write(struct.pack('>H',len(field))+field)
+  f.flush()
+  h.upload(f.name,d+'/auth'+n,mode=0o600)
+ h.terminal_read=collect
+ result=h.shell(f'(cd {d} && /bin/ksh stage{n}/trace-run.sh {n})',timeout=2200)
+ print(result,flush=True)
+ for name in ['blank.odt','timeline','log','blank.count','type.count','scroll.count','save.count']:
+  h.download(out+'/'+name,root/name)
+finally:h.close()

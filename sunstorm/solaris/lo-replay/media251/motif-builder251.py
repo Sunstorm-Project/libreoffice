@@ -1,0 +1,46 @@
+from pathlib import Path
+s=Path('/src/vcl/source/app/salinst.cxx').read_text()
+key='std::unique_ptr<weld::Builder>\nSalInstance::CreateBuilder'
+assert s.count(key)==1
+s=s.replace(key,'#include "motif-builder251.hxx"\n#include "strict251.hxx"\n#include "motif-message251.hxx"\n#include "owned251.hxx"\n'+key)
+key='    return std::make_unique<SalInstanceBuilder>(pParentWidget, rUIRoot, rUIFile);'
+assert s.count(key)==1
+s=s.replace(key,'''    if(!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())
+    {
+        if(auto* page=dynamic_cast<weld::OwnedContainer251*>(pParent);page && page->wizardPage251())
+            return weld::buildPage251(*page,rUIRoot,rUIFile);
+        if(auto builder=weld::tryForm251(pParentWidget,rUIRoot,rUIFile)) return builder;
+        weld::fail251(rUIFile,OUString(),"CreateBuilder");
+    }
+'''+key)
+key='    return std::make_unique<SalInstanceBuilder>(pParent, rUIRoot, rUIFile);'
+assert s.count(key)==1
+s=s.replace(key,'''    if (!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())
+    {
+        if(auto builder=weld::tryForm251(pParent,rUIRoot,rUIFile,true)) return builder;
+        weld::fail251(rUIFile,OUString(),"CreateInterimBuilder");
+    }
+'''+key)
+key='    VclPtrInstance<MessageDialog> xMessageDialog(pParentWidget, rPrimaryMessage, eMessageType,'
+assert s.count(key)==1
+s=s.replace(key,'''    if (!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())
+    {
+        weld::Prompt251 state;
+        if(state.standard(eMessageType,eButtonsType,rPrimaryMessage))
+            return weld::directMessage251(pParentWidget,state,rPrimaryMessage);
+        weld::fail251({},{},"CreateMessageDialog");
+    }
+'''+key)
+import os
+if os.getenv("DIRECT_TEST251")=="1":
+    key='    if(!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())' 
+    assert s.count(key)==1
+    s=s.replace(key,'#include "direct-test251.inc"\n'+key)
+Path('motif-builder251.cxx').write_text(s)
+old='/tmp/check/workdir/CxxObject/vcl/source/app/salinst.o'
+objects=Path('text-read251.list').read_text()
+legacy='/tmp/check/workdir/CxxObject/vcl/source/window/dialog.o'
+assert objects.count(legacy)==1
+objects=objects.replace(legacy,'/out/media251/strict-dialog251.o')
+assert objects.count(old)==1
+Path('motif-builder251.list').write_text(objects.replace(old,'/out/media251/motif-builder251.o'))

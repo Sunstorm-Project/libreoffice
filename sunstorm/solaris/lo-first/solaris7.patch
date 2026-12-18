@@ -1,0 +1,152 @@
+--- a/configure.ac
++++ b/configure.ac
+@@ -1036,7 +1036,9 @@
+     dnl ===========================================================
+     AC_MSG_CHECKING([the Solaris operating system release])
+     _os_release=`echo $host_os | $SED -e s/solaris2\.//`
+-    if test "$_os_release" -lt "10"; then
++    if test "$_os_release" = 7 && test "$host_cpu" = sparc && test "$SST_SOLARIS7" = yes; then
++        AC_MSG_RESULT([experimental Solaris 7 SPARC])
++    elif test "$_os_release" -lt "10"; then
+         AC_MSG_ERROR([use Solaris >= 10 to build LibreOffice])
+     else
+         AC_MSG_RESULT([ok ($_os_release)])
+@@ -6271,7 +6273,7 @@
+     test -d config_build && cp -p config_build/*.h CONF-FOR-BUILD/config_host 2>/dev/null
+     (
+     unset COM USING_X11 OS CPUNAME
+-    unset CC CXX SYSBASE CFLAGS
++    unset CC CXX SYSBASE CFLAGS CXXFLAGS PKG_CONFIG_SYSROOT_DIR
+     unset AR LD NM OBJDUMP PKG_CONFIG RANLIB READELF STRIP
+     unset CPPUNIT_CFLAGS CPPUNIT_LIBS
+     unset LIBXML_CFLAGS LIBXML_LIBS LIBXSLT_CFLAGS LIBXSLT_LIBS XSLTPROC
+@@ -11909,7 +11911,8 @@
+     dnl Check for extension headers
+     dnl ===================================================================
+     AC_CHECK_HEADERS(X11/extensions/shape.h,[],[AC_MSG_ERROR([libXext headers not found])],
+-     [#include <X11/extensions/shape.h>])
++     [#include <X11/Xlib.h>
++#include <X11/Xutil.h>])
+ 
+     # vcl needs ICE and SM
+     AC_CHECK_HEADERS(X11/ICE/ICElib.h,[],[AC_MSG_ERROR([libICE headers not found])])
+--- a/solenv/gbuild/platform/SOLARIS_SPARC_GCC.mk
++++ b/solenv/gbuild/platform/SOLARIS_SPARC_GCC.mk
+@@ -8,7 +8,7 @@
+ #
+ #*************************************************************************
+ 
+-gb_CPUDEFS := -D__sparcv8plus
++gb_CPUDEFS := $(if $(filter yes,$(SST_SOLARIS7)),-DSST_SOLARIS7,-D__sparcv8plus)
+ 
+ include $(GBUILDDIR)/platform/solaris.mk
+ 
+--- a/solenv/gbuild/platform/solaris.mk
++++ b/solenv/gbuild/platform/solaris.mk
+@@ -62,7 +62,7 @@
+ gb_LinkTarget_LDFLAGS += \
+ 	-L$(SYSBASE)/lib \
+ 	-L$(SYSBASE)/usr/lib \
+-	-Wl,-B,direct \
++	$(if $(filter yes,$(SST_SOLARIS7)),-Wl$(COMMA)--no-as-needed -lpthread -ldl -lrt,-Wl$(COMMA)-B$(COMMA)direct) \
+ 	-Wl,-z,defs \
+ 	-Wl,-z,combreloc \
+ 
+@@ -122,7 +122,7 @@
+ 			$(call gb_StaticLibrary_get_target,$(lib))) \
+ 		$(T_LIBS) \
+ 		-Wl$(COMMA)--end-group \
+-		-Wl$(COMMA)-zrecord \
++		$(if $(filter yes,$(SST_SOLARIS7)),,-Wl$(COMMA)-zrecord) \
+ 		$(patsubst lib%.a,-l%,$(patsubst lib%.so,-l%,$(patsubst %.$(gb_Library_UDK_MAJORVER),%,$(foreach lib,$(LINKED_LIBS),$(call gb_Library_get_filename,$(lib)))))) \
+ 		-o $(1) \
+ 	$(if $(SOVERSIONSCRIPT),&& ln -sf ../../program/$(notdir $(1)) $(ILIBTARGET)))
+@@ -162,7 +162,7 @@
+ # Library class
+ 
+ gb_Library_DEFS :=
+-gb_Library_TARGETTYPEFLAGS := -shared -Wl,-M/usr/lib/ld/map.noexstk -mimpure-text
++gb_Library_TARGETTYPEFLAGS := -shared $(if $(filter yes,$(SST_SOLARIS7)),-Wl$(COMMA)-z$(COMMA)noexecstack,-Wl$(COMMA)-M/usr/lib/ld/map.noexstk -mimpure-text)
+ gb_Library_UDK_MAJORVER := 3
+ gb_Library_SYSPRE := lib
+ gb_Library_UNOVERPRE := $(gb_Library_SYSPRE)uno_
+--- a/sal/Library_sal.mk
++++ b/sal/Library_sal.mk
+@@ -206,7 +206,7 @@
+ 	sal/osl/unx/backtrace \
+ ))
+ endif
+-ifneq ($(filter SPARC64 SPARC,$(CPUNAME)),)
++ifneq ($(if $(filter yes,$(SST_SOLARIS7)),,$(filter SPARC64 SPARC,$(CPUNAME))),)
+ $(eval $(call gb_Library_add_asmobjects,sal,\
+ 	sal/osl/unx/asm/interlck_sparc \
+ ))
+--- a/sal/osl/unx/interlck.cxx
++++ b/sal/osl/unx/interlck.cxx
+@@ -20,7 +20,7 @@
+ #include <config_global.h>
+ #include <osl/interlck.h>
+ 
+-#if  ( defined (__sun) || defined ( NETBSD ) ) && defined ( SPARC )
++#if  ( (defined (__sun) && !defined(SST_SOLARIS7)) || defined ( NETBSD ) ) && defined ( SPARC )
+ #error please use asm/interlck_sparc.s
+ #elif defined (__sun) && defined ( X86 )
+ #error please use asm/interlck_x86.s
+--- a/sal/rtl/strtmpl.hxx
++++ b/sal/rtl/strtmpl.hxx
+@@ -24,6 +24,9 @@
+ #include <cmath>
+ #include <cstddef>
+ #include <cstdlib>
++#if defined(__sun)
++#include <alloca.h>
++#endif
+ #include <cstring>
+ #include <cwchar>
+ #include <limits>
+--- a/sal/osl/unx/process.cxx
++++ b/sal/osl/unx/process.cxx
+@@ -25,6 +25,7 @@
+ #include <limits.h>
+ #include <sys/time.h>
+ #include <sys/wait.h>
++#include <signal.h>
+ #include <unistd.h>
+ 
+ /*
+--- a/sal/osl/unx/process_impl.cxx
++++ b/sal/osl/unx/process_impl.cxx
+@@ -32,6 +32,7 @@
+ #include <osl/module.h>
+ #include <osl/thread.h>
+ #include <rtl/alloc.h>
++#include <rtl/strbuf.h>
+ #include <rtl/ustring.hxx>
+ #include <sal/log.hxx>
+ 
+--- a/sal/osl/unx/socket.cxx
++++ b/sal/osl/unx/socket.cxx
+@@ -875,7 +875,7 @@
+     if (uname(&uts) < 0)
+         return {osl_Socket_Error, OUString()};
+ 
+-    if ((strlen(uts.nodename) + 1) > nBufLen)
++    if ((strlen(uts.nodename) + 1) > sizeof(LocalHostname))
+         return {osl_Socket_Error, OUString()};
+ 
+     strncpy(LocalHostname, uts.nodename, sizeof( LocalHostname ));
+--- a/solenv/gbuild/platform/com_GCC_defs.mk
++++ b/solenv/gbuild/platform/com_GCC_defs.mk
+@@ -157,7 +157,12 @@
+ gb_VISIBILITY_FLAGS_CXX := -fvisibility-inlines-hidden
+ gb_CXXFLAGS_COMMON += $(gb_VISIBILITY_FLAGS_CXX)
+ 
++# Keep compiler instrumentation. Sunstorm supplies the SSP runtime in libsolcompat.
++ifeq ($(OS)-$(SST_SOLARIS7),SOLARIS-yes)
++gb_LinkTarget_LDFLAGS += -lsolcompat
++else
+ gb_LinkTarget_LDFLAGS += $(if $(filter EMSCRIPTEN,$(OS)),-fno-stack-protector,-fstack-protector-strong)
++endif
+ 
+ ifneq ($(gb_ENABLE_PCH),)
+ ifeq ($(COM_IS_CLANG),TRUE)
