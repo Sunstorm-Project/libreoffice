@@ -470,3 +470,30 @@ The lo37 package referenced 51 distinct names. The stripped control had
 and unlisted extensions are outside the audit. Keep it out of default
 packages pending runtime testing. This is a size experiment, with no
 measured RAM or startup savings yet.
+
+### Demand paging for binary UNO type registries
+
+Run `bash /out/media251/registry-demand251.sh` in the Solaris cross
+container after uno251.sh. This changes only the mapping request in
+unoidlprovider.cxx. SAL implements RandomAccess by touching each page.
+Passing zero retains the shared mapping and header checks while leaving
+page population to the OS. The source IDL parser and other SAL callers
+are unchanged. This does not defer provider registration.
+
+The script relinks the original object set, rebuilds a control from
+source and requires the two stripped libraries to match. It compares
+dynamic symbols, object sizes, SONAME and dependencies with the trial.
+On the lo37 package all three libunoidllo.so files were 434336 bytes.
+Both controls matched the staged SHA256
+6d95b2c1acb66b9d6726d09779257cd2fc55501e228a531bf9bde8bb67ce8100.
+The demand variant was
+6545ed630caa0940e92d28e255416d73958b43e939c71ad64c8c223c1b7c729a.
+SPARC disassembly confirmed a zero flag argument at osl_mapFile.
+
+The original three binary registries span 269 pages of 4096 bytes.
+On the selection-fix Calc opening, reads 10563 through 10573 inclusive
+covered all 356352 allocated bytes of oovbaapi.rdb, including UFS tail
+padding. No later opening reads touched this file. Compare the same
+UFS extents on the trial, including the first edit, save, reopen and
+explicit type lookup. Report whole-guest reads and paging separately.
+The forced touch count is not a measure of resident memory saved.
