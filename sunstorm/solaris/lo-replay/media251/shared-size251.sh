@@ -78,6 +78,13 @@ src=src.replace("m/'stock251.list'","out/'stock251.list'")
 src=src[:src.index("if os.getenv('SST251_MAP'):\n    sp.run")]
 src=src.replace('cmd=[*flags,','''pairs={}
 if os.environ['MODE']!='control':
+    for key,name in [('SST251_HB','libharfbuzz.a'),('SST251_HB_SUBSET','libharfbuzz-subset.a')]:
+        if os.getenv(key):
+            replacement=P(os.environ[key])
+            assert replacement.is_absolute() and replacement.is_file() and replacement.name==name
+            old,=[p for p in archives if p.name==name]
+            archives=list(archives)
+            archives[archives.index(old)]=replacement
     pairs=dict(line.split() for line in (out.parent/'changes.tsv').read_text().splitlines())
     replaced=set()
     for n in members:

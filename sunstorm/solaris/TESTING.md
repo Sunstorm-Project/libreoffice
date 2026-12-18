@@ -743,3 +743,45 @@ Draw's first session peaked at 9960 KiB RSS with 93107 ms CPU and
 with 24 paragraphs including Sunstorm SS2. Opening, editing, both scroll
 views and save matched the earlier paired screenshots. Selection differed
 in a 2 by 17 pixel caret rectangle.
+
+### HarfBuzz compiler size trial
+
+The SS2 control completed Draw reopening and exited. The reopened
+screenshot matched the paired reference pixel for pixel. Peak sampled
+RSS was 9620 KiB, with 75848 ms of process CPU and 82790 major faults
+through exit. The page and CPU phase estimates reconciled to all six
+sample logs for the three applications.
+
+Meson placed -O3 after the toolchain's -Os. The private SPARC archive
+trial appends -Os to each original compile command except hb-draw.cc,
+where doing so introduced a new sqrtf import. Recompiling that unit at
+its original setting reproduced the original object byte for byte.
+No shaping features were disabled. In the cross container run
+
+    cd /out/media251
+    python3 hb-size251.py
+    python3 hb-size251.py --subset
+    SST251_HB="$shape_dir/libharfbuzz.a" \
+    SST251_HB_SUBSET="$subset_dir/libharfbuzz-subset.a" bash shared-size251.sh
+
+Use the absolute directories printed by the first two commands. The
+archive membership and order checks cover 57 shaping and 22 subsetting
+objects. The trial reused the previously compiled 27 size-optimized
+objects and ran the control, trial and limited links. Compare against
+the limited build with the original archives to isolate this change.
+
+| SPARC artifact | Original bytes | Trial bytes |
+| --- | ---: | ---: |
+| Shaping archive | 2920264 | 2626142 |
+| Subsetting archive | 4800518 | 4291398 |
+| Stripped shared core | 66480216 | 64818896 |
+| Shared core .text | 47309940 | 45653104 |
+
+The limited trial retained 23403 definitions, 1527 imports, object sizes
+and dependencies. SPARC relocations increased from 406775 to 406818.
+The stripped SHA256 was
+483840669ce20723aae8342a644d9772b4999bfc9964d66039da1b5f72c1610a.
+The verified overlay is a separate test against the six-library build.
+Measure paging and CPU, compare all rendered views, and check complex
+text shaping and PDF font subsetting before adoption. No measured
+runtime saving is attributed to this build yet.
