@@ -832,3 +832,62 @@ whole reduction to one change.
 Formula entry read 56.69 MiB versus 66.60 MiB. Its screenshot also
 matched and none of those three locale libraries was read in that
 interval. These observations cover a simple numeric formula only.
+
+### Combined Calc first session and execution probe
+
+The six-library SS2 run completed the first Calc save and exit. The ODS
+passed ZIP checks, A1 and A2 retained 21 and 42, and A2 retained
+of:=[.A1]*2. All seven screenshots matched the selection-fix run pixel
+for pixel. Zero observed locale file reads does not establish an absent
+mapping. Neither run directly captured per-library mappings.
+
+| From Calc launch through exit | Control | Six libraries |
+| --- | ---: | ---: |
+| Guest reads MiB | 882.39 | 766.45 |
+| Page Down reads MiB | 22.51 | 21.18 |
+| Return reads MiB | 23.43 | 21.31 |
+| Save reads MiB | 97.60 | 90.20 |
+| Sampled process major faults | 117952 | 102305 |
+| Peak process break span KiB | 8672 | 8248 |
+| Peak sampled RSS KiB | 9676 | 9732 |
+| Process CPU ms | 95930 | 96902 |
+
+These single runs show lower read volume and fewer major faults. The
+break span is not live heap allocation, and these samples show no
+improvement in peak RSS or total CPU. The control and candidate
+were sampled through exit, before the separate reopen process.
+
+For a separate execution diagnostic, compile against the matching
+SS2 QEMU plugin header on the Mac host. Use a fresh private overlay
+and working directory. From ss2-16 run
+
+    clang -Wall -Wextra -Werror -O2 -bundle -undefined dynamic_lookup \
+        -I"$QEMU_SRC/include/plugins" $(pkg-config --cflags glib-2.0) \
+        executed251.c -o "$lab/executed251.dylib"
+
+Add the following option to the single-vCPU system emulator launched
+in the private guest directory. Set SST251_EXECUTED=1 in the host
+environment of paired-ufs251.sh only for that guest.
+
+    -plugin "$lab/executed251.dylib,out=blocks52,phase=phase52"
+
+The marker file is shared with the plugin. The 31 nonzero bits in
+tags52 label intervals *after* their named checkpoint. For example,
+the Home bit covers the subsequent Page Down. Zero is reserved for boot
+and gaps between processes. Quit QEMU normally to flush results, then run
+
+    python3 executed251.py "$vm/blocks52" "$stage/libreoffice/program/libsofficeapp.so"
+
+The host table is bounded at 2^21 slots. Reject traces with dropped
+entries or incomplete trailers. Require at least eight supporting pages
+for a candidate load address and verify full contiguous byte fingerprints
+at each candidate offset. This is system-wide and lacks process IDs.
+Short matching blocks can be ambiguous. A block entry does not establish
+execution of every instruction or ownership of a page. Use the results
+to guide code layout, never as a timing run.
+
+The plugin loaded on the SS2 emulator. A synthetic host callback test
+using the actual SPARC core matched 672 blocks with two entries each
+and the expected phase bits. Separate fixtures rejected a nonmatching
+block, truncated output and nonzero dropped counts. Guest attribution
+remains pending.

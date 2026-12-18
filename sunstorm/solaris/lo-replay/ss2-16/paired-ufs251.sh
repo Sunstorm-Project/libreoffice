@@ -17,7 +17,12 @@ mkdir "$dest"
 out=$dest/$app
 type_text(){ python3 keys.py "$vm" "$1" 2; }
 key(){ python3 mouse.py "$vm" "sendkey $1" wait2; }
-io(){ python3 symbol-io251.py "$vm" "$app-$1" "$2"; }
+io(){
+    python3 symbol-io251.py "$vm" "$app-$1" "$2"
+    if [[ ${SST251_EXECUTED:-0} == 1 ]]; then
+        python3 mark-executed251.py "$vm" "$app-$1"
+    fi
+}
 snap(){
     io "$1" 1200
     python3 mouse.py "$vm" wait1
