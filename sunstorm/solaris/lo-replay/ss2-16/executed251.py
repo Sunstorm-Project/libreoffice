@@ -5,6 +5,7 @@ at the inferred virtual address. Short identical blocks can be ambiguous.
 Never use the number of translated bytes as executed instruction counts.
 """
 import argparse
+import hashlib
 from collections import defaultdict
 from pathlib import Path
 import struct
@@ -91,6 +92,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     address, offset, text = code(args.elf)
     bases = infer(args.trace, address, text)
+    print('text_sha256', hashlib.sha256(text).hexdigest(), offset, len(text))
     print('file_offset block_bytes entries phase_mask')
     for pos, n, count, mask in matches(args.trace, address, text, bases):
         print(offset+pos, n, count, hex(mask))

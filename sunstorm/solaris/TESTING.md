@@ -891,3 +891,39 @@ using the actual SPARC core matched 672 blocks with two entries each
 and the expected phase bits. Separate fixtures rejected a nonmatching
 block, truncated output and nonzero dropped counts. Guest attribution
 remains pending.
+
+### Calc reopen and function placement experiment
+
+The combined Calc reopen image matched the control and the checker
+recognized both cells. Reopen alone read 431.87 MiB versus 488.24 MiB.
+Including the second exit, reads fell from 614.95 MiB to 547.55 MiB
+and major faults from 83038 to 72801. Peak sampled RSS was 9680 KiB
+versus 9780 KiB and peak break span 8624 KiB versus 9080 KiB.
+
+CPU time including exit increased from 68.222 to 112.062 seconds.
+User time increased from 33.726 to 59.059 seconds and system time
+from 34.496 to 53.003 seconds. The second guest and cross compilation
+overlapped this run. Repeat under isolated host load before drawing
+performance conclusions. These numbers are from the uninstrumented
+16 MiB QEMU guest. The execution diagnostic is a separate guest.
+
+For a placement control, use the 96-object build described above with
+SST251_FUNCTION_SECTIONS=1. For a matched profile, capture the stdout
+of executed251.py in a file and pass its absolute path as
+SST251_MATCHED_BLOCKS. Set SST251_REFERENCE_ELF to the unstripped
+core for the traced image. Use the same HarfBuzz inputs in both builds.
+The matcher checks .text hash, file offset and size before resolving
+entry offsets to unique function names. The linker groups matched
+sections first by number of active intervals, then by phase mask
+and original address. Unmatched sections retain the regular linker
+rules. Recollect the profile after any change to the traced image.
+
+The synthetic placement test selected 40 unique window.o functions
+in the control symbol table with two distinct phase masks. The test
+used matching code from the selection-fix control and rejected the
+different .text in the expanded size build. The resulting 40 functions
+appeared in requested address order and overlapped 4 distinct 4096-byte
+file pages versus 12 with function sections alone. Both limited links
+retained 23403 definitions, 1527 imports and 407227 SPARC relocations.
+These page counts describe the synthetic sample only. Compare actual
+execution profiles, page faults and rendering before using this layout.

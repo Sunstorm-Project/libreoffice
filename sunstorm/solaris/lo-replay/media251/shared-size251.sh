@@ -45,7 +45,7 @@ for f in /tmp/check/workdir/ExternalProject/* /src/external/*; do args+=(-o "/tm
 bash /out/make.sh -n verbose=t "${args[@]}" Library_{fwk,tk,sfx,sofficeapp,tl,comphelper,utl,ucbhelper,svl,vcl} >log3 2>err3
 python3 - <<'PY'
 from pathlib import Path as P
-import shlex,subprocess as sp,concurrent.futures as cf
+import os,shlex,subprocess as sp,concurrent.futures as cf
 w=P('/tmp/check/workdir')
 lines=P('log3').read_text().splitlines()
 jobs=[]
@@ -62,6 +62,8 @@ for stem in stems:
  target=P.cwd()/(stem+'.o')
  target.parent.mkdir(exist_ok=True,parents=True)
  a[idx]=str(target)
+ if os.environ.get('SST251_FUNCTION_SECTIONS')=='1':
+  a.append('-ffunction-sections')
  jobs.append((orig,target,a+['-Os']))
 def compile(job):
  orig,target,cmd=job
@@ -73,6 +75,11 @@ with cf.ThreadPoolExecutor(3) as pool:
  assert not any(list(pool.map(compile,jobs)))
 P('changes.tsv').write_text(''.join(f'{old}\t{new}\n' for old,new,_ in jobs))
 PY
+if [[ -n ${SST251_MATCHED_BLOCKS:-} ]]; then
+ test "${SST251_FUNCTION_SECTIONS:-0}" = 1
+ python3 "$recipes/block-order251.py" "${SST251_REFERENCE_ELF:?}" \
+     "$SST251_MATCHED_BLOCKS" changes.tsv >executed.ld
+fi
 cat >link.py <<'PY'
 from pathlib import Path
 import os
@@ -108,6 +115,11 @@ src=src.replace('if gc251:cmd.insert','''if pairs:
         version.write_text(version.read_text().replace('{ local:', '{ local:\\n'+extras))
     text=order.read_text()
     for old,new in pairs.items(): text=text.replace(old+'(',new+'(')
+    fragment=out.parent/'executed.ld'
+    if fragment.exists():
+        first='.text : {'
+        assert text.startswith(first)
+        text=text.replace(first,first+chr(10)+fragment.read_text(),1)
     order.write_text(text)
 if gc251:cmd.insert''')
 exec(src,{})
