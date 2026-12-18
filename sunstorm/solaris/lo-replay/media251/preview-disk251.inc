@@ -30,6 +30,7 @@ struct PreviewRecord251 final : BitmapReplacement {
     std::shared_ptr<PreviewStore251> store;
     std::vector<unsigned> blocks;
     size_t bytes = 0;
+    bool alpha = false;
     ~PreviewRecord251() {
         if (!store) return;
         std::lock_guard guard(store->lock);
@@ -58,9 +59,14 @@ struct DiskPreview251 final : BitmapCompressor {
     std::shared_ptr<BitmapReplacement> Compress(const Bitmap& bitmap) const override {
         if (store->fd<0 || bitmap.IsEmpty()) return {};
         SvMemoryStream stream(49152,16384);
-        if (!WriteDIBBitmapEx(bitmap,stream) || stream.GetError()) return {};
+        // WriteDIBBitmapEx returns false for opaque images on this branch.
+        const bool alpha = bitmap.HasAlpha();
+        const bool ok = alpha ? WriteDIBBitmapEx(bitmap,stream)
+                              : WriteDIB(bitmap,stream,false,true);
+        if (!ok || stream.GetError()) return {};
         auto rec = std::make_shared<PreviewRecord251>();
         rec->store = store;
+        rec->alpha = alpha;
         rec->bytes = stream.Tell();
         if (!rec->bytes || rec->bytes>PreviewStore251::block*PreviewStore251::count) return {};
         std::lock_guard guard(store->lock);
@@ -85,7 +91,9 @@ struct DiskPreview251 final : BitmapCompressor {
         }
         SvMemoryStream stream(data.data(),data.size(),StreamMode::READ);
         Bitmap result;
-        if (!ReadDIBBitmapEx(result,stream) || stream.GetError()) return {};
+        const bool ok = rec.alpha ? ReadDIBBitmapEx(result,stream)
+                                  : ReadDIB(result,stream,true);
+        if (!ok || stream.GetError()) return {};
         if (std::getenv("SST251_PREVIEW_TRACE"))
             std::fprintf(stderr,"disk251 read=%lu\n",static_cast<unsigned long>(rec.bytes));
         return result;

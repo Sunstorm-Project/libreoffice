@@ -109,3 +109,31 @@ store and full disk for a usable document and correct re-rendering.
 The temporary store uses /var/tmp, unlinks at creation, and limits the
 shared file to 4096 blocks of 16 KiB. Check the filesystem backing /var/tmp
 before treating guest results as disk-backed. A new process starts cold.
+
+### SS2 Draw disk round trip, 64 MiB, Solaris 2.5.1 CDE, 8-bit QEMU
+
+With the 24-page fixture, page down from 1 to 24, then page up to 1.
+Capture pages 1, 8, 16, 24, 16, 8 and 1. Page steps had 650 ms waits plus
+monitor overhead and six-second capture pauses. The guest reported UFS for
+/var/tmp. Installation media were on an uncapped virtual CD. This test
+does not qualify BlueSCSI timing, physical SPARC or the 16 MiB target.
+
+At 84b7174fc the disk option failed every write (41 attempts, 24 pages).
+WriteDIBBitmapEx returns false for opaque bitmaps in this upstream build.
+Using the ordinary DIB writer and reader for opaque previews gave 24
+successful writes, 17 reads of 35478 bytes each, zero write failures and
+zero compactor initializations. No page required a second render.
+All seven main canvases matched the visible-only run. The entire frame
+matched at initial open and all three return stops. The three other
+outbound captures differed within the thumbnail strip.
+
+| Mode | Bitmap peak bytes | RSS KiB | brk KiB | User ms | System ms | Minor faults | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Visible requests, retain visited | 1121760 | 43332 | 14672 | 54944 | 4483 | 53662 | 5470 |
+| Disk, one neighbor per side | 397290 | 42320 | 13808 | 53140 | 5268 | 51218 | 5968 |
+
+These are individual sampled runs. The visible-only run used a warm guest
+and waited longer before navigation. Disk mode used a fresh overlay. The
+cache trace measures a 724470 byte reduction. Do not attribute the whole
+RSS difference to previews or infer a speedup. Edit invalidation, resize,
+alpha, store failures and constrained-memory behavior remain open.
