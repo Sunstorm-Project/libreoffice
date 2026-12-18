@@ -137,3 +137,49 @@ and waited longer before navigation. Disk mode used a fresh overlay. The
 cache trace measures a 724470 byte reduction. Do not attribute the whole
 RSS difference to previews or infer a speedup. Edit invalidation, resize,
 alpha, store failures and constrained-memory behavior remain open.
+
+### SS2 Cairo source and destination mapping experiment
+
+Use bands251.sh in the replay container with paint-bands251.inc alongside
+bands251.py. Use SST251_PAINT_BANDS=1 for integer-aligned Xlib paints on
+distinct 8-bit drawables. The default remains the control. With
+SST251_PAINT_TRACE=1 and large251.so preloaded only on soffice.bin, copy
+lines beginning with paint251 or large from each application log to the
+serial stream before the exercise251.sh vmstat transfer. Run
+paint-report251.py with the capture and the workload names in order.
+The trace threshold is 131072 bytes. libc and its caller may report the
+same allocation, so byte totals from these records are misleading.
+
+Use pages.odg with disk previews, strip-writer.odt and strip-calc.ods.
+Open each separately, Page Down, then Page Up for Draw or Ctrl+Home for
+the editors. Capture after each step. The first attempt remapped converted
+pixels back onto the source drawable. The control comparison showed 167
+changed pixels along Draw's right edge. Marking the private read-only copy
+unchanged before unmapping eliminated those differences in all three
+Draw captures. Writer matched on open and return, with a blinking caret
+in the Page Down comparison (31 pixels). Compared area [10,1138) x [30,889).
+
+Solaris 2.5.1 SS2 QEMU, 64 MiB, 8-bit CDE. Each row gives sampled process
+maxima for a single run. The baseline and corrected builds used separate
+private overlays with uncapped ISO media. Guest CPU includes tracing.
+This is a heap experiment, not a minimum-RAM or speed qualification.
+
+| Workload | Heap KiB | RSS KiB | Largest request B | User ms | System ms | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Draw control | 13536 | 43096 | 2568192 | 19457 | 3578 | 5965 |
+| Draw paired | 8640 | 42744 | 432024 | 20995 | 3660 | 5273 |
+| Writer control | 14440 | 43336 | 3919500 | 19256 | 3743 | 6289 |
+| Writer paired | 7440 | 41888 | 496736 | 19769 | 3534 | 5482 |
+| Calc control | 17232 | 44868 | 3919500 | 30972 | 4761 | 7056 |
+| Calc paired | 9448 | 43364 | 292352 | 25819 | 4248 | 6621 |
+
+The Calc rows use a repeat control in the corrected guest with the same
+application-title readiness check as the paired run. All three Calc frames
+matched across the whole screen. The first control used an ambiguous
+terminal text match and captured a transient grid state. Its heap peak
+was also 17232 KiB (RSS 43896 KiB, CPU 22242 user and 3859 system ms).
+The run order was Draw paired then control, Writer control then paired
+and Calc control then paired in the initial guest. The corrected guest ran
+Draw, Writer and Calc paired then Calc control. CPU and RSS should be
+repeated without diagnostic interposition before claiming speed or
+steady-state memory benefits. The change is opt-in pending those tests.

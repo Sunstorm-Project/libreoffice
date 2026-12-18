@@ -24,6 +24,26 @@ def band(m):
     return CAIRO_INT_STATUS_SUCCESS;'''
 s,n=re.subn(r'(    image = _cairo_surface_map_to_image [^;]+;\s+status = _cairo_surface_offset_(\w+) [^;]+;)\s+return _cairo_surface_unmap_image [^;]+;',band,s)
 assert n==5
+anchor='static cairo_int_status_t\n_cairo_fallback_compositor_paint ('
+assert s.count(anchor)==1
+s=s.replace(anchor,Path(__file__).with_name('paint-bands251.inc').read_text()+'\n'+anchor)
+anchor='    int rows = band.height;'
+assert s.count(anchor)==5
+s=s.replace(anchor,anchor+"""
+    if (extents->surface->type == CAIRO_SURFACE_TYPE_XLIB &&
+        extents->source_pattern.base.type == CAIRO_PATTERN_TYPE_SURFACE) {
+        cairo_surface_t *source = NULL;
+        const char *mode = getenv ("SST251_PAINT_BANDS");
+        if (mode && mode[0]=='1' && !mode[1] && source_bands251 (extents, band, &source)) {
+            if (getenv ("SST251_PAINT_TRACE"))
+                fprintf (stderr, "paint251 paired %dx%d\\n", band.width, band.height);
+            return paint_bands251 (extents, band, source);
+        }
+        if (getenv ("SST251_PAINT_TRACE") && band.width >= 256)
+            fprintf (stderr, "paint251 whole %dx%d type=%d\\n", band.width, band.height,
+                     ((const cairo_surface_pattern_t *)&extents->source_pattern.base)->surface->type);
+    }
+""",1)
 src=Path('/tmp/bands251.c')
 src.write_text(s)
 obj='src/libcairo-lo.so.2.11804.4.p/cairo-fallback-compositor.c.o'
