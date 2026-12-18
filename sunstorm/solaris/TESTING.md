@@ -497,3 +497,43 @@ padding. No later opening reads touched this file. Compare the same
 UFS extents on the trial, including the first edit, save, reopen and
 explicit type lookup. Report whole-guest reads and paging separately.
 The forced touch count is not a measure of resident memory saved.
+
+### Calc formatter preparation trial
+
+The selection-fix SS2 run completed both Calc exits. Seven initial PNGs
+matched the prior configuration run pixel for pixel. The saved ODS passed
+ZIP validation and retained 21, 42 and of:=[.A1]*2. check-cells251.py
+matched the reopened digits at (105,151). These measurements precede
+the formatter, type reader and graphics dispatch experiments.
+
+| 16 MiB QEMU process | Peak RSS KiB | Peak heap span KiB | CPU seconds | Major faults |
+| --- | ---: | ---: | ---: | ---: |
+| Calc open through edit, scroll, save and exit | 9676 | 8672 | 95.930 | 117952 |
+| Calc reopen through exit | 9780 | 9080 | 68.222 | 83038 |
+
+The whole guest read 436.43 MiB to open, 92.05 on first entry, 66.60 on
+formula entry, 15.27 on Home, 22.51 on Page Down, 23.43 on return,
+97.60 on save and 128.49 during exit. Reopening read 488.24 MiB with
+125.27 MiB of repeated package text and 113.71 MiB of repeated linker
+metadata. The second exit read 126.71 MiB. Intervals include the guest
+desktop, read-ahead, swap, sampling and the driver's settling period.
+
+First entry touched the Spanish, European and other locale libraries
+for 5062656 bytes in total. A candidate trigger is PrepForRoMode, which
+initializes the global currency table. The trial skips the read-only
+formatter view for ordinary edits. Actual threaded groups set their flag
+before constructing the threaded context pool and submitting tasks.
+The ordinary number parser can still request currencies independently.
+
+Run in the cross container after header251 with the original Calc build.
+
+    bash /out/media251/formatter-demand251.sh
+    FORMATTER_SIZE251=1 bash /out/media251/formatter-demand251.sh
+
+The default control matched the staged libsclo.so byte for byte. Its
+trial was 80 bytes larger. The size-optimized pair each measured 18326936
+bytes and fits the fixed UFS extents. Compare like compiler settings.
+Both pairs passed module-advice251.py's dynamic definition and dependency
+checks. Guest validation remains open. Check plain numeric entry, explicit
+currency formats, locale changes, grouped formula calculation and reopen
+before considering adoption. Measure the locale reads on each path.
