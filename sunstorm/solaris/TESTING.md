@@ -60,3 +60,31 @@ reopen of the Draw document is claimed.
 The next change adds native embedding of Calc's application-managed editing
 surface and up/down buttons. Verify expansion, scrolling, focus, edits,
 resize and teardown in a guest before treating the formula bar as working.
+
+### Solaris 2.5.1 SS2 QEMU, 64 MiB, 8-bit CDE, 8bbdff431
+
+The following process samples come from separate runs in one guest using
+ISO media. They do not establish minimum RAM or BlueSCSI performance.
+Guest CPU times include work through the last sample.
+
+| Run | Peak RSS KiB | Peak brk KiB | User ms | System ms | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc edit and save | 43600 | 16656 | 23143 | 4074 | 9553 |
+| Calc reopen | 42508 | 15232 | 16621 | 3255 | 6805 |
+| Draw edit and save | 45492 | 14248 | 25575 | 3579 | 7374 |
+
+Calc displayed 21 and 42, scrolled to row 44 and returned. The ODS
+contained the expected numeric cells and formula of:=[.A1]*2. Both
+cell images matched on reopen. Moving A2 to A1 to B1 left stale formula
+glyphs. Retest those transitions after clearing the damaged backing area.
+
+Draw opened a writable copy of pages.odg with SST251_PREVIEW_VISIBLE=1.
+Tab and F2 entered object editing. Select all, replace with Sunstorm SS2,
+escape twice and save. Page Down showed page 2 and Page Up restored the
+edit. Quit returned to the shell. The transferred ODG passed ZIP and XML
+checks with 24 pages. Seven preview renders had offscreen=0, including
+a repeat of the first page. These counts do not measure retained RAM.
+
+Draw reopened with Sunstorm SS2 visible on page one and exited normally.
+The reopen run peaked at 43716 KiB RSS and 13536 KiB brk, with 5535 major
+faults, 16715 ms user CPU and 3033 ms system CPU.

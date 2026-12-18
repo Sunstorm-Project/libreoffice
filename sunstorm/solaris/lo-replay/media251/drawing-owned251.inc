@@ -19,6 +19,9 @@ void bind251() {
         }
         tools::Rectangle rect(Point(x,y),Size(dx,dy));
         auto logical=d.PixelToLogic(rect);
+        // The backing device survives exposes. Text painters draw only
+        // current glyphs, so clear stale pixels inside the damage first.
+        d.Erase(logical);
         m_aDrawHdl.Call({d,logical});
         part.surface->offset=rect.TopLeft();
         part.surface->bitmap=d.GetBitmap(logical.TopLeft(),logical.GetSize());
