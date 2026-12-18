@@ -975,8 +975,27 @@ separate execution trace. CPU increased and needs an uncontended check.
 | Calc six libraries | 1314.00 | 9732 | 208.964 | 175106 |
 | Writer control | 1413.39 | 9908 | 184.695 | 192270 |
 | Writer six libraries | 1301.10 | 9756 | 258.007 | 175188 |
+| Draw control | 1429.69 | 9960 | 168.955 | 195550 |
+| Draw six libraries | 1317.91 | 9868 | 175.721 | 180309 |
 
-Calc frames matched. Writer differences were confined to a 2 by 16
+Across the three workloads, reads fell from 4340.42 to 3933.01 MiB and
+major faults from 588810 to 530603. Sampled CPU rose from 517.802 to
+642.692 seconds. Each revised workload still requires more than 325
+seconds of read bandwidth alone at the configured 4 MiB/s rate across
+both launches. This is a throughput calculation, not measured UI latency.
+
+Run from ss2-16 after both guests exit.
+
+    python3 compare-suite251.py "$control_vm" "$candidate_vm"
+
+The comparison checks 25 screenshots, the saved Calc formula and its
+value, both Writer paragraphs and the ordered text of all 24 Draw pages.
+Review every reported frame difference. It also checks the sequence of
+device counters and reports the CPU, faults and peak resident samples.
+During Writer reopen one pair of samples showed user CPU decreasing
+2 ms while system CPU rose 13 ms. Total CPU and faults remained
+monotonic. The stricter phase-cost251.py check rejects that interval.
+All eight Calc and seven Draw frames matched. Writer differences were confined to a 2 by 16
 pixel caret rectangle at Home, Page Down and return. Run the following
 from ss2-16 with the corresponding UFS extent map and staged files.
 
