@@ -447,8 +447,8 @@ destruction, including clipboard exchange, before qualifying the change.
 
 The first Calc opening with this plugin matched the prior screenshot.
 The device counter delta was 436.43 MiB, including 79.05 MiB of swap reads.
-The UFS trace accounted for 136.61 MiB of package text and 119.20 MiB of
-link metadata. The respective distinct byte ranges were only 30.10 MiB
+The UFS trace accounted for 140.55 MiB of package text and 119.21 MiB of
+link metadata. The respective distinct byte ranges were only 30.37 MiB
 and 14.77 MiB. These measurements include read-ahead and do not measure
 live heap size. No speedup is attributed to the shutdown change.
 
@@ -544,7 +544,7 @@ Use a trace ending at a completed checkpoint, with its UFS block map and
 the exact staged libraries. For the lo37 UFS layout run in ss2-16
 
     SST251_UFS_PREFIX=/export/home/lo37/ SST251_BY_FILE=1 SST251_OPEN_ONLY=1 \
-        python3 read-reuse251.py "$TRACE" ufs37.tsv "$STAGE" >by-file.tsv
+        python3 read-reuse251.py "$TRACE" "$MATCHING_MAP" "$STAGE" >by-file.tsv
 
 The TSV reports exact bytes by guest path and category. Each interval
 counts repeated reads as total bytes minus the union of file ranges.
@@ -568,3 +568,38 @@ read-ahead. Totals include sections other than text and link metadata.
 
 These figures identify repeated I/O. They do not identify the calling
 service or establish how much can be avoided by changing a library.
+
+Regenerate the block map after replacing the registry or its loader.
+The original lo37 map predates the configuration split. Checking the
+selection-fix baseline with the updated map increased the attributed
+repeated code reads by 3852936 bytes for Calc and 3282184 for Writer,
+all in libconfigmgrlo.so. The device totals and five rows above did not
+change. Use the installed 488528-byte configuration library in this stage.
+
+### Shared code size trial
+
+The selection-fix openings read 3876 distinct 4 KiB pages intersecting
+libsofficeapp.so text in Calc and 3690 in Writer, with 3424 in common.
+These are file pages across each opening, including read-ahead. They need
+not be resident simultaneously. The shared-size251.sh experiment selects
+27 upstream objects with repeated page reads in both applications.
+
+After stock251 in the private cross container, run
+`bash /out/media251/shared-size251.sh`. It extracts gbuild's commands,
+compiles the selected objects for size, retains link order, and compares
+the stripped control with stock251.so. The intermediate trial exposed five
+new weak definitions. Use only the limited result after checking that
+imports, exported names and types, object sizes and dependencies match.
+
+| Variant | Stripped bytes | SPARC relocations |
+| --- | ---: | ---: |
+| Control | 66931072 | 406801 |
+| Limited | 66480216 | 406775 |
+
+Both had 23403 dynamic definitions and 1527 imports. The limited SHA256
+was 6b158a7a04a582c9690218934ee1605b089a03d9de567c61e729b61e08edbdc0.
+The private combined replay pairs this library with publicC ICU, the
+limited graphics library, the demand-paged type reader and the size
+optimized demand formatter. The refreshed package inventory found no
+new unresolved imports. Compare the combined result against the selection
+fix alone. It cannot isolate the effect of individual changes.
