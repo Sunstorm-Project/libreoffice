@@ -958,3 +958,76 @@ In the unmodified six-library replay Writer startup read 347.31 MiB
 versus 390.57 MiB in the selection-fix control. First edit read 93.84 MiB
 versus 97.20 MiB and the page break read 36.89 MiB versus 36.80 MiB.
 All three screenshots matched. These figures precede the bridge fix.
+
+### Six-library replay through reopen on the emulated SS2
+
+Solaris 2.5.1, 16 MiB guest, 8-bit X, 4 MiB/s disk cap. Compare the
+selection-fix image with the six-library image before the curl bridge
+correction. Reads span open-start through reopen-exit, including guest
+OS, swap, read-ahead and both process lifetimes. RSS is the maximum
+sample from either process. CPU and major faults sum the last samples
+from both processes. The runs overlapped other host work, including a
+separate execution trace. CPU increased and needs an uncontended check.
+
+| App and image | Guest reads MiB | Peak RSS KiB | CPU s | Major faults |
+|---|---:|---:|---:|---:|
+| Calc control | 1497.34 | 9780 | 164.152 | 200990 |
+| Calc six libraries | 1314.00 | 9732 | 208.964 | 175106 |
+| Writer control | 1413.39 | 9908 | 184.695 | 192270 |
+| Writer six libraries | 1301.10 | 9756 | 258.007 | 175188 |
+
+Calc frames matched. Writer differences were confined to a 2 by 16
+pixel caret rectangle at Home, Page Down and return. Run the following
+from ss2-16 with the corresponding UFS extent map and staged files.
+
+    SST251_UFS_PREFIX=/export/home/lo37/ SST251_CUMULATIVE=1 SST251_BY_FILE=1 \
+        python3 read-reuse251.py "$vm" "$map" "$stage" > cumulative.tsv
+
+For libsofficeapp.so alone, compare the sum of read lengths against
+the union of file intervals within each category. All values are MiB.
+The initial open ends before editing or restarting the process.
+
+| App and interval | Code read | Distinct code | Link metadata read | Distinct metadata |
+|---|---:|---:|---:|---:|
+| Calc initial open | 66.08 | 14.43 | 40.78 | 6.55 |
+| Writer initial open | 61.18 | 13.99 | 35.74 | 6.55 |
+| Calc through reopen exit | 248.81 | 19.05 | 107.87 | 6.55 |
+| Writer through reopen exit | 242.93 | 17.89 | 100.00 | 6.55 |
+
+Repeated code and loader reads already dominate during the initial
+open. File ranges include speculative filesystem reads. Use execution
+traces to choose function placement. These figures cannot establish how
+many instructions executed, how much RAM could be saved, or physical
+SPARC performance.
+
+### Suite-wide function placement
+
+The selection-fix text-reads251.py trace ranks the remaining shared
+C++ objects by bytes read. Exclude exit phases and weight editing,
+navigation and saving three times as heavily as open and reopen. The
+256 highest ranked eligible units extend the existing 96. Together they
+accounted for 62.56% of the attributed core code reads outside exit
+phases and 64.83% during selection, edits, Home and page navigation.
+This is coverage of the earlier reads including filesystem read-ahead.
+
+For a combined build, use the archive paths from the HarfBuzz trial,
+the language object directory and the control ELF matching the trace.
+Run from media251 inside the cross build.
+
+    SST251_EDIT_SIZE=1 SST251_SUITE_SIZE=1 SST251_FUNCTION_SECTIONS=1 \
+    SST251_PDF_PROFILE=1 SST251_LINGU_DIR="$language_dir" \
+    SST251_REFERENCE_ELF="$control" SST251_MATCHED_BLOCKS="$matched" \
+    SST251_HB="$harfbuzz" SST251_HB_SUBSET="$subset" bash shared-size251.sh
+
+The 256 extra objects can compile during profiling using
+SST251_SUITE_SIZE=1 SST251_FUNCTION_SECTIONS=1 SST251_EXTENSION_ONLY=1
+and SST251_OBJECTS_ONLY=1. Run suite-objects251.py with the unstripped
+reference ELF and the resulting build directory. Use selected.tsv for
+those objects when assembling changes.tsv before generating executed.ld.
+
+The first cross compile completed all 256 units. The symbol screen
+retained size optimization on 200. The other 56 compiled at the original
+optimization level with function sections to preserve exported symbols,
+avoid new imports or limit relocation growth. The final linked interface
+audit remains mandatory. Neither placement nor RAM savings follow from
+successful object compilation alone.

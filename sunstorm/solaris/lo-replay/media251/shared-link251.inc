@@ -77,7 +77,9 @@ if os.getenv('SST251_PDF_PROFILE')=='1':
     assert names <= b and c.count('liblcms2.so.2')==1
     b-=names
     c.remove('liblcms2.so.2')
-assert b==e and c==f and a.keys()<=d.keys()
+assert b==e, ('removed imports', sorted(b-e), 'added imports', sorted(e-b))
+assert c==f, ('library dependencies', c, f)
+assert a.keys()<=d.keys(), ('removed exports', sorted(a.keys()-d.keys()))
 assert all(a[n]==d[n] for n in a)
 if sys.argv[1]=='limited':
     assert a==d
