@@ -1,6 +1,7 @@
 #!/bin/bash
 # Isolated stock251 relinks for the 16 MiB SS2 trace. Run after stock251.
 set -euo pipefail
+recipes=$(cd "$(dirname "$0")" && pwd)
 trial=$(mktemp -d /tmp/shared251.XXXXXXXX)
 export trial
 echo "$trial"
@@ -34,6 +35,9 @@ unotools/source/config/fontcfg
 vcl/source/window/layout
 vcl/source/bitmap/bitmap
 EOF
+if [[ ${SST251_EDIT_SIZE:-0} == 1 ]]; then
+ cat "$recipes/edit-size251.list" >>hot
+fi
 # Extract only compile commands. Exclude recursive external builds under make -n.
 args=(); while read -r f; do args+=(-W "/src/$f.cxx"); done <hot
 for lib in $(cat /tmp/desktop251-local/stock251/members); do args+=(-o "/tmp/check/workdir/Headers/Library/$lib");done
@@ -45,7 +49,9 @@ import shlex,subprocess as sp,concurrent.futures as cf
 w=P('/tmp/check/workdir')
 lines=P('log3').read_text().splitlines()
 jobs=[]
-for stem in P('hot').read_text().split():
+stems=P('hot').read_text().split()
+assert len(stems)==len(set(stems))
+for stem in stems:
  src=stem+'.cxx'
  line,=[l for l in lines if ' -c $S/'+src+' ' in l]
  a=shlex.split(line[line.index('sparc-sun-solaris2.7-g++ '):].replace('$S/','/src/').replace('$W/',str(w)+'/').replace('$B/','/tmp/check/').replace('$I/','/tmp/check/instdir/'))

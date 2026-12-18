@@ -785,3 +785,50 @@ The verified overlay is a separate test against the six-library build.
 Measure paging and CPU, compare all rendered views, and check complex
 text shaping and PDF font subsetting before adoption. No measured
 runtime saving is attributed to this build yet.
+
+### Expanded shared code size trial
+
+Use SST251_EDIT_SIZE=1 with both HarfBuzz paths in the archive trial
+above. The extra list comes from text-reads251.py on the selection-fix
+control with the matching .text map. Rank the remaining C++ objects in
+the existing shared-size251.sh library targets by total code bytes read
+outside start, open, reopen and exit checkpoints, including read-ahead.
+The first 85 accounted for 49381180 bytes. Keep upstream compilation
+settings for 14 objects that changed the dynamic interface. Keeping
+salvtables and vclxwindows at their original settings also removed
+2505 of the extra 2914 relocations. The list contains the remaining 69.
+The private build reused the original 27 size objects, confirmed that
+all 96 replacements reached the link, and passed the limited ABI check.
+
+| SPARC core | File bytes | .text bytes | Relocations |
+| --- | ---: | ---: | ---: |
+| HarfBuzz trial | 64818896 | 45653104 | 406818 |
+| Additional 71 | 64027840 | 44788608 | 409732 |
+| Additional 69 | 64179608 | 44985292 | 407227 |
+
+The final stripped SHA256 was
+1a5be1df548e511e3a2f8b79a84e4e9e3c5d0eb56298a4549d01e45b1f8f0ed4.
+Compare the 69-object overlay with the HarfBuzz trial in the guest.
+No RAM or performance result is established for this build.
+
+### Six-library replay against the selection-fix control
+
+In 16 MiB SS2 QEMU the first Calc opening read 382.95 MiB versus
+436.43 MiB in the control. The trace matched the disk counters. Reads
+from the two ICU files fell by 19.77 MiB combined, shared core reads
+by 9.66 MiB and swap reads by 7.39 MiB. The VBA type registry accounted
+for 16384 bytes versus 356352. The fresh profile copied the sample
+bibliography presets on both runs. Upstream userinstall.cxx recursively
+copies presets during profile creation. This does not identify a loaded
+database service.
+
+First numeric entry read 67.18 MiB versus 92.05 MiB. The Spanish,
+European and other locale files accounted for zero bytes in this step
+versus 5062656 in the control. The first two screenshots matched pixel
+for pixel. The driver's opening interval increased from 233.9 to
+261.8 seconds including waits. Do not infer a speedup or assign the
+whole reduction to one change.
+
+Formula entry read 56.69 MiB versus 66.60 MiB. Its screenshot also
+matched and none of those three locale libraries was read in that
+interval. These observations cover a simple numeric formula only.
