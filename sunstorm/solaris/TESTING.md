@@ -3479,3 +3479,22 @@ Check Writer separately including its existing persistence path for modified
 objects, formula and chart round trips, undo, save and reopen. Measure
 component residency, paging and repeat activation latency with the two-object
 defaults and larger overrides. Neither default limits the size of an object.
+
+### Package input, copy and recovery buffers
+
+Apply package-buffers.py after save-memory.py. Replace CRC32, ZipFile,
+ZipOutputStream, XUnbufferedStream, ZipPackageBuffer and ZipPackageStream
+in the existing package link and owriteablestream in xstor. Supply both
+libpackage2.so and libxstor.so in the stage libraries directory. Run
+check-package-skip251.py with the transformed XUnbufferedStream.cxx.
+The host probe extracts the skip body and simulates short reads, EOF,
+a negative count and a second-block exception. All 98 combinations
+and both exception checks passed. It does not exercise an actual inflater.
+
+The cached SPARC links preserved staged exports and direct dependencies
+and added no strong imports. Both 3153-file layouts passed dependency,
+relocation, curl and checksum checks. No guest ran. Exercise ZIP recovery,
+CRC failures, encrypted round trips, stored and compressed entries,
+manifest growth and storage copies spanning 4096, 8192 and 30000 bytes
+in the integrated run. Compare CPU and I/O including repeat saves.
+The storage spill threshold and recovery signature scanner are unchanged.

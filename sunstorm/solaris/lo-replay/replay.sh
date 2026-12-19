@@ -36,6 +36,7 @@ python3 /out/service-names.py /src
 python3 /out/filter-storage.py /src
 python3 /out/package-demand.py /src
 python3 /out/save-memory.py /src
+python3 /out/package-buffers.py /src
 python3 /out/config-names.py /src
 python3 /out/config-storage.py /src
 python3 /out/writer-web.py /src
