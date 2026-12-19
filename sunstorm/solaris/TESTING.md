@@ -3435,3 +3435,27 @@ round trips, embedded font registration and restrictions, memory stream
 reuse, and sorting with formats, notes, formulas and drawings on each
 side of the range during integrated qualification. Compare peak memory,
 paging and CPU including repeated small operations.
+
+### Shared drawing surfaces and Writer repaint
+
+Apply drawing-buffers.py during replay. For the cached SPARC comparison,
+recompile drawinglayer/source/processor2d/vclhelperbufferdevice and
+svx/source/svdraw/sdrpaintwindow in the core and sw/source/core/view/viewsh
+in Writer, with the module include paths before VCL resource headers.
+Replace the corresponding objects in both link lists and ordering files.
+Stage both layouts and run check-drawing-buffers251.py with the previous
+install, new install and new control directories. Both parsed registries
+differed only in the two global buffer defaults. Duplicate, invalid and
+missing property cases were rejected. Both packages passed relocation,
+dependency, curl and 3153 file checks. Writer lost two std::deque<vcl::Region>
+implementation exports (_M_push_back_aux and _M_reallocate_map) with no
+strong consumers found in the previous program libraries. Neither library
+added strong imports or changed direct dependencies.
+
+This was a cached cross-link. No guest ran. During integrated qualification
+compare direct and explicitly buffered redraw with selections, drag handles,
+transparency, scrolling, resize, expose and Writer layout unlock. Check
+flicker, stale pixels, redraw CPU, X server storage, application memory and
+paging. Exercise nested scratch allocations, disposal and reuse on both sides
+of 16384 pixels, including more than two concurrent devices. The cache
+limit applies only after release. Pixel counts exclude stride and mask depth.

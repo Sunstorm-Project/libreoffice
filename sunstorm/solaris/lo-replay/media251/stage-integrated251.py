@@ -66,6 +66,11 @@ def assemble(args):
                 target.write_text(text)
                 subprocess.run(['bash', '-n', target], check=True)
                 expected = sha256(text.encode()).hexdigest()
+            elif rel == Path('libreoffice/share/registry/main.xcd'):
+                drawing = runpy.run_path(str(here.parent/'drawing-buffers.py'))
+                data = drawing['defaults'](src.read_bytes().decode('utf-8')).encode('utf-8')
+                target.write_bytes(data)
+                expected = sha256(data).hexdigest()
             else:
                 expected = digest(src)
                 shutil.copyfile(src, target)
