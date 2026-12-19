@@ -2550,3 +2550,78 @@ File totals include read-ahead and repeated reads. Unmapped extents appear
 as other. Swap traffic includes all guest processes. Compare navigation
 capture windows separately from the automation waits. Concurrent guest
 runs can affect timing. Runtime results are pending.
+
+### Direct indexed drawing and four-library section collection
+
+For the native drawing experiment run from media251 on the host, then
+in the prepared Solaris cross-build using the current native plugin inputs.
+
+    c++ -std=c++20 -Wall -Wextra -Werror check-indexed-draw251.cxx -o "$tmp/check"
+    "$tmp/check"
+    SST251_INDEXED_DRAW=1 bash fill251.sh
+
+For a matched private relink, generate the drawing unit with
+
+    python3 indexed-draw251.py /src/vcl/unx/generic/gdi/X11CairoSalGraphicsImpl.cxx "$tmp/drawing.cxx"
+
+Use the fill251.sh compiler flags, adding the include path to the new
+inc file. Replace only fill251.o on the existing native plugin link line.
+The reproduced control matched the UI 99 plugin byte for byte. The
+candidate went from 1233256 to 1224976 stripped bytes, removed 11 Cairo
+imports and preserved dependencies and exports. The host protocol test
+checks clip counts, a single overlapping move, graphics exposures, exact
+opaque pixels, differing maps, transforms, oversized clips and GC release.
+It does not render.
+
+Keep SST251_FILL=1 and SST251_XSCROLL=1 in the guest. The existing
+source-copy API handles conversions when a direct 8-bit copy cannot
+represent the operation. Only use XCopyArea on matching screens, visuals,
+displays and colormaps. A scroll retains GraphicsExpose. Virtual-device
+sources must be in bounds. The experimental path also uses exact CDE
+colors for small opaque rectangles, equal outlines and single pixels.
+Keep it opt-in pending visual review, particularly for text edges and
+document colors.
+
+A separate offline link trial used the four corrected type-localization
+maps from 117. Repeat their link commands with -Wl,--gc-sections and no
+other changes. Before lookup placement, compare the stripped binaries
+in the cross environment with
+
+    python3 suite-gc251.py "$reference" "$candidate"
+
+The audit requires the same dynamic definitions and dependencies and
+no new imports. Positive numbers are reductions. Target KiB counts the
+4096-byte virtual pages containing non-PLT relocation targets. A negative
+value means a larger span. These counts are not measurements of RSS.
+
+| Image | Removed imports | File bytes | Relocations | Target KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Core | 61 | 1519488 | 6619 | 32 |
+| Writer | 2 | 54344 | 205 | 4 |
+| Calc | 3 | 146280 | 138 | -4 |
+| Draw | 2 | 79696 | 42 | -4 |
+
+The four files together lost 1799808 bytes including 1440104 bytes of
+text. Only 28 KiB of relocation target pages disappeared across all four.
+One application at a time uses just its module and the shared core.
+No guest in 115, 117 or 118 uses section collection.
+
+### 118 indexed drawing results on the emulated SS2
+
+At 64 MiB the menu and save checks passed in Writer, Calc and Draw.
+Writer also passed the page selection check. The strict rich-cell
+comparison against 99 **failed**. The viewport returned exactly to its
+opening pixels after scrolling, but the three captures differed from
+their controls as follows. Columns count changed pixels by resulting RGB.
+
+| Position | #fff7e9 | #554955 | #aa2455 | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Open | 820 | 303 | 17 | 1140 |
+| Down | 896 | 323 | 15 | 1234 |
+| Back | 820 | 303 | 29 | 1152 |
+
+White, pale pink and pale yellow stippling became solid cream in
+parts of the fixture. Colour alone cannot establish that every affected
+pixel belongs to the desktop UI. Keep the experiment opt-in and retain
+the unchanged comparison until document paint is distinguished from
+desktop paint. No low-memory or physical qualification is implied.

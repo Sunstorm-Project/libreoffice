@@ -5,11 +5,16 @@ export NATIVE_WARNING251=1 INFO_PLUGIN251=1 DIALOG_PLUGIN251=1
 source <(head -8 native-gen251.sh)
 python3 - <<'PY'
 from pathlib import Path as P
-s=P('copy8-251.cxx').read_text()
-k='void X11CairoSalGraphicsImpl::drawRect('
-a='    mrCairoCommon.drawRect('
-assert s.count(k)==s.count(a)==1 and 'SST251_XSCROLL' in s
-P('fill251.cxx').write_text(s.replace(k,'#include "fill251.inc"\n'+k).replace(a,'''    if (getenv("SST251_FILL") && fillIndexed251(mrCairoCommon,mrParent.maX11Common,nX,nY,nWidth,nHeight))
+import os, runpy
+if os.getenv('SST251_INDEXED_DRAW') == '1':
+    src=P('/src/vcl/unx/generic/gdi/X11CairoSalGraphicsImpl.cxx')
+    P('fill251.cxx').write_text(runpy.run_path('indexed-draw251.py')['transform'](src.read_text()))
+else:
+    s=P('copy8-251.cxx').read_text()
+    k='void X11CairoSalGraphicsImpl::drawRect('
+    a='    mrCairoCommon.drawRect('
+    assert s.count(k)==s.count(a)==1 and 'SST251_XSCROLL' in s
+    P('fill251.cxx').write_text(s.replace(k,'#include "fill251.inc"\n'+k).replace(a,'''    if (getenv("SST251_FILL") && fillIndexed251(mrCairoCommon,mrParent.maX11Common,nX,nY,nWidth,nHeight))
         return;
 '''+a))
 s=P('dialog-plugin251.list').read_text()
