@@ -2486,3 +2486,67 @@ a separate metadata allocation. The last field cleared releases it.
 The staged XCD files inspected had no info blocks. Extension and user
 inputs can differ. Guest RSS, CPU, paging and actual allocation counts
 remain to be measured together with the service changes.
+
+### Integrated service storage and private C++ type experiment
+
+SS2 diagnostic batch 115 uses the previous sorter and Writer builds,
+the shared configuration changes with path tracing, and the UNO service
+changes. To fit the existing private UFS extents, compile servicemanager
+with -Os and retain the other helper input flags and section ordering.
+The two additional C++ stream imports resolved against the staged
+libstdc++.so.6. The configuration library used --strip-section-headers.
+Verify its loadable content after the 52-byte ELF header against the
+section-bearing image through the end of the last file-backed segment.
+Preserve the section-bearing file for tooling that needs it.
+
+Batch 117 adds one experimental linker change across the shared core
+and the three application libraries. Do not apply the plan to other
+installations or additional plugins. Start with the complete staged tree
+and all four original linker version scripts named LIBRARY.map.
+
+    python3 private-types251.py inventory "$stage" "$plan"
+    python3 check-private-types251.py "$stage" "$plan"
+    python3 private-types251.py maps "$plan" "$reference_maps" "$maps"
+
+Build each control and candidate from identical objects, linker flags
+and order files, changing only the corresponding version script. Compare
+each stripped control before ordering with the prior build. Run the
+ordinary lookup-layout251.py on each four-library set. Compare the four
+ordered controls byte for byte with the staged files. In the cross
+environment with readelf, run
+
+    python3 private-types251.py verify "$plan" "$ordered_control" "$ordered_candidate"
+
+Only weak, default-visible object definitions in the typeinfo, type name,
+vtable and VTT families qualify. A reference or definition of any member
+in another package image keeps the entire family visible. Verify the exact
+removed set, remaining imports and exports, object sizes, dependency order
+and SONAME. Recreate the inventory whenever a package input changes.
+This static check cannot prove compatibility with external consumers
+that resolve symbols by name.
+
+Discard trial 116. Its initial inventory missed the sectionless Writer
+UI library. The loader-table reader found 1908 C++ entries in that image.
+Keeping shared families restored 3 core and 99 Writer symbols, including
+type information for TextFilter and SwDocShell. The two inventory paths
+agreed for the section-bearing controls and the configuration image.
+The regenerated maps and four matched controls passed verification.
+
+| Library | Localized objects | Control bytes | Trial 117 bytes |
+| --- | ---: | ---: | ---: |
+| Core | 5745 | 60328360 | 59869904 |
+| Writer | 1210 | 19090040 | 18999928 |
+| Calc | 1048 | 17953208 | 17854840 |
+| Draw | 281 | 8568352 | 8543776 |
+
+For each completed six-launch trace, run the following from ss2-16.
+
+    python3 suite-files251.py "$map" "$vm" > files.tsv
+    python3 suite-traffic251.py "$map" "$vm" --require-pipewake
+    python3 profile-reads251.py "$map" "$vm" --shared --trees --demand
+    python3 compare-suite251.py "$reference" "$vm"
+
+File totals include read-ahead and repeated reads. Unmapped extents appear
+as other. Swap traffic includes all guest processes. Compare navigation
+capture windows separately from the automation waits. Concurrent guest
+runs can affect timing. Runtime results are pending.
