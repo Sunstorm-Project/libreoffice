@@ -59,5 +59,20 @@ s=change(s,'                    if (it != pFormulaDataPara->end())',r'''        
                     if (it != pFormulaDataPara->end())''')
 s=change(s,'            aTipStr.append(" : " + ppFDesc->getDescription());','''            if (deferSignatures251()) ppFDesc->initArgumentInfo();
             aTipStr.append(" : " + ppFDesc->getDescription());''')
+# Formula entry needs the four committed common quote preferences. Asking
+# for the global editor object constructs Writer's AutoFunction tree too.
+# Keep the upstream replacement order, locale checks and edit history flags.
+s=change(s,'#include <editeng/svxacorr.hxx>', '''#include <editeng/svxacorr.hxx>
+#include <officecfg/Office/Common.hxx>
+#include <sal/types.h>''')
+s=change(s,'''            SvxAutoCorrect* pAuto = SvxAutoCorrCfg::Get().GetAutoCorrect();
+            if ( pAuto )
+            {''','''            {
+                using Quotes251 = officecfg::Office::Common::AutoCorrect;''')
+for side in ('Start','End'):
+    for kind in ('Double','Single'):
+        key=kind+'QuoteAt'+side
+        s=change(s, 'pAuto->Get'+side+kind+'Quote()',
+                 'sal::static_int_cast<sal_Unicode>(Quotes251::'+key+'::get().value_or(0))')
 emit('ui/app/inputhdl',s)
 P('formula-demand251.list').write_text(objects)

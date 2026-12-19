@@ -58,7 +58,32 @@ def metadata(path, expected):
     return set(caches.items())
 
 
-def report(vm, blockmap, shared):
+def tree_report(vm, paths, totals):
+    recipe = Path(__file__).resolve().parents[1]/'media251/component-trees251.py'
+    expected = set(runpy.run_path(str(recipe))['sources'])
+    trees = {Path(path).stem: path for path in paths.values()
+             if path.startswith(prefix+'share/registry/') and path.endswith('.tree251')}
+    if trees.keys() != expected:
+        raise ValueError(('wrong tree set', trees.keys() ^ expected))
+    print('run app launch parse_requests')
+    seen = set()
+    for app, folder in apps.items():
+        for phase in ('open', 'reopen'):
+            log = (vm/folder/f'{app}-{phase}.log').read_bytes().splitlines()
+            requests = [row.split()[1].decode('utf-8') for row in log if row.startswith(b'ui251 ')]
+            if not requests:
+                raise ValueError(('missing configuration trace', app, phase))
+            active = [name for name in requests if name in trees]
+            seen.update(active)
+            print(vm.name, app, phase, ','.join(active) or '-')
+    print('run component requested disk_bytes_by_phase')
+    for name, path in sorted(trees.items()):
+        reads = [f'{app}-{group}={counts[path]}' for (app, group), counts in totals.items()
+                 if counts[path]]
+        print(vm.name, name, int(name in seen), ','.join(reads) or '-')
+
+
+def report(vm, blockmap, shared, trees=False):
     paths = {}
     for row in blockmap.read_text().splitlines():
         off, _, _, name = row.split('\t', 3)
@@ -94,6 +119,8 @@ def report(vm, blockmap, shared):
                   *(sizes[k] for k in ('bundled','resource','openwin','database',
                                        'other_presets','registry')))
             previous = caches
+    if trees:
+        tree_report(vm, paths, totals)
 
 
 if __name__ == '__main__':
@@ -101,5 +128,7 @@ if __name__ == '__main__':
     parser.add_argument('map', type=Path)
     parser.add_argument('vm', type=Path)
     parser.add_argument('--shared', action='store_true')
+    parser.add_argument('--trees', action='store_true',
+                        help='compare configuration parser requests with mapped registry reads')
     args = parser.parse_args()
-    report(args.vm, args.map, args.shared)
+    report(args.vm, args.map, args.shared, args.trees)

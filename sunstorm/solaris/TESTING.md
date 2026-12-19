@@ -1383,3 +1383,53 @@ page counts. The combined UFS overlay also includes application lookup
 ordering, the selected private C++ runtime, revised string allocator and
 deferred configuration. Its raw comparison passed. Runtime results and
 physical hardware checks remain pending.
+
+### Deferred trees and combined 16 MiB SS2 results
+
+Run the profile-reads251.py command above with --shared --trees and the
+matching installation map. The report lists parser requests separately
+from UFS reads. A read may include adjacent bytes, and a parse request
+does not certify successful feature use. The fixed registry contains
+14 separate trees. Neither QEMU run requested or read BasicIDE, DataAccess,
+ExtensionManager, FormWizard, Math, PresentationMinimizer, PresenterScreen,
+TableWizard or UI.Effects. Writer requested WriterWeb. Draw requested
+both Writer and Impress. This does not establish that every corresponding
+library or shared helper was absent.
+
+In the first run Calc read 72704 bytes from Writer during editing.
+ScInputHandler::EnterHandler2 used the global AutoCorrect object for four
+quote values. Its constructor also loaded Writer/AutoFunction. The Calc
+overlay in formula-demand251.py reads the four common settings directly,
+using zero for unset values as in SvxBaseAutoCorrCfg::Load. It retains
+the original locale and replacement code. The options dialog commits
+these preferences. The paired cross-link reproduced the control exactly
+and removed only the SvxAutoCorrCfg::Get import. Neither Calc launch in
+the combined run requested or read the Writer tree. The numeric formula
+and result passed. Quoted formulas, localized delimiters and changed
+preferences still require runtime coverage.
+
+The combined build includes expanded function placement, short-string
+ownership changes, C++ symbol ordering and the Calc quote change. All
+three rows below used a shared profile, sequential applications, 16 MiB
+of guest RAM and a 4 MiB/s UFS limit. Read counts are whole-guest MiB.
+
+| Build | Total reads | Swap reads | Shared core | Edit and navigation |
+|---|---:|---:|---:|---:|
+| Shared profile | 3654.13 | 911.50 | 1133.54 | 448.13 |
+| Deferred trees | 3560.20 | 866.19 | 1116.77 | 447.51 |
+| Combined | 3460.52 | 833.32 | 1070.38 | 428.81 |
+
+| Combined workload | Read MiB | Scroll sequence MiB | Peak process RSS KiB | Sampled CPU seconds | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 1156.93 | 46.51 | 9932 | 76.091 | 154347 |
+| Writer | 1124.75 | 37.47 | 9868 | 85.593 | 152087 |
+| Draw | 1178.84 | 73.27 | 9720 | 82.804 | 161113 |
+
+The combined run preserved Calc's formula, both Writer paragraphs and
+all 24 ordered Draw pages. Compared with the deferred build all eight
+Calc and seven Draw frames matched. Six Writer frames each changed in
+a 2 by 16 pixel rectangle consistent with caret timing. The other four
+matched exactly. Scroll counts include Home, Page Down and return.
+They measure guest traffic, not individual key latency. The measured
+paging remains high. CPU comparisons are sensitive to host load.
+Physical SPARC testing remains pending.
