@@ -5,6 +5,7 @@ set -euo pipefail
 base=$1
 [[ $base == /* ]]
 python3 font-mapping251.py /src "$PWD"
+python3 layout-storage251.py /src
 folder=vcl/unx/generic/glyphs
 args=()
 for lib in $(cat /tmp/desktop251-local/stock251/members); do
@@ -14,7 +15,7 @@ for f in /tmp/check/workdir/ExternalProject/* /src/external/*; do
     args+=(-o "/tmp/check/workdir/ExternalProject/${f##*/}/build")
 done
 bash /out/make.sh -n verbose=t "${args[@]}" -W /src/$folder/freetype_glyphcache.cxx \
-    -W /src/$folder/glyphcache.cxx Library_vcl >commands 2>make.log
+    -W /src/$folder/glyphcache.cxx -W /src/vcl/source/gdi/CommonSalLayout.cxx Library_vcl >commands 2>make.log
 python3 - "$base" <<'PY'
 from pathlib import Path
 import shlex
@@ -25,8 +26,8 @@ out, base = Path.cwd(), Path(sys.argv[1])
 commands = (out/'commands').read_text().splitlines()
 items = (base/'inputs').read_text().split()
 layout = (base/'order.ld').read_text()
-for name in ('freetype_glyphcache', 'glyphcache'):
-    unit = 'vcl/unx/generic/glyphs/'+name
+for name in ('freetype_glyphcache', 'glyphcache', 'CommonSalLayout'):
+    unit = ('vcl/source/gdi/' if name=='CommonSalLayout' else 'vcl/unx/generic/glyphs/')+name
     src = unit+'.cxx'
     line, = [line for line in commands if ' -c $S/'+src+' ' in line]
     cmd = line[line.index('sparc-sun-solaris2.7-g++ '):]
@@ -39,7 +40,7 @@ for name in ('freetype_glyphcache', 'glyphcache'):
         raise ValueError(unit)
     obj = str(out/(name+'.o'))
     args[args.index('-o')+1] = obj
-    if name=='freetype_glyphcache':
+    if name!='glyphcache':
         args[args.index('/src/'+src)] = str(out/(name+'.cxx'))
     args.insert(1, '-I'+str(out))
     subprocess.run(args + ['-Os','-ffunction-sections'], cwd='/src', check=True)

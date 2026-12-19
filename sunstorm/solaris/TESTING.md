@@ -3845,3 +3845,35 @@ can share physical pages. No guest ran. Check actual retained faces, heap,
 mapping lifetime, font replacement, embedded fonts, variation settings,
 font preview, redraws and output on the integrated SS2 workload. A live
 HarfBuzz face may legitimately retain a mapping after FreeType releases it.
+
+### 154. Shared shaping and partial redraw storage
+
+Repeat the private 153 build using the same ordered 152 base. Include
+layout-storage251.py alongside font-mapping251.sh. The script rebuilds
+CommonSalLayout as well as both font mapping objects. Both 3167-file
+layouts passed staging, dependency, checksum, relocation and transfer
+checks. The SPARC core grew 168 file bytes with unchanged exports and
+direct dependencies.
+
+Run `python3 check-layout-storage251.py` in that workspace with the staged
+truetype directory. The host comparison extracts both cluster mappers,
+the boundary prepasses and remap calls. It exercises the 13 bundled fonts
+plus DejaVu Sans, both mapper settings, whole and partial ranges, three
+directions, combining marks, repeated glyphs, ligatures and supplementary
+characters. It also compares binary script lookup with a linear search
+on 2048 disjoint runs including gaps and tests unrestricted range limits.
+
+All 13580 cases matched for glyph IDs, clusters, original positions,
+advances, offsets and draw decisions. Cumulative C++ allocation calls
+inside the second shaping pass dropped from 100924 to 6790 and requested
+bytes from 4844352 to 1211088. These counts exclude HarfBuzz C allocation
+and the rest of layout. A vector simulating output slot counts using
+the original reservation and the new helper had 413000 versus 99520
+aggregate final slots, including growth after the new initial reservation
+of 98740. These are cumulative counts over synthetic ranges, not a peak
+or an estimate of process RSS.
+
+No guest ran. During combined qualification check mixed script paragraphs,
+split styling, bidi and vertical selection, fallback fonts, partial repaint,
+Calc grids and Writer scrolling. Compare cache hits, CPU, paging and peak
+storage, especially expansion beyond one glyph per character.
