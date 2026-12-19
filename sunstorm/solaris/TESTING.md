@@ -3661,3 +3661,22 @@ equation figures and must not be added together. The style call was
 dynamic so the static Calc dependency set alone cannot establish when
 the filter is mapped. Trace blank, ODS open, save and reopen, custom
 styles and first and repeat foreign format use. No guest was run.
+
+### 147. Shared UNOIDL lookup paths
+
+Run `python3 check-registry-path251.py images/reader.cxx PROGRAM` with
+the output of registry-providers251.sh and the staged program directory.
+The host probe extracts the generated search and ancestry code and supplies
+minimal file and string adapters. It checks each key against its directory
+offset, misses on both sides, null data and invalid name offsets, cycles,
+same-address maps of different lengths and module ownership beyond the
+eight inline slots. The three packaged type databases yielded 5376 leaves
+and 143 modules. Replaying each leaf depth once with the old set operations
+and the new path took 52926 and zero host allocations respectively. This
+excludes entity construction, module retention and file paging.
+
+The isolated SPARC rebuild over 146 grew libunoidllo.so by 1656 bytes
+with unchanged exported symbols and dependencies. Both 3157-file layouts
+passed staging, checksums and relocation checks. No guest ran. Recheck
+type database reads, CPU and heap during the combined target workload
+before attributing runtime savings.
