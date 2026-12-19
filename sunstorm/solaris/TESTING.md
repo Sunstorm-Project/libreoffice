@@ -3990,3 +3990,43 @@ No guest ran. During integrated qualification trace first provider use
 for ordinary numbers, decimal and group separators, actual dates, signed
 years, native digits, English and Portuguese ordinals, undo and reopen.
 Measure paging, memory and first-use time separately.
+
+### 159 Optional SysV definition lookup index
+
+In the 122 QEMU trace the shared core accounted for 685756416 bytes
+of disk reads across six launches including workload and exit. Its
+.dynstr, .dynsym and .hash together accounted for 184253812 bytes.
+Those figures include read-ahead. They do not measure avoidable reads.
+
+Use identical 158 inputs to stage-integrated251.py with --relative-runs
+in both layouts. Add --definition-index only to the candidate. Keep
+the ordinary layout as the default until Solaris qualification. Run
+python3 check-definition-index251.py CONTROL CANDIDATE with the two
+package roots containing SHA256SUMS and tree. Verify each manifest from
+inside its tree with shasum -a 256 -c ../SHA256SUMS.
+
+Only .hash bucket heads and chain links change. Exclude zero-size,
+zero-value default-visible global undefined object and function imports
+from export searches. Keep all symbol records, versions, relocation
+indices and weak symbols. The core bypassed 1340 entries, Writer 7058,
+Calc 6084 and Draw 5274. All 3168 files passed staging and checksum
+checks. The comparison verified exact ordered surviving chains, unchanged
+bytes outside the index, idempotence and three rejected corruptions per
+image. No system libraries or third-party plugins were rewritten.
+
+| Image searched | Startup stream | Chain visits before / after | 32-page misses before / after |
+| --- | --- | ---: | ---: |
+| Core | Writer | 9176 / 8751 | 1567 / 1567 |
+| Writer | Writer | 11916 / 3862 | 2304 / 1368 |
+| Core | Calc | 8099 / 7699 | 1392 / 1387 |
+| Calc | Calc | 9355 / 2646 | 1477 / 723 |
+| Core | Draw | 7704 / 7280 | 1311 / 1302 |
+| Draw | Draw | 11333 / 2068 | 2240 / 838 |
+
+This model searches each image independently for the core and app
+non-PLT request stream. It excludes caller-side import reads, loader
+scope, filesystem read-ahead and paging. The 128 and 256 page models
+were unchanged except for Draw's own image (87 to 86). The small core
+effect leaves most of its lookup cost unresolved. No guest ran. Pair
+the layouts on Solaris for actual dynamic binding, service activation,
+late plugin loads, CPU, reads, swap and graphical workload correctness.
