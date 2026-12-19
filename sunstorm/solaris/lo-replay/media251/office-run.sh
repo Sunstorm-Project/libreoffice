@@ -84,4 +84,8 @@ wait "$pid" || { echo status=$?; tail log; exit 1; }
 if test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
     test -s "$state/profile/user/registrymodifications.xcu"
     echo "profile251 $SST251_PROFILE_MODE $state" >/dev/cua/a
+    for cache in "$state"/.cache/fontconfig/*; do
+        test -f "$cache" || continue
+        echo "fontcache251 $(ls -in "$cache")" >/dev/cua/a
+    done
 fi

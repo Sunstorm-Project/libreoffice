@@ -1213,3 +1213,33 @@ preservation of an edited setting, rejection of a missing state and
 duplicate initialization, and isolation of fresh profiles. Guest cache
 reuse and the effect on subsequent launches still need measuring. Record
 the mode with the results and keep the first launch separate.
+
+### Fixed SS2 registry and shared profile comparison
+
+Use the assembled branches251 control with the keys-demand objects in the
+Solaris cross-build container. Run `bash component-trees251.sh` from the
+media251 recipes. Keep the printed build directory containing both stripped
+libraries. With that directory and the control installation on the same host,
+run from media251
+
+```sh
+python3 check-component-trees251.py "$office/share/registry"
+python3 component-package251.py "$office" "$build" "$newOffice"
+```
+
+Use a fresh destination. Replace the entire share/registry directory and
+program/libconfigmgrlo.so together on a private overlay. Merging directories
+would leave obsolete optional defaults behind. Keep the same office-run.sh
+and shared profile policy on both sides. The launcher records font cache
+metadata after process exit. Compare the first launch separately from the
+five subsequent launches and account for the extra logging at exit.
+
+The cross-build reproduced the control and checked the exported interface.
+Host reconstruction covered 14 schema trees, including ordered defaults,
+and rejected missing data, a localized override and a cross-component
+reference. The fixed registry retained 428 unique format defaults after
+removing 79 duplicates (41,796 bytes). The generated package matched the
+staged files byte for byte. Disk size changes alone establish no RAM saving.
+This replay candidate still needs the full 16 MiB QEMU suite, first and
+repeat use of deferred providers, missing-provider behavior and independent
+hardware qualification.
