@@ -1753,3 +1753,30 @@ page faults, swap ownership, pointer identity or allocator lifetime.
 The diagnostic excludes instruction fetches and accesses originating in
 other libraries. Do not use the instrumented timing as a performance
 comparison or extrapolate it to physical hardware.
+
+### Application relocation order experiment
+
+Use a private copy of the ordered Solaris 2.5.1 program directory with
+libsofficeapp.so, libswlo.so, libsclo.so and libsdlo.so. From media251 run
+`python3 reloc-order251.py original candidate` into a new directory, then
+`python3 check-reloc-order251.py original candidate`. Overlay only the
+three resulting application libraries on a copy of the same baseline.
+Keep the common core unchanged. This is an offline experiment outside
+the release recipe.
+
+The host comparison resolves symbol indices to names, attributes and
+versions and compares all relocation targets, types and addends, preserving
+PLT order and the relative prefix. All three modules passed. Each rejected
+a damaged prefix, duplicate destination, zero symbol index and changed
+addend. A second generation produced byte-identical libraries.
+
+The model counts 4 KiB page misses for the requesting module, common
+provider SysV hash walk and relocation destinations, using independent
+32, 128 and 256 page LRU simulations. All three selected groups of 512
+provider symbol indices. At 128 pages Writer went from 6593 to 2485
+modeled misses, Calc from 5217 to 1624 and Draw from 3959 to 1024.
+At 32 pages destination-only misses worsened in every module. The model
+omits other providers, actual runtime lookup scope, lazy PLT binding,
+kernel page replacement, swap and read-ahead. It cannot establish a RAM,
+disk or latency saving. Use matched SS2 workloads with the same Motif
+plugin and compare-suite251.py and suite-traffic251.py before adoption.
