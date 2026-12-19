@@ -2374,3 +2374,49 @@ rectangles. The largest sampled process RSS changed from 9948 to 10008
 KiB and reads from about 2731 to 2733 MiB. Diagnostics ran concurrently.
 Do not infer runtime speed, whole-heap usage, swap ownership or resident
 memory savings from these counters. Compact spacing remains opt-in.
+
+### Avoid persisting Writer settings on load
+
+From media251 run the following against pristine pinned sources.
+
+    python3 check-pref-load251.py "$pristine"
+
+The test compiles the real preference setters and selected load calls
+with counting modification sinks. Two reads marked both groups twice
+before the fix and zero times afterwards. Explicit edits remained dirty
+across a subsequent load. The normal writer-web.py replay now passes
+the existing no-modification argument when loading DefaultZoom and
+EncloseWithCharactersOn. It leaves existing user overrides intact.
+Profiles already containing overrides can still trigger the Writer tree.
+A GUI test changing these two options remains pending.
+
+SS2 trials 110 and 111 used the same diagnostic configuration path
+trace, eight-byte string counters and corrected Motif focus plugin.
+Rebuild sw/source/uibase/config/usrpref.cxx in the Writer 92 build with
+the same split sections and ordering, then apply lookup-layout251.py.
+The unchanged relink matched the installed Writer 92 byte for byte.
+The changed library was also 19090040 bytes with the same symbol contract.
+The 64 MiB preliminary Draw run timed out on Edit. Two further development
+guests failed X startup. The measurements below are from the completed
+16 MiB Solaris 2.5.1 QEMU SS2 runs with 8-bit CDE and a 4 MiB/s disk cap.
+
+Initialize one private profile per run with SST251_REUSE_PROFILE=1.
+Open, edit, navigate, save and reopen Calc, Writer and Draw in that order.
+Use profile-reads251.py --shared --trees and verify the saved profile's
+registrymodifications.xcu from the closed disk. In the control, 35 item
+paths under Writer/Content and one under Writer/FmtAidsAutocomplete
+matched the extra path resolutions on both Draw launches. The changed
+profile contained none of these overrides. Entries fell from 77 to 41
+and file size from 17128 to 11882 bytes. Writer read 72704 bytes from
+its tree on each launch in both runs. Draw went from 72704 bytes and
+one Writer parse per launch to zero reads and zero parses on both.
+Draw still read the Impress tree. All three saved document checks passed.
+All eight Calc and seven Draw captures matched. Seven Writer frames
+differed around text and caret positions. The second page was legible.
+
+Total reads changed from 2728.66 to 2684.20 MiB, swap reads from
+704.00 to 683.40 MiB and the highest sampled process RSS from 9872 to
+9916 KiB. Draw's sampled small-string chunk peaks changed from 367 to
+353 on open and 329 to 321 on reopen. Sample timing and paging vary.
+Only the avoided profile entries, tree requests and associated tree
+reads are directly attributed to this change.

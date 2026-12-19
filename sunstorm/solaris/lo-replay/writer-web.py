@@ -1,4 +1,4 @@
-"""Keep HTML-specific Writer configuration out of the ordinary document path."""
+"""Keep unused Writer settings out of startup and shared profile files."""
 from pathlib import Path
 import sys
 
@@ -9,7 +9,23 @@ def once(text, old, new):
     return text.replace(old, new)
 
 
+def clean_loads(root):
+    # Loading an existing value must not commit the entire preference group.
+    # Explicit user setters keep the default that marks real changes dirty.
+    source = root/'sw/source/uibase/config/usrpref.cxx'
+    text = source.read_text()
+    for group, setter in [('SwContentViewConfig', 'SetDefaultZoom'),
+                          ('SwFmtAidsAutoComplConfig', 'SetEncloseWithCharactersOn')]:
+        start = text.index('void '+group+'::Load()')
+        end = text.index('\n}', start)
+        old = 'm_rParent.'+setter+'(bSet);'
+        new = 'm_rParent.'+setter+'(bSet, true);'
+        text = text[:start]+once(text[start:end], old, new)+text[end:]
+    source.write_text(text)
+
+
 def adapt(root):
+    clean_loads(root)
     options = root/'sw/inc/modcfg.hxx'
     module = root/'sw/inc/swmodule.hxx'
     config = root/'sw/source/uibase/config/modcfg.cxx'
