@@ -83,6 +83,11 @@ def assemble(args):
         merged = runpy.run_path(str(here/'merged-deps251.py'))
         for name in merged['stage'](out/program):
             paths[program/name] = digest(out/program/name)
+        if args.relative_runs:
+            runs = runpy.run_path(str(here/'relative-runs251.py'))
+            runs['stage'](out/program, modules)
+            for name in modules:
+                paths[program/name] = digest(out/program/name)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
@@ -92,6 +97,7 @@ def assemble(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--relative-runs', action='store_true')
     for key in ('base', 'support', 'raw', 'placed', 'libraries', 'destination'):
         parser.add_argument(key, type=Path)
     parser.add_argument('sdk', type=Path, nargs='+')

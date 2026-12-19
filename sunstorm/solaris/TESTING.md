@@ -3209,3 +3209,60 @@ SHA256 2274164332804551aa920a70a93aca837b5c0c07fd9587fd2191df36433ca65d.
 Still required are clean replay, actual Solaris loading, error dialog
 and live stream checks, first and repeat imports, ordinary spreadsheet
 filter regression checks and resource measurements. No guest ran.
+
+### SS2 relative relocation experiment, batch 134
+
+Only for private SPARC test trees. Build the initializer inside the
+cross workspace and set the absolute object path for both the core merge
+and the three application links. From media251 use
+
+```
+sparc-sun-solaris2.7-gcc -O2 -fPIC -mcpu=v7 -ffreestanding -fno-stack-protector \
+    -c relative-runs251.c -o "$scratch/runs.o"
+export SST251_RELATIVE_OBJECT="$scratch/runs.o"
+```
+
+Use the batch 133 link inputs with this object between crti and
+crtbeginS. In the diagnostic links the object was inserted directly
+into the four cached input lists at that position. Inspect .init with
+sparc-sun-solaris2.7-objdump -d -j .init. The register-window save
+precedes the run initializer, then the existing CRT calls follow.
+Use the same raw links and lookup placement for both assemblies.
+Run stage-integrated251.py normally for the zero-count control, then
+with --relative-runs in a separate destination for the candidate.
+The unmodified loader handles both images' dynamic symbol lookups,
+the GOT, exported data, constructors, PLT and ordinary writable data.
+Only aligned local .data.rel.ro relative entries with zero original
+slots qualify. Their addends move into the existing words. The run
+table stores 16-bit word skips and lengths. The initializer adds the
+load bias once before CRT constructors. The skipped RELA region is
+zeroed to preserve layout. File length and dirty target page count
+do not decrease from packing.
+
+| Library | Relative records moved | Runs | Bytes outside scan after including run table |
+| --- | ---: | ---: | ---: |
+| Core | 302181 | 42688 | 3455420 |
+| Writer | 48489 | 15766 | 518804 |
+| Calc | 45469 | 14353 | 488216 |
+| Draw | 30326 | 12156 | 315288 |
+
+Run python3 check-relative-runs251.py with the control and candidate
+libreoffice/program paths. The production C loop compiled for the host
+matched the full data sections computed from the original records for
+three load biases in all four libraries. Three corruptions per library
+were rejected. The checks also compare the remaining RELA records, PLT,
+segment headers and dynamic tags. The prior package and the candidate
+had identical direct dependencies, dynamic exports and strong imports
+for the four libraries. Both assemblies passed loader scope checks,
+curl tests and all 3153 checksums. Manifest digests were
+fc5ee0e9680962108cee7788c4da3c0a7d32ad6894834f6087ed1164c337dc99
+for the control and
+ebe5f9c18a86684bec1267e341c774f05fee0ae2a76f948f87fa6b8ad97c5e7f
+for the candidate.
+
+No guest ran. Keep this opt-in until Solaris verifies the once-only
+CRT path, absence of early access through dependency constructors,
+service activation, repeated loads, shutdown and actual read traffic.
+Compare startup CPU and paging on the same workload. The scan reduction
+is an ELF byte count. Filesystem readahead, demand paging and swap can
+produce different disk traffic. RAM savings are unproven.

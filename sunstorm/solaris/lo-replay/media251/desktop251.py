@@ -72,6 +72,15 @@ archives=sorted((lt/'StaticLibrary').glob('*.a'))
 for sub in 'argon2 hunspell libexttextcat libnumbertext mythes hyphen libepubgen libpagemaker libabw libcdr libfreehand libmspub libqxp libvisio libzmf xmlsec libebook harfbuzz libtiff'.split():
     archives.extend(sorted((ut/sub).rglob('*.a')))
 archives.extend(ut/p for p in ['freetype/objs/.libs/libfreetype.a','libwebp/src/.libs/libwebp.a','libwebp/src/mux/.libs/libwebpmux.a','libwebp/sharpyuv/.libs/libsharpyuv.a','libwebp/src/demux/.libs/libwebpdemux.a'] if (ut/p).exists())
+def start_for(name, objects):
+    runs = os.environ.get('SST251_RELATIVE_OBJECT')
+    if not runs or name not in ('libsofficeapp.so', 'libswlo.so', 'libsclo.so', 'libsdlo.so'):
+        return objects
+    if not P(runs).is_absolute() or not P(runs).is_file() or P(objects[0]).name != 'crti.o':
+        raise ValueError('Expected absolute SPARC initializer object and crti first')
+    return [objects[0], runs, *objects[1:]]
+
+
 def link(n, output=None):
     info=sp.check_output(['readelf','-d',old/n],text=True)
     libs=[o/'libx251.so'] if n=='libvclplug_genlo.so' else []
@@ -96,7 +105,7 @@ def link(n, output=None):
     if output is not None: dest=output
     dest.mkdir(exist_ok=True)
     target=dest/(n+'.tmp')
-    a,b=start,end
+    a,b=start_for(n, start),end
     kind=['-shared','-Wl,-soname,'+n]
     if n=='soffice.bin':
         if os.getenv('SST251_ADVICE')=='1':

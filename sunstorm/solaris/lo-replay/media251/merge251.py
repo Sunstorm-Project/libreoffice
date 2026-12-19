@@ -142,7 +142,7 @@ if native:
     archives[png_index] = m/'libpngread251.a'
     if str(m/'PngImageWriter251.o') not in liblists['libvcllo.so'].read_text().split():
         raise RuntimeError('Regenerate native lists with the scoped PNG adapter')
-cmd=[*flags,'-shared','-Wl,-Bsymbolic-functions,-soname,'+main,*start,
+cmd=[*flags,'-shared','-Wl,-Bsymbolic-functions,-soname,'+main,*start_for(main, start),
      *['@'+str(liblists[n]) for n in members],*outside,'-Wl,--start-group',*archives,'-Wl,--end-group',*deps,*end,'-o',out/main]
 version=root/'merge/private.map'
 order=root/'profiled/order.ld'
