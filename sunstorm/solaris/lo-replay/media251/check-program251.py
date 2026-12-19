@@ -132,11 +132,27 @@ def check(stage, sdk):
         require(lib in suite and entries == images[lib].defs, 'Wrong filter ABI '+lib)
         require({draw, ms, 'libooxlo.so'} <= images[lib].needed, 'Missing filter dependency '+lib)
         require(closure([lib]) & ppt.keys() == {lib}, 'Coupled PowerPoint filters')
+    math, reader, oox = 'libsmlo.so', 'libsstmathread.so', 'libooxlo.so'
+    require({math, reader, oox} <= suite, 'Incomplete embedded formula installation')
+    require({reader, oox, ms}.isdisjoint(ordinary | closure([math])), 'Eager formula filter')
+    require(images[reader].defs == {'sst_math_read_v1'} and oox in images[reader].needed,
+            'Invalid formula import provider')
+    require('_ZN8msfilter7rtfutil9OutStringESt17basic_string_viewIDsSt11char_traitsIDsEEtb'
+            in images[ms].defs, 'Missing RTF formula converter')
+    for variant in ('C1', 'C2'):
+        ctor = '_ZN3oox19FormulaImExportBase'+variant+'Ev'
+        require(ctor in images[math].defs and ctor not in images[oox].defs,
+                'Formula constructor ownership changed')
     security = 'libxmlsecurity.so'
     signature_libs = {security, 'libxsec_xmlsec.so'}
     require(signature_libs <= suite and signature_libs.isdisjoint(initial | closure(['libsdlo.so'])),
             'Missing or eager signature service')
     services = ET.parse(program/'services/services.rdb').getroot()
+    math_services = {impl.get('constructor') for component in services
+                     if component.get('uri', '').endswith('/'+math) for impl in component}
+    require({'Math_FormulaDocument_get_implementation', 'Math_XMLImporter_get_implementation',
+             'Math_XMLExporter_get_implementation'} <= math_services <= images[math].defs,
+            'Missing native formula service')
     entry = 'css_comp_Impress_oox_PowerPointExport'
     require(entry in images[draw].defs and any(
         impl.get('constructor') == entry and impl.get('name') == 'com.sun.star.comp.Impress.oox.PowerPointExport'
@@ -152,6 +168,11 @@ def check(stage, sdk):
     require('libcuilo.so' in suite and 'libscfiltlo.so' in suite, 'Incomplete Calc installation')
     require(parser not in initial | closure(['libsclo.so', 'libcuilo.so']), 'Eager CSV parser')
     require(parser in closure(['libscfiltlo.so']), 'Missing spreadsheet parser linkage')
+    require('ScFilterCreate' in images['libscfiltlo.so'].defs, 'Missing custom style importer')
+    require('libscfiltlo.so' not in ordinary, 'Eager spreadsheet filter')
+    styles = (stage/'libreoffice/share/calc/styles.xml').read_bytes()
+    require(styles and styles + bytes(1) in paths['libsclo.so'].read_bytes(),
+            'Bundled Calc styles differ from compiled input')
     problems = {}
     for n in sorted(suite):
         scope = initial | closure([n])

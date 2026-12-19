@@ -3615,3 +3615,49 @@ import, PPT and PPTX export and repeated use. Include missing modules
 and symbols, errors, undo, slide masters, animations, embedded objects
 and callbacks across the shared-object boundary. Check first-use latency,
 RSS, CPU and paging separately from static linkage counts.
+
+### Native equations and Calc startup styles, batches 145 and 146
+
+Run math-providers251.sh with a new absolute output directory in the
+cross container. Supply its three libraries in the integrated stage
+library directory. The private relink moves the empty FormulaImExportBase
+constructor and vtable to the sole packaged constructor caller, libsmlo.so.
+This changes export ownership for third-party consumers. The base class
+declaration stays unchanged. Native formula editing and MathML retain
+their registered services. OOXML equation import loads libsstmathread.so
+and passes Calc-independent literal escaping per call. RTF equations
+resolve the typed OutString helper on demand. Successful lookups stay
+loaded. Check missing providers, repeated formula activation, literal
+escaping, double-struck symbols, RTF Unicode, OOXML cross-casts and native
+formula round trips in the guest.
+
+Run calc-styles.py during replay after csv-demand.py. For the cached
+SPARC link rebuild sc/source/ui/docshell/docsh, docsh2 and impex and
+replace all three objects in the batch 138 Calc list and ordering script.
+Run check-calc-styles251.py with the transformed source root. The host
+test substitutes the document, file and filter APIs. It exercised two
+bundled loads without filter lookup, the 18 generated rows, selected
+style properties, short reads, changed, truncated and extended XML,
+open and read errors, missing module and entry, null factory result,
+retry and reuse. The actual Calc style pool and Orcus parser were not
+executed. Compare all item sets with the original importer in guest
+qualification, especially inherited formatting, localized parents,
+script-specific fonts, colored underlines and Note borders. Check custom
+styles and error reporting. Missing installation files now raise an
+explicit error. Custom XML still uses the upstream import path.
+
+Both final layouts passed dependency, curl, relocation and 3157-file
+checks. Staging checks the bundled XML against the exact bytes compiled
+into Calc. Runtime customized files are recognized by content. Calc
+and Math lost no exports. The three removed OOXML exports now appear
+in Math. No other packaged client imported them.
+
+With the core, X11 plugin and Calc already counted, the optional layout
+added 8860864 file bytes and 40633 dynamic and PLT relocations for a
+native equation before the split and 1738256 bytes and 13106 records
+after it. The spreadsheet filter and its additional dependencies account
+for 14300920 file bytes and 63188 records in 146. They overlap the
+equation figures and must not be added together. The style call was
+dynamic so the static Calc dependency set alone cannot establish when
+the filter is mapped. Trace blank, ODS open, save and reopen, custom
+styles and first and repeat foreign format use. No guest was run.

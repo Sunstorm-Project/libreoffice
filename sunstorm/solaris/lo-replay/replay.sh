@@ -18,6 +18,7 @@ python3 /out/compat-math.py
 bash /out/externals.sh
 bash /out/orcus.sh
 python3 /out/csv-demand.py /src
+python3 /out/calc-styles.py /src
 python3 /out/nss.py
 python3 /out/local-only.py
 python3 /out/meson-sparc.py

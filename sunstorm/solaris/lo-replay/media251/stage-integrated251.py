@@ -17,6 +17,7 @@ libraries = ('libconfigmgrlo.so', 'libpackage2.so', 'libxstor.so', 'libfiltercon
              'libunoidllo.so', 'libbootstraplo.so', 'libsstidl.so', 'libsstlegacy.so',
              'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so',
              'libicglo.so', 'libtextconversiondlgslo.so',
+             'libsmlo.so', 'libooxlo.so', 'libsstmathread.so',
              'libsstpptin.so', 'libsstpptout.so',
              'libmsfilterlo.so', 'libswuilo.so',
              'libcuilo.so', 'liborcus-parser-0.21.so.0', 'libscfiltlo.so',
