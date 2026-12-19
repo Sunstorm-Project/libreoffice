@@ -1964,3 +1964,38 @@ Host boundary tests covered 64 and 65 changed pixels relative to target.
 These checks do not establish live latency. Monitor polling and host
 scheduling affect elapsed time. Visibility alone does not establish when
 the next input can be processed. Compare instrumented runs separately.
+
+### Completed 16 MiB relocation comparison
+
+Trials 79 and 80 both completed Draw, exited QEMU and passed disk checks.
+Run compare-suite251.py and suite-traffic251.py --require-pipewake using
+the same UFS map, then profile-reads251.py with --shared --trees for each
+guest. These are the same runs as the Calc and Writer tables above.
+
+| Draw trial | Read MiB | Write MiB | Peak RSS KiB | CPU seconds | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 79 baseline | 965.33 | 179.87 | 9692 | 93.924 | 130270 |
+| 80 relocation order | 937.29 | 176.75 | 10072 | 101.826 | 119085 |
+
+All 24 ordered Draw pages survived in both files, including the edited
+first page. Six of seven Draw frames matched exactly. The selection
+frame differed in a 2 by 17 pixel rectangle at the insertion point.
+All three reopened frames matched exactly. Across 25 screenshots, the
+only other differences were the seven Writer rectangles described above.
+Use trial 79 for Draw navigation references because an earlier build
+rendered the thumbnail area differently.
+
+| Six launches | Read MiB | Swap read MiB | Common core read MiB | CPU seconds | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 79 | 2848.08 | 738.72 | 708.40 | 269.645 | 381802 |
+| 80 | 2781.62 | 710.38 | 696.11 | 276.794 | 356992 |
+
+The sums cover each app from first launch through second exit. They
+exclude intervals between applications. The guest disk cap was 4 MiB/s.
+Disk reads include all guest processes and read-ahead. CPU and faults
+come from the sampled office processes, with host workload varying.
+The single pair showed a modest read reduction, mixed CPU results
+and higher peak RSS for Draw. Keep the relocation change experimental.
+Both runs still requested WriterWeb in Writer and Impress and Writer
+configuration in Draw. These results do not establish usability at
+16 MiB or physical hardware performance.
