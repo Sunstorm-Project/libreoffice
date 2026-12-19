@@ -2887,3 +2887,48 @@ Guest work remains deferred. Include opaque and alpha images, pixel
 comparisons after return navigation, disk errors and the existing
 check-preview-roundtrip251.py run. Compare I/O operations, CPU and
 paging as well as memory because streaming can increase seek frequency.
+
+### 126 — Single-CPU saves, PNG scratch and icon retention
+
+The Solaris replay routes compressed package entries through the
+existing synchronous ZipOutputEntry, including entries previously
+queued above 100000 bytes or divided into blocks above 1000000 bytes.
+The stored and raw-copy routes remain separate. The serial input and
+output buffers each use 8192 bytes. The ZIP encoder retains the 32 KiB
+history. PNG uses an 8 KiB history, reuses one converted scanline and
+releases the write structures on libpng error. Both use memory level 5.
+The staged core links liblibpng.a statically. This change does not
+implement unloading the library. The image tree retains up to 96 small
+icons per scale and two scales per style. Eviction follows hash
+iteration order. Check for repeated decodes and changed alias behavior.
+
+Run the host allocation probe in a fresh scratch directory with z pointing
+to the replay's unpacked zlib and media pointing to lo-replay/media251.
+
+```sh
+gcc -O2 -I"$z" -c "$z"/{adler32,crc32,deflate,inflate,inffast,inftrees,trees,zutil}.c
+g++ -O2 -std=c++17 -I"$z" "$media/check-save-memory251.cxx" *.o -o probe
+./probe
+```
+
+With host zlib 1.4 all 28 streams decoded byte-for-byte and all tracked
+allocations were freed. The table gives cumulative encoder requests per
+stream and compressed lengths in bytes. The wrapped stream uses the
+configured PNG parameters without libpng filtering or window tuning.
+
+| Settings | Allocated | XML-like input (1608890) | Noise (1100000) |
+|---|---:|---:|---:|
+| Raw 15/8 | 268112 | 77090 | 1100340 |
+| Raw 15/5 | 153424 | 77479 | 1102690 |
+| Wrapped 15/8 | 268112 | 77096 | 1100346 |
+| Wrapped 13/5 | 55120 | 77460 | 1102696 |
+
+For the diagnostic SPARC link, replace ZipPackageStream, ZipOutputStream,
+ZipOutputEntry and Deflater in the 123 package list. Replace ImplImageTree251
+and PngImageWriter in both core inputs and section ordering. Both dynamic
+contracts matched 123. verify-source.py checked 64 replay and four baseline
+inputs. No guest run. Pending integrated checks include new and resaved
+archives, stream failures, repeated saves, large entries, protected files
+where supported, PNG palette, alpha and animation exports, failed writes,
+localized toolbar icons and scale changes. Measure CPU, paging and file
+size on target. Host allocation totals do not measure suite RSS.
