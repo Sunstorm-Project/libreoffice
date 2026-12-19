@@ -48,6 +48,7 @@ python3 /out/xml-stream.py /src
 python3 /out/xml-output.py /src
 python3 /out/payload-storage.py /src
 python3 /out/drawing-buffers.py /src
+python3 /out/x11-only.py /src
 python3 /out/embedded-cache.py /src
 python3 /out/calc-paint.py /src
 python3 /out/document-demand.py /src

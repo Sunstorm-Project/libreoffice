@@ -3498,3 +3498,39 @@ CRC failures, encrypted round trips, stored and compressed entries,
 manifest growth and storage copies spanning 4096, 8192 and 30000 bytes
 in the integrated run. Compare CPU and I/O including repeat saves.
 The storage spill threshold and recovery signature scanner are unchanged.
+
+### X11-only core and native plugin, batch 142
+
+Replay x11-only.py before generating native sources. Require both
+HAVE_FEATURE_OPENGL and HAVE_FEATURE_SKIA to be zero. The 8-bit target
+uses the inherited unsupported factory and leaves supportsOpenGL false.
+The fresh VCL makefiles omit the two OpenGL objects, X11 context and
+epoxy dependency. The historical build can still produce a standalone
+epoxy library for other targets.
+
+For the cached comparison use the same native plugin inputs as 141
+(the focus99 control). Rebuild generic app/salinst and the native
+salframe with the modified unx headers and without the epoxy include
+directory. Remove x11/context from the plugin and OpenGLContext and
+OpenGLHelper from the core, including their section order entries.
+Omit libepoxy.so on both links. Regenerate the private export list
+against the new plugin as in merge251.py. For a frozen list remove
+_ZN11SalInstance19CreateOpenGLContextEv from the local section.
+Supply libvclplug_genlo.so in the libraries directory. Stage rejects
+epoxy dependencies and weak or strong epoxy imports before publication.
+
+Both layouts passed relocation, dependency, curl and 3152 file checks.
+The two changed images lost only the epoxy dependency. The 20 former
+core exports include GL classes and three template methods. No remaining
+program library imported those symbols even weakly. A literal scan for
+libepoxy.so and epoxy_gl in the remaining shared libraries found none.
+The plugin now imports the base factory and SalGenericInstance vtable.
+The two staged binaries shrank by 11440 and 16216 bytes, plus 847972
+bytes removed for dispatch. The previous dispatch image already had only
+146 dynamic and PLT relocations. The total reduction across the three
+images was 242 such records in the optional layout.
+
+This was a cached SPARC link. No guest ran. Check startup, native widget
+creation, resizing, window teardown, drawing and repeated document close
+on indexed X during integrated qualification. Verify runtime mappings,
+redraw cost and paging separately from installed byte counts.

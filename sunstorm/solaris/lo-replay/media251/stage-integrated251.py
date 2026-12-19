@@ -18,7 +18,7 @@ libraries = ('libconfigmgrlo.so', 'libpackage2.so', 'libxstor.so', 'libfiltercon
              'libicglo.so', 'libtextconversiondlgslo.so',
              'libmsfilterlo.so', 'libswuilo.so',
              'libcuilo.so', 'liborcus-parser-0.21.so.0', 'libscfiltlo.so',
-             'libsw_writerfilterlo.so')
+             'libsw_writerfilterlo.so', 'libvclplug_genlo.so')
 
 
 def digest(path):
@@ -37,7 +37,7 @@ def assemble(args):
     selected = {program/n: args.placed/n for n in modules}
     selected.update({program/n: args.libraries/n for n in libraries})
     for name in ('exercise251.sh', 'pipewake/libuno_sal.so.3',
-                 'libreoffice/share/registry/main.xcd', 'libreoffice/program/libvclplug_genlo.so'):
+                 'libreoffice/share/registry/main.xcd'):
         selected[Path(name)] = args.support/Path(name).name
     selected[Path('office-run.sh')] = here/'office-run.sh'
     for src in selected.values():
@@ -49,6 +49,15 @@ def assemble(args):
         else:
             require(src.is_file(), src)
             selected.setdefault(src.relative_to(base), src)
+    # The historical base includes the GL dispatch library. Reject any
+    # remaining clients, including optional weak imports, before omitting it.
+    selected.pop(program/'libepoxy.so', None)
+    for rel, src in selected.items():
+        if rel.parent != program or ('.so' not in rel.name and rel.name != 'soffice.bin'):
+            continue
+        image = audit['Image'](src)
+        require('libepoxy.so' not in image.needed, rel)
+        require(not any(n.startswith('epoxy_') for n in image.refs | image.weak_refs), rel)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         package = Path(tmp)/'package'
         package.mkdir()

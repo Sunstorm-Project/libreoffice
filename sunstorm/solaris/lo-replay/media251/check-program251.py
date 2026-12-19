@@ -40,7 +40,7 @@ class Image:
             return strings[pos:strings.index(0, pos)].decode('ascii')
 
         self.needed = {name(pos) for pos in tags.get(1, [])}
-        self.defs, self.refs = set(), set()
+        self.defs, self.refs, self.weak_refs = set(), set(), set()
         require(tags[11] == [16], path)
         _, n = struct.unpack('>II', at(tags[4][0], 8))
         for key, _, _, info, other, section in struct.iter_unpack('>IIIBBH', at(tags[6][0], n*16)):
@@ -50,6 +50,8 @@ class Image:
                 self.defs.add(name(key))
             elif not section and info >> 4 != 2:
                 self.refs.add(name(key))
+            elif not section:
+                self.weak_refs.add(name(key))
 
 
 def check(stage, sdk):
