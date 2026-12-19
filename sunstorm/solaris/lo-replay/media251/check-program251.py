@@ -116,6 +116,19 @@ def check(stage, sdk):
             'Incomplete registry providers')
     ordinary = initial | closure(['libbootstraplo.so', 'libswlo.so', 'libsclo.so',
                                   'libsdlo.so', 'libvclplug_genlo.so'])
+    # Enforce first-use loading without permitting packaging to drop a
+    # symbol that is now accessed through osl::Module instead of the PLT.
+    import runpy
+    backend = runpy.run_path(str(Path(__file__).with_name('nss-demand251.py')))['imports']
+    stack = set(backend) | {'libnssutil3.so', 'libplc4.so', 'libplds4.so'}
+    require(stack <= suite, ('Incomplete NSS stack', stack - suite))
+    require(ordinary.isdisjoint(stack), ('Eager NSS libraries', ordinary & stack))
+    formats = closure(['libooxlo.so', 'libscfiltlo.so', 'libsstpptin.so', 'libsstpptout.so'])
+    unwanted = formats & (stack | {'libsmime3.so'})
+    require(not unwanted, ('Eager filter NSS libraries', unwanted))
+    for lib, functions in backend.items():
+        missing = set(functions) - images[lib].defs
+        require(not missing, ('Missing NSS functions', lib, missing))
     require(ordinary.isdisjoint({bridge, signing, 'libsmime3.so'}),
             ('Eager signature dependencies', ordinary & {bridge, signing, 'libsmime3.so'}))
     require(ordinary.isdisjoint(registry | readers.keys()), 'Eager registry provider')

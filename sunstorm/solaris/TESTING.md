@@ -3710,3 +3710,34 @@ trace unsigned editing and saving, then first and repeat signing, timestamp
 requests, detached and stream verification, invalid signatures and missing
 provider handling. Check results against 147 including certificate trust
 and failure reporting. Keep SPARC hardware results separate.
+
+### 149 and 150. First-use NSS for the core and Office filters
+
+Run `bash nss-demand251.sh OUT SIGNATURE_OUT` with a fresh absolute output
+directory and the ordered inputs from 148. Relink the shared core using
+OUT/inputs and OUT/order.ld with the same version map and flags as 148,
+then repeat lookup layout and demand placement. Rebuild math-providers251.sh
+with the updated desktop251.py to remove unused OOXML dependencies. Retain
+the separate signing and XML security providers and all packaged NSS files.
+
+The cached cross-build kept the core and OOXML exports unchanged. Both
+3158-file layouts passed the checksum, relocation, transfer and dependency
+checks. Applied to both layouts, check-program251.py rejected 148 for five
+startup libraries and 149 for six filter libraries, then accepted 150.
+Compared with 148 the combined startup set of 148 lost 1498740 file bytes.
+Including libooxlo, libscfiltlo and the two PowerPoint providers in both
+sets gives a total reduction of 1635144 bytes including S/MIME. These
+counts overlap. File sizes do not establish residency or reads.
+
+Run `python3 check-nss-demand251.py` on the host. The loader adapter
+exercised missing libraries, all 26 individually absent functions, cleanup,
+retry and three passes through the published table. It uses typed test
+functions. The real headers were used in the SPARC build. Successfully
+loaded libraries remain available until process exit for live contexts.
+
+No guest ran. In combined qualification trace blank and ordinary documents,
+graphics checksums, spreadsheet protection, unsigned Office formats, first
+and repeated encrypted open/save/reopen, incorrect passwords, signatures
+and absent libraries. A real hash request can load NSS even without an
+encrypted document. Compare output and errors with 148 and collect actual
+mappings, CPU, latency, RSS and paging on the SS2.

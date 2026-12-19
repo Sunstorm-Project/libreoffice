@@ -81,11 +81,13 @@ def start_for(name, objects):
     return [objects[0], runs, *objects[1:]]
 
 
-def link(n, output=None):
+def link(n, output=None, *, omit=()):
     info=sp.check_output(['readelf','-d',old/n],text=True)
     libs=[o/'libx251.so'] if n=='libvclplug_genlo.so' else []
     fallback=[]
     for name in re.findall(r'\(NEEDED\).*?\[(.*?)\]',info):
+        if name in omit:
+            continue
         # The native CDE object list omits the extension gallery's JSON reader.
         # Keep the ordinary upstream UI's Orcus linkage intact.
         if n=='libcuilo.so' and liblists[n]==m/'libcuilo.native' and name.startswith('liborcus'):

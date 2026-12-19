@@ -46,7 +46,9 @@ d.liblists[oox] = out/'oox.list'
 d.liblists[oox].write_text(' '.join(parts)+'\n')
 d.logs = out/'logs'
 d.logs.mkdir()
-if d.link(oox, out):
+# OOXML uses comphelper for encryption. Keep the underlying NSS stack
+# off the ordinary format path and let -z defs catch any new direct use.
+if d.link(oox, out, omit={'libsmime3.so', 'libplc4.so', 'libnspr4.so', 'libnss3.so'}):
     raise RuntimeError((d.logs/oox).read_text()[-1000:])
 sp.run(['sparc-sun-solaris2.7-strip', '--strip-unneeded', out/oox], check=True)
 name = 'libsmlo.so'
