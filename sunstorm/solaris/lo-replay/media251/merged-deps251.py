@@ -65,9 +65,12 @@ def compact(data, aliases, keep):
             address += step
     matches = [(t, v) for t, v in tags if t == 1 and string(v) in aliases]
     require(len(matches) == len(aliases), 'Duplicate or missing dependency')
-    anchor, = [tag for tag in matches if string(tag[1]) == keep]
-    # Preserve the first path to the core and the order of all other DSOs.
-    result = [anchor if tag == matches[0] else tag for tag in tags
+    if keep is None:
+        result = [tag for tag in tags if tag not in matches]
+    else:
+        anchor, = [tag for tag in matches if string(tag[1]) == keep]
+        # Preserve the first path to the core and the order of all other DSOs.
+        result = [anchor if tag == matches[0] else tag for tag in tags
               if tag == matches[0] or tag not in matches]
     result.extend([(0, 0)] * (len(tags) - len(result)))
     out = bytearray(data)

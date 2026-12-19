@@ -14,7 +14,7 @@ require = audit['require']
 program = Path('libreoffice/program')
 modules = ('libsofficeapp.so', 'libswlo.so', 'libsclo.so', 'libsdlo.so')
 tables = runpy.run_path(str(here/'locale-tables251.py'))['libraries']()
-libraries = ('libi18npoollo.so', *tables,
+libraries = ('libi18npoollo.so', 'libsstcalendar.so', *tables,
              'libconfigmgrlo.so', 'libpackage2.so', 'libxstor.so', 'libfilterconfiglo.so',
              'libunoidllo.so', 'libbootstraplo.so', 'libsstidl.so', 'libsstlegacy.so',
              'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so', 'libsstsign.so', 'libsstlanguage.so',
@@ -104,6 +104,9 @@ def assemble(args):
         merged = runpy.run_path(str(here/'merged-deps251.py'))
         for name in merged['stage'](out/program):
             paths[program/name] = digest(out/program/name)
+        locale = runpy.run_path(str(here/'locale-services251.py'))
+        locale['stage_writer'](out/program, merged)
+        paths[program/'libswlo.so'] = digest(out/program/'libswlo.so')
         if args.relative_runs:
             runs = runpy.run_path(str(here/'relative-runs251.py'))
             runs['stage'](out/program, modules)

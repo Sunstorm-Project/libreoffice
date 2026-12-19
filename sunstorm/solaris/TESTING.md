@@ -3928,3 +3928,36 @@ close the final document and allow idle dispatch before reopening.
 Compare with immediate reopen and with another document open. Check
 scaled images, mixed scripts, active selections, modal close vetoes,
 cache refill time and swap writes. No guest or hardware measurement yet.
+
+### 157 On-demand ICU i18n services in the locale pool
+
+In a new cross-build directory with desktop251.py and locale-services251.py
+run bash locale-services251.sh with the absolute 152 table build directory.
+Copy linked/*.so into the integrated library inputs. Use the 156 ordered
+application files. Staging removes Writer's unused direct ICU i18n entry
+after checking both weak and strong imports, the provider and the pool.
+The pool continues to supply Writer's break iterator RTTI. ICU common and
+data remain linked. Do not drop the provider from the installation.
+
+The provider reuses the pool's helper objects through selected SPARC ELF
+exports. All 83 original _get_implementation exports remain. 21 other
+symbols moved to the provider with no remaining staged shared library
+consumer. Of 88 added pool exports 87 are imported by the provider.
+Do not mix the two libraries across builds. Each of 13 factory lookups
+pins a successful module reference on first use because returned UNO
+objects can outlive the call. There is no runtime unload for this group.
+
+Run python3 check-locale-services251.py in media251. Generated constructors
+passed a host adapter test for missing library, missing symbol, retry,
+context and argument forwarding, first and repeat calls. Both 3168-file
+layouts passed dependency, checksum, transfer and relocation checks.
+The combined direct and transitive office library set for the launcher,
+core, bootstrap, desktop plugin and three application libraries lost
+libicui18n.so.78 and shrank 3439100 file bytes. Installed libraries
+grew 73136 bytes. These are link results only.
+
+No guest ran. Check dynamic activation during blank startup, edit, save
+and reopen. Exercise Gregorian and non-Gregorian dates, sorting, ordinal
+suffixes and diacritic-insensitive searches, including missing provider,
+retry, repeat latency and shutdown. Check script and word boundaries and
+record first ICU load, memory, CPU and paging before claiming savings.

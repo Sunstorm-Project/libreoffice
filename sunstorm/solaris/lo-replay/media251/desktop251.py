@@ -81,7 +81,7 @@ def start_for(name, objects):
     return [objects[0], runs, *objects[1:]]
 
 
-def link(n, output=None, *, omit=()):
+def link(n, output=None, *, omit=(), soname=None):
     info=sp.check_output(['readelf','-d',old/n],text=True)
     libs=[o/'libx251.so'] if n=='libvclplug_genlo.so' else []
     fallback=[]
@@ -108,7 +108,7 @@ def link(n, output=None, *, omit=()):
     dest.mkdir(exist_ok=True)
     target=dest/(n+'.tmp')
     a,b=start_for(n, start),end
-    kind=['-shared','-Wl,-soname,'+n]
+    kind=['-shared','-Wl,-soname,'+(soname or n)]
     if n=='soffice.bin':
         if os.getenv('SST251_ADVICE')=='1':
             dest=root/'advice'
