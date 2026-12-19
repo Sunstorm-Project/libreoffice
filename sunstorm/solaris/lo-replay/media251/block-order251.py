@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import re
 import struct
+import subprocess
 
 
 def sections(path):
@@ -71,13 +72,32 @@ def weights(elf, trace):
     return result
 
 
-def make_order(changes, scores):
-    records = []
+def inputs(changes, archives):
     for row in changes.read_text().splitlines():
         _, obj = row.split()
         if not re.fullmatch(r'[/A-Za-z0-9_.+-]+', obj):
             raise ValueError(obj)
-        _, headers, names = sections(Path(obj))
+        yield obj, Path(obj)
+    for archive in archives:
+        if not archive.is_absolute() or not re.fullmatch(r'[/A-Za-z0-9_.+-]+', str(archive)):
+            raise ValueError(archive)
+        ar = 'sparc-sun-solaris2.7-ar'
+        members = subprocess.check_output([ar, 't', archive], text=True).splitlines()
+        if not members or len(set(members)) != len(members):
+            raise ValueError('missing or ambiguous archive members')
+        for member in members:
+            if not re.fullmatch(r'[A-Za-z0-9_+.][A-Za-z0-9_.+-]*[.]o', member):
+                raise ValueError(member)
+            path = archive.parent/member
+            if path.read_bytes() != subprocess.check_output([ar, 'p', archive, member]):
+                raise ValueError('object differs from archive member '+member)
+            yield str(archive)+':'+member, path
+
+
+def make_order(changes, scores, archives=()):
+    records = []
+    for obj, path in inputs(changes, archives):
+        _, headers, names = sections(path)
         for header, section in zip(headers, names):
             if not section.startswith('.text.') or not header[2] & 4 or not header[5]:
                 continue
@@ -97,5 +117,6 @@ if __name__ == '__main__':
     parser.add_argument('elf', type=Path, help='unstripped reference from the exact traced link')
     parser.add_argument('trace', type=Path, help='executed251.py output for that binary')
     parser.add_argument('changes', type=Path, help='changes.tsv in the target build')
+    parser.add_argument('--archive', type=Path, action='append', default=[])
     args = parser.parse_args()
-    make_order(args.changes, weights(args.elf, args.trace))
+    make_order(args.changes, weights(args.elf, args.trace), args.archive)

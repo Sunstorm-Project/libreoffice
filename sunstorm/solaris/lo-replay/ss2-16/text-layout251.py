@@ -15,6 +15,10 @@ for line in Path(sys.argv[1]).open(errors='replace'):
     a,n=int(a,16),int(n,16)
     if not n:continue
     path=re.sub(r'^.*?/(CxxObject|CObject|GenCxxObject|GenCObject)/','',obj)
+    # The size and function-section builds mirror project paths beneath
+    # per-build directories. Keep the module and distinguish same-name units.
+    path=re.sub(r'^/tmp/shared251\.[^/]+/(?:split/)?','',path)
+    path=re.sub(r'^/tmp/hb-size251\.[^/]+/','harfbuzz/',path)
     if path.startswith('/out/media251/'):path='port/'+path.split('/out/media251/')[1]
     if path.startswith('/'):path='extra/'+path.rsplit('/',1)[-1]
     intervals.append((a,a+n,path))

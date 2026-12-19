@@ -10,7 +10,9 @@ import tempfile
 base=Path('/tmp/check/workdir/UnpackedTarball/harfbuzz/builddir')
 parser=argparse.ArgumentParser()
 parser.add_argument('--subset',action='store_true')
-archive=base/'src'/('libharfbuzz-subset.a' if parser.parse_args().subset else 'libharfbuzz.a')
+parser.add_argument('--function-sections', action='store_true')
+options=parser.parse_args()
+archive=base/'src'/('libharfbuzz-subset.a' if options.subset else 'libharfbuzz.a')
 out=Path(tempfile.mkdtemp(prefix='hb-size251.'))
 print(out,flush=True)
 ar='sparc-sun-solaris2.7-ar'
@@ -31,6 +33,8 @@ for row in json.loads((base/'compile_commands.json').read_text()):
         args[idx]=str(out/obj.name)+suffix
     # With this compiler -Os introduces a new sqrtf import in hb-draw.
     # Keep that unit at its Meson setting to preserve the Solaris ABI.
+    if options.function_sections:
+        args.append('-ffunction-sections')
     jobs[obj.name]=args if obj.name=='hb-draw.cc.o' else args+['-Os']
 if not jobs or sorted(members)!=sorted(jobs):
     raise ValueError('archive membership mismatch')

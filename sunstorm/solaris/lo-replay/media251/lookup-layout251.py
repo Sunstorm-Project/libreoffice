@@ -2,6 +2,7 @@
 import argparse
 from collections import OrderedDict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import runpy
 import struct
 
@@ -49,12 +50,20 @@ def permute(elf, order):
           'not a global symbol permutation')
     sections = list(elf.sec)
     deps = {k for k, h in elf.sec.items() if h[6] == sections.index('.dynsym')}
-    check(deps == {'.hash', '.gnu.version', '.rela.dyn', '.rela.plt'}, deps)
+    expected = {'.hash', '.rela.dyn', '.rela.plt'}
+    if '.gnu.version' in elf.sec:
+        expected.add('.gnu.version')
+    else:
+        check(not {'.gnu.version_r', '.gnu.version_d'}.intersection(elf.sec),
+              'missing symbol versions')
+    check(deps == expected, deps)
     inverse = [0] * count
     for new, old in enumerate(order):
         inverse[old] = new
     data = bytearray(elf.b)
     for name, width in (('.dynsym', 16), ('.gnu.version', 2)):
+        if name == '.gnu.version' and name not in deps:
+            continue
         pos, length = elf.sec[name][4:6]
         check(length == count*width, name)
         table = elf.bytes(name)
@@ -91,6 +100,8 @@ def arrange(elf, stream):
     for i, j in enumerate(inverse):
         check(elf.names[i] == out.names[j] and elf.sy[i][1:] == out.sy[j][1:],
               'symbol changed')
+        if '.gnu.version' not in elf.sec:
+            continue
         check(elf.unpack('H', elf.sec['.gnu.version'][4]+2*i) ==
               out.unpack('H', out.sec['.gnu.version'][4]+2*j), 'version changed')
     for (p, a, x), (q, b, y) in zip(relocations(elf), relocations(out), strict=True):
@@ -115,13 +126,51 @@ def model(elf, stream, capacity):
     return misses
 
 
+# Exactly the private copies from the fixed media. Never rewrite system DSOs.
+shared = ('libstdc++.so.6', 'libicuuc.so.78', 'libicui18n.so.78',
+          'libxml2.so.16', 'libcairo-lo.so.2', 'libvclplug_genlo.so')
+
+
+def arrange_shared(program, dest, streams):
+    # The runtime linker probes dependencies for unresolved names, including
+    # misses. Keep each hash chain intact and use the common startup prefix.
+    if dest.exists() or dest.is_symlink():
+        raise FileExistsError(dest)
+    common = streams[core] + [s for app in apps for s in streams[app]]
+    with TemporaryDirectory(dir=dest.parent) as tmp:
+        stage = Path(tmp)/'program'
+        stage.mkdir()
+        for name in shared:
+            elf = Elf((program/name).read_bytes())
+            own = requests(elf)
+            out = arrange(elf, common + own)
+            runs = [streams[core] + own + streams[app] for app in apps]
+            changes = []
+            for pages in (32, 128, 256):
+                pairs = [(model(elf, run, pages), model(out, run, pages)) for run in runs]
+                print(name, pages, *(sum(column) for column in zip(*pairs)))
+                changes.extend(after - before for before, after in pairs)
+            # Stage a sparse overlay only when a workload improves and no
+            # other modeled app or cache size regresses.
+            if max(changes) > 0 or min(changes) >= 0:
+                continue
+            target = stage/name
+            target.write_bytes(out.b)
+            target.chmod(0o755)
+        stage.rename(dest)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('program', type=Path)
     parser.add_argument('out', type=Path)
+    parser.add_argument('--shared', action='store_true',
+                        help='stage private dependencies against the existing suite layout')
     args = parser.parse_args()
     files = {name: Elf((args.program/name).read_bytes()) for name in (core, *apps)}
     streams = {name: requests(e) for name, e in files.items()}
+    if args.shared:
+        return arrange_shared(args.program, args.out, streams)
     args.out.mkdir()
     for name, elf in files.items():
         stream = streams[name]

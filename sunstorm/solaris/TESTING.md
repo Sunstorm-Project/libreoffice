@@ -1243,3 +1243,42 @@ staged files byte for byte. Disk size changes alone establish no RAM saving.
 This replay candidate still needs the full 16 MiB QEMU suite, first and
 repeat use of deferred providers, missing-provider behavior and independent
 hardware qualification.
+
+### Shared library lookup layout
+
+Run `python3 lookup-layout251.py --shared "$office/program" "$newDir"`
+on private, assembled SPARC libraries. The output contains only replacements
+that improve modeled lookup misses in at least one case without increasing
+them in any of the nine application and cache combinations. Overlay these
+files on the private program directory, preserving all other files. The
+model counts symbol and string pages, omitting swap, filesystem read-ahead,
+actual loader search scope and execution of application code.
+
+On the deferred-registry input, only libstdc++.so.6 qualified. Across the
+three application streams the 32-page model counted 96,062 misses before
+and 35,167 after. Both larger capacities counted 357 either way. The other
+five libraries were unchanged in the model. The generator verifies the
+reverse index permutation, names, attributes, version indices when present,
+hash chains and relocation targets. The staged QEMU overlay compared equal
+to the expected raw disk. Verify runtime behavior in the next combined
+suite before attributing any disk or memory improvement to this change.
+
+### Combined font and shared runtime placement
+
+Rebuild the two private archives with `python3 hb-size251.py --function-sections`
+and `python3 hb-size251.py --function-sections --subset`. Keep the sibling
+objects for the archive membership check. Set SST251_HB_SECTIONS=1 alongside
+both archive paths and the full matched profile in the combined shared build.
+With a prepared build, pass both paths separately using --archive on
+block-order251.py. Reuse the selected object list and check that removing
+the archive directives reproduces the prior placement fragment.
+
+The SPARC build verified all 79 archive members and produced 427 placement
+requests. The 239 distinct requested names with unique definitions in both
+linked cores occupied 84 file pages before and 44 after, counting complete
+function bodies. This is a static footprint, including potentially shared
+pages. The new link preserved 23403 definitions, 1523 imports and 407393
+relocations. After applying lookup-layout251.py again, the three application
+libraries compared equal to the input. The combined core and private C++
+runtime overlay matched the expected raw disk. Guest paging, text rendering,
+PDF font subsetting and physical hardware checks remain pending.

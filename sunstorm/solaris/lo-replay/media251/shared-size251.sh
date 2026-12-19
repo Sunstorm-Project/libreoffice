@@ -101,7 +101,11 @@ if [[ ${SST251_PDF_PROFILE:-0} == 1 ]]; then
 fi
 if [[ -n ${SST251_MATCHED_BLOCKS:-} ]]; then
  test "${SST251_FUNCTION_SECTIONS:-0}" = 1
+ placement=()
+ if [[ ${SST251_HB_SECTIONS:-0} == 1 ]]; then
+     placement=(--archive "${SST251_HB:?}" --archive "${SST251_HB_SUBSET:?}")
+ fi
  python3 "$recipes/block-order251.py" "${SST251_REFERENCE_ELF:?}" \
-     "$SST251_MATCHED_BLOCKS" changes.tsv >executed.ld
+     "$SST251_MATCHED_BLOCKS" changes.tsv "${placement[@]}" >executed.ld
 fi
 source "$recipes/shared-link251.inc"
