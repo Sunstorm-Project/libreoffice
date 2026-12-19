@@ -1282,3 +1282,47 @@ relocations. After applying lookup-layout251.py again, the three application
 libraries compared equal to the input. The combined core and private C++
 runtime overlay matched the expected raw disk. Guest paging, text rendering,
 PDF font subsetting and physical hardware checks remain pending.
+
+### String ownership and occupancy in the combined SS2 build
+
+The first short-string pool walked linked chunks on release. Even a libc
+allocation could touch unrelated heap pages. The revised pool looks up
+the predecessor address in a sorted array and checks its range before
+accessing the chunk. The inline index holds 256 pointers. Larger indexes
+grow geometrically and return to inline storage below half its capacity.
+Allocation favors chunks at least three quarters occupied within each size
+class. This adds pointer movement on creation and destruction of chunks
+and may increase CPU time.
+
+Repeat the sanitizer command and pipewake cross-build under the string
+storage notes above. The host exercised directory growth beyond 512 chunks,
+interleaved release, mixed libc allocations, size classes 1 through 128
+and cross-thread reuse. ASan and UBSan passed. The SPARC control matched
+the original 686908-byte pipewake library. The stripped 456092-byte
+candidate retained the checked interface. The private UFS overlay with the
+combined font layout, C++ runtime and revised pipewake SAL compared equal
+to the expected disk. Attribute guest results to the combined changes.
+
+### Full fresh-profile QEMU comparison before the ownership change
+
+The Solaris 2.5.1 SS2 guest used 16 MiB and a 4194304-byte/s disk limit.
+The candidate combined application placement, lookup ordering and the
+original linked-chunk string allocator. This run predates the revised
+ownership index, shared profile, deferred schemas and new font layout.
+Each application ran separately through edit, navigation, save and reopen.
+Disk reads cover the whole guest. CPU, RSS and major faults are sampled
+office process counters. The two launches contribute one maximum RSS.
+
+| App | Reads MiB before / after | Peak KiB before / after | CPU s before / after | Major faults before / after |
+|---|---:|---:|---:|---:|
+| Calc | 1272.65 / 1222.92 | 9680 / 9996 | 96.674 / 95.159 | 169786 / 164856 |
+| Writer | 1220.19 / 1185.12 | 9780 / 9908 | 87.341 / 87.058 | 166146 / 160610 |
+| Draw | 1259.18 / 1240.27 | 9776 / 9872 | 86.966 / 86.061 | 173150 / 170375 |
+
+Total reads fell from 3752.03 to 3648.31 MiB. Module reads fell from
+290.07 to 220.73 MiB and core reads from 1157.23 to 1125.49 MiB.
+Swap reads increased from 879.68 to 901.48 MiB. Host load varied.
+Do not claim a CPU speedup or a reduction in peak RAM. Saved contents
+passed for all three apps. All eight Calc and seven Draw frames matched.
+Writer matched seven of ten frames. Each other frame differed by exactly
+32 pixels in a 2 by 16 rectangle consistent with a blinking text caret.

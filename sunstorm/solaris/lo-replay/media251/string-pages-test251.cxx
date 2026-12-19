@@ -33,10 +33,11 @@ Item make(std::size_t n, unsigned int v, bool external) {
 }
 
 void empty() {
-    for (auto p : sst_strings::pool.table)
-        assert(!p);
-    for (auto p : sst_strings::pool.available)
-        assert(!p);
+    const auto& pool = sst_strings::pool;
+    assert(pool.count == 0 && pool.table == pool.local);
+    assert(pool.capacity == sst_strings::initial);
+    for (auto& heads : pool.available)
+        assert(!heads[0] && !heads[1]);
 }
 
 template<class F> void concurrent(F run) {
@@ -50,6 +51,21 @@ template<class F> void concurrent(F run) {
 
 int main() {
     sst_strings::release(nullptr);
+    // Cross multiple directory growth thresholds, then free interleaved
+    // slots from dense and sparse chunks and force a return to local storage.
+    {
+        std::vector<Item> large;
+        for (unsigned i = 0; i < 24000; ++i)
+            large.push_back(make(128, i, false));
+        auto& pool = sst_strings::pool;
+        assert(pool.count > 2*sst_strings::initial);
+        for (std::size_t i = 0; i < pool.count; ++i)
+            assert(sst_strings::upper(pool.table[i]) == i+1);
+        for (unsigned step = 0; step < 7; ++step)
+            for (unsigned i = step; i < large.size(); i += 7)
+                large[i].dispose();
+        empty();
+    }
     std::array<std::vector<Item>, 6> rows;
     for (unsigned round = 0; round < 12; ++round) {
         concurrent([&](unsigned worker) {

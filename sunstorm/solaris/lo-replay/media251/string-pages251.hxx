@@ -11,10 +11,9 @@
 namespace sst_strings {
 constexpr std::size_t chunk = 4080;
 constexpr unsigned limit = 128;
-constexpr unsigned buckets = 256;
+constexpr unsigned initial = 256;
 
 struct alignas(8) Page {
-    Page* hashNext;
     Page* next;
     Page** prev;
     void* recycled;
@@ -23,18 +22,66 @@ struct alignas(8) Page {
 
 struct Pool {
     pthread_mutex_t lock;
-    Page* available[limit/8];
-    Page* table[buckets];
+    Page* available[limit/8][2];
+    Page* local[initial];
+    Page** table;
+    std::size_t count, capacity;
 };
 
-static Pool pool = { PTHREAD_MUTEX_INITIALIZER, {}, {} };
+static Pool pool = { PTHREAD_MUTEX_INITIALIZER, {}, {}, pool.local, 0, initial };
 
-static unsigned indexOf(const void* p) {
-    return (reinterpret_cast<std::uintptr_t>(p) >> 12) & (buckets - 1);
+// Keep owner lookups in a dense pointer array. Walking intrusive hash chains
+// can fault in unrelated chunks even for a string allocated by libc.
+static std::size_t upper(const void* p) {
+    std::size_t lo = 0, hi = pool.count;
+    while (lo < hi) {
+        const auto mid = lo + (hi-lo)/2;
+        if (reinterpret_cast<std::uintptr_t>(pool.table[mid]) <=
+            reinterpret_cast<std::uintptr_t>(p))
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo;
+}
+
+static bool insert(Page* page) {
+    if (pool.count == pool.capacity) {
+        // Each indexed chunk occupies 4080 bytes, so twice the pointer
+        // storage fits in size_t even on a 32-bit target.
+        auto table = static_cast<Page**>(std::malloc(2*pool.capacity*sizeof(Page*)));
+        if (!table)
+            return false;
+        std::memcpy(table, pool.table, pool.count*sizeof(Page*));
+        if (pool.table != pool.local)
+            std::free(pool.table);
+        pool.table = table;
+        pool.capacity *= 2;
+    }
+    auto pos = upper(page);
+    std::memmove(pool.table+pos+1, pool.table+pos, (pool.count-pos)*sizeof(Page*));
+    pool.table[pos] = page;
+    ++pool.count;
+    return true;
+}
+
+static void erase(std::size_t pos) {
+    --pool.count;
+    std::memmove(pool.table+pos, pool.table+pos+1, (pool.count-pos)*sizeof(Page*));
+    if (pool.count <= initial/2 && pool.table != pool.local) {
+        std::memcpy(pool.local, pool.table, pool.count*sizeof(Page*));
+        std::free(pool.table);
+        pool.table = pool.local;
+        pool.capacity = initial;
+    }
+}
+
+static bool dense(Page* page) {
+    return std::size_t(page->used) * page->stride >= (chunk-sizeof(Page))*3/4;
 }
 
 static void attach(Page* page) {
-    Page** head = &pool.available[page->stride/8 - 1];
+    Page** head = &pool.available[page->stride/8 - 1][dense(page)];
     page->next = *head;
     page->prev = head;
     if (*head)
@@ -54,7 +101,10 @@ static void* allocate(std::size_t size) {
         return std::malloc(size);
     unsigned slot = (size - 1) / 8;
     pthread_mutex_lock(&pool.lock);
-    Page* page = pool.available[slot];
+    // Fill mostly occupied chunks first so sparse ones can drain.
+    Page* page = pool.available[slot][1];
+    if (!page)
+        page = pool.available[slot][0];
     if (!page) {
         void* memory = std::malloc(chunk);
         if (!memory) {
@@ -64,9 +114,11 @@ static void* allocate(std::size_t size) {
         page = new (memory) Page{};
         page->stride = (slot + 1) * 8;
         page->cursor = sizeof(Page);
-        Page*& head = pool.table[indexOf(memory)];
-        page->hashNext = head;
-        head = page;
+        if (!insert(page)) {
+            pthread_mutex_unlock(&pool.lock);
+            std::free(memory);
+            return nullptr;
+        }
         attach(page);
     }
     void* result = page->recycled;
@@ -76,9 +128,14 @@ static void* allocate(std::size_t size) {
         result = reinterpret_cast<unsigned char*>(page) + page->cursor;
         page->cursor += page->stride;
     }
+    const bool wasDense = dense(page);
     ++page->used;
     if (!page->recycled && page->cursor + page->stride > chunk)
         detach(page);
+    else if (wasDense != dense(page)) {
+        detach(page);
+        attach(page);
+    }
     pthread_mutex_unlock(&pool.lock);
     return result;
 }
@@ -86,32 +143,30 @@ static void* allocate(std::size_t size) {
 static void release(void* p) {
     if (!p)
         return;
-    // malloc need not align chunks on page boundaries. A slot's owner
-    // starts in the same 4 KiB interval or its immediate predecessor.
-    unsigned bucket = indexOf(p);
     pthread_mutex_lock(&pool.lock);
-    for (unsigned pass = 0; pass < 2; ++pass) {
-        Page** link = &pool.table[(bucket-pass) & (buckets-1)];
-        while (Page* page = *link) {
-            auto delta = reinterpret_cast<std::uintptr_t>(p)
-                         - reinterpret_cast<std::uintptr_t>(page);
-            if (delta >= sizeof(Page) && delta < chunk) {
-                if (--page->used == 0) {
-                    if (page->prev)
-                        detach(page);
-                    *link = page->hashNext;
-                    pthread_mutex_unlock(&pool.lock);
-                    std::free(page);
-                    return;
-                }
-                if (!page->prev)
-                    attach(page);
-                std::memcpy(p, &page->recycled, sizeof(void*));
-                page->recycled = p;
+    const auto pos = upper(p);
+    if (pos) {
+        Page* page = pool.table[pos-1];
+        auto delta = reinterpret_cast<std::uintptr_t>(p)
+                     - reinterpret_cast<std::uintptr_t>(page);
+        if (delta >= sizeof(Page) && delta < chunk) {
+            const bool wasDense = dense(page);
+            if (--page->used == 0) {
+                if (page->prev)
+                    detach(page);
+                erase(pos-1);
                 pthread_mutex_unlock(&pool.lock);
+                std::free(page);
                 return;
             }
-            link = &page->hashNext;
+            if (page->prev && wasDense != dense(page))
+                detach(page);
+            if (!page->prev)
+                attach(page);
+            std::memcpy(p, &page->recycled, sizeof(void*));
+            page->recycled = p;
+            pthread_mutex_unlock(&pool.lock);
+            return;
         }
     }
     pthread_mutex_unlock(&pool.lock);
