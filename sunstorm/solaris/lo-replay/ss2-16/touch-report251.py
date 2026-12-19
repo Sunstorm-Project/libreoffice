@@ -54,7 +54,10 @@ def main():
     parser = argparse.ArgumentParser()
     for key in ('images','tags','trace'):
         parser.add_argument(key,type=Path)
-    parser.add_argument('--reuse',action='store_true',
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--frames', action='store_true',
+        help='count observed backing frame changes within one launch')
+    mode.add_argument('--reuse',action='store_true',
         help='group pages by first-process use, excluding reopen')
     args = parser.parse_args()
     tags = [(int(i),t) for i,t in (line.split() for line in args.tags.read_text().splitlines())]
@@ -87,15 +90,36 @@ def main():
     if len(lines)<6 or lines[-1].split()!=['end',str(len(lines)-5),'0']:
         raise ValueError('incomplete trace or invalid memory transaction')
     pages = {}
+    changes = {}
+    starts = [i for i,t in tags if t.endswith('-start')]
+    if starts != [1,9,11,20,23,30]:
+        raise ValueError('unexpected launch boundaries')
     for row in lines[4:-1]:
-        p,r,w = (int(x,16) for x in row.split())
+        p,r,w,*extra = (int(x,16) for x in row.split())
+        if args.frames:
+            compared,changed,within = extra
+            expected = 0
+            for start,end in zip(starts, starts[1:]+[32]):
+                mask = (r|w) & ((1<<end)-(1<<start))
+                expected |= mask & (mask-1)
+            if compared!=expected or changed&~compared or within&~(r|w):
+                raise ValueError('inconsistent frame flags '+row)
+            changes[p] = compared,changed,within
+        elif extra:
+            raise ValueError('use --frames for frame trace')
         if p in pages or not 0<=p<2**20 or (r|w)&~0xfffffffe or not (r|w):
             raise ValueError(row)
         pages[p] = r,w
-    print('app interval region pages read written both_directions')
+    if args.frames:
+        print('app interval region pages compared changed changed_within')
+    else:
+        print('app interval region pages read written both_directions')
     for app in ('calc','writer','draw'):
         bits = {t[len(app)+1:]:1<<i for i,t in tags if t.startswith(app+'-')}
         groups,edit,nav,active=intervals(app,bits)
+        if args.frames:
+            groups = [(k,v) for k,v in groups if k not in ('all','reopen')]
+            groups.extend([('down',bits['home']), ('back',bits['down'])])
         if args.reuse:
             groups=[('startup-only',bits['open-start']),('exit-only',bits['save']),
                     ('interactive',active),('edit-and-nav',edit|nav),
@@ -121,10 +145,15 @@ def main():
                     group = 'low-64MiB' if p < 16384 else 'other'
                 for key in (group,'total'):
                     counts[key]['pages'] += 1
+                    if args.frames:
+                        for field, flags in zip(('compared','changed','within'),changes[p]):
+                            counts[key][field] += bool(flags&mask)
+                        continue
                     counts[key]['read'] += bool(r&mask)
                     counts[key]['write'] += bool(w&mask)
                     counts[key]['both'] += ((mask==nav or args.reuse and mask&nav==nav) and (r|w)&nav==nav)
             for key,c in sorted(counts.items()):
-                print(app,label,key,c['pages'],c['read'],c['write'],c['both'])
+                columns = ('compared','changed','within') if args.frames else ('read','write','both')
+                print(app,label,key,c['pages'],*(c[k] for k in columns))
 if __name__=='__main__':
     main()

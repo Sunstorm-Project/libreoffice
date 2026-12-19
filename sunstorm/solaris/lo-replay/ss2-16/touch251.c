@@ -18,6 +18,13 @@ struct image {
 };
 static struct image images[4];
 static struct page { uint32_t read, write; } pages[1U << 20];
+/* Optional frame tracking only compares accesses within one launch.
+ * No physical addresses or memory contents are written to the report. */
+struct frame {
+    uint32_t last, changed, within, compared;
+    unsigned phase;
+};
+static struct frame *frames;
 static volatile const unsigned char *phase;
 static FILE *out;
 static unsigned invalid;
@@ -38,6 +45,32 @@ static void access_page(unsigned cpu, qemu_plugin_meminfo_t info,
     unsigned bit = 1U << n;
     image->seen |= bit;
     unsigned stop = (addr + (1U << shift) - 1) >> 12;
+    if (frames) {
+        struct qemu_plugin_hwaddr *h = qemu_plugin_get_hwaddr(info, addr);
+        if (!h || qemu_plugin_hwaddr_is_io(h) || (addr >> 12) != stop) {
+            ++invalid;
+            return;
+        }
+        uint64_t physical = qemu_plugin_hwaddr_phys_addr(h);
+        if ((physical & 4095) != (addr & 4095) || (physical >> 12) > UINT32_MAX) {
+            ++invalid;
+            return;
+        }
+        uint32_t now = physical >> 12;
+        struct frame *f = &frames[stop];
+        /* Start markers in the standard 31-phase SS2 driver. */
+        unsigned start = n >= 30 ? 30 : n >= 23 ? 23 : n >= 20 ? 20 :
+                         n >= 11 ? 11 : n >= 9 ? 9 : 1;
+        if (f->phase >= start && f->phase < n) {
+            f->compared |= bit;
+            if (now != f->last)
+                f->changed |= bit;
+        } else if (f->phase == n && now != f->last) {
+            f->within |= bit;
+        }
+        f->last = now;
+        f->phase = n;
+    }
     int write = qemu_plugin_mem_is_store(info);
     for (unsigned i = addr >> 12; i <= stop; ++i) {
         if (write)
@@ -87,7 +120,10 @@ static void finish(qemu_plugin_id_t id, void *opaque)
     unsigned rows = 0;
     for (unsigned i = 0; i < (1U << 20); ++i)
         if (pages[i].read || pages[i].write) {
-            fprintf(out, "%x %x %x\n", i, pages[i].read, pages[i].write);
+            fprintf(out, "%x %x %x", i, pages[i].read, pages[i].write);
+            if (frames)
+                fprintf(out, " %x %x %x", frames[i].compared, frames[i].changed, frames[i].within);
+            fputc('\n', out);
             ++rows;
         }
     fprintf(out, "end %u %u\n", rows, invalid);
@@ -97,6 +133,13 @@ static void finish(qemu_plugin_id_t id, void *opaque)
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
     const qemu_info_t *info, int argc, char **argv)
 {
+    if (argc == 4 && !strcmp(argv[3], "frames=on")) {
+        frames = mmap(NULL, (1U << 20) * sizeof(*frames), PROT_READ|PROT_WRITE,
+                      MAP_PRIVATE|MAP_ANON, -1, 0);
+        if (frames == MAP_FAILED)
+            return -1;
+        --argc;
+    }
     if (argc != 3 || strncmp(argv[0],"out=",4) || strncmp(argv[1],"phase=",6) ||
         strncmp(argv[2],"images=",7) || strcmp(info->target_name,"sparc") ||
         !info->system_emulation || info->system.smp_vcpus != 1)

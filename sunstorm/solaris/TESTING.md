@@ -1825,3 +1825,56 @@ phases even if the loader has already bound it. Use guest disk traces to
 evaluate actual savings. Pack 83 isolates this change from the relocation
 order experiment. The runs overlap on the host, so elapsed times can be
 affected by host scheduling.
+
+### SS2 swap offsets and frame changes
+
+Use the same disk map and checkpoint inputs as suite-traffic251.py.
+For an in-progress suite select an already completed phase, leaving out
+--through only after the last Draw exit.
+
+    python3 swap-offsets251.py "$map" "$vm" --through calc-reopen-exit
+
+The report checks cumulative bytes against the guest disk counters and
+counts 512-byte sectors in the swap slice. Unique counts cover one phase.
+Repeat counts are excess reads of the same sector within that phase.
+Previous and earlier count distinct sectors also read in the immediately
+preceding phase and any earlier phase of this launch, respectively.
+These overlap. Swap slots may have been rewritten or reassigned.
+
+The SS2 Solaris 2.5.1 Calc trials used 16 MiB, 8-bit CDE, the same Motif
+plugin, shared profiles within each run and a 4 MiB/s disk cap. Each
+trial launched Calc twice. The second process reopened the saved sheet.
+Total traffic includes all guest processes. CPU and faults are the sums
+of the last process samples, and RSS is the larger sampled peak.
+
+| Calc trial | Read MiB | Write MiB | Peak RSS KiB | CPU seconds | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 79 baseline | 964.20 | 172.58 | 9792 | 77.949 | 127866 |
+| 80 relocation order | 939.32 | 164.75 | 9760 | 83.662 | 125255 |
+
+Both sheets contained 21, the formula of:=[.A1]*2 and the result 42.
+All eight Calc frames were pixel identical across trials. During Page
+Down and return, swap reads totaled 10572 and 9752 KiB respectively.
+Of the distinct swap sectors read during return, 1368 and 1344 KiB
+also appeared on Page Down. The new order used more sampled CPU time.
+These overlapping emulator runs do not establish a repeatable speedup.
+
+For the separate frame diagnostic use the touch251 build and launch
+instructions above with the matching SS2 plugin headers (API version 6).
+Append ,frames=on to the plugin argument and use the standard 31 markers.
+
+    python3 touch-report251.py "$lab/images" "$vm/tags52" "$vm/touch" --frames
+
+Compared counts virtual pages with an observation in a prior phase of
+this process. Changed counts pages whose first observed physical frame
+differs from the last observed frame in the previous phase that touched
+that page. Changed_within counts pages with at least one observed change
+in a single phase. Multi-phase groups count each virtual page once per
+column. The instrument compares physical frame numbers in memory and
+outputs only bit masks. An allocation can reuse an address, a page can
+return to the same frame and code matches lack process identity. These
+changes cannot prove swap ownership. Exclude diagnostic timings.
+
+Host checks compared the original and updated reports on run 71, both
+with and without --reuse. Both matched. A synthetic trace marking every
+eligible comparison changed passed, and an invalid phase-zero flag failed.
