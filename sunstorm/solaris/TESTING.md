@@ -1780,3 +1780,48 @@ omits other providers, actual runtime lookup scope, lazy PLT binding,
 kernel page replacement, swap and read-ahead. It cannot establish a RAM,
 disk or latency saving. Use matched SS2 workloads with the same Motif
 plugin and compare-suite251.py and suite-traffic251.py before adoption.
+
+### Profile-guided placement for lazy SPARC calls
+
+For each of libsofficeapp.so, libswlo.so, libsclo.so and libsdlo.so
+run executed251.py against the training guest's blocks52 and that
+guest's exact ELF. Put each report in reports/ with the library name
+and .tsv appended. From media251 use the original training files and
+a current program directory already ordered by lookup-layout251.py.
+
+    python3 plt-layout251.py training current reports candidate
+    python3 check-reloc-order251.py current candidate
+
+The first command decodes direct SPARC CALL instructions to procedure
+linkage table slots in matched blocks. It transfers only observed names
+and phase masks to the current build. The second command independently
+compares resolved application relocations. The common layout pass also
+checks all four images by inverting the symbol permutation. Keep the
+startup lookup chains, symbol indices and name offsets unchanged. Reject
+a different training text digest. Use the unmodified file if any modeled
+phase grows. Nothing binds at install time or preloads a provider.
+
+Using run 69 reports with pack 68 and applying to pack 79 retained all
+626 observed core requests, 1283 Writer, 1470 Calc and 1224 Draw.
+The summed per-phase symbol and name page counts changed as follows.
+
+| Image | Before | After |
+| --- | ---: | ---: |
+| Core | 18317 | 14666 |
+| Writer | 2013 | 1496 |
+| Calc | 1570 | 1112 |
+| Draw | 991 | 808 |
+
+No modeled phase grew. All eager lookup LRU counts at 32, 128 and 256
+pages were identical. Two generations matched byte for byte. Substituting
+pack 79 core as the training image failed the digest check. The three
+application comparisons and twelve negative cases passed.
+
+Each phase counts distinct pages again. The core includes its own caller
+table and separate provider walks for module calls. These counts omit
+indirect calls and actual symbol resolution order. A translated block
+can contain a call that never executes. The model counts a call in later
+phases even if the loader has already bound it. Use guest disk traces to
+evaluate actual savings. Pack 83 isolates this change from the relocation
+order experiment. The runs overlap on the host, so elapsed times can be
+affected by host scheduling.
