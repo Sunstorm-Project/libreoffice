@@ -127,9 +127,12 @@ def check(stage, sdk):
             'Incomplete registry providers')
     ordinary = initial | closure(['libbootstraplo.so', 'libswlo.so', 'libsclo.so',
                                   'libsdlo.so', 'libvclplug_genlo.so'])
-    # Enforce first-use loading without permitting packaging to drop a
-    # symbol that is now accessed through osl::Module instead of the PLT.
     import runpy
+    tables = runpy.run_path(str(Path(__file__).with_name('locale-tables251.py')))['libraries']()
+    for name, entry in tables.items():
+        require(name in suite and images[name].defs == {entry}, ('Wrong table ABI', name))
+        require(not any(name in image.needed for image in images.values()), ('Eager data', name))
+    # Verify the imports now accessed through osl::Module instead of the PLT.
     backend = runpy.run_path(str(Path(__file__).with_name('nss-demand251.py')))['imports']
     stack = set(backend) | {'libnssutil3.so', 'libplc4.so', 'libplds4.so'}
     require(stack <= suite, ('Incomplete NSS stack', stack - suite))

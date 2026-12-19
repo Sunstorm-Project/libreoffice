@@ -4,6 +4,12 @@ set -euo pipefail
 base=$1
 calc=$2
 [[ $base == /* && $calc == /* ]]
+# Validate exact formatting with the build-host copy of the pinned ICU.
+# The SPARC binaries are never executed by this check.
+icu=/tmp/check/workdir_for_build/UnpackedTarball/icu/source
+g++ -std=c++20 -I"$icu/common" -I"$icu/i18n" check-percent251.cxx \
+    -L"$icu/lib" -licui18n -licuuc -o check-percent
+LD_LIBRARY_PATH="$icu/lib" ./check-percent
 args=()
 while read -r unit; do args+=(-W "/src/$unit.cxx"); done < <(
     python3 -c 'import runpy; print(*runpy.run_path("language-ops251.py")["units"], sep="\n")')

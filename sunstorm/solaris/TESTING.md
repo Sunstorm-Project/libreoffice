@@ -3773,3 +3773,40 @@ first and repeat loads, absence and error reporting, document event URL
 rules, password policy, charset detection, localized zoom percentages,
 Calc regex limits and formula results, Writer script boundaries, CPU,
 paging and resident memory in combined qualification.
+
+### 152. Whole percentage labels and optional locale tables
+
+Use the ordered 151 build with percent251.hxx and check-percent251.cxx
+alongside language-ops251.sh. The check runs the build-host ICU from
+workdir_for_build. All 18981 integer percentages from 1 to 999 for the
+19 explicit UI tags matched ICU 78.3 after applying the existing Spanish,
+Slovenian and German adjustments. Negative, fractional, zero, nonfinite,
+grouped and unlisted inputs retain the full formatting path. Exercise
+actual LanguageTag resolution, status zoom, UI language changes, pasted
+values and extension tags in guest qualification. A percentage outside
+the short path can still activate the language provider.
+
+Run `bash locale-tables251.sh` in a fresh scratch directory with
+desktop251.py and locale-tables251.py. It keeps the original SPARC
+table objects and generates typed dispatch from their generated sources.
+Copy tables/*.so to the integrated library input. The existing 150 UNO
+implementations stay registered in the pool. The eight table libraries
+are independent of the service registry. Raw data pointers may escape
+calls so each successfully resolved provider stays loaded.
+
+Run `python3 check-locale-tables251.py` in the same directory. With
+host types and a module adapter, all 68 getters matched direct calls to
+the generated data for pointers, counts and repeat calls. The adapter
+also exercised a missing module and symbol followed by retry per group.
+This does not execute Solaris dynamic loading or Unicode services.
+
+Both 3167-file layouts passed relocation, dependency, transfer and
+checksum checks in the cached SPARC build. Core and pool export sets and
+dependencies remained unchanged. Relative to 151 the pool shrank from
+3251064 to 1072104 bytes while the core file grew 8224 bytes including
+alignment. The startup files with Writer shrank by 2170736 bytes in
+total. All installed shared libraries together grew 42888 bytes. Prior
+tables may already have remained unpaged. No guest ran. Trace first and
+repeat sorting, indexes, pronunciation and conversion for each group,
+test failure handling, and compare actual memory, CPU and disk traffic
+including ordinary Writer text layout.

@@ -35,6 +35,15 @@ def transform(unit, s, out):
                  '''if (sstlang251::get().matches(usRegex, usInput, rMatcherFlags, status,
                                       rScriptURL.startsWith(allowedEvent)))''')
     elif unit == 'unicode':
+        s = once(s, '#include <unicode/numfmt.h>',
+                 '#include "percent251.hxx"\n#include <unicode/numfmt.h>')
+        s = once(s, '    // get a currency formatter for this locale ID', '''
+    int sep = sstlang251::percentSeparator(dNumber, rLangTag.getBcp47());
+    if (sep >= 0) {
+        auto n = static_cast<sal_Int32>(dNumber);
+        return OUString::number(n) + (sep == 0 ? u"%"_ustr :
+                sep == 0x00a0 ? u"\\u00a0%"_ustr : u"\\u202f%"_ustr);
+    }''')
         s = once(s, '''std::unique_ptr<icu::NumberFormat> xF(
         icu::NumberFormat::createPercentInstance(aLocale, errorCode));
     if(U_FAILURE(errorCode))''', '''icu::UnicodeString output;

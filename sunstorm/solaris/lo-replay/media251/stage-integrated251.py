@@ -13,7 +13,9 @@ audit = runpy.run_path(str(here/'check-program251.py'))
 require = audit['require']
 program = Path('libreoffice/program')
 modules = ('libsofficeapp.so', 'libswlo.so', 'libsclo.so', 'libsdlo.so')
-libraries = ('libconfigmgrlo.so', 'libpackage2.so', 'libxstor.so', 'libfilterconfiglo.so',
+tables = runpy.run_path(str(here/'locale-tables251.py'))['libraries']()
+libraries = ('libi18npoollo.so', *tables,
+             'libconfigmgrlo.so', 'libpackage2.so', 'libxstor.so', 'libfilterconfiglo.so',
              'libunoidllo.so', 'libbootstraplo.so', 'libsstidl.so', 'libsstlegacy.so',
              'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so', 'libsstsign.so', 'libsstlanguage.so',
              'libicglo.so', 'libtextconversiondlgslo.so',
