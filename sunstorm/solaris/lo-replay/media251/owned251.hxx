@@ -143,19 +143,39 @@ struct Part251 {
     Part251* frameTitle=nullptr;
     OUString id, type, text, group;
     OString bytes;
-    range251 range{0,100,0,1,10,0,0};
+    // Xt retains pointers into these records while the form is mounted.
+    // Allocate only the appropriate record and keep its address stable.
+    struct SpinState251 {
+        double low=0,high=100,number=0,delta=1,jump=10;
+        unsigned digits=0;
+        bool wrapSpin=false;
+    };
+    mutable std::unique_ptr<SpinState251> spinData;
+    mutable std::unique_ptr<calendar251> calendarData;
+    mutable std::unique_ptr<range251> rangeData;
+    SpinState251& spinState251() const {
+        if(!spinData) spinData=std::make_unique<SpinState251>();
+        return *spinData;
+    }
+    calendar251& calendarState251() const {
+        if(!calendarData) calendarData=std::make_unique<calendar251>();
+        return *calendarData;
+    }
+    range251& rangeState251() const {
+        if(!rangeData) rangeData=std::make_unique<range251>(range251{0,100,0,1,10,0,0,0,0});
+        return *rangeData;
+    }
     bool ranged() const {return kind==RANGE251 || kind==SCROLL251;}
     bool validRange() const {
+        const auto& range=rangeState251();
         auto span=sal_Int64(range.upper)-range.lower;
         return span>0 && span<=INT_MAX && range.step>0 && range.page>0 &&
                range.size>=0 && range.size<=span && range.value>=range.lower &&
                range.value<=range.upper-range.size && (kind!=SCROLL251 || range.size>0) &&
                (kind!=RANGE251 || range.step==1);
     }
-    double low=0,high=100,number=0,delta=1,jump=10;
-    unsigned digits=0;
-    bool wrapSpin=false;
     double step251(double value,double step,double minimum,double maximum) const {
+        bool wrapSpin=spinState251().wrapSpin;
         if(wrapSpin && direction>0 && value>=maximum) return minimum;
         if(wrapSpin && direction<0 && value<=minimum) return maximum;
         return value+direction*step;
@@ -175,12 +195,11 @@ struct Part251 {
     std::vector<ComboBoxTextItem> options;
     int choice=-1;
     bool optionsChanged=false;
-    calendar251 cal{};
     void setDate(const Date& d) {
         auto first=d;first.SetDay(1);
-        cal={d.GetYear(),d.GetMonth(),d.GetDay(),int(first.GetDayOfWeek()),d.GetDaysInMonth()};
+        calendarState251()={d.GetYear(),d.GetMonth(),d.GetDay(),int(first.GetDayOfWeek()),d.GetDaysInMonth()};
     }
-    Date date() const {return Date(cal.day,cal.month,cal.year);}
+    Date date() const {const auto& cal=calendarState251();return Date(cal.day,cal.month,cal.year);}
     double percent=0;
     int kind=-1, response=-1, length=0;
     bool enabled=true, visible=true, active=false, select=false, mixed=false;
@@ -446,23 +465,23 @@ struct FormModel251 {
             }
             else if(n.type==u"GtkSpinButton") {
                 if(!plugin() || !dlsym(plugin(),"sst251_spin_v1")) return false;
-                p.wrapSpin=property251(props,u"wrap"_ustr)==u"True";
+                p.spinState251().wrapSpin=property251(props,u"wrap"_ustr)==u"True";
                 if(property251(props,u"editable"_ustr)==u"False") {
                     p.edit=std::make_unique<edit251>();p.ops.edit=p.edit.get();
                     p.edit->editable=0;p.edit->columns=16;
                 }
-                p.kind=SPIN251;p.digits=property251(props,u"digits"_ustr).toInt32();
-                if(p.digits>9) return false;
+                p.kind=SPIN251;p.spinState251().digits=property251(props,u"digits"_ustr).toInt32();
+                if(p.spinState251().digits>9) return false;
                 if(auto* a=tree.adjustment251(property251(props,u"adjustment"_ustr))) {
                     auto read=[&](const OUString& key,double& v){
                         auto i=a->find(key); if(i!=a->end()) v=i->second.toDouble();
-                        return std::isfinite(v) && std::abs(v)<=9e18/SpinButton::Power10(p.digits);
+                        return std::isfinite(v) && std::abs(v)<=9e18/SpinButton::Power10(p.spinState251().digits);
                     };
-                    if(!read(u"lower"_ustr,p.low)||!read(u"upper"_ustr,p.high)||!read(u"value"_ustr,p.number)||
-                       !read(u"step-increment"_ustr,p.delta)||!read(u"page-increment"_ustr,p.jump)||
-                       p.low>p.high || p.delta<=0) return false;
+                    if(!read(u"lower"_ustr,p.spinState251().low)||!read(u"upper"_ustr,p.spinState251().high)||!read(u"value"_ustr,p.spinState251().number)||
+                       !read(u"step-increment"_ustr,p.spinState251().delta)||!read(u"page-increment"_ustr,p.spinState251().jump)||
+                       p.spinState251().low>p.spinState251().high || p.spinState251().delta<=0) return false;
                 } else if(!property251(props,u"adjustment"_ustr).isEmpty()) return false;
-                p.number=std::clamp(p.number,p.low,p.high);
+                p.spinState251().number=std::clamp(p.spinState251().number,p.spinState251().low,p.spinState251().high);
             }
             else if(n.type==u"GtkToolbar" || n.type==u"GtkMenuButton") {
                 p.kind=n.type==u"GtkToolbar"?TOOLS251:MENU251;
@@ -513,8 +532,8 @@ struct FormModel251 {
             else if(n.type==u"GtkScale" || n.type==u"GtkScrollbar") {
                 if(!plugin() || !dlsym(plugin(),"sst251_range_v1")) return false;
                 p.kind=n.type==u"GtkScale"?RANGE251:SCROLL251;
-                p.range.vertical=property251(props,u"orientation"_ustr)==u"vertical";
-                p.range.reverse=property251(props,u"inverted"_ustr)==u"True";
+                p.rangeState251().vertical=property251(props,u"orientation"_ustr)==u"vertical";
+                p.rangeState251().reverse=property251(props,u"inverted"_ustr)==u"True";
                 if(auto* adj=tree.adjustment251(property251(props,u"adjustment"_ustr))) {
                     auto read=[&](const OUString& key,int& dest){
                         auto it=adj->find(key);
@@ -523,9 +542,9 @@ struct FormModel251 {
                         if(!(value>=INT_MIN && value<=INT_MAX) || value!=int(value)) return false;
                         dest=int(value); return true;
                     };
-                    if(!read(u"lower"_ustr,p.range.lower) || !read(u"upper"_ustr,p.range.upper) ||
-                       !read(u"value"_ustr,p.range.value) || !read(u"step-increment"_ustr,p.range.step) ||
-                       !read(u"page-increment"_ustr,p.range.page) || !read(u"page-size"_ustr,p.range.size)) return false;
+                    if(!read(u"lower"_ustr,p.rangeState251().lower) || !read(u"upper"_ustr,p.rangeState251().upper) ||
+                       !read(u"value"_ustr,p.rangeState251().value) || !read(u"step-increment"_ustr,p.rangeState251().step) ||
+                       !read(u"page-increment"_ustr,p.rangeState251().page) || !read(u"page-size"_ustr,p.rangeState251().size)) return false;
                 } else if(!property251(props,u"adjustment"_ustr).isEmpty()) return false;
             }
             else if(n.type==u"GtkTextView") {
@@ -602,7 +621,7 @@ struct FormModel251 {
             if(p.kind==COMBO251 && p.edit && p.choice>=0 && p.choice<int(p.options.size()))
                 p.text=p.options[p.choice].m_sItem;
             if(p.kind==SPIN251) p.text=Application::GetSettings().GetLocaleDataWrapper().getNum(
-                std::llround(p.number*SpinButton::Power10(p.digits)),p.digits,false,true);
+                std::llround(p.spinState251().number*SpinButton::Power10(p.spinState251().digits)),p.spinState251().digits,false,true);
             p.active=p.mixed?false:p.kind==MULTILINE251?property251(props,u"editable"_ustr)==u"False":property251(props,u"active"_ustr)==u"True";
             auto it=tree.groups.find(p.id);
             p.group=it==tree.groups.end()?p.id:it->second;
@@ -840,14 +859,14 @@ struct FormModel251 {
                 continue;
             }
             if(p->kind==CALENDAR251) {
-                items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->cal),0});
+                items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->calendarState251()),0});
                 continue;
             }
             auto& localPeers=livePage?livePage->peers:peers;
             if(p->kind==SPIN251 && std::count_if(localPeers.begin(),localPeers.end(),[p](Peer251* w){return w->spin251()==p;})!=1) return false;
             if(p->ranged()) {
                 if(!p->validRange()) return false;
-                items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->range),0});
+                items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->rangeState251()),0});
                 continue;
             }
             if(!displayText251(*p,p->text,p->bytes) || (p->kind==ACTION251 && p->text.isEmpty() && !p->ops.icon)) return false;
@@ -937,13 +956,13 @@ struct FormModel251 {
         else if(p.kind==CALENDAR251) {
             Date d=p.date();
             if(active==43 || active==44) {
-                if((active==43 && p.cal.year==1 && p.cal.month==1) ||
-                   (active==44 && p.cal.year==9999 && p.cal.month==12)) return 1;
+                if((active==43 && p.calendarState251().year==1 && p.calendarState251().month==1) ||
+                   (active==44 && p.calendarState251().year==9999 && p.calendarState251().month==12)) return 1;
                 d.SetDay(1);d.AddMonths(active==43?-1:1);
-                d.SetDay(std::min(p.cal.day,int(d.GetDaysInMonth())));
+                d.SetDay(std::min(p.calendarState251().day,int(d.GetDaysInMonth())));
             } else {
-                int day=active%100-p.cal.offset;
-                if(day<1 || day>p.cal.count) return 1;
+                int day=active%100-p.calendarState251().offset;
+                if(day<1 || day>p.calendarState251().count) return 1;
                 d.SetDay(day);
             }
             p.setDate(d);p.active=active>100;p.dirtyState=true;
@@ -959,8 +978,8 @@ struct FormModel251 {
             p.dirtyText=true;
         }
         else if(p.ranged()) {
-            p.range.value=active;
-            p.range.reason=value && *value?*value-'0':0;
+            p.rangeState251().value=active;
+            p.rangeState251().reason=value && *value?*value-'0':0;
         }
         else if((p.kind==FIELD251 || p.kind==MULTILINE251) && value) {
             p.text=OStringToOUString(OString(value),osl_getThreadTextEncoding());
@@ -984,7 +1003,7 @@ struct FormModel251 {
             }
             if(!s.running) return -1;
         }
-        if(p.ranged()) p.range.reason=0;
+        if(p.ranged()) p.rangeState251().reason=0;
         if(p.kind==BOOK251 && p.requested>=0) {p.layout.value=p.requested;p.requested=-1;}
         for(size_t i=0;i<s.rows.size();i++) {
             auto& row=*s.rows[i];

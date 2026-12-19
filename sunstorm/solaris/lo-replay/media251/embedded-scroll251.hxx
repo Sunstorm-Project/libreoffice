@@ -23,12 +23,12 @@ public:
     }
     Size GetOptimalSize() const override {
         const int length=4*thickness;
-        return part.range.vertical?Size(thickness,length):Size(length,thickness);
+        return part.rangeState251().vertical?Size(thickness,length):Size(length,thickness);
     }
     void Resize() override {SystemChildWindow::Resize();refresh();}
     void refresh() {
         if(!sync || !GetSystemData()) fail251({},part.id,"scroll host");
-        const auto& r=part.range;
+        const auto& r=part.rangeState251();
         auto size=GetOutputSizePixel();
         int w=size.Width(),h=size.Height();
         if(!part.visible || w<=0 || h<=0) {

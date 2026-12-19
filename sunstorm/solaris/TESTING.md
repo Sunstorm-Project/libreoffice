@@ -2755,3 +2755,83 @@ XML and compare the entire overlay against the expected raw disk. Use
 the 115 package with the four combined libraries, revised configuration
 library and updated defaults. Keep the 117 plugin. Do not attribute
 combined guest differences to an individual change.
+
+### 122 results and subsequent shared memory batch
+
+Trial 122 completed on QEMU Solaris 2.5.1 with 16 MiB total, 8-bit
+CDE and the 4194304 bytes/s cap. Compare with 117 using the 115
+report commands. These are guest reads for both launches per application.
+RSS and CPU refer to the office process. Host timing differed between
+runs and the earlier Draw run spanned a host clock discontinuity.
+
+| App | Read MiB | Swap read MiB | Peak RSS KiB | CPU s | Major faults | Identical frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Writer | 865.91 | 224.25 | 9928 | 65.56 | 116362 | 5/10 |
+| Calc | 927.82 | 229.84 | 9928 | 67.89 | 121991 | 8/8 |
+| Draw | 890.41 | 243.63 | 9940 | 69.65 | 120220 | 7/7 |
+
+The saved formula and values, both Writer paragraphs and the Draw fixture
+passed. Writer differed in caret and red underline regions. Page Down
+did not reach the reference tolerance and remains unscored. Return took
+2.02–2.53 seconds. Calc down/return windows were 3.54–4.06 and 4.56–5.08
+seconds. Draw windows were 2.02–2.54 and 2.03–2.55 seconds. Total reads
+rose from 2664.13 to 2684.14 MiB and swap reads from 686.50 to 697.73.
+The lookup model did not predict an improvement in actual traffic.
+The combined 122 run establishes no general memory or speed benefit.
+
+### 123 source and cross-build checks
+
+Trial 122 does not include these changes. Run from lo-replay.
+
+    for unit in service-names filter-storage font-demand graphics-storage draw-geometry package-demand
+    do
+        python3 "media251/check-${unit}251.py" || exit 1
+    done
+    python3 ../verify-source.py
+
+The host fixtures compile generated code with stand-ins for providers.
+Service lists preserve order, duplicates, empty entries and repeated reads.
+Filter discovery matched 180 cases, avoiding 720 full copies in this
+fixture. Font discovery covered 4096 acceptance patterns for each build.
+Bitmap checks cover mirrored images, area limits and strip boundaries.
+Draw checked all 22 upstream XML definitions and release of the source
+trees. The package fixture covers unused streams, short reads, skip,
+large lengths, end of stream and sticky errors. It does not test an
+actual document archive. The existing archive reader and entry selection
+remain responsible for validation and format handling.
+
+Build with replay.sh. For a diagnostic relink on 122, preserve the
+following dependencies and compile settings.
+
+- Rebuild servicemanager, defaultbootstrap and shlib with the private
+  service header, keeping the service manager at -Os. SPARC GCC class
+  dumps showed Implementation at 64 instead of 72 bytes. There are
+  694 one-service implementations and 842 without a singleton among
+  871 staged registrations. Multiple names still allocate a list.
+- Rebuild filtercache, filterfactory and typedetection together, and
+  both ZipFile and XBufferedThreadedStream. Include the original
+  service-advice hint object in each library. The large-entry stream
+  requests a single 8192-byte block on demand. It no longer queues
+  four 32768-byte blocks or creates a worker per stream. The block
+  counts exclude the underlying decoder and caller buffers.
+- Use the original -O2 and function sections for fontconfig, -Os
+  and function sections for impglyphitem and BitmapScaleSuperFilter.
+  Regenerate the native adapters and run check-native251.py as in
+  motif-builder251.sh. The control object reproduced byte for byte.
+  Part251 fell from 600 to 504 bytes before optional spin, range and
+  calendar records. Address stability is required while Xt uses them.
+- Rebuild drawdoc and sdpage with the same Draw header. SdDrawDocument
+  stayed at 616 bytes. Retain the first-use XML configuration path.
+  Only the extracted geometry survives initialization. Draw notes can
+  still legitimately read both XML files.
+- Repeat the four-library placement and relocation checks from 120.
+  Core, modules, filter and helper dynamic contracts matched 122.
+  The package library shrank from 766284 to 758836 bytes and removed
+  three C++ deque instantiations. No staged ELF directly imported
+  those definitions. Do not infer external plugin compatibility.
+
+Guest verification is pending. Include large archives, partial reads,
+repeated scaling, mixed text, calendar and spin input, filter overrides,
+missing providers and saved geometry. Recomputing large scaled images
+and adjacent substrings may increase CPU cost. No runtime savings are
+attributed to these source or class-size results.

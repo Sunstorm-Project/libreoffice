@@ -65,6 +65,13 @@ namespace DocumentBuilder {
 #define SAL_DLLPRIVATE
 struct SdDrawDocument {
 '''
+if 'sd::LayoutGeometry251' in h:
+    # Keep the provider/override/retry checks for both storage formats.
+    # The geometry fixture separately exercises the real extraction code.
+    fixture = fixture.replace('#define SAL_DLLPRIVATE', """
+namespace sd { struct LayoutGeometry251 { int id; int operator*() const {return id;} }; }
+sd::LayoutGeometry251 readGeometry251(int* p, bool){return {*p};}
+#define SAL_DLLPRIVATE""")
 for name, member in [('Layout','maLayoutInfo'),('Object','maPresObjectInfo')]:
     for pattern in (member+';', 'mb'+name+'Loaded :', 'Init'+name+'Vector() const;'):
         line, = [row for row in h.splitlines() if pattern in row and 'return' not in row]

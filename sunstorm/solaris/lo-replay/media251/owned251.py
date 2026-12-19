@@ -109,21 +109,21 @@ for k in families:
             fields.update(upper='upper',lower='lower',page_size='size',page_increment='page',step_increment='step')
         for prop,field in fields.items():
             body.append(f"""
-            int {prefix}get_{prop}() const override {{return part.range.{field};}}
+            int {prefix}get_{prop}() const override {{return part.rangeState251().{field};}}
             void {prefix}set_{prop}(int v) override {{
-                {{part.range.{field}=v;part.dirtyState=true;}}
+                {{part.rangeState251().{field}=v;part.dirtyState=true;}}
             }}""")
         if k=='Scale':
             body.append("""
             void set_range(int a,int b) override {{
-                part.range.lower=a; part.range.upper=b; part.dirtyState=true;
-                if(a<=b) part.range.value=std::clamp(part.range.value,a,b);
+                part.rangeState251().lower=a; part.rangeState251().upper=b; part.dirtyState=true;
+                if(a<=b) part.rangeState251().value=std::clamp(part.rangeState251().value,a,b);
             }}
             void set_increments(int a,int b) override {{
-                part.range.step=a;part.range.page=b;part.dirtyState=true;
+                part.rangeState251().step=a;part.rangeState251().page=b;part.dirtyState=true;
             }}
             void get_increments(int& a,int& b) const override {{
-                a=part.range.step;b=part.range.page;
+                a=part.rangeState251().step;b=part.rangeState251().page;
             }}""")
         body.append(f'void changed251(Part251& v) override {{if(&v==&part) signal_{prefix}value_changed();}}')
         body.append(f'')

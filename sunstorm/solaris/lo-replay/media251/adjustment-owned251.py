@@ -17,12 +17,12 @@ if k=='TextView':
         return editState251().anchor!=pos || part.text.indexOf('\\n',std::min(pos,int(part.text.getLength())))>=0;
     }""")
 else:
-    axis='int(part.range.vertical)' if k=='Scrollbar' else '1'
+    axis='int(part.rangeState251().vertical)' if k=='Scrollbar' else '1'
     body.append(f'int get_scroll_thickness() const override {{return readAxis251({axis},&adjustment251::thickness);}}')
     body.append(f'void set_scroll_thickness(int v) override {{writeAxis251({axis},&adjustment251::thickness,std::clamp(v,1,32767),32);'+('writeAxis251(0,&adjustment251::thickness,std::clamp(v,1,32767),32);' if k=='ScrolledWindow' else '')+'}')
 if k=='Scrollbar':
     body.append('''ScrollType get_scroll_type() const override {
-        switch(part.range.reason) {
+        switch(part.rangeState251().reason) {
             case 1:return ScrollType::LineUp;
             case 2:return ScrollType::LineDown;
             case 3:return ScrollType::PageUp;
@@ -32,7 +32,7 @@ if k=='Scrollbar':
         }
     }
     void set_scroll_swap_arrows(bool swap) override {
-        part.range.reverse=swap;
+        part.rangeState251().reverse=swap;
         part.dirtyState=true;
         int direction=swap;
         if(part.ops.handle && !part.operate(SCROLLDIR251,&direction)) fail251(model->file,part.id,__func__);
