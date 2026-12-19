@@ -43,6 +43,7 @@ python3 /out/config-storage.py /src
 python3 /out/writer-web.py /src
 python3 /out/cache-budget.py /src
 python3 /out/font-demand.py /src
+python3 /out/document-release.py /src
 python3 /out/graphics-storage.py /src
 python3 /out/graphic-pressure.py /src
 python3 /out/xml-stream.py /src

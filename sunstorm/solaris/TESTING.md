@@ -3903,3 +3903,28 @@ checks. Shared libraries grew 48 bytes in total with unchanged core exports
 and direct dependencies. No guest ran. Compare repeated scrolling and
 editing of long mixed-script paragraphs for reshaping cost and paging
 during combined qualification.
+
+### 156 Last-document rendering cache release
+
+Run python3 check-document-release251.py in media251. The host harness
+applies document-release.py to the pinned upstream files and compiles
+the inserted callback, removal and cache selection code against a
+controlled idle queue. Multiple documents, reopen before dispatch,
+coalescing, modal state, shutdown, inactive loop, off-main-thread close
+and selective release passed. A skipped idle waits for another last
+close. No document or application pointer is captured.
+
+Copy document-release.py alongside document-release251.sh in a fresh
+cross-build directory. Run bash document-release251.sh with the absolute
+155 link directory and repeat language-link251.py and staging. Both
+3167-file layouts passed relocation, transfer, checksum and dependency
+checks. The core gained ReleaseDocumentCaches and three STL symbols.
+One STL hash clear symbol disappeared with no staged shared library
+consumer. Direct dependencies stayed unchanged. The 13328-byte reduction
+in file size includes recompilation for size and says nothing about RSS.
+
+During combined guest qualification keep the desktop process alive,
+close the final document and allow idle dispatch before reopening.
+Compare with immediate reopen and with another document open. Check
+scaled images, mixed scripts, active selections, modal close vetoes,
+cache refill time and swap writes. No guest or hardware measurement yet.
