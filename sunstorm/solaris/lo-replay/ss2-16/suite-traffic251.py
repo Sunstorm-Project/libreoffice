@@ -63,7 +63,7 @@ def read(stream):
     return int(row[6]), int(row[8])
 
 
-def report(vm, ranges, apps, require_pipewake):
+def report(vm, ranges, apps, require_pipewake, emit=True):
     starts = [a for a, _, _ in ranges]
     markers = {}
     for label, sample in read_samples(vm/'symbol-io.tsv'):
@@ -112,11 +112,14 @@ def report(vm, ranges, apps, require_pipewake):
                     (phase in ('open', 'reopen') and not values['sal'])):
                 raise ValueError((app, phase, 'expected only pipewake SAL reads'))
             total.update(values)
-            print(vm.name, app, phase, sum(values.values()), *(values[k] for k in categories))
+            if emit:
+                print(vm.name, app, phase, sum(values.values()), *(values[k] for k in categories))
         expected = markers[app+'-reopen-exit'][1]-markers[app+'-open-start'][1]
         if sum(total.values()) != expected:
             raise ValueError(app)
-        print(vm.name, app, 'total', expected, *(total[k] for k in categories))
+        if emit:
+            print(vm.name, app, 'total', expected, *(total[k] for k in categories))
+    return totals
 
 
 if __name__ == '__main__':

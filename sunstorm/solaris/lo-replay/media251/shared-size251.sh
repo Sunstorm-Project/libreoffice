@@ -44,7 +44,14 @@ if [[ ${SST251_SUITE_SIZE:-0} == 1 ]]; then
     test "${SST251_OBJECTS_ONLY:-0}" == 1
     : >hot
  fi
- cat "$recipes/suite-size251.list" >>hot
+ if [[ -n ${SST251_COVERAGE_LIST:-} ]]; then
+    test "${SST251_EXTENSION_ONLY:-0}" == 1
+    test "${SST251_FUNCTION_SECTIONS:-0}" == 1
+    cat "$SST251_COVERAGE_LIST" >>hot
+    libraries+=(sb canvastools docmodel i18nutil lng sax sot xmlscript)
+ else
+    cat "$recipes/suite-size251.list" >>hot
+ fi
  libraries+=(basegfx drawinglayer drawinglayercore editeng svt svx svxcore xo)
 fi
 # Extract only compile commands. Exclude recursive external builds under make -n.

@@ -25,11 +25,13 @@ def main():
     parser = argparse.ArgumentParser()
     for arg in ('control', 'candidate', 'matched', 'fragment', 'tags'):
         parser.add_argument(arg, type=Path)
+    parser.add_argument('--previous', type=Path,
+                        help='compare against an intermediate link, retaining the traced control for matching')
     parser.add_argument('--app', choices=('writer', 'calc', 'draw'))
     args = parser.parse_args()
     scores = order['weights'](args.control, args.matched)
-    old, new = unique(args.control), unique(args.candidate)
-    names = scores.keys() & new.keys()
+    old, new = unique(args.previous or args.control), unique(args.candidate)
+    names = scores.keys() & old.keys() & new.keys()
     requested = [row.split('(.text.')[1].removesuffix(')')
                  for row in args.fragment.read_text().splitlines()]
     if not requested or not set(requested).issubset(scores):
@@ -42,7 +44,8 @@ def main():
     tags = {int(i): tag for i, tag in (row.split() for row in args.tags.read_text().splitlines())}
     if sorted(tags) != list(range(1, 32)):
         raise ValueError('expected full 31-interval suite profile')
-    print('after_marker functions control_pages candidate_pages targeted control_pages candidate_pages')
+    prior = 'previous_pages' if args.previous else 'control_pages'
+    print('after_marker functions', prior, 'candidate_pages targeted', prior, 'candidate_pages')
     for bit, tag in [(0, 'all'), *tags.items()]:
         if bit and args.app and not tag.startswith(args.app+'-'):
             continue

@@ -1326,3 +1326,60 @@ Do not claim a CPU speedup or a reduction in peak RAM. Saved contents
 passed for all three apps. All eight Calc and seven Draw frames matched.
 Writer matched seven of ten frames. Each other frame differed by exactly
 32 pixels in a 2 by 16 rectangle consistent with a blinking text caret.
+
+### Reused profile and file attribution
+
+From ss2-16 run `python3 profile-reads251.py "$map" "$vm"` for the fresh
+control and append `--shared` for the reuse build. Use the matching UFS
+map for each run. The report checks guest counters, SAL selection and
+the profile home. Compare regular cache files by name, inode, size and
+displayed modification time. Exclude symlinks. This metadata cannot prove
+cache hits. Count actual installed-file reads separately, including any
+filesystem read-ahead. Report phases end at the open or reopen checkpoint.
+
+The 16 MiB SS2 QEMU reuse run created six caches totaling 67112 bytes.
+All five subsequent launches retained their metadata. Each read five of
+13 bundled TrueType files and no OpenWindows font files. Over those five
+launches the three font categories totaled 9.04 MiB versus 26.95 MiB,
+and preset reads fell from 0.845 MiB to zero. Across the whole workload
+guest reads rose from 3648.31 to 3654.13 MiB, swap reads from 901.48 to
+911.50 MiB. Editing and navigation accounted for 448.13 MiB versus
+450.55 MiB. The cache accounts for little of the overall traffic.
+
+| Application | Peak RSS KiB | Sampled CPU seconds | Major faults |
+|---|---:|---:|---:|
+| Calc | 9744 | 79.349 | 165953 |
+| Writer | 9788 | 91.350 | 161708 |
+| Draw | 9764 | 85.112 | 171839 |
+
+The saved values, formula and text passed. All eight Calc frames matched.
+Four Writer captures differed in one 2 by 16 rectangle each, and Draw
+selection differed in one 2 by 17 rectangle, consistent with caret timing.
+Draw reopen differed in 60 pixels in a 12 by 7 status bar rectangle.
+Its numeric readout changed. All 24 saved frame attribute sets matched.
+The cause of the readout change is unconfirmed.
+
+### Expanded execution profile placement
+
+In media251 set SST251_REFERENCE_ELF to the traced unstripped core with
+layout.map beside it, SST251_MATCHED_BLOCKS to the matching execution
+trace TSV, and SST251_CURRENT_BUILD to the prior combined build containing
+changes.tsv and limited/layout.map. Keep the prior function-section
+SST251_HB and SST251_HB_SUBSET paths and SST251_PDF_PROFILE=1.
+
+    bash suite-coverage251.sh
+    bash suite-coverage251.sh --link "$coverage"
+    python3 placement251.py "$SST251_REFERENCE_ELF" "$coverage/limited/libsofficeapp.so" \
+        "$SST251_MATCHED_BLOCKS" "$coverage/executed.ld" "$tags" \
+        --previous "$SST251_CURRENT_BUILD/limited/libsofficeapp.so"
+
+Use the first printed directory as coverage. The cross-build selected 812
+additional upstream units. Of those, 44 retained the original optimization
+level with function sections. The 1165-object change list produced a
+60361648-byte stripped core with 23403 definitions, 1523 imports and
+407526 relocations. Across 19386 matched names common to both links,
+whole function bodies intersected 1759 pages versus 2896. These are static
+page counts. The combined UFS overlay also includes application lookup
+ordering, the selected private C++ runtime, revised string allocator and
+deferred configuration. Its raw comparison passed. Runtime results and
+physical hardware checks remain pending.

@@ -16,6 +16,7 @@ def main():
     args = argparse.ArgumentParser()
     args.add_argument('reference', type=Path)
     args.add_argument('build', type=Path)
+    args.add_argument('--coverage-list', type=Path)
     options = args.parse_args()
     build = options.build.resolve()
     exports = symbols(options.reference, '-D', '--defined-only')
@@ -25,7 +26,10 @@ def main():
     if not stems or len(stems) != len(set(stems)):
         raise ValueError('invalid build list')
 
-    extension = set(Path(__file__).with_name('suite-size251.list').read_text().splitlines())
+    units = options.coverage_list or Path(__file__).with_name('suite-size251.list')
+    extension = set(units.read_text().splitlines())
+    if options.coverage_list and extension != set(stems):
+        raise ValueError('coverage list differs from compile inputs')
     if not extension.issubset(stems):
         raise ValueError('incomplete suite extension')
 
