@@ -110,6 +110,17 @@ def check(stage, sdk):
     initial = closure(['soffice.bin', 'libsofficeapp.so'])
     require(initial.isdisjoint({'libswlo.so', 'libsclo.so', 'libsdlo.so'}),
             'Application module loaded by startup dependency')
+    language = 'libsstlanguage.so'
+    i18n = 'libicui18n.so.78'
+    require(language in suite and images[language].defs == {'sst_language_v1'},
+            'Wrong language operations provider')
+    require(i18n in images[language].needed, 'Missing ICU internationalization backend')
+    require(not any(language in image.needed for image in images.values()),
+            'Direct language operations dependency')
+    # Writer still links the full break iterator implementation in i18npool.
+    lightweight = initial | closure(['libbootstraplo.so', 'libsclo.so', 'libsdlo.so',
+                                     'libvclplug_genlo.so'])
+    require(i18n not in lightweight, 'Early ICU internationalization dependency')
     registry = {'libreglo.so', 'libstorelo.so'}
     readers = {'libsstidl.so': 'sst_idl_v1', 'libsstlegacy.so': 'sst_legacy_v1'}
     require(registry | readers.keys() | {'libbootstraplo.so', 'libunoidllo.so'} <= suite,

@@ -3741,3 +3741,35 @@ and repeated encrypted open/save/reopen, incorrect passwords, signatures
 and absent libraries. A real hash request can load NSS even without an
 encrypted document. Compare output and errors with 148 and collect actual
 mappings, CPU, latency, RSS and paging on the SS2.
+
+### 151. Shared language operations and Calc regex
+
+In a private replay directory with desktop251.py and the language helper
+files, run `bash language-ops251.sh CORE CALC` using the absolute ordered
+input directories from 149 and 146. Use `python3 language-link251.py
+CORE_MAP CALC_MAP CALC_HINT` with the final version scripts, the Calc
+hint object and the existing relative initializer in the core response
+file. Repeat layout and placement on linked/libsofficeapp.so and
+linked/libsclo.so. Include libsstlanguage.so in the staged provider set.
+Keep the final -Os override after the generated -O2. The first relink
+without the earlier CSV and text conversion exclusions was rejected by
+the integrated dependency check. The checked-in link preserves both.
+
+Against 150 both binaries retained all exports and removed just the direct
+libicui18n.so.78 dependency. The combined launcher, bootstrap, X11 plugin,
+Calc and Draw dependency set shrank 3401268 file bytes including a 56736
+byte reduction in Calc and 144 in the core. The provider adds 36512
+installed bytes. Writer still reaches ICU i18n through its break iterator
+service library. ICU common and data remain linked. Dynamic services and
+ordinary percent labels can bring ICU i18n back immediately.
+
+Both 3159-file layouts passed checksum, transfer, relocation and dependency
+checks. Run `python3 check-language-ops251.py` beside the generated
+formula251.inc. Host ICU 76.1 with UTF-16 and module adapters passed missing
+provider, symbol and table checks, retry and reuse, match flags, prefix
+acceptance, percent format, character set detection and formula extraction,
+replacement and errors. The target link uses ICU 78. No guest ran. Check
+first and repeat loads, absence and error reporting, document event URL
+rules, password policy, charset detection, localized zoom percentages,
+Calc regex limits and formula results, Writer script boundaries, CPU,
+paging and resident memory in combined qualification.

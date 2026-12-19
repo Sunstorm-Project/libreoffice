@@ -15,7 +15,7 @@ program = Path('libreoffice/program')
 modules = ('libsofficeapp.so', 'libswlo.so', 'libsclo.so', 'libsdlo.so')
 libraries = ('libconfigmgrlo.so', 'libpackage2.so', 'libxstor.so', 'libfilterconfiglo.so',
              'libunoidllo.so', 'libbootstraplo.so', 'libsstidl.so', 'libsstlegacy.so',
-             'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so', 'libsstsign.so',
+             'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so', 'libsstsign.so', 'libsstlanguage.so',
              'libicglo.so', 'libtextconversiondlgslo.so',
              'libsmlo.so', 'libooxlo.so', 'libsstmathread.so',
              'libsstpptin.so', 'libsstpptout.so',
