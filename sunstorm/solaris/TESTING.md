@@ -3008,3 +3008,49 @@ control's dynamic contract. The placed trial 122 library is 494284 bytes.
 Regenerate placement and package space before guest qualification.
 Check startup, configuration tree loading, language changes, overrides,
 document close and reopen, CPU and paging in the combined run.
+
+### 129 — Integrated SS2 installation tree and dependency audit
+
+Rebuild the page painter in pages251.sh. The old focus border imported
+StyleSettings::GetAccentColor even though the merged core marked it local.
+The new painter uses the existing selection ink on the sorter background.
+For a diagnostic relink, replace SlsPageObjectPainter251.o in the Draw
+response and ordering files from 125. Keep the new preview cache object.
+
+Use the 116 staging inventory for unchanged files only. Replace all four
+suite images, configuration, package, filter and helper libraries. The
+support directory supplies the 122 exercise script, active pipewake SAL,
+registry main.xcd and native plugin. The raw directory contains core 127,
+Writer and Calc 124 and corrected Draw 129. The libraries directory holds
+configmgr 128, package 126, filter and helper 123 and the 127 PNG provider.
+Run in media251 with fresh output paths.
+
+```sh
+python3 lookup-layout251.py "$raw" "$ordered"
+python3 lookup-demand251.py "$ordered" "$placed"
+python3 stage-integrated251.py "$base" "$support" "$raw" "$placed" \
+    "$libraries" "$install" "$motif" "$sdk/openwin/lib" "$sdk/lib"
+(cd "$install/tree" && shasum -a 256 -c ../SHA256SUMS)
+```
+
+The paired stage runs the relocation checks on all four files, including
+four invalid inputs per library. The dependency audit uses ELF program
+headers, including the sectionless Writer UI. It considers the startup
+closure plus each application or provider's transitive dependencies and
+checks strong imports by name. The active SAL is the pipewake copy.
+The old Draw image failed on the private accent getter. Withholding
+libsstpngwrite.so failed the provider check. The corrected tree passed
+for 210 office images and 16 external libraries using the 2.5.1 SDK and
+the cross sysroot's libXm.so.3. This does not verify symbol versions,
+runtime lookup order, dynamic component registration or guest behavior.
+
+The two independent assemblies produced identical SHA256SUMS lists
+for 3153 regular files (362252761 bytes) with no symlinks. Manifest
+SHA256 b2968c87be3697652f74800ec141dc4f0970f1fd6419a28a45406fcbd980f581.
+The tree is a test payload, including fixtures and SDK files. Install it
+on fresh UFS space and regenerate the extent map before future trials.
+The old 495216-byte configuration slot cannot hold 498968 bytes and
+the old image lacks the PNG provider. Do not patch it in place.
+The optional UFS launcher copy now keeps the provider next to the core.
+No guest image was created or booted. Full rebuild and graphical,
+paging, CPU, first-use and physical qualification are still outstanding.

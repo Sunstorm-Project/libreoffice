@@ -47,7 +47,7 @@ s=s[:s.index('    // Paint the slide area with a linear gradient')]+'''    rDevi
     PaintBorder(rDevice, eColorType, aPageObjectBox);
     if (bHasFocusBorder) {
         rDevice.SetFillColor();
-        rDevice.SetLineColor(Application::GetSettings().GetStyleSettings().GetAccentColor());
+        rDevice.SetLineColor(mpTheme->GetColor(Theme::Color_Selection));
         rDevice.DrawRect(aFocusSize);
     }
 '''+s[s.index('\n}',s.index('    mpShadowPainter->PaintFrame')):]

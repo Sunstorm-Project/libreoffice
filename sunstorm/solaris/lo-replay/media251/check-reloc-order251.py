@@ -50,8 +50,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('original', type=Path)
     parser.add_argument('candidate', type=Path)
+    parser.add_argument('--include-core', action='store_true')
     args = parser.parse_args()
-    for name in ops['apps']:
+    names = (('libsofficeapp.so',) if args.include_core else ()) + tuple(ops['apps'])
+    for name in names:
         original = ops['read_image'](args.original,name)
         verify(original,ops['read_image'](args.candidate,name))
         negative(original)

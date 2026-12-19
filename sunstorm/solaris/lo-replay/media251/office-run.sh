@@ -26,6 +26,7 @@ chmod 600 "$d/blank.odt"
 base=/mnt/libreoffice/program
 export LD_LIBRARY_PATH="$base:/usr/openwin/lib:/usr/dt/lib" LC_ALL=C
 export SST251_MOTIF=1
+export SST251_PREVIEW_DISK=1 SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1
 if test "${UFS251:-0}" = 1; then
     # Stage before starting the process sampler. Use a fresh private path.
     ufs=/export/home/lo251.$$
@@ -33,8 +34,10 @@ if test "${UFS251:-0}" = 1; then
     case "$free" in ''|*[!0-9]*) exit 2;; esac
     test "$free" -ge 98304 || { echo "Insufficient staging space"; exit 2; }
     mkdir "$ufs"
-    cp "$base/libsofficeapp.so" "$ufs/"
-    cmp "$base/libsofficeapp.so" "$ufs/libsofficeapp.so"
+    for lib in libsofficeapp.so libsstpngwrite.so; do
+        cp "$base/$lib" "$ufs/"
+        cmp "$base/$lib" "$ufs/$lib"
+    done
     export LD_LIBRARY_PATH="$ufs:$LD_LIBRARY_PATH"
     echo "Verify mapping with pldd before attributing reads to $ufs"
 fi

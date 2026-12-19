@@ -1,0 +1,85 @@
+"""Assemble a fresh SS2 test tree without modifying the existing UFS image."""
+import argparse
+from hashlib import sha256
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+import sys
+
+here = Path(__file__).resolve().parent
+audit = runpy.run_path(str(here/'check-program251.py'))
+require = audit['require']
+program = Path('libreoffice/program')
+modules = ('libsofficeapp.so', 'libswlo.so', 'libsclo.so', 'libsdlo.so')
+libraries = ('libconfigmgrlo.so', 'libpackage2.so', 'libfilterconfiglo.so',
+             'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so')
+
+
+def digest(path):
+    h = sha256()
+    with path.open('rb') as f:
+        for block in iter(lambda: f.read(262144), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def assemble(args):
+    dest = args.destination.absolute()
+    require(not dest.exists() and not dest.is_symlink(), dest)
+    base = args.base.resolve()
+    require(not dest.resolve().is_relative_to(base), 'Destination inside base')
+    selected = {program/n: args.placed/n for n in modules}
+    selected.update({program/n: args.libraries/n for n in libraries})
+    for name in ('exercise251.sh', 'pipewake/libuno_sal.so.3',
+                 'libreoffice/share/registry/main.xcd', 'libreoffice/program/libvclplug_genlo.so'):
+        selected[Path(name)] = args.support/Path(name).name
+    selected[Path('office-run.sh')] = here/'office-run.sh'
+    for src in selected.values():
+        require(src.is_file(), src)
+    require((base/program/'soffice.bin').is_file(), 'Missing base launcher')
+    for src in base.rglob('*'):
+        if src.is_dir():
+            require(not src.is_symlink(), src)
+        else:
+            require(src.is_file(), src)
+            selected.setdefault(src.relative_to(base), src)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        package = Path(tmp)/'package'
+        package.mkdir()
+        out = package/'tree'
+        out.mkdir()
+        paths = []
+        for rel, src in sorted(selected.items()):
+            target = out/rel
+            target.parent.mkdir(exist_ok=True, parents=True)
+            if rel == Path('office-run.sh'):
+                text = src.read_text()
+                require(text.count('set -eu\n') == 1, 'Unexpected launcher')
+                text = text.replace('set -eu\n', 'set -eu\nexport PIPE251=1 SST251_COMMANDS=1 '
+                                    'SST251_FILL=1 SST251_HEADER=1 SST251_FORMULA_DEMAND=1\n')
+                target.write_text(text)
+                subprocess.run(['bash', '-n', target], check=True)
+                expected = sha256(text.encode()).hexdigest()
+            else:
+                expected = digest(src)
+                shutil.copyfile(src, target)
+            target.chmod(0o755 if src.stat().st_mode & 0o111 else 0o644)
+            require(not target.is_symlink() and digest(target) == expected, rel)
+            paths.append(f'{expected}  {rel}\n')
+        subprocess.run([sys.executable, here/'check-reloc-order251.py', '--include-core',
+                        args.raw, out/program], check=True)
+        audit['check'](out, args.sdk)
+        (package/'SHA256SUMS').write_text(''.join(paths))
+        # Publish both the tree and its evidence together.
+        package.rename(dest)
+        print(len(paths), 'materialized files', dest)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    for key in ('base', 'support', 'raw', 'placed', 'libraries', 'destination'):
+        parser.add_argument(key, type=Path)
+    parser.add_argument('sdk', type=Path, nargs='+')
+    assemble(parser.parse_args())

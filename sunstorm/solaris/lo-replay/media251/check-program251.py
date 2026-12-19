@@ -1,0 +1,111 @@
+"""Check SPARC loader inputs from program headers, including stripped DSOs."""
+from pathlib import Path
+import argparse
+import struct
+
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+class Image:
+    def __init__(self, path):
+        data = path.read_bytes()
+        require(data[:6] == b'\x7fELF\x01\x02' and
+                struct.unpack_from('>HH', data, 16) in ((3, 2), (2, 2)), path)
+        offset, = struct.unpack_from('>I', data, 28)
+        width, count = struct.unpack_from('>HH', data, 42)
+        require(width == 32, path)
+        headers = list(struct.iter_unpack('>8I', data[offset:offset+width*count]))
+        dynamic, = [h for h in headers if h[0] == 2]
+
+        def at(address, size):
+            for typ, pos, va, _, length, *_ in headers:
+                if typ == 1 and va <= address and address + size <= va + length:
+                    start = pos + address - va
+                    require(start + size <= len(data), path)
+                    return data[start:start+size]
+            raise ValueError((path, address, size))
+
+        tags = {}
+        for kind, value in struct.iter_unpack('>II', at(dynamic[2], dynamic[4])):
+            if not kind:
+                break
+            tags.setdefault(kind, []).append(value)
+        strings = at(tags[5][0], tags[10][0])
+
+        def name(pos):
+            return strings[pos:strings.index(0, pos)].decode('ascii')
+
+        self.needed = {name(pos) for pos in tags.get(1, [])}
+        self.defs, self.refs = set(), set()
+        require(tags[11] == [16], path)
+        _, n = struct.unpack('>II', at(tags[4][0], 8))
+        for key, _, _, info, other, section in struct.iter_unpack('>IIIBBH', at(tags[6][0], n*16)):
+            if not key or info >> 4 not in (1, 2, 10):
+                continue
+            if section and (other & 3) not in (1, 2):
+                self.defs.add(name(key))
+            elif not section and info >> 4 != 2:
+                self.refs.add(name(key))
+
+
+def check(stage, sdk):
+    program = stage/'libreoffice/program'
+    paths = {f.name: f for f in program.iterdir()
+             if f.is_file() and ('.so' in f.name or f.name == 'soffice.bin')}
+    paths['libuno_sal.so.3'] = stage/'pipewake/libuno_sal.so.3'
+    required = {'soffice.bin', 'libsofficeapp.so', 'libswlo.so', 'libsclo.so',
+                'libsdlo.so', 'libvclplug_genlo.so', 'libswuilo.so', 'libpackage2.so',
+                'libconfigmgrlo.so', 'libfilterconfiglo.so', 'libuno_cppuhelpergcc3.so.3'}
+    suite = set(paths)
+    require(required <= suite, sorted(required - suite))
+    images = {}
+    pending = list(suite)
+    while pending:
+        n = pending.pop()
+        if n in images:
+            continue
+        if n not in paths:
+            require(Path(n).name == n, n)
+            paths[n] = next((d/n for d in sdk if (d/n).is_file()), None)
+            require(paths[n], 'Missing dependency '+n)
+        images[n] = Image(paths[n])
+        pending.extend(images[n].needed)
+
+    def closure(roots):
+        todo = list(roots)
+        scope = set()
+        while todo:
+            n = todo.pop()
+            if n not in scope:
+                scope.add(n)
+                todo.extend(images[n].needed)
+        return scope
+
+    provider = 'libsstpngwrite.so'
+    require(provider in suite and images[provider].defs == {'sunstorm_png_write_v1'},
+            'Wrong PNG provider')
+    require(not any(provider in x.needed for x in images.values()), 'Eager PNG provider')
+    initial = closure(['soffice.bin', 'libsofficeapp.so'])
+    require(initial.isdisjoint({'libswlo.so', 'libsclo.so', 'libsdlo.so'}),
+            'Application module loaded by startup dependency')
+    problems = {}
+    for n in sorted(suite):
+        scope = initial | closure([n])
+        missing = images[n].refs.difference(*(images[x].defs for x in scope))
+        if missing:
+            problems[n] = sorted(missing)
+    for n, missing in problems.items():
+        print(n, len(missing), missing[:6])
+    require(not problems, 'Unresolved strong imports')
+    print(len(suite), 'office images,', len(images)-len(suite), 'SDK dependencies')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('sdk', nargs='+', type=Path)
+    args = parser.parse_args()
+    check(args.stage, args.sdk)
