@@ -2932,3 +2932,41 @@ archives, stream failures, repeated saves, large entries, protected files
 where supported, PNG palette, alpha and animation exports, failed writes,
 localized toolbar icons and scale changes. Measure CPU, paging and file
 size on target. Host allocation totals do not measure suite RSS.
+
+### 127 — Native PNG writer provider
+
+Apply the base replay including save-memory.py first. Regenerate native
+lists with native-ui251.sh before the native merge and bundle. Ship
+libsstpngwrite.so beside libsofficeapp.so. The writer opens the provider
+relative to the core with immediate symbol resolution and local scope.
+Its osl::Module lives across one export, including nested APNG frames.
+Failure to load the provider or its v1 entry returns false. The provider
+has no process-wide registration. Retain the pinned libpng headers and
+build both sides together. A changed PNG API needs a paired rebuild.
+
+The first diagnostic link still pulled pngwrite.o through png.o's
+simplified write cleanup. The native build disables that unused API
+through pngusr.h and excludes writer objects from the reader archive.
+check-png-link251.py runs on the unstripped native link. It passed for
+the diagnostic SPARC relink of 126 with PngImageWriter251.o in both
+inputs and section order and libpngread251.a in place of liblibpng.a.
+The stripped core changed from 58350584 to 58279840 bytes. The provider
+adds 70820 bytes, for a net 76 bytes more before packaging. Its only
+dynamic dependencies are libsolcompat.so.1, libm.so.1 and libc.so.1.
+These are file sizes. Read-only pages might already have stayed cold.
+
+From a fresh Linux scratch directory in the replay container run
+`bash /out/media251/check-png-demand251.sh`. The host probe compiles the
+private provider using the unpacked sources and decodes its pixels using
+the system PNG reader. Three successful alpha exports and one intentional
+write failure passed. Expect one libpng Write Error diagnostic. RTLD_NOLOAD
+found no remaining mapping after each dlclose. The probe also checks an
+absent file and an unknown symbol using the host loader. It does not run
+the LibreOffice adapter or the Solaris loader.
+
+Guest qualification remains pending. Trace startup, icons, disk previews,
+explicit PNG and APNG export, a failed output stream and repeat use. Verify
+the provider appears only for an actual write and check its mapping after
+return. Withhold the provider in an isolated test and check the caller's
+error and recovery. Check first-use latency, disk traffic, CPU and paging.
+The native package and a complete fresh replay have not yet been run.

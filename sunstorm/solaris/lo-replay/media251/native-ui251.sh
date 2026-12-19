@@ -11,6 +11,7 @@ python3 motif-only251.py
 python3 cde-only251.py
 python3 icon-index251.py /tmp/check/instdir/share/config/images_colibre.zip
 python3 indexed-icons251.py
+source png-demand251.sh /src
 cc=sparc-sun-solaris2.7-g++
 for name in ImplImageTree menu menubarwindow brdwin status scrbar toolbarlayoutmanager menubarmanager closedispatcher Theme settings themecolors colorcfg appearance; do
   defs=(-I/src/vcl/source/image -I/src/framework/source/dispatch -I/src/framework/source/uielement -I/src/vcl/source/control -I/src/vcl/source/window -I/src/framework/inc -I/src/framework/source/layoutmanager -I/src/framework/source/inc -I/src/vcl/source/inc)

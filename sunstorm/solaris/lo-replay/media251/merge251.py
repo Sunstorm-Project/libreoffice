@@ -1,5 +1,6 @@
 """Private partial merge using the upstream merge list and already loaded libraries."""
 import os
+import sys
 os.environ.update(SST251_STREAM='16',SST251_LOCAL_CALLS='1')
 from desktop251 import *
 private=os.environ.get('SST251_HIDE')=='1'
@@ -136,6 +137,11 @@ for n in other:
         outside.append(p)
 print('external',*[p.name for p in outside],flush=True)
 assert not any(set(needed(p))&set(members) for p in outside)
+if native:
+    png_index, = [i for i, path in enumerate(archives) if path.name == 'liblibpng.a']
+    archives[png_index] = m/'libpngread251.a'
+    if str(m/'PngImageWriter251.o') not in liblists['libvcllo.so'].read_text().split():
+        raise RuntimeError('Regenerate native lists with the scoped PNG adapter')
 cmd=[*flags,'-shared','-Wl,-Bsymbolic-functions,-soname,'+main,*start,
      *['@'+str(liblists[n]) for n in members],*outside,'-Wl,--start-group',*archives,'-Wl,--end-group',*deps,*end,'-o',out/main]
 version=root/'merge/private.map'
@@ -183,7 +189,7 @@ if native and private:
     version.write_text('\n'.join(keep)+'\n')
     if ordered:
         layout=order.read_text()
-        for folder,name in [('vcl/source/image','ImplImageTree'),('vcl/source/window','menu'),('vcl/source/window','menubarwindow'),('vcl/source/window','brdwin'),('vcl/source/window','status'),('vcl/source/control','scrbar'),('framework/source/layoutmanager','toolbarlayoutmanager'),('framework/source/uielement','menubarmanager'),('framework/source/dispatch','closedispatcher'),('sfx2/source/sidebar','Theme'),('vcl/source/app','settings'),('vcl/source/app','themecolors'),('svtools/source/config','colorcfg')]:
+        for folder,name in [('vcl/source/filter/png','PngImageWriter'),('vcl/source/image','ImplImageTree'),('vcl/source/window','menu'),('vcl/source/window','menubarwindow'),('vcl/source/window','brdwin'),('vcl/source/window','status'),('vcl/source/control','scrbar'),('framework/source/layoutmanager','toolbarlayoutmanager'),('framework/source/uielement','menubarmanager'),('framework/source/dispatch','closedispatcher'),('sfx2/source/sidebar','Theme'),('vcl/source/app','settings'),('vcl/source/app','themecolors'),('svtools/source/config','colorcfg')]:
             oldobj='/tmp/check/workdir/CxxObject/'+folder+'/'+name+'.o(.text)'
             assert layout.count(oldobj)==1
             layout=layout.replace(oldobj,str(m/(name+'251.o'))+'(.text)')
@@ -221,8 +227,16 @@ if native and private:
 if gc251:cmd.insert(1,'-Wl,--gc-sections')
 if private:cmd.insert(1,'-Wl,--version-script='+str(version))
 if os.getenv('SST251_MAP'):cmd.insert(1,'-Wl,-Map='+str(out/'text.map'))
+if ordered and native:
+    # Precomputed locality and edit orders can still name the original.
+    old_png='/tmp/check/workdir/CxxObject/vcl/source/filter/png/PngImageWriter.o('
+    final_layout=order.read_text().replace(old_png,str(m/'PngImageWriter251.o')+'(')
+    order=out/'png-order.ld'
+    order.write_text(final_layout)
 if ordered:cmd.insert(1,'-Wl,--section-ordering-file='+str(order)+',-Map='+str(out/'layout.map'))
 sp.run(cmd,check=True)
+if native:
+    sp.run([sys.executable,m/'check-png-link251.py',out/main,m/'libsstpngwrite.so'],check=True)
 if os.getenv('SST251_MAP'):
     sp.run(['sparc-sun-solaris2.7-strip','--strip-unneeded','-o',out/'check.so',out/main],check=True)
     sp.run(['cmp',out/'check.so',m/'trace-source.so'],check=True)

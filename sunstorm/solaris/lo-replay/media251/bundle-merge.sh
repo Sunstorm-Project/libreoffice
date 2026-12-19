@@ -21,6 +21,7 @@ while read -r f; do
 done <members
 if test "${SST251_NATIVE:-0}" = 1; then
     cp /out/media251/cde-cui.so "$stage/libcuilo.so"
+    cp /out/media251/libsstpngwrite.so "$stage/libsstpngwrite.so"
     cp /out/media251/native-gen.so "$stage/libvclplug_genlo.so"
 fi
 cd "$stage"
