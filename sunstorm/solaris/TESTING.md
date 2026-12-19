@@ -2862,3 +2862,28 @@ a full replay for release because both private headers changed. Guest
 qualification deferred. Cover multi-sheet reference updates, last cell,
 row and column insertion, listener removal, formula recalculation,
 index creation, document clearing, saving and reopening.
+
+### 125 — Stream Draw thumbnail records directly to disk
+
+Run `python3 media251/check-preview-storage251.py` from lo-replay with
+permission to create and unlink a temporary file under /var/tmp. The
+host harness uses the production block store with a dummy replacement
+base. It covers fragmented writes, patching a header across a block
+boundary, record isolation, reuse, zero-filled holes, short reads,
+capacity failure and block release. It does not exercise the SvStream
+buffer or VCL DIB codec.
+
+Build through preview-demand251.sh. The diagnostic SPARC relink replaced
+SlsBitmapCache251.o in the 123 Draw response and order files. Stripped
+Draw grew 1840 bytes. The five additional dynamic imports (SvStream
+constructor, destructor, RTTI, ResetError and Flush) resolve in the 123
+core. The disk path uses a 4096-byte stream buffer instead of staging
+a complete serialized DIB on each read and starting each write with a
+49152-byte memory stream. Bitmap pixels, block indices and codec scratch
+still cost memory. This path does not call the PNG encoder. No suite-wide
+PNG unloading or measured RSS change is established.
+
+Guest work remains deferred. Include opaque and alpha images, pixel
+comparisons after return navigation, disk errors and the existing
+check-preview-roundtrip251.py run. Compare I/O operations, CPU and
+paging as well as memory because streaming can increase seek frequency.
