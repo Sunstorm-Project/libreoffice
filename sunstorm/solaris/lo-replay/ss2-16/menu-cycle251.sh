@@ -49,6 +49,14 @@ done
 if test "$app" = writer; then
     key ctrl-g 6
     snap page
+    # The centered pointer covers the right edge of the numeric field.
+    python3 "$here/mouse.py" "$vm" 'mouse_move 90 60' wait1
+    snap page-selected
+    key right 1
+    snap page-caret
+    key ctrl-a 1
+    type_guest '1' 2
+    snap page-typed
     key esc 3
 fi
 key ctrl-s 12

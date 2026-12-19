@@ -1999,3 +1999,42 @@ and higher peak RSS for Draw. Keep the relocation change experimental.
 Both runs still requested WriterWeb in Writer and Impress and Writer
 configuration in Draw. These results do not establish usability at
 16 MiB or physical hardware performance.
+
+### Draw presentation list loading and SS2 follow-up
+
+Run the following from lo-replay/media251 after applying draw-layout.py
+to the pinned source. Use a clean sd build because drawdoc.hxx changes.
+
+    python3 check-draw-layout251.py /path/to/replayed/source
+
+The host fixture compiles the transformed getters and loaders with
+instrumented configuration and DOM providers. It passed independent
+first requests, repeat requests, an override after a missing file,
+empty selections, all missing files and retry after an uncaught error.
+This does not exercise real UNO providers. In the SPARC diagnostic build
+the two rebuilt translation units retained the original 616-byte
+SdDrawDocument size and 8-byte alignment. The unmodified control relink
+matched the staged libsdlo.so byte for byte after symbol ordering.
+Check reads of simpress/layoutlist.xml and simpress/objectlist.xml
+separately on ordinary Draw use and on a layout request before crediting
+any reduction. The two files accounted for only 10 KiB in the earlier
+Draw launch trace. DOM construction costs remain unmeasured.
+
+On the 16 MiB 8-bit SS2 QEMU setup at 4 MiB/s, trial 83 (experimental
+PLT ordering) read 955.83, 920.12 and 947.37 MiB across the two launches
+of Calc, Writer and Draw respectively. CPU seconds were 88.701, 97.898
+and 98.085. The documents passed validation. Three Writer captures
+differed at the caret and the other 22 frames matched trial 79.
+The mixed results do not justify selecting this ordering.
+
+Trial 86 (extension inventory backup guard) completed the Calc pair
+with 925.90 MiB read, 161.32 MiB written, 10044 KiB peak sampled RSS,
+84.746 CPU seconds and 122370 major faults. All eight frames matched
+trial 79 and saved values and formula passed. Trial 79 had 964.20 MiB
+read, 9792 KiB peak sampled RSS and 77.949 CPU seconds. Host load varied.
+
+The Writer menu-cycle test now retains the initial Go to Page view and
+captures page-selected, page-caret and page-typed after moving the
+pointer off the field. Inspect text, selection and both arrow controls
+in each state. Menu callback counts alone cannot validate the field.
+These extra captures still require a UI development run.
