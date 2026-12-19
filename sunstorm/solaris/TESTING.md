@@ -2549,7 +2549,7 @@ For each completed six-launch trace, run the following from ss2-16.
 File totals include read-ahead and repeated reads. Unmapped extents appear
 as other. Swap traffic includes all guest processes. Compare navigation
 capture windows separately from the automation waits. Concurrent guest
-runs can affect timing. Runtime results are pending.
+runs can affect timing. See the paired results below.
 
 ### Direct indexed drawing and four-library section collection
 
@@ -2672,3 +2672,34 @@ order. It is a sensitivity check. Real first calls can occur in another
 order or never occur. Both models omit other libraries, filesystem
 read-ahead and competition from code and heap pages. No measured RAM,
 paging, CPU or launch improvement follows from the model.
+
+### Paired SS2 results for 115 and 117
+
+QEMU Solaris 2.5.1, 16 MiB total, 8-bit CDE, 4 MiB/s cap, one app at
+a time. Each row includes opening, editing, navigation, saving, closing,
+reopening and exiting. Read columns include the whole guest. Swap is a
+subset of reads. RSS is the sampled office process peak. Entries give
+115 followed by 117.
+
+| App | Reads MiB | Swap reads MiB | RSS KiB | Process CPU seconds | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writer | 883.87 / 851.47 | 223.59 / 218.29 | 9896 / 9932 | 73.77 / 85.59 | 119155 / 114408 |
+| Calc | 925.66 / 916.11 | 226.74 / 226.46 | 9772 / 10036 | 64.68 / 71.20 | 122417 / 120321 |
+| Draw | 909.19 / 896.55 | 244.99 / 241.76 | 9704 / 9924 | 94.00 / 129.84 | 123146 / 120959 |
+
+Core .hash, .dynsym and .dynstr reads across all three fell from
+207.25 to 171.46 MiB including read-ahead. Total reads fell from
+2718.72 to 2664.13 MiB. Swap reads fell from 695.32 to 686.50 MiB.
+Every sampled RSS peak rose. Concurrent emulation and a host clock
+discontinuity during Draw save/exit in 117 preclude a speed conclusion.
+Before that gap, visual observation windows for Page Down and return
+in 117 were each roughly 4.04–4.57 s in Calc and 2.01–2.55 s in
+Writer and Draw. These are still disruptive delays.
+
+Both runs verified the formula and values 21 and 42, the two Writer
+paragraphs and the Draw fixture with 24 paragraphs. Calc matched 8/8
+frames, Draw 6/7 and Writer 3/10. Draw selection differed within a
+two-pixel-wide caret. Writer differences included caret-sized regions
+and a red underline in second and down. Writer end matched after reopen.
+Keep the pixel mismatches recorded. Trial 117 contains neither the
+indexed drawing experiment nor the combined 120 layout.
