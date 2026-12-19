@@ -3392,3 +3392,46 @@ for the optional run layout. No guest ran. Check real DOCX and XLSX
 exports, nested Writer tables, drawings and large embedded payloads,
 repeat save and reopen, output failures, CPU, paging and peak memory
 during the integrated trial.
+
+### Document stream, embedded payload and sort storage, batch 138
+
+Run payload-storage.py after xml-output.py. The integrated memory stream
+previously reserved 16 KiB on construction through stream251.sh. Both
+source replay and standalone relinking now allocate on demand and discard
+vector capacity above 8192 bytes on truncate. Closing an input or output
+still rewinds it. Writer reads embedded OOXML objects in at most 8192
+bytes per request in place of an initial 1 MiB sequence. Embedded fonts
+use a reusable 4096-byte input sequence, omit the unconditional 1000000
+byte reserve and release source storage before registering the font.
+Both readers still require a complete payload for their consumers and
+vector growth can leave spare capacity. Font rights and subset checks
+remain in place.
+
+Calc uses a 256 KiB cell budget for extra ranges surrounding sorted data.
+The previous 500 MiB constant was a chunk calculation, not an allocation.
+The existing loops still process at least one full row or column, which
+can exceed the budget. This does not bound the main sort or row overhead.
+
+Run python3 check-payload-storage251.py /src from media251 with original
+upstream sources. The host test exercised generated C++ with stand-ins
+for short reads through 3145729 bytes, key processing across reads,
+invalid counts, truncate boundaries and sort spans through 1048576.
+It does not parse fonts or exercise the full sorting and formula paths.
+
+For the diagnostic links replace stream251.o and embeddedfontsmanager.o
+in batch 137's merged response and order files. Replace table3.o in the
+Calc input list and layout, and OOXMLBinaryObjectReference.o in the
+Writer filter list. Supply libsw_writerfilterlo.so in the stage libraries
+directory. No exports or direct dependencies disappeared and no strong
+imports were added. Calc emitted two extra weak SharedString copy
+constructor symbols with the diagnostic compiler settings.
+All 3153 files in both trees passed checksum verification along with
+the dependency, curl and relocation comparisons. Manifest digests were
+f35ae66db9b7253d53a4b2e1ab2f39d9ce5df76476678a0c69dac204bd99c391
+for the control and
+b194cbe83c76c141abc52acdbc794f88d13788df5339a3567864dc54f1d3f541
+for the optional run layout. No guest ran. Check embedded object
+round trips, embedded font registration and restrictions, memory stream
+reuse, and sorting with formats, notes, formulas and drawings on each
+side of the range during integrated qualification. Compare peak memory,
+paging and CPU including repeated small operations.
