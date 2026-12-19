@@ -3534,3 +3534,41 @@ This was a cached SPARC link. No guest ran. Check startup, native widget
 creation, resizing, window teardown, drawing and repeated document close
 on indexed X during integrated qualification. Verify runtime mappings,
 redraw cost and paging separately from installed byte counts.
+
+### Optional type and service registries, batch 143
+
+From media251 in the cross container use the current ordered helper
+directory (split and order.ld). Preserve the previous service manager
+compaction and the demand-mapped modern type reader. The separate
+provider build leaves the host UNOIDL tools alone.
+
+```sh
+scratch=$(mktemp -d)
+bash registry-providers251.sh "$scratch/images" "$helper"
+python3 check-registry-providers251.py "$scratch/images/manager.cxx"
+```
+
+Supply the five resulting shared libraries in the integrated stage library
+directory. Keep libreglo.so and libstorelo.so available for legacy operations.
+The host probe uses fake module lookups to test missing modules and symbols,
+retry, source file versus directory dispatch, independent first use and
+reuse. A successful module stays loaded because entities and API tables
+can outlive the requesting manager. Format detection and exception handling
+remain with upstream. Invalid input may reach the legacy reader.
+
+The staged dependency checks exclude both optional readers and registry
+libraries from the ordinary core, application, X11 plugin and bootstrap
+dependency trees. They verify provider exports and require the legacy
+reader to retain the registry and store. Both layouts passed relocation,
+curl, dependency and 3154 file checks. The type library gained 55 exports
+for shared object lifetimes and related symbols and lost four C++ symbols
+with no packaged importers. Bootstrap and helper lost no exports.
+
+Compared with 142 the helper, type manager and bootstrap plus their eager
+registry and store dependencies dropped from 2327056 to 1726784 file bytes
+and 7880 to 6967 dynamic and PLT relocation entries. Counting the optional
+readers and retained registry libraries reduces total disk savings to
+16800 bytes. No guest ran. Check guest mappings and first-use latency for
+normal startup, editing, saving, repeated source IDL and legacy requests,
+invalid data, and missing modules. Verify actual exception propagation,
+registry contents, CPU, RSS and paging before drawing runtime conclusions.

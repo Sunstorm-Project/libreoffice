@@ -105,6 +105,19 @@ def check(stage, sdk):
     initial = closure(['soffice.bin', 'libsofficeapp.so'])
     require(initial.isdisjoint({'libswlo.so', 'libsclo.so', 'libsdlo.so'}),
             'Application module loaded by startup dependency')
+    registry = {'libreglo.so', 'libstorelo.so'}
+    readers = {'libsstidl.so': 'sst_idl_v1', 'libsstlegacy.so': 'sst_legacy_v1'}
+    require(registry | readers.keys() | {'libbootstraplo.so', 'libunoidllo.so'} <= suite,
+            'Incomplete registry providers')
+    ordinary = initial | closure(['libbootstraplo.so', 'libswlo.so', 'libsclo.so',
+                                  'libsdlo.so', 'libvclplug_genlo.so'])
+    require(ordinary.isdisjoint(registry | readers.keys()), 'Eager registry provider')
+    require('initRegistry_Api' in images['libreglo.so'].defs, 'Missing registry API')
+    for lib, symbol in readers.items():
+        require(symbol in images[lib].defs, 'Missing '+symbol)
+        require('libunoidllo.so' in images[lib].needed, 'Missing type manager for '+lib)
+    require(registry <= closure(['libsstlegacy.so']), 'Incomplete legacy registry')
+    require(closure(['libsstidl.so']).isdisjoint(registry), 'Source reader loads old registry')
     ms = 'libmsfilterlo.so'
     require(ms in suite and 'sunstorm_reqif_v1' in images[ms].defs, 'Missing ReqIF provider')
     require(ms not in initial | closure(['libswlo.so', 'libswuilo.so']), 'Eager Writer MS filter')

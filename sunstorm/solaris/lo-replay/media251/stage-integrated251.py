@@ -14,6 +14,7 @@ require = audit['require']
 program = Path('libreoffice/program')
 modules = ('libsofficeapp.so', 'libswlo.so', 'libsclo.so', 'libsdlo.so')
 libraries = ('libconfigmgrlo.so', 'libpackage2.so', 'libxstor.so', 'libfilterconfiglo.so',
+             'libunoidllo.so', 'libbootstraplo.so', 'libsstidl.so', 'libsstlegacy.so',
              'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so',
              'libicglo.so', 'libtextconversiondlgslo.so',
              'libmsfilterlo.so', 'libswuilo.so',
