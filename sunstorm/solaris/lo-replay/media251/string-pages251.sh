@@ -22,7 +22,7 @@ cp "$recipes/string-pages251.hxx" "$trial/"
 cd "$trial"
 python3 - <<'PY'
 from pathlib import Path
-import shlex, subprocess
+import os, shlex, subprocess
 p = Path('/src/sal/rtl/strimp.cxx')
 code = p.read_text()
 for name, old, new in [('rtl_allocateString', 'malloc', 'allocate'),
@@ -56,6 +56,12 @@ for unit in ['strimp', 'string', 'ustring', 'strbuf', 'ustrbuf']:
     if unit == 'strimp':
         args[args.index(str(p))] = str(Path.cwd()/'strimp.cxx')
         args.append('-I/src/sal/rtl')
+        for flag in ('SST251_COMPACT_STRINGS', 'SST251_STRING_STATS'):
+            if os.environ.get(flag) == '1':
+                args.append('-D'+flag)
+        with Path('strimp.cxx').open('a') as source:
+            source.write('\nstatic_assert(alignof(rtl_String) <= sst_strings::alignment);\n'
+                         'static_assert(alignof(rtl_uString) <= sst_strings::alignment);\n')
     subprocess.run([*args, '-Os'], cwd='/src', check=True)
 Path('objects').write_text(' '.join(objects)+'\n')
 PY

@@ -2328,3 +2328,49 @@ Use the preceding section filter with each matching core. The lower
 sampled CPU in this single comparison is inconclusive. The model's
 predicted reduction in lookup traffic did not materialize. Keep this
 option outside the normal packaging path.
+
+### Small RTL string high-water measurements on SS2
+
+From media251 build the prepared pipewake trial twice, setting
+SST251_STRING_STATS=1 and SST251_COMPACT_STRINGS=0 then 1 in the
+environment of string-pages251.sh. Set SST251_CONTROL as above.
+The second build rounds requests through 64 bytes to four bytes.
+Both use eight-byte increments above 64 through 128. The cross build
+checks alignment of rtl_String and rtl_uString. The uninstrumented
+default rebuilt byte-identically to the original installed SAL.
+Both diagnostic libraries also reproduced the tested SHA-256 digests.
+Run the string-pages-test251.cxx sanitizer command with
+-DSST251_STRING_STATS and repeat with -DSST251_COMPACT_STRINGS added.
+Each passed 1339163 pooled allocations including cross-thread release.
+
+For these private diagnostic disks replace pending251 with strings251
+in the exercise251.sh serial filter. Keep the UI and tree probes.
+Use SST251_REUSE_PROFILE=1 and the same 16 MiB guest, CDE and 4 MiB/s
+disk cap. Validate from ss2-16 with
+
+    python3 string-usage251.py "$control_vm" "$compact_vm"
+
+Trials 103 and 104 had no finalizer report in any guest log. Trials
+105 and 106 also sampled at peak chunk counts 1, 9, 17 and so on and
+every 32768 allocations. The checker verifies sample continuity up to
+the last observed counters. Peaks are lower bounds. Peak occupied slots
+include padding. Rounded is the peak for those same live strings rounded
+to eight bytes in the compact run. It excludes chunk headers and unused
+slots. The two peaks may occur at different times. Each chunk requests
+4080 bytes from libc. No string contents are collected.
+
+| Process | Control slot bytes | Compact slot bytes | Rounded bytes | Control chunks | Compact chunks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc open | 1481232 | 1436708 | 1480024 | 377 | 369 |
+| Calc reopen | 1454504 | 1436128 | 1481768 | 369 | 369 |
+| Writer open | 1617632 | 1558504 | 1617632 | 409 | 398 |
+| Writer reopen | 1357680 | 1311880 | 1351216 | 345 | 337 |
+| Draw open | 1441584 | 1388868 | 1441584 | 367 | 356 |
+| Draw reopen | 1288664 | 1248520 | 1287672 | 329 | 321 |
+
+Both runs saved and reopened all documents. All eight Calc and seven
+Draw captures matched. Six Writer frames differed within 2 by 16 pixel
+rectangles. The largest sampled process RSS changed from 9948 to 10008
+KiB and reads from about 2731 to 2733 MiB. Diagnostics ran concurrently.
+Do not infer runtime speed, whole-heap usage, swap ownership or resident
+memory savings from these counters. Compact spacing remains opt-in.

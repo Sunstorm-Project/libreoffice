@@ -14,7 +14,7 @@ struct Item {
     std::size_t n;
     unsigned char marker;
     void check() const {
-        assert(p && reinterpret_cast<std::uintptr_t>(p)%8 == 0);
+        assert(p && reinterpret_cast<std::uintptr_t>(p)%sst_strings::alignment == 0);
         for (std::size_t i = 0; i < n; ++i)
             assert(p[i] == marker);
     }
@@ -51,6 +51,13 @@ template<class F> void concurrent(F run) {
 
 int main() {
     sst_strings::release(nullptr);
+    for (unsigned n = 1; n <= sst_strings::limit; ++n) {
+        auto slot = sst_strings::slotFor(n);
+        auto stride = sst_strings::strideFor(slot);
+        assert(stride >= n && stride <= (n+7)/8*8);
+        assert(sst_strings::slotFor(stride) == slot);
+        assert(stride % sst_strings::alignment == 0);
+    }
     // Cross multiple directory growth thresholds, then free interleaved
     // slots from dense and sparse chunks and force a return to local storage.
     {
@@ -108,5 +115,10 @@ int main() {
             item.dispose();
         empty();
     }
+#ifdef SST251_STRING_STATS
+    assert(!sst_strings::usage.live && !sst_strings::usage.rounded);
+    assert(sst_strings::usage.peak >= 24000*128);
+    assert(sst_strings::usage.peakRounded >= sst_strings::usage.peak);
+#endif
     std::puts("all size classes, reuse, external allocations, cross-thread release and empty checks passed");
 }

@@ -7,12 +7,27 @@
 #include <cstring>
 #include <new>
 #include <pthread.h>
+#ifdef SST251_STRING_STATS
+#include <cstdio>
+#endif
 
 namespace sst_strings {
 constexpr std::size_t chunk = 4080;
 constexpr unsigned limit = 128;
 constexpr unsigned initial = 256;
-
+#ifdef SST251_COMPACT_STRINGS
+constexpr unsigned alignment = 4;
+#else
+constexpr unsigned alignment = 8;
+#endif
+// Only RTL byte and UTF-16 strings use this pool. A free slot must also
+// hold a pointer, copied with memcpy even on a 64-bit test host.
+constexpr unsigned slotFor(unsigned size) {
+    return size <= 64 ? (size-1)/alignment : 64/alignment + (size-65)/8;
+}
+constexpr unsigned strideFor(unsigned slot) {
+    return slot < 64/alignment ? (slot+1)*alignment : 72+(slot-64/alignment)*8;
+}
 struct alignas(8) Page {
     Page* next;
     Page** prev;
@@ -22,13 +37,34 @@ struct alignas(8) Page {
 
 struct Pool {
     pthread_mutex_t lock;
-    Page* available[limit/8][2];
+    Page* available[slotFor(limit)+1][2];
     Page* local[initial];
     Page** table;
     std::size_t count, capacity;
 };
 
 static Pool pool = { PTHREAD_MUTEX_INITIALIZER, {}, {}, pool.local, 0, initial };
+
+#ifdef SST251_STRING_STATS
+// Updated under the existing allocator lock. Excludes libc allocations.
+struct Usage {
+    std::size_t live, peak, chunks, peakChunks, rounded, peakRounded;
+    unsigned long allocations;
+};
+static Usage usage{};
+static void emitUsage(const Usage& snapshot) {
+    std::fprintf(stderr, "strings251 step=%u allocations=%lu peakSlots=%lu chunksAtPeak=%lu peakChunks=%lu chunkBytes=%lu peakRounded=%lu\n",
+        alignment, snapshot.allocations, static_cast<unsigned long>(snapshot.peak),
+        static_cast<unsigned long>(snapshot.chunks), static_cast<unsigned long>(snapshot.peakChunks),
+        static_cast<unsigned long>(chunk), static_cast<unsigned long>(snapshot.peakRounded));
+}
+__attribute__((destructor)) static void reportUsage() {
+    pthread_mutex_lock(&pool.lock);
+    const auto snapshot = usage;
+    pthread_mutex_unlock(&pool.lock);
+    emitUsage(snapshot);
+}
+#endif
 
 // Keep owner lookups in a dense pointer array. Walking intrusive hash chains
 // can fault in unrelated chunks even for a string allocated by libc.
@@ -81,7 +117,11 @@ static bool dense(Page* page) {
 }
 
 static void attach(Page* page) {
+#if defined(SST251_COMPACT_STRINGS) || defined(SST251_STRING_STATS)
+    Page** head = &pool.available[slotFor(page->stride)][dense(page)];
+#else
     Page** head = &pool.available[page->stride/8 - 1][dense(page)];
+#endif
     page->next = *head;
     page->prev = head;
     if (*head)
@@ -99,7 +139,11 @@ static void detach(Page* page) {
 static void* allocate(std::size_t size) {
     if (!size || size > limit)
         return std::malloc(size);
+#if defined(SST251_COMPACT_STRINGS) || defined(SST251_STRING_STATS)
+    unsigned slot = slotFor(size < sizeof(void*) ? sizeof(void*) : size);
+#else
     unsigned slot = (size - 1) / 8;
+#endif
     pthread_mutex_lock(&pool.lock);
     // Fill mostly occupied chunks first so sparse ones can drain.
     Page* page = pool.available[slot][1];
@@ -112,7 +156,11 @@ static void* allocate(std::size_t size) {
             return nullptr;
         }
         page = new (memory) Page{};
+#if defined(SST251_COMPACT_STRINGS) || defined(SST251_STRING_STATS)
+        page->stride = strideFor(slot);
+#else
         page->stride = (slot + 1) * 8;
+#endif
         page->cursor = sizeof(Page);
         if (!insert(page)) {
             pthread_mutex_unlock(&pool.lock);
@@ -130,6 +178,24 @@ static void* allocate(std::size_t size) {
     }
     const bool wasDense = dense(page);
     ++page->used;
+#ifdef SST251_STRING_STATS
+    ++usage.allocations;
+    usage.live += page->stride;
+    usage.rounded += (page->stride+7u) & ~7u;
+    if (usage.rounded > usage.peakRounded)
+        usage.peakRounded = usage.rounded;
+    if (usage.live > usage.peak) {
+        usage.peak = usage.live;
+        usage.chunks = pool.count;
+    }
+    const bool growth = pool.count > usage.peakChunks;
+    if (growth)
+        usage.peakChunks = pool.count;
+    const bool sample = (growth && (pool.count-1)%8 == 0) || usage.allocations%32768 == 0;
+    Usage snapshot;
+    if (sample)
+        snapshot = usage;
+#endif
     if (!page->recycled && page->cursor + page->stride > chunk)
         detach(page);
     else if (wasDense != dense(page)) {
@@ -137,6 +203,12 @@ static void* allocate(std::size_t size) {
         attach(page);
     }
     pthread_mutex_unlock(&pool.lock);
+#ifdef SST251_STRING_STATS
+    // Never perform I/O while holding the pool lock. Keep high-water
+    // samples even if the process bypasses shared library finalizers.
+    if (sample)
+        emitUsage(snapshot);
+#endif
     return result;
 }
 
@@ -151,6 +223,10 @@ static void release(void* p) {
                      - reinterpret_cast<std::uintptr_t>(page);
         if (delta >= sizeof(Page) && delta < chunk) {
             const bool wasDense = dense(page);
+#ifdef SST251_STRING_STATS
+            usage.live -= page->stride;
+            usage.rounded -= (page->stride+7u) & ~7u;
+#endif
             if (--page->used == 0) {
                 if (page->prev)
                     detach(page);
