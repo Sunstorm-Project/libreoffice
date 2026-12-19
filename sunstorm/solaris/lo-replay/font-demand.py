@@ -76,6 +76,16 @@ def layout(text):
     text = span(text, '    if (resetLastSubstringKey)', '    std::shared_ptr<const vcl::text::TextLayoutCache>',
                 'nbSpace', '\n')
     text = once(text, '\n            mLastSubstringKey.reset();\n', '\n')
+    # A temporary is only guaranteed through the next cache operation.
+    # Retain an identical keyed slice, but drop a stale slice or a fallback
+    # layout before the next lookup, even if that lookup hits the LRU.
+    text = once(text, '    GlyphsCache::const_iterator it = mCachedGlyphs.find(key);', '''
+    if (!mLastTemporaryKey || !(*mLastTemporaryKey == key))
+    {
+        mLastTemporaryKey.reset();
+        mLastTemporaryGlyphs.Invalidate();
+    }
+    GlyphsCache::const_iterator it = mCachedGlyphs.find(key);''')
     # Delay allocation until the cheap direction, range and break checks pass.
     text = once(text, '''    std::unique_ptr<SalLayoutGlyphsImpl> copy(new SalLayoutGlyphsImpl(*GetFont()));
     copy->SetFlags(GetFlags());

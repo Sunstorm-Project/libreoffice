@@ -3877,3 +3877,29 @@ No guest ran. During combined qualification check mixed script paragraphs,
 split styling, bidi and vertical selection, fallback fonts, partial repaint,
 Calc grids and Writer scrolling. Compare cache hits, CPU, paging and peak
 storage, especially expansion beyond one glyph per character.
+
+### 155 Text retained by layout caches
+
+Run check-cache-budget251.py and check-font-demand251.py from media251.
+Both caches now charge UTF-16 payload once per entry. Multiple slices
+sharing the same backing can overestimate usage. Keep the newest oversized
+entry available to its caller. Release superseded temporary glyphs before
+a lookup, including cache hits. Identical temporary keys preserve reuse.
+
+The host LRU probe used 512 distinct allocations of 4096 UTF-16 units
+each with empty layout results and a 24576-byte test budget. Weak
+references showed 279 live strings with value-only accounting and two
+with key accounting. Both released all strings on clear. This synthetic
+test uses stand-in keys and values and does not measure application RSS.
+Replacement, eviction, failed layouts, reserved capacity, temporary key
+changes and 4096 font sets passed. The reserved-capacity test explicitly
+moves its vector to avoid losing capacity through a pair copy.
+
+Copy cache-budget.py and font-demand.py alongside layout-budget251.sh
+in a fresh replay directory. Run bash layout-budget251.sh with the
+absolute 154 link directory, then repeat language-link251.py and staging.
+Both 3167-file layouts passed dependency, checksum, transfer and relocation
+checks. Shared libraries grew 48 bytes in total with unchanged core exports
+and direct dependencies. No guest ran. Compare repeated scrolling and
+editing of long mixed-script paragraphs for reshaping cost and paging
+during combined qualification.

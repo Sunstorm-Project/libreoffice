@@ -64,6 +64,7 @@ struct SalLayoutGlyphsCache {
     struct Glyphs{bool live=true;void Invalidate(){live=false;}} mLastTemporaryGlyphs;
     std::vector<int> mCachedGlyphs{1};
     void clear();
+    void lookup(int key);
 };
 '''
 main = r'''
@@ -91,6 +92,16 @@ int main(){
         FcFontSetDestroy(set);
     }
     SalLayoutGlyphsCache cache;
+    if(changed){
+        cache.lookup(1);
+        assert(cache.mLastTemporaryGlyphs.live && cache.mLastTemporaryKey==1);
+        cache.lookup(2);
+        assert(!cache.mLastTemporaryGlyphs.live && !cache.mLastTemporaryKey);
+        cache.mLastTemporaryGlyphs.live=true;
+        cache.lookup(3);
+        assert(!cache.mLastTemporaryGlyphs.live);
+        cache=SalLayoutGlyphsCache{};
+    }
     cache.clear();
     assert(cache.mCachedGlyphs.empty());
     assert(cache.mLastTemporaryGlyphs.live!=changed);
@@ -100,7 +111,8 @@ int main(){
 '''
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    for f in {changes['fonts'], changes['glyphs'], budget['schema'], budget['runs'], budget['fonts']}:
+    for f in {changes['fonts'], changes['glyphs'], budget['schema'], budget['runs'], budget['fonts'],
+              budget['lru'], budget['glyph_header']}:
         (root/f).parent.mkdir(parents=True,exist_ok=True)
         (root/f).write_text(source(f))
     budget['adapt'](root)
@@ -115,6 +127,11 @@ with tempfile.TemporaryDirectory() as tmp:
                        glyphs.index('SalLayoutGlyphsCache* SalLayoutGlyphsCache::self()')]
         assert ('GetLayoutGlyphs(outputDevice, text, 0, text.getLength(),' in glyphs) == (mode=='control')
         assert 'impl->capacity()' in glyphs
+        lookup = '(void)key;'
+        if mode == 'candidate':
+            lookup = glyphs[glyphs.index('    if (!mLastTemporaryKey ||'):
+                            glyphs.index('    GlyphsCache::const_iterator it = mCachedGlyphs.find(key);')]
+        clear += 'void SalLayoutGlyphsCache::lookup(int key){'+lookup+'}'
         binary = root/mode
         subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-Wno-unused-but-set-variable',
                         '-x','c++','-','-o',binary], input=support+enumeration+clear+
