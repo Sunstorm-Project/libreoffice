@@ -3810,3 +3810,38 @@ tables may already have remained unpaged. No guest ran. Trace first and
 repeat sorting, indexes, pronunciation and conversion for each group,
 test failure handling, and compare actual memory, CPU and disk traffic
 including ordinary Writer text layout.
+
+### 153. FreeType face lifetime and shared font mappings
+
+Use a private directory with font-mapping251.sh, font-mapping251.py,
+language-link251.py and desktop251.py. Run `bash font-mapping251.sh BASE`
+with the ordered 152 input directory. Both the font file allocator and
+FreeType implementation compile against the same private header. Use
+the 151 link command with the existing version scripts and Calc hint,
+then refresh lookup placement. The two 3167-file layouts passed checksum,
+transfer, dependency and relocation checks. The cached SPARC core grew
+184 file bytes with unchanged dynamic exports and direct dependencies.
+
+Copy the staged share/fonts/truetype directory into the scratch directory
+and run `python3 check-font-mapping251.py` there. It extracts the original
+and changed map, face, blob and variation functions, using host FreeType,
+HarfBuzz, VCL type adapters and instrumented memory callbacks. Two active
+FreeType references and an HB blob had two file mappings before and one
+after. The old variation lookup left one face reference and mapping after
+client release. The revised path left zero. The probe compensates for
+each original leak only after counting its outstanding allocations.
+
+Summed across separate trials of all 13 packaged fonts, outstanding host
+FreeType allocation requests fell from 315438 bytes in 521 blocks to
+zero after release. The 3704 bytes of glyph IDs, advances and 14-pixel
+raster samples for abc matched across all trials including DejaVu Sans,
+a failed axis lookup and variable Roboto. The new path also passed
+descriptor position preservation, table lifetime after owner destruction,
+map failure and retry, missing, empty and malformed file cases.
+
+This is a Linux host comparison. It excludes C++ ownership overhead,
+HarfBuzz caches, X server storage and OS residency. Simultaneous mappings
+can share physical pages. No guest ran. Check actual retained faces, heap,
+mapping lifetime, font replacement, embedded fonts, variation settings,
+font preview, redraws and output on the integrated SS2 workload. A live
+HarfBuzz face may legitimately retain a mapping after FreeType releases it.
