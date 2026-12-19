@@ -1481,3 +1481,44 @@ from 833.32 to 848.38 MiB. Total reads rose from 3460.52 to
 3482.91 MiB. The combined experiment cannot isolate the contribution
 of each change. Leave data ordering disabled by default. Paging
 remains excessive for interactive use. Physical testing is pending.
+
+### Shared configuration and EditEngine demand overlay
+
+Starting with the pack 66 coverage directory, keep its original build
+directories and log3 files. Use a new absolute output directory and the
+same profile, reference, HarfBuzz archives and PDF settings as pack 66.
+
+    python3 config-demand251.py "$SST251_CURRENT_BUILD" "$out"
+    bash suite-coverage251.sh --link "$out"
+
+The six original objects must match byte for byte before substitution.
+The combined cross-link retained 23403 definitions, 1523 imports and 407526
+relocations. Common251 and GetForEditEngine251 are local symbols.
+The source overlay leaves public construction eager. Both EditEngine
+callers use the common correction object. The first public Get loads
+Writer settings on that same object and enables its notifications.
+ReleaseTree registration skips the initial discarded tree. Listener
+removal skips acquisition when no listener exists.
+
+The earlier matched block trace (52) included SvxSwAutoCorrCfg::Load
+during Draw selection and both Writer launches. This predates the Calc
+quote change. For the next combined guest run compare registry requests,
+UFS reads, CPU, faults and exit traffic against 66. Check Draw text and
+spelling replacements, then first and repeated Writer use with modified
+AutoFormat preferences in one process. Check notification and persistence
+after reopening and failed tree acquisition. Cross-link results alone
+establish no runtime savings.
+
+
+The same overlay defers SfxPrintHelper setup from DocCreated and
+LoadFinished. Model-owned helpers receive PrintDoc through the existing
+model subscription. This covers a first menu job without adding a second
+listener during a broadcast. Explicit printer access, printing and listener
+registration still acquire the helper. Removing an absent listener does
+not create it. Standalone initialization still subscribes directly.
+
+Pack 68 combines these changes with pack 66 and the separately ordered
+UNO helper from 67. Core data ordering stays disabled. The sequential
+suite exercises unprinted documents only. Separately qualify first and
+repeat menu and API jobs, settings, cancellation, job listener event
+order and disposal before enabling this profile for release.
