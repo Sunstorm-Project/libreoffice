@@ -3572,3 +3572,46 @@ readers and retained registry libraries reduces total disk savings to
 normal startup, editing, saving, repeated source IDL and legacy requests,
 invalid data, and missing modules. Verify actual exception propagation,
 registry contents, CPU, RSS and paging before drawing runtime conclusions.
+
+### Draw PowerPoint filters, batch 144
+
+Use a fresh absolute output directory, the batch 132 Draw list and
+ordering directory, its batch 129 private symbol map and the batch 134
+SPARC runs initializer. Run in the cross container from media251.
+
+```sh
+bash draw-providers251.sh "$out" "$ordered" "$version" "$runs"
+python3 check-draw-providers251.py
+```
+
+Use libsdlo.so in raw before the layout passes and libsstpptin.so and
+libsstpptout.so in the integrated library directory. The provider split
+is private to the linked object inventory. It uses copies of relocatable
+objects to expose the required Draw methods, renames the four provider
+entries and redirects the stream overload of ReadObjText. The base Draw
+component still supplies the registered PowerPoint export constructor.
+Successful lookups are pinned per entry because instances may escape.
+Preservation of an existing VBA stream does not enable macro execution.
+
+The cross-link separated five import and thirteen export objects. The
+object inventory identified 80 shared symbols. Compared to 143 the Draw
+DSO added 61 exports and lost 20 with no remaining packaged importers.
+The stage checks exact provider exports, dependencies, independence,
+shape reader and UNO registration. The host probe uses fake module and
+document objects to exercise failed import loads and symbol resolution,
+retry, result propagation, argument forwarding and reuse of all five
+entry points. Both 3156-file trees passed checksums, dependency audit,
+relocation comparisons and curl checks.
+
+The optional layout's linked set for soffice.bin, shared core, native
+plugin and Draw lost libooxlo.so and libmsfilterlo.so. Draw itself
+shrank from 8458808 to 7771296 bytes. Combined file bytes decreased by
+7738088 and dynamic plus PLT records by 27977. The two providers total
+849664 bytes, increasing installation size by 162152 bytes.
+
+No guest ran. Dynamic services could still load either library. Trace
+blank Draw, editing, native save and reopen, legacy shape text, PPT
+import, PPT and PPTX export and repeated use. Include missing modules
+and symbols, errors, undo, slide masters, animations, embedded objects
+and callbacks across the shared-object boundary. Check first-use latency,
+RSS, CPU and paging separately from static linkage counts.

@@ -121,11 +121,27 @@ def check(stage, sdk):
     ms = 'libmsfilterlo.so'
     require(ms in suite and 'sunstorm_reqif_v1' in images[ms].defs, 'Missing ReqIF provider')
     require(ms not in initial | closure(['libswlo.so', 'libswuilo.so']), 'Eager Writer MS filter')
+    ppt = {'libsstpptin.so': {'sst_ppt_import_v1'},
+           'libsstpptout.so': {'sst_ppt_export_v1', 'sst_pptx_export_v1', 'sst_ppt_preserve_v1'}}
+    draw = 'libsdlo.so'
+    require({'libooxlo.so', ms, *ppt}.isdisjoint(initial | closure([draw, 'libvclplug_genlo.so'])),
+            'Eager Draw MS filter')
+    require('_ZN15SvxMSDffManager11ReadObjTextER8SvStreamP9SdrObject' in images[ms].defs,
+            'Missing shape import')
+    for lib, entries in ppt.items():
+        require(lib in suite and entries == images[lib].defs, 'Wrong filter ABI '+lib)
+        require({draw, ms, 'libooxlo.so'} <= images[lib].needed, 'Missing filter dependency '+lib)
+        require(closure([lib]) & ppt.keys() == {lib}, 'Coupled PowerPoint filters')
     security = 'libxmlsecurity.so'
     signature_libs = {security, 'libxsec_xmlsec.so'}
     require(signature_libs <= suite and signature_libs.isdisjoint(initial | closure(['libsdlo.so'])),
             'Missing or eager signature service')
     services = ET.parse(program/'services/services.rdb').getroot()
+    entry = 'css_comp_Impress_oox_PowerPointExport'
+    require(entry in images[draw].defs and any(
+        impl.get('constructor') == entry and impl.get('name') == 'com.sun.star.comp.Impress.oox.PowerPointExport'
+        for component in services if component.get('uri', '').endswith('/'+draw)
+        for impl in component), 'Missing PowerPoint export constructor')
     registrations = {impl.get('name'): impl.get('constructor') for component in services
                      if component.get('uri', '').endswith('/'+security) for impl in component}
     for service in ('CertificateContainer', 'DocumentDigitalSignatures'):
