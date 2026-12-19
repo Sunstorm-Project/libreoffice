@@ -79,9 +79,10 @@ void populate(Menu *root, Menu *owner, void *pane) {
         OString shortcut;
         if(accel.GetCode()) shortcut=menuText251(accel.GetName());
         OString label=menuText251(text);
-        native_add(pane,label.getStr(),owner->GetPopupMenu(id)!=nullptr,owner->IsItemEnabled(id),
+        const bool enabled=owner->IsItemEnabled(id);
+        native_add(pane,label.getStr(),owner->GetPopupMenu(id)!=nullptr,enabled,
                    kind,owner->IsItemChecked(id),mnemonic,shortcut.getStr(),
-                   new Binding{VclPtr<Menu>(root),VclPtr<Menu>(owner),id,nullptr});
+                   enabled?new Binding{VclPtr<Menu>(root),VclPtr<Menu>(owner),id,nullptr}:nullptr);
     }
 }
 const Tool251 *moduleTools(MenuBar *bar) {

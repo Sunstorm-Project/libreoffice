@@ -22,16 +22,16 @@ extern void native_fill(void *,void *);
 extern void native_free(void *);
 static void run(Widget w,XtPointer data,XtPointer unused) {native_activate(data);}
 static void release(Widget w,XtPointer data,XtPointer unused) {native_free(data);}
+#include "native-menu251.inc"
 static void fill(Widget w,XtPointer data,XtPointer unused) {
-    Widget pane,*children;
+    Widget pane;
     Cardinal count;
     XtVaGetValues(w,XmNsubMenuId,&pane,NULL);
-    XtVaGetValues(pane,XmNchildren,&children,XmNnumChildren,&count,NULL);
-    if(count) {
-        Cardinal i;
-        for(i=count;i>0;--i) XtDestroyWidget(children[i-1]);
-    }
+    forget_closed251(pane,NULL,NULL);
+    clear_entries251(pane);
+    XtVaGetValues(pane,XmNnumChildren,&count,NULL);
     native_fill(data,pane);
+    manage_entries251(pane,count);
     if(getenv("SST251_MENU_TRACE")) {
         XtVaGetValues(pane,XmNnumChildren,&count,NULL);
         fprintf(stderr,"menu cascade items=%u\n",(unsigned)count);
@@ -47,6 +47,7 @@ int native_dispatch(int fd,void *unused) {
     if(!native_pending(fd,NULL)) return 0;
     busy=1;
     XtAppProcessEvent(ctx,XtIMXEvent);
+    drain_menus251();
     busy=0;
 #ifdef DIALOG_PLUGIN251
     drain_form251();
@@ -138,25 +139,30 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
 void native_destroy(Widget shell) {XtDestroyWidget(shell);}
 void native_add(Widget parent,const char *label,int cascade,int enabled,int kind,int checked,unsigned mnemonic,const char *shortcut,void *data) {
     Widget w;
+    unsigned char type=XmWORK_AREA;
     XmString text;
-    if(!label) {XtVaCreateManagedWidget("sep",xmSeparatorGadgetClass,parent,NULL); return;}
+    XtVaGetValues(parent,XmNrowColumnType,&type,NULL);
+    if(!label) {XtVaCreateWidget("sep",xmSeparatorGadgetClass,parent,NULL); return;}
     text=XmStringCreateLocalized((char*)label);
     if(cascade) {
-        Widget pane=XmCreatePulldownMenu(parent,"sub",NULL,0);
-        w=XtVaCreateManagedWidget("menu",xmCascadeButtonWidgetClass,parent,
+        Widget pane=enabled?XmCreatePulldownMenu(parent,"sub",NULL,0):NULL;
+        w=XtVaCreateWidget("menu",xmCascadeButtonWidgetClass,parent,
             XmNsubMenuId,pane,XmNlabelString,text,NULL);
-        XtAddCallback(w,XmNcascadingCallback,fill,(XtPointer)data);
+        if(pane) {
+            XtAddCallback(pane,XmNunmapCallback,queue_closed251,NULL);
+            XtAddCallback(pane,XmNdestroyCallback,forget_closed251,NULL);
+            XtAddCallback(w,XmNcascadingCallback,fill,(XtPointer)data);
+        }
     } else if(kind) {
-        w=XtVaCreateManagedWidget("choice",xmToggleButtonGadgetClass,parent,
+        w=XtVaCreateWidget("choice",xmToggleButtonGadgetClass,parent,
             XmNlabelString,text,XmNset,checked ? True : False,
             XmNindicatorType,kind==2 ? XmONE_OF_MANY : XmN_OF_MANY,NULL);
-        XtAddCallback(w,XmNvalueChangedCallback,run,(XtPointer)data);
+        if(enabled) XtAddCallback(w,XmNvalueChangedCallback,run,(XtPointer)data);
     } else {
-        w=XtVaCreateManagedWidget("button",xmPushButtonGadgetClass,parent,
-            XmNlabelString,text,NULL);
-        XtAddCallback(w,XmNactivateCallback,run,(XtPointer)data);
+        w=XtVaCreateWidget("button",xmPushButtonGadgetClass,parent,XmNlabelString,text,NULL);
+        if(enabled) XtAddCallback(w,XmNactivateCallback,run,(XtPointer)data);
     }
-    XtAddCallback(w,XmNdestroyCallback,release,(XtPointer)data);
+    if(data) XtAddCallback(w,XmNdestroyCallback,release,(XtPointer)data);
     if(mnemonic) XtVaSetValues(w,XmNmnemonic,(KeySym)mnemonic,NULL);
     /* VCL owns the actual shortcuts, so avoid installing a second grab. */
     if(!cascade && shortcut && *shortcut) {
@@ -165,6 +171,7 @@ void native_add(Widget parent,const char *label,int cascade,int enabled,int kind
         XmStringFree(acc);
     }
     XtSetSensitive(w,enabled);
+    if(type==XmMENU_BAR) XtManageChild(w);
     XmStringFree(text);
 }
 /* Synchronous context menus share the lazy cascade callbacks above. */
@@ -186,6 +193,7 @@ int native_context251(Window parent,int x,int y,void *menu,void (*populate)(void
     XtRealizeWidget(shell);
     pane=XmCreatePopupMenu(anchor,"context",NULL,0);
     populate(menu,pane);
+    manage_entries251(pane,0);
     XtVaGetValues(pane,XmNnumChildren,&count,NULL);
     if(!count) { XtDestroyWidget(shell);return -1; }
     memset(&event,0,sizeof(event));

@@ -1661,3 +1661,45 @@ In a 64 MiB QEMU SS2 UI guest with Solaris 2.5.1, 8-bit CDE and LC_ALL=C, start 
 Dismiss the menu, press Ctrl+G and inspect the page number, arrow buttons and both labels. The first viewport build clipped the row. The corrected build displayed the entire field. Enter 1, accept, open again and cancel. The trace recorded svx/ui/gotopagedialog.ui twice with four fields and responses 1 and 0. Save and exit. verify-saved.py validated the 6,750 byte ODT containing Sunstorm SS2. metrics251.py reported peak sampled RSS 44,612 KiB and peak brk 9,088 KiB across this run. These are development measurements only.
 
 Large live forms, action wrapping, Find and Replace, Calc and Draw still require verification with this build. No physical or 16 MiB qualification is implied.
+
+### Motif Edit menu lifetime and 8-bit text
+
+Regenerate fill-widget251.c with fill-panel251.py and build both the C
+and C++ sides of the native plugin. The SPARC build passed the Solaris
+2.5.1 libXm.so.3 import check. On a private SS2 UI development overlay
+with a focused CDE terminal in /var/tmp and the exercise tree mounted at
+/mnt, run from ss2-16, one application at a time.
+
+    bash menu-cycle251.sh "$vm" writer
+    bash menu-cycle251.sh "$vm" calc
+    bash menu-cycle251.sh "$vm" draw
+
+These inputs assume a 1152 by 900 8-bit desktop and the English test
+profile. Check both Edit captures visually. Disabled rows should use the
+pane's own shadow colors, with intact shortcuts in the same column as
+enabled shortcuts. The original Writer menu lost most strokes on disabled
+entries. The first pixmap version reserved space twice for the shortcuts.
+The final version measures the natural labels before changing the
+insensitive pixmaps. The screenshot check rejected an earlier Calc capture
+that missed the second menu despite a matched trace.
+
+On the 64 MiB QEMU SS2 running Solaris 2.5.1 the first and second Edit
+menu regions matched in each application. Each close reached the row
+cleanup path after dispatch. The counts below are per opening.
+
+| Application | Rows | Disabled pixmap pixels | Sampled peak process RSS KiB | Sampled peak brk KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 29 | 21616 | 44552 | 9016 |
+| Calc | 24 | 17088 | 43588 | 7720 |
+| Draw | 23 | 29408 | 42924 | 8856 |
+
+These counts do not measure server allocation overhead, freed pages or
+changes in RSS attributable to menus. verify-saved.py read the edited
+Writer paragraph, Calc values 21 and 42 and the A1*2 formula, and Draw's
+edited first paragraph and 23 additional paragraphs. This development
+run did not test the 16 MiB limit or physical hardware.
+
+On reopening writer.odt in the same guest, Alt+E then A dispatched
+Select All. The status line reported two words and 12 characters selected
+and the document displayed the saved text. The menu trace showed 29
+rows on both creation and cleanup for this additional command.
