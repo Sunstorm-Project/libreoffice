@@ -25,6 +25,9 @@ io(){
 }
 snap(){
     io "$1" 1200
+    if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
+        printf '%s %s\n' "$app-$1" "$(( $(wc -c <"$vm/serial.log") - start ))" >>"$out-$mode.offsets"
+    fi
     python3 mouse.py "$vm" wait1
     sleep 1
     magick "$vm/screen.ppm" "$out-$1.png"
@@ -42,10 +45,15 @@ run_app(){
         fi
     fi
     start=$(wc -c <"$vm/serial.log")
+    marker=
+    if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
+        marker='SST251_PHASE_MARKS=1 '
+        : >"$out-$mode.offsets"
+    fi
     arg=
     if [[ $mode = reopen || $app = draw ]]; then arg=reopen; fi
     io "$mode-start" 0
-    type_text "SST251_PROFILE_MODE=$profile SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/exercise251.sh $app $arg
+    type_text "${marker}SST251_PROFILE_MODE=$profile SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/exercise251.sh $app $arg
 "
     sleep 35
     snap "$mode"
@@ -69,6 +77,9 @@ finish(){
             fi
             io "$mode-exit" 0
             cp "$vm/symbol-io.tsv" "$out-io.tsv"
+            if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
+                python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest"
+            fi
             return
         fi
         sleep 3

@@ -75,6 +75,7 @@ if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
 pid=$!
 echo pid=$pid
 /mnt/watch251 "$pid" >process.log 2>watch.err &
+sampler=$!
 if test "${SST251_LINGU_TRACE:-0}" = 1; then
     /bin/ksh /mnt/lingu-watch251.sh "$pid" "$target" &
 fi
@@ -84,6 +85,11 @@ vmstat 5 6 | tee "$d/startup.vmstat"
 tail -5 log
 tail -4 process.log
 wait "$pid" || { echo status=$?; tail log; exit 1; }
+if test "${SST251_PHASE_MARKS:-0}" = 1; then
+    # The sampler normally ends on a failed procfs ioctl after exit.
+    # Validate every marker against the transferred rows on the host.
+    wait "$sampler" || { cat watch.err >&2; exit 1; }
+fi
 if test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
     test -s "$state/profile/user/registrymodifications.xcu"
     echo "profile251 $SST251_PROFILE_MODE $state" >/dev/cua/a

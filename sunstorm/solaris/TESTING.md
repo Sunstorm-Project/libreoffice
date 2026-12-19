@@ -4097,3 +4097,35 @@ No guest ran. During integrated qualification compare graphics-heavy
 save and close, explicit trim before shutdown, exit temp writes, swap
 reads, CPU and successful reopen. Measure OS paging separately from
 application graphic swap files.
+
+### 162 Sample boundaries for the combined SS2 workload
+
+The 122 six-launch logs have seven inferred quiet intervals for Draw's
+six open checkpoints. Keep the ambiguous historical result unscored.
+Use bash watch251.sh ABSOLUTE_SCRATCH with watch251.c beside the script
+in that directory. Supply --phase-watch SCRATCH/watch251 when staging
+the integrated layout. Opt into SST251_PHASE_MARKS=1 on the paired UFS
+driver for every app. Use identical settings on both sides of comparisons.
+The default remains the existing unmarked sampler.
+
+After each flushed process row the marked sampler writes its sequence
+number to the existing serial channel. The driver records received byte
+offsets relative to the current launch log immediately after each disk
+checkpoint. It verifies the sequence against the transferred process rows
+and requires a new sample for each interval, including exit. Unexpected
+sampler failures stop the marked run. Run phase-cost251.py VM --marked
+to recheck the standard six-launch result folders. Process CPU and
+minor/major faults are interval deltas, RSS and brk are sampled peaks,
+and disk counters cover the whole guest. The break size excludes other
+allocations. These intervals include automation and serial delays.
+They do not measure UI response time. Continue visual-nav251.py and
+suite-traffic251.py separately for response windows and swap attribution.
+
+Run python3 ss2-16/check-phase-cost251.py VM122 from lo-replay. The host
+test used the original 1993 process samples and disk counters with
+synthetic serial offsets. All six reports conserved CPU, faults, disk
+totals and peak samples and rejected missing, duplicate, mislabeled,
+empty or prematurely bounded streams. This does not reconstruct the
+original phase timings. The SPARC V7 sampler compiled against the 2.5.1
+SDK. No guest ran. Check serial delivery, normal procfs exit status and
+measurement overhead on the combined guest before using these results.

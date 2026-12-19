@@ -46,6 +46,8 @@ def assemble(args):
     for name in ('exercise251.sh', 'pipewake/libuno_sal.so.3',
                  'libreoffice/share/registry/main.xcd'):
         selected[Path(name)] = args.support/Path(name).name
+    if args.phase_watch:
+        selected[Path('watch251')] = args.phase_watch
     selected[Path('office-run.sh')] = here/'office-run.sh'
     for src in selected.values():
         require(src.is_file(), src)
@@ -127,6 +129,7 @@ def assemble(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--definition-index', action='store_true')
     parser.add_argument('--relative-runs', action='store_true')
     for key in ('base', 'support', 'raw', 'placed', 'libraries', 'destination'):

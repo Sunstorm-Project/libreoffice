@@ -1,10 +1,12 @@
-"""Estimate guest process phase costs from quiet periods in a paired SS2 run.
+"""Analyze serial checkpoints or estimate phase costs from older quiet periods.
 
 Device counters are whole-guest deltas at driver checkpoints. Process
-boundaries are inferred independently from ordered quiet periods. Neither
+boundaries use received sample counts in marked mode, otherwise quiet periods. Neither
 the watch clock nor the host's sampling intervals measure UI latency.
 """
 import argparse
+from bisect import bisect_right
+import re
 from itertools import groupby
 from pathlib import Path
 import runpy
@@ -35,8 +37,35 @@ def counts(rows):
             raise ValueError('non-monotonic watch samples')
     return values
 
-def report(vm, app, mode):
-    folder = vm / ('results' if app == 'calc' else 'warm-' + app)
+def marked_points(base, tags, count):
+    # The host records serial byte counts at each QEMU I/O checkpoint.
+    # Accept only complete lines already received at that point.
+    log = base.with_suffix('.log').read_bytes()
+    markers = list(re.finditer(rb'(?m)^watch251 ([0-9]+)\r*\n', log))
+    if [int(m[1]) for m in markers] != list(range(1, count+1)):
+        raise ValueError(f'{base} incomplete or out-of-order watch stream')
+    ends = [m.end() for m in markers]
+    points = []
+    previous = 0
+    lines = base.with_suffix('.offsets').read_text().splitlines()
+    for expected,line in zip(tags,lines,strict=True):
+        tag,offset = line.split()
+        offset = int(offset)
+        if tag != expected or not previous < offset <= len(log):
+            raise ValueError(f'{base} invalid checkpoint {line}')
+        previous = offset
+        i = bisect_right(ends,offset)-1
+        if i < 0 or (points and i <= points[-1][0]):
+            raise ValueError(f'{base} no new sample at {tag}')
+        points.append((i,i))
+    if points[-1][0] == count-1:
+        raise ValueError(f'{base} exit has no independent sample')
+    return points
+
+
+def report(vm, app, mode, marked=False, folder=None):
+    if folder is None:
+        folder = vm / ('results' if app == 'calc' else 'warm-' + app)
     rows = counts((folder / f'{app}-{mode}.txt').read_text())
     names = [mode]
     if mode == 'open':
@@ -50,10 +79,13 @@ def report(vm, app, mode):
     checkpoints = records[index:index+len(tags)]
     if [k for k, _ in checkpoints] != tags:
         raise ValueError('unexpected checkpoint sequence ' + tags[0])
-    points = list(quiet(rows, 15))
-    # Fail closed if the boundaries depend on tuning the quiet interval.
-    if len(points) != len(names) or points != list(quiet(rows, 18)):
-        raise ValueError(f'{tags[0]} ambiguous process boundaries {points}, expected {len(names)}')
+    if marked:
+        points = marked_points(folder/f'{app}-{mode}', tags[1:-1], len(rows))
+    else:
+        points = list(quiet(rows, 15))
+        # Fail closed if the boundaries depend on tuning the quiet interval.
+        if len(points) != len(names) or points != list(quiet(rows, 18)):
+            raise ValueError(f'{tags[0]} ambiguous process boundaries {points}, expected {len(names)}')
     prev = [0]*8
     start = 0
     for j, (stop, settled) in enumerate(points + [(len(rows)-1, len(rows)-1)], 1):
@@ -64,6 +96,13 @@ def report(vm, app, mode):
         idle = rows[settled]
         idle_cpu = sum(idle[4:6]) - sum(end[4:6])
         peak = max(row[1] for row in rows[start:settled+1])
+        if marked:
+            sample = rows[start:settled+1]
+            print(tag, start+1, settled+1, peak, max(r[3] for r in sample),
+                  cpu, end[-2]-prev[-2], end[-1]-prev[-1],
+                  disk[1]-before[1],disk[2]-before[2])
+            prev, start = end, settled+1
+            continue
         print(tag, end[0]-rows[0][0], peak, cpu, idle_cpu, end[-1]-prev[-1],
               disk[1]-before[1], disk[2]-before[2])
         prev, start = idle, settled+1
@@ -73,11 +112,18 @@ if __name__ == '__main__':
     p.add_argument('vm', type=Path)
     p.add_argument('--apps', nargs='+', choices=tuple(edits), default=list(edits))
     p.add_argument('--modes', nargs='+', choices=('open','reopen'), default=['open','reopen'])
+    p.add_argument('--marked', action='store_true')
+    p.add_argument('--folder',type=Path)
     args = p.parse_args()
+    if args.folder and len(args.apps)!=1:
+        p.error('--folder requires one application')
     settings = (args.vm/'test-mode.txt').read_text().splitlines()
     if 'ram_MiB=16' not in settings or 'disk_bytes_per_second=4194304' not in settings:
         p.error('expected 16 MiB and 4 MiB/s')
-    print('phase estimated_end_guest_s peak_rss_KiB active_cpu_ms quiet_cpu_ms major guest_read_B guest_write_B')
+    if args.marked:
+        print('phase first_sample last_sample peak_rss_KiB peak_brk_KiB cpu_ms minor major guest_read_B guest_write_B')
+    else:
+        print('phase estimated_end_guest_s peak_rss_KiB active_cpu_ms quiet_cpu_ms major guest_read_B guest_write_B')
     for app in args.apps:
         for mode in args.modes:
-            report(args.vm, app, mode)
+            report(args.vm, app, mode, args.marked, args.folder)
