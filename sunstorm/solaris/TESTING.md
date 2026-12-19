@@ -4129,3 +4129,41 @@ empty or prematurely bounded streams. This does not reconstruct the
 original phase timings. The SPARC V7 sampler compiled against the 2.5.1
 SDK. No guest ran. Check serial delivery, normal procfs exit status and
 measurement overhead on the combined guest before using these results.
+
+### 163 Fresh installation media and read-only SS2 disk verification
+
+From lo-replay/ss2-16 run the following on stopped private images.
+The QCOW reader requires local unencrypted, uncompressed qcow2 layers
+without external data files. It reads physical extents reported by
+qemu-img map and checks layer metadata for changes. Never run against a
+live guest. No raw disk conversion is required.
+
+    python3 check-qcow-read251.py OLD.qcow2 CLEAN.qcow2
+    SST251_UFS_PREFIX=/export/home/lo37/ python3 ufs-map251.py OLD.qcow2 --inventory --qcow2 >old.tsv
+    python3 package-ufs251.py PACKAGE162 --iso combined.iso
+
+The old 13-layer SS2 base and clean CDE image matched 13 and 2 independent
+qemu-io probes respectively. The earlier installation contained 3152
+regular files. 3045 matched the combined package by content, 107 changed,
+17 were added and libepoxy.so was removed. Old and new regular file
+sizes rounded to 1 KiB fragments totaled 365694 and 354625 KiB, excluding
+directories and indirect blocks. The clean CDE base contained no lo37
+regular files. The installed-package check rejected the older image.
+
+The 348 MiB ISO holds office.tar in USTAR format to preserve the long
+Solaris filenames. Streaming the tar back from the ISO matched all 3168
+hashes, sizes and owner execute bits. Install only in a fresh private
+overlay of the clean CDE base with adequate space. With the CD mounted
+at /cdrom/cdrom0 and no lo37 directory, use the guest shell:
+
+    cd /export/home && test ! -e lo37 && tar xf /cdrom/cdrom0/office.tar
+
+After clean shutdown check the overlay and regenerate the extent map:
+
+    qemu-img check -q NEW.qcow2
+    python3 package-ufs251.py PACKAGE162 --installed NEW.qcow2
+    SST251_UFS_PREFIX=/export/home/lo37/ python3 ufs-map251.py NEW.qcow2 PACKAGE162/tree --qcow2 >new.tsv
+
+Keep the ISO detached during measurement. No guest ran for this step.
+Solaris tar extraction, installed UFS verification and the combined
+workload remain pending.

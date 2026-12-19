@@ -1,12 +1,26 @@
 """Read-only block map for the private Sun-labelled big-endian Solaris UFS1 disk."""
 import mmap,sys,struct,stat
 from pathlib import Path
-import os
+import os,hashlib,runpy
+from contextlib import contextmanager
+if not __debug__:
+    raise RuntimeError('UFS checks require assertions')
+inventory = '--inventory' in sys.argv[2:]
+qcow = '--qcow2' in sys.argv[2:]
+@contextmanager
+def source():
+    if qcow:
+        reader=runpy.run_path(str(Path(__file__).with_name('qcow-read251.py')))
+        with reader['open_disk'](sys.argv[1]) as disk:
+            yield disk
+    else:
+        with open(sys.argv[1],'rb') as f,mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ) as disk:
+            yield disk
 prefix=os.environ.get('SST251_UFS_PREFIX','/export/home/lo251/')
 if prefix not in ('/export/home/lo251/','/export/home/lo37/'):
     raise ValueError('Unexpected guest installation prefix')
 def unpack(fmt,off):
-    return struct.unpack_from('>'+fmt,disk,off)
+    return struct.unpack('>'+fmt,disk[off:off+struct.calcsize('>'+fmt)])
 def mounted(base,capacity):
     sb=base+8192
     assert unpack('I',sb+1372)==(0x11954,)
@@ -36,6 +50,8 @@ def mounted(base,capacity):
         pos=0
         children=[]
         check=path.startswith(prefix+'libreoffice/program/') and Path(path).name in verify
+        record=inventory and stat.S_ISREG(mode) and path.startswith(prefix)
+        digest=hashlib.sha256() if record else None
         content=bytearray()
         for j,ptr in enumerate(unpack('15I',addr+40)):
             if pos>=size:break
@@ -56,18 +72,22 @@ def mounted(base,capacity):
                             i+=rec
                     else:
                         if check:content.extend(disk[off:off+length])
-                        print(off,(length+1023)//1024*1024,pos,path,sep='\t')
+                        if not inventory: print(off,(length+1023)//1024*1024,pos,path,sep='\t')
+                if record:
+                    digest.update(disk[off:off+length] if block else bytes(length))
                 pos+=length
         assert pos==size
+        if record:
+            print(digest.hexdigest(),size,oct(mode&0o777),path[len(prefix):],sep='\t')
         if check:
             name=Path(path).name
             assert content==(stage/name).read_bytes(),name
             verify.remove(name)
         for child in children:walk(*child)
     walk(2,mount)
-stage=Path(sys.argv[2])/'libreoffice/program'
-verify={'libsofficeapp.so','libsclo.so','libconfigmgrlo.so','libvclplug_genlo.so','soffice.bin'}
-with open(sys.argv[1],'rb') as f,mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ) as disk:
+stage=None if inventory else Path(sys.argv[2])/'libreoffice/program'
+verify=set() if inventory else {'libsofficeapp.so','libsclo.so','libconfigmgrlo.so','libvclplug_genlo.so','soffice.bin'}
+with source() as disk:
     assert unpack('H',508)==(0xdabe,)
     heads,sectors=unpack('HH',436)
     for i in range(8):
@@ -75,6 +95,6 @@ with open(sys.argv[1],'rb') as f,mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ)
         if i==2 or not count:continue
         base=cylinder*heads*sectors*512
         if unpack('H',142+4*i)==(3,):
-            print(base,count*512,0,'[swap]',sep='\t')
+            if not inventory: print(base,count*512,0,'[swap]',sep='\t')
         else:mounted(base,count*512)
 assert not verify,verify
