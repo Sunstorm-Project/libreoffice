@@ -4067,3 +4067,33 @@ resolve versions and execute PLT calls in different orders. The model
 excludes target writes, execution, read-ahead and swap. No guest ran.
 Compare 158, 159 and 160 separately under the same SS2 profile before
 adopting the pair or attributing CPU, RAM or disk savings.
+
+### 161 Graphics scans and final shutdown
+
+The earlier 122 trace attributes 150933504 swap read bytes to the exit
+phase across three applications. This does not identify graphics as the
+cause. VCL sets mbDeInit before draining events and later calls dropCaches.
+The graphic manager's drop can call ImpGraphic::reduceMemory, which calls
+swapOut even though these images are being discarded. Skip that manager
+scan during deinitialization only. Normal explicit trim, document save,
+configuration flush, thread joins and process teardown remain in place.
+
+During normal scans iterate under the existing lock. After a callback
+reacquires the lock resume with upper_bound instead of keeping a stale
+iterator. Each pass visits at most the initial population. A newly
+registered higher-address graphic can be considered if already eligible.
+Run python3 check-graphic-pressure251.py in media251. The host timer
+and sorted-vector adapter passed ASan and UBSan with age, failure, budget,
+priority, shutdown and callback insertion/removal cases. A 4096-icon
+pressure scan performed no vector copy and no membership searches. The
+former two passes issued 8192 searches and the pointer snapshot alone
+would occupy 16384 bytes on 32-bit SPARC for this synthetic population.
+
+In new scratch with graphic-pressure.py run bash graphic-scan251.sh
+with the absolute 158 core link directory, then repeat language-link251.py
+and normal 158 staging. Both 3168-file layouts passed relocation, checksum,
+transfer and dependency checks. Core exports and dependencies matched.
+No guest ran. During integrated qualification compare graphics-heavy
+save and close, explicit trim before shutdown, exit temp writes, swap
+reads, CPU and successful reopen. Measure OS paging separately from
+application graphic swap files.

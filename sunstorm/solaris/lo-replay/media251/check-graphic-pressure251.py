@@ -10,7 +10,10 @@ stub = r'''
 #include <cassert>
 #include <chrono>
 #include <cstdint>
-#include <set>
+#include <vector>
+#include <functional>
+struct State {bool mbDeInit=false;} state;
+State* ImplGetSVData(){return &state;}
 using sal_Int64 = int64_t;
 using sal_uInt64 = uint64_t;
 using namespace std::chrono;
@@ -36,7 +39,9 @@ struct MemoryManaged {
     bool fail = false;
     seconds used{0};
     MemoryManaged* remove = nullptr;
-    bool canReduceMemory() { return size != 0; }
+    MemoryManaged* add = nullptr;
+    int checks = 0;
+    bool canReduceMemory() { ++checks; return size != 0; }
     int getCurrentSizeInBytes() { return size; }
     seconds getLastUsed() { return used; }
     bool reduceMemory();
@@ -48,7 +53,23 @@ struct Manager {
     int mnTimeout = 1000, mnSmallFrySize = 100000;
     sal_Int64 mnTotalSize = 0, mnMemoryLimit = 1048576;
     Timer maSwapOutTimer;
-    std::set<MemoryManaged*> maObjectList;
+    struct Sorted {
+        std::vector<MemoryManaged*> entries;
+        int searches=0;
+        Sorted()=default;
+        Sorted(const Sorted&)=delete;
+        auto begin(){return entries.begin();}
+        auto end(){return entries.end();}
+        auto size()const{return entries.size();}
+        auto upper_bound(MemoryManaged* m){
+            ++searches;
+            return std::upper_bound(begin(),end(),m,std::less<MemoryManaged*>{});
+        }
+        void insert(MemoryManaged* m){
+            entries.insert(std::lower_bound(begin(),end(),m,std::less<MemoryManaged*>{}),m);
+        }
+        void erase(MemoryManaged* m){entries.erase(std::find(begin(),end(),m));}
+    } maObjectList;
     Guard rGuard;
     void add(MemoryManaged& m) {
         maObjectList.insert(&m);
@@ -67,6 +88,7 @@ struct Manager {
 bool MemoryManaged::reduceMemory() {
     assert(!manager->rGuard.held);
     ++calls;
+    if (add) manager->add(*add);
     if (fail) return false;
     if (remove) {
         manager->maObjectList.erase(remove);
@@ -120,6 +142,32 @@ int main() {
     p.add(bad);
     p.tick();
     assert(bad.calls == 1 && !p.maSwapOutTimer.active && p.mnTotalSize == 500000);
+    // The shutdown event drain and final explicit drop both skip I/O.
+    state.mbDeInit=true;
+    p.schedule();
+    assert(p.maSwapOutTimer.active);
+    auto checked=bad.checks;
+    p.tick(true);
+    p.tick();
+    assert(!p.maSwapOutTimer.active && bad.calls==1 && bad.checks==checked);
+    state.mbDeInit=false;
+    // A callback removes the following entry and adds another. Never use
+    // a vector iterator across the callback or chase unbounded insertions.
+    Manager q;
+    q.clock=seconds(30);
+    MemoryManaged changing[]={{&q,20000},{&q,30000},{&q,40000}};
+    q.add(changing[0]); q.add(changing[1]);
+    changing[0].add=&changing[2];
+    changing[0].remove=&changing[1];
+    q.tick(true);
+    assert(changing[0].calls==1 && !changing[1].calls && changing[2].calls==1);
+    assert(q.maObjectList.searches==2 && q.mnTotalSize==0);
+    Manager many;
+    std::vector<MemoryManaged> icons(4096,MemoryManaged{&many,4096});
+    for(auto& g:icons) many.add(g);
+    many.tick();
+    assert(!many.maObjectList.searches && !many.maSwapOutTimer.active);
+    for(auto& g:icons) assert(g.checks==2 && g.calls==0);
     p.mbSwapEnabled = false;
     p.schedule();
     p.tick(true);
@@ -131,6 +179,6 @@ with tempfile.TemporaryDirectory() as temp:
     test = root/'test.cxx'
     loop = code['loop'].replace('std::chrono::high_resolution_clock::now()', 'clock')
     test.write_text(stub.replace('TIMER_CODE', code['timer']).replace('LOOP_CODE', loop))
-    subprocess.run(['c++', '-std=c++20', test, '-o', root/'test'], check=True)
+    subprocess.run(['c++', '-std=c++20', '-fsanitize=address,undefined', test, '-o', root/'test'], check=True)
     subprocess.run([root/'test'], check=True)
     print('Graphic pressure timing, budgets, priority, removal, failure and disable passed')

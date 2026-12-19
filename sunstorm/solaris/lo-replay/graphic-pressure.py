@@ -19,9 +19,16 @@ timer = '''    if (!mbSwapEnabled || mnTotalSize < mnMemoryLimit)
         maSwapOutTimer.Start();
     }'''
 
-loop = '''    // A swap may add or remove other objects while the mutex is released.
-    // Keep upstream's pointer snapshot, but check membership before reuse.
-    auto const objects = maObjectList;
+loop = '''    // The last VCL cache purge runs after temporary directory cleanup.
+    // Do not serialize disposable graphics while draining shutdown events.
+    if (ImplGetSVData()->mbDeInit)
+    {
+        if (maSwapOutTimer.IsActive())
+            maSwapOutTimer.Stop();
+        return;
+    }
+    // Keep the scan bounded if callbacks insert new graphics.
+    const auto scanLimit = maObjectList.size();
     const auto now = std::chrono::high_resolution_clock::now();
     sal_uInt64 nextMs = 0;
     sal_Int64 released = 0;
@@ -30,11 +37,15 @@ loop = '''    // A swap may add or remove other objects while the mutex is relea
     // Explicit cache drops retain the upstream idle rule with no size floor.
     for (int pass = 0; pass < (bDropAll ? 1 : 2); ++pass)
     {
-        for (MemoryManaged* object : objects)
+        auto cursor = maObjectList.begin();
+        auto remaining = scanLimit;
+        while (remaining && cursor != maObjectList.end())
         {
+            --remaining;
+            MemoryManaged* object = *cursor++;
             if (!bDropAll && mnTotalSize < mnMemoryLimit)
                 return;
-            if (maObjectList.find(object) == maObjectList.end() || !object->canReduceMemory())
+            if (!object->canReduceMemory())
                 continue;
             const auto bytes = object->getCurrentSizeInBytes();
             if (!bDropAll && (bytes < 16384 || ((bytes > mnSmallFrySize) != (pass == 0))))
@@ -55,6 +66,9 @@ loop = '''    // A swap may add or remove other objects while the mutex is relea
             rGuard.unlock();
             const bool ok = object->reduceMemory();
             rGuard.lock();
+            // The callback can erase, insert or reallocate. Recover the
+            // next position by pointer order without dereferencing object.
+            cursor = maObjectList.upper_bound(object);
             if (ok)
             {
                 ++swapped;
@@ -85,7 +99,7 @@ def transform(s):
         if s.count(old) != 1:
             raise ValueError(old)
         s = s.replace(old, new)
-    replace('#include <graphic/Manager.hxx>', '#include <graphic/Manager.hxx>\n#include <algorithm>')
+    replace('#include <graphic/Manager.hxx>', '#include <graphic/Manager.hxx>\n#include <algorithm>\n#include <svdata.hxx>')
     replace('    // will be started again on size change', '    // Recheck at the next eligible age if still over budget.')
     replace('    setupConfigurationValuesIfPossible(mnMemoryLimit, mnAllowedIdleTime, mbSwapEnabled);',
             '''    mnMemoryLimit = 1048576; // Match the port schema before configuration becomes available.
