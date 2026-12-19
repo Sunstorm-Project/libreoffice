@@ -43,6 +43,9 @@ src=src.replace('if gc251:cmd.insert','''if pairs:
         first='.text : {'
         assert text.startswith(first)
         text=text.replace(first,first+chr(10)+fragment.read_text(),1)
+    data_order=out.parent/'immutable.ld'
+    if os.getenv('SST251_DATA_ORDER')=='1':
+        text+=chr(10)+data_order.read_text()
     order.write_text(text)
 if gc251:cmd.insert''')
 if os.environ['MODE']!='control' and os.getenv('SST251_LINGU_DIR'):

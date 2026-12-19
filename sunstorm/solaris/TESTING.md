@@ -1433,3 +1433,51 @@ matched exactly. Scroll counts include Home, Page Down and return.
 They measure guest traffic, not individual key latency. The measured
 paging remains high. CPU comparisons are sensitive to host load.
 Physical SPARC testing remains pending.
+
+### SS2 combined placement experiment 67
+
+Keep pack 66 as the reference. With the same executed-block profile,
+object list and PDF settings, set SST251_DATA_ORDER=1 for the
+suite-coverage251.sh --link and module-order251.py --link recipes.
+The selector follows relocation edges from profiled functions into
+read-only objects and tables. References are a placement heuristic.
+They do not establish that the guest read each object. Run
+data-pages251.py with the unstripped control, candidate and immutable.ld
+to compare the file pages occupied by matched objects. For the core,
+3,798 named rodata objects went from 203 to 171 pages and 4,067 relro
+objects from 279 to 167. The stripped core grew by 64 bytes.
+
+Generate SST251_HELPER_PROFILE with executed251.py using the same
+block trace and the original libuno_cppuhelpergcc3.so.3. Run
+bash helper-order251.sh with absolute paths to that profile, SST251_LIBS
+(the private libraries) and SST251_CONTROL (installed stripped helper).
+The recipe checks the baseline byte for byte and compares ABI contracts.
+The 544 matched helper functions occupied 80 pages, down from 140.
+
+One paired Solaris 2.5.1 QEMU run per build used 16 MiB, 8-bit X and
+a 4 MiB/s disk limit. Each run started a fresh profile, then used
+Calc, Writer and Draw sequentially, including edit, scroll, save,
+exit and reopen. Reads and writes are guest MiB. Peak RSS is KiB.
+CPU is in seconds. Major faults are process counts.
+
+| App | Pack | Reads | Writes | Peak RSS | CPU | Major faults |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 66 | 1156.93 | 185.69 | 9932 | 76.091 | 154347 |
+| Calc | 67 | 1146.19 | 186.51 | 9932 | 76.688 | 153194 |
+| Writer | 66 | 1124.75 | 182.50 | 9868 | 85.593 | 152087 |
+| Writer | 67 | 1135.02 | 189.48 | 9620 | 80.853 | 153863 |
+| Draw | 66 | 1178.84 | 204.38 | 9720 | 82.804 | 161113 |
+| Draw | 67 | 1201.70 | 209.59 | 9612 | 81.837 | 163875 |
+
+Calc retained 21 and the formula doubling it to 42, Writer both
+paragraphs and Draw 24 pages. All eight Calc frames matched. Six
+Writer frames differed within 2 by 16 pixels each and one Draw frame
+within 2 by 17 pixels, consistent with caret timing.
+
+With SST251_BY_SECTION=1, read-reuse251.py attributed 80.27 then
+54.93 MiB to the helper, including 60.73 then 35.52 MiB of text.
+Core reads increased from 1070.38 to 1085.89 MiB and swap reads
+from 833.32 to 848.38 MiB. Total reads rose from 3460.52 to
+3482.91 MiB. The combined experiment cannot isolate the contribution
+of each change. Leave data ordering disabled by default. Paging
+remains excessive for interactive use. Physical testing is pending.

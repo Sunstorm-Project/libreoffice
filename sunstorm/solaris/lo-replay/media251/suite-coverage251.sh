@@ -12,6 +12,10 @@ if [[ ${1:-} == --link ]]; then
     cd "$trial"
     python3 "$recipes/block-order251.py" "$reference" "${SST251_MATCHED_BLOCKS:?}" \
         changes.tsv --archive "$SST251_HB" --archive "$SST251_HB_SUBSET" >executed.ld
+    if [[ ${SST251_DATA_ORDER:-0} == 1 ]]; then
+        python3 "$recipes/data-order251.py" "$reference" "$SST251_MATCHED_BLOCKS" \
+            changes.tsv --archive "$SST251_HB" --archive "$SST251_HB_SUBSET" >immutable.ld
+    fi
     source "$recipes/shared-link251.inc"
     exit 0
 fi

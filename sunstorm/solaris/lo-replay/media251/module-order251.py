@@ -78,6 +78,10 @@ def relink(d, root, name, base, script, objects, args, scores, flags, start):
         order['make_order'](changes, scores)
     layout = root/(name+'.order')
     layout.write_text('.text : {\n'+fragment.read_text()+'}\n')
+    if os.getenv('SST251_DATA_ORDER') == '1':
+        data = runpy.run_path(str(Path(__file__).with_name('data-order251.py')))
+        with layout.open('a') as out, redirect_stdout(out):
+            data['emit'](changes, scores, ())
     d.flags = [*flags, '-Wl,--version-script='+str(version),
                '-Wl,--section-ordering-file='+str(layout)]
     d.start = [*start, base/'hint.o']
