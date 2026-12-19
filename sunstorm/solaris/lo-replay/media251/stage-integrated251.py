@@ -17,7 +17,7 @@ libraries = ('libconfigmgrlo.so', 'libpackage2.so', 'libfilterconfiglo.so',
              'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so',
              'libicglo.so', 'libtextconversiondlgslo.so',
              'libmsfilterlo.so', 'libswuilo.so',
-             'libcuilo.so', 'liborcus-parser-0.21.so.0')
+             'libcuilo.so', 'liborcus-parser-0.21.so.0', 'libscfiltlo.so')
 
 
 def digest(path):

@@ -3312,3 +3312,46 @@ No guest ran. During integrated qualification compare an image-heavy
 document left idle and then scrolled back, edited, saved and reopened.
 Measure swap file writes and redecodes as well as RAM, paging, timer
 latency and CPU. Check configured thresholds and disabled swapping.
+
+### Sequential XML and worksheet import, batch 136
+
+Run xml-stream.py after graphic-pressure.py on the pinned source. The
+shared fast SAX parser uses the upstream synchronous callback path for
+all sizes. Previously the threaded path could start above 10000 bytes,
+with 1000 events per vector and a queue high-water setting of eight
+vectors. Remove both queues, the parser worker and the producer/consumer
+machinery. Keep the DisableThreadedParser option accepted. The converter
+now requests 8192 bytes per read. Each entity owns its pending UTF-8
+text until conversion, releasing capacity over 32768 bytes before
+calling the model. A complete text node still has to fit in memory.
+The OOXML workbook reader creates one parser at a time in sheet order.
+It retains sheet globals for the existing finalization steps. Row
+progress now goes directly through the original progress objects.
+
+Run python3 check-xml-stream251.py /src from media251 on the build host
+before transforming the source. Host libxml2 drove the generated text
+callbacks with 1, 511, 8192 and 16384 byte chunks, a 90000-byte field,
+entity reference, multibyte characters and a following field. The actual
+sheet loop with stand-in model and parser objects visited 512 sheets in
+order, had one live parser at peak and released it on an injected error.
+No real office document was loaded by this harness.
+
+For the SPARC diagnostic replace sax/source/fastparser/fastparser.o in
+the batch 135 merged core response and ordering files. Replace the
+workbookfragment.o entry in the scfilt object list and include the
+relinked libscfiltlo.so in the stage libraries directory. Both libraries
+retained all dynamic exports. The core file decreased by 25936 bytes
+and scfilt by 24616 bytes with the diagnostic compiler flags. Both
+assemblies passed the import, relocation, curl and 3153-file checksum
+checks. The host relocation comparisons passed for all four images.
+Manifest digests were
+8f32a0bbaa48d94f7b977e2b8e4443f91f712874074234b8d57136da9cba8dad
+for the control and
+3a19854b4e13162265113f125bd6868d955160f356e2f89fe0d593d88f2f8cab
+with the optional run layout.
+
+At integrated qualification check namespaces, malformed XML, handler
+exceptions, long text, progress/cancellation and multisheet XLSX with
+cross-sheet formulas, drawings and filters. Check save/reopen for ODF
+and OOXML. Measure peak heap, stacks, paging, CPU and responsiveness.
+No guest ran and no resident savings are established.
