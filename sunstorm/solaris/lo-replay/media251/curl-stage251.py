@@ -55,7 +55,14 @@ def replace(path, data):
         os.replace(dest, path)
 
 
+def transfer_clients(root):
+    if (root/'libsstsign.so').is_file():
+        return ('libsstsign.so', *clients[1:])
+    return clients
+
+
 def stage(root, bridge):
+    clients = transfer_clients(root)
     exports = {name for name, defined in parse(bridge)[1] if defined}
     plans = []
     for filename in clients:

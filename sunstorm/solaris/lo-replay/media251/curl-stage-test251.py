@@ -7,7 +7,7 @@ import tempfile
 api = runpy.run_path(str(Path(__file__).with_name('curl-stage251.py')))
 source = Path(sys.argv[1]).resolve()
 bridge = source/'lo_curl.so.4'
-clients = api['clients']
+clients = api['transfer_clients'](source)
 old, new = api['old'], api['new']
 stage = api['stage']
 with tempfile.TemporaryDirectory() as tmp:

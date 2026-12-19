@@ -3680,3 +3680,33 @@ with unchanged exported symbols and dependencies. Both 3157-file layouts
 passed staging, checksums and relocation checks. No guest ran. Recheck
 type database reads, CPU and heap during the combined target workload
 before attributing runtime savings.
+
+### 148. Document signature provider
+
+In the private ordered SPARC replay use
+`bash signature-provider251.sh prepare OUT ORDERED_CORE` with an empty
+absolute output directory. Relink the core with OUT/inputs and OUT/order.ld
+and the same private map, startup objects and link flags as 142. Run
+`bash signature-provider251.sh link OUT CORE_DIRECTORY` against that link.
+Stage libsstsign.so with the other providers and repeat the core lookup
+layout and demand ordering. The integrated assembler patches the transfer
+bridge dependency on the signature provider. Earlier standalone ISO inputs
+still have the original core client.
+
+The cached cross-build over 147 passed both 3158-file layouts, checksums,
+dependency, relocation and transfer client checks. The combined program
+file set reachable via DT_NEEDED from soffice.bin, core, bootstrap, X11
+and the three application modules decreased by 158804 bytes. The core
+shrank 16592 bytes and the set lost libsmime3.so and lo_curl.so. PLC
+remains reachable indirectly. Three std::call_once template symbols left
+the core with no outstanding staged consumers. The provider adds 73060
+bytes on disk. NSS and NSPR remain required. These figures cannot establish
+resident memory, dynamic service loads or I/O.
+
+`python3 check-signature-provider251.py OUT/dispatch.cxx` passed with
+a host module adapter for missing library, each missing symbol, retry,
+return propagation and repeat use. No guest ran. In combined qualification
+trace unsigned editing and saving, then first and repeat signing, timestamp
+requests, detached and stream verification, invalid signatures and missing
+provider handling. Check results against 147 including certificate trust
+and failure reporting. Keep SPARC hardware results separate.

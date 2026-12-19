@@ -98,8 +98,13 @@ def check(stage, sdk):
         eager = sorted(n for n, image in images.items() if lib in image.needed)
         require(not eager, (lib, eager))
     bridge = 'lo_curl.so.4'
-    require(bridge in suite and bridge in images['libsofficeapp.so'].needed,
-            'Missing core transfer bridge')
+    signing = 'libsstsign.so'
+    require(signing in suite and {'sst_sign_v1', 'sst_verify_v1'} <= images[signing].defs,
+            'Missing document signature API')
+    require({bridge, 'libsmime3.so'} <= images[signing].needed,
+            'Missing signature transfer bridge or S/MIME')
+    require(not any(signing in image.needed for image in images.values()),
+            'Direct signature dependency')
     exports = {s for s in images[bridge].defs if s.startswith('curl_')}
     require(exports and exports <= images['libcurl.so.4'].defs, 'Invalid transfer API')
     initial = closure(['soffice.bin', 'libsofficeapp.so'])
@@ -111,6 +116,8 @@ def check(stage, sdk):
             'Incomplete registry providers')
     ordinary = initial | closure(['libbootstraplo.so', 'libswlo.so', 'libsclo.so',
                                   'libsdlo.so', 'libvclplug_genlo.so'])
+    require(ordinary.isdisjoint({bridge, signing, 'libsmime3.so'}),
+            ('Eager signature dependencies', ordinary & {bridge, signing, 'libsmime3.so'}))
     require(ordinary.isdisjoint(registry | readers.keys()), 'Eager registry provider')
     require('initRegistry_Api' in images['libreglo.so'].defs, 'Missing registry API')
     for lib, symbol in readers.items():

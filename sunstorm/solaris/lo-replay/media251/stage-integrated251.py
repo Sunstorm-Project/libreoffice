@@ -15,7 +15,7 @@ program = Path('libreoffice/program')
 modules = ('libsofficeapp.so', 'libswlo.so', 'libsclo.so', 'libsdlo.so')
 libraries = ('libconfigmgrlo.so', 'libpackage2.so', 'libxstor.so', 'libfilterconfiglo.so',
              'libunoidllo.so', 'libbootstraplo.so', 'libsstidl.so', 'libsstlegacy.so',
-             'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so',
+             'libuno_cppuhelpergcc3.so.3', 'libsstpngwrite.so', 'libsstsign.so',
              'libicglo.so', 'libtextconversiondlgslo.so',
              'libsmlo.so', 'libooxlo.so', 'libsstmathread.so',
              'libsstpptin.so', 'libsstpptout.so',
@@ -90,10 +90,10 @@ def assemble(args):
             target.chmod(0o755 if src.stat().st_mode & 0o111 else 0o644)
             require(not target.is_symlink() and digest(target) == expected, rel)
             paths[rel] = expected
-        # Relinking the core restores its upstream curl dependency.
+        # Relinking the signature provider restores its upstream curl dependency.
         curl = runpy.run_path(str(here/'curl-stage251.py'))
         curl['stage'](out/program, out/program/'lo_curl.so.4')
-        for name in curl['clients']:
+        for name in curl['transfer_clients'](out/program):
             paths[program/name] = digest(out/program/name)
         subprocess.run([sys.executable, here/'check-reloc-order251.py', '--include-core',
                         args.raw, out/program], check=True)
