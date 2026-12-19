@@ -26,6 +26,7 @@ bash /out/posix.sh
 bash /out/font-export.sh
 bash /out/curl-platform.sh
 python3 /out/desktop-port.py
+python3 /out/extension-policy.py listeners /src/linguistic/source/lngsvcmgr.cxx /src/svx/source/smarttags/SmartTagMgr.cxx
 python3 /out/depth8.py
 python3 /out/draw-align.py
 python3 /out/icu-hook.py

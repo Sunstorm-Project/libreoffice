@@ -3,6 +3,7 @@ set -euo pipefail
 cd /tmp/check
 stage=$(mktemp -d)/libreoffice
 python3 /out/stage.py "$stage"
+python3 /out/extension-policy.py backup config_host/config_extensions.h "$stage/program/sofficerc"
 bash /out/font-stage.sh "$stage"
 python3 /out/audit.py "$stage"
 python3 /out/local-audit.py "$stage"

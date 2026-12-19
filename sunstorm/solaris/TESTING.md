@@ -1878,3 +1878,48 @@ changes cannot prove swap ownership. Exclude diagnostic timings.
 Host checks compared the original and updated reports on run 71, both
 with and without --reuse. Both matched. A synthetic trace marking every
 eligible comparison changed passed, and an invalid phase-zero flag failed.
+
+### Extension-free listener and backup policy
+
+The Solaris replay uses --disable-extensions. The original SPARC header
+defines HAVE_FEATURE_EXTENSIONS as 0, but the staged sofficerc still had
+SecureUserConfigExtensions=true. BackupFileHelper::tryPushExtensionInfo
+can consequently reach ExtensionInfo::createUsingXExtensionManager at
+normal exit. SmartTagMgr and LngSvcMgr also register listeners for
+extension changes independently of the normal configuration listeners.
+
+replay.sh applies extension-policy.py listeners before compilation. For
+an existing 2.5.1 build, apply that command to private copies of the
+generated language-demand lngsvcmgr.cxx and SmartTagMgr.cxx, then
+recompile using the corresponding original flags and include paths.
+package.sh applies the backup subcommand using the generated target
+header on the staged program/sofficerc before auditing and packaging.
+Never apply the backup command to an installed user profile.
+
+Host checks used the actual generated header and staged sofficerc. The
+only setting changed was SecureUserConfigExtensions. Regular profile
+backup, compression and the two-copy setting were preserved. Repeated
+application had no further effect. A header with extensions enabled
+left the file unchanged. Missing, duplicated and unfamiliar settings
+were rejected in the extension-free variant. Run python3 verify-source.py
+from sunstorm/solaris to check the updated recipe hashes and syntax.
+
+Both modified SPARC objects omitted the ExtensionManager singleton
+lookup string. Cross-compiling with HAVE_FEATURE_EXTENSIONS set to 1
+restored it in both. The replayed control using the existing pack 79
+link inputs and order matched the previous stripped core byte for byte.
+Substituting only the two changed objects passed the limited ABI audit
+with 23403 exports, 1523 imports and 406834 relocations. The entire
+core still contains other references to the extension manager.
+All three application libraries matched pack 79 after lookup layout.
+The two private disk overlays compared equal to their raw references.
+
+Compare pack 79 with 86 (profile extension backup disabled) and 87
+(also guard both listeners). Check application content, frame differences,
+profile reuse, exit and reopen, libdeployment.so traffic and normal
+configuration backups. The build and disk checks alone establish no
+runtime savings or service absence. The separate pack 83 PLT experiment
+completed Calc with eight matching frames and the expected formula.
+Its 955.83 MiB reads, 170.08 MiB writes, 10076 KiB sampled peak RSS,
+88.701 sampled CPU seconds and 125982 major faults give little reason
+to adopt that change from Calc alone.
