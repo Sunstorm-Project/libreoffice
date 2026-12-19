@@ -1703,3 +1703,53 @@ On reopening writer.odt in the same guest, Alt+E then A dispatched
 Select All. The status line reported two words and 12 characters selected
 and the document displayed the saved text. The menu trace showed 29
 rows on both creation and cleanup for this additional command.
+
+### SS2 data access overlap in the pack 70 diagnostic
+
+Use a single-vCPU SPARC QEMU build with the matching plugin headers.
+From ss2-16, build the host-only plugin and describe the guest images
+using a prior block trace with the same load bases. The second and third
+directories contain the prior and current installed ELF files respectively.
+The descriptor format requires whitespace-free absolute paths.
+
+    clang -Wall -Wextra -Werror -O2 -bundle -undefined dynamic_lookup \
+      -I"$QEMU_SRC/include/plugins" $(pkg-config --cflags glib-2.0) \
+      touch251.c -o "$lab/touch251.dylib"
+    python3 touch-images251.py "$prior_run" "$prior_pack" "$current_pack" >"$lab/images"
+
+Start the private guest in a fresh run directory with
+`-plugin "$lab/touch251.dylib,out=touch,phase=phase52,images=$lab/images"`.
+Use SST251_EXECUTED=1 with the paired UFS driver and the normal Calc,
+Writer and Draw sequence. After QEMU exits run both reports.
+
+    python3 touch-report251.py "$lab/images" "$vm/tags52" "$vm/touch"
+    python3 touch-report251.py "$lab/images" "$vm/tags52" "$vm/touch" --reuse
+
+The plugin observes guest data addresses from contiguous blocks of at
+least two SPARC instructions matching the core or active module text.
+It stores per-page read and write phase masks, without data values or
+process IDs. Matching blocks can occur in other processes. Section names
+use the largest overlap with a virtual page. Low addresses do not prove
+heap ownership. Reuse excludes the second process. Navigation starts
+at the completed Home marker and ends at Back. Edit includes preparation
+through Home. Interactive includes editing, navigation and save. Reuse
+groups overlap and cannot be summed.
+
+Run 71 used the pack 70 binaries before the later Motif work, 16 MiB,
+8-bit X and 4 MiB/s storage in the Solaris 2.5.1 SS2 emulator. All 31
+markers were present. The plugin reported 3800 address rows and zero
+invalid transactions. Regenerating the descriptors matched exactly.
+Changing a marker name failed validation.
+
+| Application | Navigation pages | Also edited | Also edited and saved | Both edit and navigation below 64 MiB | Startup only | Exit only |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 731 | 722 | 645 | 409 | 426 | 38 |
+| Writer | 646 | 642 | 601 | 327 | 389 | 55 |
+| Draw | 803 | 786 | 703 | 474 | 610 | 72 |
+
+Each page is 4 KiB. The overlap measures distinct addresses touched
+during those phases. It does not establish simultaneous residency,
+page faults, swap ownership, pointer identity or allocator lifetime.
+The diagnostic excludes instruction fetches and accesses originating in
+other libraries. Do not use the instrumented timing as a performance
+comparison or extrapolate it to physical hardware.
