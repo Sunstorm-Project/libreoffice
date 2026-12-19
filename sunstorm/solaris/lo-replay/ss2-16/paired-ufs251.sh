@@ -33,11 +33,19 @@ snap(){
 }
 run_app(){
     mode=$1
+    profile=fresh
+    if [[ ${SST251_REUSE_PROFILE:-0} == 1 ]]; then
+        profile=reuse
+        if [[ $app == calc && $mode == open ]]; then
+            profile=initialize
+            type_text $'unset SST251_SESSION_HOME; mkdir /var/tmp/lo251suite.$$ && SST251_SESSION_HOME=/var/tmp/lo251suite.$$ && export SST251_SESSION_HOME\n'
+        fi
+    fi
     start=$(wc -c <"$vm/serial.log")
     arg=
     if [[ $mode = reopen || $app = draw ]]; then arg=reopen; fi
     io "$mode-start" 0
-    type_text "SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/exercise251.sh $app $arg
+    type_text "SST251_PROFILE_MODE=$profile SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/exercise251.sh $app $arg
 "
     sleep 35
     snap "$mode"
@@ -50,6 +58,15 @@ finish(){
         tail -c "+$((start+1))" "$vm/serial.log" >"$out-$mode.log"
         if grep -aq " $app-$sample.txt" "$out-$mode.log" &&
            python3 "$media/metrics251.py" "$out-$mode.log" "$app-$sample.txt" "$out-$mode.txt" 2>"$out-$mode.err"; then
+            if [[ $profile != fresh ]]; then
+                home=$(awk -v mode="$profile" '$1=="profile251" && $2==mode {print $3}' "$out-$mode.log" | tr -d '\r')
+                [[ $home =~ ^/var/tmp/lo251suite\.[0-9]+$ ]] || exit 5
+                if [[ $profile == initialize ]]; then
+                    printf '%s\n' "$home" >"$vm/profile251.home"
+                else
+                    [[ $home == "$(cat "$vm/profile251.home")" ]] || exit 5
+                fi
+            fi
             io "$mode-exit" 0
             cp "$vm/symbol-io.tsv" "$out-io.tsv"
             return

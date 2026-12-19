@@ -212,7 +212,14 @@ if test "${MOTIF251:-0}" = 1; then
 fi
 if test "${PIPE251:-0}" = 1; then
     cp -R pipewake pipecheck checkpipe.sh "$d"
+    if test -n "${SST251_STRING_SAL:-}"; then
+        cmp "$d/pipewake/libuno_sal.so.3" "$SST251_STRING_SAL/control.so"
+        cp "$SST251_STRING_SAL/candidate.so" "$d/pipewake/libuno_sal.so.3"
+    fi
     extras+=(pipewake pipecheck checkpipe.sh)
+elif test -n "${SST251_STRING_SAL:-}"; then
+    echo "String storage trial requires PIPE251=1" >&2
+    exit 2
 fi
 if test "${CURL_DEMAND251:-0}" = 1; then
     python3 curl-stage251.py "$p"

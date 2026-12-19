@@ -3,8 +3,24 @@ set -eu
 umask 077
 ulimit -c 0
 d=/var/tmp/lo251.$$
-mkdir "$d" "$d/profile" "$d/profile/user"
-cp /mnt/lean-profile.xcu "$d/profile/user/registrymodifications.xcu"
+mkdir "$d"
+state=$d
+case ${SST251_PROFILE_MODE:-fresh} in
+  fresh) ;;
+  initialize|reuse)
+    state=${SST251_SESSION_HOME:?missing private suite home}
+    case "$state" in /var/tmp/lo251suite.[0-9]*) ;; *) exit 2;; esac
+    case ${state#/var/tmp/lo251suite.} in *[!0-9]*) exit 2;; esac
+    test -d "$state" && test ! -L "$state" || exit 2
+    ;;
+  *) exit 2;;
+esac
+if test "${SST251_PROFILE_MODE:-fresh}" = reuse; then
+    test -s "$state/profile/user/registrymodifications.xcu"
+else
+    mkdir "$state/profile" "$state/profile/user"
+    cp /mnt/lean-profile.xcu "$state/profile/user/registrymodifications.xcu"
+fi
 cp /mnt/blank.odt "$d"
 chmod 600 "$d/blank.odt"
 base=/mnt/libreoffice/program
@@ -30,14 +46,14 @@ if test "${PIPE251:-0}" = 1; then
     export LD_LIBRARY_PATH=/mnt/pipewake:$LD_LIBRARY_PATH
 fi
 export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
-export HOME=$d TMPDIR=$d SAL_USE_VCLPLUGIN=gen FONTCONFIG_FILE=/mnt/fonts.conf FONTCONFIG_PATH=/mnt
+export HOME=$state TMPDIR=$d SAL_USE_VCLPLUGIN=gen FONTCONFIG_FILE=/mnt/fonts.conf FONTCONFIG_PATH=/mnt
 cd "$d"
 echo "$d"
 uname -a
 swap -s || echo swap-report-status=$?
 . "$base/start-prng.sh"
 if test "${1:-}" = version; then
-"$base/soffice.bin" "-env:UserInstallation=file://$d/profile" --version
+"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" --version
 fi
 export SST251_CONCURRENCY=4 SAL_NO_XINITTHREADS=1
 case ${1:-writer} in
@@ -52,7 +68,7 @@ case ${1:-writer} in
 esac
 echo "$target"
 if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
-"$base/soffice.bin" "-env:UserInstallation=file://$d/profile" --norestore --nologo "$target" >log 2>&1 &
+"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" --norestore --nologo "$target" >log 2>&1 &
 pid=$!
 echo pid=$pid
 /mnt/watch251 "$pid" >process.log 2>watch.err &
@@ -65,3 +81,7 @@ vmstat 5 6 | tee "$d/startup.vmstat"
 tail -5 log
 tail -4 process.log
 wait "$pid" || { echo status=$?; tail log; exit 1; }
+if test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
+    test -s "$state/profile/user/registrymodifications.xcu"
+    echo "profile251 $SST251_PROFILE_MODE $state" >/dev/cua/a
+fi

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reuse prepared sal251.o inputs and validate against the installed control.
+# Reuse prepared pipewake inputs and validate against the installed control.
 set -euo pipefail
 recipes=$(cd "$(dirname "$0")" && pwd)
 trial=$(mktemp -d /tmp/strings251.XXXXXXXX)
@@ -34,7 +34,10 @@ for name, old, new in [('rtl_allocateString', 'malloc', 'allocate'),
 code = code.replace('#include "strimp.hxx"', '#include "strimp.hxx"\n#include "string-pages251.hxx"')
 Path('strimp.cxx').write_text(code)
 lines = Path('commands').read_text().splitlines()
-objects = Path('/tmp/lo-sdk251/sal.objects').read_text().split()
+objects = Path('/tmp/lo-sdk251/pipewake/list').read_text().split()
+for stem in ('pipe', 'socket'):
+    if objects.count('/tmp/lo-sdk251/pipewake/'+stem+'.o') != 1:
+        raise ValueError('missing Solaris wakeup object '+stem)
 for unit in ['strimp', 'string', 'ustring', 'strbuf', 'ustrbuf']:
     path = 'sal/rtl/'+unit
     line, = [l for l in lines if ' -c $S/'+path+'.cxx ' in l]
@@ -61,11 +64,11 @@ link=(-mcpu=v7 -nostdlib -L"$u/lib" -Wl,--eh-frame-hdr,-rpath-link,"$u/lib:$o" $
 deps=("$o/libstdc++.so.6" "$o/libsolcompat.so.1" -lposix4 -lpthread -lthread -ldl -lnsl -lsocket -lm -lc -lw -lgcc_eh -lgcc)
 for variant in control candidate; do
     objects=$trial/objects
-    if [[ $variant == control ]]; then objects=/tmp/lo-sdk251/sal.objects; fi
+    if [[ $variant == control ]]; then objects=/tmp/lo-sdk251/pipewake/list; fi
     "$cc" "${link[@]}" -Wl,--wrap=dlsym -shared -Wl,-soname,libuno_sal.so.3,-z,defs,-z,text,--version-script=/src/sal/util/sal.map \
         "$(crt crti)" "$(crt crtbeginS)" @"$objects" /tmp/check/workdir/LinkTarget/StaticLibrary/libzlib.a \
         "${deps[@]}" "$(crt crtendS)" "$(crt crtn)" -o "$variant.so"
-    sparc-sun-solaris2.7-strip --strip-unneeded "$variant.so"
+    if [[ $variant == candidate ]]; then sparc-sun-solaris2.7-strip --strip-unneeded "$variant.so"; fi
 done
 cmp control.so "${SST251_CONTROL:?}"
 python3 - "$recipes" <<'PY'

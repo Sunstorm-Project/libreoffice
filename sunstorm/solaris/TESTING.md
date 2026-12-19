@@ -1167,15 +1167,49 @@ media251 run the following host stress check and cross build separately.
         -fno-sanitize-recover=all string-pages-test251.cxx -o "$tmp/stress"
     "$tmp/stress"
 
-    SST251_CONTROL="$staged/libreoffice/program/libuno_sal.so.3" bash string-pages251.sh
+    SST251_CONTROL="$staged/pipewake/libuno_sal.so.3" bash string-pages251.sh
 
-The build uses the prepared sal251 object list. SST251_MEDIA locates
+The build uses the prepared pipewake object list. SST251_MEDIA locates
 mutex/wrap.flags and SST251_LIBS locates the private runtime libraries
 when building from a local scratch copy. The host stress run passed all
 sizes, cross-thread destruction, reuse, mixed libc storage and empty
-pool checks. The rebuilt control matched the staged SAL byte for byte.
-The SPARC candidate was 455292 bytes versus 468116, with unchanged
-dynamic symbol contract and package-wide imports and exports. The trial
+pool checks. The original program-directory build is shadowed by the PIPE251 launcher.
+All six launches in each of the two completed control runs read the
+pipewake copy. Rebuilding with the pipe and socket replacements matched
+that active control byte for byte. The unstripped control was 686908
+bytes and the stripped candidate was 454852 bytes. These sizes cannot
+be compared as a storage saving. The dynamic contract was unchanged.
+The candidate SHA256 was
+d6ef09b328319761383be90f8bafa7a87ca7c5281213d3623ddd360dc874e86e.
+Pass PIPE251=1 and SST251_STRING_SAL pointing at the private output
+directory to office-iso.sh. The staging step compares the active control
+before replacing it. For an existing UFS installation, target the
+pipewake copy and leave the program-directory copy alone. Use
+suite-traffic251.py --require-pipewake to check the actual extents
+during initial launch and reopen and reject any inactive SAL reads. The trial
 is staged alongside application placement and symbol lookup ordering.
 Guest measurements cover their combined effect. The host stress result
 does not establish Solaris locking behavior or a RAM saving.
+
+### Fresh and reused user state
+
+The original exercise deliberately assigns a new home and profile to
+each process. Calc in the combined shared build read 4967424 bytes from
+font files and bibliography preset paths on reopen, including read-ahead.
+A fresh home also discards the previous Fontconfig cache. These reads do
+not establish that Base started or that all of them can be avoided.
+
+Keep SST251_REUSE_PROFILE unset for matched fresh-profile comparisons.
+For a separate six-launch replay with the updated office-run.sh, set
+SST251_REUSE_PROFILE=1 on the host driver and use a single guest terminal
+for Calc, Writer and Draw in that order. The Calc open creates a private
+suite home. The five following launches keep that home, the profile and
+its overrides. Each process still receives its own temporary directory,
+sampler, logs and PRNG socket. Each exit must report the same suite home
+over serial. The driver records the first path in profile251.home.
+
+A host ksh exercise of the profile setup verified creation, five reuses,
+preservation of an edited setting, rejection of a missing state and
+duplicate initialization, and isolation of fresh profiles. Guest cache
+reuse and the effect on subsequent launches still need measuring. Record
+the mode with the results and keep the first launch separate.

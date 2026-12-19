@@ -40,11 +40,14 @@ def category(path):
     return 'package'
 
 
-def extents(path):
+def extents(path, require_pipewake):
     ranges = []
     for line in path.read_text().splitlines():
         start, size, _, name = line.split('\t', 3)
-        ranges.append((int(start), int(start)+int(size), category(name)))
+        kind = category(name)
+        if require_pipewake and kind == 'sal' and name != prefix+'pipewake/libuno_sal.so.3':
+            kind = 'inactive_sal'
+        ranges.append((int(start), int(start)+int(size), kind))
     ranges.sort()
     if any(a >= b for a, b, _ in ranges) or any(a[1] > b[0] for a,b in zip(ranges, ranges[1:])):
         raise ValueError('invalid extent map')
@@ -60,7 +63,7 @@ def read(stream):
     return int(row[6]), int(row[8])
 
 
-def report(vm, ranges, apps):
+def report(vm, ranges, apps, require_pipewake):
     starts = [a for a, _, _ in ranges]
     markers = {}
     for label, sample in read_samples(vm/'symbol-io.tsv'):
@@ -105,6 +108,9 @@ def report(vm, ranges, apps):
         total = Counter()
         for phase in (*stages, 'between'):
             values = totals[app, phase]
+            if require_pipewake and (values['inactive_sal'] or
+                    (phase in ('open', 'reopen') and not values['sal'])):
+                raise ValueError((app, phase, 'expected only pipewake SAL reads'))
             total.update(values)
             print(vm.name, app, phase, sum(values.values()), *(values[k] for k in categories))
         expected = markers[app+'-reopen-exit'][1]-markers[app+'-open-start'][1]
@@ -118,9 +124,10 @@ if __name__ == '__main__':
     parser.add_argument('map', type=Path)
     parser.add_argument('vm', nargs='+', type=Path)
     parser.add_argument('--through', choices=('calc','writer','draw'), default='draw')
+    parser.add_argument('--require-pipewake', action='store_true')
     opts = parser.parse_args()
     apps = ['calc','writer','draw']
-    ranges = extents(opts.map)
+    ranges = extents(opts.map, opts.require_pipewake)
     print('run app phase read_bytes', *categories)
     for vm in opts.vm:
-        report(vm, ranges, apps[:apps.index(opts.through)+1])
+        report(vm, ranges, apps[:apps.index(opts.through)+1], opts.require_pipewake)
