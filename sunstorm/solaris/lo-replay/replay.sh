@@ -29,6 +29,7 @@ python3 /out/desktop-port.py
 python3 /out/extension-policy.py listeners /src/linguistic/source/lngsvcmgr.cxx /src/svx/source/smarttags/SmartTagMgr.cxx
 python3 /out/draw-layout.py /src
 python3 /out/writer-web.py /src
+python3 /out/calc-paint.py /src
 python3 /out/depth8.py
 python3 /out/draw-align.py
 python3 /out/icu-hook.py

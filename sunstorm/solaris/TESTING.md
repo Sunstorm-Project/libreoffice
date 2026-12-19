@@ -2099,3 +2099,38 @@ to the package. Compare trial 91 and trial 92 with the stage 78 UFS
 map and profile-reads251.py --shared --trees. Check the WriterWeb
 requests independently from ordinary Writer. Absence of one constructor
 does not rule out another request for the same tree.
+
+### Calc output EditEngine lifetime
+
+The pinned ScOutputData constructor instantiated the engine before
+SetFmtDevice, SetRefDevice, SetShowSpellErrors or SetUseStyleColor could
+discard it. DrawEdit and DrawRotated also initialized the engine before
+inspecting cells. The replay now initializes once on the first use in
+each pass. The existing per-cell reset, reference device, spelling,
+direction, language and color handling remain in place.
+
+Both changed translation units compiled for SPARC. The control relink
+matched the installed Calc library byte for byte after the normal lookup
+ordering. The candidate kept the same dynamic symbol and dependency
+contract and increased the stripped file by 16 bytes. These checks
+do not establish a working-set reduction.
+
+Create a private fixture from ss2-16. The size option is only for the
+existing test slot on a private stage 78 disk. It uses a ZIP comment,
+leaving the document content unchanged.
+
+    python3 paint-sheet251.py "$stage/blank.ods" "$tmp/strip-calc.ods" --size 6558
+
+Use that file as /mnt/strip-calc.ods on the read-only test mount. After
+the paired workload, keep the same terminal focused and run the
+following before stopping the guest.
+
+    bash paint-cycle251.sh "$vm"
+
+This opens a separate copy with a fresh profile. It never overwrites
+the saved formula workbook. Review paint-calc/open.png, down.png and
+back.png for numbered rows, bold runs, second lines and tilted labels.
+Compare against the original library. The automatic check requires a
+changed viewport on Page Down and a matching return. Identical captures
+alone cannot establish that text is present. Keep this extra run outside
+the six-launch performance counters. The 64 MiB control is visual only.
