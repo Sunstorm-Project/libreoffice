@@ -2038,3 +2038,64 @@ captures page-selected, page-caret and page-typed after moving the
 pointer off the field. Inspect text, selection and both arrow controls
 in each state. Menu callback counts alone cannot validate the field.
 These extra captures still require a UI development run.
+
+### SS2 virtual page reuse during navigation
+
+Diagnostic trial 85 used trial 70 binaries and the matching stage 61
+UFS map. After QEMU exits and flushes the frame trace, run from ss2-16.
+
+    python3 touch-report251.py "$images" "$vm/tags52" "$vm/frames84" --frames
+    python3 suite-traffic251.py --require-pipewake --split-navigation "$map" "$vm"
+
+Use navigation rows for the page counts and add the down and back rows
+for guest reads. Exclude Home setup, which alone read 7.30 MiB in Calc,
+9.48 MiB in Writer and 32.50 MiB in Draw. The default scroll group
+includes Home. The split rows summed exactly to the original group for
+every category and the default report remained byte-identical.
+
+| App | Compared pages | Changed frame across phases | Changed within a phase | Read MiB | Swap read MiB | Core read MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 726 | 360 | 224 | 24.90 | 10.23 | 3.16 |
+| Writer | 643 | 285 | 61 | 14.44 | 6.72 | 1.95 |
+| Draw | 808 | 461 | 76 | 15.58 | 8.11 | 2.01 |
+
+The probe compares the first observed data access in a phase to the last
+observed access to that virtual page earlier in the same launch. Within
+a phase it compares successive accesses. Counts overlap and a page can
+change more than once. The probe covers data references by matched code,
+excludes instruction fetches and has no PID or allocator attribution.
+A changed frame does not identify a swap read. The separate disk counters
+include the entire guest. Swap contributed 41% in Calc, 47% in Writer
+and 52% in Draw. Do not use instrumented timing for qualification.
+
+### Writer HTML configuration on demand
+
+Run from lo-replay/media251 after writer-web.py has transformed a fresh
+checkout of the pinned source.
+
+    python3 check-writer-web251.py /path/to/replayed/source
+
+The original SwModuleOptions created both HTML insert and table settings
+and SwModule created the HTML toolbar configuration unconditionally.
+The host test compiles the replayed accessors against counting providers.
+It checked separate ordinary and HTML values, setter notifications,
+repeat reads, retry on failure and toolbar cleanup after deinitialization.
+Real configuration layers and actual HTML operations still need testing.
+
+Rebuild Writer and its UI together. SwModuleOptions has changed layout.
+The diagnostic cross build rebuilt 24 affected translation units from
+the selected Writer and Writer UI object lists. dbinsdlg.cxx was absent
+from both lists. The control libraries matched the staged binaries after
+the usual symbol ordering. The candidate Writer UI imports two new
+accessors from Writer. The unchanged linked dependencies and the new
+imports were checked before staging.
+
+For trial 92 only, the UI object subset was compiled with -Oz and the
+section-header table was stripped from the test copy of libswuilo.so
+to fit the existing private UFS allocation. The program headers and
+remaining bytes from offset 52 through the last load segment matched
+the unstripped-section version. Do not apply this staging workaround
+to the package. Compare trial 91 and trial 92 with the stage 78 UFS
+map and profile-reads251.py --shared --trees. Check the WriterWeb
+requests independently from ordinary Writer. Absence of one constructor
+does not rule out another request for the same tree.

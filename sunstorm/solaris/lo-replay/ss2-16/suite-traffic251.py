@@ -63,7 +63,15 @@ def read(stream):
     return int(row[6]), int(row[8])
 
 
-def report(vm, ranges, apps, require_pipewake, emit=True):
+def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=False):
+    groups = stages
+    if split_navigation:
+        groups = {}
+        for phase, steps in stages.items():
+            if phase == 'scroll':
+                groups.update({step: [step] for step in steps})
+            else:
+                groups[phase] = steps
     starts = [a for a, _, _ in ranges]
     markers = {}
     for label, sample in read_samples(vm/'symbol-io.tsv'):
@@ -100,13 +108,13 @@ def report(vm, ranges, apps, require_pipewake, emit=True):
                 if step == 'reopen-start':
                     group = 'between'
                 else:
-                    group, = [g for g, steps in stages.items() if step in steps]
+                    group, = [g for g, steps in groups.items() if step in steps]
                 totals.setdefault((app, group), Counter()).update(values)
             if tag == last:
                 break
     for app in apps:
         total = Counter()
-        for phase in (*stages, 'between'):
+        for phase in (*groups, 'between'):
             values = totals[app, phase]
             if require_pipewake and (values['inactive_sal'] or
                     (phase in ('open', 'reopen') and not values['sal'])):
@@ -128,9 +136,12 @@ if __name__ == '__main__':
     parser.add_argument('vm', nargs='+', type=Path)
     parser.add_argument('--through', choices=('calc','writer','draw'), default='draw')
     parser.add_argument('--require-pipewake', action='store_true')
+    parser.add_argument('--split-navigation', action='store_true',
+                        help='report Home setup, Page Down and return separately')
     opts = parser.parse_args()
     apps = ['calc','writer','draw']
     ranges = extents(opts.map, opts.require_pipewake)
     print('run app phase read_bytes', *categories)
     for vm in opts.vm:
-        report(vm, ranges, apps[:apps.index(opts.through)+1], opts.require_pipewake)
+        report(vm, ranges, apps[:apps.index(opts.through)+1], opts.require_pipewake,
+               split_navigation=opts.split_navigation)
