@@ -57,6 +57,8 @@ def main():
     parser = ArgumentParser()
     for name in ('elf', 'trace', 'map', 'tags'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--app', choices=('calc','draw','writer'),
+                        help='ignore reused virtual addresses outside one application')
     parser.add_argument('--compare', type=Path,
                         help='candidate directory containing libsofficeapp.so and layout.map')
     args = parser.parse_args()
@@ -67,7 +69,7 @@ def main():
     positions = [a-addr+off for a, _, _, _ in rows]
     masks = [0]*len(rows)
     if args.compare:
-        _, candidate, strings = sections(args.compare/'libsofficeapp.so')
+        _, candidate, strings = sections(args.compare/args.elf.name)
         a, o, length = candidate[strings.index('.text')][3:6]
         after = list(layout(args.compare/'layout.map', a, length))
         offsets = {(obj, s, n): start-a+o for start,n,obj,s in after}
@@ -102,6 +104,11 @@ def main():
     # to Back are the two directions of the same navigation workload.
     nav = sum(1 << int(i) for i,t in tags if t.endswith(('-home','-down')))
     edit = sum(1 << int(i) for i,t in tags if t.endswith(('-open','-first','-edit','-break','-second','-select','-formula')))
+    if args.app:
+        active = sum(1 << int(i) for i,t in tags if t.startswith(args.app+'-'))
+        masks = [m & active for m in masks]
+        if args.compare:
+            entries = [(p,q,m & active,h) for p,q,m,h in entries if m & active]
     if args.compare:
         print('after_marker prior_pages candidate_pages prior_hb_pages candidate_hb_pages')
         for tag, mask in [('all', 0xfffffffe), ('navigation', nav)] + [

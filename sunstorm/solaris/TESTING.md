@@ -1583,3 +1583,48 @@ pages from 67 to 26. Across all marked intervals the count fell from
 3018 to 1831. These are training-trace estimates. They exclude data,
 swap, read-ahead, and any block absent from the matching trace.
 Qualification needs a separate run without the execution plugin.
+
+### Pack 70 navigation qualification and module follow-up
+
+Repeat the pack 68 suite without the execution plugin using only the
+reordered core. The other six overlay inputs compared byte for byte.
+The Solaris 2.5.1 SS2 QEMU session used 16 MiB, 8-bit X, a fresh shared
+profile, and 4 MiB/s storage. Guest shutdown and the disk check passed.
+compare-suite251.py verified the Calc formula and result, both Writer
+paragraphs and all 24 ordered Draw pages. All reopened frames matched.
+Of 25 frames, two Writer frames differed within 2 by 16 pixels and one
+Draw frame within 2 by 17 pixels, consistent with caret timing.
+
+| App | Read MiB | Write MiB | Peak RSS KiB | CPU seconds | Major faults | Down and back MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 957.89 | 172.50 | 9852 | 67.695 | 128114 | 25.41 |
+| Writer | 910.15 | 167.67 | 10016 | 76.447 | 123125 | 14.90 |
+| Draw | 939.87 | 183.41 | 9928 | 72.373 | 128812 | 15.54 |
+
+suite-traffic251.py --require-pipewake measured 3381.86 versus 2807.92
+MiB total reads, 819.84 versus 728.44 MiB swap reads, and 1054.16 versus
+702.26 MiB core reads. The full navigation group including Home read
+153.46 versus 103.14 MiB. Measuring from the completed Home marker to
+the completed Back marker excludes Home. Those intervals alone read
+80.49 versus 55.85 MiB, including 31.87 versus 25.32 MiB swap.
+read-reuse251.py with SST251_BY_SECTION=1 attributed 15.85 versus
+3.46 MiB to core .text in these intervals. With SST251_SCROLL_PAGES=1
+the number of core text file pages read in both directions fell from
+447 to 160 in Calc, 440 to 82 in Writer and 587 to 57 in Draw.
+These counts include UFS read-ahead. This is one paired run on the
+profiled workload. Scrolling remains slow and hardware testing is pending.
+
+For module replay, run executed251.py on the same run 69 trace with each
+installed pack 68 module and save the matching files under profiles as
+libswlo.so.tsv, libsclo.so.tsv and libsdlo.so.tsv alongside tags52.
+
+    PYTHONPATH=/out/media251 python3 module-replay251.py "$profiles" \
+        "$module_build" "$formatter" "$formula" "$out"
+
+Use the prior module-order251.py build, formatter demand directory,
+and formula-demand251.py changed directory. Each baseline link must
+match the original stripped library before lookup ordering. Use only
+markers for that application, since other processes can reuse addresses.
+The three links passed their controls and ABI checks. Projected navigation
+entry pages went from 224 to 196 in Writer, 162 to 129 in Calc and 86 to
+71 in Draw. No module replay savings have been measured in the guest.
