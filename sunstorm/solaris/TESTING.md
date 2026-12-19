@@ -4030,3 +4030,40 @@ were unchanged except for Draw's own image (87 to 86). The small core
 effect leaves most of its lookup cost unresolved. No guest ran. Pair
 the layouts on Solaris for actual dynamic binding, service activation,
 late plugin loads, CPU, reads, swap and graphical workload correctness.
+
+### 160 Caller and provider lookup placement
+
+Run python3 lookup-reuse251.py PLACED158 NEWDIR. Use NEWDIR as placed
+input to stage-integrated251.py with --relative-runs --definition-index.
+The generation step models the definition index on both sides and leaves
+its application to staging. The marker rejects staging without that index.
+Without it, an application-first search regressed in the offline model.
+The ordinary installation remains unchanged.
+
+The generator places symbol records and strings in first-use order,
+interleaving core caller records and provider probes, followed by module
+requests. Each module orders its own caller records. Two generations
+matched byte for byte. Run python3 check-lookup-reuse251.py PACKAGE159
+PACKAGE160 after verifying both manifests. All 3168 candidate checksums
+passed. Only the four intended files differed. Numeric symbol indices
+move, so compare ordered bucket members by name, attributes and version.
+These matched, along with resolved relocation records and other sections.
+Transfer, dependency, corruption and missing-index checks passed.
+
+The 4096-byte page LRU model includes caller symbols, names and SysV
+bucket and chain reads. It tries core alone, core then app and app then
+core, both with eager requests alone and with PLT requests appended.
+All 90 comparisons improved across 16, 32, 64, 128 and 256 page budgets.
+Example eager core-first two-library modeled misses follow.
+
+| Caller | 32 pages, 159 / 160 | 128 pages, 159 / 160 |
+| --- | ---: | ---: |
+| Writer | 9938 / 5441 | 2088 / 455 |
+| Calc | 7726 / 4772 | 1465 / 507 |
+| Draw | 7659 / 4348 | 1475 / 445 |
+
+The actual loader can search other images, compare names partially,
+resolve versions and execute PLT calls in different orders. The model
+excludes target writes, execution, read-ahead and swap. No guest ran.
+Compare 158, 159 and 160 separately under the same SS2 profile before
+adopting the pair or attributing CPU, RAM or disk savings.

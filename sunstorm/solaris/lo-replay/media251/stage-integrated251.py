@@ -35,6 +35,8 @@ def digest(path):
 
 
 def assemble(args):
+    if (args.placed/'requires-definition-index').exists():
+        require(args.definition_index, 'caller placement requires --definition-index')
     dest = args.destination.absolute()
     require(not dest.exists() and not dest.is_symlink(), dest)
     base = args.base.resolve()
