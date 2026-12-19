@@ -3961,3 +3961,32 @@ and reopen. Exercise Gregorian and non-Gregorian dates, sorting, ordinal
 suffixes and diacritic-insensitive searches, including missing provider,
 retry, repeat latency and shutdown. Check script and word boundaries and
 record first ICU load, memory, CPU and paging before claiming savings.
+
+### 158 Avoid unnecessary locale work for ordinary input
+
+Run bash input-demand251.sh with the absolute 156 core link directory
+in fresh scratch with month251.py and input-demand251.py. Repeat the
+language-link251.py link and stage with the 157 locale libraries.
+The scanner preserves the 251 month name overlay. It defers month count
+until a positive month with at most two characters needs checking,
+using the same Months sequence length as Calendar_gregorian for Gregorian
+defaults. Other calendars still use the service. Only digits and eight
+case-invariant ASCII punctuation/space characters bypass uppercase and
+native digit conversion. The original parser still interprets the input.
+
+Run python3 check-input-demand251.py. Host counting adapters compared
+8888 month/day field cases with 12 and 13 months, tested all 65536
+single UTF-16 units at the conversion gate and checked 262144 synthetic
+ordinal candidates after punctuation trimming. The guard skipped 69632
+cases with no digits or an ASCII digit at the end. Empty suffixes cannot
+pass CharClass::isLetter. This tests branch decisions, not complete ICU
+or document behavior.
+
+Both 3168-file layouts passed checksum, transfer, dependency and
+relocation checks. The core shrank 17096 file bytes including compiler
+size optimization. Three STL exports disappeared with no staged shared
+library consumer and one appeared. Direct dependencies stayed unchanged.
+No guest ran. During integrated qualification trace first provider use
+for ordinary numbers, decimal and group separators, actual dates, signed
+years, native digits, English and Portuguese ordinals, undo and reopen.
+Measure paging, memory and first-use time separately.
