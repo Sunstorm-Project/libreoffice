@@ -3266,3 +3266,49 @@ service activation, repeated loads, shutdown and actual read traffic.
 Compare startup CPU and paging on the same workload. The scan reduction
 is an ELF byte count. Filesystem readahead, demand paging and swap can
 produce different disk traffic. RAM savings are unproven.
+
+### Shared graphics memory pressure, batch 135
+
+The packaged main.xcd sets GraphicMemoryLimit to 1048576 and
+GraphicAllowedIdleTime to 10 seconds. Upstream schedules a one-second
+timer only on size changes. A single burst could exceed the budget,
+reach the callback before any image was eligible, then stay over budget
+indefinitely. Objects of 100000 bytes or less were skipped even when
+their combined footprint exceeded the budget.
+
+Replay graphic-pressure.py after graphics-storage.py. The manager now
+starts with the port's 1 MiB limit and still reads the configured values.
+It retries when the first candidate should pass the existing strict
+whole-second age check. Under pressure it prefers graphics above 100000
+bytes, then considers those down to 16 KiB. Stop after four successful
+swaps, after releasing at least 256 KiB, or below the configured limit.
+A single large graphic can exceed that byte target. Small icons and
+recently used graphics can keep the cache above the threshold. Explicit
+drops retain their existing age check and no size floor. The pass
+rechecks snapshot membership after callbacks and avoids arming a retry
+solely because a disk operation failed.
+
+Run python3 check-graphic-pressure251.py in media251. A deterministic
+host clock, fake graphics and timer exercise the generated C++ policy.
+Twenty 64 KiB objects put the test at 1280 KiB. At age one second the
+next check was scheduled ten seconds later. At age ten none qualified.
+At age eleven the recently touched object stayed and the first pass
+stopped at 1024 KiB. The next pass stopped at 960 KiB. The tests also
+covered a large object deleting another during reduction, failure,
+explicit drop and disabled swapping. These are simulated managed bytes.
+
+Compile the transformed vcl/source/graphic/Manager.cxx with native-ui251.sh
+VCL flags plus -ffunction-sections -fdata-sections. The SPARC diagnostic
+replaced Manager.o in the batch 134 core response and ordering files and
+reused the three application links. Both assemblies passed dependency,
+curl, relocation and 3153-file integrity checks. The production relocation
+loop passed the host comparisons for all four libraries. Manifest hashes
+were d9dd2850c67dd197ffb2c2582865a44e19b291cd906cfd60b15738b422090024
+for the control and
+612b69ef6dea444db892217ce619d733276ad7b484d1a8a67df85697d29d25c6
+for the opt-in relocation layout.
+
+No guest ran. During integrated qualification compare an image-heavy
+document left idle and then scrolled back, edited, saved and reopened.
+Measure swap file writes and redecodes as well as RAM, paging, timer
+latency and CPU. Check configured thresholds and disabled swapping.
