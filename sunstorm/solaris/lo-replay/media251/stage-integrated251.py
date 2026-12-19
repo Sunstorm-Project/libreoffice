@@ -68,7 +68,8 @@ def assemble(args):
                 expected = sha256(text.encode()).hexdigest()
             elif rel == Path('libreoffice/share/registry/main.xcd'):
                 drawing = runpy.run_path(str(here.parent/'drawing-buffers.py'))
-                data = drawing['defaults'](src.read_bytes().decode('utf-8')).encode('utf-8')
+                embedded = runpy.run_path(str(here.parent/'embedded-cache.py'))
+                data = embedded['defaults'](drawing['defaults'](src.read_text(encoding='utf-8'))).encode('utf-8')
                 target.write_bytes(data)
                 expected = sha256(data).hexdigest()
             else:

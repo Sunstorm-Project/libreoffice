@@ -3459,3 +3459,23 @@ flicker, stale pixels, redraw CPU, X server storage, application memory and
 paging. Exercise nested scratch allocations, disposal and reuse on both sides
 of 16384 pixels, including more than two concurrent devices. The cache
 limit applies only after release. Pixel counts exclude stride and mask depth.
+
+### Embedded object retention
+
+Apply embedded-cache.py after drawing-buffers.py. Replace svx/source/svdraw/svdetc.o
+in the core input list and ordering script for the cached SPARC link.
+Use the install preceding both drawing changes (batch 138) as the reference
+for check-drawing-buffers251.py with both new package directories. The
+comparison includes both OLE_Objects defaults and both drawing flags.
+Both 3153-file sets passed checksum, dependency, curl and relocation checks.
+No core export or direct dependency changes or new strong imports appeared.
+
+No guest ran. During integrated qualification, open documents with zero,
+two and several embedded objects. Check DrawingEngine reads its limit on
+first insertion and schedules a two-second check only over budget.
+Verify protected visible, active, modified and parent objects survive,
+subsequent retries stop within budget and cold objects reactivate correctly.
+Check Writer separately including its existing persistence path for modified
+objects, formula and chart round trips, undo, save and reopen. Measure
+component residency, paging and repeat activation latency with the two-object
+defaults and larger overrides. Neither default limits the size of an object.
