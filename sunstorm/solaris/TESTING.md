@@ -2970,3 +2970,41 @@ the provider appears only for an actual write and check its mapping after
 return. Withhold the provider in an isolated test and check the caller's
 error and recovery. Check first-use latency, disk traffic, CPU and paging.
 The native package and a complete fresh replay have not yet been run.
+
+### 128 — Configuration allocation and release
+
+The COMPACT251 path in optional251.sh now packs localized values and
+sets alongside the existing per-type pools for properties, localized
+properties, groups and NodeMap entries. Each type keeps its own pages.
+A sorted vector of page addresses replaces one tree node per page.
+Four occupancy lists favor fuller pages. Empty pages return to the
+C++ allocator. The directory frees its capacity on the last release.
+Live objects never move. Neither memory returned to Solaris nor page
+residency follows directly from these counts.
+
+From media251 compile the host probe in a scratch directory.
+
+```sh
+clang++ -std=c++20 -O1 -Wall -Wextra -Werror -pthread \
+    -fsanitize=address,undefined -fno-sanitize-recover=all \
+    check-compact251.cxx -o "$tmp/probe"
+"$tmp/probe"
+```
+
+To compare the old implementation, copy the probe beside compact251.hxx
+from a520e7422 and compile there with -DCONTROL251. Both passed the
+sanitizer run including map insert, copy, swap, erase, retained pointers
+and six threads allocating and releasing 72000 objects across threads.
+For the same 16-page synthetic workload, the old policy retained 11
+pages and the new policy retained 8 after the sparse population drained.
+This workload deliberately stresses fragmentation. It does not predict
+a percentage improvement for an office process.
+
+Rebuild all 31 configmgr objects with matching headers. The diagnostic
+SPARC control matched the 495512-byte values121 link before placement.
+The candidate was 498968 bytes. The initial arithmetic introduced a
+.udiv import on SPARC V7. Constant thresholds removed it, restoring the
+control's dynamic contract. The placed trial 122 library is 494284 bytes.
+Regenerate placement and package space before guest qualification.
+Check startup, configuration tree loading, language changes, overrides,
+document close and reopen, CPU and paging in the combined run.

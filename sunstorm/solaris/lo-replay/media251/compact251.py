@@ -10,9 +10,9 @@ def change(unit,key,value):
 # Restrict the allocator to NodeMap, not unrelated configuration maps.
 change('nodemap','typedef config_map< rtl::Reference< Node > > NodeMapImpl;', '''using NodeMapImpl=std::map<OUString,rtl::Reference<Node>,LengthContentsCompare,
     Compact251<std::pair<const OUString,rtl::Reference<Node>>>>;''')
-for name in ('PropertyNode','LocalizedPropertyNode','GroupNode'):
+for name in ('PropertyNode','LocalizedPropertyNode','GroupNode','LocalizedValueNode','SetNode'):
     key='class '+name+': public Node {\npublic:'
-    if name!='PropertyNode':
+    if name not in ('PropertyNode','SetNode'):
         key='class '+name+' : public Node\n{\npublic:'
     change(name.lower(),key,key+'''
     static void* operator new(std::size_t n) {

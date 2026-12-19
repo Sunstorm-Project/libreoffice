@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <map>
+#include <vector>
 #include <mutex>
 #include <memory>
 #include <cstddef>
@@ -18,9 +20,22 @@ template<class T> struct Pages251 {
         std::size_t issued=0,used=0;
     };
     std::mutex guard;
-    std::map<void*,Page*,std::less<void*>> index;
-    Page *head=nullptr;
+    // Binary search touches only this dense directory until the final
+    // owner is known. slots is the first member of a standard-layout Page.
+    static_assert(offsetof(Page,slots)==0);
+    std::vector<Page*> index;
+    Page *available[4]{};
+    // Avoid a software unsigned divide on SPARC V7. Full pages are
+    // outside all lists, so band() only has to classify partial pages.
+    static unsigned band(std::size_t used) {
+        if(used >= (count+1)/2)return used >= (3*count+3)/4 ? 3 : 2;
+        return used >= (count+3)/4 ? 1 : 0;
+    }
+    auto upper(void* ptr) {
+        return std::upper_bound(index.begin(),index.end(),ptr,std::less<void*>());
+    }
     void push(Page *p){
+        Page*& head=available[band(p->used)];
         p->prev=nullptr;
         p->next=head;
         if(head)head->prev=p;
@@ -28,36 +43,46 @@ template<class T> struct Pages251 {
     }
     void unlink(Page *p){
         if(p->prev)p->prev->next=p->next;
-        else head=p->next;
+        else available[band(p->used)]=p->next;
         if(p->next)p->next->prev=p->prev;
     }
     void *get(){
         std::lock_guard<std::mutex> hold(guard);
+        Page* head=nullptr;
+        for(int i=3;i>=0 && !head;--i)head=available[i];
         if(!head){
             std::unique_ptr<Page> p(new Page);
-            index.emplace(&p->slots[0],p.get());
-            push(p.release());
+            index.insert(upper(p.get()),p.get());
+            head=p.release();
+            push(head);
         }
         Page *p=head;
         Slot *s=p->free;
         if(s)p->free=s->next;
         else s=&p->slots[p->issued++];
-        if(++p->used==count)unlink(p);
+        const auto next=p->used+1;
+        if(next==count || band(next)!=band(p->used)){
+            unlink(p);
+            ++p->used;
+            if(next<count)push(p);
+        }else ++p->used;
         return s;
     }
     void put(void *ptr) noexcept {
         if(!ptr)return;
         std::lock_guard<std::mutex> hold(guard);
-        auto it=index.upper_bound(ptr);
+        auto it=upper(ptr);
         if(it==index.begin())std::abort();
-        Page *p=(--it)->second;
+        Page *p=*--it;
         if(!std::less<void*>()(ptr,p->slots+p->issued))std::abort();
-        if(p->used--==count)push(p);
-        if(!p->used){
-            unlink(p);
+        const bool move=p->used==1 || p->used==count || band(p->used-1)!=band(p->used);
+        if(move && p->used!=count)unlink(p);
+        if(!--p->used){
             index.erase(it);
+            if(index.empty())std::vector<Page*>().swap(index);
             delete p;
         }else{
+            if(move)push(p);
             auto *s=::new(ptr) Slot;
             s->next=p->free;
             p->free=s;
