@@ -10,11 +10,20 @@ if [[ ${1:-} == --link ]]; then
     test -n "${SST251_HB:?}" && test -n "${SST251_HB_SUBSET:?}"
     export trial
     cd "$trial"
-    python3 "$recipes/block-order251.py" "$reference" "${SST251_MATCHED_BLOCKS:?}" \
-        changes.tsv --archive "$SST251_HB" --archive "$SST251_HB_SUBSET" >executed.ld
-    if [[ ${SST251_DATA_ORDER:-0} == 1 ]]; then
-        python3 "$recipes/data-order251.py" "$reference" "$SST251_MATCHED_BLOCKS" \
-            changes.tsv --archive "$SST251_HB" --archive "$SST251_HB_SUBSET" >immutable.ld
+    if [[ -n ${SST251_PROFILE_LINK:-} ]]; then
+        # This mode replays the exact object list mapped by the traced link.
+        test "${SST251_DATA_ORDER:-0}" = 0
+        cmp "$SST251_PROFILE_LINK/changes.tsv" changes.tsv
+        python3 "$recipes/mapped-order251.py" "$SST251_PROFILE_LINK/limited/libsofficeapp.so" \
+            "${SST251_MATCHED_BLOCKS:?}" "$SST251_PROFILE_LINK/limited/layout.map" \
+            "${SST251_PROFILE_TAGS:?}" >executed.ld
+    else
+        python3 "$recipes/block-order251.py" "$reference" "${SST251_MATCHED_BLOCKS:?}" \
+            changes.tsv --archive "$SST251_HB" --archive "$SST251_HB_SUBSET" >executed.ld
+        if [[ ${SST251_DATA_ORDER:-0} == 1 ]]; then
+            python3 "$recipes/data-order251.py" "$reference" "$SST251_MATCHED_BLOCKS" \
+                changes.tsv --archive "$SST251_HB" --archive "$SST251_HB_SUBSET" >immutable.ld
+        fi
     fi
     source "$recipes/shared-link251.inc"
     exit 0

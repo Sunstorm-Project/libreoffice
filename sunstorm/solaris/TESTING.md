@@ -1522,3 +1522,64 @@ UNO helper from 67. Core data ordering stays disabled. The sequential
 suite exercises unprinted documents only. Separately qualify first and
 repeat menu and API jobs, settings, cancellation, job listener event
 order and disposal before enabling this profile for release.
+
+### Pack 68 combined qualification
+
+The Solaris 2.5.1 SS2 QEMU run used 16 MiB, 8-bit X, a shared fresh
+profile, sequential apps and a 4 MiB/s disk cap. compare-suite251.py,
+suite-traffic251.py --require-pipewake and profile-reads251.py --shared
+--trees completed. The guest exited and its disk check passed.
+
+| App | Guest reads MiB | Writes MiB | Peak RSS KiB | CPU seconds | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 1141.40 | 185.08 | 9972 | 74.047 | 152609 |
+| Writer | 1090.30 | 179.53 | 9880 | 80.088 | 147499 |
+| Draw | 1150.16 | 201.90 | 9904 | 78.248 | 157281 |
+
+Relative to pack 66, total reads fell from 3460.52 to 3381.86 MiB,
+swap reads from 833.32 to 819.84 MiB and edit plus navigation reads
+from 428.81 to 409.61 MiB. All three peak RSS samples increased.
+Writer alone read 24.10 MiB from Home through Page Down and return.
+Even at the disk cap that requires over six seconds of transfer.
+This single comparison does not establish repeatability or usability.
+
+The numeric formula and result, both Writer paragraphs and 24 Draw
+pages survived. All three reopened frames matched. Of 25 frames, 20
+matched exactly. Four Writer frames differed within 2 by 16 pixels
+and one Draw frame within 2 by 17 pixels, consistent with caret timing.
+Both Draw launches still requested Writer and Impress. Writer still
+requested WriterWeb. The trace does not identify the requesting caller.
+No claim of eliminating a whole tree or independently measuring the print
+helper follows from this run. Physical SPARC testing remains pending.
+
+### Navigation placement from the current SPARC link
+
+Run 69 used pack 68 unchanged with executed251, 16 MiB and a shared
+profile. Keep this execution diagnostic separate from qualification.
+The trace reported 1042674 records, zero overflows and 31 markers.
+The saved content checks passed. Compared with 68, 19 frames matched
+exactly and six Writer frames differed within 2 by 16 pixel rectangles.
+executed251.py matched 233685 records against the installed core.
+The recorded .text digest matched the unstripped limited ELF.
+
+For a replay of the same object list, set SST251_PROFILE_LINK to the
+absolute pack 68 build directory with changes.tsv and limited/ containing
+libsofficeapp.so and layout.map. Keep the original archives and source
+objects unchanged. Set SST251_PROFILE_TAGS to the full marker file and
+SST251_MATCHED_BLOCKS to the executed251.py output. Keep the original
+SST251_REFERENCE_ELF control. Leave SST251_DATA_ORDER unset.
+
+    cp "$SST251_PROFILE_LINK/changes.tsv" "$out/"
+    bash suite-coverage251.sh --link "$out"
+    base="$SST251_PROFILE_LINK/limited"
+    python3 mapped-order251.py "$base/libsofficeapp.so" "$SST251_MATCHED_BLOCKS" \
+        "$base/layout.map" "$SST251_PROFILE_TAGS" --compare "$out/limited"
+
+Pack 70 retained 23403 definitions, 1523 imports and 407526 relocations.
+The report projects block entry offsets within identical input sections
+onto the new map. The union of 4 KiB pages for the six intervals after
+Home and Page Down dropped from 764 to 303, including HarfBuzz entry
+pages from 67 to 26. Across all marked intervals the count fell from
+3018 to 1831. These are training-trace estimates. They exclude data,
+swap, read-ahead, and any block absent from the matching trace.
+Qualification needs a separate run without the execution plugin.
