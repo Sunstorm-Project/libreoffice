@@ -1,13 +1,19 @@
 std::shared_ptr<bool> picking;
 bool valid(int i) const {return i>=0 && size_t(i)<part.options.size();}
 void do_insert(int pos,const OUString& text,const OUString* id,const OUString* icon,VirtualDevice* image) override {
-    if(icon || image) fail251(model->file,part.id,__func__);
     if(part.combo->sorted) {
         pos=std::upper_bound(part.options.begin(),part.options.end(),text,
             [](const OUString& value,const auto& row){return value<row.m_sItem;})-part.options.begin();
     } else if(!valid(pos)) pos=part.options.size();
     for(auto& cut:part.combo->cuts) if(cut>pos) ++cut;
     part.options.emplace(part.options.begin()+pos,text,id?*id:OUString());
+    part.combo->shiftArt(pos,1);
+    if((icon && !icon->isEmpty()) || image) {
+        auto s=std::make_unique<Surface251>();
+        if(icon && !icon->isEmpty()) s->name=*icon;
+        else s->bitmap=image->GetBitmap(Point(),image->GetOutputSize());
+        part.combo->art[pos]=std::move(s);
+    }
     if(part.choice>=pos) ++part.choice;
     part.dirtyState=true;part.optionsChanged=true;
 }
@@ -24,7 +30,7 @@ void do_set_active_id(const OUString& id) override {
 }
 int get_count() const override {return int(part.options.size());}
 void clear() override {
-    part.combo->cuts.clear();
+    part.combo->art.clear();part.combo->cuts.clear();
     part.combo->recent.clear();if(part.edit) set_entry_text(OUString());
     part.options.clear();part.choice=-1;part.dirtyState=true;part.optionsChanged=true;
 }
@@ -32,6 +38,7 @@ int get_active() const override {return (valid(part.choice)?part.choice:-1);}
 void remove(int i) override {
     if(valid(i)) {
         for(auto& cut:part.combo->cuts) if(cut>i) --cut;
+        part.combo->shiftArt(i,-1);
         part.options.erase(part.options.begin()+i);
         if(part.choice==i) part.choice=-1;
         else if(part.choice>i) --part.choice;

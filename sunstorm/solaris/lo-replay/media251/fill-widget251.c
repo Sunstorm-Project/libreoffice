@@ -182,6 +182,39 @@ void native_add(Widget parent,const char *label,int cascade,int enabled,int kind
     XtSetSensitive(w,enabled);
     XmStringFree(text);
 }
+/* Synchronous context menus share the lazy cascade callbacks above. */
+static void context_unmap251(Widget pane,XtPointer data,XtPointer event) {
+    *(int *)data=1;
+}
+int native_context251(Window parent,int x,int y,void *menu,void (*populate)(void*,void*)) {
+    Widget shell,anchor,pane;
+    Window child,root;
+    int xx,yy,closed=0;
+    Cardinal count=0;
+    XButtonEvent event;
+    if(!display || !ctx || !parent) return -1;
+    root=DefaultRootWindow(display);
+    if(!XTranslateCoordinates(display,parent,root,x,y,&xx,&yy,&child)) return -1;
+    shell=XtVaAppCreateShell("context","Office",overrideShellWidgetClass,display,
+        XtNmappedWhenManaged,False,XtNwidth,1,XtNheight,1,NULL);
+    anchor=XtVaCreateManagedWidget("anchor",xmRowColumnWidgetClass,shell,NULL);
+    XtRealizeWidget(shell);
+    pane=XmCreatePopupMenu(anchor,"context",NULL,0);
+    populate(menu,pane);
+    XtVaGetValues(pane,XmNnumChildren,&count,NULL);
+    if(!count) { XtDestroyWidget(shell);return -1; }
+    memset(&event,0,sizeof(event));
+    event.type=ButtonPress;event.button=Button3;event.display=display;
+    event.window=XtWindow(anchor);event.root=root;event.x_root=xx;event.y_root=yy;
+    event.time=XtLastTimestampProcessed(display);
+    XtAddCallback(pane,XmNunmapCallback,context_unmap251,(XtPointer)&closed);
+    XmMenuPosition(pane,&event);
+    XtManageChild(pane);
+    while(!closed && XtIsManaged(pane)) XtAppProcessEvent(ctx,XtIMAll);
+    XtRemoveCallback(pane,XmNunmapCallback,context_unmap251,(XtPointer)&closed);
+    XtDestroyWidget(shell);
+    return closed?0:-1;
+}
 int native_focus(Widget menu, XKeyEvent *key) {
     XEvent event;
     WidgetList buttons;

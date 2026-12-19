@@ -47,7 +47,7 @@ if k=='SpinButton':
             if(status!=rtl_math_ConversionStatus_Ok || !end || end!=p.text.getLength() || !std::isfinite(value)) value=p.number;
         } else if(parsed==TRISTATE_FALSE) value=p.number;
         auto before=p.number;
-        set_floating_point_value(value+p.direction*p.delta);
+        set_floating_point_value(p.step251(value,p.delta,p.low,p.high));
         if(before!=p.number) signal_value_changed();
         if(!p.direction) signal_focus_out();
     }
@@ -101,7 +101,7 @@ else:
         if(p.typing){signal_changed();return;}
         if(!p.direction){signal_focus_out();return;}
         auto& f=GetFormatter();
-        f.Commit();f.SetValue(f.GetValue()+p.direction*f.GetSpinSize());signal_value_changed();
+        f.Commit();f.SetValue(p.step251(f.GetValue(),f.GetSpinSize(),f.GetMinValue(),f.GetMaxValue()));signal_value_changed();
     }
 
     """)

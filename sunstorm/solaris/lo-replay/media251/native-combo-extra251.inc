@@ -13,11 +13,15 @@ static void combo_pick251(Widget w,XtPointer data,XtPointer call) {
     }
     form_change251(w,data,call);
 }
-static void combo_image251(Widget w,const struct combo251 *state,int index,int selected,struct binding251 *b) {
+static void combo_image251(Widget w,const struct combo251 *state,int index,int selected,const char *text,struct binding251 *b) {
     struct command251 row={0};
     if(state->owner && state->render) {
         row.icon=state->render(state->owner,index,selected);
         if(!row.icon) {b->form->result=-1;return;}
+    }
+    if(state->icons) {
+        row.icon=state->icons[index];
+        row.text=text;
     }
     if(!command_icon251(w,&row)) b->form->result=-1;
 }

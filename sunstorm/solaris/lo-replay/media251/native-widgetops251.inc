@@ -228,7 +228,7 @@ static int widget_op251(void *handle,int operation,int *args) {
                 Widget tab=NULL;
                 XtVaGetValues(w,XmNuserData,&tab,NULL);
                 if(!tab) return b->form->layout[i].hidden;
-                return paint_icon251(tab,b->state->icon,&b->icon);
+                return paint_icon251(tab,b->state->icon,&b->icon,1);
             }
         }
         return button_icon251(b);

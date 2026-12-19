@@ -1628,3 +1628,24 @@ markers for that application, since other processes can reuse addresses.
 The three links passed their controls and ABI checks. Projected navigation
 entry pages went from 224 to 196 in Writer, 162 to 129 in Calc and 86 to
 71 in Draw. No module replay savings have been measured in the guest.
+
+### Shared Motif controls and symbolic images
+
+Regenerate Weld adapters and the inventory, then run check-native251.py.
+Build strict-dialog251 and motif-builder251 with the native UI flags.
+For the ordered core link, replace strict-dialog251.o and stock251.o
+with those objects in changes.tsv. The executed section list must use
+the same paths as the object lists. Compare the control to stock251.so
+and audit the limited link against the existing PDF demand profile.
+
+Regenerate fill-widget251.c with fill-panel251.py before compiling.
+Link the current native panel, widget and drop objects together. Check
+Motif imports against libXm.so.3 and deploy the plugin and core as a
+pair. Check both form v30 entry points, popup v4 and embedded canvas v2.
+
+The SPARC cross-build produced a header-only missing-signature report.
+The plugin passed the Motif import check. These checks do not exercise
+live controls. In an 8-bit CDE session check mixed toggles, changing
+button captions, disabled groups, menu icons, editable combos with sorted
+images, and multiline buffer contents across Writer, Calc and Draw.
+Check application windows and interaction before reporting UI coverage.

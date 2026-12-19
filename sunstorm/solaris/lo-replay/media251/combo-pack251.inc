@@ -2,6 +2,16 @@
         auto& c=*p.combo;
         OStringBuffer rows;
         c.indices.clear();
+        c.icons.clear();
+        if(!c.art.empty() && !c.wire.render) {
+            c.icons.resize(p.options.size(),nullptr);
+            for(auto& [index,s]:c.art) {
+                if(index<0 || size_t(index)>=c.icons.size()) return false;
+                if(!s->callbacks.width && !s->prepare(layout251{})) return false;
+                c.icons[index]=&s->callbacks;
+            }
+        }
+        c.wire.icons=c.icons.empty()?nullptr:c.icons.data();
         auto append=[&](int i) {
             OString bytes;
             if(!encode(p.options[i].m_sItem,bytes)) return false;

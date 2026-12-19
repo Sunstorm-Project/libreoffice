@@ -28,9 +28,9 @@ struct Commands251 {
     void erase(const OUString& id){
         if(auto* p=find(id)) entries.erase(entries.begin()+(p-entries.data()));
     }
-    void add(int i,const OUString& id,const OUString& label,int kind){
+    Command251& add(int i,const OUString& id,const OUString& label,int kind){
         if(!at(i)) i=entries.size();
-        entries.insert(entries.begin()+i,Command251{id,label,{},{},kind});
+        return *entries.insert(entries.begin()+i,Command251{id,label,{},{},kind});
     }
     bool read(MotifNode251& n) {
         auto& props=n.props;
@@ -46,7 +46,7 @@ struct Commands251 {
         e.enabled=props[u"sensitive"_ustr]!=u"False";
         e.active=props[u"active"_ustr]==u"True";
         e.accessible=n.atk[u"AtkObject::accessible-name"_ustr];
-        if(n.parent && n.parent->type==u"GtkToolbar" && !props[u"icon-name"_ustr].isEmpty())
+        if(!props[u"icon-name"_ustr].isEmpty())
             e.setArt(props[u"icon-name"_ustr],{});
         e.tip=props[u"tooltip-text"_ustr];
         return true;

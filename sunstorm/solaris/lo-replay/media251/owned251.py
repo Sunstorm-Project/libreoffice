@@ -6,7 +6,7 @@ for module in 'sc sw sd cui svx sfx2 vcl svtools filter framework'.split():
     for path in (P('/src')/module).glob('uiconfig/**/*.ui'):
         tree=ET.parse(path)
         if any(tree.find("./object[@class='"+x+"']") is not None for x in ('GtkDialog','GtkMessageDialog','GtkMenu','GtkPopover','GtkAssistant','GtkBox','GtkGrid','GtkFrame')) and all(
-            o.get('class') in ['Gtk'+k for k in families]+['GtkSizeGroup','GtkButtonBox','AtkObject','GtkAdjustment','GtkViewport','GtkComboBoxText','GtkListStore','GtkTreeViewColumn','GtkCellRendererText','GtkTreeSelection','GtkToolButton','GtkToggleToolButton','GtkRadioToolButton','GtkSeparatorToolItem','GtkMenuItem','GtkCheckMenuItem','GtkRadioMenuItem','GtkSeparatorMenuItem','GtkImageMenuItem'] for o in tree.iter('object')):
+            o.get('class') in ['Gtk'+k for k in families]+['GtkSizeGroup','GtkButtonBox','AtkObject','GtkAdjustment','GtkViewport','GtkComboBoxText','GtkListStore','GtkTreeStore','GtkTextBuffer','GtkMenuToolButton','GtkCellRendererPixbuf','GtkTreeViewColumn','GtkCellRendererText','GtkTreeSelection','GtkToolButton','GtkToggleToolButton','GtkRadioToolButton','GtkSeparatorToolItem','GtkMenuItem','GtkCheckMenuItem','GtkRadioMenuItem','GtkSeparatorMenuItem','GtkImageMenuItem'] for o in tree.iter('object')):
             files.add(path.name)
 assert {'deletecells.ui','scrollbars.ui'} <= files
 P('owned-files251.inc').write_text(''.join('u"'+x+'",\n' for x in sorted(files)))
@@ -143,8 +143,8 @@ for k in families:
         body.append('''bool get_active() const override {return part.active;}
         void do_set_active(bool v) override {model->activate(part,v);}''')
     if k=='CheckButton':
-        body.append('''TriState get_state() const override {return (part.active?TRISTATE_TRUE:TRISTATE_FALSE);}
-        void do_set_state(TriState v) override {if(v==TRISTATE_INDET) fail251(model->file,part.id,__func__);else model->activate(part,v==TRISTATE_TRUE);}''')
+        body.append('''TriState get_state() const override {return part.mixed?TRISTATE_INDET:(part.active?TRISTATE_TRUE:TRISTATE_FALSE);}
+        void do_set_state(TriState v) override {model->activate(part,v==TRISTATE_TRUE,v==TRISTATE_INDET);}''')
     if numeric:
         exec(P('spin-owned251.py').read_text())
     if numeric or k in ('Entry','TextView'):

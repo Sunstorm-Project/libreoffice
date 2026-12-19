@@ -15,7 +15,7 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
     /* Reuse the existing prefix. If the sequence changes class, retire
        the tail before appending new gadgets. Xt may defer destruction. */
     {
-        int reuse=0,custom=state->render!=NULL;
+        int reuse=0,custom=state->render!=NULL || state->icons!=NULL;
         for(j=0;j<(int)count;j++) {
             Widget child=children[j];
             if(j>=a->length ||
@@ -46,7 +46,7 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
                     XmNmarginBottom,(state->recent && j==state->recent-1)?6:2,NULL);
                 XmStringFree(item);
             }
-            if(custom) combo_image251(button,state,index,index==a->checked,binding);
+            if(custom) combo_image251(button,state,index,index==a->checked,text,binding);
             if(index==a->checked && j>=state->recent) selected=button;
             text+=strlen(text)+1;
         }

@@ -14,10 +14,11 @@ struct canvas251 {
     void *keyOwner;
     void (*configure)(void *);
     int (*key)(void *,int,unsigned long,unsigned int,const char *,int);
+    int symbol;
 };
 enum widgetop251 {APPLY251,FOCUS251,HASFOCUS251,HASCHILDFOCUS251,GRAB251,HASGRAB251,UNGRAB251,GEOMETRY251,RESIZE251,ATTENTION251,READTEXT251,SELECTTEXT251,EDITCONFIG251,WRITETEXT251,VISIBLEGEOMETRY251,ICON251,LISTREAD251,LISTSCROLL251,LISTBOX251,LISTREDRAW251,READAXIS251,WRITEAXIS251,ATTACHDROP251,COPY251,CUT251,PASTE251,POPUPSHOWN251,COMBO_WIDTH251,STYLE251,TOOLMOD251,TOOLDROP251,ANCHOR251,ROWAT251,SELMODE251,EDITCELL251,ENDCELL251,SCROLLDIR251,MASK251,ATTACHLOCAL251,ALIGNFIELD251,ACCESSCOLORS251,DRAGBIND251,DRAGRELEASE251};
 struct style251 { const char *pattern,*hint,*caption; int roleSet,role,overwrite,wrap,inkSet,ink; struct widgetops251 *mnemonic; };
-struct combo251 {const char *rows,*entry; const int *indices; int recent,maxRows; void *owner; struct canvas251 *(*render)(void *,int,int); int (*menu)(void *,int,unsigned long,int,int);};
+struct combo251 {struct canvas251 **icons; const char *rows,*entry; const int *indices; int recent,maxRows; void *owner; struct canvas251 *(*render)(void *,int,int); int (*menu)(void *,int,unsigned long,int,int);};
 struct adjustment251 {int value,upper,page,step,jump,thickness,mask;};
 struct celledit251 {int row,col; const char *text;};
 struct edit251 {

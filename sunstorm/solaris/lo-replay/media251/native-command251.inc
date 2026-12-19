@@ -36,7 +36,7 @@ static Widget build_commands251(Widget pane,struct command251 *rows,int count,
     }
     return pane;
 }
-int sst251_popup_v3(unsigned long window,int x,int y,struct command251 *rows,int count,int *cancel) {
+int sst251_popup_v4(unsigned long window,int x,int y,struct command251 *rows,int count,int *cancel) {
     struct choice_menu251 *state;
     int result;
     Widget shell,anchor,pane;

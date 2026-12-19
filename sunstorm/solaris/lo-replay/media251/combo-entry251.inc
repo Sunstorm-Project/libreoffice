@@ -84,7 +84,16 @@ void make_sorted() override {
         for(int i=0;i<get_count();++i)
             if(get_text(i)<text || (i<selected && get_text(i)==text)) ++part.choice;
     }
-    std::stable_sort(part.options.begin(),part.options.end(),
-        [](const auto& a,const auto& b){return a.m_sItem<b.m_sItem;});
+    std::vector<int> order;
+    for(int i=0;i<get_count();++i) order.push_back(i);
+    std::stable_sort(order.begin(),order.end(),[&](int a,int b){return get_text(a)<get_text(b);});
+    auto old=std::move(part.options);
+    part.options.clear();part.options.reserve(order.size());
+    auto art=std::move(c.art);c.art.clear();
+    for(int i:order) {
+        auto it=art.find(i);
+        if(it!=art.end()) c.art[int(part.options.size())]=std::move(it->second);
+        part.options.push_back(std::move(old[i]));
+    }
     part.optionsChanged=true;
 }

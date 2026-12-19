@@ -154,6 +154,12 @@ struct Part251 {
     }
     double low=0,high=100,number=0,delta=1,jump=10;
     unsigned digits=0;
+    bool wrapSpin=false;
+    double step251(double value,double step,double minimum,double maximum) const {
+        if(wrapSpin && direction>0 && value>=maximum) return minimum;
+        if(wrapSpin && direction<0 && value<=minimum) return maximum;
+        return value+direction*step;
+    }
     int direction=0;
     bool typing=false;
     // Keep the UI hierarchy even when layout flattens boxes for Xt.
@@ -177,7 +183,7 @@ struct Part251 {
     Date date() const {return Date(cal.day,cal.month,cal.year);}
     double percent=0;
     int kind=-1, response=-1, length=0;
-    bool enabled=true, visible=true, active=false, select=false;
+    bool enabled=true, visible=true, active=false, select=false, mixed=false;
 #include "masked251.inc"
     bool dirtyText=false,dirtyState=false,dirtySensitive=false,dirtyVisible=false;
 };
@@ -247,7 +253,8 @@ struct FormModel251 {
             if(node==&part) p.parent=node;
         }
     }
-    void activate(Part251& p,bool value) {
+    void activate(Part251& p,bool value,bool mixed=false) {
+        if(p.mixed!=mixed) {p.mixed=mixed;p.dirtyText=true;}
         if(value && p.kind==RADIO251)
             for(auto& q:parts) if(q.kind==RADIO251 && q.group==p.group) {
                 q.active=false; q.dirtyState=true;
@@ -265,26 +272,39 @@ struct FormModel251 {
             update(this,index,items[index].checked);
         }
     }
+    // Reading a missing property must not populate the model with empty map nodes.
+    static const OUString& property251(const auto& values,const OUString& key) {
+        auto it=values.find(key);
+        static const OUString empty;
+        return it==values.end()?empty:it->second;
+    }
     bool parse(MotifTree251& tree){
         if(tree.unsupported) return false;
         for(auto& menu:tree.menus) {
             parts.emplace_back();
             auto& p=parts.back();p.id=menu.id;p.type=menu.type;
             p.commands=std::make_shared<Commands251>();
-            for(auto& item:tree.entries) if(item.parent==&menu && !p.commands->read(item)) return false;
+            for(auto& item:tree.entries) if(item.parent==&menu) {
+                if(!p.commands->read(item)) return false;
+                if(item.props.count(u"image"_ustr)) {
+                    OUString name;
+                    if(!tree.icon251(item.props[u"image"_ustr],name)) return false;
+                    p.commands->entries.back().setArt(name,{});
+                }
+            }
         }
         if(tree.nodes.empty()) return !tree.menus.empty();
         auto& top=tree.nodes.front();
         popup=top.type==u"GtkPopover";
         bool assistant=top.type==u"GtkAssistant";
         if(top.parent || (!embedded && !popup && !assistant && top.type!=u"GtkDialog" && top.type!=u"GtkMessageDialog")) return false;
-        window.modal=top.props[u"modal"_ustr]!=u"False";
-        window.resizable=top.props[u"resizable"_ustr]!=u"False";
-        window.center=top.props[u"window-position"_ustr]==u"center-on-parent";
+        window.modal=property251(top.props,u"modal"_ustr)!=u"False";
+        window.resizable=property251(top.props,u"resizable"_ustr)!=u"False";
+        window.center=property251(top.props,u"window-position"_ustr)==u"center-on-parent";
         if(assistant) {
             if(tree.nodes.size()!=1) return false;
             wizard=&parts.emplace_back();wizard->id=top.id;wizard->type=top.type;
-            title=top.props[u"title"_ustr];dialogId=top.id;
+            title=property251(top.props,u"title"_ustr);dialogId=top.id;
             auto add=[&](int id,StandardButtonType type) {
                 auto& p=parts.emplace_back();p.kind=ACTION251;p.response=id;
                 p.id=u"wizard-action-"_ustr+OUString::number(id);p.type=u"GtkButton"_ustr;
@@ -296,10 +316,10 @@ struct FormModel251 {
             return true;
         }
         if(interimHost && !tree.images.empty()) {
-            stripStart=top.props[u"margin-start"_ustr].toInt32();
-            stripEnd=top.props[u"margin-end"_ustr].toInt32();
+            stripStart=property251(top.props,u"margin-start"_ustr).toInt32();
+            stripEnd=property251(top.props,u"margin-end"_ustr).toInt32();
         }
-        title=top.props[u"title"_ustr];dialogId=top.id;
+        title=property251(top.props,u"title"_ustr);dialogId=top.id;
         int actions=0;
         std::map<MotifNode251*,Part251*> nodes;
         for(auto& n:tree.nodes){
@@ -308,14 +328,26 @@ struct FormModel251 {
                 if(!list) return false;
                 if(!list->columns) list->columns=std::make_unique<Columns251>();
                 auto& cols=*list->columns;
-                cols.headers=n.parent->props[u"headers-visible"_ustr]!=u"False";
+                cols.headers=property251(n.parent->props,u"headers-visible"_ustr)!=u"False";
                 auto& col=cols.at(cols.specs.size());
-                col.title=n.props[u"title"_ustr];
-                col.visible=n.props[u"visible"_ustr]!=u"False";
-                col.width=std::max(0,int(n.props[u"fixed-width"_ustr].toInt32()));
+                col.title=property251(n.props,u"title"_ustr);
+                col.visible=property251(n.props,u"visible"_ustr)!=u"False";
+                col.width=std::max(0,int(property251(n.props,u"fixed-width"_ustr).toInt32()));
                 continue;
             }
             if(n.parent && n.parent->type==u"GtkTreeViewColumn" && n.type==u"GtkCellRendererText") continue;
+            if(n.parent && (n.parent->type==u"GtkComboBox" || n.parent->type==u"GtkComboBoxText")) {
+                if(n.type==u"GtkCellRendererText" || n.type==u"GtkCellRendererPixbuf") continue;
+                if(n.type==u"GtkEntry" && n.internal=="entry" && nodes[n.parent] && nodes[n.parent]->edit) {
+                    auto& combo=*nodes[n.parent];
+                    if(n.props.count(u"text"_ustr)) combo.text=property251(n.props,u"text"_ustr);
+                    if(n.props.count(u"width-chars"_ustr))
+                        combo.edit->columns=std::max(1,int(property251(n.props,u"width-chars"_ustr).toInt32()));
+                    combo.edit->editable=property251(n.props,u"editable"_ustr)!=u"False";
+                    continue;
+                }
+                return false;
+            }
             if(n.parent && n.parent->type==u"GtkToolbar") {
                 auto* bar=nodes[n.parent];
                 if(!bar || !bar->commands || !bar->commands->read(n)) return false;
@@ -338,19 +370,19 @@ struct FormModel251 {
             }
             auto& props=n.props;
             p.help=file.copy(0,std::max<sal_Int32>(0,file.lastIndexOf('.')))+"/"+p.id;
-            p.layout.cell[0]=n.packing[u"left-attach"_ustr].toInt32();
-            p.layout.cell[1]=n.packing[u"top-attach"_ustr].toInt32();
-            p.layout.span[0]=std::max(1,int(n.packing[u"width"_ustr].toInt32()));
-            p.layout.span[1]=std::max(1,int(n.packing[u"height"_ustr].toInt32()));
-            p.tip=props[u"tooltip-text"_ustr];
-            p.accessibleName=n.atk[u"AtkObject::accessible-name"_ustr];
-            p.description=n.atk[u"AtkObject::accessible-description"_ustr];
-            p.layout.width=props.count(u"width-request"_ustr)?props[u"width-request"_ustr].toInt32():-1;
-            p.layout.height=props.count(u"height-request"_ustr)?props[u"height-request"_ustr].toInt32():-1;
-            if(props.count(u"can-focus"_ustr)) p.ops.canFocus=props[u"can-focus"_ustr]==u"True";
-            p.ops.focus=props[u"has-focus"_ustr]==u"True";
-            p.enabled=props[u"sensitive"_ustr]!=u"False";
-            p.visible=props[u"visible"_ustr]==u"True";
+            p.layout.cell[0]=property251(n.packing,u"left-attach"_ustr).toInt32();
+            p.layout.cell[1]=property251(n.packing,u"top-attach"_ustr).toInt32();
+            p.layout.span[0]=std::max(1,int(property251(n.packing,u"width"_ustr).toInt32()));
+            p.layout.span[1]=std::max(1,int(property251(n.packing,u"height"_ustr).toInt32()));
+            p.tip=property251(props,u"tooltip-text"_ustr);
+            p.accessibleName=property251(n.atk,u"AtkObject::accessible-name"_ustr);
+            p.description=property251(n.atk,u"AtkObject::accessible-description"_ustr);
+            p.layout.width=props.count(u"width-request"_ustr)?property251(props,u"width-request"_ustr).toInt32():-1;
+            p.layout.height=props.count(u"height-request"_ustr)?property251(props,u"height-request"_ustr).toInt32():-1;
+            if(props.count(u"can-focus"_ustr)) p.ops.canFocus=property251(props,u"can-focus"_ustr)==u"True";
+            p.ops.focus=property251(props,u"has-focus"_ustr)==u"True";
+            p.enabled=property251(props,u"sensitive"_ustr)!=u"False";
+            p.visible=property251(props,u"visible"_ustr)==u"True";
             if(p.parent && (p.parent->kind==BOOK251 || p.parent->kind==SPLIT251)) {
                 auto& container=*p.parent;
                 if(n.type!=u"GtkBox" && n.type!=u"GtkGrid" && n.type!=u"GtkFrame") return false;
@@ -365,33 +397,34 @@ struct FormModel251 {
             }
             if(n.type==u"GtkNotebook" || n.type==u"GtkPaned" || n.type==u"GtkScrolledWindow" || n.type==u"GtkExpander") {
                 p.kind=n.type==u"GtkNotebook"?BOOK251:n.type==u"GtkPaned"?SPLIT251:n.type==u"GtkScrolledWindow"?VIEW251:EXPAND251;
-                p.layout.vertical=props[u"orientation"_ustr]==u"vertical";
-                p.layout.width=props[u"width-request"_ustr].toInt32();
-                p.layout.height=props[u"height-request"_ustr].toInt32();
+                p.layout.vertical=property251(props,u"orientation"_ustr)==u"vertical";
+                p.layout.width=property251(props,u"width-request"_ustr).toInt32();
+                p.layout.height=property251(props,u"height-request"_ustr).toInt32();
                 if(p.kind==BOOK251) {
-                    p.layout.count=n.tabs.size();p.layout.value=props[u"page"_ustr].toInt32();
-                    p.layout.hidden=props[u"show-tabs"_ustr]==u"False";
-                } else if(p.kind==SPLIT251) p.layout.value=props[u"position"_ustr].toInt32();
-                else if(p.kind==EXPAND251) {p.active=props[u"expanded"_ustr]==u"True";p.text=props[u"label"_ustr];}
-                else p.layout.value=props[u"hscrollbar-policy"_ustr]==u"always" || props[u"vscrollbar-policy"_ustr]==u"always";
+                    p.layout.count=n.tabs.size();p.layout.value=property251(props,u"page"_ustr).toInt32();
+                    p.layout.hidden=property251(props,u"show-tabs"_ustr)==u"False";
+                } else if(p.kind==SPLIT251) p.layout.value=property251(props,u"position"_ustr).toInt32();
+                else if(p.kind==EXPAND251) {p.active=property251(props,u"expanded"_ustr)==u"True";p.text=property251(props,u"label"_ustr);}
+                else p.layout.value=property251(props,u"hscrollbar-policy"_ustr)==u"always" || property251(props,u"vscrollbar-policy"_ustr)==u"always";
                 continue;
             }
             if(n.type==u"GtkViewport" || n.type==u"GtkBox" || n.type==u"GtkGrid" || n.type==u"GtkButtonBox" || n.type==u"GtkFrame") {
-                if(!p.enabled || props[u"visible"_ustr]==u"False") return false;
-                p.visible=true;
-                p.layout.vertical=props[u"orientation"_ustr]==u"vertical";
+                // Containers which are hidden or disabled need a real Xt
+                // parent so their descendants inherit state as a unit.
+                p.visible=property251(props,u"visible"_ustr)!=u"False";
+                if(!p.enabled || !p.visible) p.kind=GROUPBOX251;
+                p.layout.vertical=property251(props,u"orientation"_ustr)==u"vertical";
                 if(n.type==u"GtkFrame") {
                     p.kind=GROUPBOX251;
                     p.layout.frame=1;
-                    p.text=props[u"label"_ustr];
+                    p.text=property251(props,u"label"_ustr);
                 }
                 if(n.type==u"GtkGrid") p.kind=GRID251;
                 if(p.parent && p.parent->kind==GRID251 && n.type!=u"GtkGrid") p.kind=GROUPBOX251;
                 if(n.type==u"GtkBox") for(const auto& g:tree.sizeGroups251())
                     if(std::find(g.m_aWidgets.begin(),g.m_aWidgets.end(),p.id)!=g.m_aWidgets.end()) {
                         p.kind=GROUPBOX251;
-                        p.layout.vertical=props[u"orientation"_ustr]==u"vertical";
-                        p.visible=true;
+                        p.layout.vertical=property251(props,u"orientation"_ustr)==u"vertical";
                     }
                 continue;
             }
@@ -405,18 +438,22 @@ struct FormModel251 {
             else if(n.type==u"GtkCheckButton") p.kind=CHECK251;
             else if(n.type==u"GtkToggleButton" || n.type==u"GtkProgressBar" || n.type==u"GtkLevelBar") {
                 if(!plugin() || !dlsym(plugin(),"sst251_meter_toggle_v1") ||
-                   props.count(u"image"_ustr) || props.count(u"text"_ustr) ||
+                   (n.type!=u"GtkToggleButton" && props.count(u"image"_ustr)) || props.count(u"text"_ustr) ||
                    props.count(u"min-value"_ustr) || props.count(u"max-value"_ustr) ||
-                   props[u"orientation"_ustr]==u"vertical") return false;
+                   property251(props,u"orientation"_ustr)==u"vertical") return false;
                 p.kind=n.type==u"GtkToggleButton"?TOGGLE251:METER251;
                 if(p.kind==METER251) p.percent=100.0*props[n.type==u"GtkLevelBar"?u"value"_ustr:u"fraction"_ustr].toDouble();
             }
             else if(n.type==u"GtkSpinButton") {
-                if(!plugin() || !dlsym(plugin(),"sst251_spin_v1") || props[u"wrap"_ustr]==u"True" ||
-                   props[u"editable"_ustr]==u"False") return false;
-                p.kind=SPIN251;p.digits=props[u"digits"_ustr].toInt32();
+                if(!plugin() || !dlsym(plugin(),"sst251_spin_v1")) return false;
+                p.wrapSpin=property251(props,u"wrap"_ustr)==u"True";
+                if(property251(props,u"editable"_ustr)==u"False") {
+                    p.edit=std::make_unique<edit251>();p.ops.edit=p.edit.get();
+                    p.edit->editable=0;p.edit->columns=16;
+                }
+                p.kind=SPIN251;p.digits=property251(props,u"digits"_ustr).toInt32();
                 if(p.digits>9) return false;
-                if(auto* a=tree.adjustment251(props[u"adjustment"_ustr])) {
+                if(auto* a=tree.adjustment251(property251(props,u"adjustment"_ustr))) {
                     auto read=[&](const OUString& key,double& v){
                         auto i=a->find(key); if(i!=a->end()) v=i->second.toDouble();
                         return std::isfinite(v) && std::abs(v)<=9e18/SpinButton::Power10(p.digits);
@@ -424,14 +461,14 @@ struct FormModel251 {
                     if(!read(u"lower"_ustr,p.low)||!read(u"upper"_ustr,p.high)||!read(u"value"_ustr,p.number)||
                        !read(u"step-increment"_ustr,p.delta)||!read(u"page-increment"_ustr,p.jump)||
                        p.low>p.high || p.delta<=0) return false;
-                } else if(!props[u"adjustment"_ustr].isEmpty()) return false;
+                } else if(!property251(props,u"adjustment"_ustr).isEmpty()) return false;
                 p.number=std::clamp(p.number,p.low,p.high);
             }
             else if(n.type==u"GtkToolbar" || n.type==u"GtkMenuButton") {
                 p.kind=n.type==u"GtkToolbar"?TOOLS251:MENU251;
-                p.layout.vertical=props[u"orientation"_ustr]==u"vertical";
-                if(p.kind==MENU251 && !props[u"popup"_ustr].isEmpty()) {
-                    auto* menu=find(props[u"popup"_ustr]);
+                p.layout.vertical=property251(props,u"orientation"_ustr)==u"vertical";
+                if(p.kind==MENU251 && !property251(props,u"popup"_ustr).isEmpty()) {
+                    auto* menu=find(property251(props,u"popup"_ustr));
                     if(!menu || !menu->commands) return false;
                     p.commands=menu->commands;
                 } else p.commands=std::make_shared<Commands251>();
@@ -440,11 +477,11 @@ struct FormModel251 {
                 if(props.count(u"pixbuf"_ustr) || props.count(u"stock"_ustr)) return false;
                 p.kind=CANVAS251;
                 p.surface=std::make_unique<Surface251>();
-                p.surface->name=props[u"icon-name"_ustr];
-                p.layout.width=props[u"width-request"_ustr].toInt32();
-                p.layout.height=props[u"height-request"_ustr].toInt32();
+                p.surface->name=property251(props,u"icon-name"_ustr);
+                p.layout.width=property251(props,u"width-request"_ustr).toInt32();
+                p.layout.height=property251(props,u"height-request"_ustr).toInt32();
             }
-            else if(n.type==u"GtkLinkButton") {p.kind=LINK251;p.uri=props[u"uri"_ustr];}
+            else if(n.type==u"GtkLinkButton") {p.kind=LINK251;p.uri=property251(props,u"uri"_ustr);}
             else if(n.type==u"GtkTreeView" || n.type==u"GtkIconView") {
                 if(n.parent && n.parent->type==u"GtkScrolledWindow") {
                     p.parent=nodes[n.parent]->parent;
@@ -453,11 +490,13 @@ struct FormModel251 {
                 p.kind=LIST251;
             }
             else if(n.type==u"GtkComboBoxText" || n.type==u"GtkComboBox") {
-                if(props.count(u"model"_ustr)) return false;
+                // BuilderBase consumes the GtkListStore schema. The controller
+                // supplies rows via Weld, including icons and custom rendering.
+                if(props.count(u"model"_ustr) && !n.items.empty()) return false;
                 p.combo=std::make_unique<ComboState251>();
                 p.kind=COMBO251;p.options=std::move(n.items);p.choice=n.active;
-                if(props.count(u"active"_ustr)) p.choice=props[u"active"_ustr].toInt32();
-                if(props[u"has-entry"_ustr]==u"True") {
+                if(props.count(u"active"_ustr)) p.choice=property251(props,u"active"_ustr).toInt32();
+                if(property251(props,u"has-entry"_ustr)==u"True") {
                     p.edit=std::make_unique<edit251>();p.ops.edit=p.edit.get();
                     p.edit->editable=1;p.edit->columns=20;
                 }
@@ -472,10 +511,11 @@ struct FormModel251 {
                 p.kind=BUSY251;
             }
             else if(n.type==u"GtkScale" || n.type==u"GtkScrollbar") {
-                if(!plugin() || !dlsym(plugin(),"sst251_range_v1") || props[u"inverted"_ustr]==u"True") return false;
+                if(!plugin() || !dlsym(plugin(),"sst251_range_v1")) return false;
                 p.kind=n.type==u"GtkScale"?RANGE251:SCROLL251;
-                p.range.vertical=props[u"orientation"_ustr]==u"vertical";
-                if(auto* adj=tree.adjustment251(props[u"adjustment"_ustr])) {
+                p.range.vertical=property251(props,u"orientation"_ustr)==u"vertical";
+                p.range.reverse=property251(props,u"inverted"_ustr)==u"True";
+                if(auto* adj=tree.adjustment251(property251(props,u"adjustment"_ustr))) {
                     auto read=[&](const OUString& key,int& dest){
                         auto it=adj->find(key);
                         if(it==adj->end()) return true;
@@ -486,65 +526,82 @@ struct FormModel251 {
                     if(!read(u"lower"_ustr,p.range.lower) || !read(u"upper"_ustr,p.range.upper) ||
                        !read(u"value"_ustr,p.range.value) || !read(u"step-increment"_ustr,p.range.step) ||
                        !read(u"page-increment"_ustr,p.range.page) || !read(u"page-size"_ustr,p.range.size)) return false;
-                } else if(!props[u"adjustment"_ustr].isEmpty()) return false;
+                } else if(!property251(props,u"adjustment"_ustr).isEmpty()) return false;
             }
             else if(n.type==u"GtkTextView") {
-                if(!plugin() || !dlsym(plugin(),"sst251_multiline_v1") || props.count(u"buffer"_ustr)) return false;
+                if(!plugin() || !dlsym(plugin(),"sst251_multiline_v1")) return false;
+                if(props.count(u"buffer"_ustr)) {
+                    auto* buffer=tree.buffer251(property251(props,u"buffer"_ustr));
+                    if(!buffer) return false;
+                    auto it=buffer->find(u"text"_ustr);
+                    if(it!=buffer->end()) props[u"text"_ustr]=it->second;
+                }
                 p.kind=MULTILINE251;
             }
             else if(n.type==u"GtkEntry") {
-                if(props.count(u"input-purpose"_ustr) && props[u"input-purpose"_ustr]!=u"password" &&
-                   props[u"input-purpose"_ustr]!=u"pin") return false;
+                if(props.count(u"input-purpose"_ustr) && property251(props,u"input-purpose"_ustr)!=u"password" &&
+                   property251(props,u"input-purpose"_ustr)!=u"pin") return false;
                 if(props.count(u"placeholder-text"_ustr)) {
                     p.style=std::make_unique<Style251>();p.ops.style=&p.style->native;
-                    if(!encode(props[u"placeholder-text"_ustr],p.style->placeholder)) return false;
+                    if(!encode(property251(props,u"placeholder-text"_ustr),p.style->placeholder)) return false;
                     p.ops.style->hint=p.style->placeholder.getStr();
                 }
-                p.kind=FIELD251; p.length=props[u"max-length"_ustr].toInt32();
-                if(props[u"editable"_ustr]==u"False") {
+                p.kind=FIELD251; p.length=property251(props,u"max-length"_ustr).toInt32();
+                if(property251(props,u"editable"_ustr)==u"False") {
                     p.edit=std::make_unique<edit251>();
                     p.ops.edit=p.edit.get();p.edit->columns=36;p.edit->limit=p.length;
                 }
             } else if(interimHost && n.type==u"GtkButton" && props.count(u"image"_ustr)
                       && !tree.responses.count(p.id) && n.parent==&top && (top.type==u"GtkBox" || top.type==u"GtkGrid")) {
-                for(auto& im:tree.images) if(im.id==props[u"image"_ustr]) {
+                for(auto& im:tree.images) if(im.id==property251(props,u"image"_ustr)) {
                     const auto& name=im.props[im.props.count(u"icon-name"_ustr)?u"icon-name"_ustr:u"icon_name"_ustr];
                     p.stripIcon=name==u"go-first"?1:name==u"media-skip-backward"?2:
                         name==u"media-skip-forward"?3:name==u"go-last"?4:name==u"document-new"?5:
                         name==u"pan-down-symbolic"?6:name==u"pan-up-symbolic"?7:0;
                     break;
                 }
-                if(!p.stripIcon || top.props[u"orientation"_ustr]==u"vertical") return false;
+                if(!p.stripIcon || property251(top.props,u"orientation"_ustr)==u"vertical") return false;
                 p.kind=PUSH251;
-            } else if(n.type==u"GtkButton" && !tree.responses.count(p.id) && !props.count(u"image"_ustr)){
+            } else if(n.type==u"GtkButton" && !tree.responses.count(p.id)){
                 p.kind=PUSH251;
             } else if(n.type==u"GtkButton" && n.parent->type==u"GtkButtonBox"){
                 auto it=tree.responses.find(p.id);
-                if(it==tree.responses.end() || it->second<0 || props.count(u"image"_ustr)) return false;
+                if(it==tree.responses.end() || it->second<0) return false;
                 p.kind=ACTION251; p.response=it->second; ++actions;
-                if(props[u"has-default"_ustr]==u"True") defaultId=p.response;
+                if(property251(props,u"has-default"_ustr)==u"True") defaultId=p.response;
             } else return false;
-            if(props[u"use-markup"_ustr]==u"True" || props[u"inconsistent"_ustr]==u"True" ||
-               props[u"use-stock"_ustr]==u"True") return false;
-            if((p.kind==FIELD251 || p.kind==SPIN251) && (props[u"visibility"_ustr]==u"False" ||
-                props[u"input-purpose"_ustr]==u"password" || props[u"input-purpose"_ustr]==u"pin")) p.mask251(true);
+            if(!p.stripIcon && props.count(u"image"_ustr) &&
+               (p.kind==TOGGLE251 || p.kind==PUSH251 || p.kind==ACTION251 ||
+                p.kind==MENU251 || p.kind==RADIO251 || p.kind==CHECK251)) {
+                OUString name;
+                if(!tree.icon251(property251(props,u"image"_ustr),name)) return false;
+                if(!name.isEmpty()) {
+                    p.surface=std::make_unique<Surface251>();
+                    p.surface->name=name;
+                }
+            }
+            p.mixed=property251(props,u"inconsistent"_ustr)==u"True";
+            if(property251(props,u"use-markup"_ustr)==u"True" || (p.mixed && p.kind!=CHECK251) ||
+               property251(props,u"use-stock"_ustr)==u"True") return false;
+            if((p.kind==FIELD251 || p.kind==SPIN251) && (property251(props,u"visibility"_ustr)==u"False" ||
+                property251(props,u"input-purpose"_ustr)==u"password" || property251(props,u"input-purpose"_ustr)==u"pin")) p.mask251(true);
             if((p.kind==FIELD251 || p.kind==SPIN251 || p.kind==MULTILINE251) &&
                (props.count(u"xalign"_ustr) || props.count(u"justification"_ustr))) {
                 if(!p.edit) {
                     p.edit=std::make_unique<edit251>();p.ops.edit=p.edit.get();
                     p.edit->columns=p.kind==SPIN251?16:36;p.edit->limit=p.length;
-                    p.edit->editable=props[u"editable"_ustr]!=u"False";
+                    p.edit->editable=property251(props,u"editable"_ustr)!=u"False";
                 }
-                double x=props[u"xalign"_ustr].toDouble();
-                auto& justify=props[u"justification"_ustr];
+                double x=property251(props,u"xalign"_ustr).toDouble();
+                auto& justify=property251(props,u"justification"_ustr);
                 p.edit->align=justify==u"right" || x>=0.75?2:justify==u"center" || x>=0.25?1:0;
             }
-            p.text=(p.kind==FIELD251 || p.kind==MULTILINE251)?props[u"text"_ustr]:BuilderUtils::convertMnemonicMarkup(props[u"label"_ustr]);
+            p.text=(p.kind==FIELD251 || p.kind==MULTILINE251)?property251(props,u"text"_ustr):BuilderUtils::convertMnemonicMarkup(property251(props,u"label"_ustr));
             if(p.kind==COMBO251 && p.edit && p.choice>=0 && p.choice<int(p.options.size()))
                 p.text=p.options[p.choice].m_sItem;
             if(p.kind==SPIN251) p.text=Application::GetSettings().GetLocaleDataWrapper().getNum(
                 std::llround(p.number*SpinButton::Power10(p.digits)),p.digits,false,true);
-            p.active=p.kind==MULTILINE251?props[u"editable"_ustr]==u"False":props[u"active"_ustr]==u"True";
+            p.active=p.mixed?false:p.kind==MULTILINE251?property251(props,u"editable"_ustr)==u"False":property251(props,u"active"_ustr)==u"True";
             auto it=tree.groups.find(p.id);
             p.group=it==tree.groups.end()?p.id:it->second;
         }
@@ -583,6 +640,7 @@ struct FormModel251 {
         return out.indexOf(char(0))<0 && OStringToOUString(out,enc)==text;
     }
     static bool displayText251(const Part251& p,const OUString& text,OString& bytes) {
+        if(p.kind==CHECK251 && p.mixed) return encode(u"[-] "_ustr+text,bytes);
         if(!p.mask) return encode(text,bytes);
         bytes=OString(std::string(text.getLength(),'*').c_str());
         return true;
@@ -766,6 +824,10 @@ struct FormModel251 {
                 items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->surface->callbacks),0});
                 continue;
             }
+            if(p->surface && !p->ops.icon) {
+                if(!p->surface->prepare(layout251{})) return false;
+                p->ops.icon=&p->surface->callbacks;
+            }
             if(p->kind==LINK251 && !p->select) return false;
             if(p->kind==COMBO251 || p->kind==LIST251) {
                 items.emplace_back();
@@ -786,8 +848,8 @@ struct FormModel251 {
                 items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->range),0});
                 continue;
             }
-            if(!displayText251(*p,p->text,p->bytes) || (p->kind==ACTION251 && p->text.isEmpty())) return false;
-            int state=p->kind==METER251?int(std::clamp(p->percent,0.0,100.0)):int(p->active);
+            if(!displayText251(*p,p->text,p->bytes) || (p->kind==ACTION251 && p->text.isEmpty() && !p->ops.icon)) return false;
+            int state=p->kind==METER251?int(std::clamp(p->percent,0.0,100.0)):p->mixed?2:int(p->active);
             items.push_back({p->kind,p->enabled,state,p->length,p->bytes.getStr(),p->select});
         }
         if(!popup && !embedded) {
@@ -942,7 +1004,7 @@ struct FormModel251 {
                 continue;
             }
             if(row.ranged()) {if(!row.validRange()) return 0; continue;}
-            s.items[i].checked=row.kind==METER251?int(std::clamp(row.percent,0.0,100.0)):int(row.active);
+            s.items[i].checked=row.kind==METER251?int(std::clamp(row.percent,0.0,100.0)):row.mixed?2:int(row.active);
             if(row.dirtyText && row.kind!=MULTILINE251) {
                 if(!displayText251(row,row.text,row.bytes)) return 0;
                 s.items[i].text=row.bytes.getStr();
@@ -988,7 +1050,7 @@ struct FormModel251 {
     }
     int run(){
         using Fn=int(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,layout251*);
-        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_form_v29")):nullptr;
+        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_form_v30")):nullptr;
         while(fn && prepare()){
             running=true;
             if(trace()) std::fprintf(stderr,"owned251 sync %s fields=%d\n",OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr(),fields);
@@ -1040,7 +1102,7 @@ struct FormModel251 {
     }
     bool begin(std::shared_ptr<void> keep,const std::function<void(sal_Int32)>& cb){
         using Fn=drop251(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,finish251,layout251*);
-        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_begin_form_v29")):nullptr;
+        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_begin_form_v30")):nullptr;
         if(!keep || !fn || !prepare()) return false;
         drop=fn(popupWindow?popupWindow:handle(),caption.getStr(),items.data(),fields,items.size(),def,cancel,change,this,finish,layout.data());
         if(!drop) return false;
@@ -1118,11 +1180,8 @@ std::unique_ptr<Builder> buildPage251(OwnedContainer251& container,const OUStrin
     fail251(file,page.id,"buildPage");
 }
 std::unique_ptr<Builder> tryForm251(vcl::Window* parent,const OUString& root,const OUString& file,bool interim=false){
-    static constexpr std::u16string_view candidates[]={
-#include "owned-files251.inc"
-    };
-    auto name=std::u16string_view(file).substr(file.lastIndexOf('/')+1);
-    if(!std::binary_search(std::begin(candidates),std::end(candidates),name)) return {};
+    // Dispatch on the actual localized tree. The generated inventory is
+    // a build report, never an allowlist of upstream filenames.
     MotifTree251 tree(root,file);
     auto model=std::make_shared<FormModel251>();
     model->file=file;

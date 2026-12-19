@@ -42,7 +42,9 @@ src=src.replace('if gc251:cmd.insert','''if pairs:
     if fragment.exists():
         first='.text : {'
         assert text.startswith(first)
-        text=text.replace(first,first+chr(10)+fragment.read_text(),1)
+        sections=fragment.read_text()
+        for old,new in pairs.items(): sections=sections.replace(old+'(',new+'(')
+        text=text.replace(first,first+chr(10)+sections,1)
     data_order=out.parent/'immutable.ld'
     if os.getenv('SST251_DATA_ORDER')=='1':
         text+=chr(10)+data_order.read_text()

@@ -8,7 +8,7 @@ for prop,field,ty,default in [('label','label','OUString','OUString()'),('sensit
     param='bool' if ty=='bool' else 'const OUString&'
     suffix=('item_' if menu and prop=='help_id' else pref)+prop
     body.append(f'''void set_{suffix}(const OUString& id,{param} v) override {{
-        if(auto* e=commands().find(id)) e->{field}=v;
+        if(auto* e=commands().find(id)) {{{{e->{field}=v;if(e->art) e->redraw=true;}}}}
     }}''')
     if (menu and prop in ('active','sensitive','label')) or (button and prop=='label') or (toolbar and prop in ('active','visible','sensitive','tooltip_text')):
         body.append(f'''{ty} get_{suffix}(const OUString& id) const override {{
@@ -21,11 +21,13 @@ if not toolbar:
     method='insert' if menu else 'insert_item'
     remove='remove' if menu else 'remove_item'
     extra='const css::uno::Reference<css::graphic::XGraphic>& graphic,' if menu else ''
-    cond=' || graphic.is()' if menu else ''
+    graphic_code='else if(graphic.is()) row.setArt({},::Image(graphic).GetBitmap());' if menu else ''
     arg='graphic,' if menu else ''
     body.append(f'''void {method}(int i,const OUString& id,const OUString& label,const OUString* icon,VirtualDevice* image,{extra}TriState check) override {{
-        if(icon || image{cond}) fail251(model->file,part.id,__func__);
-        else commands().add(i,id,label,check==TRISTATE_INDET?0:check==TRISTATE_TRUE?2:3);
+        auto& row=commands().add(i,id,label,check==TRISTATE_INDET?0:check==TRISTATE_TRUE?2:3);
+        if(icon && !icon->isEmpty()) row.setArt(*icon,{{}});
+        else if(image) row.setArt({{}},image->GetBitmap(Point(),image->GetOutputSize()));
+        {graphic_code}
     }}
     void clear() override {{commands().entries.clear();}}
     void {remove}(const OUString& id) override {{commands().erase(id);}}''')
@@ -71,7 +73,7 @@ if menu or button:
     void closePopup251() override {if(cancelPopup251) cancelPopup251->cancelled=1;}
     int showCommands251(unsigned long window,int x,int y) {
         using Popup=int(*)(unsigned long,int,int,command251*,int,int*);
-        static auto fn=model->plugin()?reinterpret_cast<Popup>(dlsym(model->plugin(),"sst251_popup_v3")):nullptr;
+        static auto fn=model->plugin()?reinterpret_cast<Popup>(dlsym(model->plugin(),"sst251_popup_v4")):nullptr;
         auto keep=part.commands;
         if(!fn || !keep->pack()) fail251(model->file,part.id,__func__);
         auto cancel=cancelPopup251=std::make_shared<PopupState251>();

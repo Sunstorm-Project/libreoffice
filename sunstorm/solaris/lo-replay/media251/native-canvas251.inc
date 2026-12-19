@@ -27,6 +27,40 @@ struct paint_cache251 {
     unsigned long keys[256],pixels[256];
     int ready;
 };
+/* 12x12 symbolic masks. Use existing CDE foreground and background
+   pixels directly, including on a full 8-bit colormap. */
+static int paint_symbol251(Widget w,Drawable dest,struct canvas251 *c,
+                            int x,int y,int width,int height,int dx,int dy) {
+#include "symbol-masks251.inc"
+    XPoint points[24*24];
+    int count=0;
+    Pixel fg,bg;
+    int i,j,side,left,top;
+    GC gc;
+    if(c->symbol<1 || c->symbol>(int)XtNumber(marks)) return 0;
+    side=c->width<c->height?c->width:c->height;
+    if(side>24) side=24;
+    if(side<1) return 0;
+    left=(c->width-side)/2;top=(c->height-side)/2;
+    XtVaGetValues(w,XmNforeground,&fg,XmNbackground,&bg,NULL);
+    gc=XCreateGC(display,dest,0,NULL);
+    if(!gc) return 0;
+    XSetForeground(display,gc,bg);
+    XFillRectangle(display,dest,gc,dx,dy,width,height);
+    XSetForeground(display,gc,fg);
+    for(j=0;j<height;j++) {
+        int v=y+j-top;
+        if(v<0 || v>=side) continue;
+        for(i=0;i<width;i++) {
+            int u=x+i-left;
+            if(u>=0 && u<side && (marks[c->symbol-1][v*12/side] & (1U<<(u*12/side))))
+                points[count++]=(XPoint){dx+i,dy+j};
+        }
+    }
+    if(count) XDrawPoints(display,dest,gc,points,count,CoordModeOrigin);
+    XFreeGC(display,gc);
+    return 1;
+}
 static int paint_at251(Widget w,Drawable dest,struct canvas251 *c,XWindowAttributes attr,
                            int x,int y,int width,int height,int dx,int dy,struct paint_cache251 *cache) {
     XColor *colors=cache->colors;
@@ -35,6 +69,7 @@ static int paint_at251(Widget w,Drawable dest,struct canvas251 *c,XWindowAttribu
     GC gc;
     int i,j,n,bg;
     Pixel background;
+    if(c->symbol) return paint_symbol251(w,dest,c,x,y,width,height,dx,dy);
     n=attr.visual->map_entries;
     if(n<1 || n>256) return 0;
     XtVaGetValues(w,XmNbackground,&background,NULL);
@@ -147,7 +182,7 @@ static Widget make_canvas251(Widget parent,struct canvas251 *c) {
 
 /* Embedded custom widgets share the same paint and input paths as dialogs.
    No modal shell registration, grab or top-level placement is needed. */
-int sst251_embedded_canvas_v1(void **slot,unsigned long parent,struct canvas251 *c,
+int sst251_embedded_canvas_v2(void **slot,unsigned long parent,struct canvas251 *c,
                               int width,int height,int enabled) {
     Widget shell=(Widget)*slot;
     if(!parent) {

@@ -13,7 +13,9 @@ static void range_resources251(Widget w,struct item251 *a) {
             XmNminimum,r->lower,XmNmaximum,r->upper,XmNsliderSize,r->size,
                       XmNincrement,r->step,XmNpageIncrement,r->page,XmNvalue,r->value,NULL);
     else
-        XtVaSetValues(w,XmNminimum,r->lower,XmNmaximum,r->upper,XmNscaleMultiple,r->page,
+        XtVaSetValues(w,XmNprocessingDirection,r->vertical?
+            (r->reverse?XmMAX_ON_TOP:XmMAX_ON_BOTTOM):(r->reverse?XmMAX_ON_LEFT:XmMAX_ON_RIGHT),
+            XmNminimum,r->lower,XmNmaximum,r->upper,XmNscaleMultiple,r->page,
                       XmNvalue,r->value,NULL);
 }
 #include <Xm/Text.h>
@@ -36,7 +38,7 @@ struct form251 {
 };
 struct binding251 { struct form251 *form; int index; Widget editor; int edit_action,edit_column; const char *edit_value; };
 
-static void label251(Widget w,const char *text) {
+static int label251(Widget w,const char *text) {
     char *copy=XtNewString(text),*p=copy;
     KeySym mnemonic=NoSymbol;
     XmString label;
@@ -49,9 +51,18 @@ static void label251(Widget w,const char *text) {
     }
     *p=0;
     label=XmStringCreateLtoR(copy,XmFONTLIST_DEFAULT_TAG);
-    XtVaSetValues(w,XmNlabelString,label,XmNmnemonic,mnemonic,NULL);
-    XmStringFree(label);
     XtFree(copy);
+    {
+        XmString previous=NULL;
+        KeySym key=NoSymbol;
+        int same;
+        XtVaGetValues(w,XmNlabelString,&previous,XmNmnemonic,&key,NULL);
+        same=previous && key==mnemonic && XmStringCompare(previous,label);
+        if(previous) XmStringFree(previous);
+        if(!same) XtVaSetValues(w,XmNlabelString,label,XmNmnemonic,mnemonic,NULL);
+        XmStringFree(label);
+        return !same;
+    }
 }
 
 /* One timer per active indicator. Stop it on destruction, even during cancellation. */
@@ -194,7 +205,11 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
             if(title && a->text && *a->text) {label251(title,a->text);XtManageChild(title);}
             else if(title) XtUnmanageChild(title);
         }
-        if (a->kind==MESSAGE251 || a->kind==GROUPBOX251 || a->kind==GRID251) continue;
+        if(a->kind==GROUPBOX251 || a->kind==GRID251) {
+            XtSetSensitive(f->widgets[i],a->enabled);
+            continue;
+        }
+        if(a->kind==MESSAGE251) continue;
         if (a->kind==FIELD251 && f->layout) {
             char *current=XmTextFieldGetString(f->widgets[i]);
             if(current && strcmp(current,a->text)) {
@@ -241,6 +256,7 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
                 XtSetSensitive(children[k],row->enabled);
                 if(row->kind>=2) XmToggleButtonSetState(children[k],row->active,False);
                 if(row->kind!=1) {
+                    if(row->visible && row->redraw && row->icon) label251(children[k],row->text);
                     if(row->visible && row->redraw && !command_icon251(children[k],row)) {
                         f->result=-1;return;
                     }
@@ -297,7 +313,12 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
             continue;
         }
         XtSetSensitive(f->widgets[i],a->enabled);
-        if (a->kind==TOGGLE251 || a->kind==CHECK251 || a->kind==RADIO251) XmToggleButtonSetState(f->widgets[i],a->checked,False);
+        if (a->kind==TOGGLE251 || a->kind==CHECK251 || a->kind==RADIO251) {
+            /* Motif 1.2 has no XmNtoggleMode. The mixed label carries
+               the dash, and the first user click selects the box. */
+            if(a->kind==CHECK251) XtVaSetValues(f->widgets[i],XmNindicatorOn,a->checked!=2,NULL);
+            XmToggleButtonSetState(f->widgets[i],a->checked==1,False);
+        }
         if (a->kind==LIST251) {
             if(f->layout && a->select_all) {
                 int j;
@@ -320,7 +341,8 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
         } else if (a->kind!=FIELD251 && a->kind!=MULTILINE251) {
             struct widgetops251 *ops=f->layout?f->layout[i].ops:NULL;
             if(ops && ops->style && ops->style->wrap) wrap_label251(f->widgets[i],a->text,ops->width);
-            else label251(f->widgets[i],a->text);
+            else if(label251(f->widgets[i],a->text) && ops && ops->icon && ops->handle
+                    && !button_icon251(ops->handle)) {f->result=-1;return;}
         }
     }
 }
@@ -479,6 +501,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         if(a->kind==GRID251) {
             f->widgets[i]=XtVaCreateManagedWidget("grid",xmFormWidgetClass,column,
                 XmNresizePolicy,XmRESIZE_NONE,NULL);
+            XtSetSensitive(f->widgets[i],a->enabled);
             continue;
         }
         if(a->kind==GROUPBOX251 && layout[i].frame) {
@@ -491,11 +514,13 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
                     XmNchildType,XmFRAME_TITLE_CHILD,NULL);
                 if(a->text && *a->text) {label251(title,a->text);XtManageChild(title);}
             }
+            XtSetSensitive(f->widgets[i],a->enabled);
             continue;
         }
         if(a->kind==GROUPBOX251) {
             f->widgets[i]=XtVaCreateManagedWidget("group",xmRowColumnWidgetClass,column,
                 XmNorientation,layout[i].vertical?XmVERTICAL:XmHORIZONTAL,NULL);
+            XtSetSensitive(f->widgets[i],a->enabled);
             continue;
         }
         if(a->kind==MESSAGE251) {
@@ -567,7 +592,9 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         if (a->kind==RANGE251 || a->kind==SCROLL251) {
             const struct range251 *r=(const struct range251 *)a->text;
             w=XtVaCreateManagedWidget("range",a->kind==SCROLL251?xmScrollBarWidgetClass:xmScaleWidgetClass,
-                column,XmNorientation,r->vertical?XmVERTICAL:XmHORIZONTAL,NULL);
+                column,XmNorientation,r->vertical?XmVERTICAL:XmHORIZONTAL,
+                XmNprocessingDirection,r->vertical?(r->reverse?XmMAX_ON_TOP:XmMAX_ON_BOTTOM):
+                                                    (r->reverse?XmMAX_ON_LEFT:XmMAX_ON_RIGHT),NULL);
             range_resources251(w,a);
             XtAddCallback(w,XmNvalueChangedCallback,form_change251,(XtPointer)&binds[i]);
             XtAddCallback(w,XmNdragCallback,form_change251,(XtPointer)&binds[i]);
@@ -618,8 +645,8 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
             XtAddCallback(w,XmNvalueChangedCallback,form_change251,(XtPointer)&binds[i]);
         } else if (a->kind==TOGGLE251 || a->kind==CHECK251 || a->kind==RADIO251) {
             w=XtVaCreateManagedWidget(a->kind==RADIO251?"radio":"check",xmToggleButtonWidgetClass,column,
-                XmNindicatorOn,a->kind!=TOGGLE251,XmNindicatorType,a->kind==RADIO251?XmONE_OF_MANY:XmN_OF_MANY,
-                XmNset,a->checked,XmNalignment,XmALIGNMENT_BEGINNING,NULL);
+                XmNindicatorOn,a->kind!=TOGGLE251 && a->checked!=2,XmNindicatorType,a->kind==RADIO251?XmONE_OF_MANY:XmN_OF_MANY,
+                XmNset,a->checked==1,XmNalignment,XmALIGNMENT_BEGINNING,NULL);
             XtAddCallback(w,XmNvalueChangedCallback,form_change251,(XtPointer)&binds[i]);
         } else if (a->kind==LIST251) {
             const char *row=a->text;
@@ -816,7 +843,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     return s;
 }
 
-int sst251_form_v29(unsigned long parent,const char *title,struct item251 *items,
+int sst251_form_v30(unsigned long parent,const char *title,struct item251 *items,
                 int fields,int count,int def,int cancel,change251 change,void *model,struct layout251 *layout) {
     int answer;
     struct form_session251 *s=make_form251(parent,title,items,fields,count,def,cancel,change,model,layout);
@@ -830,7 +857,7 @@ int sst251_form_v29(unsigned long parent,const char *title,struct item251 *items
     return answer;
 }
 
-drop251 sst251_begin_form_v29(unsigned long parent,const char *title,struct item251 *items,
+drop251 sst251_begin_form_v30(unsigned long parent,const char *title,struct item251 *items,
                 int fields,int count,int def,int cancel,change251 change,void *model,finish251 done,struct layout251 *layout) {
     struct form_session251 *next;
     if (pending_prompt251 || !done) return NULL;
@@ -845,8 +872,8 @@ drop251 sst251_begin_form_v29(unsigned long parent,const char *title,struct item
 }
 
 int sst251_form_v2(unsigned long p,const char *t,struct item251 *a,int n,int c,int d,int x,change251 cb,void *m) {
-    return sst251_form_v29(p,t,a,n,c,d,x,cb,m,NULL);
+    return sst251_form_v30(p,t,a,n,c,d,x,cb,m,NULL);
 }
 drop251 sst251_begin_form_v2(unsigned long p,const char *t,struct item251 *a,int n,int c,int d,int x,change251 cb,void *m,finish251 done) {
-    return sst251_begin_form_v29(p,t,a,n,c,d,x,cb,m,done,NULL);
+    return sst251_begin_form_v30(p,t,a,n,c,d,x,cb,m,done,NULL);
 }

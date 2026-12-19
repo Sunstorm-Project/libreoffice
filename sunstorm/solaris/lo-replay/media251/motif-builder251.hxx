@@ -26,6 +26,17 @@ public:
     }
     const auto& sizeGroups251() const {return getSizeGroups();}
     const Adjustment* adjustment251(const OUString& id) const {return get_adjustment_by_name(id);}
+    const TextBuffer* buffer251(const OUString& id) const {return get_buffer_by_name(id);}
+    bool icon251(const OUString& id,OUString& name) {
+        for(auto& image:images) if(image.id==id) {
+            if(image.props.count(u"pixbuf"_ustr) || image.props.count(u"stock"_ustr)) return false;
+            auto it=image.props.find(u"icon-name"_ustr);
+            if(it==image.props.end()) it=image.props.find(u"icon_name"_ustr);
+            if(it!=image.props.end()) name=it->second;
+            return true;
+        }
+        return false;
+    }
     Node* insertObject(Node* parent,const OUString& type,std::string_view role,
                        const OUString& id,stringmap& props,stringmap& pango,stringmap& atk) override {
         if (type.isEmpty()) return nullptr;
