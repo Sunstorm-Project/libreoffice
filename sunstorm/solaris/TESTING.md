@@ -3355,3 +3355,40 @@ exceptions, long text, progress/cancellation and multisheet XLSX with
 cross-sheet formulas, drawings and filters. Check save/reopen for ODF
 and OOXML. Measure peak heap, stacks, paging, CPU and responsiveness.
 No guest ran and no resident savings are established.
+
+### Fast XML output and nested marks, batch 137
+
+Run xml-output.py after xml-stream.py. Recompile both fastserializer.cxx
+and fshelper.cxx because the internal serializer layout changes. Replace
+both objects in the batch 136 core response and ordering files. The
+diagnostic SPARC core retained all dynamic exports and dependencies and
+introduced no strong imports.
+
+The former 1048576-byte uninitialized cache was allocated at construction.
+The new 8192-byte staging array is allocated at first nonempty write.
+Delivery uses an exact-sized sequence of at most 8192 bytes. Nested XML
+marks move lists of immutable byte sequences for append, prepend and
+postpone. Sorting copies reference-counted handles in token order so
+repeated order keys still work. The outer mark drains and releases
+blocks incrementally. Outstanding marks still retain their payload and
+list nodes. Many tiny fragments can increase bookkeeping. The reduction
+in reserved cache capacity does not establish resident savings.
+
+Before applying the source transform, run python3 check-xml-output251.py
+/src in media251. The host test used the generated merge and cache
+methods with stand-ins for UNO sequences and the output sink. It passed
+nested ordering, sorted prepend, repeated sort keys, empty marks, retained
+output, a failed flush and retry, and six payload sizes through 3145731
+bytes at 64 nested levels. The stand-in counted one payload copy into
+marked sequences and one into output sequences regardless of depth.
+This count excludes staging memcpy, allocator and downstream costs.
+
+The two fresh trees passed the dependency audit, curl tests, relocation
+comparisons and 3153 checksums each. Manifest digests were
+b39e1bfbdbceeb4455eb333f30d94270f882fb897696993f5722ade6f465f828
+for the control and
+1cbc87748255bc4775cab4a016211288d2a08043a705640a9278c63e4aa039c6
+for the optional run layout. No guest ran. Check real DOCX and XLSX
+exports, nested Writer tables, drawings and large embedded payloads,
+repeat save and reopen, output failures, CPU, paging and peak memory
+during the integrated trial.
