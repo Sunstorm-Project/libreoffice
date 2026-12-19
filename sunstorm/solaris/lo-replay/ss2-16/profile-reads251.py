@@ -83,14 +83,24 @@ def tree_report(vm, paths, totals):
         print(vm.name, name, int(name in seen), ','.join(reads) or '-')
 
 
-def report(vm, blockmap, shared, trees=False):
+def report(vm, blockmap, shared, trees=False, demand=False):
+    watched = {prefix+name for name in (
+        'program/libdeployment.so',
+        'program/libdeploymentmisclo.so',
+        'share/config/soffice.cfg/simpress/layoutlist.xml',
+        'share/config/soffice.cfg/simpress/objectlist.xml',
+        'share/registry/org.openoffice.Office.WriterWeb.tree251',
+    )} if demand else set()
     paths = {}
     for row in blockmap.read_text().splitlines():
         off, _, _, name = row.split('\t', 3)
-        if file_class(name):
+        if file_class(name) or name in watched:
             paths[int(off)] = name
     if not {'bundled','resource','database','registry'} <= {file_class(p) for p in paths.values()}:
         raise ValueError('incomplete installation map')
+    missing = watched.difference(paths.values())
+    if missing:
+        raise ValueError(('missing demand probe files', sorted(missing)))
     ranges = traffic['extents'](blockmap, True)
     selected = [(a,b,paths.get(a,kind)) for a,b,kind in ranges]
     totals = traffic['report'](vm, selected, list(apps), True, emit=False)
@@ -121,6 +131,13 @@ def report(vm, blockmap, shared, trees=False):
             previous = caches
     if trees:
         tree_report(vm, paths, totals)
+    if demand:
+        print('run file total_bytes reads_by_phase')
+        for name in sorted(watched):
+            hits = [(app+'-'+phase, values[name]) for (app,phase),values in totals.items()
+                    if values[name]]
+            print(vm.name, name[len(prefix):], sum(n for _,n in hits),
+                  ','.join(f'{tag}={n}' for tag,n in hits) or '-')
 
 
 if __name__ == '__main__':
@@ -130,5 +147,7 @@ if __name__ == '__main__':
     parser.add_argument('--shared', action='store_true')
     parser.add_argument('--trees', action='store_true',
                         help='compare configuration parser requests with mapped registry reads')
+    parser.add_argument('--demand', action='store_true',
+                        help='show deployment, Draw layout and WriterWeb reads through exit')
     args = parser.parse_args()
-    report(args.vm, args.map, args.shared, args.trees)
+    report(args.vm, args.map, args.shared, args.trees, args.demand)

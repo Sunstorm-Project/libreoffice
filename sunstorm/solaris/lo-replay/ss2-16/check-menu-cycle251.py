@@ -32,7 +32,32 @@ def check_images(directory):
     if not ImageChops.difference(first,menu_area('edit')).getbbox():
         raise ValueError('menu capture matches the document before Alt+E')
 
-if __name__=='__main__':
+def wait_open(vm, directory):
+    from PIL import Image, ImageChops
+    import subprocess
+    import time
+    def region(path):
+        with Image.open(path) as im:
+            if im.size != (1152,900):
+                raise ValueError('unexpected desktop geometry')
+            return im.convert('RGB').crop((57,78,284,320))
+    doc = region(directory/'edit.png')
+    previous = None
+    deadline = time.monotonic()+60
+    while time.monotonic()<deadline:
+        subprocess.run([sys.executable, str(Path(__file__).with_name('mouse.py')),
+                        str(vm), 'wait1'], check=True)
+        current = region(vm/'screen.ppm')
+        # A caret or pointer alone cannot account for this area.
+        changed = ImageChops.difference(doc,current).convert('L').histogram()
+        if sum(changed[1:]) > 5000 and previous == current.tobytes():
+            return
+        previous = current.tobytes()
+    raise ValueError('Edit menu did not appear and settle')
+
+if __name__=='__main__' and sys.argv[1]=='--wait':
+    wait_open(Path(sys.argv[2]),Path(sys.argv[3]))
+elif __name__=='__main__':
     serial=Path(sys.argv[1])
     check(serial.read_bytes())
     check_images(serial.parent)

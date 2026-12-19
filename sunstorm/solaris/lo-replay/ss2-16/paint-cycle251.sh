@@ -9,11 +9,37 @@ mkdir "$out"
 ln -s "$vm/monitor" "$out/monitor"
 ln -s "$vm/test-mode.txt" "$out/test-mode.txt"
 start=$(wc -c <"$vm/serial.log")
-python3 "$here/keys.py" "$vm" $'cd /var/tmp; cp /mnt/strip-calc.ods paint.ods && chmod 600 paint.ods\n' 3
+# Older private overlays used a padded ZIP comment. If the staging
+# fixture is available, derive its directory end and copy without comment.
+if [[ -f "$vm/paint-source.ods" ]]; then
+    bytes=$(python3 - "$vm/paint-source.ods" <<'CHECK'
+from pathlib import Path
+from io import BytesIO
+import sys, zipfile
+data = Path(sys.argv[1]).read_bytes()
+with zipfile.ZipFile(BytesIO(data)) as source:
+    end = len(data)-len(source.comment)-2
+    with zipfile.ZipFile(BytesIO(data[:end]+bytes(2))) as compact:
+        if compact.comment or compact.namelist()!=source.namelist() or any(
+                compact.read(k)!=source.read(k) for k in source.namelist()):
+            raise ValueError('unexpected fixture layout')
+    print(end)
+CHECK
+)
+    python3 "$here/keys.py" "$vm" "cd /var/tmp; dd if=/mnt/strip-calc.ods of=paint.ods bs=1 count=$bytes && dd if=/dev/zero bs=1 count=2 >>paint.ods
+" 4
+else
+    python3 "$here/keys.py" "$vm" $'cd /var/tmp; cp /mnt/strip-calc.ods paint.ods && chmod 600 paint.ods\n' 3
+fi
 # Use office-run directly to keep the saved Calc benchmark document intact.
 python3 "$here/keys.py" "$vm" $'SST251_XSCROLL=1 PIPE251=1 SST251_SAMPLE_1S=1 SST251_PROFILE_MODE=fresh SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/office-run.sh reopen /var/tmp/paint.ods && echo paintdone >/dev/cua/a\n' 35
 capture(){
-    python3 "$here/symbol-io251.py" "$out" "$1" 1200
+    if grep -qx 'role=ui-development' "$vm/test-mode.txt"; then
+        sleep 12
+    else
+        grep -qx 'disk_bytes_per_second=4194304' "$vm/test-mode.txt"
+        python3 "$here/symbol-io251.py" "$out" "$1" 1200
+    fi
     python3 "$here/mouse.py" "$vm" wait1
     magick "$vm/screen.ppm" "$out/$1.png"
 }
@@ -32,17 +58,6 @@ for n in {1..300}; do
     sleep 3
 done
 grep -aq '^paintdone' "$out/session.log"
-python3 - "$out" <<'PY'
-from pathlib import Path
-from PIL import Image,ImageChops
-import sys
-def area(name):
-    with Image.open(Path(sys.argv[1])/(name+'.png')) as im:
-        assert im.size==(1152,900)
-        return im.convert('RGB').crop((50,180,285,810))
-first=area('open')
-if ImageChops.difference(first,area('back')).getbbox():
-    raise ValueError('first page did not return intact')
-if not ImageChops.difference(first,area('down')).getbbox():
-    raise ValueError('scroll capture unchanged')
-PY
+args=()
+if [[ -d "$vm/paint-reference" ]]; then args=(--reference "$vm/paint-reference"); fi
+python3 "$here/check-paint251.py" "$out" "${args[@]}"

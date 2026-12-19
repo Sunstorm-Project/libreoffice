@@ -41,13 +41,24 @@ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ''')
             data = (text[:text.index('<table:table-column')]+''.join(rows)+
                     text[text.index('</table:table>'):]).encode()
             ET.fromstring(data)
+        if entry.filename == 'META-INF/manifest.xml':
+            entry.compress_type = zipfile.ZIP_STORED
         out.writestr(entry, data)
 if args.size is not None:
     padding = args.size-len(buf.getvalue())
-    if not 0 <= padding <= 65535:
-        raise ValueError('invalid ZIP comment size')
-    with zipfile.ZipFile(buf,'a') as out:
-        out.comment = b' '*padding
+    if padding < 0:
+        raise ValueError('fixture exceeds slot')
+    padded = io.BytesIO()
+    with zipfile.ZipFile(buf) as source, zipfile.ZipFile(padded,'w') as out:
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry.filename == 'META-INF/manifest.xml':
+                data += b' '*padding
+                ET.fromstring(data)
+            out.writestr(entry, data)
+    buf = padded
+    if len(buf.getvalue()) != args.size:
+        raise ValueError('unexpected fixture size')
 with zipfile.ZipFile(buf) as check:
     if check.testzip() or check.read('content.xml').count(b'<table:table-row ') != 40:
         raise ValueError('invalid fixture')

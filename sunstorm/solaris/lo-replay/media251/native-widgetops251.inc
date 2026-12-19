@@ -31,7 +31,11 @@ static void apply_widget251(struct widget_binding251 *b) {
     Arg args[9];
     Cardinal n=0;
     Widget host=(XmIsText(w) || XmIsTextField(w))?edit_parent251(w):NULL;
-    if(p->canFocus>=0) { XtSetArg(args[n],XmNtraversalOn,p->canFocus!=0); ++n; }
+    /* A non-focusable layout still contains focusable children. Motif
+       traversalOn on a manager controls traversal of the entire subtree. */
+    if(p->canFocus>=0 && !(XmIsForm(w) || XmIsFrame(w) || XmIsRowColumn(w) || XmIsScrolledWindow(w))) {
+        XtSetArg(args[n],XmNtraversalOn,p->canFocus!=0); ++n;
+    }
     if(!host && p->width>0 && p->width<=32767) { XtSetArg(args[n],XmNwidth,p->width); ++n; }
     if(!host && p->height>0 && p->height<=32767) { XtSetArg(args[n],XmNheight,p->height); ++n; }
     if(host && (p->width>0 || p->height>0)) {

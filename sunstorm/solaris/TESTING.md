@@ -2034,8 +2034,8 @@ trial 79 and saved values and formula passed. Trial 79 had 964.20 MiB
 read, 9792 KiB peak sampled RSS and 77.949 CPU seconds. Host load varied.
 
 The Writer menu-cycle test now retains the initial Go to Page view and
-captures page-selected, page-caret and page-typed after moving the
-pointer off the field. Inspect text, selection and both arrow controls
+captures page-selected, page-caret, page-empty and page-typed.
+The pointer can remain at the right edge of the field. Inspect text, selection and both arrow controls
 in each state. Menu callback counts alone cannot validate the field.
 These extra captures still require a UI development run.
 
@@ -2116,8 +2116,11 @@ contract and increased the stripped file by 16 bytes. These checks
 do not establish a working-set reduction.
 
 Create a private fixture from ss2-16. The size option is only for the
-existing test slot on a private stage 78 disk. It uses a ZIP comment,
-leaving the document content unchanged.
+existing test slot on a private stage 78 disk. It pads the stored manifest
+with trailing XML whitespace. A padded ZIP comment triggered the
+repair prompt in trial 97. For an existing private disk with that old
+fixture, place an exact copy at "$vm/paint-source.ods" so the driver
+can verify the entries and omit the comment during the guest copy.
 
     python3 paint-sheet251.py "$stage/blank.ods" "$tmp/strip-calc.ods" --size 6558
 
@@ -2134,3 +2137,105 @@ Compare against the original library. The automatic check requires a
 changed viewport on Page Down and a matching return. Identical captures
 alone cannot establish that text is present. Keep this extra run outside
 the six-launch performance counters. The 64 MiB control is visual only.
+
+### Extension-free SS2 runtime comparison
+
+Use the matching stage 78 UFS map. The following report checks for all
+five monitored files before accounting their reads. A missing map entry
+is an error. The old report without --demand matched the original for
+all three trials.
+
+    python3 profile-reads251.py "$map" "$vm" --shared --trees --demand
+
+All runs used QEMU SS2, Solaris 2.5.1, 16 MiB, 8-bit X and a 4 MiB/s
+guest disk cap. Each row totals the three application pairs from open
+through reopen exit. CPU is sampled office process time. Reads are
+guest-wide and include read-ahead. The last column combines the two
+deployment libraries and is already included in reads.
+
+| Trial | Read MiB | Swap read MiB | Core read MiB | CPU seconds | Major faults | Deployment bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 79 control | 2848.08 | 738.72 | 708.40 | 269.645 | 381802 | 7583744 |
+| 86 backup guard | 2733.62 | 703.13 | 687.86 | 272.591 | 366086 | 3597312 |
+| 87 backup and listener guards | 2765.57 | 718.99 | 693.84 | 290.872 | 368249 | 0 |
+
+The split CPU counters in trial 86 Draw showed a compensating 3 ms
+decrease and increase in one sample. The total did not decrease.
+Both trials passed saved document checks. In each, 20 of 25 screenshots
+matched trial 79 exactly. The other five differed in two-pixel-wide
+rectangles at insertion points. The maximum sampled RSS across the
+three apps was 9948, 10044 and 9840 KiB respectively. Host load varied.
+These runs establish the deployment read reduction under this workload.
+They cannot establish a general CPU or memory saving or service absence.
+
+Offline inspection of the closed guest disks found registry, autotext,
+Basic, autotable and database backup packs in trials 85, 86 and 87.
+The 32-byte ExtensionInfo.pack present in the older trial 85 profile
+was absent in 86 and 87. File presence alone does not test restoration.
+
+### Writer and Draw configuration results
+
+For trials 91 and 92 use the same --shared --trees --demand report.
+The 16 MiB QEMU SS2 runs retained the 4 MiB/s cap and 8-bit display.
+
+| Trial | Six-launch reads MiB | Swap reads MiB | Writer peak KiB | Writer CPU seconds | Writer major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 91 deferred Draw lists | 2717.79 | 698.54 | 9980 | 87.478 | 110001 |
+| 92 plus deferred Writer web options | 2692.91 | 689.61 | 9516 | 93.732 | 112517 |
+
+Trial 92 eliminated both WriterWeb parse requests and both 7168-byte
+tree reads. The document reopened with both expected paragraphs. The
+five changed Writer frames differed only in 2 by 16 caret rectangles.
+In both trials, Draw read 7168 bytes of layoutlist.xml and 3072 bytes of
+objectlist.xml on each launch. Draw page construction can request notes
+layouts. No reduction in these reads was observed. Both deployment
+libraries remained at zero recorded reads.
+
+### Motif traversal and Calc rich text controls
+
+On the private 64 MiB UI SS2 the original Go to Page dialog showed
+a selected 1 but Right changed the highlighted button from OK to Cancel.
+A one-time focus request on FocusIn failed as well. Keep traversal
+enabled on layout managers even if their own can-focus property is false.
+Check the regenerated plugin against the original control before swapping
+it into a private overlay. Rebuild fill-widget251.o with the changed
+native-widgetops251.inc. The unmodified plugin matched the staged binary
+and the changed plugin fit the same UFS slot without additional stripping.
+
+From ss2-16 run menu-cycle251.sh as above. check-page251.py checks the
+English CDE test font and fixed 1152 by 900 geometry. Right must leave
+the buttons alone. Motif can retain the selection at the end. Backspace
+must clear the number and typing 1 must restore its glyph. The original
+capture failed the button check. Trials 99 and 100 passed the field
+checks and produced identical selected, empty and retyped frames.
+In 99 a fixed wait captured the document before the first menu appeared.
+In 100 the driver waited for a changed, stable menu area. Writer passed
+the two 29-row cycles, visual comparison and ODT content check.
+
+The 64 MiB Calc controls in 98 and 99 showed a 140-pixel color difference
+between open and return. Each corresponding frame matched exactly across
+runs. Keep this observation separate from the Calc engine change. To
+compare against a reviewed control, link its paint-calc folder to
+"$vm/paint-reference" before running paint-cycle251.sh. Alternatively run
+
+    python3 check-paint251.py "$vm/paint-calc" --reference "$control/paint-calc"
+
+All three positions must match the reference exactly. Without a reference
+a changed return still fails. The 64 MiB UI runs used uncapped storage.
+No performance claims are derived from them.
+
+Trial 100 also passed Calc (24 rows) and Draw (23 rows) twice each,
+with zero tracked row bytes after each close and saved content verified.
+These checks cover Edit and the Writer Go to Page field only.
+
+Trial 94 on the 16 MiB SS2 used the older UI plugin and deferred Calc
+edit engine setup. All six launches completed. The formatted Calc viewport
+matched control 99 at open, Page Down and return, including the same
+140-pixel change on return. Ordinary Calc matched 8/8 frames and Draw
+7/7. Five Writer frames differed in 2 by 16 pixel regions at text positions.
+Calc open plus reopen rose from 925.47 to 958.93 MiB read, sampled peak
+9572 to 9672 KiB and CPU 84.075 to 97.729 s against 92. Page Down took
+4.07–4.59 s and return 5.09–5.60 s, overlapping control timings.
+Six-launch reads rose from 2692.91 to 2783.33 MiB including swap reads
+of 689.61 and 720.74 MiB respectively. Both unchanged apps also read
+more. No measured saving attributed to this change.

@@ -42,19 +42,21 @@ case "$app" in
 esac
 snap edit
 for phase in first repeat; do
-    key alt-e 4
+    key alt-e 2
+    # Wait for an actual open menu. Send the accelerator exactly once.
+    python3 "$here/check-menu-cycle251.py" --wait "$vm" "$out"
     snap "$phase"
     key esc 2
 done
 if test "$app" = writer; then
     key ctrl-g 6
     snap page
-    # The centered pointer covers the right edge of the numeric field.
-    python3 "$here/mouse.py" "$vm" 'mouse_move 90 60' wait1
+    # Preserve the initial selection before testing keyboard traversal.
     snap page-selected
     key right 1
     snap page-caret
-    key ctrl-a 1
+    key backspace 1
+    snap page-empty
     type_guest '1' 2
     snap page-typed
     key esc 3
@@ -77,3 +79,6 @@ fi
 python3 "$media/verify-saved.py" "$out/serial" "$out/saved.$ext"
 python3 "$media/metrics251.py" "$out/serial" "$app-$sample.txt" "$out/samples"
 python3 "$here/check-menu-cycle251.py" "$out/serial"
+if test "$app" = writer; then
+    python3 "$here/check-page251.py" "$out"
+fi
