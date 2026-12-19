@@ -1,4 +1,4 @@
-"""Defer the native Chinese conversion dialog and Draw's CGM importer."""
+"""Defer optional Writer, Calc and Draw operations until first use."""
 from pathlib import Path
 import re
 import sys
@@ -82,6 +82,56 @@ sal_uInt32 importCGM251(SvStream& input, const css::uno::Reference<css::frame::X
 '''
 
 
+html_reader = 'sw/source/filter/html/htmlreqifreader.cxx'
+html_plugin = 'sw/source/filter/html/htmlplug.cxx'
+rtf_provider = 'filter/source/msfilter/rtfutil.cxx'
+
+# Both sides are built together. Derive the signatures from upstream headers
+# and keep the overloaded OLE call inside the provider.
+ole_table = """
+#include <filter/msfilter/msdffimp.hxx>
+#include <filter/msfilter/msoleexp.hxx>
+#include <filter/msfilter/rtfutil.hxx>
+struct OleOps251 {
+    decltype(&msfilter::rtfutil::ExtractOLE2FromObjdata) extract;
+    decltype(&msfilter::rtfutil::StripMetafileHeader) strip;
+    void (*hex)(const sal_uInt8*, sal_uInt32, SvStream*);
+    decltype(&SvxMSDffManager::GetFilterNameFromClassID) filterName;
+    decltype(&SvxMSDffManager::ExtractOwnStream) stream;
+    void (*write)(const svt::EmbeddedObjectRef&, SotStorage&);
+};
+"""
+ole_api = """
+extern "C" SAL_DLLPUBLIC_EXPORT const OleOps251* sunstorm_reqif_v1()
+{
+    static const OleOps251 ops {
+        msfilter::rtfutil::ExtractOLE2FromObjdata,
+        msfilter::rtfutil::StripMetafileHeader,
+        [](const sal_uInt8* bytes, sal_uInt32 size, SvStream* stream) {
+            msfilter::rtfutil::WriteHex(bytes, size, stream);
+        },
+        SvxMSDffManager::GetFilterNameFromClassID,
+        SvxMSDffManager::ExtractOwnStream,
+        [](const svt::EmbeddedObjectRef& obj, SotStorage& storage) {
+            SvxMSExportOLEObjects(0).ExportOLEObject(obj, storage);
+        }
+    };
+    return &ops;
+}
+"""
+ole_call = """
+const OleOps251& reqif251() {
+    try {
+        static Operation251<const OleOps251* (*)()> provider("libmsfilterlo.so", "sunstorm_reqif_v1");
+        return *provider.call();
+    } catch (const MissingProvider251&) {
+        throw css::uno::RuntimeException(u"ReqIF embedded object filter unavailable"_ustr);
+    }
+}
+}
+"""
+
+
 def once(text, old, new, count=1):
     if text.count(old) != count:
         raise ValueError(old)
@@ -112,14 +162,37 @@ def adapt(root):
     for file, text in ((translation, '\n#include <rtl/ref.hxx>\n'+dialog_api), (importer, cgm_api)):
         p = root/file
         changes[p] = p.read_text()+text
+    client = '#include <com/sun/star/uno/RuntimeException.hpp>\n'+ole_table+loader+ole_call
+    p = root/html_reader
+    s = p.read_text()
+    for old, method, count in (
+            ('msfilter::rtfutil::StripMetafileHeader', 'strip', 3),
+            ('msfilter::rtfutil::WriteHex', 'hex', 4),
+            ('msfilter::rtfutil::ExtractOLE2FromObjdata', 'extract', 1),
+            ('SvxMSDffManager::GetFilterNameFromClassID', 'filterName', 1),
+            ('SvxMSDffManager::ExtractOwnStream', 'stream', 1)):
+        s = once(s, old+'(', 'reqif251().'+method+'(', count)
+    changes[p] = once(s, '#include <filter/msfilter/rtfutil.hxx>', client)
+    p = root/html_plugin
+    s = once(p.read_text(), '#include <filter/msfilter/msoleexp.hxx>', client)
+    s = once(s, '            SvxMSExportOLEObjects aOLEExp(0);\n', '')
+    changes[p] = once(s, 'aOLEExp.ExportOLEObject(', 'reqif251().write(')
+    p = root/rtf_provider
+    changes[p] = p.read_text()+ole_table+ole_api
     for mod in ('sw', 'sc', 'sd'):
         p = root/mod/('Library_'+mod+'.mk')
         s = p.read_text()
-        for lib in (['textconversiondlgs', 'icg'] if mod == 'sd' else ['textconversiondlgs']):
+        # Draw discovers XML signature services via UNO. Do not pin the
+        # service implementation in its document model at link time.
+        extra = {'sd': ['icg', r'\$\(if \$\(ENABLE_NSS\),xmlsecurity\)'],
+                 'sw': ['msfilter'], 'sc': []}
+        for lib in ['textconversiondlgs', *extra[mod]]:
             s, n = re.subn(r'(?m)^[ \t]+'+lib+r'[ \t]+\\\n', '', s)
             if n != 1:
                 raise ValueError((mod, lib))
         changes[p] = s
+    p = root/'sw/Library_swui.mk'
+    changes[p] = once(p.read_text(), '    msfilter \\\n', '')
     for p, text in changes.items():
         p.write_text(text)
 

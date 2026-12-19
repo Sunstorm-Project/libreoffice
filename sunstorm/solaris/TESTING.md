@@ -3125,3 +3125,41 @@ passed. Manifest SHA256
 24cca3fa9e001d92566b67e0574163dc25d4b45c1df90bdd3a50cf5b740cc5ba.
 Solaris runtime lookup, plugin activation and resource usage still
 require guest qualification. No disk image was created.
+
+### SS2 Writer embedded objects and Draw signature services, batch 132
+
+The six Writer imports from msfilter came from htmlplug.cxx and
+htmlreqifreader.cxx. operation-providers.py routes only those embedded
+object operations through sunstorm_reqif_v1. Its table uses upstream
+function types and delegates the default hex line length and OLE export
+to msfilter. Retain the module for the lifetime of each successful
+client. Writer UI and Draw had no strong imports from msfilter and
+xmlsecurity respectively. Drop their unused makefile links. Keep both
+signature libraries and the UNO registrations in the package.
+
+Repeat batch 131 with the new Writer and Draw images and add the matching
+libmsfilterlo.so and libswuilo.so to the libraries directory. The SPARC
+diagnostic compiled all three changed C++ files and linked four DSOs
+using cached objects and omitting the corresponding obsolete dependency
+tags from the scratch linker inputs. Writer UI required the batch 92
+object list matching the staged Writer ABI. The batch 93 list failed
+to link due to missing SwModuleOptions methods. All four final DSOs
+retained their previous exports and only msfilter added a public entry.
+A clean source build remains outstanding.
+
+Comparing the two installed trees with the core and gen plugin included,
+Writer and Writer UI each lost libmsfilterlo.so from the transitive
+DT_NEEDED set. Draw lost libxmlsecurity.so and libxsec_xmlsec.so.
+Calc was unchanged. No additional library entered these sets.
+check-program251.py verifies both signature service constructors in
+services/services.rdb against the provider exports. The 210-image and
+16-SDK dependency audit, curl staging, relocation checks, source checks,
+check-operation-providers251.py and 3153 checksums passed. Manifest
+SHA256 e70a99f36b288a9298a941b1ea0e1449754f8880762de91388cc490abe4ece45.
+
+Host stand-ins verified dispatch, retry after missing modules or symbols,
+argument passing and repeated calls. They do not exercise file formats.
+At integrated qualification check blank documents, ReqIF embedded object
+round trips, signed Draw document verification and signature creation,
+including unavailable providers and first and repeated use. Record
+actual module loads, timing and memory on each workload. No guest ran.

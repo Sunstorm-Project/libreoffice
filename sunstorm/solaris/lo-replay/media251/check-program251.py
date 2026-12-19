@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import struct
+import xml.etree.ElementTree as ET
 
 
 def require(ok, why):
@@ -102,6 +103,19 @@ def check(stage, sdk):
     initial = closure(['soffice.bin', 'libsofficeapp.so'])
     require(initial.isdisjoint({'libswlo.so', 'libsclo.so', 'libsdlo.so'}),
             'Application module loaded by startup dependency')
+    ms = 'libmsfilterlo.so'
+    require(ms in suite and 'sunstorm_reqif_v1' in images[ms].defs, 'Missing ReqIF provider')
+    require(ms not in initial | closure(['libswlo.so', 'libswuilo.so']), 'Eager Writer MS filter')
+    security = 'libxmlsecurity.so'
+    signature_libs = {security, 'libxsec_xmlsec.so'}
+    require(signature_libs <= suite and signature_libs.isdisjoint(initial | closure(['libsdlo.so'])),
+            'Missing or eager signature service')
+    services = ET.parse(program/'services/services.rdb').getroot()
+    registrations = {impl.get('name'): impl.get('constructor') for component in services
+                     if component.get('uri', '').endswith('/'+security) for impl in component}
+    for service in ('CertificateContainer', 'DocumentDigitalSignatures'):
+        constructor = registrations.get('com.sun.star.security.'+service)
+        require(constructor in images[security].defs, 'Missing signature constructor '+service)
     problems = {}
     for n in sorted(suite):
         scope = initial | closure([n])

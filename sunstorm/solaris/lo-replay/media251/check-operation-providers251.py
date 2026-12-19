@@ -40,6 +40,29 @@ struct ChineseTranslation_UnoDialog {
 };
 }
 struct SvStream {} stream;
+using sal_uInt8 = unsigned char;
+struct SotStorage {} storage;
+namespace svt { struct EmbeddedObjectRef {} obj; }
+int written;
+struct SvxMSExportOLEObjects {
+    explicit SvxMSExportOLEObjects(unsigned flags) { assert(flags == 0); }
+    void ExportOLEObject(const svt::EmbeddedObjectRef& o, SotStorage& s) {
+        assert(&o == &svt::obj && &s == &storage);
+        ++written;
+    }
+};
+namespace msfilter::rtfutil {
+bool ExtractOLE2FromObjdata(int n) { return n == 9; }
+bool StripMetafileHeader(int& n) { --n; return true; }
+void WriteHex(const sal_uInt8* p, unsigned n, SvStream* s, unsigned limit = 64) {
+    assert(*p == 7 && n == 1 && s == &stream && limit == 64);
+    ++written;
+}
+}
+struct SvxMSDffManager {
+    static int GetFilterNameFromClassID(int n) { return n+1; }
+    static void ExtractOwnStream(int& n) { ++n; }
+};
 unsigned ImportCGM(SvStream& s, css::frame::XModel* const& m,
                    css::task::XStatusIndicator* const& t) {
     assert(&s == &stream && m == &css::frame::doc && t == &css::task::progress);
@@ -64,6 +87,8 @@ struct Module {
             return reinterpret_cast<Func>(sunstorm_cgm_v1);
         if (file == "libtextconversiondlgslo.so" && key == "sunstorm_chinese_v1")
             return reinterpret_cast<Func>(sunstorm_chinese_v1);
+        if (file == "libmsfilterlo.so" && key == "sunstorm_reqif_v1")
+            return reinterpret_cast<Func>(sunstorm_reqif_v1);
         return nullptr;
     }
 };
@@ -84,17 +109,30 @@ int main() {
     result = RET_OK;
     assert(translate() == RET_OK && a && !b && !live && loads == 5);
     assert(draw() == 42 && draw() == 42 && imports == 2 && loads == 6);
+    for (mode = 0; mode < 2; ++mode) {
+        try { reqif251(); assert(false); } catch (const css::uno::RuntimeException&) {}
+    }
+    int n = 1;
+    const sal_uInt8 byte = 7;
+    assert(reqif251().extract(9) && reqif251().strip(n) && !n);
+    reqif251().stream(n);
+    assert(n == 1 && reqif251().filterName(n) == 2);
+    reqif251().hex(&byte, 1, &stream);
+    reqif251().write(svt::obj, storage);
+    assert(written == 2 && loads == 9);
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    for header in ('osl/module.hxx', 'sal/log.hxx'):
-        (root/header).parent.mkdir()
+    for header in ('osl/module.hxx', 'sal/log.hxx', 'filter/msfilter/msdffimp.hxx',
+                   'filter/msfilter/msoleexp.hxx', 'filter/msfilter/rtfutil.hxx'):
+        (root/header).parent.mkdir(parents=True, exist_ok=True)
         (root/header).touch()
     source = root/'test.cxx'
-    source.write_text(stub + src['dialog_api'] + src['cgm_api'] + module
+    source.write_text(stub + src['dialog_api'] + src['cgm_api']
+                      + src['ole_table'] + src['ole_api'] + module
                       + src['loader'] + src['dialog_call'] + 'namespace {\n'
-                      + src['cgm_call'] + test)
+                      + src['cgm_call'] + 'namespace {\n' + src['ole_call'] + test)
     subprocess.run(['c++', '-std=c++20', '-I', root, source, '-o', root/'test'], check=True)
     subprocess.run([root/'test'], check=True)
     print('Host provider load, retry, cancellation and repeat checks passed')
