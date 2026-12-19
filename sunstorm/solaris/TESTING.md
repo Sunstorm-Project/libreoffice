@@ -2239,3 +2239,92 @@ Calc open plus reopen rose from 925.47 to 958.93 MiB read, sampled peak
 Six-launch reads rose from 2692.91 to 2783.33 MiB including swap reads
 of 689.61 and 720.74 MiB respectively. Both unchanged apps also read
 more. No measured saving attributed to this change.
+
+### Trial 94 shared core reads by operation
+
+From ss2-16 use the trial 94 read trace, the UFS 78 extent map and the
+installed core from pack87 under libreoffice/program in the analysis
+stage. Only the core is needed for this filter.
+
+    SST251_UFS_PREFIX=/export/home/lo37/ SST251_BY_SECTION=1 \
+        python3 read-reuse251.py "$vm" "$map" "$stage" > sections.tsv
+    awk -F '\t' '$3 ~ /\/libsofficeapp\.so$/ {
+        op=$2
+        sub(/^[^-]+-/, "", op)
+        if (op ~ /^(open|reopen)$/) group="launch"
+        else if (op ~ /^(down|back)$/) group="scroll"
+        else if (op ~ /exit$/) group="exit"
+        else if (op ~ /^(first|formula|edit|break|second|select)$/) group="edit"
+        else group=op
+        all[group]+=$5
+        if ($4 ~ /^\.(hash|dynsym|dynstr)$/) {
+            lookup[group]+=$5
+            repeated[group]+=$7
+        }
+        if ($4==".text") code[group]+=$5
+    } END {for (g in all) print g,all[g]/1048576,lookup[g]/1048576,
+        repeated[g]/1048576,code[g]/1048576}' sections.tsv
+
+MiB across Writer, Calc and Draw on the 16 MiB QEMU SS2. Repetition
+resets at each checkpoint. Launch stops at the open or reopen marker.
+The suite traffic report additionally counts Writer's end interval in
+reopen. Home setup is separate from the two navigation operations.
+
+| Operation | Core | Lookup tables | Repeated lookup bytes in MiB | Code |
+| --- | ---: | ---: | ---: | ---: |
+| Six launches | 530.99 | 175.32 | 164.04 | 223.13 |
+| Writer end | 2.63 | 0.55 | 0.04 | 1.18 |
+| Edit | 37.70 | 9.37 | 3.87 | 17.94 |
+| Home | 9.04 | 0.76 | 0.16 | 5.13 |
+| Page Down and return | 6.45 | 0.24 | 0.01 | 3.27 |
+| Save | 45.04 | 8.61 | 4.36 | 23.56 |
+| Exit | 69.47 | 18.30 | 9.91 | 35.22 |
+
+Lookup tables cover .hash, .dynsym and .dynstr. The last alone accounted
+for 114.55 MiB during launch with 8.05 MiB distinct summed over launches.
+The two navigation operations also read 25.50 MiB from swap across the
+three applications (suite-traffic251.py --split-navigation). This limits
+the direct scrolling benefit of further symbol layout work. These totals
+include read-ahead. They cannot establish which pages were executed,
+the ownership of swap slots or how many reads a change will prevent.
+
+### Shared core collision grouping, trials 101 and 102
+
+Offline experiment only. From media251 with the four libraries installed
+in control 92 (core 87, Writer 92, Calc 79, Draw 91), run
+
+    python3 lookup-layout251.py --cluster-collisions "$program" "$newdir"
+
+Group chains probed by at least two distinct non-PLT requested names
+before the others. Retain first-visit order within each group and keep
+all chain members in order. The output contains the core alone. The
+inverse permutation check passed. Comparing check-reloc-order251.py
+records in original order matched 405565 dynamic and 1269 PLT entries.
+Section headers and all sections outside the lookup, version and
+relocation tables matched. The 128-page symbol and name model fell
+from 4035 to 2414 misses for Writer, 3778 to 2345 for Calc and 3252 to
+2034 for Draw. The 32 and 256 page models also fell for each app.
+
+SS2 QEMU, 16 MiB, 8-bit CDE, 4194304 bytes/s cap. Trial 101 used fresh
+profiles and is excluded from the comparison. Trial 102 used
+SST251_REUSE_PROFILE=1 like 92. profile-reads251.py --shared verified
+initialization and five reuses. Both trials saved and reopened all three
+documents. Against 92, trial 102 matched 8/8 Calc, 4/10 Writer and 6/7
+Draw frames exactly. Writer differences were confined to 2 by 16 pixel
+rectangles and Draw select to 2 by 17. Visual Page Down windows were
+4.05–4.56 s Calc, 2.03–2.55 s Writer and 2.54–3.04 s Draw.
+
+| Six launches with intervening work | Control 92 | Candidate 102 |
+| --- | ---: | ---: |
+| Core lookup reads at launch only, MiB | 167.89 | 168.32 |
+| Repeated within each launch, MiB | 156.60 | 157.03 |
+| All disk reads, MiB | 2692.91 | 2704.05 |
+| Swap reads, MiB | 689.61 | 697.06 |
+| Largest sampled RSS, KiB | 9732 | 9952 |
+| Summed sampled CPU, s | 265.374 | 198.085 |
+| Summed major faults | 337750 | 362630 |
+
+Use the preceding section filter with each matching core. The lower
+sampled CPU in this single comparison is inconclusive. The model's
+predicted reduction in lookup traffic did not materialize. Keep this
+option outside the normal packaging path.

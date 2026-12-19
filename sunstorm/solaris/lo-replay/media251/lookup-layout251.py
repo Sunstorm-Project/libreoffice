@@ -1,6 +1,6 @@
 """Private SPARC ELF32 layout for the four suite DSOs, based on relocation order."""
 import argparse
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import runpy
@@ -160,15 +160,46 @@ def arrange_shared(program, dest, streams):
         stage.rename(dest)
 
 
+def cluster_collisions(elf, streams):
+    # Distinct requested names can probe the same SysV chain. Pack these
+    # chains together, keeping first-visit order within both groups.
+    common = streams[core] + [symbol for app in apps for symbol in streams[app]]
+    count = elf.word(elf.sec['.hash'][4])
+    keys = {name: bucket(name, count) for name in common}
+    frequency = Counter(keys.values())
+    ordered = sorted(common, key=lambda name: frequency[keys[name]] < 2)
+    candidate = arrange(elf, ordered)
+    gains = []
+    for name in (core, *apps):
+        probe = streams[core] + (streams[name] if name != core else [])
+        for capacity in (32, 128, 256):
+            before = model(elf, probe, capacity)
+            after = model(candidate, probe, capacity)
+            print(name, capacity, before, after)
+            gains.append(before - after)
+    check(min(gains) >= 0 and max(gains) > 0, 'no consistent lookup improvement')
+    return candidate
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('program', type=Path)
     parser.add_argument('out', type=Path)
-    parser.add_argument('--shared', action='store_true',
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--cluster-collisions', action='store_true',
+                      help='stage only the core with repeated lookup chains grouped')
+    mode.add_argument('--shared', action='store_true',
                         help='stage private dependencies against the existing suite layout')
     args = parser.parse_args()
     files = {name: Elf((args.program/name).read_bytes()) for name in (core, *apps)}
     streams = {name: requests(e) for name, e in files.items()}
+    if args.cluster_collisions:
+        image = cluster_collisions(files[core], streams)
+        args.out.mkdir()
+        target = args.out/core
+        target.write_bytes(image.b)
+        target.chmod(0o755)
+        return
     if args.shared:
         return arrange_shared(args.program, args.out, streams)
     args.out.mkdir()
