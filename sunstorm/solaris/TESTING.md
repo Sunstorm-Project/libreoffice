@@ -3163,3 +3163,49 @@ At integrated qualification check blank documents, ReqIF embedded object
 round trips, signed Draw document verification and signature creation,
 including unavailable providers and first and repeated use. Record
 actual module loads, timing and memory on each workload. No guest ran.
+
+### SS2 Calc CSV and native dialog dependencies, batch 133
+
+Replay csv-demand.py before unpacking the bundled Orcus tarball.
+It installs the parser entry in csv_parser_base.cpp through the
+UnpackedTarball patch list and updates Calc's fetch, live stream and
+error dialog paths. A system Orcus lacks this entry. The replay uses
+the bundled version only. The native CDE object list has no extension
+gallery JSON reader, so desktop251.py omits both Orcus dependencies
+only for that list. The standard UI and spreadsheet filters retain
+their dependencies. For stage-integrated251.py supply libcuilo.so and
+liborcus-parser-0.21.so.0 in the libraries directory alongside batch 132
+inputs and replace Calc in both the raw and placed directories.
+
+The CSV module resolves before clip document allocation or reader thread
+launch. The stream reader caches its function pointer. The immutable CSV
+configuration and successfully loaded module are shared until Calc unloads.
+The fetch worker keeps the original exception_ptr. The synchronous path
+now wraps it in sc::CsvParseError251 for the existing CSV error dialog
+without requiring Orcus RTTI at startup. Other exception types propagate.
+The streaming path still propagates the original Orcus exception.
+
+Run python3 check-csv-demand251.py /tmp/check/workdir/UnpackedTarball/liborcus
+from media251 on the build host with the sibling mdds source present.
+The host test uses actual Orcus parsing and a counting loader stand-in.
+It passed quoted commas, escaped quotes, empty fields, 64 stream rows,
+missing module, missing entry and retry. Direct Orcus accepts the simple
+unfinished quoted cell used here. The check compares that case against
+direct parsing and uses junk after a closing quote for the delimiter
+error in both call paths.
+
+The scratch build applied the patch with zero fuzz. Three Calc objects
+and the parser object compiled for SPARC. Calc, native CUI and the parser
+linked using cached supporting objects with stale Orcus dependencies
+omitted. Calc no longer exports three Orcus parse_error RTTI/vtable
+symbols. No strong import in the previous package referenced them.
+The parser added sunstorm_csv_v1 and CUI retained its exports.
+Comparing installed dependency graphs against batch 132, Calc lost the
+parser, native CUI lost the parser and full Orcus library, and Writer,
+Draw and scfilt were unchanged. The 210-image and 16-SDK import checks,
+relocation checks, curl staging and 3153 file checks passed. Manifest
+SHA256 2274164332804551aa920a70a93aca837b5c0c07fd9587fd2191df36433ca65d.
+
+Still required are clean replay, actual Solaris loading, error dialog
+and live stream checks, first and repeat imports, ordinary spreadsheet
+filter regression checks and resource measurements. No guest ran.

@@ -116,6 +116,11 @@ def check(stage, sdk):
     for service in ('CertificateContainer', 'DocumentDigitalSignatures'):
         constructor = registrations.get('com.sun.star.security.'+service)
         require(constructor in images[security].defs, 'Missing signature constructor '+service)
+    parser = 'liborcus-parser-0.21.so.0'
+    require(parser in suite and 'sunstorm_csv_v1' in images[parser].defs, 'Missing CSV provider')
+    require('libcuilo.so' in suite and 'libscfiltlo.so' in suite, 'Incomplete Calc installation')
+    require(parser not in initial | closure(['libsclo.so', 'libcuilo.so']), 'Eager CSV parser')
+    require(parser in closure(['libscfiltlo.so']), 'Missing spreadsheet parser linkage')
     problems = {}
     for n in sorted(suite):
         scope = initial | closure([n])

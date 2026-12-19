@@ -77,6 +77,10 @@ def link(n, output=None):
     libs=[o/'libx251.so'] if n=='libvclplug_genlo.so' else []
     fallback=[]
     for name in re.findall(r'\(NEEDED\).*?\[(.*?)\]',info):
+        # The native CDE object list omits the extension gallery's JSON reader.
+        # Keep the ordinary upstream UI's Orcus linkage intact.
+        if n=='libcuilo.so' and liblists[n]==m/'libcuilo.native' and name.startswith('liborcus'):
+            continue
         if name in ('libgcc_s.so.1','libstdc++.so.6','libsolcompat.so.1'): continue
         if name in core or (o/name).exists(): libs.append(o/name)
         elif (old/name).exists():
