@@ -92,6 +92,11 @@ def arrange(elf, stream):
     # Include the complete chain even when a definition terminates lookup early.
     keys = dict.fromkeys([bucket(name, nb) for name in stream] + list(chains))
     order = list(range(elf.ds[7])) + [i for k in keys for i in chains.get(k, [])]
+    return place(elf, order)
+
+
+def place(elf, order):
+    chains = dict(elf.chains())
     strings = elf.pack({i: -j for j, i in enumerate(order)})
     out, inverse = permute(strings, order)
     check(permute(out, inverse)[0].b == strings.b, 'permutation did not round trip')

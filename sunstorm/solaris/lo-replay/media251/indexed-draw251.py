@@ -24,7 +24,7 @@ def transform(source):
     insert('    mrCairoCommon.drawPixel(aColor,', '''    if (getenv("SST251_FILL")
         && indexedFill251(mrCairoCommon, mrParent.maX11Common, aColor, nX, nY, 1, 1))
         return;''')
-    insert('        source = pSrc->mrCairoCommon.m_pSurface;', '''        if (pSrc->mrParent.m_pVDev
+    insert('        source = pSrc->mrCairoCommon.m_pSurface;', '''        if (pSrc->mrParent.m_pVDev && getenv("SST251_XPIXMAP")
             && indexedCopy251(mrCairoCommon, mrParent.maX11Common, pSrc->mrCairoCommon,
                               pSrc->mrParent.maX11Common, rTR, false))
             return;''')

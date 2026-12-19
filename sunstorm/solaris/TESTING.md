@@ -2625,3 +2625,50 @@ parts of the fixture. Colour alone cannot establish that every affected
 pixel belongs to the desktop UI. Keep the experiment opt-in and retain
 the unchanged comparison until document paint is distinguished from
 desktop paint. No low-memory or physical qualification is implied.
+
+In the opening frame changes cluster within the cell text, including
+columns B and C. After 118, direct virtual-device copies require
+SST251_XPIXMAP=1 independently of SST251_FILL and SST251_XSCROLL.
+Set all three to reproduce 118. Leave XPIXMAP unset to isolate the
+effect of preserving source pixel indices across a pixmap transfer.
+Compare against the same control with all three unset and retain the
+strict viewport check. The individual cause remains unverified.
+
+### Trial 120 combined offline layout
+
+Use the four section-collected images from 119 with the corrected 117
+inventory. Run in media251 with fresh output paths.
+
+    python3 lookup-layout251.py "$gc" "$ordered"
+    python3 lookup-demand251.py "$ordered" "$combined"
+    python3 check-reloc-order251.py "$gc" "$combined"
+    python3 suite-gc251.py "$reference117" "$combined"
+
+The last step needs the cross environment. All four retained their
+exports and dependencies and the same reductions as 119. The placement
+pass checks the permutation and each resolved relocation in sequence
+including the core. The separate relocation checker tests the three
+modules and rejects four invalid cases per module.
+
+Prioritize names requested during non-PLT relocation in more applications
+within each SysV bucket. Preserve the sequence for identical names.
+Place visited symbols and strings first, then additional symbols visited
+by PLT lookups. This changes file locality only. No lazy call is forced.
+The first design omitted the second group and increased simulated misses
+for the shared core with PLT lookups. Reject staging on any increase in
+probe counts or modeled misses at 32, 128 or 256 pages.
+
+Core symbol and name LRU misses at 128 pages for 119 with ordinary
+placement versus the combined layout, with the same code in both.
+
+| Module | Startup before | After | Including PLT before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 396 | 109 | 6231 | 1571 |
+| Calc | 471 | 100 | 5754 | 1954 |
+| Draw | 496 | 102 | 5499 | 2321 |
+
+The second stream appends every distinct PLT name per library in table
+order. It is a sensitivity check. Real first calls can occur in another
+order or never occur. Both models omit other libraries, filesystem
+read-ahead and competition from code and heap pages. No measured RAM,
+paging, CPU or launch improvement follows from the model.
