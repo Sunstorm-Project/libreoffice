@@ -76,6 +76,11 @@ def assemble(args):
             paths[program/name] = digest(out/program/name)
         subprocess.run([sys.executable, here/'check-reloc-order251.py', '--include-core',
                         args.raw, out/program], check=True)
+        # Verify relocation layout against the raw link before the deliberate
+        # DT_NEEDED edit. Only the private staged copies are rewritten.
+        merged = runpy.run_path(str(here/'merged-deps251.py'))
+        for name in merged['stage'](out/program):
+            paths[program/name] = digest(out/program/name)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.

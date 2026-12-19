@@ -3090,3 +3090,38 @@ The SPARC .rela.dyn counts were 27214 for libcurl, 24 for its bridge,
 ELF contents only. Dynamic service loading, actual Solaris resolution,
 first-use latency, UI error handling, disk traffic and memory remain
 unverified. No guest or hardware trial was run.
+
+### SS2 merged core dependencies, batch 131
+
+merge251.py leaves empty shared objects under the original library names
+for explicit component and plugin lookups. Each depends on the same core.
+stage-integrated251.py now coalesces repeated paths through these objects
+after verifying the raw link relocation layout. It retains one existing
+forwarder at the first forwarder position per client, without renaming
+files or moving any unrelated dependency ahead of another. The rewrite
+is confined to the fresh test tree. Clients with unknown tags or version
+requirements on a removed forwarder fail staging.
+
+Repeat the batch 130 assembly with the same inputs in a new destination.
+From lo-replay/media251 compare the two trees with
+
+```
+python3 check-merged-deps251.py "$old/tree/libreoffice/program" \
+    "$new/tree/libreoffice/program"
+```
+
+The comparison passed for all shared objects including two injected
+unknown-tag cases. Only dynamic segments changed, and all non-NEEDED
+active tags matched. Breadth-first traversal from each library retained
+the same ordered list of non-forwarders. Across 95 clients, 598 redundant
+DT_NEEDED entries were removed. With the core and gen plugin as additional
+roots the reachable empty forwarders went from 26 to 1 for Writer,
+25 to 1 for Calc and 26 to 1 for Draw. Explicit component opens can
+still map these files. These are graph counts, not measured loader
+activity, page reads or resident savings.
+
+The strong import audit, curl staging tests and all 3153 file checks
+passed. Manifest SHA256
+24cca3fa9e001d92566b67e0574163dc25d4b45c1df90bdd3a50cf5b740cc5ba.
+Solaris runtime lookup, plugin activation and resource usage still
+require guest qualification. No disk image was created.
