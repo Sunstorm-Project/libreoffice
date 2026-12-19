@@ -2420,3 +2420,38 @@ Total reads changed from 2728.66 to 2684.20 MiB, swap reads from
 353 on open and 329 to 321 on reopen. Sample timing and paging vary.
 Only the avoided profile entries, tree requests and associated tree
 reads are directly attributed to this change.
+
+### Draw slide sorter preferences and shared startup storage
+
+Run `python3 media251/check-sorter-prefs251.py` from lo-replay with the
+upstream Git objects available. The host comparison exercises the original
+and transformed methods against counting preference providers. The SPARC
+build rebuilt all three consumers of the modified sorter header.
+
+The 16 MiB emulated SS2 comparison (111 and 112, Solaris 2.5.1, 8-bit X,
+4 MiB/s, shared profile) changed only libsdlo.so. Draw reopen requests
+for SlideSorterBar fell from six to zero. The closed profile went from
+41 entries and 11882 bytes to 35 and 10915. Draw still read 15360 bytes
+of Impress settings per launch. Eight Calc and seven Draw frames matched.
+Five of ten Writer captures differed in caret-sized regions. Draw reads
+went from 892.17 to 902.28 MiB, CPU from 65.316 to 65.931 seconds and
+sampled peak RSS from 9908 to 9688 KiB. No speed or RSS gain is established.
+Manual visibility toggling remains unverified.
+
+The subsequent service-storage.py and config-names.py changes were
+cross-compiled separately from those guest results. Rebuild servicemanager
+and defaultbootstrap, plus components, valueparser, xcdparser, xcsparser
+and xcuparser against the changed private headers. The control binaries
+matched the staged SPARC libraries byte for byte. The configuration library
+retained its dynamic symbol contract. The helper retained its dependencies
+and exports and added one import, rtl_string2UString at UDK_3_0_0, verified
+in the staged SAL dynamic symbol table.
+
+SPARC GCC -fdump-lang-class reported 136 bytes per Implementation before
+and 72 after, plus 64 per allocated Runtime before allocator overhead.
+The two staged registries contained 32 and 839 implementations. Enumeration
+can allocate Runtime for a wrapper without loading a provider. Configuration
+name sharing adds 64 references per live value parser. Measure actual use
+with the next integrated guest batch, including enumeration, unused and
+repeat use, explicit preload, missing providers, shutdown, configuration
+overrides, saved documents and resource traces. No hardware result is implied.
