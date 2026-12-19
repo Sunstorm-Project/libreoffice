@@ -2703,3 +2703,55 @@ two-pixel-wide caret. Writer differences included caret-sized regions
 and a red underline in second and down. Writer end matched after reopen.
 Keep the pixel mismatches recorded. Trial 117 contains neither the
 indexed drawing experiment nor the combined 120 layout.
+
+### Integrated cache and configuration batch 122
+
+From media251 run the host checks against the upstream Git objects.
+
+    python3 check-config-values251.py
+    python3 check-cache-budget251.py
+
+The first compiles the generated scalar and list functions with stand-ins
+for XML spans, UNO and reference-counted strings. Forced collisions, empty
+and multibyte entries, embedded NULs, custom separators, the 1024-unit
+limit, retained references, numeric lists and invalid input passed.
+The existing guest already shared scalars and explicit list entries via
+Any. Sharing now happens before constructing Any and also covers separated
+lists. The parser retains at most 128 value and 64 name references.
+
+The second test uses the upstream LRU and generated cost functions with
+stand-in types. It checks eviction across 10000 failed layouts, a hit,
+replacement with an oversized entry, subsequent eviction and clearing,
+and reserved vector capacity. Each layout now accounts for two key objects
+and a value even when empty. Costs omit indirect key storage, allocator
+overhead and container links. The LRU retains its newest oversized entry.
+
+The SS2 trial uses these initial schema defaults in bytes.
+
+| Property | Original | SS2 |
+| --- | ---: | ---: |
+| GlyphsCacheSize | 20000000 | 262144 |
+| TextRunsCacheSize | 100000 | 24576 |
+| GraphicMemoryLimit | 300000000 | 1048576 |
+
+The graphics threshold starts idle reclamation. It is not a hard limit.
+Font instance cleanup starts at 24 instead of 50 and preserves live
+instances. The glyph bounds LRU holds 768 entries instead of 3000.
+Existing configuration overrides remain in force.
+
+Rebuild all 31 configmgr objects. The stripped control matched 114,
+and the new library kept its dynamic contract. Both stripped images
+were 495512 bytes. Use the same section-header removal as 115 for the
+fixed UFS extent. Reproduce the three VCL objects with the original
+shared-size251.sh compile commands, -ffunction-sections and -Os.
+All three controls matched the linked inputs byte for byte. Substitute
+the candidates in the response file and order script, repeat 119 and
+120 and confirm the three application images before ordering match 119.
+The four-library audit and relocation checks passed.
+
+For the fixed test disk apply cache-budget.py defaults() to the staged
+main.xcd, padding trailing whitespace to the prior file size. Validate
+XML and compare the entire overlay against the expected raw disk. Use
+the 115 package with the four combined libraries, revised configuration
+library and updated defaults. Keep the 117 plugin. Do not attribute
+combined guest differences to an individual change.

@@ -2,6 +2,12 @@
 from pathlib import Path
 import sys
 root=Path(sys.argv[1])
+# New replay sources already share values before constructing UNO objects.
+if 'OUString recentValues_[128];' in (root/'valueparser.hxx').read_text():
+    if (root/'valueparser.cxx').read_text().count('parser.shareValue(val);') != 2:
+        raise ValueError('incomplete parser transform')
+    sys.exit(0)
+
 def patch(name,old,new):
     path=root/name
     s=path.read_text()
