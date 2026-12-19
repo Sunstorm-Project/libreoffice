@@ -105,10 +105,18 @@ case $app in
         key esc
         key esc;;
 esac
+navigate(){
+    if [[ -n ${SST251_NAV_REFERENCE:-} ]]; then
+        python3 "$media/../ss2-16/visual-nav251.py" "$out-$1.visual" --capture \
+            "$vm" "$app" "$1" "$SST251_NAV_REFERENCE"
+    else
+        key "$2"
+    fi
+}
 snap home
-key pgdn
+navigate down pgdn
 snap down
-if [[ $app = draw ]]; then key pgup; else key ctrl-home; fi
+if [[ $app = draw ]]; then navigate back pgup; else navigate back ctrl-home; fi
 snap back
 key ctrl-s
 snap save

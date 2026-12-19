@@ -1923,3 +1923,44 @@ completed Calc with eight matching frames and the expected formula.
 Its 955.83 MiB reads, 170.08 MiB writes, 10076 KiB sampled peak RSS,
 88.701 sampled CPU seconds and 125982 major faults give little reason
 to adopt that change from Calc alone.
+
+### Writer and visual navigation measurements
+
+The two 16 MiB Solaris 2.5.1 SS2 trials with 8-bit CDE and a 4 MiB/s
+disk cap continued from Calc to Writer. Both saved documents contained
+the paragraphs Sunstorm SS2 and Second page. The return, reopen and end
+frames matched exactly. The other seven differences each fit in a 2 by
+16 pixel rectangle at the insertion point. Both launches are included.
+
+| Writer trial | Read MiB | Write MiB | Peak RSS KiB | CPU seconds | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 79 baseline | 918.55 | 163.60 | 9948 | 97.772 | 123666 |
+| 80 relocation order | 905.01 | 158.75 | 9944 | 91.306 | 112652 |
+
+Use an already reviewed reference run with the same screen dimensions,
+window positions, page contents and suite driver. Set SST251_NAV_REFERENCE
+to that run's absolute directory when invoking paired-ufs251.sh. Keep the
+results, warm-writer and warm-draw subdirectories and original PNGs.
+With this option the navigation probe sends the original key exactly
+once. It writes one .visual file per direction in the output directory.
+For example, from ss2-16 run the following after a capture.
+
+    python3 visual-nav251.py "$vm/results/calc-down.visual"
+
+Sample the 1152 by 900 guest framebuffer about twice per second using one
+temporary PPM. Compare the rectangle from (8,130) to (1135,878) exclusive.
+Require at least 1000 different pixels before navigation and two consecutive
+final samples within 64 pixels of the reference. The tolerance allows a
+blinking cursor and grid border differences. Report the preceding sample
+start, first matching sample end, and cumulative system disk read bytes
+since sending the key as observed just after that frame. None means the
+probe did not establish a match within 90 seconds. Check the settled PNG
+independently. The regular disk settling interval still follows this probe.
+
+With trial 70 as reference, Calc and Writer navigation frames from 79
+and 80 differed by at most 31 pixels. A simulated monitor serving captured
+Calc frames rejected a transient match and identified the sustained one.
+Host boundary tests covered 64 and 65 changed pixels relative to target.
+These checks do not establish live latency. Monitor polling and host
+scheduling affect elapsed time. Visibility alone does not establish when
+the next input can be processed. Compare instrumented runs separately.
