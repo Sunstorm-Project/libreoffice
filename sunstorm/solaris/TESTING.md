@@ -2835,3 +2835,30 @@ repeated scaling, mixed text, calendar and spin input, filter overrides,
 missing providers and saved geometry. Recomputing large scaled images
 and adjacent substrings may increase CPU cost. No runtime savings are
 attributed to these source or class-size results.
+
+### 124 — Writer index types and Calc listener storage
+
+Run `python3 media251/check-document-demand251.py` from lo-replay in
+the upstream checkout. The host harness exercises the generated C++
+storage and initializer with stand-ins for listeners and shell resources.
+It checks empty scans, page boundaries, sparse and dense storage, move,
+destruction, first access, repeat access and another default index set.
+ClearDoc retains the upstream append behavior. First access determines
+the localized names. Check a locale change before first use on target.
+
+The standard 16384 by 1048576 Calc grid has 192 column groups and 896
+row groups. The first range listener formerly allocated 172032 pointers
+per participating sheet. With four-byte pointers, a directory of 1344
+page pointers and one 128-entry page use 5888 bytes versus 688128 bytes,
+excluding allocator overhead and the slots themselves. Dense sheets pay
+the directory and allocation overhead. Empty pages are skipped during
+whole-sheet scans. Once allocated, pages live until table destruction.
+This is a storage calculation, not measured RSS.
+
+The diagnostic SPARC build replaced bcaslot, docnew, doctxm and tox
+objects in the 123 module lists and updated matching linker order paths.
+Both stripped modules linked with unchanged dynamic symbol sets. Use
+a full replay for release because both private headers changed. Guest
+qualification deferred. Cover multi-sheet reference updates, last cell,
+row and column insertion, listener removal, formula recalculation,
+index creation, document clearing, saving and reopening.
