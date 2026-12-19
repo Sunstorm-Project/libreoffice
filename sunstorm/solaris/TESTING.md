@@ -2455,3 +2455,34 @@ name sharing adds 64 references per live value parser. Measure actual use
 with the next integrated guest batch, including enumeration, unused and
 repeat use, explicit preload, missing providers, shutdown, configuration
 overrides, saved documents and resource traces. No hardware result is implied.
+
+### Sparse configuration metadata
+
+Run `python3 media251/check-config-storage251.py` from lo-replay. The host
+comparison builds the upstream and transformed Node and PropertyNode
+methods with stand-ins for strings, references, UNO values and a counting
+external provider. Both paths passed copy semantics, policy layer zero,
+clearing individual fields, successful, absent and throwing lookups,
+retry after failure, repeated reads and both override paths. Upstream
+copies finalization and pending external values but omits descriptions.
+
+The SPARC cross-build rebuilt all 31 configmgr objects with the new
+headers, including the bounded name cache. The control matched the
+staged library byte for byte. The stripped library grew from 495216
+to 495488 bytes with matching dynamic dependencies and symbol contract.
+GCC class layouts in bytes were as follows.
+
+| Class | Control | Candidate |
+| --- | ---: | ---: |
+| Node | 20 | 16 |
+| PropertyNode | 44 | 32 |
+| LocalizedPropertyNode | 60 | 52 |
+| GroupNode | 64 | 60 |
+| SetNode | 80 | 76 |
+
+These are complete object sizes. Do not add base-class savings again.
+A description, finalization policy or pending external descriptor incurs
+a separate metadata allocation. The last field cleared releases it.
+The staged XCD files inspected had no info blocks. Extension and user
+inputs can differ. Guest RSS, CPU, paging and actual allocation counts
+remain to be measured together with the service changes.
