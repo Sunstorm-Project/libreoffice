@@ -3054,3 +3054,39 @@ the old image lacks the PNG provider. Do not patch it in place.
 The optional UFS launcher copy now keeps the provider next to the core.
 No guest image was created or booted. Full rebuild and graphical,
 paging, CPU, first-use and physical qualification are still outstanding.
+
+### SS2 offline operation providers, batch 130
+
+Apply operation-providers.py during source replay before configure.
+Build the three application libraries and both provider libraries.
+Supply libicglo.so and libtextconversiondlgslo.so in the libraries
+directory for stage-integrated251.py alongside the previous five.
+The base must include the curl bridge and real provider. Assembly
+reapplies bridge routing after copying the newly linked core.
+
+For this diagnostic build, eight changed SPARC translation units
+compiled using flags from related units. Five libraries linked with
+the previous cached objects. The scratch linker omitted stale direct
+provider dependencies in the three cached client link lists. A clean
+gbuild must reproduce those omissions using the changed makefiles.
+The integrated audit checked 210 office images and 16 SDK dependencies,
+including strong imports, exported provider entries and absence of
+direct dependencies on the three deferred libraries. The preceding
+package failed the new CGM export check as expected. All four relocation
+comparisons and their negative cases passed. All 3153 files verified
+with shasum -a 256 -c ../SHA256SUMS from the staged tree. Manifest digest
+f4ab79123f868f5c212c1ab8f9389bd03cb42a78e501447038d02327f663bc23.
+
+From lo-replay/media251 run python3 check-operation-providers251.py
+and python3 curl-stage-test251.py with the staged program directory
+as the latter's argument. Both passed. The former exercises generated
+C++ with host stand-ins for missing libraries, missing symbols, retries,
+dialog cancellation, accepted settings, CGM arguments and repeat use.
+Successful loads stay resident for the client lifetime. The latter
+checks initial, repeated and mixed curl staging.
+
+The SPARC .rela.dyn counts were 27214 for libcurl, 24 for its bridge,
+149 for the translation dialog and 151 for CGM. These counts describe
+ELF contents only. Dynamic service loading, actual Solaris resolution,
+first-use latency, UI error handling, disk traffic and memory remain
+unverified. No guest or hardware trial was run.

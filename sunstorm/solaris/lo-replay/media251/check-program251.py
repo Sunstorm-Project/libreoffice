@@ -88,6 +88,17 @@ def check(stage, sdk):
     require(provider in suite and images[provider].defs == {'sunstorm_png_write_v1'},
             'Wrong PNG provider')
     require(not any(provider in x.needed for x in images.values()), 'Eager PNG provider')
+    for lib, entry in [('libicglo.so', 'sunstorm_cgm_v1'),
+                       ('libtextconversiondlgslo.so', 'sunstorm_chinese_v1'),
+                       ('libcurl.so.4', 'curl_easy_init')]:
+        require(lib in suite and entry in images[lib].defs, 'Missing '+entry)
+        eager = sorted(n for n, image in images.items() if lib in image.needed)
+        require(not eager, (lib, eager))
+    bridge = 'lo_curl.so.4'
+    require(bridge in suite and bridge in images['libsofficeapp.so'].needed,
+            'Missing core transfer bridge')
+    exports = {s for s in images[bridge].defs if s.startswith('curl_')}
+    require(exports and exports <= images['libcurl.so.4'].defs, 'Invalid transfer API')
     initial = closure(['soffice.bin', 'libsofficeapp.so'])
     require(initial.isdisjoint({'libswlo.so', 'libsclo.so', 'libsdlo.so'}),
             'Application module loaded by startup dependency')
