@@ -1649,3 +1649,15 @@ live controls. In an 8-bit CDE session check mixed toggles, changing
 button captions, disabled groups, menu icons, editable combos with sorted
 images, and multiline buffer contents across Writer, Calc and Draw.
 Check application windows and interaction before reporting UI coverage.
+
+### Native grid and Writer menu regression
+
+From media251 run `clang -Wall -Wextra -Werror -fsanitize=undefined test-grid251.c -o /tmp/grid251 && /tmp/grid251` in a private scratch environment. The fixture uses deterministic widget sizes. The previous grid code rejected the sparse layout. The new code passed with 82 entries, a distant attachment, a spanning cell, invalid dimensions and a size group above 48.
+
+Rebuild the ordered core and the native plugin together, including native-panel.cxx and the regenerated fill-widget251.c. The limited core retained 23,403 exports and 1,523 imports. The plugin passed the libXm.so.3 import check.
+
+In a 64 MiB QEMU SS2 UI guest with Solaris 2.5.1, 8-bit CDE and LC_ALL=C, start Writer with SST251_DIALOG_TRACE=1. Type Sunstorm SS2, open Edit and inspect Undo and Repeat. Earlier builds displayed corrupted quote bytes. The corrected labels used ordinary double quotes. Disabled menu lettering remained faint.
+
+Dismiss the menu, press Ctrl+G and inspect the page number, arrow buttons and both labels. The first viewport build clipped the row. The corrected build displayed the entire field. Enter 1, accept, open again and cancel. The trace recorded svx/ui/gotopagedialog.ui twice with four fields and responses 1 and 0. Save and exit. verify-saved.py validated the 6,750 byte ODT containing Sunstorm SS2. metrics251.py reported peak sampled RSS 44,612 KiB and peak brk 9,088 KiB across this run. These are development measurements only.
+
+Large live forms, action wrapping, Find and Replace, Calc and Draw still require verification with this build. No physical or 16 MiB qualification is implied.

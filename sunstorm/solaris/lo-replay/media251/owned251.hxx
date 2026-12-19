@@ -586,12 +586,14 @@ struct FormModel251 {
             if((p.kind==FIELD251 || p.kind==SPIN251) && (property251(props,u"visibility"_ustr)==u"False" ||
                 property251(props,u"input-purpose"_ustr)==u"password" || property251(props,u"input-purpose"_ustr)==u"pin")) p.mask251(true);
             if((p.kind==FIELD251 || p.kind==SPIN251 || p.kind==MULTILINE251) &&
-               (props.count(u"xalign"_ustr) || props.count(u"justification"_ustr))) {
+               (props.count(u"xalign"_ustr) || props.count(u"justification"_ustr) || props.count(u"width-chars"_ustr))) {
                 if(!p.edit) {
                     p.edit=std::make_unique<edit251>();p.ops.edit=p.edit.get();
                     p.edit->columns=p.kind==SPIN251?16:36;p.edit->limit=p.length;
                     p.edit->editable=property251(props,u"editable"_ustr)!=u"False";
                 }
+                auto columns=property251(props,u"width-chars"_ustr).toInt32();
+                if(columns>0) p.edit->columns=std::min<int>(columns,32767);
                 double x=property251(props,u"xalign"_ustr).toDouble();
                 auto& justify=property251(props,u"justification"_ustr);
                 p.edit->align=justify==u"right" || x>=0.75?2:justify==u"center" || x>=0.25?1:0;
@@ -787,7 +789,7 @@ struct FormModel251 {
         }
         if(wizard && def<0) for(int i=fields;i<int(rows.size());++i)
             if(rows[i]->enabled && rows[i]->response==RET_OK) def=i;
-        if((!popup && (cancel<0 || def<0)) || rows.empty() || rows.size()>48) return false;
+        if((!popup && (cancel<0 || def<0)) || rows.empty() || rows.size()>size_t(std::numeric_limits<int>::max())) return false;
         layout.clear();
         for(auto* row:rows) row->layout.sizeGroup[0]=row->layout.sizeGroup[1]=0;
         assignSizes(sizeSets);

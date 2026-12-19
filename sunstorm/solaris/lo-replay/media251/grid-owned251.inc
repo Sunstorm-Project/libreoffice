@@ -1,5 +1,5 @@
 void attach251cell(weld::Widget& widget,int axis,int value,bool span) {
-    if(model->running || value<(span?1:0) || value>(span?64:63)) fail251(model->file,part.id,__func__);
+    if(model->running || value<(span?1:0)) fail251(model->file,part.id,__func__);
     auto& l=child251(widget).layout;
     (span?l.span:l.cell)[axis]=value;
 }

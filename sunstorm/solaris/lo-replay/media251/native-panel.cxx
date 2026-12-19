@@ -1,4 +1,6 @@
 #include <vcl/menu.hxx>
+#include <osl/thread.h>
+#include <rtl/ustrbuf.hxx>
 #include <vcl/keycod.hxx>
 #include <vcl/mnemonic.hxx>
 #include <vector>
@@ -34,6 +36,27 @@ using Visible251=bool(*)(const Menu*,sal_uInt16);
 Visible251 visible251=nullptr;
 struct Context251 {Menu* root;VclPtr<Menu>* selected;sal_uInt16 id;};
 Context251 *context251=nullptr;
+// XmStringCreateLocalized consumes locale bytes. Transliterate display
+// punctuation only when the active desktop encoding cannot represent it.
+static OString menuText251(const OUString& text) {
+    const auto encoding=osl_getThreadTextEncoding();
+    auto bytes=OUStringToOString(text,encoding);
+    if(encoding==RTL_TEXTENCODING_UTF8 || OStringToOUString(bytes,encoding)==text)
+        return bytes;
+    OUStringBuffer plain;
+    for(sal_Int32 i=0;i<text.getLength();++i) {
+        switch(text[i]) {
+            case 0x2018:case 0x2019:case 0x201a:case 0x201b:plain.append(u'\'');break;
+            case 0x201c:case 0x201d:case 0x201e:case 0x201f:plain.append(u'"');break;
+            case 0x2026:plain.append(u"..."_ustr);break;
+            case 0x2010:case 0x2011:case 0x2013:case 0x2014:case 0x2212:plain.append(u'-');break;
+            case 0xa0:case 0x2009:case 0x202f:plain.append(u' ');break;
+            case 0x200e:case 0x200f:break;
+            default:plain.append(text[i]);break;
+        }
+    }
+    return OUStringToOString(plain.makeStringAndClear(),encoding);
+}
 void populate(Menu *root, Menu *owner, void *pane) {
     for(sal_uInt16 pos=0; pos<owner->GetItemCount(); ++pos) {
         if(!visible251(owner,pos)) continue;
@@ -54,8 +77,8 @@ void populate(Menu *root, Menu *owner, void *pane) {
             ((bits & (MenuItemBits::CHECKABLE | MenuItemBits::AUTOCHECK))!=MenuItemBits::NONE || owner->IsItemChecked(id)) ? 1 : 0;
         auto accel=owner->GetAccelKey(id);
         OString shortcut;
-        if(accel.GetCode()) shortcut=OUStringToOString(accel.GetName(),RTL_TEXTENCODING_UTF8);
-        OString label=OUStringToOString(text,RTL_TEXTENCODING_UTF8);
+        if(accel.GetCode()) shortcut=menuText251(accel.GetName());
+        OString label=menuText251(text);
         native_add(pane,label.getStr(),owner->GetPopupMenu(id)!=nullptr,owner->IsItemEnabled(id),
                    kind,owner->IsItemChecked(id),mnemonic,shortcut.getStr(),
                    new Binding{VclPtr<Menu>(root),VclPtr<Menu>(owner),id,nullptr});

@@ -459,7 +459,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     struct form251 *f;
     struct choice251 *choices;
     struct binding251 *binds;
-    Widget shell,board,column,root,buttons,focus=NULL;
+    Widget shell,board,column,root,buttons,focus=NULL,viewport=NULL;
     Dimension width,height;
     int i,sw,sh;
     int popup=layout && cancel==-1 && fields==count && count>0;
@@ -480,8 +480,17 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         XtNmappedWhenManaged,False,NULL);
     s->shell=shell;
     XtAddCallback(shell,XmNdestroyCallback,release_form251,(XtPointer)s);
-    board=XtVaCreateWidget("dialog",xmBulletinBoardWidgetClass,shell,NULL);
-    column=XtVaCreateManagedWidget("content",xmRowColumnWidgetClass,board,
+    sw=WidthOfScreen(XtScreen(shell)); sh=HeightOfScreen(XtScreen(shell));
+    /* Leave prompts and override-redirect popups alone. Keep the action
+       row outside the scroll area, including when changing book pages. */
+    if(layout && !popup && fields && items[0].kind!=MESSAGE251) {
+        board=XtVaCreateWidget("dialog",xmFormWidgetClass,shell,NULL);
+        viewport=XtVaCreateWidget("fields",xmScrolledWindowWidgetClass,board,
+            XmNscrollingPolicy,XmAUTOMATIC,XmNscrollBarDisplayPolicy,XmAS_NEEDED,
+            XmNshadowThickness,0,XmNtopAttachment,XmATTACH_FORM,
+            XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
+    } else board=XtVaCreateWidget("dialog",xmBulletinBoardWidgetClass,shell,NULL);
+    column=XtVaCreateManagedWidget("content",xmRowColumnWidgetClass,viewport?viewport:board,
         XmNorientation,XmVERTICAL,XmNspacing,8,NULL);
     root=column; buttons=NULL;
     for (i=0;i<count;i++) {
@@ -500,7 +509,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         if (i<fields) { binds[i].form=f; binds[i].index=i; }
         if(a->kind==GRID251) {
             f->widgets[i]=XtVaCreateManagedWidget("grid",xmFormWidgetClass,column,
-                XmNresizePolicy,XmRESIZE_NONE,NULL);
+                XmNresizePolicy,XmRESIZE_ANY,NULL);
             XtSetSensitive(f->widgets[i],a->enabled);
             continue;
         }
@@ -586,7 +595,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
             f->widgets[i]=layout_widget251(column,a,&layout[i],&binds[a->kind==PAGE251?layout[i].parent:i]);
             continue;
         }
-        if (i==fields) buttons=XtVaCreateManagedWidget("actions",xmRowColumnWidgetClass,column,
+        if (i==fields) buttons=XtVaCreateManagedWidget("actions",xmRowColumnWidgetClass,viewport?board:column,
             XmNorientation,XmHORIZONTAL,XmNpacking,XmPACK_COLUMN,XmNnumColumns,1,
             XmNentryAlignment,XmALIGNMENT_CENTER,XmNspacing,8,NULL);
         if (a->kind==RANGE251 || a->kind==SCROLL251) {
@@ -730,7 +739,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         else if(focus==f->widgets[i] && ops->canFocus==0) focus=NULL;
     }
     if(layout) {
-        group_sizes251(f);
+        if(!group_sizes251(f)) {retire_form251(s);return NULL;}
         for(i=fields-1;i>=0;--i) if(items[i].kind==GRID251 && !arrange_grid251(f,i)) {
             retire_form251(s);return NULL;
         }
@@ -761,6 +770,36 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         s->popupOps=ops;
         bind_widget251(board,ops,1,f);
         if(!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL)) {retire_form251(s);return NULL;}
+    }
+    if(viewport) {
+        Dimension bw,bh;
+        int across=count-fields,rows=1;
+        XtVaSetValues(buttons,XmNbottomAttachment,XmATTACH_FORM,
+            XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
+        XtVaGetValues(buttons,XmNwidth,&bw,XmNheight,&bh,NULL);
+        while(bw>sw-32 && rows<across && rows<SHRT_MAX) {
+            ++rows;
+            XtVaSetValues(buttons,XmNnumColumns,rows,NULL);
+            XtVaGetValues(buttons,XmNwidth,&bw,XmNheight,&bh,NULL);
+        }
+        if(sw<=32 || sh<=bh+80 || bw>sw-16) {retire_form251(s);return NULL;}
+        XtVaGetValues(root,XmNwidth,&width,XmNheight,&height,NULL);
+        {
+            XtWidgetGeometry wanted;
+            memset(&wanted,0,sizeof(wanted));
+            XtQueryGeometry(root,NULL,&wanted);
+            if((wanted.request_mode&CWWidth) && wanted.width>width) width=wanted.width;
+            if((wanted.request_mode&CWHeight) && wanted.height>height) height=wanted.height;
+            /* Leave room for the clip window's focus highlight. */
+            if(width<sw-40) width+=8;
+            if(height<sh-bh-80) height+=8;
+            if(getenv("SST251_DIALOG_TRACE"))
+                fprintf(stderr,"viewport251 %s %ux%u actions %ux%u\n",title,width,height,bw,bh);
+        }
+        XtVaSetValues(viewport,XmNbottomAttachment,XmATTACH_WIDGET,XmNbottomWidget,buttons,
+            XmNbottomOffset,8,XmNwidth,width>sw-32?sw-32:width,
+            XmNheight,height>sh-bh-72?sh-bh-72:height,NULL);
+        XtManageChild(viewport);
     }
     XtManageChild(board);
     XtRealizeWidget(shell);

@@ -2,7 +2,7 @@
    value so selection offsets, paste and verification refer to real text. */
 static Widget edit_host251(Widget parent) {
     return XtVaCreateManagedWidget("fieldArea",xmFormWidgetClass,parent,
-        XmNresizePolicy,XmRESIZE_NONE,XmNmarginWidth,0,XmNmarginHeight,0,NULL);
+        XmNresizePolicy,XmRESIZE_ANY,XmNmarginWidth,0,XmNmarginHeight,0,NULL);
 }
 static Widget field_box251(Widget w) {
     return XmIsText(w)?XtParent(w):w;
