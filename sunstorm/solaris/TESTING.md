@@ -6648,3 +6648,41 @@ process counters. All host_* paging and compression counts are global
 pages, not attributable to the VM. Use host_page_B to convert units.
 The host smoke check used real macOS ps and vm_stat output with simulated
 emulator identity, exit and PID replacement. Live QEMU validation pending.
+
+### 253–254 Shared literal placement
+
+In ss2-16 use the 252 UFS map, trace and installed tree. Generate
+one profile per image. From media251 use each image's matching raw
+link directory as base (core 251, Calc 249, Writer and Draw 247).
+Keep the earlier input lists, flags and version scripts unchanged.
+
+    SST251_LITERAL_DIR="$profiles" SST251_UFS_PREFIX=/export/home/lo37/ python3 literal-profile251.py "$vm" "$map" "$stage"
+    python3 literal-order251.py --image "$name" "$base" "$out" "$profiles/$name.tsv"
+    # Repeat the corresponding SPARC link with the generated ordering file.
+    python3 literal-order251.py --verify --image "$name" "$base" "$out"
+
+Count occurrences of named RTL template parameters and RTTI names
+in the link map including discarded copies. Append previously unordered
+owners with at least three occurrences on a page receiving at least
+64 KiB of reads. These counts include read-ahead and adjacent data.
+Compare owners, literal bytes and order against the linked output.
+
+| Image | Objects verified | Selected | Bytes | Before pages | After pages |
+|---|---:|---:|---:|---:|---:|
+| Core | 18121 | 685 | 28140 | 109 | 8 |
+| Writer | 6510 | 108 | 3999 | 18 | 2 |
+| Calc | 5637 | 65 | 3496 | 11 | 2 |
+| Draw | 3397 | 61 | 3358 | 13 | 2 |
+
+All three engine control links reproduced byte for byte. Reversed
+selection, duplicate entries and a changed literal were rejected for
+each engine. Dynamic names, binding types and dependencies matched.
+The raw stripped core shrank by 16 bytes, Calc and Draw grew by 16
+bytes each and Writer size was unchanged. Pages count the selected
+objects only. Other data may still require the same pages.
+
+Stage as 252 with the four raw candidates. Only those four libraries
+changed. All 3168 hashes, launch and curl controls, relocation checks,
+three load biases and corruption checks passed. Manifest SHA256
+4f94732867b7058009fc47d5ca70e5f43167b9522cc6f1c7dca0587c962ff4af.
+Runtime measurements pending.
