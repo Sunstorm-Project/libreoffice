@@ -5188,3 +5188,38 @@ swap savings. The earlier four engine checks also passed.
 225-image audit, relocation comparisons and negative cases, curl checks
 and 3168 manifest hashes passed. Manifest SHA256
 93c962f2bc855987a4ce0b769f6a95cb5a4efc4f2e977e64507849a3cd4caa95.
+
+### 206 — defer Calc reference dialogs as a group
+
+In an empty cross-build directory run calc-dialogs251.py with the module
+57 dry-run commands file, SAX195 directory, DOC124 candidate libsclo.so.map,
+formatter demand hint.o and shared 198 libstdc++.so.6. Use the new libsclo.so
+with the other three raw 204 links through layout, demand and reuse.
+Add --calc-dialogs PATH_TO_libsstscdialogs.so to 205 staging. Compare final
+program directories with check-calc-dialogs251.py PROGRAM205 PROGRAM206.
+
+The loader keeps the original view/slot checks before resolving the factory.
+The first valid request loads the modeless provider relative to Calc and
+retains it for outstanding objects. Missing module or entry throws a
+DeploymentException. There is no alternate factory. The 41 provider
+objects include statistics, pivot layout, formula wizard, conditional
+formatting and filter dialogs. Keep common address writers and name
+switching controls in Calc because other callers reference them.
+
+Two independent builds matched. 48 direct formula UI imports fell to 24.
+The remaining input helpers and range controls still need libforuilo.so.
+No static client needs the new provider. Its sole export resolves through
+the loader. 239 newly exposed Calc names had no duplicate definitions
+and were all referenced by the provider. No lost export had packaged
+consumers. Calc shrank 621800 file bytes and 11428 writable mapping bytes.
+Non-PLT relocation count fell from 29807 to 28748. The optional provider
+adds 718920 file bytes, so total package size increased 97120 bytes.
+The 32-page Calc lookup model rose from 33 to 40 misses after placement.
+Check time and paging before promotion.
+
+All four relocation checks and negative cases, 226-image audit, curl
+checks and 3169 manifest hashes passed. Manifest SHA256
+2f6d35fe617086e505e6f5256232b65ac5b322297603e0dbdbc81f4cbd759820.
+Pending Solaris checks include no provider during ordinary formula typing,
+edit/save/reopen, first and repeat wizard, statistics, filter, solver,
+pivot and named-range use, cross-view rejection and missing module/entry.

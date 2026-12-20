@@ -72,6 +72,9 @@ def assemble(args):
         require(old.needed == new.needed and old.defs == new.defs and old.refs == new.refs
                 and old.weak_refs == new.weak_refs, 'Cairo ABI mismatch')
         selected[name] = args.flat_cairo
+    if args.calc_dialogs:
+        require(args.engine_controls, 'Calc dialogs require engine controls')
+        selected[program/'libsstscdialogs.so'] = args.calc_dialogs
     font_raw = args.raw
     if args.engine_controls:
         require(args.shared_unwind and args.shared_fonts, 'Missing shared runtime or font build')
@@ -79,6 +82,20 @@ def assemble(args):
         for name in modules:
             old = audit['Image'](font_raw/name)
             new = audit['Image'](args.raw/name)
+            if args.calc_dialogs and name == 'libsclo.so':
+                provider = audit['Image'](args.calc_dialogs)
+                require(provider.defs == {'sst_calc_dialog_v1'} and
+                        provider.needed == new.needed | {name} and
+                        'libsstscdialogs.so' not in new.needed and
+                        old.needed == new.needed and new.weak_refs <= old.weak_refs and
+                        new.refs-old.refs == {'__wrap__Unwind_Resume'} and
+                        old.refs-new.refs-provider.refs == {'dl_iterate_phdr'} and
+                        new.defs-old.defs <= provider.refs and
+                        all(s.startswith(('_ZSt','_ZNSt','_ZNKSt')) for s in old.defs-new.defs) and
+                        not any('10FormulaDlg' in s for s in new.refs) and
+                        any('10FormulaDlg' in s for s in provider.refs),
+                        'Calc dialog boundary changed')
+                continue
             require(old.defs == new.defs and old.needed == new.needed and
                     'libstdc++.so.6' in new.needed and new.weak_refs <= old.weak_refs and
                     new.refs-old.refs == {'__wrap__Unwind_Resume'} and
@@ -237,6 +254,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--calc-dialogs', type=Path)
     parser.add_argument('--compact-names', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
