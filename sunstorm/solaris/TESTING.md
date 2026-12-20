@@ -5518,3 +5518,37 @@ Only the installed core changed from 215. The four relocation checks
 and negative cases, 225-image audit, curl staging, launcher fixtures
 and 3168 manifest checks passed. Manifest SHA256
 d4919c934d380c4b494bb5742bfd6b26deded541a636f20122d4af56fc64401a.
+
+### 217 Application text placement
+
+Use the 69 tags52 and the three NAME.69.matched traces in a profile
+directory with unstripped NAME files for libswlo.so, libsclo.so and
+libsdlo.so. block-order251.py verifies the text offset, length and digest.
+The Writer web93, Calc paint94 and Draw layout91 control links matched.
+Restrict each module mask to the intervals for its application. Reused
+virtual addresses otherwise assign a few function entries to the wrong
+process. Use the 207 Calc input directory with split formula UI.
+
+In empty cross-build scratch run
+
+    python3 "$media/phase-modules251.py" "$profiles" "$view139" "$calc207" \
+        "$slides144/images" "$doc124" "$sax195" "$formatter/demand/hint.o" \
+        "$shared198/libstdc++.so.6" "$engine204"
+
+The stripped controls must reproduce the original input modules.
+Combine raw/ with the 216 raw core and repeat the 216 lookup and stage
+steps. Two independent relinks produced byte-identical module outputs.
+Only the three module files differed in the staged tree from 216.
+
+| Module | Phase intervals | Unique functions | Entry pages before / after | Full spans before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 12 | 5256 | 3576 / 3133 | 4366 / 3837 |
+| Calc | 10 | 4692 | 2271 / 1817 | 2642 / 2117 |
+| Draw | 9 | 2723 | 1274 / 1079 | 1467 / 1254 |
+
+Every interval improved under both in-sample models. These sums count
+the same page again in each phase and exclude unprofiled functions.
+Actual reads, peak RSS, CPU and paging remain unmeasured for this build.
+All four relocation comparisons and negative cases, 225-image audit,
+curl checks, launcher fixtures and 3168 manifest checks passed.
+Manifest SHA256 2e042e8dccc7b914e503e356b924a01c220cbf17c4abfbf04146db96c5b23090.

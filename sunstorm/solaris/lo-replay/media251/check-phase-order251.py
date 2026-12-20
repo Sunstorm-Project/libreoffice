@@ -15,14 +15,18 @@ def inspect(elf, masks):
             {n: (pos, length) for n, pos, length in functions if n in masks and counts[n] == 1})
 
 
-def compare(before, after, table):
+def compare(before, after, table, active=0xfffffffe):
     masks = {n: int(bits) for n, bits in (line.split() for line in table.read_text().splitlines())}
+    if not active or active & ~0xfffffffe or any(mask & ~active for mask in masks.values()):
+        raise ValueError('phase outside application profile')
     a, old = inspect(before, masks)
     b, new = inspect(after, masks)
     if a != b or not old or old.keys() != new.keys():
         raise ValueError(('changed functions', (a-b).most_common(3), (b-a).most_common(3)))
     total = [0]*4
     for bit in range(1, 32):
+        if not active & (1 << bit):
+            continue
         names = [n for n in old if masks[n] & (1 << bit)]
         row = []
         for full in (False, True):
