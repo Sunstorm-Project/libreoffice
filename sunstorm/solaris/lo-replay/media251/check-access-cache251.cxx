@@ -16,7 +16,7 @@ struct Parent {
     ~Parent() { --live; }
 };
 
-template<std::size_t N> void exercise() {
+template<std::size_t N> int exercise(int expected16=0, int expected32=0) {
     using Ref = std::shared_ptr<Parent>;
     sst251::AccessCache<std::string, Ref, N> cache;
     std::vector<std::string> model;
@@ -59,14 +59,25 @@ template<std::size_t N> void exercise() {
         auto const& again = cache.lookup(std::string_view(name), resolve, retired);
         assert(again->value == i && !retired && misses == before + !hit);
     }
+    assert(cache.queries==20000 && cache.misses==static_cast<unsigned long>(misses));
+    assert(cache.evictions==cache.misses-model.size());
+    if constexpr (N>=64) {
+        assert(cache.misses16==static_cast<unsigned long>(expected16));
+        assert(cache.misses32==static_cast<unsigned long>(expected32));
+    }
     std::printf("%zu slots, %d successful resolutions in 20000 reads\n", N, misses);
+    return misses;
 }
 
 int main() {
     exercise<1>();
     assert(!Parent::live);
-    exercise<16>();
+    int shortRun = exercise<16>();
     assert(!Parent::live);
-    exercise<256>();
+    int mediumRun = exercise<32>();
+    assert(!Parent::live);
+    exercise<64>(shortRun, mediumRun);
+    assert(!Parent::live);
+    exercise<256>(shortRun, mediumRun);
     assert(!Parent::live);
 }

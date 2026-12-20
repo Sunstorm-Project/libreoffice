@@ -6299,3 +6299,27 @@ including failure, retry, reuse and destruction. Check actual linked
 text flow, changed reference devices, imported colors, untouched
 defaults, explicit clearing and save/reopen in the next guest batch.
 Rendering and resource effects unverified. Keep 232 as the reference.
+
+### 242 Configuration access reuse
+
+Rebuild 241 with the access cache enabled. Compile check-access-cache251.cxx
+as C++20 with address and undefined behavior sanitizers. Replay 20,000
+reads per capacity. The host fixture passed, including comparisons of
+predicted misses with separate smaller caches. The synthetic stream had
+1,816 resolutions each at 16, 32 and 64 entries. Earlier symbol profiles
+showed 26 to 30 officecfg parent namespaces per launch but cannot measure
+reuse distance or account for inlining.
+
+With SST251_PHASE_MARKS=1 look for parents251 at normal exit. Fields
+are successful parent requests, projected misses at 16 and 32, actual
+misses at 64 and evictions. Failed resolutions leave the order intact.
+The byte tag filters candidates before full name equality. No values
+or names are logged. Check six reports and compare against 232 and
+239 before attributing any paging or CPU change to retention.
+
+The SPARC core retained exports, imports and dependencies. Raw SHA256
+49845c8ebd7093f43b6ad8f9b2d1d7bbc235cd299219ca3a7a09249015410535.
+Only the core and exercise251.sh changed in the 3168-file manifest
+362c33a606360b4f798de15eb4fc38b849fb2e73cd1a143fea9634f1586f27de.
+Hash checks, curl staging, launch controls, loader biases, corruption
+tests and ISO contents passed. Guest results pending.

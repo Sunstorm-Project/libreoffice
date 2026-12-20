@@ -10,8 +10,16 @@ def render(text):
     end = '    return it->second->getByName(childName);'
     if text.count(start) != 1 or text.count(end) != 1 or text.index(start) >= text.index(end):
         raise ValueError('unexpected configuration wrapper')
-    return '#include "access-cache251.hxx"\n' + text[:text.index(start)] + '''    using AccessRef = css::uno::Reference<css::container::XNameAccess>;
-    static sst251::AccessCache<OUString, AccessRef> parents;
+    return '#include <cstdio>\n#include <cstdlib>\n#include "access-cache251.hxx"\n' + text[:text.index(start)] + '''    using AccessRef = css::uno::Reference<css::container::XNameAccess>;
+    struct Parents final : sst251::AccessCache<OUString, AccessRef> {
+        ~Parents() {
+            const char* marked = std::getenv("SST251_PHASE_MARKS");
+            if (marked && marked[0] == '1' && !marked[1])
+                std::fprintf(stderr, "parents251 %lu %lu %lu %lu %lu\\n",
+                             queries, misses16, misses32, misses, evictions);
+        }
+    };
+    static Parents parents;
     const auto idx = path.rfind('/');
     assert(idx != std::u16string_view::npos);
     const OUString childName(path.substr(idx+1));
