@@ -49,6 +49,21 @@ def assemble(args):
     if args.phase_watch:
         selected[Path('watch251')] = args.phase_watch
         selected[Path('exercise251.sh')] = here/'exercise251.sh'
+    if args.query_demand:
+        rel = program/'librdf-lo.so.0'
+        engine = 'librasqal-lo.so.3'
+        old, new, provider = (audit['Image'](p) for p in
+                              (base/rel, args.query_demand, base/program/engine))
+        calls = {n for n in old.refs if n.startswith('rasqal_')}
+        require(len(calls)==50 and calls <= provider.defs and engine in old.needed,
+                'Review private Rasqal calls')
+        require(old.defs == new.defs and old.weak_refs == new.weak_refs and
+                new.needed == (old.needed-{engine})|{'libdl.so.1'} and
+                new.refs == (old.refs-calls)|{'dlopen','dlclose','dlsym','dlerror'},
+                'Review Redland ABI')
+        data = args.query_demand.read_bytes()
+        require(all(n.encode()+bytes(1) in data for n in calls|{engine}), 'Missing query binding')
+        selected[rel] = args.query_demand
     if args.flat_cairo:
         name = program/'libcairo-lo.so.2'
         require(digest(base/name) == 'b56718c77c43a6978898211d2f716f435973b947402c77969509812ef01055a7',
@@ -130,6 +145,17 @@ def assemble(args):
         merged = runpy.run_path(str(here/'merged-deps251.py'))
         for name in merged['stage'](out/program):
             paths[program/name] = digest(out/program/name)
+        if args.query_demand:
+            rel = program/'libunordflo.so'
+            client = out/rel
+            prior = audit['Image'](client)
+            require('librdf-lo.so.0' in prior.needed and engine in prior.needed and
+                    not ((prior.refs|prior.weak_refs) & provider.defs), 'Direct Rasqal use')
+            client.write_bytes(merged['compact'](client.read_bytes(), {engine}, None))
+            after = audit['Image'](client)
+            require((after.defs,after.refs,after.weak_refs,after.needed) ==
+                    (prior.defs,prior.refs,prior.weak_refs,prior.needed-{engine}), rel)
+            paths[rel] = digest(client)
         locale = runpy.run_path(str(here/'locale-services251.py'))
         locale['stage_writer'](out/program, merged)
         paths[program/'libswlo.so'] = digest(out/program/'libswlo.so')
@@ -161,6 +187,10 @@ def assemble(args):
                 require(digest(target) == paths[rel], rel)
                 target.write_bytes(pack(target.read_bytes()))
                 paths[rel] = digest(target)
+        if args.query_demand:
+            for path in (out/program).glob('*.so*'):
+                if path.is_file():
+                    require(engine not in audit['Image'](path).needed, path)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
@@ -171,6 +201,7 @@ def assemble(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
+    parser.add_argument('--query-demand', type=Path)
     parser.add_argument('--flat-cairo', type=Path)
     parser.add_argument('--defer-menu', action='store_true')
     parser.add_argument('--registry-layout', action='store_true')

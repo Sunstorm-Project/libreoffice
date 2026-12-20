@@ -4897,3 +4897,54 @@ These are synthetic storage observations. Check ordinary documents,
 large followed by small shape and text-frame attributes, repeated large
 attributes, namespace shadowing and error cleanup in the combined guest
 workload. No Solaris memory reduction or hardware result inferred.
+
+### 196 Redland query engine on demand
+
+Run bash /path/to/media251/xml251/query-demand.sh in fresh scratch
+after the XML build. Use 195 inputs with the additional argument
+--query-demand /path/to/scratch/librdf-lo.so.0 to stage-integrated251.py.
+Only the private Redland and UNO RDF libraries changed. The former
+grew from 187692 to 188244 bytes, the latter stayed at 259156.
+Neither the launcher nor any packaged program DSO now has a direct
+Rasqal dependency. Its 410412-byte file remains installed. The SPARC
+build retained the Redland exports. There is a compiler deprecation
+warning for the upstream rasqal_query_results_formats_check API.
+All 3168 checksums, relocation, dependency and curl checks passed.
+SHA256SUMS digest
+cd5e8220d45b3f372e13a1cdcd98b724d13d23cece08619cf29186059ea4367b.
+
+The private Redland build depends on the existing UNO repository world
+mutex around query operations. Do not install it as a system replacement.
+Normal world creation keeps Raptor and the graph store available.
+Query creation, query language and result format inspection and explicit
+Rasqal access trigger query initialization. An external world, an init
+handler or SST251_PRELOAD_RASQAL=1 requests early initialization. All
+50 function pointers must resolve before publication. The handle stays
+loaded for result and world lifetimes. Missing bindings report failure
+and release the incomplete handle.
+
+For host coverage use isolated copies of the three matching unpacked
+source trees in the scratch directory, excluding previous build objects
+and generated Makefiles. Configure Raptor and Rasqal with prefix
+$PWD/host (absolute scratch path), --disable-static, Raptor --with-www=none
+and Rasqal --with-regex-library=posix. Set ICU_MAJOR and ICU_MINOR to
+the host icu-uc version components. Install only in that prefix. Use
+host/lib/pkgconfig and host/lib for host dependency discovery. Configure
+host Redland with --disable-modular --disable-static --with-bdb=no
+--with-sqlite=no --with-mysql=no --with-postgresql=no. Build the 36
+matching .lo targets with make -C redland/src using the SPARC object
+basenames. The full host install hit a bundled libltdl argz.h error.
+The test directly links the non-modular objects. Copy check-query.c
+and check-query.sh into scratch beside the generated sources and run
+bash check-query.sh on Linux.
+
+The host control had Rasqal mapped at launch. The candidate parsed and
+serialized RDF/XML through shutdown without mapping it. First and second
+SPARQL ASK returned true for the imported triple. Explicit preload,
+absent library and incomplete library checks passed. Both negative cases
+returned no query twice and the model retained its single statement.
+
+Run 173 counted 2502656 read bytes for Rasqal. This is historical traffic,
+not a saving. Verify Solaris loading and failure propagation through UNO,
+SELECT and CONSTRUCT as well as ASK, document metadata preservation and
+paging in the integrated guest run. No guest or physical result here.
