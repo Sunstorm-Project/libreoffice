@@ -39,7 +39,7 @@ def prepare(link_map, trace, original, output, suffix=False):
     print(output.name, len(paths), 'objects', len(rows), 'selectors', flush=True)
 
 
-def compare(before, after, masks):
+def compare(before, after, masks, *, strict=False):
     a, b = (pages['objects'](path) for path in (before, after))
     left, right = before.read_bytes(), after.read_bytes()
     def constants(raw, table):
@@ -63,6 +63,8 @@ def compare(before, after, masks):
           [(i, x, y) for i, (x, y) in enumerate(zip(old[2], new[2]), 1) if y > x])
     if new[0] >= old[0] or new[1] >= old[1]:
         raise ValueError('no modeled improvement')
+    if strict and any(y > x for x, y in zip(old[2], new[2])):
+        raise ValueError('phase regression')
 
 
 if __name__ == '__main__':

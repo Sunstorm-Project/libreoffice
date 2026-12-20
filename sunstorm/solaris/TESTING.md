@@ -7028,3 +7028,72 @@ Reapply lookup-layout, lookup-demand and lookup-reuse then stage as
 corruption checks, launcher and curl diagnostics passed. Manifest SHA256
 0688da58594750745bdb6ba2b829d9bf0cdb85ea3857af121e3fae9b3cb66349.
 Guest performance and rendering remain pending combined qualification.
+
+### 266 — live owners of shared constants
+
+The earlier phase rules sometimes selected a discarded definition. Use
+230 masks to combine the profiles for every copy of each named string
+literal or RTTI name, then select its actual surviving linker input.
+Use the core from 265, Writer and Draw from 254 and Calc from 257.
+For each image run from media251 with a fresh output directory
+
+    python3 literal-owners251.py prepare "$image" "$base" "$masks" "$out"
+    # Repeat the corresponding link with the new ordering file.
+    python3 literal-owners251.py verify "$image" "$base" "$masks" "$out"
+
+Retain the same input lists, version scripts and hint objects. For the
+core use order.masks, for each engine use the image name plus .masks.
+The second page comparison covers all matched constants, including
+additional named data. It counts full referenced objects in each phase,
+without observing actual memory accesses.
+
+| Image | New selectors | Selected | Selected pages | Phase page sum |
+|---|---:|---:|---:|---:|
+| Core | 800 | 4147 | 149 to 48 | 2664 to 914 |
+| Writer | 309 | 3190 | 67 to 34 | 732 to 393 |
+| Calc | 191 | 2683 | 58 to 30 | 407 to 185 |
+| Draw | 88 | 1709 | 38 to 19 | 302 to 162 |
+
+No modeled phase increased. All 33665 named literals retained their
+owners and bytes. Negative controls rejected a reversed selection and
+a changed byte for each image. Dynamic symbol names, binding types,
+SONAME and dependencies matched. The raw stripped core grew by 96
+bytes and Draw by 32. Writer and Calc sizes stayed unchanged. Reapply
+the three lookup passes and stage as 265. Only the four images changed.
+All relocation checks, negative cases, launcher and curl checks and
+3168 hashes passed. Manifest SHA256
+02c9338d190b062abf3ab62f4c20413b691071f76b3cf53e3b819e48a16a66e2.
+
+Run 259 procedures on the combined 260 through 266 package. QEMU SS2
+qualification used 16 MiB, 8 planes and 4194304 bytes/s. The separate
+64 MiB installation guest was stopped before qualification. Installed
+files, disk images, 31 phases, 339 file rows and all 17 content probes
+passed. Relative to 259, all eight Calc and seven Draw frames matched.
+Six Writer frames differed only within 2 by 16 pixel boxes consistent
+with cursor blink. Page navigation, saved contents and reopen passed.
+Timed visual probes did not establish scroll latency.
+
+| Application | Read MiB | Write MiB | Peak RSS KiB | CPU seconds | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 658.04 | 116.77 | 9492 | 51.931 | 86422 |
+| Writer | 609.09 | 106.76 | 9608 | 53.679 | 81382 |
+| Draw | 658.55 | 126.92 | 9328 | 73.468 | 87783 |
+
+Total guest reads fell 44.440 MiB from 259 to 1925.69 MiB. Of that
+reduction 6.40 MiB occurred during exit and 24.32 during reopen.
+Swap reads fell 7.223 MiB to 508.34 MiB. Reads from the shared core
+fell from 493.57 to 470.25 MiB. Repeat 264 with this link's map and
+digest. Of 493096960 bytes, repeated sector reads within app and phase
+accounted for 359.85 MiB. Core .rodata reads fell from 91.55 to 79.28
+MiB and .text from 232.03 to 223.31 MiB. These are combined changes
+in one run and cannot establish causality.
+
+Application CPU rose 22.958 seconds to 179.078 seconds. Draw save
+rose from 3.485 to 15.520 seconds despite 212 fewer major faults.
+Samples 527 to 528 span 12 guest seconds and add 7872 user ms.
+Samples 528 to 532 add another 4005 user ms without any additional
+minor or major faults. Identify the executing code before assigning
+the regression to paging or a specific optimization. Host swap was
+active, and sampled QEMU host page-ins remained zero. Both guests
+stopped and the private overlays and installation ISO were removed.
+Usable performance remains unproven. No physical SPARC measurements.
