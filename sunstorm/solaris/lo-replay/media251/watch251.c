@@ -8,7 +8,7 @@
 #include <time.h>
 #include <errno.h>
 #define MS(x) ((unsigned long)(x).tv_sec*1000UL+(x).tv_nsec/1000000UL)
-int main(int argc,char **argv){
+static int sample(int argc,char **argv){
     char name[64];
     prstatus_t st;
     prpsinfo_t info;
@@ -44,4 +44,25 @@ int main(int argc,char **argv){
         }
         sleep(interval);
     }
+}
+
+int main(int argc,char **argv){
+    const char *phase=getenv("SST251_PHASE_MARKS");
+    int status=sample(argc,argv);
+    if(phase && phase[0]=='1' && !phase[1]){
+        /* The launcher creates a private working directory for every run.
+           Publish only when no more rows or markers can be written. */
+        char buf[48];
+        int fd,n;
+        if(fclose(stdout)!=0 && status==0)status=4;
+        fd=open("watch.tmp",O_CREAT|O_EXCL|O_WRONLY,0600);
+        if(fd<0){perror("watch.tmp");return 6;}
+        n=sprintf(buf,"%ld %d\n",(long)getpid(),status);
+        if(write(fd,buf,n)!=n || close(fd)!=0 ||
+           rename("watch.tmp","watch.done")!=0){
+            perror("publish watch.done");
+            return 6;
+        }
+    }
+    return status;
 }

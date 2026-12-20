@@ -92,14 +92,20 @@ wait "$pid" || {
     exit 1
 }
 if test "${SST251_PHASE_MARKS:-0}" = 1; then
-    # The sampler normally ends on a failed procfs ioctl after exit.
-    # Validate every marker against the transferred rows on the host.
-    wait "$sampler" || {
-        status=$?
-        echo "sampler $status" >failure251
+    # Solaris ksh can lose a completed second job while waiting for the
+    # office PID. Require the sampler's own final status in this run's directory.
+    remaining=30
+    while test ! -f watch.done && test "$remaining" -gt 0; do
+        sleep 1
+        remaining=$((remaining-1))
+    done
+    if test ! -f watch.done || ! read watcher status extra <watch.done ||
+       test "$watcher" != "$sampler" || test "$status" != 0 || test -n "$extra"; then
+        echo "sampler expected $sampler" >failure251
+        if test -f watch.done; then cat watch.done >>failure251; fi
         cat watch.err >&2
         exit 1
-    }
+    fi
 fi
 if test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
     test -s "$state/profile/user/registrymodifications.xcu"

@@ -4397,3 +4397,25 @@ frame and does not establish input readiness, correct content or a
 historical reference match. Host checks with the 165 Calc Page Down PNG
 and simulated counters rejected one hit and recognized two while the
 historical comparison remained unscored.
+
+### 171 sampler failure and 172 handoff
+
+In the 171 SS2 run Calc saved 21, 42 and the formula but the marked
+launcher rejected its sampler wait with status 127 after a successful
+office wait. The diagnostic transfer held 696 rows with 696 serial
+markers. watch251 itself has no return path for 127. Do not treat this
+as a successful run or assume the same cause for 165 Writer.
+
+The marked sampler now publishes its PID and final status by rename in
+the session's new private working directory after closing stdout. The
+launcher requires a matching PID and zero status within 30 seconds.
+This avoids relying on the Solaris shell retaining a second child's
+wait status. Existing marker, row, profile and saved-file checks remain.
+A host stub around the C publication code and the shell check accepted
+success and rejected a nonzero result, wrong PID, malformed record and
+missing file. Rebuild with watch251.sh and repeat the 169 package steps.
+Only watch251 and office-run.sh changed. The 172 package SHA256SUMS
+digest was ac85249b99ddc56e5691e8ed0ab78d8a6d764a3900a84a47d780763c9ed32f58.
+A private child of the 170 installation passed qemu-img check, all
+3168 installed files and owner execute bits, and produced 85290 extent
+rows. Qualification must use a separate 16 MiB child.
