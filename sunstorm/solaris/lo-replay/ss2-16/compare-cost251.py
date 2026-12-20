@@ -1,0 +1,106 @@
+"""Compare two complete marked SS2 runs, with UFS file attribution per operation."""
+import argparse
+from collections import Counter
+from pathlib import Path
+import runpy
+
+here = Path(__file__).resolve().parent
+traffic = runpy.run_path(str(here/'suite-traffic251.py'))
+cost = runpy.run_path(str(here/'phase-cost251.py'))
+suite = runpy.run_path(str(here/'compare-suite251.py'))
+apps = tuple(suite['apps'])
+MiB = 1048576
+
+
+def measure(vm, blockmap):
+    counters = suite['counters'](vm)
+    extents = traffic['extents'](blockmap, False)
+    names = {}
+    for row in blockmap.read_text().splitlines():
+        start, _, _, name = row.split('\t', 3)
+        names[int(start)] = name
+    files = [(a, b, names[a]) for a, b, _ in extents]
+    reads = {}
+    traffic['report'](vm, files, apps, False, emit=False,
+                      on_checkpoint=reads.__setitem__)
+    result = {}
+
+    def add(tag, first, last, rss, brk, cpu, minor, major, read, written):
+        if tag in result or sum(reads[tag].values()) != read:
+            raise ValueError((vm, tag, 'inconsistent disk counts'))
+        result[tag] = (reads[tag], written, cpu, major, rss, brk)
+
+    for app in apps:
+        for mode in ('open', 'reopen'):
+            cost['report'](vm, app, mode, marked=True, emit=add)
+        start = counters[app+'-open-exit']
+        tag = app+'-reopen-start'
+        delta = [b-a for a,b in zip(start,counters[tag])]
+        add(tag, 0, 0, 0, 0, 0, 0, 0, *delta[:2])
+    if set(result) != set(counters)-{app+'-open-start' for app in apps}:
+        raise ValueError('missing operation')
+    return {tag: result[tag] for tag in counters if tag in result}
+
+
+def combine(rows):
+    files = Counter()
+    for row in rows:
+        files.update(row[0])
+    return (files, *(sum(row[i] for row in rows) for i in (1,2,3)),
+            *(max(row[i] for row in rows) for i in (4,5)))
+
+
+def delta(a,b):
+    diff = b[0].copy()
+    diff.subtract(a[0])
+    return diff
+
+
+def metrics(row):
+    files, writes, cpu, major, rss, brk = row
+    return (sum(files.values())/MiB, files['[swap]']/MiB, writes/MiB, cpu/1000, major, rss, brk)
+
+
+def summary(key, a, b):
+    before, after = metrics(a), metrics(b)
+    changes = [y-x for x,y in zip(before,after)]
+    print(key, *(f'{v:+.3f}' for v in changes[:4]), *(f'{v:+d}' for v in changes[4:]), sep='\t')
+
+
+def rank(label, diff):
+    for direction, sign in [('increased',1), ('decreased',-1)]:
+        selected = sorted((k for k in diff if sign*diff[k]>0), key=lambda k:(-sign*diff[k], k))
+        for name in selected[:5]:
+            print(label, direction, f'{diff[name]/MiB:+.3f}', name, sep='\t')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ('reference','reference_map','candidate','candidate_map'):
+        parser.add_argument(key, type=Path)
+    args = parser.parse_args()
+    suite['compare'](args.reference, args.candidate)
+    for vm in (args.reference, args.candidate):
+        suite['check_render'](vm)
+    a = measure(args.reference, args.reference_map)
+    b = measure(args.candidate, args.candidate_map)
+    if list(a) != list(b):
+        raise ValueError('different operation sequences')
+    print('candidate minus reference. Reads and writes cover the guest. CPU and peaks cover the application.')
+    print('operation\tread_MiB\tswap_read_MiB\twrite_MiB\tCPU_s\tmajor\tRSS_KiB\tbrk_KiB')
+    for key in a:
+        summary(key,a[key],b[key])
+    for app in apps:
+        rows = [[run[k] for k in run if k.startswith(app+'-')] for run in (a,b)]
+        summary(app, *(combine(r) for r in rows))
+    totals = [combine(list(run.values())) for run in (a,b)]
+    summary('suite', *totals)
+    print('scope\tdirection\tread_MiB\tfile')
+    rank('suite', delta(*totals))
+    for key in sorted(a, key=lambda k:metrics(b[k])[0]-metrics(a[k])[0], reverse=True)[:3]:
+        if metrics(b[key])[0] > metrics(a[key])[0]:
+            rank(key,delta(a[key],b[key]))
+
+
+if __name__ == '__main__':
+    main()

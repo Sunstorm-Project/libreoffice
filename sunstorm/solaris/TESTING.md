@@ -6686,3 +6686,29 @@ changed. All 3168 hashes, launch and curl controls, relocation checks,
 three load biases and corruption checks passed. Manifest SHA256
 4f94732867b7058009fc47d5ca70e5f43167b9522cc6f1c7dca0587c962ff4af.
 Runtime measurements pending.
+
+### 255 — SS2 operation and file comparison
+
+Run from ss2-16 with the reference and candidate's own UFS maps.
+Use a new report directory. Each map must come from the corresponding
+installed image. Counter totals alone cannot establish map identity.
+
+    bash report-suite251.sh "$reference" "$refmap" "$vm" "$map" "$newdir"
+
+The command requires both 16 MiB qualification records at 4 MiB/s,
+saved-document and render checks, marked process samples and complete
+guest traces. Read and write totals cover the guest. CPU, major faults,
+resident and break peaks cover the application. Swap reads are already
+included in total reads. Reopen-start records traffic between processes
+and contributes no process samples. Per-file values include read-ahead.
+The suite peak is the largest individual sample.
+
+Replayed archived 232, 248 and 252. Matched 93 process phases and
+1029 file rows. All six 252 process marker rejection checks passed.
+Using the 248 map with 252's archived file report failed as expected.
+The combined command reproduced 252 phase, traffic and file reports
+byte for byte. Compared with 232, 252 added 51.308 MiB of reads,
+including 32.109 MiB in Calc. Compared with 248, 252 added 47.297 MiB
+overall. Calc open, formula and reopen added 13.607, 9.340 and
+9.968 MiB respectively. These deltas locate the changes in the workflow.
+They do not isolate a particular source change.

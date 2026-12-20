@@ -63,7 +63,7 @@ def read(stream):
     return int(row[6]), int(row[8])
 
 
-def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=False):
+def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=False, on_checkpoint=None):
     groups = stages
     if split_navigation:
         groups = {}
@@ -103,6 +103,8 @@ def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=Fa
                     off = stop
             if count != size:
                 raise ValueError((tag, count, size))
+            if on_checkpoint is not None:
+                on_checkpoint(tag, values.copy())
             app, step = tag.split('-', 1)
             if app in apps and step != 'open-start':
                 if step == 'reopen-start':

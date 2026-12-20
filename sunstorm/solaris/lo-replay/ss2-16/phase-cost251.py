@@ -63,7 +63,7 @@ def marked_points(base, tags, count):
     return points
 
 
-def report(vm, app, mode, marked=False, folder=None):
+def report(vm, app, mode, marked=False, folder=None, *, emit=print):
     if folder is None:
         folder = vm / ('results' if app == 'calc' else 'warm-' + app)
     rows = counts((folder / f'{app}-{mode}.txt').read_text())
@@ -98,7 +98,7 @@ def report(vm, app, mode, marked=False, folder=None):
         peak = max(row[1] for row in rows[start:settled+1])
         if marked:
             sample = rows[start:settled+1]
-            print(tag, start+1, settled+1, peak, max(r[3] for r in sample),
+            emit(tag, start+1, settled+1, peak, max(r[3] for r in sample),
                   cpu, end[-2]-prev[-2], end[-1]-prev[-1],
                   disk[1]-before[1],disk[2]-before[2])
             prev, start = end, settled+1
