@@ -6712,3 +6712,34 @@ including 32.109 MiB in Calc. Compared with 248, 252 added 47.297 MiB
 overall. Calc open, formula and reopen added 13.607, 9.340 and
 9.968 MiB respectively. These deltas locate the changes in the workflow.
 They do not isolate a particular source change.
+
+### 256 — Calc built-in function text
+
+From an empty cross-build directory use the operation provider tree
+from 130, command capture and split controls from 57, Calc dialog
+visibility controls from 206 and the ordered module directory from 254.
+
+    python3 "$media/calc-function-build251.py" "$ops" "$modules" "$dialogs" "$base"
+    # Repeat the 249 Calc link with local runs.o, list and ld inputs.
+    python3 "$media/check-calc-function-text251.py" "$original/funcdesc.cxx" "$fixed/funcdesc.cxx"
+
+Defer translation of descriptions and parameter strings for fixed-arity
+built-ins until a description, parameter, signature or explicit argument
+request. Keep opcode, category, optional flags and names available.
+Initialize the cell shell before inserting parameter names. Variable
+argument functions still inspect translated strings for repeated groups.
+The function pane and UNO descriptor reader already initialize details.
+Keep add-in dispatch intact. No descriptor layout changes.
+
+Both SPARC controls matched including visibility edits. The generator
+reproduced both candidates and the linked library in fresh scratch.
+Dynamic names, binding types and dependencies matched. Stripped Calc
+grew by 3424 bytes, SHA256
+5db34d07295397a9f1c3d738c24c9d9de466b26ffafd84d787683e27e8693136.
+Host ASan and UBSan compared the extracted resource paths for 99
+arity and resource combinations with simulated translations, including
+failure and retry. Add-in isolation and missing entry rejection passed.
+
+Pending combined guest checks include ordinary arithmetic, insertion,
+localized tips, the function pane, repeated calls, add-ins and UNO data.
+No measured memory or timing savings.
