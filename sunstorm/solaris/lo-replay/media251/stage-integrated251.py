@@ -72,6 +72,22 @@ def assemble(args):
         require(old.needed == new.needed and old.defs == new.defs and old.refs == new.refs
                 and old.weak_refs == new.weak_refs, 'Cairo ABI mismatch')
         selected[name] = args.flat_cairo
+    if args.tag_demand:
+        require(args.shared_unwind, 'Language helper requires shared exception runtime')
+        rel = program/'libi18nlangtag.so'
+        tags = 'liblangtag-lo.so.1'
+        calls = set(runpy.run_path(str(here/'tag-demand251.py'))['calls'])
+        old,new,parser = (audit['Image'](f) for f in (base/rel,args.tag_demand,base/program/tags))
+        added = {'osl_loadModuleRelativeAscii','osl_getAsciiFunctionSymbol','osl_unloadModule',
+                 '_ZTISt13runtime_error','_ZNSt13runtime_errorC1EPKc','_ZNSt13runtime_errorD1Ev',
+                 '__cxa_free_exception','__wrap__Unwind_Resume'}
+        require(old.defs==new.defs and old.weak_refs==new.weak_refs and
+                old.needed-new.needed=={tags,'libxml2.so.16'} and new.needed<=old.needed and
+                old.refs & parser.defs == calls and new.refs-old.refs==added and
+                old.refs-new.refs==calls|{'dl_iterate_phdr','.div','.umul'}, 'Language tag interface')
+        data = args.tag_demand.read_bytes()
+        require(all(n.encode()+bytes(1) in data for n in calls|{tags}), 'Missing tag binding')
+        selected[rel] = args.tag_demand
     formula_ui = 'libforuilo.so'
     if args.split_forui:
         require(args.calc_dialogs and args.shared_unwind, 'Missing Calc dialog build')
@@ -278,6 +294,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--tag-demand', type=Path)
     parser.add_argument('--split-forui', action='store_true')
     parser.add_argument('--calc-dialogs', type=Path)
     parser.add_argument('--compact-names', action='store_true')

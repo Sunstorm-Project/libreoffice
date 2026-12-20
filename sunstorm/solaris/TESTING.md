@@ -5249,3 +5249,30 @@ staging and 3168 hashes passed. Manifest SHA256
 9fa3b80c77f914fa437e9031da3e0933d0b62da94fd1f2acfdf31adc93dabbb9.
 The 206 Solaris checks remain pending. Include argument tips, nested
 functions, range picking, matrix formulas and cancel/reopen after edits.
+
+### 208 — demand-load the full language-tag parser
+
+Run `bash tag251.sh --demand ABS_NEW ABS_RUNTIME198/libstdc++.so.6` from
+the cross-build recipes. Supply the stripped ABS_NEW/libi18nlangtag.so
+via --tag-demand on 207 staging. The original stripped tag control matched
+the package base (3d5737ab61c6a42e0a3c816bfcc5407c4bad6bbff61b400f7f1632546905df4f).
+The 8481-entry simple-code path remains intact. Resolve the typed API
+before setting the database path. Null tag assignment no longer invokes
+the parser. Successful loads stay resident for tag lifetime and database
+teardown. The two optional import filters retain their live direct calls.
+
+The shared helper including shared unwind and read-only frames shrank
+from 144052 to 118672 bytes. Checked the final static dependency closure
+of each application plus native UI. All three exclude liblangtag-lo.so.1
+(129256 bytes) and still include libxml2.so.16 via other users.
+Run python3 check-tag-demand251.py for the counting host resolver double.
+Missing library, all 22 individually missing symbols, failed-load cleanup,
+retry, reuse and teardown calls passed. These tests do not exercise the
+real language parser or Solaris module loader.
+
+The 225-image audit, relocation comparisons and negative cases, curl
+staging and 3168 hashes passed. Manifest SHA256
+1694124f70c8e9258263872ec9d3228e2f1e7819881805de4fa127f496b94e7c.
+Trace blank documents, edit/save, compound and private-use tags, aliases,
+invalid tags, missing parser, repeated parsing, import and exit in Solaris.
+Static dependency removal alone cannot establish first use or RAM savings.
