@@ -4261,3 +4261,39 @@ The revised script preserved status 1 and sent writer-test.failed.txt,
 office 17 and the completion marker. The paired finish function returned
 4 and no ordinary writer-test.txt was emitted. Solaris ksh behavior and
 the cause of the original Writer exit still require verification.
+
+### Combined 165 SS2 run on installation 164
+
+QEMU SS2, Solaris 2.5.1, 16 MiB total, GX 8-bit X, 4194304 B/s
+storage cap, one office at a time in Calc, Writer, Draw order.
+SST251_REUSE_PROFILE=1 and SST251_PHASE_MARKS=1. Compare with 122
+as a workload observation. Sampling, disk layout and multiple code
+changes differ. The later signature trial and failure diagnostics
+were absent. Physical SPARC qualification remains pending.
+
+| Application | Disk reads MiB | Swap reads MiB | Peak process KiB | CPU s | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc 122 | 927.82 | 229.84 | 9928 | 67.892 | 121991 |
+| Calc 165 | 855.21 | 214.62 | 9648 | 60.040 | 113847 |
+| Draw 122 | 890.41 | 243.63 | 9940 | 69.654 | 120220 |
+| Draw 165 | 783.39 | 209.68 | 9780 | 62.078 | 99138 |
+
+Use suite-traffic251.py with the 164 reconfigured map and
+--split-navigation. Swap reads are included in disk reads.
+The 165 Writer exit required manual recovery as detailed above.
+Do not count the batch as a clean pass or substitute recovered.txt
+for writer-open.txt. Writer reopened the recovered ODT, displayed
+both paragraphs and exited normally on that second session.
+The saved and samples functions from compare-suite251.py checked the
+individual files. Calc retained 21, 42 and the doubling formula. Draw
+retained the new first-page text and all 23 subsequent labels in order.
+All seven Draw frames differed from 122 within the page and shadow.
+Both Draw navigation comparisons were unscored at the existing pixel
+threshold. Only Calc had both timed visual matches.
+
+The --providers report showed zero disk reads for libsstpngwrite,
+libsstpptin, libsstpptout and libsstsign across all three workloads.
+libicui18n.so.78 had 466944 bytes in Calc and zero in Writer and Draw.
+The measured shared core still accounted for 210.15 MiB of Calc reads
+and 208.63 MiB of Draw reads. Paging remains excessive. The guest was
+stopped after the controller finished and qemu-img check passed.
