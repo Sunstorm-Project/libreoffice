@@ -7,19 +7,31 @@ import tempfile
 source = (Path(sys.argv[1])/'filter/source/config/cache/filtercache.cxx').read_text()
 
 def method(name):
-    start = source.index('void FilterCache::' + name + '(')
+    result = 'bool' if name == 'loadMatching251' else 'void'
+    start = source.index(result + ' FilterCache::' + name + '(')
     return source[start:source.index('\n}', start) + 2]
 
 
-methods = '\n'.join(method(n) for n in ('load', 'impl_load', 'prepareNamed251'))
+methods = '\n'.join(method(n) for n in ('load', 'impl_load', 'loadDiscovery251', 'loadMatching251', 'prepareNamed251'))
+load_set = method('impl_loadSet')
+begin = load_set.index('        CacheItemList::iterator pItem')
+skip = load_set[begin:load_set.index('        switch(eOption)', begin)]
+fields = source.split('m_aStandardProps[E_READ_STANDARD] =', 1)[1].split(';', 1)[0]
+if fields.split('{', 1)[1].split('}', 1)[0].replace(',', ' ').split() != [
+        'PROPNAME_TYPE', 'PROPNAME_FILTERSERVICE', 'PROPNAME_DOCUMENTSERVICE', 'PROPNAME_FLAGS']:
+    raise ValueError('filter projection must match discovery queries and end in flags')
 fixture = r'''
 #include <cassert>
+#include <vector>
+#include <algorithm>
+#include <span>
 #include <map>
 #include <string>
 #include <stdexcept>
 using OUString = std::u16string;
 OUString operator""_ustr(const char16_t* s, size_t n){return OUString(s,n);}
 namespace osl { struct MutexGuard { explicit MutexGuard(int&) {} }; }
+namespace css::beans { struct NamedValue {OUString Name;}; }
 namespace css::uno {
 struct XInterface {};
 struct Exception {
@@ -36,6 +48,7 @@ template<class T> struct Reference {
 }
 namespace css::document {
 struct CorruptedFilterConfigurationException {
+    CorruptedFilterConfigurationException(OUString, css::uno::Reference<css::uno::XInterface>,OUString){}
     CorruptedFilterConfigurationException(std::string, css::uno::Reference<css::uno::XInterface>,std::string){}
 };
 }
@@ -55,8 +68,11 @@ using EItemType = int;
 enum { E_TYPE, E_FILTER, E_CONTAINS_FILTERS=4, E_CONTAINS_TYPES=2,
        E_PROVIDER_FILTERS=5, E_PROVIDER_TYPES, CFGSET_FILTERS, CFGSET_TYPES,
        E_READ_ALL, E_READ_UPDATE, E_READ_STANDARD };
+constexpr int E_CONTAINS_DISCOVERY251=64;
+const OUString PROPNAME_NAME=u"Name";
 const OUString PROPNAME_ENABLED=u"Enabled", PROPNAME_MEDIATYPE=u"MediaType";
 struct CacheItem : std::map<OUString,int> {
+    using std::map<OUString,int>::operator=;
     void update(const CacheItem& item){for(auto& [k,v]:item)(*this)[k]=v;}
 };
 #define SAL_INFO(a,b) ((void)0)
@@ -73,7 +89,7 @@ struct Locale {
 struct Config { void operator>>=(Locale&){} };
 struct FilterCache {
     Locale m_sActLocale;
-    int m_lTypes=0, m_lFilters=0, m_lFrameLoaders=0, m_lContentHandlers=0;
+    int m_lTypes=0, filterSets=0, m_lFrameLoaders=0, m_lContentHandlers=0;
     int metadata=0, standard=0, optional=0, full=0, validations=0;
     bool invalid=false;
     Config impl_getDirectCFGValue(int){return {};}
@@ -87,15 +103,36 @@ struct FilterCache {
             else assert(false);
         }
     }
+    using CacheItemList = std::map<OUString,CacheItem>;
+    CacheItemList m_lFilters;
+    void loadDiscovery251();
+    bool loadMatching251(EItemType, std::span<const css::beans::NamedValue>);
+    using Fields = std::map<int,std::vector<OUString>>;
+    Fields m_aStandardProps{{E_READ_STANDARD,{u"Type",u"FilterService",u"DocumentService",u"Flags"}}};
+    Fields m_aTypeProps{{E_READ_STANDARD,{u"PreferredFilter",u"DetectService",u"URLPattern",
+                                        u"Extensions",u"Preferred",u"ClipboardFormat"}}};
+    void impl_loadSet(Ref,int eType,int eOption,CacheItemList* pCache){
+        ++filterSets;
+        if(entries.empty) return;
+        for (OUString rItem : {u"writer8",u"calc8",u"draw8"}){
+            PROJECT_SKIP
+            if(eOption==E_READ_STANDARD)
+                (*pCache)[rItem]={{u"Type",1}};
+            else {
+                assert(eOption==E_READ_ALL);
+                (*pCache)[rItem]={{PROPNAME_NAME,1},{PROPNAME_ENABLED,42}};
+            }
+        }
+    }
     void impl_validateAndOptimize(){++validations;if(invalid) throw std::runtime_error("bad");}
     void load(EFillState);
     void impl_load(EFillState);
     int m_aMutex=0, m_eFillState=1, opens=0, reads=0;
     bool fail=false, remove=false;
     Provider root, entries;
-    std::map<OUString, CacheItem> types, filters;
+    std::map<OUString, CacheItem> types;
     FilterCache(){root.child=&entries;}
-    auto& impl_getItemList(int type){return type==E_FILTER ? filters : types;}
+    auto& impl_getItemList(int type){return type==E_FILTER ? m_lFilters : types;}
     Provider* impl_openConfig(int){++opens;return &root;}
     CacheItem impl_loadItem(Ref ref,int type,const OUString& name,int mode){
         assert(ref.p==&entries);
@@ -104,12 +141,14 @@ struct FilterCache {
         if(fail) throw css::uno::Exception(u"failed",nullptr);
         if(remove) types.erase(name);
         CacheItem value;
+        if(type==E_FILTER) value[PROPNAME_NAME]=1;
         value[type==E_FILTER ? PROPNAME_ENABLED : PROPNAME_MEDIATYPE]=42;
         return value;
     }
     void prepareNamed251(EItemType,const OUString&,bool);
 };
 '''
+fixture = fixture.replace('PROJECT_SKIP', skip)
 tests = r'''
 int main(){
     OUString n=u"writer8";
@@ -120,14 +159,59 @@ int main(){
     assert(cold.metadata==1 && !cold.opens && !cold.validations);
     cold.prepareNamed251(E_FILTER,n,true);
     cold.prepareNamed251(E_FILTER,n,true);
-    assert(cold.reads==1 && cold.opens==1 && !cold.m_lTypes && !cold.m_lFilters);
+    assert(cold.reads==1 && cold.opens==1 && !cold.m_lTypes && !cold.filterSets);
     cold.load(E_CONTAINS_TYPES);
     cold.load(E_CONTAINS_STANDARD);
     cold.load(E_CONTAINS_TYPES);
     assert(cold.full==1 && cold.m_lTypes==1 && cold.validations==1);
     cold.load(E_CONTAINS_FILTERS);
     cold.load(E_CONTAINS_FILTERS);
-    assert(cold.m_lTypes==1 && cold.m_lFilters==1 && cold.metadata==1);
+    assert(cold.m_lTypes==1 && cold.filterSets==1 && cold.metadata==1);
+    cold.loadDiscovery251();
+    assert(cold.filterSets==1);
+    FilterCache search;
+    search.m_eFillState=0;
+    using css::beans::NamedValue;
+    NamedValue byModule[]={{u"DocumentService"}};
+    NamedValue byType[]={{u"DocumentService"},{u"Type"},{u"Flags"}};
+    NamedValue byName[]={{u"Name"}};
+    NamedValue extra[]={{u"Type"},{u"UIName"}};
+    NamedValue extension[]={{u"Extensions"}};
+    assert(!search.loadMatching251(E_FILTER,extra));
+    assert(!search.loadMatching251(E_FILTER,byName));
+    assert(!search.loadMatching251(E_FRAMELOADER,{}));
+    assert(!search.opens);
+    assert(search.loadMatching251(E_FILTER,byModule));
+    assert(search.loadMatching251(E_FILTER,byType));
+    assert(search.filterSets==1 && !search.m_lTypes);
+    assert(search.loadMatching251(E_TYPE,extension));
+    assert(search.loadMatching251(E_TYPE,byName));
+    assert(search.standard==1 && !search.full && !search.optional);
+    FilterCache list;
+    list.m_eFillState=0;
+    list.prepareNamed251(E_FILTER,n,true);
+    list.loadDiscovery251();
+    list.loadDiscovery251();
+    assert(list.filterSets==1 && !list.m_lTypes && list.m_lFilters.size()==3);
+    assert(list.m_lFilters.at(n).count(PROPNAME_ENABLED));
+    list.prepareNamed251(E_FILTER,u"calc8",false);
+    assert(list.reads==1 && !list.m_lFilters.at(u"calc8").count(PROPNAME_ENABLED));
+    list.prepareNamed251(E_FILTER,u"calc8",true);
+    list.prepareNamed251(E_FILTER,u"calc8",true);
+    assert(list.reads==2 && list.m_lFilters.at(u"calc8").count(PROPNAME_ENABLED));
+    list.entries.exists=false;
+    list.prepareNamed251(E_FILTER,u"draw8",true);
+    assert(!list.m_lFilters.count(u"draw8"));
+    list.entries.exists=true;
+    list.load(E_CONTAINS_FILTERS);
+    assert(list.filterSets==2 && list.m_lFilters.at(u"draw8").count(PROPNAME_ENABLED));
+    FilterCache broken;
+    broken.entries.empty=true;
+    try {broken.loadDiscovery251();assert(false);}
+    catch(const css::document::CorruptedFilterConfigurationException&){}
+    broken.entries.empty=false;
+    broken.loadDiscovery251();
+    assert(broken.filterSets==2 && broken.m_lFilters.size()==3);
     FilterCache warm;
     warm.m_eFillState=0;
     warm.load(E_CONTAINS_STANDARD);
@@ -152,17 +236,18 @@ int main(){
     c.prepareNamed251(E_TYPE,n,true);
     assert(c.reads==1 && c.types.at(n).at(u"Extensions")==7);
     assert(c.types.at(n).at(PROPNAME_MEDIATYPE)==42);
-    c.filters[n][u"Legacy"]=1;
+    c.m_lFilters[n][u"Legacy"]=1;
     c.prepareNamed251(E_FILTER,n,false);
     c.prepareNamed251(E_FILTER,n,true);
-    assert(c.reads==2 && c.filters.at(n).size()==1);
-    assert(c.filters.at(n).at(PROPNAME_ENABLED)==42);
+    assert(c.reads==2 && c.m_lFilters.at(n).size()==2);
+    assert(c.m_lFilters.at(n).at(PROPNAME_ENABLED)==42);
     c.entries.exists=false;
-    c.filters[u"old"][u"Legacy"]=1;
+    c.m_lFilters[u"old"][u"Legacy"]=1;
+    c.m_lFilters[u"old"][PROPNAME_NAME]=1;
     c.prepareNamed251(E_FILTER,u"old",true);
     c.prepareNamed251(E_FILTER,u"absent",true);
-    assert(c.reads==2 && c.filters.at(u"old").at(u"Legacy")==1);
-    assert(!c.filters.count(u"absent"));
+    assert(c.reads==2 && c.m_lFilters.at(u"old").at(u"Legacy")==1);
+    assert(!c.m_lFilters.count(u"absent"));
     c.m_eFillState=7;
     int opens=c.opens;
     c.prepareNamed251(E_FILTER,u"new",true);
@@ -175,7 +260,7 @@ int main(){
         d.fail=scenario==2;
         try {d.prepareNamed251(E_FILTER,n,true);assert(false);}
         catch(const css::document::CorruptedFilterConfigurationException&){}
-        assert(d.filters.empty());
+        assert(d.m_lFilters.empty());
     }
     FilterCache e;
     e.types[n][u"Extensions"]=1;

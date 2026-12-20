@@ -6917,3 +6917,37 @@ No separate guest qualification. Include URL patterns, preferred
 extensions, explicitly selected and invalid filters, frame loading,
 cold and warm enumeration and provider failure in integrated checks.
 Actual startup demand and memory impact remain unmeasured.
+
+### 262 and 263 — filter discovery and property queries
+
+Repeat 260 using the current overlay, check and 123 control. The combined
+263 variant extends 262 discovery to property queries. Detection, service
+listing and filter queries use Type, FilterService, DocumentService and
+Flags. Keep Flags last for conversion. Each reduced record uses the map
+key as its name. Full and legacy records carry an explicit Name. Preserve
+existing complete current entries during discovery. A named descriptor
+request or factory creation must materialize the remaining properties,
+including UI names. Recheck the record before UNO packing. Complete
+catalogue reads and configuration edits retain their previous semantics.
+
+The frame loader and Save As query DocumentService. Match type and filter
+properties against the actual standard field arrays. Request complete
+data for fields outside those arrays, including filter UIName and type
+MediaType. Existing matching still determines which records satisfy the
+requested values. Enumeration through getByName yields full descriptors.
+
+The host sanitizer check exercised generated methods and the discovery
+skip predicate using stand-in providers. Two service queries shared one
+filter scan without loading the URL index. Checks covered mixed properties,
+promotion, stale partial removal, legacy records, complete entries loaded
+before discovery, an empty provider followed by retry and full enumeration.
+Live UNO changes, ordering, saved filter options and real file detection
+remain pending integrated guest checks.
+
+Strict control reproduced 391008 bytes. The combined 396600-byte library
+passed the symbol and dependency check. Only libfilterconfiglo.so changed
+from 261 in staging. All 3168 hashes, relocation and negative cases,
+curl staging and launcher diagnostics passed. Manifest SHA256
+cdda5f5c046ba04a6534b421fd32c8b49abb5f176948bf4bcefd10bde9ed10ef.
+No new guest measurements. Earlier 259 recorded 10559488 bytes of reads
+from this library, excluding allocated data and configuration providers.

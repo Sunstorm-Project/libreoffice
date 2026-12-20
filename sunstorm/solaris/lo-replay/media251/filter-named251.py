@@ -9,6 +9,136 @@ def replace(source, old, new):
     return source.replace(old, new)
 
 
+def discovery(base, header, cache, factory, detect):
+    # Preserve the full load for arbitrary property queries and edit snapshots.
+    header = replace(header, 'E_CONTAINS_METADATA251      = 32',
+                     '''E_CONTAINS_METADATA251      = 32,
+            E_CONTAINS_DISCOVERY251     = 64''')
+    anchor = '        void load(EFillState eRequired);'
+    header = replace(header, anchor, anchor + '\n        void loadDiscovery251();')
+    cache = replace(cache, 'css::uno::Sequence< OUString >(sStandardProps + 3, 7);',
+                    '''css::uno::Sequence< OUString >{ PROPNAME_TYPE, PROPNAME_FILTERSERVICE,
+                                        PROPNAME_DOCUMENTSERVICE, PROPNAME_FLAGS };''')
+    anchor = 'void FilterCache::load(EFillState eRequired)'
+    cache = replace(cache, anchor, '''// Enumeration owns the keys. Do not build all localized UI names and
+// optional fields, or the URL index, for a list of supported services.
+void FilterCache::loadDiscovery251()
+{
+    osl::MutexGuard lock(m_aMutex);
+    if (m_eFillState & (E_CONTAINS_FILTERS | E_CONTAINS_DISCOVERY251))
+        return;
+    load(E_CONTAINS_METADATA251);
+    css::uno::Reference<css::container::XNameAccess> filters(
+        impl_openConfig(E_PROVIDER_FILTERS), css::uno::UNO_QUERY_THROW);
+    impl_loadSet(filters, E_FILTER, E_READ_STANDARD, &m_lFilters);
+    if (m_lFilters.empty())
+        throw css::document::CorruptedFilterConfigurationException(
+            u"filter configuration: the list of filters is empty"_ustr,
+            css::uno::Reference<css::uno::XInterface>(), u"The list of filters is empty."_ustr);
+    m_eFillState = static_cast<EFillState>(m_eFillState | E_CONTAINS_DISCOVERY251);
+}
+
+''' + anchor)
+    # Every full and legacy record has Name. A discovery record uses only
+    # the map key, so it can never be mistaken for a complete descriptor.
+    cache = replace(cache, '''    aItem[PROPNAME_NAME] <<= sItem;
+    switch(eType)''', '''    if (eType != E_FILTER || eOption != E_READ_STANDARD)
+        aItem[PROPNAME_NAME] <<= sItem;
+    switch(eType)''')
+    anchor = '        CacheItemList::iterator pItem = pCache->find(rItem);'
+    cache = replace(cache, anchor, anchor + '''
+        // A named read may already have loaded the complete current record.
+        // Old-format items lack Enabled and must yield to current overrides.
+        if (eType == E_FILTER && eOption == E_READ_STANDARD && pItem != pCache->end()
+            && pItem->second.find(PROPNAME_ENABLED) != pItem->second.end())
+            continue;''')
+    anchor = '    if (!filter && (!descriptor || found == items.end()))'
+    cache = replace(cache, anchor, '''    if (filter && !descriptor && found != items.end())
+        return;
+''' + anchor)
+    cache = replace(cache, '''        if (!entries->hasByName(name))
+            return; // Keep legacy-only registrations. Normal lookup handles absence.''',
+                    '''        if (!entries->hasByName(name))
+        {
+            auto current = items.find(name);
+            if (filter && current != items.end()
+                && current->second.find(PROPNAME_NAME) == current->second.end())
+                items.erase(current);
+            return; // Keep legacy-only registrations. Normal lookup handles absence.
+        }''')
+    # Property matching examines just the requested fields. UNO enumeration
+    # retrieves the complete descriptor later through getByName.
+    anchor = '        void loadDiscovery251();'
+    header = replace(header, anchor, anchor + '''
+        bool loadMatching251(EItemType type, std::span<const css::beans::NamedValue> props);''')
+    anchor = 'void FilterCache::loadDiscovery251()'
+    cache = replace(cache, anchor, '''bool FilterCache::loadMatching251(EItemType type, std::span<const css::beans::NamedValue> props)
+{
+    if (type != E_FILTER && type != E_TYPE)
+        return false;
+    const auto& fields = type == E_FILTER ? m_aStandardProps[E_READ_STANDARD]
+                                          : m_aTypeProps[E_READ_STANDARD];
+    for (const auto& prop : props)
+    {
+        if (type == E_TYPE && prop.Name == PROPNAME_NAME)
+            continue;
+        if (std::find(fields.begin(), fields.end(), prop.Name) == fields.end())
+            return false;
+    }
+    if (type == E_FILTER)
+        loadDiscovery251();
+    else
+        load(E_CONTAINS_STANDARD);
+    return true;
+}
+
+''' + anchor)
+    start = base.index('BaseContainer::createSubSetEnumerationByProperties(')
+    end = base.index('\n}', start)
+    part = replace(base[start:end], '    impl_loadOnDemand(aLock);',
+                   '''    if (m_pFlushCache || !GetTheFilterCache().loadMatching251(m_eType, std::span(lProperties)))
+        impl_loadOnDemand(aLock);''')
+    base = base[:start] + part + base[end:]
+    # Direct factory creation bypasses BaseContainer::getByName.
+    anchor = '    CacheItem aItem = impl_getItem(eType, sItem);'
+    cache = replace(cache, anchor, '''    if (eType == E_FILTER)
+        prepareNamed251(eType, sItem, true);
+''' + anchor)
+    # The initial preparation and UNO packing take separate cache locks.
+    # A concurrent enumeration must never leak a reduced descriptor.
+    anchor = '    const CacheItem& rItem = impl_getItem(eType, sItem);'
+    cache = replace(cache, anchor, '''    if (eType == E_FILTER)
+    {
+        auto found = m_lFilters.find(sItem);
+        if (found != m_lFilters.end() && found->second.find(PROPNAME_NAME) == found->second.end())
+            impl_loadItemOnDemand(E_FILTER, sItem);
+    }
+''' + anchor)
+    for method in ('getElementNames', 'hasElements'):
+        start = base.index('BaseContainer::' + method + '(')
+        end = base.index('\n}', start)
+        part = replace(base[start:end], '    impl_loadOnDemand(aLock);',
+                       '''    if (!m_pFlushCache && m_eType == FilterCache::E_FILTER)
+        GetTheFilterCache().loadDiscovery251();
+    else if (!m_pFlushCache && m_eType == FilterCache::E_TYPE)
+        GetTheFilterCache().load(FilterCache::E_CONTAINS_STANDARD);
+    else
+        impl_loadOnDemand(aLock);''')
+        base = base[:start] + part + base[end:]
+    factory = replace(factory, 'GetTheFilterCache().load(FilterCache::E_CONTAINS_FILTERS);',
+                      'GetTheFilterCache().loadDiscovery251();')
+    factory = replace(factory, '            impl_loadOnDemand(aLock);',
+                      '''            if (impl_getWorkingCache(aLock) == &GetTheFilterCache())
+                GetTheFilterCache().loadDiscovery251();
+            else
+                impl_loadOnDemand(aLock);''')
+    anchor = 'cache.load(FilterCache::E_CONTAINS_FILTERS);'
+    if detect.count(anchor) != 4:
+        raise ValueError('review type detection property requirements')
+    detect = detect.replace(anchor, 'cache.loadDiscovery251();')
+    return base, header, cache, factory, detect
+
+
 def adapt(root):
     folder = root / 'filter/source/config/cache'
     paths = [folder / name for name in (
@@ -66,7 +196,6 @@ def adapt(root):
         line = '\n' + indent + anchor
         detect = replace(detect, line, '\n' + indent +
                          '    GetTheFilterCache().load(FilterCache::E_CONTAINS_STANDARD);' + line)
-    detect_path.write_text(detect)
     for method, flag in [('getByName', 'true'), ('hasByName', 'false')]:
         start = base.index('BaseContainer::' + method + '(')
         end = base.index('\n}', start)
@@ -135,7 +264,9 @@ void FilterCache::prepareNamed251(EItemType type, const OUString& name, bool des
     anchor = '        lUNOFilters = GetTheFilterCache().getMatchingItemsByProps'
     factory = replace(factory, anchor, '''        GetTheFilterCache().load(FilterCache::E_CONTAINS_FILTERS);
 ''' + anchor)
-    for path, text in zip(paths, (base, header, cache, factory)):
+    paths.append(detect_path)
+    texts = discovery(base, header, cache, factory, detect)
+    for path, text in zip(paths, texts, strict=True):
         path.write_text(text)
 
 
