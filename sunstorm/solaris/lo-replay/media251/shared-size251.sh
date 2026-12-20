@@ -54,13 +54,22 @@ if [[ ${SST251_SUITE_SIZE:-0} == 1 ]]; then
  fi
  libraries+=(basegfx drawinglayer drawinglayercore editeng svt svx svxcore xo)
 fi
+if [[ ${SST251_ACCESS_CACHE:-0} == 1 ]]; then
+    test "${SST251_PATH_STORAGE:-0}" == 1
+fi
 if [[ ${SST251_PATH_STORAGE:-0} == 1 ]]; then
     test "${SST251_OBJECTS_ONLY:-0}" == 1
     test "${SST251_FUNCTION_SECTIONS:-0}" == 1
     test "${SST251_SUITE_SIZE:-0}" == 0
     test "${SST251_EDIT_SIZE:-0}" == 0
     python3 "$recipes/path-storage251.py" /src "$trial"
+    if [[ ${SST251_ACCESS_CACHE:-0} == 1 ]]; then
+        python3 "$recipes/access-cache251.py" /src "$trial"
+    fi
     printf '%s\n' framework/source/services/pathsettings framework/source/loadenv/loadenv unotools/source/config/pathoptions >hot
+    if [[ ${SST251_ACCESS_CACHE:-0} == 1 ]]; then
+        echo comphelper/source/misc/configuration >>hot
+    fi
 fi
 # Extract only compile commands. Exclude recursive external builds under make -n.
 args=(); while read -r f; do args+=(-W "/src/$f.cxx"); done <hot

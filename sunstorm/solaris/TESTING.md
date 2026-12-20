@@ -6095,3 +6095,36 @@ All 3168 checksums, launcher controls, curl staging, relocation checks,
 three load biases and corruption cases passed. Manifest SHA256
 295dc9c20a7496a23edd0d95d44ff967491cb5db45ecf07980167715f7e45567.
 No runtime saving measured yet.
+
+## 235 Bounded officecfg parent cache
+
+Repeat 234 with SST251_ACCESS_CACHE=1 as well. Substitute all four
+objects in the 231 input list and ordering file. The added unit is
+comphelper/source/misc/configuration. The resulting stripped core
+SHA256 is c33ab728c71f4d1de580d30d5cf0d4614916441a722bf3a475d6b2e431ee9b0d.
+Compare dynamic exports, imports and ordered dependencies with 231.
+All 17517 exports matched and neither template anchor survived GC.
+Imports and dependencies matched. The installed core grows by 24
+bytes over 234. Its parents symbol occupies 148 bytes of BSS in
+nm -S -C core, excluding names and referenced UNO objects.
+
+    c++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined check-access-cache251.cxx -o "$trial/cache-test"
+    "$trial/cache-test"
+
+The host fixture checks resolution against an independent recency
+list, live objects after eviction, failed resolution with a full
+cache, edits, empty parent paths and final destruction. The 1, 16
+and 256 entry variants required 9946, 1816 and 74 successful parent
+resolutions respectively in 20000 reads each. Synthetic traffic
+cannot select the optimal size. The 16-entry candidate bounds strong
+references, compares views directly on hits and releases evicted
+parents outside the wrapper mutex. The leaf is always queried.
+The localized and write paths are unchanged.
+
+Repeat 231 staging with this core. All 3168 checksums, curl staging,
+launcher controls, relocation and corruption checks at three load
+biases passed. Manifest SHA256
+bfa4921feb50cdc9d4663c773c2e1a04f861a45a711ea4fdc0c6782069f075d4.
+Check live overrides, locale, listener lifetime and repeated reads
+after eviction in the next combined guest run. No guest RAM, CPU
+or paging improvement established by these host results.

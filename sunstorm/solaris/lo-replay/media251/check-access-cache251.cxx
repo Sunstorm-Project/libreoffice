@@ -1,0 +1,72 @@
+#include "access-cache251.hxx"
+#include <algorithm>
+#include <cassert>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+#include <cstdio>
+
+struct Parent {
+    static inline int live = 0;
+    std::string name;
+    int value = 0;
+    explicit Parent(std::string const& key): name(key) { ++live; }
+    ~Parent() { --live; }
+};
+
+template<std::size_t N> void exercise() {
+    using Ref = std::shared_ptr<Parent>;
+    sst251::AccessCache<std::string, Ref, N> cache;
+    std::vector<std::string> model;
+    int misses = 0;
+    auto resolve = [&](std::string const& key) {
+        if (key == "missing")
+            throw std::runtime_error("missing");
+        ++misses;
+        return std::make_shared<Parent>(key);
+    };
+    for (int i = 0; i < 10000; ++i) {
+        Ref retired;
+        if (i % 11 == 0) {
+            try {
+                cache.lookup(std::string_view("missing"), resolve, retired);
+                assert(false);
+            } catch (std::runtime_error const& e) {
+                assert(std::string_view(e.what()) == "missing" && !retired);
+            }
+        }
+        std::string name = i == 0 ? "" : std::to_string(i % 5 ? i % 7 : i % 73);
+        const int before = misses;
+        auto it = std::find(model.begin(), model.end(), name);
+        bool hit = it != model.end();
+        auto const& ref = cache.lookup(std::string_view(name), resolve, retired);
+        assert(misses == before + !hit && ref->name == name);
+        if (hit)
+            model.erase(it);
+        if (model.size() == N) {
+            assert(retired && retired->name == model.back());
+            assert(Parent::live == int(N)+1);
+            retired.reset();
+            model.pop_back();
+        } else {
+            assert(!retired);
+        }
+        model.insert(model.begin(), name);
+        assert(Parent::live == int(model.size()));
+        ref->value = i;
+        auto const& again = cache.lookup(std::string_view(name), resolve, retired);
+        assert(again->value == i && !retired && misses == before + !hit);
+    }
+    std::printf("%zu slots, %d successful resolutions in 20000 reads\n", N, misses);
+}
+
+int main() {
+    exercise<1>();
+    assert(!Parent::live);
+    exercise<16>();
+    assert(!Parent::live);
+    exercise<256>();
+    assert(!Parent::live);
+}
