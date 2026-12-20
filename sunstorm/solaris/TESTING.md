@@ -5761,3 +5761,45 @@ launcher harness and 3168 hashes passed. Manifest SHA256
 Experimental until actual Solaris initialization, document operations,
 repeated loading and exit succeed. Measure reads, CPU and paging under
 the 16 MiB limit before attributing any net benefit.
+
+### 225 — separate loader and initializer table accesses
+
+Use 224 raw stripped controls with matching GNU ld maps. For each
+library run the following commands in media251, relinking with the
+new section ordering file before compare and verify.
+
+    python3 loader-pages251.py prepare "$control" "$map" "$text_order" "$new_order"
+    python3 loader-pages251.py compare "$control" "$candidate"
+    python3 loader-pages251.py verify "$control" "$candidate" "$map" "$new_map"
+
+The text order remains unchanged. Selecting just the sections containing
+loader targets increased Draw from 42 to 44 pages. Grouping exported
+objects first still gave 44. The selected order groups exports, then
+sections with symbol/addend pairs seen at most three times, then the
+remaining symbolic references. Rebuild lookup placement and stage as
+in 224. The columns count distinct 4 KiB .data.rel.ro target pages.
+Shared means both ld.so and the private initializer write the page.
+
+| Image | Loader before / after | Shared before / after | Union both builds | Loader records before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Core | 292 / 228 | 292 / 200 | 464 | 29087 / 28910 |
+| Writer | 81 / 64 | 81 / 57 | 101 | 9818 / 9875 |
+| Calc | 61 / 53 | 61 / 49 | 84 | 5575 / 5485 |
+| Draw | 42 / 41 | 42 / 38 | 69 | 4763 / 4482 |
+
+Writer adds 57 loader records. The shared core removes 177. There is
+no reduction in total touched table pages. Check startup, document
+operations and paging for regressions due to changed data locality.
+
+The raw comparison matched input bytes, dynamic symbols and relocation
+identities after translating addresses to object, section and offset.
+Boundary addresses can also refer one past an array. For example, the
+objserv.o SfxObjectShell argument relocation at 0x7ec targets 0x7fc
+plus 0x378, the input section end 0xb74. Changed text words were limited
+to sethi and xor immediate fields. This does not prove runtime behavior.
+
+The 224 native C checks passed on all four packed images and their final
+staged equivalents, including 88015 loader copies. The program audit,
+curl staging, launcher harness and 3168 hashes passed. Manifest SHA256
+a037f22dbf806e3b3de541379f3fe86a72ff97d923ae2d6a54a69440f6193ee4.
+No new guest or hardware measurements.

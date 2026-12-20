@@ -16,25 +16,31 @@ import sys
 sections = runpy.run_path(str(Path(__file__).with_name('block-order251.py')))['sections']
 
 
-def layout(path, address, size):
+def layout(path, address, size, prefix=".text"):
     # GNU ld wraps long input section names onto their own line.
-    row = re.compile(r' +(?:(\.text\S*)\s+)?0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+(\S+\.o\)?)\s*$')
+    row = re.compile(r' +(?:(' + re.escape(prefix) + r'\S*)\s+)?0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+(\S+\.o\)?)\s*$')
     active = False
     cursor = address
     pending = None
     with path.open(errors='replace') as stream:
         for line in stream:
             if not active:
-                if line.startswith('.text '):
+                if line.startswith(prefix+' '):
                     if [int(v, 16) for v in line.split()[1:3]] != [address, size]:
-                        raise ValueError('link map text span differs from ELF')
+                        raise ValueError('link map span differs from ELF for '+prefix)
                     active = True
                 continue
             if line.startswith('.'):
                 break
+            if prefix == '.data.rel.ro' and line.startswith(' *fill* '):
+                _, pos, pad = line.split()
+                if int(pos, 16) != cursor or int(pad, 16) != 4:
+                    raise ValueError(('unexpected table padding', line))
+                cursor += 4
+                continue
             match = row.fullmatch(line)
             if not match:
-                pending = line.strip() if line.startswith(' .text') else None
+                pending = line.strip() if line.startswith(' '+prefix) else None
                 continue
             section, start, length, obj = match.groups()
             section = section or pending
@@ -42,7 +48,7 @@ def layout(path, address, size):
             start, length = int(start, 16), int(length, 16)
             if not length:
                 continue
-            if start != cursor or not section or not section.startswith('.text'):
+            if start != cursor or not section or not section.startswith(prefix):
                 raise ValueError((cursor, start, section, obj))
             cursor += length
             obj = re.sub(r'^(.+\.a)\(([^()]+)\)$', r'\1:\2', obj)
@@ -50,7 +56,7 @@ def layout(path, address, size):
                 raise ValueError(obj)
             yield start, length, obj, section
     if not active or cursor != address + size:
-        raise ValueError('incomplete text coverage')
+        raise ValueError('incomplete coverage for '+prefix)
 
 
 def main():
