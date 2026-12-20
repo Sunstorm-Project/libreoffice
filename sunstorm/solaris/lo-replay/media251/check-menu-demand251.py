@@ -1,0 +1,90 @@
+"""Exercise the generated submenu lifecycle against a counted factory."""
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+
+transform = runpy.run_path(str(Path(__file__).with_name('defer-menu251.py')))['transform']
+s = transform(Path(sys.argv[1]).read_text())
+start = s.index('    m_bActive = false;', s.index('MenuBarManager::MenuBarManager('))
+ctor = s[start:s.index('    FillMenuManager(', start)]
+start = s.index('    if (!m_xPopupMenuControllerFactory.is())', s.index('void MenuBarManager::FillMenuManager('))
+pending = s[start:s.index('    // Add root as ui configuration listener', start)]
+start = s.index('    {\n        SolarMutexGuard guard251;', s.index('IMPL_LINK( MenuBarManager, Activate,'))
+activate = s[start:s.index('    css::uno::ContextLayer', start)]
+code = r'''
+#include <cassert>
+#include <cstdlib>
+#include <stdexcept>
+struct SolarMutexGuard {};
+namespace rtl { template<class T> struct Reference { Reference(T*) {} }; }
+constexpr auto operator""_ustr(const char16_t* p, size_t) {return p;}
+namespace css::uno {struct RuntimeException { RuntimeException(const char16_t*) {} };}
+struct Menu { bool root; bool IsMenuBar() {return root;} };
+static bool accessible, missing, fail, recurse;
+static int calls;
+namespace MiscSettings { bool GetEnableATToolSupport(){return accessible;} }
+namespace frame {
+struct thePopupMenuControllerFactory {
+    bool available=false;
+    bool is() const { return available; }
+    static thePopupMenuControllerFactory get(int){++calls; return {!missing};}
+};
+}
+struct MenuBarManager {
+    bool m_bActive, m_bDisposed=false;
+    Menu *m_pVCLMenu;
+    int m_xContext=1,m_xFrame=2,m_xDispatchProvider=3,m_aModuleIdentifier=4;
+    int fills=0, handlers=0;
+    frame::thePopupMenuControllerFactory m_xPopupMenuControllerFactory;
+    void dispose(){m_bDisposed=true;}
+    void SetHdl(){++handlers;}
+    MenuBarManager(Menu* pMenu,bool bHasMenuBar=true,bool bDelete=false):m_pVCLMenu(pMenu){
+''' + ctor + '''
+        FillMenuManager(pMenu,2,3,4,bDelete);
+    }
+    void FillMenuManager(Menu* menu,int f,int p,int m,bool){
+''' + pending + '''
+        assert(f==2 && p==3 && m==4);
+        ++fills;
+        if(recurse)assert(!activate(menu));
+        if(fail)throw 1;
+        SetHdl();
+    }
+    bool activate(Menu* pMenu){
+''' + activate + '''
+        return true;
+    }
+};
+int main(){
+    Menu child{false},root{true};
+    unsetenv("SST251_DEFER_MENU");
+    assert(MenuBarManager(&child).fills==1);
+    setenv("SST251_DEFER_MENU","1",1);
+    assert(MenuBarManager(&root).fills==1);
+    assert(MenuBarManager(&child,false).fills==1);
+    assert(MenuBarManager(&child,true,true).fills==1);
+    accessible=true;
+    assert(MenuBarManager(&child).fills==1);
+    accessible=false;
+    calls=0;
+    MenuBarManager m(&child),closed(&child);
+    assert(!calls && !m.fills && m.handlers==1);
+    closed.dispose();
+    assert(!closed.activate(&child) && !calls);
+    missing=true;
+    try {m.activate(&child);assert(false);}catch(css::uno::RuntimeException const&){}
+    assert(!m.fills && !m.m_bActive);
+    missing=false;recurse=true;
+    assert(m.activate(&child) && m.activate(&child) && m.fills==1 && calls==2);
+    MenuBarManager broken(&child);
+    fail=true;
+    try {broken.activate(&child);assert(false);}catch(int){}
+    assert(broken.m_bDisposed && !broken.activate(&child));
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    binary = Path(tmp)/'test'
+    subprocess.run(['c++','-std=c++20','-x','c++','-','-o',binary],input=code,text=True,check=True)
+    subprocess.run([binary],check=True)

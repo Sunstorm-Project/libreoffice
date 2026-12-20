@@ -4599,3 +4599,34 @@ Changes are bundled, with no causal attribution to an individual option.
 Do not promote the combination based on the locality model. Retain 173
 as the comparison baseline. Deferred-provider and override coverage
 remain separate from these document operations.
+
+### Motif cascade demand trial 182
+
+Return to the 173 comparison baseline. The 169 core used menubarmanager251.o,
+not the earlier defer-menu experiment. native-panel.cxx native_fill calls
+HandleMenuActivateEvent before populate. Delay child manager population
+including command aliases, handlers and nested manager listeners until
+that activation. The menu model and first level manager objects still
+exist. Keep owned popups, root, standalone menus and accessibility eager.
+GetPopupController enumerates already instantiated controllers. In the
+generated source unopened non-accessible children do not create any.
+Review that assumption when updating the framework.
+
+In fresh absolute scratch, run bash "$media/menu-demand251.sh" "$base"
+with the 169 sections directory. Run language-link251.py with the same
+169 version scripts and hint. Compare control object bytes, core dynamic
+contract and Calc bytes. Repeat 169 placement and 172 staging with
+--defer-menu and no 174–178 options. Only office-run.sh and the core
+changed in the 3168-file manifest. The core grew by 7864 bytes. Checks
+above, curl staging, relocation checks and manifest verification passed.
+SHA256SUMS digest adb8a78351e9a1842077a625e6dff0459c973a0e4b6f5c75ceeddd3c30b2d55d.
+
+Run python3 check-menu-demand251.py /out/media251/menubarmanager251.cxx
+with the generated source. The host probe compiles the actual inserted
+branches with stub dependencies. It verified eager exceptions, disposal,
+missing factory retry, recursive activation, partial failure and repeated
+activation. It does not exercise real event routing. In the next integrated
+guest check first and repeat File, Edit and nested menu activation, command
+dispatch, shortcuts, settings replacement, controller queries, accessibility
+and closing unused menus. Measure first use as well as unused startup
+and shutdown before claiming any resource savings.

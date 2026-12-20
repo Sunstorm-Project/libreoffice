@@ -97,6 +97,10 @@ def assemble(args):
             elif rel == Path('office-run.sh'):
                 text = src.read_text()
                 require(text.count('set -eu\n') == 1, 'Unexpected launcher')
+                if args.defer_menu:
+                    require(b'SST251_DEFER_MENU\0' in (args.placed/'libsofficeapp.so').read_bytes(),
+                            'Missing menu demand hook')
+                    text = text.replace('set -eu\n', 'set -eu\nexport SST251_DEFER_MENU=1\n')
                 text = text.replace('set -eu\n', 'set -eu\nexport PIPE251=1 SST251_COMMANDS=1 '
                                     'SST251_FILL=1 SST251_HEADER=1 SST251_FORMULA_DEMAND=1\n')
                 target.write_text(text)
@@ -161,6 +165,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--flat-cairo', type=Path)
+    parser.add_argument('--defer-menu', action='store_true')
     parser.add_argument('--registry-layout', action='store_true')
     parser.add_argument('--refresh-shared', action='store_true')
     parser.add_argument('--definition-index', action='store_true')
