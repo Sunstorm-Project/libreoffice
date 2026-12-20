@@ -7463,3 +7463,43 @@ reads can materialize them. Check configuration overrides, first and
 repeat filter access, enumeration, format discovery, editing and saving
 in the combined guest run. Cursor overhead, actual live objects and net
 paging effects remain unmeasured.
+
+### Run 282 on QEMU SS2 at 7c82e1822
+
+Relink run 275 with the recent-list row reuse historyoptions.o in both
+the inputs and link order. Use the filter-leaves configuration build,
+including shared-text. Only libsofficeapp.so and libconfigmgrlo.so
+changed in the 3201-file package. SPARC core input SHA256
+7312cb2aaaea21bc7fb76e4ec5bd976081b655b7281e86a4b42a1bdd0dfde9cf.
+Staged manifest SHA256
+641fa09954f28cabc5e5c3daa0a6f04b6b2991b1aeb6afcaa0d62b05b79f5aa3.
+
+Verified the installed tree after shutting down the 64 MiB installer.
+Ran one application at a time on a separate 16 MiB Solaris 2.5.1 SS2
+guest with 8-bit CDE and a 4194304 B/s cap. Retained the same screen
+references as run 275. All 17 content checks passed. All 8 Calc and
+7 Draw frames matched. Four of 10 Writer frames differed in 2 by 16
+pixel regions consistent with caret blink. All 31 phases reconciled
+against 342 file records.
+
+| App | Guest read MiB | Write MiB | Peak sampled app RSS KiB | CPU s | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 663.90 | 115.86 | 9828 | 53.600 | 86819 |
+| Writer | 615.50 | 105.04 | 9676 | 54.053 | 83008 |
+| Draw | 664.01 | 126.11 | 9796 | 60.632 | 88811 |
+
+Versus 275, reads fell 80.857 MiB to 1943.41 MiB, including 26.836
+less swap and 20.809 less core traffic. Opening and reopening accounted
+for 49.24 MiB of the decline and scrolling for 12.79 MiB. Major faults
+fell 13497 to 258638. CPU rose 1.441 s to 168.285 s and peak RSS rose
+192 KiB. Peak brk fell 32 KiB to 7304 KiB. Read volume still exceeded
+run 266. A single comparison cannot isolate individual changes.
+
+Guest marker intervals for open/reopen were 132/140 s Calc, 152/128 s
+Writer and 144/200 s Draw. These include harness waits. They do not
+establish input readiness or hardware speed. The paired scrolling
+capture windows ended at 2.54/2.03 s, 0.52/0.52 s and 2.05/2.03 s
+respectively. High paging remains unresolved. This run did not exercise
+mixed pinning, all filters, locale overrides or missing providers.
+Physical checks remain pending. Both private overlays checked clean and
+were removed with the ISO after shutdown.
