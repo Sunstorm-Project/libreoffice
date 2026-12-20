@@ -138,6 +138,11 @@ def assemble(args):
             runpy.run_path(str(here/'definition-index251.py'))['stage'](out/program, modules)
             for name in modules:
                 paths[program/name] = digest(out/program/name)
+        if args.refresh_shared:
+            layout = runpy.run_path(str(here/'lookup-layout251.py'))
+            for name in layout['refresh_shared'](out/program):
+                paths[program/name] = digest(out/program/name)
+                print('updated private provider layout', name)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
@@ -149,6 +154,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--flat-cairo', type=Path)
+    parser.add_argument('--refresh-shared', action='store_true')
     parser.add_argument('--definition-index', action='store_true')
     parser.add_argument('--relative-runs', action='store_true')
     for key in ('base', 'support', 'raw', 'placed', 'libraries', 'destination'):

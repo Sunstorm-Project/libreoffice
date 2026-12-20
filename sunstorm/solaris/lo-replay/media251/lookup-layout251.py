@@ -186,6 +186,29 @@ def cluster_collisions(elf, streams):
     return candidate
 
 
+def refresh_shared(program):
+    """Recompute private provider placement after the final suite link."""
+    streams = [requests(Elf((program/name).read_bytes())) for name in (core, *apps)]
+    for name in shared:
+        target = program/name
+        check(not target.is_symlink() and target.stat().st_nlink == 1, name)
+        before = Elf(target.read_bytes())
+        own = requests(before)
+        prefix = streams[0] + own
+        after = arrange(before, prefix + sum(streams[1:], []))
+        # Preserve the independent provider's own access pattern as well
+        # as the combined workloads. No substitution on a validation error.
+        runs = [prefix + app for app in streams[1:]] + [own]
+        changes = []
+        for pages in (8, 32, 64, 128, 256):
+            pairs = [(model(before, run, pages), model(after, run, pages)) for run in runs]
+            changes.extend(new - old for old, new in pairs)
+            print(name, pages, pairs, flush=True)
+        if max(changes) <= 0 and min(changes) < 0:
+            target.write_bytes(after.b)
+            yield name
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('program', type=Path)

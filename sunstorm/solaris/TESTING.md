@@ -4476,3 +4476,27 @@ staging and all 3168 manifest entries passed. SHA256SUMS digest
 8b45627ecc3749820447b943d7f2c43df2d0890391c8a0e70989505f8a58f7f2.
 This remains opt-in pending combined guest coverage including first
 use of deferred providers. File size does not predict resident savings.
+
+### Shared runtime layout refresh, trial 175
+
+Repeat trial 174 staging with --refresh-shared after the final application
+link and layout. The ordering stream probes the core, provider's own
+relocations and then all three application streams. For each private
+provider, compare the input with that placement on each core + provider
++ single app stream and the provider alone at 8, 32, 64, 128 and 256
+file pages. Require at least one improvement and no regressions across
+those 20 comparisons. The model only covers name and symbol lookups with
+4 KiB pages, not Solaris paging, search scope, PLT traffic or elapsed time.
+No new startup loads are requested.
+
+The private C++ runtime, ICU common and i18n, XML and generic VCL plugin
+changed. Cairo remained byte identical. At 32 pages only libstdc++.so.6
+improved, from 8355 to 5050 misses for Writer, 7615 to 4571 for Calc
+and 7190 to 4281 for Draw. Its own stream went from 2543 to 1542.
+In addition to the inverse permutation and chain checks, compare all six
+pairs with module-private251.py contract and readelf -Wr, ignoring only
+the high 24 symbol-index bits of the ELF32 relocation info column. All
+pairs agreed. Relocation negative checks, curl staging and 3168 manifest
+checks passed. SHA256SUMS digest
+1bac193c4d2843299f6944de2065fa373d5162c116f65b8007471385973b3f87.
+Guest startup, paging and first use remain unmeasured for this combination.
