@@ -5640,3 +5640,26 @@ Interleaving visits gave 5443/4797/3811. Keeping the core untouched gave
 4302/4546/4318. All three alternatives regress at least one application.
 Keep the current layout. The model excludes OS activity, code, data and
 actual runtime binding order. No guest run or measured saving in this step.
+
+### 221 — omit repeated filter and type defaults on fresh set replacements
+
+Repeat 217 staging with --filter-defaults, then run from media251
+
+    python3 check-filter-defaults251.py "$control/tree" "$candidate/tree"
+
+XcuParser's OPERATION_REPLACE clones the set template. Only elide plain
+values matching explicit non-nillable schema defaults on those replacements.
+Keep merge operations, duplicate properties, localized values, explicit
+separators and property attributes intact. Preserve original XML bytes
+outside the deleted spans. Any additional root XCD schema layer for these
+two components requires review.
+
+Host comparison expanded the template values for 428 replacement entries.
+Only nine XCD files differed across 3168 manifest entries. Removed 417
+properties (21725 bytes). The 225-image dependency audit, relocation,
+curl staging, launcher harness and manifest checks passed. Manifest SHA256
+7f3eb5c337f21333101c2b97e9ae7ee889a4590802d93bafc0be7ceb47fb4da1.
+
+Keep opt-in until integrated Solaris checks exercise file detection, filter
+enumeration, profile overrides and round trips. Host XML equivalence does
+not measure runtime allocation, disk reads, CPU or paging.
