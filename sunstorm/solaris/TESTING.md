@@ -4156,7 +4156,7 @@ hashes, sizes and owner execute bits. Install only in a fresh private
 overlay of the clean CDE base with adequate space. With the CD mounted
 at /cdrom/cdrom0 and no lo37 directory, use the guest shell:
 
-    cd /export/home && test ! -e lo37 && tar xf /cdrom/cdrom0/office.tar
+    cd /export/home && test ! -d lo37 && tar xf /cdrom/cdrom0/office.tar
 
 After clean shutdown check the overlay and regenerate the extent map:
 
@@ -4167,3 +4167,33 @@ After clean shutdown check the overlay and regenerate the extent map:
 Keep the ISO detached during measurement. No guest ran for this step.
 Solaris tar extraction, installed UFS verification and the combined
 workload remain pending.
+
+### 164 Installed SS2 development base under QEMU
+
+The 64 MiB Solaris 2.5.1 SS2 development guest booted from a private
+overlay of the clean CDE disk. The existing firmware interrupt level 10
+diagnostic still appeared. The first ordinary boot had no /dev/fb or
+/dev/fbs entries and Xsun could not start. The console mounted the CD
+and extracted office.tar into the previously empty installation path.
+Available /export/home space changed from 387027 to 29074 KiB.
+After sync and halt the image passed qemu-img check and all 3168 installed
+regular files matched the package hashes, sizes and owner execute bits.
+
+On a second private overlay with the CD detached, use b disk -r at the
+firmware prompt to rebuild /devices and /dev. Both UFS slices reported
+clean. CDE reached the graphical desktop and terminal. uname reported
+SunOS 5.5.1 Generic sun4c sparc SUNW,Sun_4_75. The X root window had
+eight planes, eight bits per pixel and 32-bit scanline padding. The
+/dev/fb link pointed to /devices/sbus@1,f8000000/cgsix@1,0:cgsix0.
+After another clean halt the child passed qemu-img check and all 3168
+files still matched. The new map contained 85289 rows and a swap slice
+at byte 125927424 of length 67608576 bytes.
+
+The installed media includes the 159 definition index, 160 placement,
+161 graphics changes and 162 phase sampler. ISO SHA256
+72e38febb3ecaf03d07734f8363ad78256aedf95edf36fff2cc1e59b80aebf79
+and SHA256SUMS digest
+79151c64d2cad02f1c4d35ba71152a80397088467a84696bd6b8310734df2ed1.
+Use the reconfigured child as a read-only backing image for subsequent
+overlays. Retain its installation parent. No office process ran in these
+two sessions. This establishes installation and display readiness only.
