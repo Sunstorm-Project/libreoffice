@@ -249,13 +249,19 @@ def improve(rows, active, script):
 
 
 def run(base, trace, output, reference, linked=None):
+    if base.is_dir():
+        image, layout, order = base/'core', base/'core.map', base/'order.ld'
+    else:
+        image = base
+        layout = base.with_name(base.name+'.layout')
+        order = base.with_name(base.name+'.ld')
     masks = {name: int(mask) for name, mask in (s.split() for s in trace.read_text().splitlines())}
     if not masks or any(v <= 0 or v & ~0xfffffffe for v in masks.values()):
         raise ValueError('expected 31-phase profile')
-    rows = profile(base/'core', masks)
-    script = (base/'order.ld').read_text().splitlines(keepends=True)
+    rows = profile(image, masks)
+    script = order.read_text().splitlines(keepends=True)
     original = sorted(script)
-    active = selectors(script, base/'core.map', rows)
+    active = selectors(script, layout, rows)
     before = pages(rows)
     budget = pages(profile(reference, masks))
     n = shift(rows, active, script, budget)
@@ -273,7 +279,7 @@ def run(base, trace, output, reference, linked=None):
         raise ValueError('linked positions differ from plan')
     def inventory(path):
         return sorted((name, size) for name, _, size in functions(path) if name in masks)
-    if inventory(linked) != inventory(base/'core'):
+    if inventory(linked) != inventory(image):
         raise ValueError('profiled function inventory changed')
     if {n for n, _ in inventory(linked)} != {n for n, _ in inventory(reference)}:
         raise ValueError('profiled names differ from reference')
@@ -281,4 +287,17 @@ def run(base, trace, output, reference, linked=None):
 
 
 if __name__ == '__main__':
-    run(*map(Path, sys.argv[1:]))
+    if sys.argv[1:2] == ['modules']:
+        mode, profiles, writer, calc, draw, destination = sys.argv[2:]
+        if mode not in ('prepare', 'verify'):
+            raise ValueError('expected prepare or verify')
+        for name, folder in zip(('libswlo.so', 'libsclo.so', 'libsdlo.so'), (writer, calc, draw)):
+            image = Path(folder)/name
+            target = Path(destination)/name
+            if image.resolve() == target.resolve():
+                raise ValueError('use a separate module link directory')
+            print(name, flush=True)
+            run(image, Path(profiles)/(name+'.tsv'), Path(destination)/(name+'.ld'),
+                image, target if mode == 'verify' else None)
+    else:
+        run(*map(Path, sys.argv[1:]))

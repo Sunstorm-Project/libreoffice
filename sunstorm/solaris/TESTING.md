@@ -6440,3 +6440,29 @@ relocations, three load biases and corruption cases passed. Manifest
 441ccd77637be190f3b8284820d5f3b865c9ecad1fab7f970c4614b17a84d5e4.
 Check real startup, XML loading, editing, navigation, compressed ODF
 save and reopen, CPU and paging in the next integrated guest run.
+
+### 247 Application engine placement
+
+Use the unstripped Writer 240, Calc 231 and Draw 230 directories with
+their corresponding .layout and .ld files and the three 217 phase TSVs.
+From media251 prepare a separate output folder with the same link inputs
+including the Writer view change and the Calc spelling change.
+
+    python3 phase-pairs251.py modules prepare "$profiles" "$writer" "$calc" "$draw" "$out"
+    # Relink the three engines with the generated lib*.so.ld files.
+    python3 phase-pairs251.py modules verify "$profiles" "$writer" "$calc" "$draw" "$out"
+
+The new module mode reproduced each standalone link byte for byte and
+the 246 shared-core check passed again. Modeled sums of 4 KiB function
+pages over phases fell from 3824 to 3803 for Writer, 2127 to 2120 for
+Calc and 1254 to 1227 for Draw. No modeled phase increased. File sizes,
+dynamic symbol names and binding types, dependencies and profiled
+function inventories matched. Linked positions matched all three plans.
+
+Stage with the 246 raw core. Only the three engine files changed.
+Verified 3168 hashes, curl staging, launcher controls, relocation
+comparisons and negative tests, three load biases and corruption checks.
+Manifest SHA256
+3664c0242a287f95eb3efcdba55fca758cebc6474d080ff8527f3e4b89819509.
+The model counts each touched code page once per phase. It cannot
+predict rereads or replace guest measurements.
