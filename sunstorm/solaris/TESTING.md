@@ -6814,3 +6814,44 @@ curl staging, relocation comparisons, three biases and corruptions passed.
 Manifest SHA256 e7d2f60b066b104f945e1896a386a46df248ad75da7e87236d8d64ed36c9e09a.
 Pending guest checks include user overrides across process restart,
 localized values, configuration loading, CPU, RSS and paging.
+
+### 259 — combined registry layout and integrated SS2 run
+
+Pass compact as the third argument of config-node-build251.sh to apply
+the compact map to the packed node build. The standard layout remains
+the default. Rebuild all 31 objects together. SPARC sizes in bytes
+for 128, 258 and 259 respectively were Group 60/56/48, LocalizedProperty
+52/48/40, Set 76/76/68 and Property 32/28/28. Map entries measured
+24/24/20. The host tree check passed 50000 mixed operations under
+ASan and UBSan. The library grew 736 bytes from 258 to 505264.
+Only libconfigmgrlo.so changed from 258. The dynamic contract,
+relocation and corruption checks passed. All 3168 installed files
+verified. SHA256 of SHA256SUMS was
+40898618c673bb28ebb25a9dde5e451f844b4a002d0f167ec39af10f600158d0.
+
+After installation at 64 MiB, set SST251_CHECK_DEPTH=1 for the first
+paired-ufs251.sh invocation. The fresh serial record confirmed 8 planes
+in the 16 MiB QEMU SS2 desktop shared by all three sequential tests.
+Disk limit 4194304 B/s. Run report-suite251.sh against 232 and
+compare-cost251.py against 252. All 31 phases, 341 file records and
+17 content probes matched expectations. Saved values, formula, paragraphs
+and Writer page navigation passed. Against 232 all Calc and Draw frames
+matched. Four Writer frames differed within 2 by 16 pixel boxes consistent
+with caret blink. Unmatched timed scroll probes do not establish latency.
+
+| Application including reopen | Read MiB | Peak RSS KiB | CPU seconds | Major faults |
+|---|---:|---:|---:|---:|
+| Calc | 680.40 | 9844 | 50.023 | 89412 |
+| Writer | 623.26 | 9924 | 50.283 | 83886 |
+| Draw | 666.47 | 9744 | 55.814 | 90783 |
+
+Guest reads totalled 1970.13 MiB including 515.56 swap and 493.57 core.
+Compared with 252 reads fell 54.338 MiB and swap reads fell 23.477 MiB.
+Against 232 reads fell only 3.030 MiB and swap reads fell 7.531 MiB
+while CPU increased 5.716 seconds. These are single combined runs.
+Host VM samples showed system-wide swap activity during the runs.
+The QEMU process page-in counter stayed at zero across the six launch
+intervals. Neither observation establishes the cause of guest timing
+variation. Keep the layout experimental pending repeatability, override
+and localized configuration checks. Heavy paging remains unresolved.
+No physical hardware result.

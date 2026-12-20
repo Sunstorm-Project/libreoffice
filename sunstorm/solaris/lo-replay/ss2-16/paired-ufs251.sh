@@ -91,6 +91,17 @@ finish(){
     echo "Missing completed $mode metrics" >&2
     exit 4
 }
+if [[ ${SST251_CHECK_DEPTH:-0} == 1 ]]; then
+    # Check the actual qualification display before starting disk counters.
+    offset=$(wc -c <"$vm/serial.log")
+    type_text $'/usr/openwin/bin/xdpyinfo | grep depth >/dev/cua/a\n'
+    for attempt in {1..30}; do
+        tail -c "+$((offset+1))" "$vm/serial.log" >"$out-depth.txt"
+        if grep -q 'depth of root window: *8 planes' "$out-depth.txt"; then break; fi
+        sleep 1
+    done
+    grep 'depth of root window: *8 planes' "$out-depth.txt"
+fi
 type_text $'cd /var/tmp; umask 077; mount -F lofs -o ro /export/home/lo37 /mnt\n'
 if [[ $app = draw ]]; then
     type_text $'cp /mnt/pages.odg draw.odg; chmod 600 draw.odg\n'
