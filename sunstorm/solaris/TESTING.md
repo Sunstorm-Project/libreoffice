@@ -5924,3 +5924,42 @@ These checks exercise extracted decision code. The 227 guest matrix
 remains pending, including actual timer delivery, reading a dictionary
 after a pause, typing latency, missing provider handling and text edits
 after cancellation. Other spelling callers can still load dictionaries.
+
+### 229 — direct internal calls in the private graphics libraries
+
+In an empty cross-build directory run bash /path/to/cairo251/local-calls.sh
+with the 197 archive and Cairo inputs. Repeat 228 staging with
+--graphics-calls DIR pointing to its control and local directories.
+Use python3 cairo251/local-calls.py DIR CONTROL_PROGRAM to repeat the
+pre-install checks. Only the following four images changed and all
+four installed candidates matched their respective stripped relinks.
+
+| Private provider | PLT entries removed | SPARC call sites | File bytes removed |
+| --- | ---: | ---: | ---: |
+| Fontconfig and FreeType | 465 | 2634 | 15272 |
+| Pixman | 68 | 252 | 816 |
+| XRender | 4 | 50 | 96 |
+| Little CMS | 251 | 2814 | 6032 |
+
+The original links matched the active package byte for byte. The
+candidate adds -Bsymbolic-functions only to these links. Require the
+same symbol names, types, sizes, bindings, visibility, section indices,
+SONAME, imports and dependencies. Each local target has one provider in
+the program inventory. Decode the SPARC call displacements against the
+original PLT and require matching destinations in the relink. Seven
+Fontconfig function addresses moved from symbolic GOT relocations to
+relative ones. A duplicate provider count and a changed call displacement
+were each rejected for all four images. This private configuration
+assumes no external interposition on internal calls. Leave ICU unchanged
+because several of its functions have multiple packaged definitions.
+
+The 225-image audit, curl and launcher harnesses, relocation checks and
+3168 hashes passed. Manifest SHA256
+630b4bd6052beb81b841886d0d323a6041d2e666f8c36ef1b8da8cff0f29cf8d.
+
+Run 226 attributed 34588672 bytes to the shared Fontconfig/FreeType
+file, 10489856 to Pixman, 1016832 to XRender and none to Little CMS.
+These are whole-file interval totals including read-ahead. The counts
+of call sites are static. Check rendering, paging, CPU, scrolling and
+actual font use together in the next guest batch. No measured saving
+in memory or execution time yet.

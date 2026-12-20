@@ -220,6 +220,14 @@ def assemble(args):
             unwind = runpy.run_path(str(here/'shared-unwind251.py'))
             for name in unwind['stage'](args.shared_unwind, out/program, audit['Image'], require, args.font_unwind):
                 paths[program/name] = digest(out/program/name)
+        if args.graphics_calls:
+            require(args.shared_fonts, 'Shared FreeType required for graphics calls')
+            graphics = runpy.run_path(str(here/'cairo251/local-calls.py'))
+            graphics['verify'](args.graphics_calls, out/program)
+            for name in graphics['names']:
+                rel = program/name
+                (out/rel).write_bytes((args.graphics_calls/'local'/name).read_bytes())
+                paths[rel] = digest(out/rel)
         if args.verify_context:
             require(args.shared_unwind, 'Verification service requires shared exception runtime')
             rel = program/'libxmlsecurity.so'
@@ -350,6 +358,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--extension-config', type=Path, required=True,
                         help='target config_host/config_extensions.h from this build')
+    parser.add_argument('--graphics-calls', type=Path)
     parser.add_argument('--verify-context', type=Path)
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
