@@ -1,0 +1,51 @@
+#!/bin/bash
+# Rebuild the complete private configuration library from a 128 source tree.
+set -euo pipefail
+recipes=$(cd "$(dirname "$0")" && pwd)
+base=$(cd "$1" && pwd)
+mkdir "$2"
+out=$(cd "$2" && pwd)
+cd "$out"
+mkdir -p configmgr/source control candidate
+cp "$base"/configmgr/source/*.{cxx,hxx} configmgr/source/
+python3 "$recipes/config-node-flags251.py" configmgr/source
+export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
+python3 - "$base" "$recipes" <<'PY'
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+out=Path.cwd()
+import desktop251 as d
+base, recipes=map(Path,sys.argv[1:])
+name='libconfigmgrlo.so'
+contract=runpy.run_path(str(recipes/'module-private251.py'))['contract']
+objects=[Path(p) for p in (base/'objects.list').read_text().split()]
+if len(objects)!=31 or len(set(objects))!=31 or any(
+        p.parent!=base/'configmgr/source' or p.suffix!='.o' for p in objects):
+    raise ValueError('review configuration inputs')
+targets=[out/'configmgr/source'/p.name for p in objects]
+def compile_unit(obj):
+    subprocess.run(['bash','-ec',"""
+source <(head -8 "$1/native-ui251.sh")
+sparc-sun-solaris2.7-g++ -I"$t/boost" "${flags[@]}" -UVCL_DLLIMPLEMENTATION \
+    -I/src/configmgr/inc -I/src/configmgr/source -c "${2%.o}.cxx" -o "$2"
+""",'compile-config',recipes,obj],check=True)
+with ThreadPoolExecutor(4) as pool:
+    list(pool.map(compile_unit,targets))
+(out/'objects.list').write_text(' '.join(map(str,targets))+'\n')
+d.logs=out
+for mode,root in [('control',base),('candidate',out)]:
+    d.liblists[name]=root/'objects.list'
+    dest=out/mode
+    if d.link(name,dest):
+        raise RuntimeError((out/name).read_text()[-1200:])
+    subprocess.run(['sparc-sun-solaris2.7-strip','--strip-unneeded',dest/name],check=True)
+    original=base/'candidate'/name
+    if mode=='control' and (dest/name).read_bytes()!=original.read_bytes():
+        raise ValueError('control mismatch')
+    if contract(dest/name)!=contract(original):
+        raise ValueError('configuration ABI changed')
+    print(mode,(dest/name).stat().st_size)
+PY

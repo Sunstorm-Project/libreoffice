@@ -6774,3 +6774,43 @@ Check actual locale collation, cancel, commit, focus transfer, repeated
 entry, named ranges and function tips in the combined guest run.
 A broad prefix incurs additional matching and insertion work. Freeing
 the nodes need not reduce the heap break. No measured guest savings.
+
+### 258 — Shared configuration node storage
+
+The actual 254 provider matched the 128 library, not the 176 experiment.
+Use the 128 private tree and original native-ui251.sh flags in the
+cross-build. Recompile every private object against the changed header.
+
+    bash "$media/config-node-build251.sh" "$base128" "$newdir"
+    python3 "$media/check-config-node-flags251.py" "$newdir/configmgr/source"
+
+The control link matched 128 byte for byte. All 31 candidate units
+compiled and two complete candidate builds matched. Dynamic contract
+unchanged. The stripped library grew from 498968 to 504528 bytes,
+SHA256 7f39caa2bf84f8feb05b6eea9a409a6ee4addc2abb75426fc2e4aba5eddcfb59.
+
+Measure with SPARC char arrays of sizeof(T) and readelf -s. Pages251
+uses 4000/sizeof(Slot) per allocator block. The following figures do
+not include the allocator header, reserved slots or optional metadata.
+
+| Node | Old bytes | New bytes | Old slots | New slots |
+|---|---:|---:|---:|---:|
+| Property | 32 | 28 | 125 | 142 |
+| Localized value | 32 | 28 | 125 | 142 |
+| Localized property | 52 | 48 | 76 | 83 |
+| Group | 60 | 56 | 66 | 71 |
+
+Node and SetNode remain 16 and 76 bytes. Metadata grows by one int
+when present. Layers 0 through 65533 and INT_MAX fit inline. Other
+values use metadata and survive metadata cleanup and cloning. Host
+ASan and UBSan checked 1248 layer transitions including boundaries,
+all 16 combinations of four flags, independent clones,
+finalization, description and external descriptor handling with stand-ins.
+
+Stage 254 with the 257 Calc image and a private copy of the 185 program
+directory containing the new configuration provider. Only libsclo.so
+and libconfigmgrlo.so changed. All 3168 hashes, launcher diagnostics,
+curl staging, relocation comparisons, three biases and corruptions passed.
+Manifest SHA256 e7d2f60b066b104f945e1896a386a46df248ad75da7e87236d8d64ed36c9e09a.
+Pending guest checks include user overrides across process restart,
+localized values, configuration loading, CPU, RSS and paging.
