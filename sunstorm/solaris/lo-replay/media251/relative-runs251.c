@@ -17,7 +17,15 @@ apply_runs251(unsigned char *image, word bias, const word *runs, word count, wor
         word length = run & 65535u;
         cursor += run >> 16;
         while (length--) {
-            *cursor += bias;
+#ifdef SST251_REPEAT_WORDS
+            // The high bit marks a backward byte distance to a private
+            // word already resolved by ld.so in this same section.
+            word value = *cursor;
+            if (value & 0x80000000u)
+                *cursor = *(cursor - ((value & 0x7fffffffu) >> 2));
+            else
+#endif
+                *cursor += bias;
             ++cursor;
         }
     }
@@ -26,7 +34,11 @@ apply_runs251(unsigned char *image, word bias, const word *runs, word count, wor
 #ifndef SST_HOST_TEST
 _Static_assert(sizeof(void *) == 4, "SPARC 32-bit address space");
 static const volatile word descriptor[5] __attribute__((section(".sstrel"), aligned(4))) =
+#ifdef SST251_REPEAT_WORDS
+    {0x53535432u, 0, 0, 0, 0};
+#else
     {0x53535431u, 0, 0, 0, 0};
+#endif
 
 __attribute__((visibility("hidden"))) void sst_relative_init251(void)
 {

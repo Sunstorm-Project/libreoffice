@@ -5714,3 +5714,50 @@ and 3168 hashes passed. Manifest SHA256
 4e0472efece57f8ee48615d36b33c53cd3033384af2c73624674eb2e93db91be.
 Confirm mapped SAL and measure the edit, save, exit and reopen phases
 in the combined guest run before deciding on adoption.
+
+### 224 — reuse loader-resolved absolute words in private tables
+
+Repeat 216 and 217 with the 134 initializer compilation, first unchanged
+then adding -DSST251_REPEAT_WORDS to relative-runs251.c for all four
+links. Keep each 216/217 ordering file. All four stripped controls matched
+the previous raw inputs byte for byte. Run the same lookup passes and 223
+assembly with --relative-runs. The SST2 descriptor selects the new encoding
+at packaging time. SST1 retains its original addend format.
+
+For aligned, initially zero, non-exported .data.rel.ro words only, retain
+the lowest address R_SPARC_32 per symbol index, addend and 64 KiB region.
+A high-bit marker encodes the backward byte distance to this word. Reject
+relative addends using that bit. At initialization copy the value resolved
+by ld.so, including weak references. Never chain copies. Other relocation
+types, GOT, constructors, exported objects and PLT remain with the loader.
+This assumes private words are not accessed before the DSO initializer.
+
+| Library | 223 dynamic records | 224 dynamic records | Copies |
+| --- | ---: | ---: | ---: |
+| Core | 97087 | 55420 | 41667 |
+| Writer | 38007 | 19162 | 18845 |
+| Calc | 28777 | 13475 | 15302 |
+| Draw | 20749 | 9039 | 11710 |
+
+The four libraries together skip 1050288 additional bytes of loader
+records. Each process typically uses the core and one application.
+Packing preserves file extent and still writes each destination.
+
+On a private copy of each combined lookup directory run the stage function
+from relative-runs251.py on the four libraries. Run the following for
+both the 217/223 control pair and the 224 candidate pair.
+
+    python3 check-relative-runs251.py "$combined" "$packed" "$install/tree/libreoffice/program"
+
+Host C comparisons passed at three biases with simulated symbol values,
+including zero weak resolutions. All 87524 copies had an identical
+symbol index and addend in a retained source. Corruptions including
+a self-copy were rejected. Final program checks compared text, init,
+table bytes, initial data and relocation identities after renumbering.
+Only the four suite libraries changed. The 225-image audit, curl checks,
+launcher harness and 3168 hashes passed. Manifest SHA256
+1788b3342248ae188e02d167a6d924b706ed9a0435467823a152c95be1688528.
+
+Experimental until actual Solaris initialization, document operations,
+repeated loading and exit succeed. Measure reads, CPU and paging under
+the 16 MiB limit before attributing any net benefit.
