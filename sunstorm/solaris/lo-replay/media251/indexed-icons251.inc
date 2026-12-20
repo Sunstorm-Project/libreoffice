@@ -34,8 +34,7 @@ public:
     sal_Bool SAL_CALL hasByName(const OUString& name) override {
         return !lookup251('I',name).empty();
     }
-    uno::Any SAL_CALL getByName(const OUString& name) override {
-        auto entry=lookup251('I',name);
+    uno::Sequence<sal_Int8> readEntry(std::string_view entry) {
         if(entry.size()!=12) throw container::NoSuchElementException();
         auto word=[&](unsigned off) {
             sal_uInt32 v=0;
@@ -50,6 +49,10 @@ public:
            file.read(bytes.getArray(),length,got)!=osl::File::E_None || got!=length ||
            rtl_crc32(0,bytes.getConstArray(),length)!=word(8))
             throw container::NoSuchElementException();
+        return bytes;
+    }
+    uno::Any SAL_CALL getByName(const OUString& name) override {
+        auto bytes=readEntry(lookup251('I',name));
         return uno::Any(uno::Reference<io::XInputStream>(new comphelper::SequenceInputStream(bytes)));
     }
 };

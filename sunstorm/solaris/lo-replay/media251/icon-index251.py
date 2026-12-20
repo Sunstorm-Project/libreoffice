@@ -34,6 +34,8 @@ offsets=[0]
 for b in buckets: offsets.append(offsets[-1]+len(b))
 data=b''.join(buckets)
 with open('icon-index251.hxx','w') as f:
+    png_only=all(item.filename=='links.txt' or item.filename.endswith('.png') for item in z.infolist())
+    print('constexpr bool indexedPngOnly251 =',str(png_only).lower(),';',file=f)
     print('constexpr unsigned archiveSize251=',len(raw),';',file=f)
     print('constexpr unsigned offsets251[]={',','.join(map(str,offsets)),'};',file=f)
     print('constexpr unsigned char entries251[]={',file=f)

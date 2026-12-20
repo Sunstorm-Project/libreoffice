@@ -48,5 +48,41 @@ s=once(s,'''        getIconCache(rParameters)[rParameters.msName] = std::make_pa
                 icons.erase(icons.begin());
             icons[key] = std::make_pair(rParameters.mbLocalized, rParameters.mrBitmap);
         }''')
+# Native indexed icons already have a seekable, validated payload. Decode
+# synchronously while the Sequence owns it, avoiding a second image copy.
+s=once(s,'void loadImageFromStream(std::shared_ptr<SvStream> const & xStream,',
+       'void loadImageFromStream(SvStream& rStream,')
+start=s.index('void loadImageFromStream(SvStream& rStream,')
+stop=s.index('} // end anonymous namespace',start)
+s=s[:start]+s[start:stop].replace('*xStream','rStream')+s[stop:]
+s=once(s,'loadImageFromStream(wrapStream(aStream),', 'loadImageFromStream(*wrapStream(aStream),')
+marker='    for (OUString const & rPath : rPaths)\n    {\n        if (rNameAccess->hasByName(rPath))'
+s=once(s,marker,'''    if (auto* index = dynamic_cast<IndexedIcons251*>(rNameAccess.get()))
+    {
+        for (auto const& path : rPaths)
+        {
+            auto entry = lookup251('I', path);
+            if (entry.empty())
+                continue;
+            auto bytes = index->readEntry(entry);
+            SvMemoryStream stream(bytes.getArray(), bytes.getLength(), StreamMode::READ);
+            loadImageFromStream(stream, path, rParameters);
+            return true;
+        }
+        return false;
+    }
+
+'''+marker)
+# Only scaled, dark or vector images can create persistent variants.
+s=once(s,'''    OUString aVariant = createVariant(rParameters);
+    if (loadDiskCachedVersion(aVariant, rParameters))
+        return true;''','''    OUString aVariant;
+    if (!indexedPngOnly251 || !dynamic_cast<IndexedIcons251*>(getCurrentIconSet().maNameAccess.get())
+        || rParameters.convertToDarkTheme() || rParameters.scalePercentage() > 100)
+    {
+        aVariant = createVariant(rParameters);
+        if (loadDiskCachedVersion(aVariant, rParameters))
+            return true;
+    }''')
 Path('ImplImageTree251.cxx').write_text(s)
 p.write_text(once(p.read_text(),'/tmp/check/workdir/CxxObject/vcl/source/image/ImplImageTree.o',str(Path('ImplImageTree251.o').resolve())))

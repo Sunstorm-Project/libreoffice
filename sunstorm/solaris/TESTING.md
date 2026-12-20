@@ -6161,3 +6161,35 @@ in 45 models including PLT across three apps, three lookup scopes
 and five capacities. These are synthetic streams. Calls may never
 execute or bind earlier in a different library. No measured startup,
 CPU or RAM saving. Validate actual first-use paths in the next batch.
+
+## 237 Direct indexed icon decoding
+
+The 231 link map covered 74966 input ranges. Its 39099592-byte .text
+matched the installed 232 test image (SHA256
+96e500478f63fad4fc35aaab87d06211fa712ac9c7c082791e9546e44964dcc1).
+Using text-layout251.py and text-reads251.py on the six open and
+reopen intervals, 1381 KiB intersected the 26024 bytes contributed
+by ImplImageTree251.o. Includes read-ahead and neighboring functions.
+
+Generate icon-index251.hxx from the installed Colibre ZIP and run
+indexed-icons251.py with the original libvcllo.native input. Compile
+ImplImageTree251.cxx with the 126 native flags, -ffunction-sections
+and -I/src/vcl/source/image. Replace ImplImageTree251.o in the 235
+inputs and order.ld and repeat 236 staging. Raw stripped core SHA256
+f6e87d2ae401d089e2f6f9e47586e5af375855660d2eb82feaeeb8a6c76c84e8.
+Dynamic names and types matched. Only the installed core changed.
+All 3168 hashes, launcher controls, curl staging, relocation checks,
+load biases and corruption cases passed. Manifest SHA256
+d8730c1970af968cff618c69ef924271e7b5c3612c7615bf2507e30d8447edbd.
+
+    python3 check-indexed-icons251.py "$install/tree/libreoffice/share/config/images_colibre.zip"
+
+Host ASan and UBSan exercised the generated lookup and entry reader
+with simulated file and UNO types. All 4538 PNGs (2350321 bytes)
+matched Python ZIP extraction. Missing and malformed entries, seek,
+read, short read and CRC errors were rejected. The indexed decode
+path uses a read-only stream over the checked bytes and keeps them
+alive through synchronous decoding. The public UNO stream interface
+remains available. Only a PNG-only index with no dark conversion or
+upscaling skips the persistent variant probe. Check actual rendering,
+aliases, localization, variants and paging in the next SS2 batch.
