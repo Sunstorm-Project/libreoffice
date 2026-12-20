@@ -6533,3 +6533,30 @@ relocations, biases and corruptions passed. Manifest SHA256
 In the next guest batch verify cached spreadsheet errors, normal strings,
 formula imports, provider first use, repeat use and document round trips.
 Other compiler users may still trigger discovery. No measured saving yet.
+
+## 250 — Language service discovery (host and SPARC cross-build)
+
+The linked manager still used startup mask 10. Its control object
+reproduced byte for byte. Use mask 2 in demand mode and discover
+thesauri on first request. Skip initial grammar locale discovery only
+for an empty configuration with a single registered LanguageTool
+factory and disabled LanguageTool. Keep ordinary refresh and explicit
+requests. The generator checks the upstream disabled-provider behavior.
+
+    python3 lingu-demand251.py "$candidate"
+    python3 check-lingu-demand251.py "$candidate/lngsvcmgr.cxx"
+
+Apply the existing listener policy before compiling the manager and
+substitute the object in both core link inputs and ordering from 246.
+Keep the 249 Calc and 247 Writer and Draw libraries. The stripped core
+grew 888 bytes with unchanged dynamic symbol names, types and dependencies.
+Only libsofficeapp.so changed in the staged tree. All 3168 hashes,
+launcher, curl staging, relocation comparisons, three load biases and
+corruption checks passed. Manifest SHA256
+4433768100f537290047653e3c20d96aea9fbed2cd4cbf78af66e8ae1381b247.
+
+Host ASan and UBSan checks with simulated providers covered 128
+discovery combinations, missing and unknown factories, retry and reuse.
+Guest checks remain for disabled, enabled and missing providers, multiple
+locales, explicit refresh, first and repeat use and startup traffic.
+No measured RAM or disk savings yet.

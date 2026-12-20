@@ -1,22 +1,44 @@
 """Build-only overlay for per-service language provider discovery."""
 from pathlib import Path
 import os
-os.environ.update(SST251_LOCAL_CALLS='1',STRICT='1')
-import desktop251 as d
+import sys
 src=Path('/src/linguistic/source')
-dst=d.m/'lingu-demand'
+provider=Path('/src/lingucomponent/source/spellcheck/languagetool')
+impl=(provider/'languagetoolimp.cxx').read_text()
+registration=(provider/'LanguageTool.component').read_text()
+name='org.openoffice.lingu.LanguageToolGrammarChecker'
+body=impl.split('LanguageToolGrammarChecker::getLocales()',1)[1].split('\n}',1)[0]
+if (body.split('    SvtLinguConfig',1)[0].split() != '''
+    {
+        osl::MutexGuard aGuard(linguistic::GetLinguMutex());
+        if (m_aSuppLocales.hasElements())
+            return m_aSuppLocales;
+        if (!LanguageToolCfg::IsEnabled::get())
+            return m_aSuppLocales;
+    '''.split()
+        or 'using LanguageToolCfg = officecfg::Office::Linguistic::GrammarChecking::LanguageTool;' not in impl
+        or f'<implementation name="{name}"' not in registration
+        or f'return u"{name}"_ustr;' not in impl):
+    raise ValueError('review LanguageTool factory and disabled locale behavior')
+if len(sys.argv) == 1:
+    os.environ.update(SST251_LOCAL_CALLS='1',STRICT='1')
+    import desktop251 as d
+    dst=d.m/'lingu-demand'
+else:
+    target, = sys.argv[1:]
+    dst=Path(target)
 dst.mkdir(exist_ok=True)
 header=(src/'lngsvcmgr.hxx').read_text()
 assert header.count('void UpdateAll();')==1
 (dst/'lngsvcmgr.hxx').write_text(header.replace('void UpdateAll();','''// Bit order matches the upstream service tables in UpdateAll.
     unsigned active251 = 0;
     void Ensure251(const OUString&);
-    void UpdateAll(unsigned mask);'''))
+    void UpdateAll(unsigned mask, bool initial = false);'''))
 code=(src/'lngsvcmgr.cxx').read_text()
 assert code.count('    UpdateAll();')==2
 code=code.replace('    UpdateAll();','''    // Writer checks HasGrammarChecker before requesting the iterator.
     active251 = std::getenv("SST251_LINGU_DEMAND") ? 2u : 15u;
-    UpdateAll(active251);''',1).replace('    UpdateAll();','    UpdateAll(active251);')
+    UpdateAll(active251, active251 == 2u);''',1).replace('    UpdateAll();','    UpdateAll(active251);')
 marker='void LngSvcMgr::UpdateAll()'
 assert code.count(marker)==1
 code=code.replace(marker,'''void LngSvcMgr::Ensure251(const OUString& service)
@@ -31,7 +53,37 @@ code=code.replace(marker,'''void LngSvcMgr::Ensure251(const OUString& service)
     catch (...) { active251 &= ~bit; throw; }
 }
 
-void LngSvcMgr::UpdateAll(unsigned mask)''')
+// UNO exposes the registered name on its factory wrapper before the
+// implementation is loaded. Do not cache the result across settings changes.
+static bool disabledProofreader251()
+{
+    auto context = comphelper::getProcessComponentContext();
+    uno::Reference<container::XContentEnumerationAccess> access(
+        context->getServiceManager(), uno::UNO_QUERY);
+    if (!access.is())
+        return false;
+    auto items = access->createContentEnumeration(SN_GRAMMARCHECKER);
+    if (!items.is() || !items->hasMoreElements())
+        return false;
+    auto item = items->nextElement();
+    if (items->hasMoreElements())
+        return false;
+    uno::Reference<lang::XServiceInfo> info(item, uno::UNO_QUERY);
+    return info.is()
+        && info->getImplementationName() == u"org.openoffice.lingu.LanguageToolGrammarChecker"_ustr
+        && !officecfg::Office::Linguistic::GrammarChecking::LanguageTool::IsEnabled::get();
+}
+
+void LngSvcMgr::UpdateAll(unsigned mask, bool initial)''')
+locales='        const Sequence< Locale > aAvailLocales( getAvailableLocales(aService) );'
+if code.count(locales) != 1:
+    raise ValueError('review provider discovery loop')
+code=code.replace(locales,'''        // A fresh disabled LanguageTool returns no locales. Preserve
+        // updates, explicit queries, configured services and the write loop.
+        if (initial && aService == SN_GRAMMARCHECKER && !aNodeNames.hasElements()
+            && disabledProofreader251())
+            continue;
+'''+locales)
 loop='    for (int k = 0;  k < nNumServices;  ++k)\n    {'
 assert code.count(loop)==2
 code=code.replace(loop,loop+'\n        if (!(mask & (1u << k))) continue;')
@@ -60,7 +112,9 @@ for method,service in [('getSpellChecker','SN_SPELLCHECKER'),('getHyphenator','S
          ({service} == SN_THESAURUS && !(active251 & 8))))
         std::fprintf(stderr, "lingu251 first {method}\\n");
     Ensure251({service});'''+code[end:]
-(dst/'lngsvcmgr.cxx').write_text('#include <cstdio>\n#include <cstdlib>\n'+code)
+(dst/'lngsvcmgr.cxx').write_text('#include <cstdio>\n#include <cstdlib>\n#include <officecfg/Office/Linguistic.hxx>\n'+code)
+if len(sys.argv) != 1:
+    sys.exit(0)
 objects=d.liblists['liblnglo.so'].read_text()
 for name in ('lngsvcmgr','spelldsp','hyphdsp'):
     if name!='lngsvcmgr':
