@@ -2,7 +2,6 @@
 from pathlib import Path
 import runpy
 import struct
-import sys
 
 ops = runpy.run_path(str(Path(__file__).with_name('lookup-layout251.py')))
 Elf, check = ops['Elf'], ops['check']
@@ -57,9 +56,31 @@ def normalized(e, readonly):
 
 
 if __name__ == '__main__':
-    for name in (ops['core'],*ops['apps']):
-        old,new = [Elf((Path(folder)/name).read_bytes()) for folder in sys.argv[1:]]
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('original',type=Path)
+    parser.add_argument('candidate',type=Path)
+    parser.add_argument('--clients',action='store_true')
+    args = parser.parse_args()
+    names = (ops['core'],*ops['apps'])
+    if args.clients:
+        recipe = runpy.run_path(str(Path(__file__).with_name('shared-unwind251.py')))
+        names = (*recipe['clients'], *recipe['font_recipe']()['clients'])
+    image = runpy.run_path(str(Path(__file__).with_name('check-program251.py')))['Image']
+    totals = [0,0,0]
+    for name in names:
+        sources = args.original/name, args.candidate/name
+        before,after = map(image,sources)
+        check(all(getattr(before,k)==getattr(after,k)
+                  for k in ('needed','defs','refs','weak_refs')), ('interface drift',name))
+        old,new = [Elf(f.read_bytes()) for f in sources]
         a,count,writable = normalized(old,False)
         b,other,remaining = normalized(new,True)
         check(a==b and count==other and remaining<writable, name)
-        print(name,count,'frames',writable-remaining,'fewer writable bytes')
+        delta = writable-remaining
+        totals[0] += count
+        totals[1] += delta
+        totals[2] += len(new.b)-len(old.b)
+        print(name,count,'frames',delta,'fewer writable bytes')
+    print(len(names),'images',totals[0],'frames',totals[1],'fewer writable bytes',
+          totals[2],'file byte delta')

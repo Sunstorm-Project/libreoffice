@@ -39,6 +39,8 @@ def build(root, provider, *font_inputs):
         os.environ.pop('SST251_SHARED_UNWIND', None)
         source = desk.o/runtime
         if mode == 'shared':
+            if os.getenv('SST251_READONLY_FRAMES') == '1':
+                desk.flags = [*desk.flags, '-Wl,-T,'+str(here/'readonly-frames251.ld')]
             source = provider/runtime
             os.environ['SST251_SHARED_UNWIND'] = str(source)
 

@@ -5166,3 +5166,25 @@ and error paths in Solaris before promotion.
 All four relocation comparisons with negative cases, 225-image audit,
 curl staging checks and 3168 hashes passed. Manifest SHA256
 3b90ccb6348bb71607d8976f3f6e48df1dcc038c9057cad598a6331b18b900f6.
+
+### 205 — read-only exception tables across both desktop client groups
+
+Repeat 199 and 200 with SST251_READONLY_FRAMES=1 and readonly-frames251.ld
+beside shared-unwind251.py. Keep both control groups unmodified. Supply
+the new standard and font directories to 204 staging. Run
+`python3 check-readonly-frames251.py PROGRAM204 PROGRAM205 --clients`
+and repeat without --clients on PROGRAM203 PROGRAM205 for the engines.
+
+The 97 clients preserved 75227 frame records and all required, weak,
+exported and dependency name sets. Total writable segment lengths fell
+by 1860544 bytes and installed sizes by 36580 bytes. Only 27 clients
+appeared in the 173 read trace, accounting for 354044 writable bytes.
+None belong to the shared core's static dependency closure. Calc pulls
+in two of them (formula engine and formula UI) totaling 17472 bytes of
+mapping reduction. The UI has 48 actual Calc imports, so merely dropping
+its dependency would break the application. No measured resident or
+swap savings. The earlier four engine checks also passed.
+
+225-image audit, relocation comparisons and negative cases, curl checks
+and 3168 manifest hashes passed. Manifest SHA256
+93c962f2bc855987a4ce0b769f6a95cb5a4efc4f2e977e64507849a3cd4caa95.
