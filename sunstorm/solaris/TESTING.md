@@ -5852,3 +5852,41 @@ navigation references did not establish latency. Using visual-nav251.py
 --settled, first recurring final frames down/back were 2.572/2.045 s
 Calc, 1.022/0.508 s Writer and 2.046/2.037 s Draw. Writer down visibly
 showed the second page. These small documents still incur heavy paging.
+
+### 227 — avoid discarded spelling work at Calc cell commit
+
+In the 226 cumulative UFS trace the first numeric edit read test251.aff,
+test251.dic and libspelllo.so. Through formula commit the spell library
+accounted for 687104 bytes including read-ahead. The trace cannot tell
+whether interactive typing, a timer or final validation triggered the
+first use. EnterHandler2 completed online spelling before ignoring formula
+errors and suppressing errors for values recognized by the cell formatter.
+
+Generate formula-inputhdl251.cxx with formula-demand251.py in the 66
+overlay with SST251_CELL_SPELLING unset for the control and set to 1
+for the candidate. Compile both with the inputhdl command from
+formula-demand251.sh. Repeat the 206 Calc dialog visibility adjustment
+and substitute the resulting object in both the object list and the
+225 section ordering file. The original generated source, object and
+stripped control matched. The new raw link adds 320 text bytes with
+unchanged data and BSS. Repeat 225 lookup passes and staging.
+
+Only skip the final pass for unchanged or discarded input, formula mode,
+or nonempty ASCII digits confirmed by the existing number formatter.
+Keep the ordinary post-check for other numeric formats. Turning off the
+editor's online flag stops the timer and clears wrong lists. StartTable
+applies current spelling settings on subsequent edits. No profile changes.
+
+Run python3 check-calc-spelling251.py CONTROL.cxx CANDIDATE.cxx on
+the generated input handlers. ASan and UBSan passed 896 combinations
+of the extracted commit blocks with mock formatting and spell results,
+including missing patterns and follow-up text input with reapplied flags.
+This does not exercise actual timer delivery or the real StartTable.
+Only libsclo.so changed across 3168 hashes. Relocation and dependency
+audits, curl and launcher harnesses passed. Manifest SHA256
+bd42e8e9db649ce68553d388242e1466429e32545f0db7f8696b8ffd553b0886.
+
+Keep opt-in for combined guest checks. Compare immediate and paused
+numeric entry, formula input, text-formatted digits, mixed text, spelling
+on and off, misspelling marks on the next edit, dictionary first use and
+reuse, and save/reopen. No measured CPU, paging or RAM saving yet.
