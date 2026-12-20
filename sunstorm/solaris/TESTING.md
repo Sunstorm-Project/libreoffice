@@ -6466,3 +6466,70 @@ Manifest SHA256
 3664c0242a287f95eb3efcdba55fca758cebc6474d080ff8527f3e4b89819509.
 The model counts each touched code page once per phase. It cannot
 predict rereads or replace guest measurements.
+
+### 248 Integrated SS2 measurement of 245 through 247
+
+Repeated 243 with the 247 package. All 3168 files verified on the
+installed UFS image. The installer used 64 MiB and halted. The separate
+QEMU Solaris 2.5.1 SS2 run used 16 MiB total RAM, 8-bit X and a
+4194304-byte/s cap. All three documents saved and reopened with the
+expected content. All 17 probes and Writer navigation checks passed.
+Against 232, all eight Calc frames, five of ten Writer frames and six
+of seven Draw frames matched exactly. Differences were limited to
+two-pixel-wide rectangles at caret positions.
+
+| App | Guest reads MiB | Peak sampled RSS KiB | CPU s | Major faults |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 661.01 | 9892 | 51.338 | 88868 |
+| Writer | 636.29 | 9656 | 52.504 | 86407 |
+| Draw | 679.87 | 10032 | 57.318 | 91887 |
+
+Across six processes including exit and gaps, suite-traffic251.py
+reported 1977.17 MiB of reads, including 519.21 swap, 491.39 core and
+141.19 application libraries. The remainder was 825.39 MiB. Excluding
+exit and gaps left 1682.95 MiB. Open and reopen including Writer End
+accounted for 1302.17 MiB. The Calc phase-only figure of 660.86 MiB
+excludes its between-process gap.
+
+Total reads fell by 37.54 MiB against 243 but remained 4.01 MiB above
+232. Sampled office CPU totaled 161.160 s versus 160.128 and 150.404.
+No demonstrated speedup over 232. Model improvements did not translate
+into a material reduction of guest traffic. Prioritize removing work
+during startup and reopen. Both guests stopped and the two temporary
+disks and installer ISO were removed. Physical qualification pending.
+
+### 249 Calc import compiler and formula configuration
+
+In 248 libanalysislo.so, libdatelo.so and libpricinglo.so together
+accounted for 505856 initial open bytes, 518144 reopen bytes and
+1429504 total bytes. The earlier Calc phase masks show calls into
+ScUnoAddInCollection::Initialize and ScXMLImport::setTargetDocument
+during both launches. The latter constructs an ODFF compiler solely
+for cached string error detection. Defer it until a potential error
+and keep the upstream error lookup, including detailed codes. Release
+it on retarget or disposal. Check the upstream ODFF error vocabulary
+before applying the overlay. Skip serializing the default OpenCL
+opcode set when a configured string is supplied. Keep the original
+conversion when extraction fails.
+
+From media251 use the 57 command capture and 247 module link directory.
+Relink Calc only with the resulting list and ordering file, using the
+247 link settings. Test the generated source on the host.
+
+    python3 calc-import-build251.py "$commands" "$modules247" "$out"
+    python3 check-calc-import251.py "$out/fixed"
+
+Both controls matched byte for byte. A repeat candidate matched and
+only libsclo.so changed after 247 staging. Dynamic symbol names, types
+and dependencies matched. The stripped library grew by 272 bytes,
+SHA256 0f2a48ca961349328d529675a26e9f99aefbe085e46155fa194dcaddf01e1b61.
+Host ASan and UBSan passed for the extracted methods with fake compiler
+and option dependencies. Covered ordinary strings, detailed and named
+error delegation, construction failure and retry, reuse, target changes,
+empty and invalid options. All 3168 hashes, launcher and curl checks,
+relocations, biases and corruptions passed. Manifest SHA256
+9a92afd013a8df61ef677c984b143aeac253ae9b1865b67c696836d07ebcad60.
+
+In the next guest batch verify cached spreadsheet errors, normal strings,
+formula imports, provider first use, repeat use and document round trips.
+Other compiler users may still trigger discovery. No measured saving yet.
