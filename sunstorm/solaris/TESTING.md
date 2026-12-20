@@ -6375,3 +6375,25 @@ For 243, of 500.92 MiB, .text accounted for 233.49, .dynstr 93.88,
 .rodata 91.97, .dynsym 34.29 and .hash 14.38 MiB. The largest single
 text contributor was motif-builder251.o at 4.32 MiB. Open and reopen
 (including End) accounted for 77.69 MiB of dynamic string reads.
+
+### 245 Lazy lookups after eager prefixes
+
+Keep the 242 build inputs and stage again with --lazy-buckets. Preserve
+the entire chain for unresolved requests from the four images. For
+matched eager requests retain all entries through the last occurrence
+of an eager name. Stable partition of the remaining tail preserves
+version order. Require two or more saved comparisons per changed mixed
+chain across the caller slots. Moving all 208 eligible tails added a
+miss in Calc's module-first model at 256 pages (1501 to 1502), so that
+candidate was rejected.
+
+Run check-lookup-buckets251.py on the 242 and 245 program directories.
+The revised 130 tails reduced modeled PLT comparisons from 20843 to
+20451. All 45 eager models matched and 40 of 45 combined models
+improved with five unchanged. All 18874 symbols, eager probes, lazy
+targets and five corruption cases passed. Only the core changed and
+its bytes matched applying the pass directly to 242. All 3168 hashes,
+curl staging, launcher controls, loader biases and corruption checks
+passed. Manifest SHA256
+88b006d1c5fab199ffa1b0eb84ce4362e9a9ddc0812d30f56d2ab8c92e136f3a.
+No guest speed or memory change inferred. Batch with later changes.

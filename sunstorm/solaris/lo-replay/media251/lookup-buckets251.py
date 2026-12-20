@@ -1,4 +1,5 @@
 """Keep eager lookups fixed and shorten private SPARC lazy call chains."""
+from collections import Counter
 from pathlib import Path
 import runpy
 import struct
@@ -13,16 +14,28 @@ core, apps = ops['core'], ops['apps']
 def plan(image, callers):
     off, count, chains = idx['index'](image)
     eager = {caller.names[i] for caller in callers for i in caller.now}
-    calls = {caller.names[i] for caller in callers for i in caller.plt}
+    calls = Counter(caller.names[i] for caller in callers for i in caller.plt)
     defined = {image.names[i] for chain in chains.values() for i in chain if image.sy[i][-1]}
-    # Unresolved calls can walk the entire bucket, including other definitions.
-    pinned = {ops['bucket'](name, count) for name in eager | (calls - defined)}
+    # Missing eager and lazy names can exhaust the entire bucket.
+    pinned = {ops['bucket'](name, count) for name in (eager | calls.keys()) - defined}
     edits = {}
     for key, chain in chains.items():
         if key in pinned:
             continue
-        # Stable partition keeps all versions and alternatives of any name in order.
-        order = sorted(chain, key=lambda i: image.names[i] not in calls)
+        # Preserve the prefix through the last eager spelling, including
+        # alternate versions. A lazy lookup can skip unrelated entries
+        # farther down this chain without changing any eager probe.
+        fixed = max((j for j, i in enumerate(chain, 1) if image.names[i] in eager),
+                    default=0)
+        order = chain[:fixed] + sorted(chain[fixed:], key=lambda i: image.names[i] not in calls)
+        if fixed and order != chain:
+            # A single saved comparison in a mixed chain can displace a
+            # reused page in the module-first lookup stream. Count savings
+            # once per caller slot and retain the full page-model gate.
+            rank = {i: j for j, i in enumerate(chain)}
+            saved = sum((rank[i]-j)*calls[image.names[i]] for j, i in enumerate(order))
+            if saved < 2:
+                continue
         if order != chain:
             edits[key] = order
     return off, count, edits
