@@ -104,11 +104,37 @@ def counters(vm):
     return result
 
 
+def check_metadata(archive):
+    # Writer and Calc fixtures serialize a minimal ODF package graph.
+    # Compare required statements independently of XML prefixes and order.
+    m = '{urn:oasis:names:tc:opendocument:xmlns:manifest:1.0}'
+    package = ET.fromstring(archive.read('META-INF/manifest.xml'))
+    types = [entry.get(m+'media-type') for entry in package.findall(m+'file-entry')
+             if entry.get(m+'full-path') == 'manifest.rdf']
+    if types != ['application/rdf+xml'] or archive.namelist().count('manifest.rdf') != 1:
+        raise ValueError((archive.filename, 'invalid RDF package entry', types))
+    rdf = '{http://www.w3.org/1999/02/22-rdf-syntax-ns#}'
+    meta = 'http://docs.oasis-open.org/ns/office/1.2/meta/'
+    graph = ET.fromstring(archive.read('manifest.rdf'))
+    required = {('', rdf+'type', meta+'pkg#Document'),
+                ('', '{'+meta+'pkg#}hasPart', 'content.xml'),
+                ('content.xml', rdf+'type', meta+'odf#ContentFile')}
+    if graph.tag != rdf+'RDF':
+        raise ValueError((archive.filename, graph.tag))
+    for node in graph.findall(rdf+'Description'):
+        for prop in node:
+            required.discard((node.get(rdf+'about'), prop.tag, prop.get(rdf+'resource')))
+    if required:
+        raise ValueError((archive.filename, 'missing RDF statements', required))
+
+
 def saved(path):
     verify(path.read_bytes(), path.suffix)
-    if path.suffix == '.ods':
-        return
     with ZipFile(path) as archive:
+        if path.suffix in ('.ods', '.odt'):
+            check_metadata(archive)
+        if path.suffix == '.ods':
+            return
         root = ET.fromstring(archive.read('content.xml'))
     if path.suffix == '.odg':
         pages = root.findall('.//{*}drawing/{*}page')

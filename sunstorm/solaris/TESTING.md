@@ -6560,3 +6560,31 @@ discovery combinations, missing and unknown factories, retry and reuse.
 Guest checks remain for disabled, enabled and missing providers, multiple
 locales, explicit refresh, first and repeat use and startup traffic.
 No measured RAM or disk savings yet.
+
+## 251 — Deferred default RDF graph
+
+Generate from the matching sfx2 source. Reuse the shared-size251.sh
+command capture with -ffunction-sections -Os. Check the unmodified
+control object against the linked input, then replace that object in
+both core input lists from 250 and repeat its link and staging.
+
+    python3 rdf-demand251.py /src/sfx2/source/doc/DocumentMetadataAccess.cxx DocumentMetadataAccess.cxx
+    python3 check-rdf-demand251.py DocumentMetadataAccess.cxx
+
+The control matched byte for byte. The stripped SPARC core grew 1464
+bytes with unchanged dynamic names, types and dependencies. No other
+staged file changed. All 3168 hashes, launcher checks, curl staging,
+relocation comparisons, biases and corruptions passed. Manifest SHA256
+5d03de15297e387365fc73ba947d1907149f11a140d3fe756a04eb5f39ef0e01.
+
+Host ASan and UBSan exercised generated dispatch and initialization
+with simulated storage and providers. All 16 combinations passed for
+content and styles membership, factory failure, recursion and partial
+initialization failure with retry. Saved Writer and Calc fixtures from
+232 and 248 passed the updated compare-suite251.py metadata checks.
+Five manipulated packages failed as expected. This checks the fixture
+serializer's RDF/XML structure, not general RDF equivalence.
+
+Pending guest checks include URI-only access, initial and repeated graph
+requests, missing and existing manifests, malformed streams, save and
+reopen, provider errors and changes in paging. No runtime savings measured.
