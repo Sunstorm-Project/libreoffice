@@ -6397,3 +6397,46 @@ curl staging, launcher controls, loader biases and corruption checks
 passed. Manifest SHA256
 88b006d1c5fab199ffa1b0eb84ce4362e9a9ddc0812d30f56d2ab8c92e136f3a.
 No guest speed or memory change inferred. Batch with later changes.
+
+### 246 XML, compression and shared code placement
+
+From media251 use the 242 unstripped link directory as base and
+the 31-phase all-phases.tsv from 69 as trace. Use fresh absolute
+directories. Retain the split archives for both links. The link script
+is the 224 shared-core command using inputs and order.ld in its cwd.
+
+    python3 archive-placement251.py /tmp/check /src "$base" "$trace" "$split"
+    (cd "$split" && bash "$link")
+    mkdir "$final"
+    cp "$split/inputs" "$final/"
+    python3 phase-pairs251.py "$split" "$trace" "$final/order.ld" "$base/core"
+    (cd "$final" && bash "$link")
+    python3 phase-pairs251.py "$split" "$trace" "$final/order.ld" "$base/core" "$final/core"
+
+GNU Make may remake included dependency files even with -n. The initial
+scratch attempt tried to regenerate .d files without concat-deps. The
+recipe disables gb_FULLDEPS during command extraction. The source-only
+mount emits a Git metadata warning for the unused update target. All
+five Expat and eight zlib control objects matched the archive bytes
+before adding function and data sections. The isolated split link
+reproduced the first stripped image exactly. Selected 145 function and
+49 constant sections. Retained archive membership and order.
+
+Phase placement moved a 1916-byte group, rotated adjacent ranges and
+traded equal-size functions. The final link matched the planned offsets,
+sizes and masks. Substituting a prior layout failed the check. All
+26044 distinct observed function names survived. The 4 KiB code page
+union changed from 1478 to 1467. Summed over 31 phases, pages changed
+from 12893 to 12783 after splitting and 12669 after placement. Every
+phase improved relative to 242. These are whole-function estimates
+from an earlier workload, not measured disk or RAM reductions.
+
+Core exports, imports and dependencies matched. Stripped bytes fell
+from 57394920 to 57377672, SHA256
+96e7a6b833926c9c6da27bf201090ac6decb9e7401ccfc5999e8b36db44a5d06.
+Repeat 245 staging with this raw core and unchanged engines. Only
+libsofficeapp.so changed. The 3168 hashes, launch controls, curl,
+relocations, three load biases and corruption cases passed. Manifest
+441ccd77637be190f3b8284820d5f3b865c9ecad1fab7f970c4614b17a84d5e4.
+Check real startup, XML loading, editing, navigation, compressed ODF
+save and reopen, CPU and paging in the next integrated guest run.
