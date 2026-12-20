@@ -4659,3 +4659,32 @@ SHA256SUMS digest 70fb2de1d7bd2f57bbe769911278311460887b6e6d58f10a927dcbc0a4f799
 In addition to 182 check first display, resize through group wrapping,
 Draw's vertical strip, status and progress bars, preview frames, frame
 replacement and teardown. No RAM or paging improvement inferred.
+
+### Indexed toolbar upload, trial 185
+
+In media251 regenerate fill-widget251.c with python3 fill-panel251.py.
+Run python3 check-icon-upload251.py ICON_DIRECTORY with the generated
+icons251.h from the same native panel build. The host test compares
+all 132 icons (33792 pixels) against scalar nibble decoding using
+synthetic palette values and padded rows. It covers repeated requests,
+cache reset, failed XImage and GC creation and unsupported pixel size.
+The supported target is the default 8-bit X screen. It does not exercise
+real colormap allocation or X server behavior.
+
+Use the C flags from native-gen251.sh and the focus99 includes. The
+unmodified control matched fill-widget251.o from the 142 plugin list.
+Substitute just that object in a private copy of native-gen.list and
+relink with the 142 X11-only recipe. The core remains 184. The plugin
+retained the dynamic contract and grew 7104 file bytes. readelf -Wl
+showed the second LOAD starting at 0x11a000 instead of 0x118440 with
+a 0x1aa8 alignment gap. The two segment memory sizes grew by 280 and
+8 bytes respectively. File growth does not measure runtime memory.
+
+Stage as in 184 with the new private plugin. Only the core, plugin and
+launcher differ from 172. The relocation, curl and 3168 checksum checks
+passed. SHA256SUMS digest
+9fbcd6e31248fee41a7bad08f396a64db775287a5f129eee4d34da9320ae7340.
+Check toolbar pixels, Draw strip, resizing, repeated windows and final
+display close with the combined menu and panel changes. The transient
+upload batch ends at placement or display shutdown. Finished pixmaps
+still use the existing display cache. No guest savings measured yet.

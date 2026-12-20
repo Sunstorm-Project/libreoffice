@@ -80,6 +80,7 @@ int native_start(void) {
 }
 void native_stop(void) {
     while(scrolls) drop_scroll(&scrolls);
+    finish_icons251();
     if(display) XtCloseDisplay(display);
     memset(icons,0,sizeof(icons)); initialized=0;
     display=NULL; owner=NULL; roleMap=0;
@@ -117,6 +118,7 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     Position toolsY;
     struct slot251 *slots;
     int height;
+    finish_icons251();
     XtVaGetValues(tools,XmNchildren,&kids,XmNnumChildren,&n,NULL);
     slots=(struct slot251*)XtCalloc(n,sizeof(*slots));
     for(i=0;i<n;i++) {
