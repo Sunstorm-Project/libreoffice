@@ -5803,3 +5803,52 @@ staged equivalents, including 88015 loader copies. The program audit,
 curl staging, launcher harness and 3168 hashes passed. Manifest SHA256
 a037f22dbf806e3b3de541379f3fe86a72ff97d923ae2d6a54a69440f6193ee4.
 No new guest or hardware measurements.
+
+### 226 — combined 221–225 SS2 run against 218
+
+Installed the 225 tree on a private Solaris 2.5.1 CDE overlay at 64 MiB,
+verified root depth 8 and 3168 installed files, then halted the installer.
+Repeated 218 at 16 MiB total, 4194304 bytes/s disk cap and 1152 by 900 GX.
+The 219 signature experiment was absent. Both QEMU guests stopped and
+disk checks passed. Removed this run's temporary ISO and two overlays
+after capturing the extent map, traces, measurements and screenshots.
+Physical SPARC remains untested.
+
+| App | Read MiB | Swap read MiB | Write MiB | Peak RSS KiB | CPU s | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 717.00 | 186.04 | 128.52 | 9764 | 51.903 | 94559 |
+| Writer | 649.67 | 166.29 | 110.02 | 9560 | 50.309 | 87508 |
+| Draw | 683.64 | 190.55 | 131.59 | 9808 | 55.230 | 93438 |
+
+The completed suite-traffic251.py intervals include system activity and
+swap. The early live sample for Calc open was incomplete. Use 237307904
+bytes for Calc open and the closed interval totals below.
+
+| Interval | 218 reads MiB | 226 reads MiB |
+| --- | ---: | ---: |
+| Open | 634.99 | 648.53 |
+| Edit | 166.83 | 168.98 |
+| Home / down / back | 75.40 | 76.39 |
+| Save | 159.15 | 159.33 |
+| Reopen | 691.06 | 693.53 |
+| Exit | 366.96 | 302.30 |
+| Between | 2.07 | 1.25 |
+| Total | 2096.45 | 2050.31 |
+
+Swap reads fell from 550.52 to 542.88 MiB. Excluding exits, swap rose
+from 413.93 to 421.58 MiB, sampled CPU from 140.864 to 141.028 s and
+major faults from 229693 to 233890. Exit coverage varies. Treat the
+overall reduction as shutdown-dominated. No demonstrated interactive
+improvement. Repeat 215 section accounting on the final reopen-exit
+rows. No reads attributed to libdeployment.so, libloglo.so or
+libucpexpand1lo.so. This does not prove service absence or backup recovery.
+.rela.dyn reads fell from 37.78 to 31.13 MiB and .dynstr from 177.93
+to 172.69 MiB, including read-ahead. Cannot separate individual changes.
+
+All saved document and reopen checks and 17 content probes passed.
+Full-frame agreement against 218 was Calc 8/8, Writer 7/10 and Draw 6/7.
+Differences were limited to two-pixel-wide caret regions. Historical
+navigation references did not establish latency. Using visual-nav251.py
+--settled, first recurring final frames down/back were 2.572/2.045 s
+Calc, 1.022/0.508 s Writer and 2.046/2.037 s Draw. Writer down visibly
+showed the second page. These small documents still incur heavy paging.
