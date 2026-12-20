@@ -4370,3 +4370,30 @@ Repeating the 168 package procedure with the reordered core passed
 all 3168 digest checks, the 225 office image and 16 SDK dependency
 audit, relocation checks and curl staging tests. SHA256SUMS digest
 eede27d58a8c85651f80b7bb8ba071212887da61e186ce349cf58f81907fe1e2.
+
+### 170 overlay and navigation observations
+
+Compare package-ufs251.py inventory results for 162 and 169. Require
+the same names and take only the four changed files (exercise251.sh,
+office-run.sh, libcairo-lo.so.2 and libsofficeapp.so) into the delta
+tree with the same relative paths. Use iso() with that four-file
+inventory. Install office.tar under /export/home in a private 64 MiB
+child of the reconfigured 164 disk. Refresh devices with drvconfig and
+disks before mounting the CD read-only. The stopped child passed
+qemu-img check and --installed against the entire 169 package. All
+3168 files and owner execute bits matched. The new UFS extent map
+had 85286 rows. Keep the installation layer separate from qualification.
+
+The historical reference comparison still uses the same 64-pixel
+tolerance, sampling cadence and timeout. visual-nav251.py also records
+a SHA256 digest per RGB viewport in a .frames sidecar. Run
+
+    python3 visual-nav251.py APP-down.visual --settled APP-down.png
+
+Repeat for back. This reports the first frame matching the final PNG
+when it appeared at least twice with at least 1000 pixels changed from
+the initial screen. It includes caret state. This measures an observed
+frame and does not establish input readiness, correct content or a
+historical reference match. Host checks with the 165 Calc Page Down PNG
+and simulated counters rejected one hit and recognized two while the
+historical comparison remained unscored.
