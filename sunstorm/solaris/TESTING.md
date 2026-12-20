@@ -5405,3 +5405,47 @@ Only libswlo.so, libsclo.so and libsdlo.so changed against 211.
 The 225-image dependency audit, curl staging, six launcher fixtures,
 standalone diagnostics, failure propagation and 3168 manifest checks
 passed. Manifest SHA256 a4197c3aa814b203d7ff4b9ecd8ae77a84148f20f40a44f20969dbb24d1a9946.
+
+### Integrated 213 results on the 211 image
+
+Solaris 2.5.1 QEMU SS2, 16 MiB total, 1152 by 900 GX 8-bit CDE,
+4194304 B/s disk cap, private UFS overlay. Used the 165 workload with
+profile reuse, phase marks and read tracing. Calc, Writer and Draw ran
+sequentially with a separate process on reopen. The test guest stopped
+and its disk passed qemu-img check. Physical qualification remains open.
+Module ordering from 214 was absent.
+
+Run suite-traffic251.py MAP VM --split-navigation, phase-cost251.py VM
+--marked and compare-suite251.py REFERENCE173 VM --check-render. The
+trace matched the disk counters. Each row spans first launch through
+second exit and includes system activity during that interval. Swap
+reads are included in total reads. Process CPU and faults stop at the
+last sample and may miss part of teardown.
+
+| App | Read MiB | Swap read MiB | Write MiB | Peak RSS KiB | CPU s | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 744.82 | 187.03 | 133.62 | 9728 | 55.488 | 98876 |
+| Writer | 673.86 | 170.93 | 114.83 | 9732 | 47.311 | 78089 |
+| Draw | 720.03 | 197.47 | 137.69 | 9652 | 66.971 | 90308 |
+
+Against 173, total reads fell from 2367.20 to 2138.70 MiB, swap reads
+from 606.93 to 555.43 MiB and major faults from 299971 to 267273.
+Sampled CPU rose from 168.456 to 169.770 s. Peak RSS increased for
+all three. Opens, reopens and exits account for 653.85, 706.73 and
+368.98 MiB respectively. The private C++ runtime accounted for 37.06
+MiB versus 92.19 previously. This is a combined comparison with changed
+sampling and file placement. Individual causes remain unisolated.
+
+Draw save took 15.116 sampled CPU seconds versus 4.277 in 173. Between
+samples 401 and 404, user CPU advanced 12.235 seconds in 14 guest
+seconds including a 12-second sample gap. Save reads were 49087488
+versus 48064512 bytes. Investigate the CPU burst independently of paging.
+
+Saved ODS contains 21, formula A1*2 and value 42. Both ODT paragraphs
+and all 24 ODG page texts passed. All 17 content probes matched.
+Full-frame equality was 8/8 Calc, 3/10 Writer and 7/7 Draw. Writer
+differences were confined to 2 by 16 caret rectangles. The historical
+64-pixel navigation threshold was never reached in any direction.
+Using visual-nav251.py with --settled, recurring final down/back frames
+appeared at 2.542/2.038 s Calc, 0.513/1.018 s Writer and 2.534/2.032 s
+Draw. These are sampled visual observations, not input readiness.
