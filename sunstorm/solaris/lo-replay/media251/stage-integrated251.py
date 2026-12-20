@@ -46,6 +46,18 @@ def assemble(args):
     for name in ('exercise251.sh', 'pipewake/libuno_sal.so.3',
                  'libreoffice/share/registry/main.xcd'):
         selected[Path(name)] = args.support/Path(name).name
+    if args.compact_sal:
+        rel = Path('pipewake/libuno_sal.so.3')
+        prior = selected[rel]
+        require(digest(prior)=='2f159f0ed99e159a1fd1794dc530202ce97ea392d492aecbeae7f66f1732a382',
+                'Review active SAL control')
+        a,b = (audit['Image'](p) for p in (prior,args.compact_sal))
+        require(all(getattr(a,k)==getattr(b,k) for k in ('defs','refs','weak_refs','needed')),
+                'SAL interface drift')
+        marker = b'strings251 step='
+        require(marker in prior.read_bytes() and marker not in args.compact_sal.read_bytes(),
+                'Review string diagnostics')
+        selected[rel] = args.compact_sal
     if args.phase_watch:
         selected[Path('watch251')] = args.phase_watch
         selected[Path('exercise251.sh')] = here/'exercise251.sh'
@@ -294,6 +306,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--compact-sal', type=Path)
     parser.add_argument('--tag-demand', type=Path)
     parser.add_argument('--split-forui', action='store_true')
     parser.add_argument('--calc-dialogs', type=Path)

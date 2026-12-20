@@ -5276,3 +5276,30 @@ staging and 3168 hashes passed. Manifest SHA256
 Trace blank documents, edit/save, compound and private-use tags, aliases,
 invalid tags, missing parser, repeated parsing, import and exit in Solaris.
 Static dependency removal alone cannot establish first use or RAM savings.
+
+### 209 — compact RTL strings without per-allocation diagnostics
+
+Use the original pipewake control for SST251_CONTROL. Reuse the saved
+SAL dry-run commands via SST251_STRING_COMMANDS when replaying the same
+cross-build. Run string-pages251.sh with SST251_STRING_STATS=1,
+SST251_COMPACT_STRINGS=0 and SST251_READONLY_FRAMES=0 to reproduce the
+208 pipewake library byte for byte. The uninstrumented build did not
+match because the installed control still had sampling and reporting.
+Repeat with 0, 1 and 1 respectively and pass the resulting candidate.so
+to --compact-sal in the 208 stage. exercise251.sh exports PIPE251=1.
+Only pipewake/libuno_sal.so.3 changed in the 3168-file manifest.
+
+Both host string-pages-test251.cxx configurations passed with ASan and
+UBSan including concurrent release, alignment, reuse and empty checks.
+SPARC nm reported pool size 0x4e8 versus 0x4a8 and no usage counter.
+The four-byte classes through 64 bytes cost 64 extra static bytes.
+readelf showed the candidate's 24420-byte .eh_frame was read-only.
+The binary grew 192 bytes. Needed libraries, exported names, strong and
+weak imports matched. The 225-image audit, four relocation comparisons
+and negative cases, curl checks and manifest verification passed.
+Candidate SHA256 605739e6d6a3acd4fddb29c95788c6142db4bda8969626e75b2f39e72c231990.
+Manifest SHA256 ff4b7ec7d4cd5868ae89e0b72de1944025ce9888fdec780af3ac59c38f3a89de.
+
+Earlier 105/106 slot peaks were sampled lower bounds, not measurements
+of this build or total live heap. Confirm the mapped SAL, heap span,
+paging, CPU, string operations and document round trips under Solaris.

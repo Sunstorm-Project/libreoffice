@@ -17,7 +17,11 @@ for lib in $(cat /tmp/desktop251-local/stock251/members) libuno_sal.so.3; do
     args+=(-o "/tmp/check/workdir/Headers/Library/$lib")
 done
 for f in /tmp/check/workdir/ExternalProject/*; do args+=(-o "$f/build"); done
-BUILDDIR=$PWD make -f /src/Makefile.gbuild -j3 nodep=1 -n verbose=t "${args[@]}" Library_sal >"$trial/commands" 2>"$trial/make.log"
+if [[ -n ${SST251_STRING_COMMANDS:-} ]]; then
+    cp "$SST251_STRING_COMMANDS" "$trial/commands"
+else
+    BUILDDIR=$PWD make -f /src/Makefile.gbuild -j3 nodep=1 -n verbose=t "${args[@]}" Library_sal >"$trial/commands" 2>"$trial/make.log"
+fi
 cp "$recipes/string-pages251.hxx" "$trial/"
 cd "$trial"
 python3 - <<'PY'
@@ -71,7 +75,11 @@ deps=("$o/libstdc++.so.6" "$o/libsolcompat.so.1" -lposix4 -lpthread -lthread -ld
 for variant in control candidate; do
     objects=$trial/objects
     if [[ $variant == control ]]; then objects=/tmp/lo-sdk251/pipewake/list; fi
-    "$cc" "${link[@]}" -Wl,--wrap=dlsym -shared -Wl,-soname,libuno_sal.so.3,-z,defs,-z,text,--version-script=/src/sal/util/sal.map \
+    extra=()
+    if [[ $variant == candidate && ${SST251_READONLY_FRAMES:-0} == 1 ]]; then
+        extra+=("-Wl,-T,$recipes/readonly-frames251.ld")
+    fi
+    "$cc" "${link[@]}" "${extra[@]}" -Wl,--wrap=dlsym -shared -Wl,-soname,libuno_sal.so.3,-z,defs,-z,text,--version-script=/src/sal/util/sal.map \
         "$(crt crti)" "$(crt crtbeginS)" @"$objects" /tmp/check/workdir/LinkTarget/StaticLibrary/libzlib.a \
         "${deps[@]}" "$(crt crtendS)" "$(crt crtn)" -o "$variant.so"
     if [[ $variant == candidate ]]; then sparc-sun-solaris2.7-strip --strip-unneeded "$variant.so"; fi
