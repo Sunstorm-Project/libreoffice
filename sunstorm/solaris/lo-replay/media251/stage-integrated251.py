@@ -196,6 +196,11 @@ def assemble(args):
             for name in layout['refresh_shared'](out/program):
                 paths[program/name] = digest(out/program/name)
                 print('updated private provider layout', name)
+        if args.runtime_exports:
+            require(args.shared_unwind and not args.refresh_shared, 'Review C++ runtime layout')
+            exports = runpy.run_path(str(here/'runtime-exports251.py'))
+            exports['stage'](out, args.runtime_exports)
+            paths[exports['runtime']] = digest(out/exports['runtime'])
         if args.provider_index:
             # After layout so the table reflects the final symbol indices.
             idx = runpy.run_path(str(here/'definition-index251.py'))
@@ -227,6 +232,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
     parser.add_argument('--font-unwind', type=Path)
     parser.add_argument('--shared-unwind', type=Path)

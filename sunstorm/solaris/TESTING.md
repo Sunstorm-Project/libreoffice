@@ -5094,3 +5094,29 @@ export name and needed library sets. 101 clients now import the helper.
 The additional 112720 bytes saved on disk bring the reduction from 197
 to 2854472 bytes. Runtime cleanup, visual operation and 16 MiB paging
 remain pending. No guest or physical run in this batch.
+
+### 202 — reduce private libstdc++ lookup pressure
+
+Generate with `python3 runtime-exports251.py TREE201 runtime.map`. In
+the cross-builder run `bash cpp-link.sh --shared-unwind ABS_NEW runtime.map`.
+Target strip --strip-unneeded the resulting libstdc++.so.6 into a folder
+with runtime.map. Add --runtime-exports FOLDER to 201 staging. The map
+is regenerated and compared during assembly. Use this only in the closed
+suite tree. External extensions or names built dynamically can require
+additional exports. Never install the library system-wide.
+
+`python3 check-runtime-exports251.py TREE201 TREE202` verified the
+4289 localized function names and unchanged other file contents. The
+runtime shrank from 2653620 to 1097212 bytes after section collection.
+The driver and both throw/rethrow libraries linked. The four relocation
+checks with negative tests, 225-image audit, curl staging and 3168 hashes
+passed. Manifest SHA256
+feda1aa3d8ed51b68580019fb34ab3a7016fdcfe08e204ffa170550b4c4de975.
+
+Modeled symbol and string page misses using core, provider and application
+relocation requests and 32 cached 4 KiB pages fell from 5086 to 701 for
+Writer, 4804 to 667 for Calc and 4617 to 583 for Draw. All 15 app/cache
+pairs improved. The model excludes hash table reads, actual lookup scope,
+code, data and OS competition. No measured RAM, disk or elapsed savings
+yet. Run the 198 test and all workload and missing-provider checks under
+Solaris before promotion, including locale, stream and exception paths.

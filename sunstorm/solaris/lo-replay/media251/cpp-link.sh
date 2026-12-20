@@ -5,7 +5,13 @@ u=/tmp/lo-sdk251/usr
 d=/tmp/lo-sdk251/cxx
 o=/out/media251/combined
 extra=()
+export_map=
 if [[ $# != 0 ]]; then
+    if [[ $# == 3 && $1 == --shared-unwind ]]; then
+        export_map=$(realpath "$3")
+        [[ -s $export_map ]] || exit 2
+        set -- "$1" "$2"
+    fi
     [[ $# == 2 && $1 == --shared-unwind && $2 == /* && ! -e $2 ]] || exit 2
     src=$(dirname "$(realpath "$0")")/unwind-test251.cxx
     d=$2
@@ -22,6 +28,9 @@ if [[ $# == 2 ]]; then
     [[ $offset =~ ^[[:xdigit:]]+$ ]] || exit 1
     "$target-objcopy" --add-symbol "__wrap__Unwind_Resume=.text:0x$offset,global,function" unwind-dw2.o alias.o
     extra=(alias.o)
+    if [[ -n ${export_map:-} ]]; then
+        extra+=("-Wl,--version-script=$export_map,--gc-sections")
+    fi
 fi
 $cc -mcpu=v7 -nostdlib $(cat /out/media251/mutex/wrap.flags) -shared -Wl,-soname,libstdc++.so.6,-z,defs,-z,text,--eh-frame-hdr -L"$u/lib" "$(crt crti)" "$(crt crtbeginS)" -Wl,--whole-archive "$($cc -print-file-name=libstdc++.a)" -Wl,--no-whole-archive "$o/libsolcompat.so.1" -Wl,-rpath-link,"$u/lib" -lposix4 -lpthread -lthread -lm -lc -lw "${extra[@]}" -lgcc_eh -lgcc "$(crt crtendS)" "$(crt crtn)" -o libstdc++.so.6 >c.log 2>&1 || { head -4 c.log;tail -3 c.log;exit 1; }
 sparc-sun-solaris2.7-readelf -d libstdc++.so.6 |grep -E 'NEEDED|TEXTREL'
