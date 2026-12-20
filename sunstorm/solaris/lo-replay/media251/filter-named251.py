@@ -1,0 +1,88 @@
+"""Apply after filter-storage.py to a private filter source tree."""
+from pathlib import Path
+import sys
+
+
+def replace(source, old, new):
+    if source.count(old) != 1:
+        raise ValueError(old)
+    return source.replace(old, new)
+
+
+def adapt(root):
+    folder = root / 'filter/source/config/cache'
+    paths = [folder / name for name in (
+        'basecontainer.cxx', 'filtercache.hxx', 'filtercache.cxx', 'filterfactory.cxx')]
+    base, header, cache, factory = [path.read_text() for path in paths]
+    for method, flag in [('getByName', 'true'), ('hasByName', 'false')]:
+        start = base.index('BaseContainer::' + method + '(')
+        end = base.index('\n}', start)
+        part = replace(base[start:end], '    impl_loadOnDemand(aLock);', f'''    // Write transactions use their complete private snapshot.
+    if (!m_pFlushCache && (m_eType == FilterCache::E_FILTER || m_eType == FilterCache::E_TYPE))
+        GetTheFilterCache().prepareNamed251(m_eType, sItem, {flag});
+    else
+        impl_loadOnDemand(aLock);''')
+        base = base[:start] + part + base[end:]
+    anchor = '        bool hasItems(EItemType eType) const;'
+    header = replace(header, anchor, anchor + '''
+        void prepareNamed251(EItemType type, const OUString& name, bool descriptor);''')
+    anchor = 'bool FilterCache::hasItems(EItemType eType) const'
+    cache = replace(cache, anchor, '''// BaseContainer has initialized the standard detection index. Keep
+// optional type fields and full filters out of unrelated named lookups.
+// Do this outside the UNO wrappers' catch blocks, like load().
+void FilterCache::prepareNamed251(EItemType type, const OUString& name, bool descriptor)
+{
+    osl::MutexGuard lock(m_aMutex);
+    const bool filter = type == E_FILTER;
+    if (m_eFillState & (filter ? E_CONTAINS_FILTERS : E_CONTAINS_TYPES))
+        return;
+    auto& items = impl_getItemList(type);
+    auto found = items.find(name);
+    if (!filter && (!descriptor || found == items.end()))
+        return; // hasItem and impl_getItem already handle new and missing names.
+
+    // Standard type records lack MediaType. Old-format filters lack
+    // Enabled. A modern registration must supersede an old registration.
+    const OUString key = filter ? PROPNAME_ENABLED : PROPNAME_MEDIATYPE;
+    if (found != items.end() && found->second.find(key) != found->second.end())
+        return;
+
+    css::uno::Reference<css::container::XNameAccess> root(
+        impl_openConfig(filter ? E_PROVIDER_FILTERS : E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
+    try
+    {
+        css::uno::Reference<css::container::XNameAccess> entries(
+            root->getByName(filter ? CFGSET_FILTERS : CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
+        if (filter && items.empty() && !entries->hasElements())
+            throw css::uno::Exception(u"The list of filters is empty."_ustr, nullptr);
+        if (!entries->hasByName(name))
+            return; // Keep legacy-only registrations. Normal lookup handles absence.
+        CacheItem value = impl_loadItem(entries, type, name, filter ? E_READ_ALL : E_READ_UPDATE);
+        if (filter)
+            items[name] = std::move(value);
+        else
+        {
+            // A provider callback can refresh the map during the UNO call.
+            auto current = items.find(name);
+            if (current != items.end())
+                current->second.update(value);
+        }
+    }
+    catch (const css::uno::Exception& ex)
+    {
+        throw css::document::CorruptedFilterConfigurationException(
+            "filter configuration, caught: " + ex.Message,
+            css::uno::Reference<css::uno::XInterface>(), ex.Message);
+    }
+}
+
+''' + anchor)
+    anchor = '        lUNOFilters = GetTheFilterCache().getMatchingItemsByProps'
+    factory = replace(factory, anchor, '''        GetTheFilterCache().load(FilterCache::E_CONTAINS_FILTERS);
+''' + anchor)
+    for path, text in zip(paths, (base, header, cache, factory)):
+        path.write_text(text)
+
+
+if __name__ == '__main__':
+    adapt(Path(sys.argv[1]))

@@ -6855,3 +6855,34 @@ intervals. Neither observation establishes the cause of guest timing
 variation. Keep the layout experimental pending repeatability, override
 and localized configuration checks. Heavy paging remains unresolved.
 No physical hardware result.
+
+### 260 — named filter and type lookups
+
+With the 123 replay directory and the strict desktop251 linker directory,
+run in the cross-build environment from media251
+
+    python3 filter-named-build251.py "$series123" "$new" "$replay"
+    python3 check-filter-named251.py "$new/candidate"
+
+Keep filter-storage.py in the parent directory. Both variants rebuild the
+four cache translation units using the filtercache compile recipe. The
+control matched the deployed 391008-byte library byte for byte before
+staging. The 394712-byte candidate preserved dynamic symbol names and
+kinds, dependencies and SONAME. It leaves the initial standard type
+index intact. Named reads can request optional fields for one type or a
+single filter. Service enumeration explicitly requests all filters.
+Private edit snapshots continue to use the complete set.
+
+Host ASan and UBSan exercised the generated method with stand-in providers
+for repeat reads, type updates, old and overridden entries, missing names,
+complete caches, empty sets, failed provider access and callback deletion.
+These checks do not cover live UNO callbacks or document detection.
+Repeat 259 packaging with the candidate in a private program tree.
+Only libfilterconfiglo.so changed. All 3168 hashes, relocation and
+negative checks, curl staging and launcher checks passed. Manifest SHA256
+62c2cfca992bf1c99aec8f5b7957e91b9c5bf8c53ea21e2e70514fdd423787fa.
+
+Pending integrated checks include unused startup, first and repeat named
+reads, full enumeration after partial reads, localized descriptors,
+edited registrations and failed providers. Compare actual filter loads,
+RSS and paging before attributing savings. No guest run for 260 alone.
