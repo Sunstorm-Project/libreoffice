@@ -342,6 +342,13 @@ def assemble(args):
             priority = runpy.run_path(str(here/'lookup-priority251.py'))
             for name in priority['stage'](out/program):
                 paths[program/name] = digest(out/program/name)
+        font_groups = runpy.run_path(str(here/'font-index251.py'))
+        if font_groups['index'].encode() in (out/program/'libconfigmgrlo.so').read_bytes():
+            registry = Path('libreoffice/share/registry')
+            original = registry/font_groups['original']
+            require(digest(out/original) == paths.pop(original), original)
+            for file in font_groups['stage'](out/registry):
+                paths[registry/file] = digest(out/registry/file)
         if args.filter_defaults:
             stage_defaults = runpy.run_path(str(here/'filter-defaults251.py'))['stage']
             for target, data in stage_defaults(out/'libreoffice/share/registry').items():

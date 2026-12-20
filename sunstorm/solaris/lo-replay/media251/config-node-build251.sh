@@ -12,7 +12,10 @@ python3 "$recipes/config-node-flags251.py" configmgr/source
 case ${3:-standard} in
     standard) ;;
     compact) python3 "$recipes/config-tree251.py" configmgr/source ;;
-    *) echo 'expected standard or compact tree' >&2; exit 2 ;;
+    font-groups)
+        python3 "$recipes/config-tree251.py" configmgr/source
+        python3 "$recipes/font-groups251.py" configmgr/source ;;
+    *) echo 'expected standard, compact or font-groups tree' >&2; exit 2 ;;
 esac
 export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
 python3 - "$base" "$recipes" <<'PY'

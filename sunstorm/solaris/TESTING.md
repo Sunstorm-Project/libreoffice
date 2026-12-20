@@ -7207,3 +7207,45 @@ Still check configuration access in both locale modes, overrides,
 pinned and recent document order, disabled history, profile persistence,
 startup and close traffic with the combined guest. No runtime saving
 or physical hardware result inferred.
+
+### 271. On-demand default font properties
+
+Run 266 read the 61786-byte DefaultFonts set on each launch (374784
+guest bytes total). Keep locale enumeration and language-tag selection
+in unotools. Defer each locale's property children in configmgr. The
+empty extensible LocalizedDefaultFonts template and original replace
+operations create the index. Each payload modifies the corresponding
+existing group. Detach the pending owner before recursive parsing.
+Materialize before cloning or applying a higher-layer set operation.
+Clear partial properties on failure and retain the URL for retry.
+Reuse the existing map owner slot and optional descriptor in dormant
+groups. The group member map is only exposed after detaching its owner.
+
+Repeat 259 using font-groups as the third config-node-build251.sh
+argument. All 31 objects rebuilt, 128 control matched and dynamic
+contract passed. Stripped provider 505392 bytes versus 505264 in 259.
+Run `python3 check-font-groups251.py TRIAL/configmgr/source` with the
+generated sources. The host test compiles the actual group loading
+and access methods with a reentrant test parser. It passed missing,
+empty, partial, retry, repeated, modified and nonempty group cases.
+This test does not run the Solaris XML parser or UNO.
+
+Restage 269 using the 270 raw core and 271 candidate provider in the
+private library directory. Repeat the three layout passes first.
+stage-integrated251.py identifies the provider by its index filename.
+Run `python3 check-font-index251.py OLD_REGISTRY NEW_REGISTRY` with
+the installed share/registry directories. All 33 groups and 256
+properties round-tripped, with 34 missing files and three corruptions
+rejected. The index occupies 1801 bytes and English 4878. All files
+total 73922 bytes before filesystem overhead. Only the core and
+provider changed among common paths. The original set was replaced
+by 34 files. Both package inventories, 3201 candidate hashes,
+relocation checks, launcher diagnostics and curl staging passed.
+Manifest SHA256
+024b19a0b51de5c62725a0856e8da75c235dc7451296895dca367504684ec9ab.
+
+For the combined guest inspect SST251_UI_TRACE font251 records with
+Latin and non-Latin text, first/repeat lookups and user overrides.
+Compare eager SST251_EAGER_KEYS against ordinary access separately.
+Verify actual property values, missing files, rendering and paging.
+No runtime or physical hardware savings inferred.
