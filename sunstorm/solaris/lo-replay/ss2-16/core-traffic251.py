@@ -1,0 +1,121 @@
+"""Attribute UFS reads to installed ELF sections and identity-checked text objects.
+Counts include read-ahead. Object overlap does not prove execution.
+"""
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+from bisect import bisect_right
+import argparse
+import runpy
+import struct
+
+traffic = runpy.run_path(str(Path(__file__).with_name('suite-traffic251.py')))
+
+
+def sections(data):
+    if data[:6] != b'\x7fELF\x01\x02':
+        raise ValueError('expected big-endian ELF32')
+    base, = struct.unpack_from('>I', data, 32)
+    stride, count, index = struct.unpack_from('>HHH', data, 46)
+    rows = [struct.unpack_from('>10I', data, base+i*stride) for i in range(count)]
+    start = rows[index][4]
+    for n, kind, flags, addr, pos, size, *_ in rows:
+        if size and kind != 8:
+            name = data[start+n:data.index(0, start+n)].decode()
+            if name == '.text' and pos != addr:
+                raise ValueError('text offsets differ from linker addresses')
+            yield pos, pos+size, name
+
+
+def layout(data, link):
+    spans = sorted(sections(data))
+    text, = [(a, b) for a, b, name in spans if name == '.text']
+    lo, hi = text
+    with link.open() as lines:
+        if next(lines).split()[0] != sha256(data[lo:hi]).hexdigest():
+            raise ValueError('wrong text digest')
+        objects = []
+        for line in lines:
+            addr, size, obj = line.split()[-3:]
+            a, n = int(addr, 16), int(size, 16)
+            if n:
+                if not lo <= a < a+n <= hi:
+                    raise ValueError(line)
+                objects.append((a, a+n, obj))
+    for rows in (spans, objects):
+        if not rows or any(x[1] > y[0] for x, y in zip(rows, rows[1:])):
+            raise ValueError('missing or overlapping ranges')
+    if (objects[0][0] != lo or objects[-1][1] != hi or
+            any(x[1] != y[0] for x, y in zip(objects, objects[1:]))):
+        raise ValueError('incomplete text coverage')
+    return spans, objects
+
+
+def attribute(rows, counts):
+    starts = [a for a, _, _ in rows]
+    result = Counter()
+    for (pos, length), size in counts.items():
+        times, rem = divmod(size, length)
+        if rem:
+            raise ValueError('partial sector')
+        end = pos+length
+        while pos < end:
+            i = bisect_right(starts, pos)-1
+            if i >= 0 and pos < rows[i][1]:
+                stop, name = rows[i][1:]
+            else:
+                stop = starts[i+1] if i+1 < len(rows) else end
+                name = '[outside]'
+            stop = min(end, stop)
+            result[name] += times*(stop-pos)
+            pos = stop
+    return result
+
+
+def measure(path, vm, data, link):
+    spans, objects = layout(data, link)
+    offsets = {}
+    for line in path.read_text().splitlines():
+        start, size, offset, name = line.split('\t', 3)
+        if name == traffic['prefix']+'libreoffice/program/libsofficeapp.so':
+            offsets[int(start)] = int(offset)
+    if not offsets:
+        raise ValueError('missing core extents')
+    ranges = traffic['extents'](path, False)
+    blocks = []
+    for start, end, kind in ranges:
+        if kind != 'core':
+            blocks.append((start, end, kind))
+            continue
+        if start % 512 or end % 512 or offsets[start] % 512:
+            raise ValueError('unaligned extent')
+        for p in range(start, end, 512):
+            blocks.append((p, p+512, (offsets[start]+p-start, 512)))
+    apps = ('calc', 'writer', 'draw')
+    ref = traffic['report'](vm, ranges, apps, False, emit=False)
+    totals = traffic['report'](vm, blocks, apps, False, emit=False)
+    print('app', 'phase', 'type', 'name', 'bytes', sep='\t')
+    for (app, phase), values in totals.items():
+        counts = {k: v for k, v in values.items() if isinstance(k, tuple)}
+        expected = ref[app, phase]['core']
+        if sum(counts.values()) != expected:
+            raise ValueError((app, phase))
+        for kind, rows in [('section', spans), ('object', objects)]:
+            costs = attribute(rows, counts)
+            if sum(costs.values()) != expected:
+                raise ValueError(kind)
+            classified = expected-costs['[outside]']
+            if kind == 'section':
+                text_bytes = costs['.text']
+            elif classified != text_bytes:
+                raise ValueError('object total differs from text bytes')
+            for name, size in costs.most_common():
+                print(app, phase, kind, name, size, sep='\t')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ('ufs', 'vm', 'core', 'link'):
+        parser.add_argument(arg, type=Path)
+    args = parser.parse_args()
+    measure(args.ufs, args.vm, args.core.read_bytes(), args.link)

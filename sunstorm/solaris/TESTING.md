@@ -6323,3 +6323,55 @@ Only the core and exercise251.sh changed in the 3168-file manifest
 362c33a606360b4f798de15eb4fc38b849fb2e73cd1a143fea9634f1586f27de.
 Hash checks, curl staging, launch controls, loader biases, corruption
 tests and ISO contents passed. Guest results pending.
+
+### 243 Integrated SS2 guest result for 240–242
+
+QEMU Solaris 2.5.1 SS2, 8 planes, 64 MiB installation then 16 MiB
+qualification at 4194304 bytes/s. Verified 3168 installed files.
+Use suite-traffic251.py --split-navigation, phase-cost251.py --marked,
+suite-files251.py and compare-suite251.py --check-render against 232.
+All three saved document checks and 17 content probes passed. Writer
+page margin and scrollbar returned correctly through save. Eight of
+25 frames differed from 232 only within 2 by 16 or 2 by 17 rectangles
+at caret positions. No hardware result.
+
+| App | Guest read MiB | Swap read MiB | Peak sampled RSS KiB | Guest process CPU s | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 672.23 | 172.48 | 9580 | 51.619 | 89925 |
+| Writer | 646.91 | 167.52 | 9692 | 50.135 | 87867 |
+| Draw | 695.58 | 194.55 | 9764 | 58.374 | 94624 |
+
+Six launches including exit read 2014.72 MiB versus 1973.16 in 232.
+Swap accounted for 534.56 MiB and libsofficeapp.so for 500.92 MiB.
+CPU rose from 150.404 to 160.128 seconds. No speedup established.
+The 8707 successful parent requests yielded 229 misses without eviction.
+Projected misses at 16 and 32 were 295 and 234. Only Draw used the
+extra five resolutions at 32 (three initial, two reopen). Deprioritize
+further capacity tuning. The bundled changes cannot isolate timing
+effects. Retain 232 as performance reference. Both private guests
+stopped and the ISO and two temporary disks were removed.
+
+### 244 Core disk traffic by section and input object
+
+Use the unstripped core and GNU ld map from the exact same link.
+For 242 the file offset of .text was 0x60ebc0 and length 0x25494ec.
+Check these against readelf -WS for each new build. On the build host
+extract the digest and text rows, including relative archive paths.
+
+    {
+      dd if=core bs=1M iflag=skip_bytes,count_bytes skip=$((0x60ebc0)) count=$((0x25494ec)) status=none | sha256sum
+      sed -n '/^\.text /,/^\.fini /p' core.map | grep -E '0x[0-9a-f]+ +0x[0-9a-f]+ +(/|workdir/)'
+    } >full244.txt
+    python3 lo-replay/ss2-16/core-traffic251.py ufs243.tsv "$vm" "$install/tree/libreoffice/program/libsofficeapp.so" full244.txt >core244.tsv
+
+The tool checks the extracted digest against installed text and
+requires exact contiguous object coverage. It rejected a changed text
+byte and a map missing 19 static archive ranges. Each app and phase
+matches suite-traffic251.py core bytes and object totals excluding
+[outside] equal .text bytes. Section and object rows are alternative
+breakdowns. They include read-ahead and do not identify the caller.
+
+For 243, of 500.92 MiB, .text accounted for 233.49, .dynstr 93.88,
+.rodata 91.97, .dynsym 34.29 and .hash 14.38 MiB. The largest single
+text contributor was motif-builder251.o at 4.32 MiB. Open and reopen
+(including End) accounted for 77.69 MiB of dynamic string reads.
