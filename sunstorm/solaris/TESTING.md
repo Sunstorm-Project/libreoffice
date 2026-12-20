@@ -5371,3 +5371,37 @@ Full frames matched for 8 of 8 Calc, 5 of 10 Writer and 6 of 7 Draw
 captures. These results apply only to the earlier QEMU runs.
 The batch 211 ISO passed package-ufs251.py --iso verification for
 3168 files including owner execute bits.
+
+### 213 installation and 214 module lookup layout
+
+The 211 installation passed qemu-img check and package-ufs251.py
+--installed after extraction and again after a separate b disk -r
+boot. The ordinary installation boot had no usable X framebuffer.
+The first reconfiguration attempt exited at terminal focus. A fresh
+child of the verified installation waited for focus, reached CDE and
+reported /dev/fb pointing to cgsix0 and 8 planes at 8 bits per pixel.
+Both preparatory boots used 64 MiB. The separate 16 MiB suite run
+uses that installation without the following 214 changes.
+
+For 214 add --module-probes to the 211 stage-integrated251.py command
+with --compact-names and --definition-index. Group definitions visited
+by each module's relocation stream in first probe order, retaining
+unvisited symbols in their prior relative order. Preserve version
+associations, bucket chain order, relocation targets and addends.
+The inverse permutation must reproduce the string-packed image exactly.
+Leave libsofficeapp.so unchanged. Its first trial improved the lookup
+model but increased misses when also visiting relocation source symbols.
+
+Host model with 8, 32, 64, 128 and 256 file pages covers own requests,
+core followed by module requests, all requests including PLT, and
+source plus local probes both with and without PLT. Requests are
+deduplicated per stream. PLT order is a sensitivity check only. Of
+75 comparisons, 67 improved and 8 tied. At 32 pages including source
+symbols without PLT, Writer changed from 259 to 73, Calc from 106 to
+60 and Draw remained at 49. These estimates exclude other mappings,
+real loader scope and runtime call order. No guest saving established.
+
+Only libswlo.so, libsclo.so and libsdlo.so changed against 211.
+The 225-image dependency audit, curl staging, six launcher fixtures,
+standalone diagnostics, failure propagation and 3168 manifest checks
+passed. Manifest SHA256 a4197c3aa814b203d7ff4b9ecd8ae77a84148f20f40a44f20969dbb24d1a9946.

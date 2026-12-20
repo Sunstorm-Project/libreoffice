@@ -29,3 +29,44 @@ def stage(program):
                 print(name,pages,old,new)
         path.write_bytes(after.b)
         yield name
+
+
+def mixed(elf, include_plt):
+    """Visit relocation source symbols as well as their local lookup chains."""
+    chains = dict(elf.chains())
+    count = elf.word(elf.sec['.hash'][4])
+    for i in dict.fromkeys(info >> 8 for _, info, _ in ops['relocations'](elf)
+                           if info >> 8 and (include_plt or info >> 8 in elf.now)):
+        yield i
+        name = elf.names[i]
+        for j in chains.get(ops['bucket'](name, count), ()):
+            yield j
+            if name == elf.names[j] and elf.sy[j][-1]:
+                break
+
+
+def modules(program):
+    common = ops['requests'](ops['Elf']((program/core).read_bytes()))
+    for name in apps:
+        path = program/name
+        before = ops['Elf'](path.read_bytes())
+        own = ops['requests'](before)
+        # The definition index leaves imports outside the bucket chains.
+        # Retain all of them after the definitions visited in lookup order.
+        order = list(dict.fromkeys([*range(before.ds[7]), *ops['walk'](before, own),
+                                   *range(len(before.sy))]))
+        after = ops['place'](before, order)
+        lazy = list(dict.fromkeys(before.names[info >> 8]
+                                  for _, info, _ in ops['relocations'](before) if info >> 8))
+        changes = []
+        for tag, stream in [('own', own), ('common', common+own), ('all', lazy),
+                            ('source', None), ('source-all', None)]:
+            for pages in (8, 32, 64, 128, 256):
+                pair = [ops['page_misses'](e, mixed(e, tag == 'source-all')
+                                           if stream is None else ops['walk'](e, stream), pages)
+                        for e in (before, after)]
+                print(name, tag, pages, *pair)
+                changes.append(pair[1]-pair[0])
+        ops['check'](max(changes) <= 0 and min(changes) < 0, (name, 'module lookup regression'))
+        path.write_bytes(after.b)
+        yield name

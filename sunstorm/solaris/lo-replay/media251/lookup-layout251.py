@@ -116,9 +116,13 @@ def place(elf, order):
 
 def model(elf, stream, capacity):
     # Limited model of reads of the symbol and name tables only, in file pages.
+    return page_misses(elf, walk(elf, stream), capacity)
+
+
+def page_misses(elf, indices, capacity):
     recent = OrderedDict()
     misses = 0
-    for i in walk(elf, stream):
+    for i in indices:
         start = elf.ss[4]+elf.sy[i][0]
         for page in [(elf.ds[4]+16*i)//4096, *range(start//4096, (start+len(elf.names[i]))//4096+1)]:
             if page in recent:

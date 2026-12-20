@@ -291,6 +291,10 @@ def assemble(args):
             compact = runpy.run_path(str(here/'compact-names251.py'))
             for name in compact['stage'](out/program):
                 paths[program/name] = digest(out/program/name)
+        if args.module_probes:
+            require(args.compact_names, 'Order module probes after compacting names')
+            for name in compact['modules'](out/program):
+                paths[program/name] = digest(out/program/name)
         if args.registry_layout:
             pack = runpy.run_path(str(here/'registry-layout251.py'))['pack']
             for rel in (program/'types.rdb', program/'types/offapi.rdb'):
@@ -321,6 +325,7 @@ if __name__ == '__main__':
     parser.add_argument('--split-forui', action='store_true')
     parser.add_argument('--calc-dialogs', type=Path)
     parser.add_argument('--compact-names', action='store_true')
+    parser.add_argument('--module-probes', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
     parser.add_argument('--font-unwind', type=Path)
