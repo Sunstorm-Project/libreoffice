@@ -5449,3 +5449,34 @@ differences were confined to 2 by 16 caret rectangles. The historical
 Using visual-nav251.py with --settled, recurring final down/back frames
 appeared at 2.542/2.038 s Calc, 0.513/1.018 s Writer and 2.534/2.032 s
 Draw. These are sampled visual observations, not input readiness.
+
+### 215 Private component indexes and relocation names
+
+From ss2-16 use SST251_UFS_PREFIX=/export/home/lo37/ with
+SST251_BY_SECTION=1 SST251_CUMULATIVE=1 and read-reuse251.py VM MAP TREE
+on the stopped 213 workload. Sum rows ending in reopen-exit separately
+for each app. The .text rows cover 669.06 MiB read, 61.66 MiB distinct
+within those app intervals and 607.41 MiB repeated. The core accounts
+for 233.02 MiB of repeated code reads. This counts filesystem read-ahead,
+not actual executions. Of the 117 component indexes changed below, 28
+libraries had reads in 213. Their hash, symbol and name tables accounted
+for 2.37, 5.25 and 11.83 MiB. These are observed costs, not savings.
+
+Add --component-index to the 214 stage command. Run
+python3 check-components251.py CONTROL214 INSTALL215 from media251.
+The private component pass uses the existing definition-index rules
+on lib*lo.so and split libsst*.so components outside the earlier passes.
+117 indexes bypassed 32165 import-only entries. Verified exact changed
+file set, chain order, non-index bytes, idempotence and rejection of
+corrupted buckets, links and symbol attributes. Unused providers remain
+on disk until requested. No new loading or registration step is involved.
+
+Four private images also group remaining source names in relocation
+order after common lookup names. These are the core, ICU i18n, Motif
+plugin and Cairo. Only name offsets and string bytes changed. Modeled
+separate app probes and local source plus chain visits with and without
+PLT at 8, 32, 64, 128 and 256 pages. No increase across the 100 modeled
+comparisons. The 225-image audit, curl staging, launcher fixtures and
+3168 manifest entries passed. Two fresh stages reproduced manifest
+SHA256 9bebaecf36d0f15ac3a60642f5b7a142353d03b77e1d04f8f0511af8033ca365.
+Guest measurements and optional component first-use checks remain open.

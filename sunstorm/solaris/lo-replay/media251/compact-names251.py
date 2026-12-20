@@ -70,3 +70,31 @@ def modules(program):
         ops['check'](max(changes) <= 0 and min(changes) < 0, (name, 'module lookup regression'))
         path.write_bytes(after.b)
         yield name
+
+
+def source_names(program):
+    """Keep common probe names together, then group remaining relocation sources."""
+    streams = {n: ops['requests'](ops['Elf']((program/n).read_bytes())) for n in (core,*apps)}
+    for name in (core, 'libicui18n.so.78', 'libvclplug_genlo.so', 'libcairo-lo.so.2'):
+        path = program/name
+        before = ops['Elf'](path.read_bytes())
+        prefix = streams[core] + ([] if name == core else ops['requests'](before))
+        runs = [prefix + streams[app] for app in apps]
+        hot = {i for run in runs for i in ops['walk'](before, run)}
+        original = sorted(range(len(before.sy)), key=lambda i: before.sy[i][0])
+        order = dict.fromkeys([*(i for i in original if i in hot),
+                               *(info >> 8 for _, info, _ in ops['relocations'](before) if info >> 8),
+                               *original])
+        after = before.pack({i: -j for j, i in enumerate(order)})
+
+        def costs(e):
+            groups = [list(ops['walk'](e, run)) for run in runs]
+            groups.extend(list(mixed(e, all_calls)) for all_calls in (False, True))
+            return [ops['page_misses'](e, group, pages)
+                      for group in groups for pages in (8, 32, 64, 128, 256)]
+
+        changes = [b-a for a, b in zip(costs(before), costs(after), strict=True)]
+        print(name, 'source deltas', changes)
+        ops['check'](max(changes) <= 0 and min(changes) < 0, (name, 'source lookup regression'))
+        path.write_bytes(after.b)
+        yield name

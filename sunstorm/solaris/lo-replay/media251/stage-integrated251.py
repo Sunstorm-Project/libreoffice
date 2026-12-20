@@ -295,6 +295,12 @@ def assemble(args):
             require(args.compact_names, 'Order module probes after compacting names')
             for name in compact['modules'](out/program):
                 paths[program/name] = digest(out/program/name)
+        if args.component_index:
+            require(args.module_probes and args.provider_index, 'Complete the engine and provider passes first')
+            for name in idx['stage_components'](out/program):
+                paths[program/name] = digest(out/program/name)
+            for name in compact['source_names'](out/program):
+                paths[program/name] = digest(out/program/name)
         if args.registry_layout:
             pack = runpy.run_path(str(here/'registry-layout251.py'))['pack']
             for rel in (program/'types.rdb', program/'types/offapi.rdb'):
@@ -326,6 +332,7 @@ if __name__ == '__main__':
     parser.add_argument('--calc-dialogs', type=Path)
     parser.add_argument('--compact-names', action='store_true')
     parser.add_argument('--module-probes', action='store_true')
+    parser.add_argument('--component-index', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
     parser.add_argument('--font-unwind', type=Path)

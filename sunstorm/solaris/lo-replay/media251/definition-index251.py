@@ -74,3 +74,26 @@ def stage(program, modules):
         check(removed>0, 'expected unmodified input')
         target.write_bytes(out.b)
         print(name,removed,'import-only entries bypassed')
+
+
+def components(program):
+    """Limit the extra pass to private office components and split providers."""
+    excluded = {*ops['apps'], *ops['shared'], ops['core']}
+    for path in sorted(program.glob('lib*.so')):
+        name = path.name
+        if name in excluded or not (name.endswith('lo.so') or name.startswith('libsst')):
+            continue
+        check(not path.is_symlink() and path.stat().st_nlink == 1, name)
+        yield path
+
+
+def stage_components(program):
+    for path in components(program):
+        before = Elf(path.read_bytes())
+        after, count = generate(before)
+        if count:
+            path.write_bytes(after.b)
+            print(path.name, count, 'component imports bypassed')
+            yield path.name
+        else:
+            check(before.b == after.b, path.name)
