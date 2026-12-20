@@ -7503,3 +7503,35 @@ respectively. High paging remains unresolved. This run did not exercise
 mixed pinning, all filters, locale overrides or missing providers.
 Physical checks remain pending. Both private overlays checked clean and
 were removed with the ISO after shutdown.
+
+### Cairo glyph scratch storage and font cache ownership
+
+The run 282 map uses text-read251.o. Apply glyph-run251.py to the
+generated text-read251.cxx after the 8-bit synchronization overlay as in
+text-read251.sh. Compile with the same native-ui251 flags. Replace only
+that object in both the run 282 inputs and order script, then relink.
+
+    c++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+        check-glyph-run251.cxx $(pkg-config --cflags --libs cairo fontconfig) -o test-run
+    ./test-run
+    python3 check-cairo-faces251.py text-read251.cxx
+
+With Cairo 1.18.4 on the host, 65536 direction masks, 252 length and
+selection tests and 240 A8 raster pairs passed. Check array allocation
+counts through 16 glyphs and horizontal runs through 64. A diagnostic
+test teardown initially retained Fontconfig globals. The test now
+finalizes Fontconfig after releasing Cairo state and passes leak checks.
+The extracted renderer cache retained eight references on clear using
+the control. The candidate released all eight while preserving the live
+context and released a subsequent entry on destruction.
+
+The SPARC control matched text-read251.o byte for byte. The candidate
+replaces the unconditional 256-glyph reservation with 16 inline slots.
+The compiler reports 832 versus 448 bytes of static stack for this
+function. Object text, data and BSS total 6705 versus 6526 bytes.
+The combined core linked with unchanged dynamic contract and SHA256
+f008a48f8bd6fd047711eda6b4dcdd44747c56d8da96ffdea1536ff7cd6dc60f.
+No guest or hardware result yet. Check real font faces, cache clear,
+vertical layout, long selections, scrolling, shutdown and paging with
+the other rendering changes. Host A8 checks cover batching and positions
+and cannot qualify X output or imply a reduction in resident memory.

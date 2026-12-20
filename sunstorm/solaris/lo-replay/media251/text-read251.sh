@@ -18,6 +18,7 @@ old='/tmp/check/workdir/CxxObject/vcl/unx/generic/gdi/cairotextrender.o'
 assert s.count(old)==1
 Path('text-read251.list').write_text(s.replace(old,'/out/media251/text-read251.o'))
 PY
+python3 glyph-run251.py text-read251.cxx
 sparc-sun-solaris2.7-g++ "${flags[@]}" -I/src/vcl/unx/generic/gdi  -c text-read251.cxx -o text-read251.o
 SST251_NATIVE=1 SST251_HIDE=1 SST251_ORDER=1 TEXT_READ251=1 python3 merge251.py
 sparc-sun-solaris2.7-strip --strip-unneeded -o text-read251.so /tmp/desktop251-local/text-read/libsofficeapp.so
