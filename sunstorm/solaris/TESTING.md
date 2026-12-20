@@ -5963,3 +5963,35 @@ These are whole-file interval totals including read-ahead. The counts
 of call sites are static. Check rendering, paging, CPU, scrolling and
 actual font use together in the next guest batch. No measured saving
 in memory or execution time yet.
+
+## 230–231 Read-only constant placement
+
+Use phase-constants251.py prepare with the GNU link map, run 69
+31-phase function masks, existing linker script and output script.
+Use the 225 inputs except for Calc (228). Relink with the new script
+and run compare on the original and reordered unstripped images and
+the generated .masks file. Keep pooled strings and literal pools out
+of the named section order. Use prepare-suffix for Calc in 231.
+The initial ordering added one loader page in Calc. Sorting equal
+ranks by suffix restored the original 53 loader and 50 shared pages.
+All four loader profiles now match 228. The selected Calc relink
+reproduced byte for byte. Across the four images 38,857 identifiable
+constants matched byte for byte.
+
+| Image | Profiled constants | Unique pages | Sum over phases |
+| --- | ---: | ---: | ---: |
+| Core | 4199 | 205 → 162 | 3589 → 2791 |
+| Writer | 3315 | 79 → 71 | 811 → 739 |
+| Calc | 2711 | 73 → 61 | 519 → 419 |
+| Draw | 1739 | 43 → 37 | 358 → 289 |
+
+No individual modeled phase grew. These counts describe references
+inferred from code placement and relocations. They cannot establish
+resident memory, paging or runtime savings.
+
+Repeat 229 staging with the four reordered libraries. All 3168 files
+verified, as did mixed and repeated staging, launcher checks and
+host initializer checks at three load biases including corrupt inputs.
+Manifest SHA256 for 231 is
+81ce1b40ebfc6cfa8db48aa49a8d50c2f4a6dd0b22458be0532422b964a122e4.
+Guest and hardware measurements remain pending.
