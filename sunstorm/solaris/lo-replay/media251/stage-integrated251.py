@@ -72,6 +72,10 @@ def assemble(args):
         require(old.needed == new.needed and old.defs == new.defs and old.refs == new.refs
                 and old.weak_refs == new.weak_refs, 'Cairo ABI mismatch')
         selected[name] = args.flat_cairo
+    if args.shared_fonts:
+        require(args.flat_cairo, 'Shared fonts require the flat Cairo control')
+        font = runpy.run_path(str(here/'cairo251/one-font.py'))
+        font['select'](args.shared_fonts, selected, base, program, args.raw, audit['Image'])
     selected[Path('office-run.sh')] = here/'office-run.sh'
     for src in selected.values():
         require(src.is_file(), src)
@@ -191,6 +195,8 @@ def assemble(args):
             for path in (out/program).glob('*.so*'):
                 if path.is_file():
                     require(engine not in audit['Image'](path).needed, path)
+        if args.shared_fonts:
+            font['verify'](out/program, audit['Image'])
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
@@ -202,6 +208,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--shared-fonts', type=Path)
     parser.add_argument('--flat-cairo', type=Path)
     parser.add_argument('--defer-menu', action='store_true')
     parser.add_argument('--registry-layout', action='store_true')

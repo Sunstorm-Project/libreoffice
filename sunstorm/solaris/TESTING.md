@@ -4948,3 +4948,62 @@ Run 173 counted 2502656 read bytes for Rasqal. This is historical traffic,
 not a saving. Verify Solaris loading and failure propagation through UNO,
 SELECT and CONSTRUCT as well as ASK, document metadata preservation and
 paging in the integrated guest run. No guest or physical result here.
+
+### 197 One private FreeType implementation
+
+In a fresh diagnostic directory with the standard XML, Cairo and desktop
+replay inputs, run the following from the SPARC cross-build environment.
+Use absolute paths. The first argument to one-font.sh is the 168 flat
+Cairo build directory and the second is its band compositor object.
+For one-font.py pass the 195 core build, the 185 native UI build, the
+138 Writer filter build and the current core version script.
+
+    bash "$media/cairo251/one-font.sh" "$flat" "$bands"
+    python3 "$media/cairo251/one-font.py" "$core" "$ui" "$filters" "$map"
+
+Copy the control and shared directories to the staging host. Replace
+the raw core with shared/libsofficeapp.so and use identical 196 raw app
+inputs. Regenerate lookup-layout251.py, lookup-demand251.py and
+lookup-reuse251.py. Use the 196 stage-integrated251.py command including
+--query-demand and the original --flat-cairo control, adding
+--shared-fonts DIR with DIR containing control and shared. Verify with
+python3 cairo251/check-one-font.py BEFORE AFTER on package roots. Run
+curl-stage-test251.py on the new program directory.
+
+The FreeType archives from the build and install trees matched. Keep
+one implementation in the already required private Fontconfig DSO.
+Pull in the additional glyph and synthesis objects there. Omit the
+archive in the merged core and Cairo. Replace it in the module archive
+group with the shared provider under --as-needed. No additional direct
+dependencies were retained by these modules. Control builds matched
+the unplaced inputs including the existing UUI transfer name adjustment.
+This changes which DSO owns exports in a closed package. Do not mix
+these clients with earlier private libraries. No external plugin ABI
+claim is made.
+
+Both manifests passed with 3168 files. All 168 FT_ and TT_ definitions
+are available from one provider. The core has 16 direct imports and
+Cairo 42. No other packaged client has a direct font import. All 18
+relinked libraries retained their dependency sets and non-font exports.
+Calc's raw input matched. Its final lookup table order changed with
+the core request stream. Symbol inventory, search order for identical
+names, resolved relocations, code and all other sections matched.
+Dependency audit, curl checks and relocation comparisons passed.
+Manifest digest 125543867591451cde8f026b190a01a17df86a7819b3b218ce0c42e9fdfbd8b0.
+
+| Packaged bytes | 196 | 197 |
+|---|---:|---:|
+| Native UI plugin | 1224144 | 561592 |
+| Shared core | 57558712 | 57493488 |
+| Private Fontconfig | 1226868 | 1235276 |
+| Desktop backend | 734692 | 71988 |
+| Writer import filter | 3886512 | 3223912 |
+
+The package lost 9979068 bytes including 7807564 text, 1559976 read-only
+data and 248892 dynamic relocation bytes (20741 ELF32 records). Libraries
+seen in run 173 account for 3368932 bytes of the file size delta.
+Unchanged .data and .bss totals and cold code make these unsuitable RAM
+estimates. Measure startup, editing, scrolling, shutdown, first and
+repeated font use, fallback glyphs, synthetic styles, embedded fonts,
+PDF and printing under Solaris. Check font rendering and glyph metrics
+across all three apps. No new guest or physical result in this batch.
