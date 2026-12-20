@@ -5480,3 +5480,41 @@ comparisons. The 225-image audit, curl staging, launcher fixtures and
 3168 manifest entries passed. Two fresh stages reproduced manifest
 SHA256 9bebaecf36d0f15ac3a60642f5b7a142353d03b77e1d04f8f0511af8033ca365.
 Guest measurements and optional component first-use checks remain open.
+
+### 216 Core text placement by shared execution phases
+
+The 213 core text span matched the raw 204 read-only-frame link
+byte for byte. Its map covered 74966 text inputs. Intersecting each
+read with those ranges attributed 263402172 bytes across the three
+workloads, including read-ahead. The document model sfxbasemodel.o
+accounted for 5075828 bytes and motif-builder251.o for 4505784.
+Use executed blocks rather than these disk ranges to drive placement.
+
+Inside the cross workspace run the following in an empty directory.
+Use the original 204 replay, SAX195 ordering, NSS149 core version map,
+169 all-phases.tsv from the 69 block trace, and the shared 198 runtime.
+
+    python3 "$media/phase-link251.py" "$base204" "$sax195/order.ld" \
+        "$nss149/candidate/libsofficeapp.so.map" "$ui169/all-phases.tsv" \
+        "$shared198/libstdc++.so.6"
+
+Keep the 207 raw modules and replace only the raw core with the resulting
+candidate/libsofficeapp.so. Run lookup-layout251.py, lookup-demand251.py,
+lookup-reuse251.py in sequence then stage as in 215. The stripped control
+must match 204. Two candidate links reproduced the same stripped core.
+
+Ordering by coverage count alone made several navigation phases worse.
+The selected order groups equal phase masks and picks the closest
+remaining mask by number of differing bits. Original address breaks
+ties within each group. 20345 input selectors cover 1522 masks.
+The function name and length inventory matched across links. For 26048
+unique profiled names, summed 4 KiB entry-page counts fell from 14208
+to 11917 and complete function spans from 15137 to 12790. All 31
+phases improved under both models. These sums count a page separately
+in each phase. The same profile drove placement and scoring, so these
+are in-sample estimates. Actual RAM, paging and latency remain untested.
+
+Only the installed core changed from 215. The four relocation checks
+and negative cases, 225-image audit, curl staging, launcher fixtures
+and 3168 manifest checks passed. Manifest SHA256
+d4919c934d380c4b494bb5742bfd6b26deded541a636f20122d4af56fc64401a.
