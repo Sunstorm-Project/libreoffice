@@ -5007,3 +5007,26 @@ estimates. Measure startup, editing, scrolling, shutdown, first and
 repeated font use, fallback glyphs, synthetic styles, embedded fonts,
 PDF and printing under Solaris. Check font rendering and glyph metrics
 across all three apps. No new guest or physical result in this batch.
+
+### 198 — shared exception cleanup entry, cross-link trial
+
+In the isolated 251 builder run `bash cpp-link.sh --shared-unwind /tmp/new-dir`
+with an unused absolute destination. Set SST251_SHARED_UNWIND to the
+resulting absolute libstdc++.so.6 path for desktop251.link calls with
+separate output directories, STRICT=1 and SST251_LOCAL_CALLS=1. Leave it
+unset for controls. Keep the provider and its callers together.
+
+Compared standard object lists for libswlo, libsclo, libsdlo, libucb1,
+libunoxmllo, libucpfile1 and libdeployment. After target strip
+--strip-unneeded the seven libraries shrank by 194264 bytes combined.
+Target nm showed each local _Unwind_Resume replaced by an imported
+__wrap__Unwind_Resume. readelf -d and --dyn-syms -W showed unchanged
+NEEDED sets and defined symbol names except for that one new runtime
+export. Stripped runtime size was unchanged. These are diagnostic links,
+not a staged suite or a resident memory measurement.
+
+The SPARC driver and both test DSOs linked. Run unwind-test251 with the
+trial directory first on LD_LIBRARY_PATH and the packaged program
+directory second on Solaris. Require exit zero for both passes through
+throw, catch, rethrow and destructor ordering. Still pending along with
+integrated package verification, guest workloads and physical checks.

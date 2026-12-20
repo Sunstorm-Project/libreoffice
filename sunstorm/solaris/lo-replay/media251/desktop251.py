@@ -121,7 +121,16 @@ def link(n, output=None, *, omit=(), soname=None):
     elif local_calls:
         kind.append('-Wl,-Bsymbolic-functions')
     provisional=['-Wl,--allow-shlib-undefined'] if not os.environ.get('STRICT') else []
-    cmd=[*flags,*provisional,*kind,*a,'@'+str(liblists[n]),*libs,'-Wl,--start-group',*selected,'-Wl,--end-group',*deps,*b,'-o',target]
+    runtime=os.getenv('SST251_SHARED_UNWIND')
+    link_deps=deps
+    if runtime and n!='soffice.bin':
+        provider=P(runtime)
+        if not provider.is_absolute() or provider.name!='libstdc++.so.6' or not provider.is_file():
+            raise ValueError(runtime)
+        if '[libstdc++.so.6]' in info:
+            kind.append('-Wl,--wrap=_Unwind_Resume')
+            link_deps=[provider,*deps[1:]]
+    cmd=[*flags,*provisional,*kind,*a,'@'+str(liblists[n]),*libs,'-Wl,--start-group',*selected,'-Wl,--end-group',*link_deps,*b,'-o',target]
     with (logs/n).open('w') as f:
         print('provisional',*fallback,file=f,flush=True)
         if sp.call(cmd,stderr=f,stdout=f): return n
