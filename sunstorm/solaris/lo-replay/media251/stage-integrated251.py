@@ -37,6 +37,7 @@ def digest(path):
 def assemble(args):
     if (args.placed/'requires-definition-index').exists():
         require(args.definition_index, 'caller placement requires --definition-index')
+    policy = runpy.run_path(str(here.parent/'extension-policy.py'))
     dest = args.destination.absolute()
     require(not dest.exists() and not dest.is_symlink(), dest)
     base = args.base.resolve()
@@ -207,6 +208,12 @@ def assemble(args):
             target.chmod(0o755 if src.stat().st_mode & 0o111 else 0o644)
             require(not target.is_symlink() and digest(target) == expected, rel)
             paths[rel] = expected
+        # The integrated tree can originate from an older package. Apply
+        # the same feature policy as package.sh to the new copy only.
+        rel = program/'sofficerc'
+        require(digest(out/rel) == paths[rel], rel)
+        policy['configure'](args.extension_config, out/rel)
+        paths[rel] = digest(out/rel)
         if args.font_unwind:
             require(args.shared_unwind and args.shared_fonts, 'Missing shared runtime or font build')
         if args.shared_unwind:
@@ -341,6 +348,8 @@ def assemble(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--extension-config', type=Path, required=True,
+                        help='target config_host/config_extensions.h from this build')
     parser.add_argument('--verify-context', type=Path)
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)

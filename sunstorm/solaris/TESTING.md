@@ -3028,7 +3028,7 @@ Run in media251 with fresh output paths.
 ```sh
 python3 lookup-layout251.py "$raw" "$ordered"
 python3 lookup-demand251.py "$ordered" "$placed"
-python3 stage-integrated251.py "$base" "$support" "$raw" "$placed" \
+python3 stage-integrated251.py --extension-config "$build/config_host/config_extensions.h" "$base" "$support" "$raw" "$placed" \
     "$libraries" "$install" "$motif" "$sdk/openwin/lib" "$sdk/lib"
 (cd "$install/tree" && shasum -a 256 -c ../SHA256SUMS)
 ```
@@ -5663,3 +5663,27 @@ curl staging, launcher harness and manifest checks passed. Manifest SHA256
 Keep opt-in until integrated Solaris checks exercise file detection, filter
 enumeration, profile overrides and round trips. Host XML equivalence does
 not measure runtime allocation, disk reads, CPU or paging.
+
+### 222 — restore extension-free backup policy in integrated staging
+
+All integrated stages now require --extension-config pointing to the
+target build's config_host/config_extensions.h. Supply the same generated
+header to both sides of future comparisons. This applies the package.sh
+policy to the private copy of sofficerc even when the base predates it.
+For 222 repeat 221 with that header. Its SHA256 was
+41b9a31403a6a44f6741da6150a3d1753485ee4c3049b690308a87f7bf81b1d9
+with HAVE_FEATURE_EXTENSIONS 0. Only SecureUserConfigExtensions changed
+from true to false. Regular profile backup, compression and two copies
+remain configured. The base remained byte-identical to the 221 control.
+
+Host checks covered enabled, disabled, already applied, duplicate, unknown
+and missing settings. Only libreoffice/program/sofficerc differed in 3168
+manifest entries. All hashes, relocation and program audits, curl and
+launcher checks passed. Manifest SHA256
+acd741fb1202567d3bb224f36bee250a6eca48dc2504217d45cb8370dfcdf9ac.
+
+The 218 cumulative UFS trace shows 4259840 bytes for libdeployment.so
+across the six exits. No reads attributed to that file through save or
+between first exit and reopen. This includes read-ahead and does not
+prove service activation or savings. Check regular backup and recovery,
+deployment reads, shutdown paging and reopen in the next combined run.
