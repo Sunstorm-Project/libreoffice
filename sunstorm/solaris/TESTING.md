@@ -6588,3 +6588,63 @@ serializer's RDF/XML structure, not general RDF equivalence.
 Pending guest checks include URI-only access, initial and repeated graph
 requests, missing and existing manifests, malformed streams, save and
 reopen, provider errors and changes in paging. No runtime savings measured.
+
+## 252 — Combined SS2 qualification
+
+Stage 251 with --verify-context using the 219 control/candidate pair.
+The source matched the 219 capture and both dispatch checks passed
+64 simulated cases. Only libxmlsecurity.so changed. Manifest SHA256
+e663f91c723fd643b869b8d3a75c4e34dd6870755c2005c46bd3927ecea48a2e.
+All 3168 hashes and installed files passed. Repeat the 248 procedure.
+The 64 MiB installer confirmed 8 planes. The separate QEMU SS2
+qualification guest reported 16 MiB and 4194304 bytes/s on that image.
+Depth was not independently queried in the qualification process.
+
+| App | Guest read MiB | Write MiB | Peak RSS KiB | CPU s | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 701.72 | 125.93 | 9628 | 50.071 | 92699 |
+| Writer | 640.07 | 110.56 | 9576 | 64.226 | 86155 |
+| Draw | 682.68 | 135.40 | 10068 | 120.686 | 91897 |
+
+All 17 content probes and saved document checks passed, including
+Writer and Calc RDF. Against 232 all Calc and Draw frames matched.
+Seven Writer frames differed only in 2 by 16 pixel rectangles at
+caret positions. Early navigation captures missed transitions. Do
+not infer latency from the settled frames.
+
+Against 248, total workflow reads rose from 1977.17 to 2024.47 MiB.
+Swap rose from 519.21 to 539.04 MiB and core from 491.39 to 503.14.
+The two language libraries went from 2.65 MiB combined to zero reads.
+RDF plus Raptor went from 5.21 to 5.35 MiB. NSS3 and xsec_xmlsec
+fell from 7.10 to 4.11 MiB. These are file reads, not proof of service
+lifetimes. Draw reopen before exit rose from 20.363 to 62.634 CPU s
+despite fewer major faults. Four sampler gaps of 8, 13, 15 and 12
+guest seconds occurred during reopen. Cause unresolved. Keep 232 as
+performance reference. No signed-document or physical qualification.
+Both guests stopped and the private disks and ISO were removed.
+
+### Host timing control after 252
+
+Draw reopen including exit in 248 and 252 recorded 39251 and 38696
+major faults, respectively. CPU rose from 23471 to 72015 ms. In 252
+the four consecutive-sample intervals exceeding 3 guest seconds total
+48 guest seconds, 23437 process CPU ms and 12531 major faults. They
+account for only part of the increase. Even the first 55.87 host seconds
+from draw-reopen-start saw just 20.20 MiB read versus 66.29 in 56.41
+seconds in 248. Host resource contention cannot be reconstructed from
+the guest trace. Do not subtract the gaps or assume a host cause.
+
+In the macOS driver after QEMU exec and monitor readiness, before
+driving the GUI, use the foreground emulator PID (not a parent shell).
+
+    python3 "$MEDIA251/../ss2-16/host-watch251.py" "$pid" "$vm/host-vm.tsv" &
+    watchpid=$!
+
+After shutting down and reaping QEMU, wait "$watchpid". The recorder
+samples every four seconds and exits when the emulator exits. Compare
+wall_ns with symbol-io.tsv host stamps. Use mono_ns for elapsed time
+and cost_ns to identify slow observations. CPU and pageins are cumulative
+process counters. All host_* paging and compression counts are global
+pages, not attributable to the VM. Use host_page_B to convert units.
+The host smoke check used real macOS ps and vm_stat output with simulated
+emulator identity, exit and PID replacement. Live QEMU validation pending.
