@@ -4419,3 +4419,36 @@ digest was ac85249b99ddc56e5691e8ed0ab78d8a6d764a3900a84a47d780763c9ed32f58.
 A private child of the 170 installation passed qemu-img check, all
 3168 installed files and owner execute bits, and produced 85290 extent
 rows. Qualification must use a separate 16 MiB child.
+
+### Combined SS2 run 173, package 172
+
+Solaris 2.5.1 QEMU SS2, 16 MiB total, 8-bit GX CDE, 4 MiB/s disk cap.
+One reused profile, sequential Calc, Writer and Draw. Phase markers on.
+The controller and all six launches exited successfully. The stopped
+overlay passed qemu-img check. No physical hardware result.
+
+| Application | Guest read MiB | Swap read MiB within reads | Write MiB | Peak process RSS KiB | CPU s | Major faults |
+|---|---:|---:|---:|---:|---:|---:|
+| Calc | 835.01 | 208.63 | 146.54 | 9644 | 54.893 | 103644 |
+| Writer | 746.79 | 186.32 | 124.80 | 9432 | 55.233 | 96242 |
+| Draw | 785.40 | 211.98 | 147.09 | 9412 | 58.330 | 100085 |
+
+compare-suite251.py against 122 confirmed 21 and formula A1*2 giving 42,
+two Writer paragraphs across pages and 24 Draw labels with the first
+edited. All 25 historical frames differ. Draw page 2 and reopened page 1
+were visually checked. The input frame had no explicit style. The saved
+gr1 inherits standard solid #18a303. The reopened screenshot has 2600
+uniform #009900 pixels in [600,730) x [230,250), an indexed approximation.
+No historical navigation match. First recurring exact final viewport
+samples down/back were 2.55/2.04 s Calc, 0.52/0.52 Writer and 2.54/2.03
+Draw. These include sampling delay and do not establish input latency.
+Observation windows include background activity. Run 122 lacked markers.
+Treat changes as combined observations, not isolated feature savings.
+
+suite-traffic251.py --split-navigation and suite-files251.py used the
+172 UFS extent map. With ELF_READS251=1 and SST251_UFS_PREFIX=/export/home/lo37/
+in faults251.py, group libsofficeapp.so bytes by section across the run.
+Of 586.20 MiB, .text accounted for 276.92, .dynstr 105.41, .rodata 103.89,
+.dynsym 39.40 and .hash 16.09 MiB. The 169 map relink matched the stripped
+core byte for byte. Counts include read-ahead and repeated reads. They
+are neither memory sizes nor guaranteed savings. Paging remains excessive.
