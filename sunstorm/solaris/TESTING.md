@@ -4565,3 +4565,37 @@ entries and names on 4096-byte pages, excluding the once-read header,
 leaf data and cache reuse. Actual SS2 reads and paging remain unmeasured.
 All 3168 checksums, curl and relocation tests passed. SHA256SUMS digest
 019c2680cb504e0c95ec7a3d2582a5d74839e77a33d37ee026f4fb649349b2f5.
+
+### SS2 combined run 180 against 173
+
+A 64 MiB installation child applied the 12 changed files from 178 and
+halted. Verified the stopped 179 overlay with qemu-img check and
+package-ufs251.py --installed including all 3168 files and owner execute
+bits. ufs-map251.py produced 85280 rows. Ran the same 16 MiB Solaris
+2.5.1 QEMU SS2 GX CDE workload, marked phases, shared profile and 4 MiB/s
+cap as 173 in a separate child. The controller exited successfully and
+the stopped test overlay passed qemu-img check. No physical test.
+
+| App | Guest reads MiB | Swap subset MiB | Writes MiB | Peak process RSS KiB | CPU s | Major faults |
+|---|---:|---:|---:|---:|---:|---:|
+| Calc | 814.86 | 203.27 | 144.04 | 9884 | 58.226 | 107594 |
+| Writer | 748.30 | 187.92 | 126.61 | 9980 | 56.706 | 101138 |
+| Draw | 792.39 | 215.66 | 148.00 | 9788 | 61.303 | 106607 |
+
+compare-suite251.py confirmed the saved formula and values, both Writer
+paragraphs and all 24 Draw labels. Compared to 173 only five Writer and
+one Draw frame differed within 2 by 16 or 2 by 17 caret-sized rectangles.
+Historical navigation references still failed to match. First recurring
+final viewport samples down/back were Calc 2.54/2.54, Writer 0.51/1.53
+and Draw 2.04/2.03 seconds, subject to the 173 timing caveats.
+
+Using the same file and ELF reports as 173, combined reads fell from
+2367.20 to 2355.55 MiB. Swap reads stayed near 607 MiB. CPU rose from
+168.456 to 176.235 seconds and major faults from 299971 to 315339.
+Core lookup table reads fell from 160.90 to 154.39 MiB, while C++ runtime
+lookup reads rose from 64.43 to 65.02 MiB. The two registry files rose
+from 25.64 to 28.07 MiB and configmgr from 34.59 to 35.48 MiB.
+Changes are bundled, with no causal attribution to an individual option.
+Do not promote the combination based on the locality model. Retain 173
+as the comparison baseline. Deferred-provider and override coverage
+remain separate from these document operations.
