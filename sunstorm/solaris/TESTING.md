@@ -4500,3 +4500,40 @@ pairs agreed. Relocation negative checks, curl staging and 3168 manifest
 checks passed. SHA256SUMS digest
 1bac193c4d2843299f6944de2065fa373d5162c116f65b8007471385973b3f87.
 Guest startup, paging and first use remain unmeasured for this combination.
+
+### Compact configuration trees, trial 176
+
+Start with a fresh copy of the 128 configmgr/source headers and sources.
+Apply python3 config-tree251.py configmgr/source and add the suite's
+workdir/UnpackedTarball/boost to the existing include path for all
+31 objects. Rebuild and relink with the 128 recipe. The map still uses
+the compact allocator, stable element addresses and LengthContentsCompare.
+The Boost.Container red-black tree stores color in existing pointer bits.
+Keep normal destruction, deferred roots, user overrides, backup and flush
+paths. Leave SAL_CONFIG_STATICIZE unset.
+
+The original stripped control matched 128 byte for byte. The first
+candidate removed the weak std::piecewise_construct definition. Keeping
+its address in nodemap.cxx restored the exact dynamic contract including
+dependency order. The final link grew from 498968 to 505208 bytes.
+A SPARC V7 object with char arrays sized by sizeof(NodeMap) and
+sizeof(NodeMapImpl::stored_allocator_type::value_type) measured 24 and
+20 bytes respectively via readelf -s. The prior std::map plus owner and
+iterator and std::_Rb_tree_node of the same pair used 32 and 24 bytes.
+Thus 8 bytes per map and 4 per entry are saved before page rounding.
+Neither shutdown traffic nor actual working set has been measured.
+
+Run the host allocator and container comparison with assertions enabled:
+
+    g++ -std=c++20 -Iconfigmgr/source -I"$boost" -O1 -g \
+        -fsanitize=address,undefined -fno-sanitize-recover=all \
+        check-config-tree251.cxx -o probe
+    ./probe
+
+All 50000 mixed operations passed, including duplicate insertion, retained
+addresses, ordered copy, swap and final page return. Repeat 175 staging
+with just the new libconfigmgrlo.so in the private provider directory.
+All 3168 files, curl checks and relocation checks passed. SHA256SUMS
+digest 1626f576b77d753c2b334fc89f9cdb085a1c5fc724fd4264afb9e8baf188e679.
+Check deferred configuration loads, editing, override persistence across
+reopen and exit reads together with the outstanding suite changes.
