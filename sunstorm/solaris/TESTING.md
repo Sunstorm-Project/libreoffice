@@ -4718,3 +4718,27 @@ Visual inspection showed horizontal icons and the vertical Draw strip.
 No evidence yet for nested dispatch, resizing, accessibility, reboot of
 189, or a 16 MiB improvement. These peaks include file-backed mappings
 under a larger RAM limit. No physical hardware was used.
+
+### 190 Profile backup encoder workspace
+
+For the combined native panel replay, run python3 backup-memory251.py
+in a fresh directory with the absolute 184 link directory and the log3
+that built comphelper/source/misc/backupfilehelper.o as arguments. Use
+the same language-link251.py inputs as 184. The original object matched
+byte for byte, the SPARC core linked with unchanged module-private251.py
+contract (58043624 to 58043648 bytes) and the Calc library was identical.
+Keep the 185 plugin. This is a candidate for the next combined image.
+
+Repeat the host probe from 126 without NDEBUG. The additional 14 wrapped
+streams use Z_BEST_COMPRESSION and 16384-byte chunks. All 42 streams
+round-tripped with zlib 1.4 and the encoder allocations were released.
+For the 1608890-byte XML fixture, reducing memory level from 8 to 5
+cut cumulative allocation requests from 268112 to 153424 bytes while
+output grew from 75677 to 76185 bytes. This applies when compressing
+changed backups. It does not establish resident savings or explain the
+exit swap traffic. No change to extension tracking, compression level,
+history size, restore path or copy count.
+
+In the integrated guest run check changed and unchanged profiles,
+extension state, recovery of pre-change and new backups, safe mode,
+and exit paging. No guest or hardware results for this candidate yet.

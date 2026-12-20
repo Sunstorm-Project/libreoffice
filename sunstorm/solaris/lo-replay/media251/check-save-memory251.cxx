@@ -23,13 +23,13 @@ struct Allocations {
     }
 };
 
-static size_t run(const std::string& data, int bits, int level, size_t chunk) {
+static size_t run(const std::string& data, int bits, int level, size_t chunk, int compression = 6) {
     Allocations a;
     z_stream z{};
     z.opaque = &a;
     z.zalloc = Allocations::allocate;
     z.zfree = Allocations::release;
-    assert(deflateInit2(&z, 6, Z_DEFLATED, bits, level, Z_DEFAULT_STRATEGY) == Z_OK);
+    assert(deflateInit2(&z, compression, Z_DEFLATED, bits, level, Z_DEFAULT_STRATEGY) == Z_OK);
     std::vector<unsigned char> buf(chunk), result;
     for (size_t i=0; ; ) {
         size_t n = std::min(chunk, data.size()-i);
@@ -76,6 +76,8 @@ int main() {
     }
     for (const auto& x : {std::string(), noise.substr(0,8191), noise.substr(0,8192),
                           noise.substr(0,8193), noise.substr(0,100001), xml, noise}) {
+        auto backup = run(x,15,8,16384,Z_BEST_COMPRESSION);
+        assert(run(x,15,5,16384,Z_BEST_COMPRESSION) < backup);
         auto zip = run(x,-15,8,32768);
         assert(run(x,-15,5,8192) < zip);
         auto png = run(x,15,8,8192);
