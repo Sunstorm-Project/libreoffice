@@ -72,10 +72,23 @@ def assemble(args):
         require(old.needed == new.needed and old.defs == new.defs and old.refs == new.refs
                 and old.weak_refs == new.weak_refs, 'Cairo ABI mismatch')
         selected[name] = args.flat_cairo
+    font_raw = args.raw
+    if args.engine_controls:
+        require(args.shared_unwind and args.shared_fonts, 'Missing shared runtime or font build')
+        font_raw = args.engine_controls
+        for name in modules:
+            old = audit['Image'](font_raw/name)
+            new = audit['Image'](args.raw/name)
+            require(old.defs == new.defs and old.needed == new.needed and
+                    'libstdc++.so.6' in new.needed and new.weak_refs <= old.weak_refs and
+                    new.refs-old.refs == {'__wrap__Unwind_Resume'} and
+                    'dl_iterate_phdr' in old.refs-new.refs and
+                    old.refs-new.refs <= {'dl_iterate_phdr','abort','malloc','free'},
+                    ('Unexpected engine relink', name))
     if args.shared_fonts:
         require(args.flat_cairo, 'Shared fonts require the flat Cairo control')
         font = runpy.run_path(str(here/'cairo251/one-font.py'))
-        font['select'](args.shared_fonts, selected, base, program, args.raw, audit['Image'])
+        font['select'](args.shared_fonts, selected, base, program, font_raw, audit['Image'])
     selected[Path('office-run.sh')] = here/'office-run.sh'
     for src in selected.values():
         require(src.is_file(), src)
@@ -214,6 +227,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--engine-controls', type=Path)
     parser.add_argument('--font-unwind', type=Path)
     parser.add_argument('--shared-unwind', type=Path)
     parser.add_argument('--shared-fonts', type=Path)

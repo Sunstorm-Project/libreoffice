@@ -5072,3 +5072,25 @@ with negative cases, curl staging checks and 3168 manifest hashes passed.
 Manifest SHA256 2895d9a19d32f12226c0ebb9bcdee2ee4afdc81d199fe55cc8fe1bf7b5cecfc1.
 No new guest or hardware measurement. Test exception propagation through
 Motif callbacks and Writer filter failures during integrated qualification.
+
+### 201 — ordered application and core exception cleanup
+
+From a fresh directory in the cross-builder with desktop251.py run
+`python3 engine-unwind251.py RUNTIME198 FONT197 SAX195 DOC124 VIEW139 DRAW144_IMAGES FORMATTER_HINT CORE149_MAP`.
+Supply the formatter demand hint object and core version script. Compare
+the control links against their original stripped binaries. The first
+Writer control differed by 64 bytes until the historical MS filter,
+ICG and text conversion exclusions were restored. All four then matched
+byte for byte. Use the shared directory as the new raw input. Reapply
+lookup-layout251.py, lookup-demand251.py and lookup-reuse251.py in order.
+Pass the old 197 raw directory as --engine-controls alongside both 200
+unwind options, using the new raw and placed directories for staging.
+
+All four relocation comparisons and negative cases, 225-image audit,
+curl staging and 3168 checksums passed. Manifest SHA256
+d744ff7afdfb9594261a68cef9ce724b9adf14d169ac685c16b5a44bfb2fd3ae.
+Only the four requested program images changed from 200, with identical
+export name and needed library sets. 101 clients now import the helper.
+The additional 112720 bytes saved on disk bring the reduction from 197
+to 2854472 bytes. Runtime cleanup, visual operation and 16 MiB paging
+remain pending. No guest or physical run in this batch.
