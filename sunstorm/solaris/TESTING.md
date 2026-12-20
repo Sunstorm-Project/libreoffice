@@ -4537,3 +4537,31 @@ All 3168 files, curl checks and relocation checks passed. SHA256SUMS
 digest 1626f576b77d753c2b334fc89f9cdb085a1c5fc724fd4264afb9e8baf188e679.
 Check deferred configuration loads, editing, override persistence across
 reopen and exit reads together with the outstanding suite changes.
+
+### Registry directory placement, trials 177 and 178
+
+The 173 guest trace counted 22867968 read bytes from types/offapi.rdb.
+This includes read-ahead and entity bodies. Repeat trial 176 staging
+with --registry-layout on a fresh unmodified registry source. The build
+appends standard UNOIDL directories and names to types.rdb and
+types/offapi.rdb, changing only the root offset in the original bytes.
+Every leaf retains its absolute offset. No runtime preload or new reader
+is needed. The installed pair grows by 136040 bytes. Leave oovbaapi.rdb
+unchanged. Compare the installed program directories with
+
+    python3 check-registry-layout251.py "$before" "$after"
+    python3 check-registry-path251.py "$reader" "$after"
+
+Use the 147 reader.cxx. The extracted reader probe visited 5376 leaves
+and 143 modules across all three files. Truncated headers, invalid root
+offsets and excessive counts were rejected. The first breadth-first
+layout increased the sum of distinct directory pages per office lookup
+from 10546 to 13877 and was rejected. In 178 align the appended area and
+keep each namespace with its descendants. For all 4011 office entries
+the sum fell to 9287 with maximum 4 unchanged. The union shrank from 76
+to 30 pages. For 436 core entries the sum fell from 954 to 725, maximum
+3 to 2, union 12 to 4. Counts model successful binary searches of whole
+entries and names on 4096-byte pages, excluding the once-read header,
+leaf data and cache reuse. Actual SS2 reads and paging remain unmeasured.
+All 3168 checksums, curl and relocation tests passed. SHA256SUMS digest
+019c2680cb504e0c95ec7a3d2582a5d74839e77a33d37ee026f4fb649349b2f5.

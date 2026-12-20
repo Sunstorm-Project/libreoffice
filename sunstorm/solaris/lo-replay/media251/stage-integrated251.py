@@ -143,6 +143,13 @@ def assemble(args):
             for name in layout['refresh_shared'](out/program):
                 paths[program/name] = digest(out/program/name)
                 print('updated private provider layout', name)
+        if args.registry_layout:
+            pack = runpy.run_path(str(here/'registry-layout251.py'))['pack']
+            for rel in (program/'types.rdb', program/'types/offapi.rdb'):
+                target = out/rel
+                require(digest(target) == paths[rel], rel)
+                target.write_bytes(pack(target.read_bytes()))
+                paths[rel] = digest(target)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
@@ -154,6 +161,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--flat-cairo', type=Path)
+    parser.add_argument('--registry-layout', action='store_true')
     parser.add_argument('--refresh-shared', action='store_true')
     parser.add_argument('--definition-index', action='store_true')
     parser.add_argument('--relative-runs', action='store_true')
