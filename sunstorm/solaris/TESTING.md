@@ -7401,3 +7401,35 @@ bytes and 1580 to 1604 data bytes with 118 BSS bytes unchanged. This
 does not establish resident savings. Include mixed pinned and unpinned
 lists, capacity changes, close and reopen in the next integrated guest
 test. No new guest run or physical qualification for this change.
+
+### Registry string reuse before decoding
+
+Use the private run 128 inputs and the shared-text variant of the full
+configuration build. This includes the compact map and font group changes.
+Use its candidate/libconfigmgrlo.so as the configmgr input before component
+indexing in the combined stage.
+
+    bash "$media/config-node-build251.sh" "$base128" "$out" shared-text
+    cd "$tree/libreoffice/share/registry"
+    python3 "$media/check-config-text251.py" main.xcd writer.xcd calc.xcd draw.xcd
+    python3 "$media/check-config-text251.py" GenericCommands.lazy WriterCommands.lazy CalcCommands.lazy DrawImpressCommands.lazy
+
+The 31-unit SPARC builds matched byte for byte. The control link and
+dynamic contract checks passed. Before staging the stripped candidate
+was 505400 bytes versus 505392 for the previous font-groups input.
+SHA256 e8dd04838148768a742749bd989f293daf8d80c4c15708b4515982dd37178d16.
+
+The generated helper uses the existing per-parser arrays. It compares all
+ASCII bytes with the cached UTF-16 units before sharing a reference.
+Non-ASCII requests still pass through the XML decoder. The host test uses
+a stand-in decoder and samples XML names and leaf values regardless of
+schema type, resetting per component. It checks collisions, eviction,
+embedded zero, lengths, multibyte inputs and decoder errors with ASan
+and UBSan. In the run 275 XML samples the helper avoided 2186/5448 name
+and 1106/2591 value conversions. Separate optional command samples avoided
+4393/6818 and 1748/4570 respectively. These are synthetic conversion
+counts. The application may never request some of these inputs.
+
+Check real XML parsing, locale overrides, startup, edit, save, reopening,
+first and repeat menu visits, CPU and paging in the next combined guest
+run. No measured heap benefit or physical result yet.
