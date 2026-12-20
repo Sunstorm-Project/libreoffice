@@ -327,6 +327,11 @@ def assemble(args):
                 paths[program/name] = digest(out/program/name)
             for name in compact['source_names'](out/program):
                 paths[program/name] = digest(out/program/name)
+        if args.lazy_buckets:
+            require(args.component_index, 'Run after final component layout')
+            buckets = runpy.run_path(str(here/'lookup-buckets251.py'))
+            name = buckets['stage'](out/program)
+            paths[program/name] = digest(out/program/name)
         if args.filter_defaults:
             stage_defaults = runpy.run_path(str(here/'filter-defaults251.py'))['stage']
             for target, data in stage_defaults(out/'libreoffice/share/registry').items():
@@ -370,6 +375,7 @@ if __name__ == '__main__':
     parser.add_argument('--compact-names', action='store_true')
     parser.add_argument('--module-probes', action='store_true')
     parser.add_argument('--component-index', action='store_true')
+    parser.add_argument('--lazy-buckets', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
     parser.add_argument('--font-unwind', type=Path)

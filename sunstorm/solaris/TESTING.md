@@ -6128,3 +6128,36 @@ bfa4921feb50cdc9d4663c773c2e1a04f861a45a711ea4fdc0c6782069f075d4.
 Check live overrides, locale, listener lifetime and repeated reads
 after eviction in the next combined guest run. No guest RAM, CPU
 or paging improvement established by these host results.
+
+## 236 Lazy call lookup order
+
+For 232 use SST251_BY_SECTION=1 and SST251_UFS_PREFIX=/export/home/lo37/
+with read-reuse251.py on the 231 installed tree. Summing just the
+six open and reopen markers (excluding End), the core saw 174399 KiB
+of text, 76829 KiB of dynamic strings and 65412 KiB of read-only data.
+Distinct dynamic string ranges summed per marker were 6271 KiB.
+This includes read-ahead. Changing bucket counts with new layouts
+increased modeled misses for several scopes and was rejected.
+
+Add --lazy-buckets to 235 staging, keeping the existing bucket count,
+table sizes, symbols, names and relocation indices. Preserve every
+bucket queried by an eager relocation of the core or three engines.
+Pin unresolved lazy requests too. Within the rest, move names targeted
+by lazy calls to the front with a stable partition. Only the core
+had eligible improvements. From media251 run
+
+    python3 check-lookup-buckets251.py "$control/tree/libreoffice/program" "$candidate/tree/libreoffice/program"
+
+Only libsofficeapp.so changed. Checked the 18874 symbol entries,
+434 changed buckets, eager probe identity and lazy targets including
+missing lookups. Five corruptions were rejected. All 3168 file
+checksums, launcher controls, curl staging and four loader bias and
+corruption checks passed. Manifest SHA256
+501384ae726e9ef015cf9723fba7837cd499c62c08d83c58c9a8097e8aeb1f3e.
+
+Probing the core once per PLT symbol per image takes 20843 comparisons
+versus 21761. The 45 eager page models were identical. No regression
+in 45 models including PLT across three apps, three lookup scopes
+and five capacities. These are synthetic streams. Calls may never
+execute or bind earlier in a different library. No measured startup,
+CPU or RAM saving. Validate actual first-use paths in the next batch.
