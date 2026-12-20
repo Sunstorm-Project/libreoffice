@@ -5995,3 +5995,37 @@ host initializer checks at three load biases including corrupt inputs.
 Manifest SHA256 for 231 is
 81ce1b40ebfc6cfa8db48aa49a8d50c2f4a6dd0b22458be0532422b964a122e4.
 Guest and hardware measurements remain pending.
+
+## 232 Integrated SS2 run after 231
+
+Repeat 226 with 231 media (4d15248a7). Verified all 3168 installed
+files after the 64 MiB installation halted. The separate Solaris
+2.5.1 QEMU SS2 measurement used 16 MiB, 8-bit X, 4 MiB/s disk cap
+and one application at a time. Use suite-traffic251.py with
+--split-navigation, phase-cost251.py with --marked and
+compare-suite251.py with --check-render against 226.
+
+| App | Guest reads MiB | CPU seconds | Major faults | Peak process RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 717.00 → 669.61 | 51.903 → 48.631 | 94559 → 89497 | 9764 → 9940 |
+| Writer | 649.67 → 628.43 | 50.309 → 47.773 | 87508 → 85145 | 9560 → 9888 |
+| Draw | 683.64 → 675.12 | 55.230 → 54.000 | 93438 → 92062 | 9808 → 9700 |
+
+Guest reads fell from 2050.31 to 1973.16 MiB including swap
+542.88 → 523.09 and core 508.18 → 490.80. Excluding exit and
+between-process gaps, reads fell from 1746.76 to 1674.82 MiB.
+Down navigation improved from 21.00 to 13.71 MiB while back rose
+13.95 → 14.53. Initial opens and reopens still cost 1303.41 MiB
+including the gaps. At the configured cap even the smallest initial
+open (Writer, 183.24 MiB) requires over 45 seconds of reads.
+
+All 17 content probes passed. Formula and values, Writer paragraphs
+and 24 Draw paragraphs survived save and reopen. All eight Calc and
+seven Draw frames matched 226 exactly. Six of ten Writer frames
+matched exactly. Home, save, reopen and end each differed only in
+one 2×16 rectangle consistent with a blinking caret. RGB inversion
+matched within two levels on home and save and exactly on the rest.
+
+One paired observation cannot isolate individual changes or establish
+repeatability. Paging remains severe, two peak RSS values increased
+and interactive usability remains unproven. Hardware checks pending.
