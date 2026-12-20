@@ -4452,3 +4452,27 @@ Of 586.20 MiB, .text accounted for 276.92, .dynstr 105.41, .rodata 103.89,
 .dynsym 39.40 and .hash 16.09 MiB. The 169 map relink matched the stripped
 core byte for byte. Counts include read-ahead and repeated reads. They
 are neither memory sizes nor guaranteed savings. Paging remains excessive.
+
+### Private weak functions, trial 174
+
+For the closed 172 package only, repeat the 117 inventory, check, maps
+and verify commands with --weak-functions on each command. Use the
+installed tree for inventory and both installed program directories
+for verify. Start from the active map for each library including Draw's
+split provider map. Relink both variants with identical inputs, strip,
+apply lookup-layout251.py, lookup-demand251.py and lookup-reuse251.py
+and stage as for 172. Do not reuse the plan after changing the package.
+A symbol in another image, even an undefined weak reference, excludes
+that name. No objects or type data qualify. This test does not cover
+external plugins, string-based lookup or runtime interposition.
+
+All four raw controls matched 169 byte for byte. The staged dynamic
+contracts retained dependencies, SONAME and all symbols except the
+planned default-visible weak C++ function definitions. Core, Writer,
+Calc and Draw respectively lost 594, 124, 212 and 22 exports, saving
+140544, 22240, 74256 and 6144 file bytes. No other files changed.
+Sectionless inventory, relocation checks and negative cases, curl
+staging and all 3168 manifest entries passed. SHA256SUMS digest
+8b45627ecc3749820447b943d7f2c43df2d0890391c8a0e70989505f8a58f7f2.
+This remains opt-in pending combined guest coverage including first
+use of deferred providers. File size does not predict resident savings.
