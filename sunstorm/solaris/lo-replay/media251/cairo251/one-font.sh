@@ -2,6 +2,12 @@
 # Build in a new scratch directory using the same pinned Cairo recipe.
 set -euo pipefail
 dest=$PWD
+recipes=$(cd "$(dirname "$0")" && pwd)
+if [[ $# != 2 && ( $# != 3 || $3 != --bounded-glyphs ) ]]; then
+    echo 'expected FLAT_DIR BANDS_OBJECT [--bounded-glyphs]' >&2
+    exit 2
+fi
+budget=${3-}
 flat=$1
 bands=$2
 test -f "$flat/surface.o" && test -f "$flat/visual.o" && test -f "$bands"
@@ -21,6 +27,9 @@ for k in "${!objects[@]}"; do
     count=$((count+1))
 done
 test "$count" = 3
+if [[ $budget == --bounded-glyphs ]]; then
+    python3 "$recipes/glyph-budget251.py" "$t/cairo/builddir" "$dest/glyphs" >"$dest/glyph-sizes.log"
+fi
 for mode in control shared;do
     mkdir "$dest/$mode"
     (
@@ -30,6 +39,17 @@ for mode in control shared;do
         if test "$mode" = shared;then
             args=(-Wl,-u,FT_Get_Glyph,-u,FT_GlyphSlot_Embolden)
             archive=()
+            if [[ $budget == --bounded-glyphs ]]; then
+                count=0
+                for k in "${!objects[@]}"; do
+                    if [[ ${objects[k]} == */cairo-scaled-font.c.o ]]; then
+                        cmp "${objects[k]}" "$dest/glyphs/control.o"
+                        objects[k]="$dest/glyphs/bounded.o"
+                        count=$((count+1))
+                    fi
+                done
+                test "$count" = 1
+            fi
         fi
         source <(sed -n '1,5p' /out/media251/cairo251/deps.inc)
         rel251 "$fc" "${args[@]}" "$t"/fontconfig/src/.libs/*.o "$t/freetype/instdir/lib/libfreetype.a" "$w/LinkTarget/StaticLibrary/libexpat.a" "$w/LinkTarget/StaticLibrary/libzlib.a"

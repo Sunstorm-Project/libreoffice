@@ -7535,3 +7535,49 @@ No guest or hardware result yet. Check real font faces, cache clear,
 vertical layout, long selections, scrolling, shutdown and paging with
 the other rendering changes. Host A8 checks cover batching and positions
 and cannot qualify X output or imply a reduction in resident memory.
+
+### Build 284 private Cairo budgets
+
+In an empty host scratch directory use the same unpacked Cairo input as
+the cross-build. The diagnostic script temporarily edits this private
+copy, restores it and rebuilds. Use the project's pinned Ninja target.
+
+    mkdir source
+    cp -R "$c"/{src,meson.build,meson.options,version.py,meson-cc-tests,util,boilerplate} source/
+    mkdir source/subprojects
+    cp source/src/cairo-scaled-font.c original.c
+    meson setup native source --wrap-mode=nofallback --buildtype=release -Dtests=disabled \
+        -Dglib=disabled -Dxlib=disabled -Dxcb=disabled -Dfontconfig=enabled -Dfreetype=enabled
+    ninja -C native src/libcairo-lo.so.2.11804.4
+    python3 "$media/cairo251/check-glyph-budget251.py"
+
+Each triple reports pages, idle scaled fonts and cumulative glyph slot
+allocations. All six alternate settings reproduced the original A8
+pixels over three passes of 95 positioned glyphs at 8, 16, 24, 32 and
+96 sizes. Select 96 pages and 32 idle scaled fonts. This kept all 3040
+slots across three passes at 32 sizes. With only 24 idle fonts all 3040
+slots were rebuilt on every pass. At 96 sizes the chosen setting kept
+96 pages and 32 idle fonts versus 288 and 94 originally. It allocated
+27360 slots versus 9120 over those three passes. This is a CPU risk for
+large font working sets. Live referenced fonts are outside the idle limit.
+
+Run one-font.sh in separate clean cross-build directories with the same
+flat X11 inputs and banded compositor as 197, first without options and
+then with --bounded-glyphs following the two paths. The original shared
+Cairo matched 197 byte for byte. The scaled-font object control matched
+the original compiler input to the link. The candidate preserved its
+dynamic interface and the private Fontconfig library matched. The SPARC
+size object reported 208 bytes per glyph, 6680 per 32-glyph page and
+448 for the base scaled font. Nominal page storage drops from 3420160
+to 641280 bytes. This excludes image data, paths and other allocations.
+Cairo cache freezes may allow temporary growth. No measured RSS saving.
+
+For the run 282 staging command use the c2124619a renderer core and
+replace only shared/libcairo-lo.so.2 in a private copy of the shared
+font inputs with the bounded build. Before staging its SHA256 was
+3cc17b78634344df80badf5694be743df51bbffd988e6c68a1400b9b23d14381.
+Only Cairo and the core changed across the 3201 final files. Relocation,
+dependency, curl, launcher and manifest checks passed. Manifest SHA256
+9b2533b9252e0fe247e4d892e1cf2aa9f051e10e287ee84bf9f5d803da38385d.
+Check repeated redraws, font switching, cache release, CPU, heap and
+paging in combined emulation. Hardware verification is outstanding.
