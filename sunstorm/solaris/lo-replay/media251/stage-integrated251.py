@@ -213,6 +213,17 @@ def assemble(args):
             unwind = runpy.run_path(str(here/'shared-unwind251.py'))
             for name in unwind['stage'](args.shared_unwind, out/program, audit['Image'], require, args.font_unwind):
                 paths[program/name] = digest(out/program/name)
+        if args.verify_context:
+            require(args.shared_unwind, 'Verification service requires shared exception runtime')
+            rel = program/'libxmlsecurity.so'
+            prior = out/rel
+            control, candidate = (args.verify_context/mode/rel.name for mode in ('control', 'candidate'))
+            require(control.read_bytes() == prior.read_bytes(), 'Verification service control changed')
+            old, new = (audit['Image'](path) for path in (control, candidate))
+            require(all(getattr(old,k) == getattr(new,k) for k in ('defs','needed','refs','weak_refs')),
+                    'Verification service interface changed')
+            prior.write_bytes(candidate.read_bytes())
+            paths[rel] = digest(prior)
         if args.motif_metrics:
             require(args.font_unwind, 'Motif metrics require integrated font client')
             rel = program/'libvclplug_genlo.so'
@@ -323,6 +334,7 @@ def assemble(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--verify-context', type=Path)
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
     parser.add_argument('--motif-metrics', type=Path)

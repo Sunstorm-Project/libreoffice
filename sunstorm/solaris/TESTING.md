@@ -5590,3 +5590,38 @@ Writer Page Down rose from 0.513 seconds and 1.44 MiB to 1.024 seconds
 and 6.00 MiB across its marked interval. The first half-second capture
 was unchanged. Recheck navigation and paging before accepting this
 layout as a usability improvement. Physical hardware remains untested.
+
+### 219 Verification context lifetime experiment
+
+In 218 the three open phases read libxmlsecurity.so and libxsec_xmlsec.so
+even for the blank Calc and Writer workloads. Reads alone cannot identify
+a service caller. ImplVerifySignatures initializes the security context
+before its existing unsigned-package return. The opt-in trial moves
+the upstream storage probe and that return ahead of manager construction.
+It does not change the signature formats, PDF handling, verifier calls,
+trust rules or linked dependencies. A supplied stream or an OOXML storage
+still reaches initialization. If probing throws, initialize as before so
+an initialization failure retains priority, otherwise rethrow. An unsigned
+package that takes the existing early return no longer requests a context
+and therefore cannot report an error from an unused context.
+
+Use the signature-service251.sh dry-run recipe with Library_xmlsecurity
+and /src/xmlsecurity/source/component/documentdigitalsignatures.cxx.
+In fresh cross-build scratch run
+
+    python3 "$media/check-verify-context251.py" /src/xmlsecurity/source/component/documentdigitalsignatures.cxx
+    python3 "$media/verify-context251.py" "$commands" "$shared198/libstdc++.so.6" "$eh205/standard/shared"
+
+The control reproduced both the original SPARC object and 205 client.
+The first trial exposed a simultaneous storage and context failure ordering
+difference. With the revised exception path the original and candidate
+each passed 64 counted host dispatch cases. The stripped library grew
+300 bytes. Add --verify-context pointing to this control/candidate pair
+to 217 staging. Only libxmlsecurity.so changed. The dependency audit,
+curl staging, launcher diagnostics and 3168 manifest checks passed.
+Manifest SHA256 05f4126992c21219333af9728e17843aaca1e5a51187e0cb1d33495174c37fe1.
+
+The tests use doubles. Keep this experimental until real unsigned, signed,
+malformed and encrypted ODF, macro signatures, OOXML, PDF, absent service
+and repeated verification cases agree with the control. No measured
+reduction in startup, RAM or paging is established by this build.
