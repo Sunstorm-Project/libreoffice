@@ -7176,3 +7176,34 @@ Both 3168-file manifests, expected changed set, repeat application,
 and curl checks passed. Candidate manifest SHA256
 f9673fbc75a989d2d86aa0b11d8faeba7fd4c6160866a37f2f88ccf345c5b989.
 Pending combined QEMU qualification and physical SPARC tests.
+
+### 270. Shared configuration arguments and history operations
+
+Run `python3 history-demand251.py /src TRIAL` from media251 with an
+existing trial directory. Repeat the 266 core link replacing the
+comphelper/source/misc/configurationhelper and unotools/source/config/historyoptions
+objects in both inputs and order.ld. Use the stock verbose commands
+with -Os -ffunction-sections appended. Require byte-identical original
+objects first. Keep the 269 lookup pass for subsequent combined staging.
+
+Build the one or two UNO arguments in the final sequence. Preserve
+nodepath, optional all-locales argument and requested access mode.
+Open the history capacity settings read-only. Keep the writable
+history separate. Read capacity once per operation, reuse the item
+and order containers and recount after a truncation flush. Avoid
+reordering a newly inserted sole entry. Stop before unsigned wrap
+when removing all entries at capacity zero.
+
+Run `python3 check-history-demand251.py TRIAL/historyoptions.cxx`.
+The host harness compiled the generated truncation function with
+test doubles. All 16899 length/capacity combinations passed, checking
+descending references, both removals, enumeration and flush counts.
+The SPARC controls matched. Object sizes decreased by 644 and 215
+bytes. The stripped core fell from 57380104 to 57379368 bytes with
+unchanged dynamic exports, SONAME and dependencies. SHA256
+92b7cb75b6bfa95ee22057a331e862dbfb78fb610a28c078f14eac08836be746.
+
+Still check configuration access in both locale modes, overrides,
+pinned and recent document order, disabled history, profile persistence,
+startup and close traffic with the combined guest. No runtime saving
+or physical hardware result inferred.
