@@ -5552,3 +5552,41 @@ Actual reads, peak RSS, CPU and paging remain unmeasured for this build.
 All four relocation comparisons and negative cases, 225-image audit,
 curl checks, launcher fixtures and 3168 manifest checks passed.
 Manifest SHA256 2e042e8dccc7b914e503e356b924a01c220cbf17c4abfbf04146db96c5b23090.
+
+### 218 Combined SS2 run on the 217 image
+
+The 217 ISO and stopped UFS installation passed all 3168 inventory
+checks. Installation used a private 64 MiB b disk -r boot. X reported
+8 planes. The test used a new child overlay at 16 MiB and 4194304 B/s.
+Repeat the 213 measurements with 213 as full-frame reference and 173
+as the fixed document probe reference. UFS layout changed. QEMU closed
+after all three applications and the image check passed.
+
+| App | Read MiB | Swap read MiB | Write MiB | Peak RSS KiB | CPU s | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 721.23 | 183.26 | 130.79 | 9596 | 53.217 | 95206 |
+| Writer | 666.09 | 170.57 | 115.94 | 9716 | 53.470 | 90048 |
+| Draw | 709.12 | 196.69 | 138.44 | 9608 | 56.825 | 95367 |
+
+Total reads fell from 2138.70 to 2096.45 MiB and swap reads from
+555.43 to 550.52 MiB. Repeating the 215 section analysis, .text reads
+fell from 669.06 to 640.82 MiB and repeated .text reads from 607.41 to
+581.85 MiB. Of the latter, core repeats fell from 233.02 to 217.02 MiB
+and module repeats from 73.95 to 66.54 MiB. Reads include read-ahead.
+This combined comparison cannot isolate any individual change.
+
+Sampled CPU fell from 169.770 to 163.512 seconds. Major faults increased
+from 267273 to 280621. Without the two exit intervals per app, Writer CPU
+fell from 46.162 to 45.519 seconds and faults from 75067 to 74201.
+Exit sampling coverage varies. Draw save measured 4.151 seconds after
+15.116 in 213 and 4.277 in 173. The cause of the spike remains unknown.
+
+All three saved files, reopening checks and 17 content probes passed.
+Full-frame matches were 8/8 Calc, 5/10 Writer and 6/7 Draw. Remaining
+differences were confined to caret-sized regions. No historical navigation
+reference met tolerance. First recurring exact settled down/back samples
+in seconds were 2.543/2.030 Calc, 1.024/1.527 Writer, 2.044/2.029 Draw.
+Writer Page Down rose from 0.513 seconds and 1.44 MiB to 1.024 seconds
+and 6.00 MiB across its marked interval. The first half-second capture
+was unchanged. Recheck navigation and paging before accepting this
+layout as a usability improvement. Physical hardware remains untested.
