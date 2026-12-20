@@ -5351,3 +5351,23 @@ page-number traversal, wrapping and font changes during qualification.
 The four relocation comparisons and negative cases, 225-image audit,
 curl checks, host launcher fixtures and 3168 manifest checks passed.
 Manifest SHA256 1bde84838800a24a0e335b99b9749ac1d960da03b7cc4fecb2f60b9b42031822.
+
+### 212. SS2 document rendering checks and installer preparation
+
+Run python3 ss2-16/compare-suite251.py REFERENCE CANDIDATE --check-render
+from lo-replay. This adds exact RGB comparisons for settled document
+regions after the full-frame report and saved document checks. The two
+positions per app come from the 1152 by 900 GX captures of batch 173.
+They cover the Writer text on both pages, Calc values and scrolled row
+labels, and both Draw pages. The fixed shift on reopen follows the CDE
+window placement observed in both runs. Review changes to placement,
+fonts or colors against the whole frame before changing these references.
+The probes exclude the blinking Writer caret and do not qualify the
+surrounding controls or supersede the historical navigation checks.
+
+Host replay of batches 173 and 180 matched all 17 probes in each.
+Substituting the down capture for back failed in all three apps.
+Full frames matched for 8 of 8 Calc, 5 of 10 Writer and 6 of 7 Draw
+captures. These results apply only to the earlier QEMU runs.
+The batch 211 ISO passed package-ufs251.py --iso verification for
+3168 files including owner execute bits.

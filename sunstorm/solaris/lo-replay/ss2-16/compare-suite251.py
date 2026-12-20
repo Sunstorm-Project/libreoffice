@@ -1,5 +1,6 @@
 """Compare complete SS2 qualification batches. Report every changed frame for review."""
 import argparse
+from hashlib import sha256
 import runpy
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -14,6 +15,45 @@ apps = {
     'writer': ('warm-writer', '.odt', 'open edit break second home down back save reopen end'),
     'draw': ('warm-draw', '.odg', 'open select home down back save reopen'),
 }
+
+
+# Settled GX captures from batch 173. Sample the edited content away
+# from the blinking caret. Calc's second probe checks the scrolled row labels.
+probes = {
+    'writer': (
+        ((254, 240, 340, 265), '13de2a367fb6540f8fcc85d9a88f34c5ebfddf809e82c19a99255058dcf8c8a3'),
+        ((254, 656, 328, 678), 'c13c1f1517b6f5af0e07a0cbb6e4fdbdadb844a28cd04812519ee4203638f43a')),
+    'calc': (
+        ((100, 174, 120, 202), 'e3019623d7c4a75a5b431d66585618801f14b77bec8faae304d83abb631cb59c'),
+        ((10, 173, 39, 220), '6e615237f5a0a284957f322e400891a72954d9213e52903c1f2055f959873ab2')),
+    'draw': (
+        ((445, 236, 744, 290), '308da192e3761798e518f5bfef36397ab142e6a60bfc4d23d99d33d64cf4fb2f'),
+        ((445, 260, 744, 314), '9a09d752fd8d0d9b0d7a3e3904bc4a1dd379da90ac4d13b311bf851b866fca74')),
+}
+
+
+def check_render(vm):
+    failures = []
+    for app, (folder, _, _) in apps.items():
+        phases = ['home', 'down', 'back', 'save', 'reopen']
+        if app == 'writer':
+            phases.extend(['second', 'end'])
+        for phase in phases:
+            box, expected = probes[app][phase in ('down', 'second', 'end')]
+            # CDE places the reopened window five pixels right and 23 up.
+            if phase in ('reopen', 'end'):
+                a, b, c, d = box
+                box = a+5, b-23, c+5, d-23
+            path = vm/folder/f'{app}-{phase}.png'
+            with Image.open(path) as im:
+                if im.size != (1152, 900):
+                    raise ValueError((path, im.size))
+                actual = sha256(im.crop(box).convert('RGB').tobytes()).hexdigest()
+            if actual != expected:
+                failures.append((path.name, box, actual))
+    if failures:
+        raise ValueError(('render probe mismatches', failures))
+    print(vm.name, 'all 17 content probes matched batch 173')
 
 
 def counters(vm):
@@ -106,5 +146,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('reference', type=Path)
     parser.add_argument('candidate', type=Path)
+    parser.add_argument('--check-render', action='store_true',
+                        help='require exact settled content probes on the candidate')
     args = parser.parse_args()
     compare(args.reference, args.candidate)
+    if args.check_render:
+        check_render(args.candidate)
