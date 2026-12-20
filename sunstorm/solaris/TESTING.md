@@ -5625,3 +5625,18 @@ The tests use doubles. Keep this experimental until real unsigned, signed,
 malformed and encrypted ODF, macro signatures, OOXML, PDF, absent service
 and repeated verification cases agree with the control. No measured
 reduction in startup, RAM or paging is established by this build.
+
+### 220 — reject first-touch string placement on the 217 images
+
+Run `python3 lookup-study251.py INSTALL/tree/libreoffice/program` from
+lo-replay/media251 on the stage used in 218. The host study repacks
+strings in memory using the existing ELF checks. It models both relocation
+sections in core then application lookup scope, with 16 through 256
+4 KiB LRU pages. The current results reproduced the original page walker.
+
+At 128 pages, the current Writer/Calc/Draw miss counts were 4432/4762/4312.
+Ordering by first visit in Writer then Calc then Draw gave 4076/4614/4535.
+Interleaving visits gave 5443/4797/3811. Keeping the core untouched gave
+4302/4546/4318. All three alternatives regress at least one application.
+Keep the current layout. The model excludes OS activity, code, data and
+actual runtime binding order. No guest run or measured saving in this step.

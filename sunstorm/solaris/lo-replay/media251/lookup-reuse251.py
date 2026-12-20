@@ -42,7 +42,7 @@ def symbol_pages(name, image, i):
         yield name,page
 
 
-def pages(images, app, sections, scope):
+def pages(images, app, sections, scope, visit=symbol_pages):
     tables = {}
     for n in scope:
         image = images[n]
@@ -52,7 +52,7 @@ def pages(images, app, sections, scope):
         for name in (core,app):
             image = images[name]
             for i in requests(image, section):
-                yield from symbol_pages(name,image,i)
+                yield from visit(name,image,i)
                 text = image.names[i]
                 for n in scope:
                     provider = images[n]
@@ -60,7 +60,7 @@ def pages(images, app, sections, scope):
                     k = lib['bucket'](text,nb)
                     yield n,(off+8+4*k)//4096
                     for j in chains.get(k,()):
-                        yield from symbol_pages(n,provider,j)
+                        yield from visit(n,provider,j)
                         if provider.names[j]==text and provider.sy[j][-1]:
                             break
                         yield n,(off+8+4*(nb+j))//4096
