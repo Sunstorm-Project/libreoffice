@@ -21,8 +21,6 @@ else
     mkdir "$state/profile" "$state/profile/user"
     cp /mnt/lean-profile.xcu "$state/profile/user/registrymodifications.xcu"
 fi
-cp /mnt/blank.odt "$d"
-chmod 600 "$d/blank.odt"
 base=/mnt/libreoffice/program
 export LD_LIBRARY_PATH="$base:/usr/openwin/lib:/usr/dt/lib" LC_ALL=C
 export SST251_MOTIF=1
@@ -67,7 +65,7 @@ case ${1:-writer} in
   *) exit 2;;
 esac
 case ${1:-writer} in
-  calc|draw) cp "/mnt/${target##*/}" "$target"; chmod 600 "$target";;
+  writer|version|calc|draw) cp "/mnt/${target##*/}" "$target"; chmod 600 "$target";;
 esac
 echo "$target"
 if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
@@ -79,11 +77,15 @@ sampler=$!
 if test "${SST251_LINGU_TRACE:-0}" = 1; then
     /bin/ksh /mnt/lingu-watch251.sh "$pid" "$target" &
 fi
-sleep 5
-tail -5 log
-vmstat 5 6 | tee "$d/startup.vmstat"
-tail -5 log
-tail -4 process.log
+# The exercise parent already records system paging for the entire run.
+# Keep the short console sample for standalone diagnostics only.
+if test "${SST251_PARENT_VMSTAT:-0}" != 1; then
+    sleep 5
+    tail -5 log
+    vmstat 5 6 | tee "$d/startup.vmstat"
+    tail -5 log
+    tail -4 process.log
+fi
 wait "$pid" || {
     status=$?
     echo status=$status

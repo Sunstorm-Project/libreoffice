@@ -5303,3 +5303,26 @@ Manifest SHA256 ff4b7ec7d4cd5868ae89e0b72de1944025ce9888fdec780af3ac59c38f3a89de
 Earlier 105/106 slot peaks were sampled lower bounds, not measurements
 of this build or total live heap. Confirm the mapped SAL, heap span,
 paging, CPU, string operations and document round trips under Solaris.
+
+### 210 — remove duplicate startup instrumentation
+
+Repeat 209 staging with the updated launchers. Exercise runs already
+capture vmstat every five seconds for the whole run. The launcher now
+skips its separate sleep, two log reads, process tail and vmstat/tee
+pipeline when the parent owns sampling. Standalone diagnostics retain
+startup.vmstat. Keep per-process watch251, profile, serial phase, UI,
+save and error reporting. The exercise requires a live system sampler
+and nonempty output. Copy only the requested blank document and none
+for reopening.
+
+Run python3 check-launch251.py TREE with the staged tree. The 209
+control failed the single-sampler assertion. The 210 host Bash fixture
+passed six launch cases, standalone diagnostics and simulated office and
+system sampler failures. Stand-ins do not validate Solaris ksh job
+handling, actual vmstat buffering, GUI behavior or target savings.
+Repeat control and candidate workloads with identical instrumentation
+before comparing paging. No guest or hardware measurements in this batch.
+
+Four relocation checks and negative cases, 225-image audit, curl checks
+and all 3168 hashes passed. Manifest SHA256
+893279e666ab88f9618710eb372241697a77fccf2461e7dd30742a4b66308840.

@@ -12,12 +12,19 @@ esac
 run() {
     vmstat 5 > "$sample.vmstat" &
     watcher=$!
-    /bin/ksh /mnt/office-run.sh "$@" &
+    SST251_PARENT_VMSTAT=1 /bin/ksh /mnt/office-run.sh "$@" &
     process=$!
     status=0
     wait "$process" || status=$?
-    kill "$watcher" || :
-    uuencode "$sample.vmstat" "$sample.vmstat" >/dev/cua/a
+    # A dead system sampler must not count as a measured success.
+    if ! kill "$watcher" || ! test -s "$sample.vmstat"; then
+        echo "failure251 $sample vmstat $watcher" >/dev/cua/a
+        if test "$status" = 0; then status=1; fi
+    fi
+    wait "$watcher" 2>/dev/null || :
+    if test -s "$sample.vmstat"; then
+        uuencode "$sample.vmstat" "$sample.vmstat" >/dev/cua/a
+    fi
     if test "${SST251_UI_TRACE:-0}" = 1; then
         egrep '^(pending251|ui251|tree251) ' "lo251.$process/log" >/dev/cua/a || :
     fi
