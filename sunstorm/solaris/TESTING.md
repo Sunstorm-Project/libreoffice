@@ -6029,3 +6029,36 @@ matched within two levels on home and save and exactly on the rest.
 One paired observation cannot isolate individual changes or establish
 repeatability. Paging remains severe, two peak RSS values increased
 and interactive usability remains unproven. Hardware checks pending.
+
+## 233 Within-launch package reuse in 226 and 232
+
+Run the following from lo-replay/ss2-16 on both completed traces.
+
+    python3 startup-reuse251.py "$map" "$vm"
+    python3 startup-reuse251.py "$map" "$vm" --per-launch
+    python3 suite-files251.py "$map" "$vm"
+
+Reset seen offsets separately for each app and each open or reopen
+interval. Reopen includes End navigation per suite-traffic251.py.
+Count a sector by full installed path and 512-byte file offset.
+Exclude swap, metadata gaps and files outside the suite prefix.
+Run 232 matched every nonzero package path's open plus reopen byte
+total in suite-files251.py. Both reports reproduced across runs of
+the analysis. A synthetic sector read twice in each of six intervals
+gave 6144 bytes, 3072 repeated, 512 unique and 512 common to all six.
+
+| Package reads in MiB | 226 | 232 |
+| --- | ---: | ---: |
+| Total | 843.979 | 824.895 |
+| First per sector per launch | 183.666 | 183.201 |
+| Repeated within launch | 660.313 | 641.693 |
+| Distinct across six intervals | 46.152 | 46.036 |
+| Common to all six | 22.093 | 21.898 |
+
+The shared core accounted for 317448192 repeated bytes in 232.
+One core sector was read 23 times within a single interval. Draw
+reopen repeats increased from 125409280 to 126070784 bytes. Nearly
+all of the aggregate package improvement came from fewer repeats.
+Reads include speculative UFS read-ahead. Neither the 21.898 MiB
+intersection nor the 29–32 MiB per-launch distinct file traffic
+establishes a minimum RAM requirement or an initialization count.
