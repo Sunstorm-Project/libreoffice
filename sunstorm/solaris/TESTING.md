@@ -7097,3 +7097,57 @@ the regression to paging or a specific optimization. Host swap was
 active, and sampled QEMU host page-ins remained zero. Both guests
 stopped and the private overlays and installation ISO were removed.
 Usable performance remains unproven. No physical SPARC measurements.
+
+### 267. Compare CPU bursts across recorded SS2 runs
+
+Run `python3 lo-replay/media251/cpu-bursts251.py RUN_ROOT phases.log`
+from sunstorm/solaris with the matching phase report. The host tool
+reconciles per-phase CPU and fault counters across six watch251 logs
+before printing intervals with at least 3000 user ms or at least 800
+user ms without faults. Sample numbers identify the interval ending
+at that row. Elapsed time uses guest epoch seconds. A long sample gap
+does not demonstrate uninterrupted execution.
+
+Checked runs 173, 180, 213, 218, 226, 232, 239, 243, 248, 252, 259
+and 266. Raising reported Draw save CPU by 1 ms in a copy of 266
+rejected the report without output. Only 213 and 266 had qualifying
+fault-free intervals, both during Draw save. Sample 402 in 213 added
+10239 user ms in 12 seconds followed by 1007 user ms without faults.
+Sample 528 in 266 added 7872 user ms in 12 seconds followed by 4005
+user ms without faults. Draw save CPU was 15116 and 15520 ms
+respectively, versus 3475 to 5783 ms in the other ten runs. The
+pattern predates 260 through 266. Neither its cause nor the executing
+function can be inferred from counter samples. No new guest or
+hardware run.
+
+### 268. Recover visual timing without relaxing the capture threshold
+
+Run `python3 lo-replay/ss2-16/replay-nav251.py RUN266 RUN259` with
+the two validated run directories. This supersedes the missing visual
+timing observation in 266. The historical live comparison timed out
+on stale references. The hashes show exact matches to independently
+checked viewports, including both Writer caret states (2 by 16).
+Require the local settled hash to recur, two successive accepted
+frames and the live 2.5 second minimum for stopping. The first
+frame column gives the end of capture of the first frame in a pair.
+Sampling is roughly every 0.5 seconds of host time, from key dispatch.
+This measures visible results in QEMU, not input readiness or hardware
+latency.
+
+| Application | Page Down s | Return s |
+|---|---:|---:|
+| Calc | 2.5609 | 2.5441 |
+| Writer | 1.0293 | 0.5234 |
+| Draw | 2.5436 | 2.0415 |
+
+Across six probes 522.231 seconds of recorded capture followed the
+first qualifying stops. For future runs set SST251_NAV_REFERENCE to
+the validated run 266 root for all three apps, including warm Draw.
+Keep the separate settled screen and content checks. Shorter waits
+may affect paging and CPU totals. Establish a new comparison baseline
+before crediting application changes.
+
+Replayed the other eleven runs in 267 against 266 with
+`--alternate-caret RUN259`. Ten passed. Run 239 was excluded because
+Writer down and back differed by 109 and 27432 pixels respectively.
+The stale Calc reference also failed as expected. No guest launched.
