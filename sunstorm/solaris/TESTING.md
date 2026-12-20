@@ -5030,3 +5030,26 @@ trial directory first on LD_LIBRARY_PATH and the packaged program
 directory second on Solaris. Require exit zero for both passes through
 throw, catch, rethrow and destructor ordering. Still pending along with
 integrated package verification, guest workloads and physical checks.
+
+### 199 — integrated standard clients of the private unwinder
+
+Run `python3 shared-unwind251.py NEW_OUTPUT RUNTIME_DIR` beside desktop251.py
+in the 198 cross-builder, with RUNTIME_DIR from cpp-link.sh --shared-unwind.
+Add `--shared-unwind NEW_OUTPUT` to the 197 integrated staging command.
+The checked list covers 82 ordinary links whose stripped controls matched
+the selected files before dependency compaction. Of 117 paired links, 15
+differed from the historical base and 20 more have specialized selections.
+Preserve those custom builds until their own recipes are converted.
+
+Rebuilt the 82 pairs and runtime pair with the dedicated recipe and
+compared each byte for byte with the broader build. Staging passed the
+four relocation comparisons with negative cases, program audit (225 ELF
+images, 16 SDK dependencies), curl-stage-test251.py and all 3168 checksums.
+Manifest SHA256 e2f7b5e043db505cacf5d39bf7550a7c9926f63cc202d50f6580e751fa29783b.
+
+Compared with 197 only the runtime and 82 named clients changed. Exactly
+those clients import the alias and all retained their final dependency
+sets. Installed binaries shrank by 2313396 bytes, including 617380 across
+22 clients seen in run 173. This measures file size only. The three main
+application libraries still use their custom builds. Solaris exception
+cleanup, rendering, CPU, paging and memory remain unverified for this tree.

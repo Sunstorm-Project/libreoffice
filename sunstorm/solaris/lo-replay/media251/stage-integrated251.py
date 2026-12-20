@@ -137,6 +137,10 @@ def assemble(args):
             target.chmod(0o755 if src.stat().st_mode & 0o111 else 0o644)
             require(not target.is_symlink() and digest(target) == expected, rel)
             paths[rel] = expected
+        if args.shared_unwind:
+            unwind = runpy.run_path(str(here/'shared-unwind251.py'))
+            for name in unwind['stage'](args.shared_unwind, out/program, audit['Image'], require):
+                paths[program/name] = digest(out/program/name)
         # Relinking the signature provider restores its upstream curl dependency.
         curl = runpy.run_path(str(here/'curl-stage251.py'))
         curl['stage'](out/program, out/program/'lo_curl.so.4')
@@ -208,6 +212,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--shared-unwind', type=Path)
     parser.add_argument('--shared-fonts', type=Path)
     parser.add_argument('--flat-cairo', type=Path)
     parser.add_argument('--defer-menu', action='store_true')
