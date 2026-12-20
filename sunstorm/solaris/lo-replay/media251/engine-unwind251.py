@@ -17,7 +17,10 @@ def build(provider, fonts, sax, doc, view, slides, hint, version):
     runs = Path(inputs[1])
     if runs.name != 'runs.o' or inputs.count(str(d.o/runtime)) != 2:
         raise ValueError('Review ordered runtime inputs')
-    for mode in ('control', 'shared'):
+    modes = ['control', 'shared']
+    if os.getenv('SST251_READONLY_FRAMES') == '1':
+        modes.append('readonly')
+    for mode in modes:
         out = work/mode
         out.mkdir()
         d.logs = out/'logs'
@@ -25,12 +28,16 @@ def build(provider, fonts, sax, doc, view, slides, hint, version):
         args = inputs.copy()
         extra = []
         os.environ.pop('SST251_SHARED_UNWIND', None)
-        if mode == 'shared':
+        if mode != 'control':
             os.environ['SST251_SHARED_UNWIND'] = str(provider/runtime)
             args = [str(provider/runtime) if arg == str(d.o/runtime) else arg for arg in args]
             extra = ['-Wl,--wrap=_Unwind_Resume']
+        d.flags = flags
+        if mode == 'readonly':
+            d.flags = [*flags, '-Wl,-T,'+str(Path(__file__).resolve().with_name('readonly-frames251.ld'))]
+        mode_flags = d.flags
         (out/'inputs').write_text('\n'.join(args)+'\n')
-        sp.run([*flags, *extra, '-shared', '-Wl,-Bsymbolic-functions,-soname,'+core,
+        sp.run([*mode_flags, *extra, '-shared', '-Wl,-Bsymbolic-functions,-soname,'+core,
                 '-Wl,--gc-sections,--version-script='+str(version),
                 '-Wl,--section-ordering-file='+str(sax/'order.ld'),
                 '@'+str(out/'inputs'), '-o', out/core], check=True)
@@ -43,7 +50,7 @@ def build(provider, fonts, sax, doc, view, slides, hint, version):
             d.start = [*start, hint if name == calc else d.root/'preview-demand/hint.o']
             order = base/('draw.order' if name == draw else name+'.order')
             script = slides/'draw.map' if name == draw else doc/'candidate'/(name+'.map')
-            d.flags = [*flags, '-Wl,--gc-sections,--version-script='+str(script),
+            d.flags = [*mode_flags, '-Wl,--gc-sections,--version-script='+str(script),
                        '-Wl,--section-ordering-file='+str(order)]
             d.liblists[name] = base/(name+'.list')
             if d.link(name, out, omit=omit):

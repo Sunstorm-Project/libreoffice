@@ -5141,3 +5141,28 @@ scope. No installed size reduction or measured Solaris paging result.
 The four relocation checks and negative cases, program audit (225 images),
 curl checks and 3168 hashes passed. Manifest SHA256
 f5d323ee572e9e4cca8ec6a1a1c1ecdfd990cf8829676261bbad657f495641e7.
+
+### 204 — place position-independent SPARC unwind tables in read-only mappings
+
+Set SST251_READONLY_FRAMES=1 for the 201 engine link with
+readonly-frames251.ld beside the Python script. Compare shared/*.so to
+the raw 201 links, then use readonly/*.so as raw inputs through all
+three layout passes and 203 staging. Keep -z text and --eh-frame-hdr.
+Run `python3 check-readonly-frames251.py PROGRAM203 PROGRAM204` on
+the two final program directories. Both earlier link sets reproduced.
+
+The comparison verified the mapping and absence of dynamic relocation
+targets in .eh_frame, resolved every search entry and compared unwind
+records after normalizing function, personality slot and language-specific
+data references to section offsets. The 201443 frame records matched.
+Writable PT_LOAD memory lengths fell by 3029408 bytes for the shared core,
+793008 for Writer, 822480 for Calc and 317116 for Draw. The new links
+cost 4912 additional file bytes across the four images. No frame data
+was deleted. Only one app and the core count toward a single-app run.
+Writable mapping size does not establish swap reservations, resident
+savings or disk activity. Measure each separately and exercise cleanup
+and error paths in Solaris before promotion.
+
+All four relocation comparisons with negative cases, 225-image audit,
+curl staging checks and 3168 hashes passed. Manifest SHA256
+3b90ccb6348bb71607d8976f3f6e48df1dcc038c9057cad598a6331b18b900f6.
