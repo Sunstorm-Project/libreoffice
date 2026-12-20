@@ -4630,3 +4630,32 @@ guest check first and repeat File, Edit and nested menu activation, command
 dispatch, shortcuts, settings replacement, controller queries, accessibility
 and closing unused menus. Measure first use as well as unused startup
 and shutdown before claiming any resource savings.
+
+### Dedicated Motif panel layout, trial 184
+
+Run python3 motif-layout251.py BASE COMMANDS in a fresh cross directory.
+BASE is 182 and COMMANDS is the shared-size251.sh log3 that compiled
+the input framework layoutmanager.o with function sections. Use the
+same language-link251.py invocation, private maps, hint and integrated
+staging options as 182. This is specific to the native panel build where
+creation of standard framework bars was already suppressed. The Motif
+panel still owns toolbar groups, rows and wrapping. Do not apply this
+specialization to other desktop plugins.
+
+Remove the standard ToolbarLayoutManager constructor, child event
+subscription and link input. Preserve non-toolbar cleanup on frame
+detach, initial layout after docking attachment, model-based preview
+checks and independent status bar height accounting. The separate
+toolbar factories still have explicit clients through the standard and
+add-on wrappers. Their presence in a read-ahead region is not proof of
+activation. They were not removed here.
+
+The SPARC control object matched the linked input. nm -Cu showed 40
+ToolbarLayoutManager method references before and zero after. The core
+shrank from 58133848 to 58043624 bytes with identical dynamic contract.
+Calc was byte identical. Only the core and launcher changed compared
+with 172. All 3168 manifest checks, relocation and curl tests passed.
+SHA256SUMS digest 70fb2de1d7bd2f57bbe769911278311460887b6e6d58f10a927dcbc0a4f7995a.
+In addition to 182 check first display, resize through group wrapping,
+Draw's vertical strip, status and progress bars, preview frames, frame
+replacement and teardown. No RAM or paging improvement inferred.
