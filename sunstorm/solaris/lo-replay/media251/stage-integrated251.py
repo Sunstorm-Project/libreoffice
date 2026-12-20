@@ -208,6 +208,11 @@ def assemble(args):
             idx['stage'](out/program, providers)
             for name in providers:
                 paths[program/name] = digest(out/program/name)
+        if args.compact_names:
+            require(args.definition_index, 'Pack strings after definition indexing')
+            compact = runpy.run_path(str(here/'compact-names251.py'))
+            for name in compact['stage'](out/program):
+                paths[program/name] = digest(out/program/name)
         if args.registry_layout:
             pack = runpy.run_path(str(here/'registry-layout251.py'))['pack']
             for rel in (program/'types.rdb', program/'types/offapi.rdb'):
@@ -232,6 +237,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--compact-names', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
     parser.add_argument('--font-unwind', type=Path)

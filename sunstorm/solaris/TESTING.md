@@ -5120,3 +5120,24 @@ pairs improved. The model excludes hash table reads, actual lookup scope,
 code, data and OS competition. No measured RAM, disk or elapsed savings
 yet. Run the 198 test and all workload and missing-provider checks under
 Solaris before promotion, including locale, stream and exception paths.
+
+### 203 — cluster relocation names after final definition indexing
+
+Add --compact-names to the 202 staging recipe. Shortening internal
+C++ names disrupted existing lookup locality in the initial experiment
+(Writer's core stream went from 1425 to 7987 modeled misses at 32 pages).
+Discarded the alias experiment. The selected pass preserves every name
+and index, moving strings touched by relocation lookups ahead of other
+strings while retaining relative order within each group. Only dynamic
+string bytes and symbol name offsets may change.
+
+All 30 modeled comparisons improved at 8, 32, 64, 128 and 256 pages.
+At 32 pages Writer, Calc and Draw module probes changed from 497 to 153,
+212 to 33 and 142 to 23. Corresponding core probes changed from 1425 to
+1424, 1437 to 1419 and 1454 to 1434. These are separate symbol and name
+table simulations, excluding code, data, OS activity and actual lookup
+scope. No installed size reduction or measured Solaris paging result.
+
+The four relocation checks and negative cases, program audit (225 images),
+curl checks and 3168 hashes passed. Manifest SHA256
+f5d323ee572e9e4cca8ec6a1a1c1ecdfd990cf8829676261bbad657f495641e7.
