@@ -4859,3 +4859,41 @@ added relocation writes and factory lock costs. Compare Writer page
 styles, Calc cell/row/column formats and Draw chart and shape attributes
 through save and reopen. Cover missing handlers and legacy namespaces.
 No guest or physical measurement in this batch.
+
+### 195 SAX attribute storage and namespace scope
+
+The existing replay.sh invocation of xml-stream.py now also transforms
+sax/source/tools/fastattribs.cxx. Use a clean source tree. The clone
+constructor copies through the final value offset including its NUL
+terminator, after copying the vectors. The first add allocates the
+value buffer. A clear after at most 1024 bytes drops capacity over
+8192 bytes. The offset and token vectors shed capacities above 513 and
+512 entries after at most 32 tokens, and the unknown vector above 256
+after at most 16 unknowns. These thresholds are tuning choices.
+Namespace declarations are constructed on demand and popped to the
+parent count on close. Vector capacity remains reusable.
+
+Run python3 check-sax-storage251.py /src and python3 check-xml-stream251.py
+/src in media251 against the unmodified input. The first host test uses
+the actual constructor, append, clear and namespace bodies with stand-ins
+for the surrounding SAX types. Two consecutive 131072-byte attributes
+reused storage. The following two values occupied eight bytes including
+terminators. The clone requested 131073 bytes before and eight after.
+Clearing the small list left 131073 versus zero value bytes allocated.
+The empty clone, embedded NUL, unknown attribute, append after clone,
+2048-entry reuse and 100 nested declaration cycles passed. After closing
+each child, 192 versus one namespace objects remained constructed.
+The existing libxml2 text, worksheet sequencing and error tests passed.
+
+For the SPARC diagnostic use 136 fastparser flags and shared-size
+fastattribs flags with -ffunction-sections -Os. Substitute both objects
+in the 194 core inputs and section order. Repeat 194 linking and staging.
+Only libsofficeapp.so changed. It retained the same file size and
+dynamic contract. Dependency, relocation, curl and all 3168 manifest
+checks passed. SHA256SUMS digest
+6ca677325c5afac996ffc99c8b06b1b18ebddcd95493478820e387a4a8e82d68.
+
+These are synthetic storage observations. Check ordinary documents,
+large followed by small shape and text-frame attributes, repeated large
+attributes, namespace shadowing and error cleanup in the combined guest
+workload. No Solaris memory reduction or hardware result inferred.

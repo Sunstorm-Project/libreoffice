@@ -18,6 +18,78 @@ def span(s, first, last, replacement=''):
     return once(s, s[start:end], replacement)
 
 
+attributes = 'sax/source/tools/fastattribs.cxx'
+
+
+def compact_attributes(s):
+    # Offset zero is the sentinel, including for an empty clone. All other
+    # offsets include the preceding value's NUL terminator.
+    s = span(s, '    // random initial size of buffer', '    maAttributeValues.push_back( 0 );',
+             '''    mnChunkLength = 0;
+    mpChunk = nullptr;
+''')
+    s = span(s, '    mpChunk = static_cast<char *>(malloc( rOther.mnChunkLength ));',
+             '    maAttributeValues = rOther.maAttributeValues;')
+    s = once(s, '    maUnknownAttributes = rOther.maUnknownAttributes;', '''    maUnknownAttributes = rOther.maUnknownAttributes;
+    // Copy only live bytes, after all potentially throwing vector copies.
+    mnChunkLength = maAttributeValues.back();
+    mpChunk = nullptr;
+    if (mnChunkLength)
+    {
+        mpChunk = static_cast<char*>(malloc(mnChunkLength));
+        if (!mpChunk)
+            throw std::bad_alloc();
+        memcpy(mpChunk, rOther.mpChunk, mnChunkLength);
+    }''')
+    s = once(s, '    maAttributeTokens.clear();', '''    // Keep capacity for consecutive large elements. Trim after one
+    // small element so a single outlier cannot pin storage for a document.
+    if (mnChunkLength > 8192 && maAttributeValues.back() <= 1024)
+    {
+        free(mpChunk);
+        mpChunk = nullptr;
+        mnChunkLength = 0;
+    }
+    if (maAttributeTokens.size() <= 32 &&
+        (maAttributeTokens.capacity() > 512 || maAttributeValues.capacity() > 513))
+    {
+        decltype(maAttributeValues)(1, 0).swap(maAttributeValues);
+        decltype(maAttributeTokens)().swap(maAttributeTokens);
+    }
+    if (maUnknownAttributes.size() <= 16 && maUnknownAttributes.capacity() > 256)
+        decltype(maUnknownAttributes)().swap(maUnknownAttributes);
+    maAttributeTokens.clear();''')
+    s = once(s, 'std::max(mnChunkLength * 2, nEnd)',
+             'std::max(std::max<sal_Int32>(58, mnChunkLength * 2), nEnd)')
+    return once(s, '''    maAttributeValues.push_back( nEnd );
+    memcpy(mpChunk + nWritePosition, value.data(), value.length());''', '''    try
+    {
+        maAttributeValues.push_back(nEnd);
+    }
+    catch (...)
+    {
+        maAttributeTokens.pop_back();
+        throw;
+    }
+    if (!value.empty())
+        memcpy(mpChunk + nWritePosition, value.data(), value.length());''')
+
+
+def scoped_namespaces(s):
+    s = span(s, '    sal_uInt32 nOffset = rEntity.maNamespaceCount.top()++;',
+             '\n}\n\nsal_Int32 FastSaxParserImpl::GetToken(', '''    auto& defs = rEntity.maNamespaceDefines;
+    assert(defs.size() == rEntity.maNamespaceCount.top());
+    defs.emplace_back(rPrefix, GetNamespaceToken(namespaceURL), namespaceURL);
+    ++rEntity.maNamespaceCount.top();''')
+    return once(s, '        rEntity.maNamespaceCount.pop();', '''    {
+        rEntity.maNamespaceCount.pop();
+        // Drop expired declarations but reuse the vector on sibling elements.
+        const auto keep = rEntity.maNamespaceCount.empty() ? 0 : rEntity.maNamespaceCount.top();
+        assert(keep <= rEntity.maNamespaceDefines.size());
+        while (rEntity.maNamespaceDefines.size() > keep)
+            rEntity.maNamespaceDefines.pop_back();
+    }''')
+
+
 def synchronous(s):
     for line in ('#include <salhelper/thread.hxx>', '#include <queue>',
                  '    CallbackType maType;', '    OUString msChars;',
@@ -80,7 +152,7 @@ def synchronous(s):
                   'm_bDisableThreadedParser', 'bIsAttributesEmpty', 'maPendingEvents'):
         if token in s:
             raise ValueError(token)
-    return s
+    return scoped_namespaces(s)
 
 
 sequential = '''void importSheetFragments( WorkbookFragment& rWorkbookHandler, SheetFragmentVector& rSheets )
@@ -111,6 +183,7 @@ def sheets(s):
 if __name__ == '__main__':
     root = Path(sys.argv[1])
     sources = {name: transform((root/name).read_text())
-               for name, transform in ((parser, synchronous), (workbook, sheets))}
+               for name, transform in ((parser, synchronous), (workbook, sheets),
+                                       (attributes, compact_attributes))}
     for name, text in sources.items():
         (root/name).write_text(text)
