@@ -7433,3 +7433,33 @@ counts. The application may never request some of these inputs.
 Check real XML parsing, locale overrides, startup, edit, save, reopening,
 first and repeat menu visits, CPU and paging in the next combined guest
 run. No measured heap benefit or physical result yet.
+
+### Private copies on first access to filter defaults
+
+    bash "$media/config-node-build251.sh" "$base128" "$out" filter-leaves
+    python3 "$media/check-filter-leaves251.py" "$out/configmgr/source"
+    CPLUS_INCLUDE_PATH="$boost" python3 "$media/check-filter-leaves251.py" "$out/configmgr/source" --boost
+
+This option includes shared-text. Each XCU parser retains at most one
+private template snapshot for TypeDetection Filter and Types groups.
+Only plain property leaves are shared. Access through a map cursor or
+subscript takes a private copy before exposing a reference. Group copies
+retain independent maps. Staticized configurations keep their original
+clone behavior. No file, format registration or locale overlay is removed.
+
+The SPARC control link and dynamic contract checks passed. Candidate
+SHA256 ff802a276daa3df03c94d5d285cd69d9abcf78f6f5a834c0af6327c8b239fd04
+is 505936 bytes, 536 above shared-text before staging. SPARC object size
+probes confirmed unchanged node sizes of 16, 28, 28, 40, 48 and 68 bytes
+for base, property, localized value, localized property, group and set.
+Host ASan and UBSan tests used the generated map and snapshot code with
+stand-in nodes and both standard and Boost containers. They exercised
+isolation after parser destruction, mutation, failed cloning and retry,
+iterators, insertion, erase, cached lookup and non-target templates.
+
+In the staged 275 XML, 243 filters omit 854 ordinary template fields
+and 185 types omit 529. This is a structural count. Discovery and later
+reads can materialize them. Check configuration overrides, first and
+repeat filter access, enumeration, format discovery, editing and saving
+in the combined guest run. Cursor overhead, actual live objects and net
+paging effects remain unmeasured.

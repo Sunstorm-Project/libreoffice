@@ -12,13 +12,16 @@ python3 "$recipes/config-node-flags251.py" configmgr/source
 case ${3:-standard} in
     standard) ;;
     compact) python3 "$recipes/config-tree251.py" configmgr/source ;;
-    font-groups|shared-text)
+    font-groups|shared-text|filter-leaves)
         python3 "$recipes/config-tree251.py" configmgr/source
         python3 "$recipes/font-groups251.py" configmgr/source
-        if [[ $3 == shared-text ]]; then
+        if [[ $3 != font-groups ]]; then
             python3 "$recipes/config-text251.py" configmgr/source
+        fi
+        if [[ $3 == filter-leaves ]]; then
+            python3 "$recipes/filter-leaves251.py" configmgr/source
         fi ;;
-    *) echo 'expected standard, compact, font-groups or shared-text tree' >&2; exit 2 ;;
+    *) echo 'expected standard, compact, font-groups, shared-text or filter-leaves tree' >&2; exit 2 ;;
 esac
 export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
 python3 - "$base" "$recipes" <<'PY'
