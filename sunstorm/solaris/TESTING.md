@@ -5223,3 +5223,29 @@ checks and 3169 manifest hashes passed. Manifest SHA256
 Pending Solaris checks include no provider during ordinary formula typing,
 edit/save/reopen, first and repeat wizard, statistics, filter, solver,
 pivot and named-range use, cross-view rejection and missing module/entry.
+
+### 207 — remove the eager formula UI library
+
+Set SST251_SPLIT_FORUI=1 in the 206 cross-build. Reapply all three
+layout passes and add --split-forui to 206 staging. The source overlay
+splits RefEdit and RefButton from argument widgets and FormEditData from
+the wizard implementation. The engine gets range controls, edit state
+and FormulaHelper. The existing modeless provider gets argument widgets,
+the wizard, function page, parameter controls and structure page. Keep
+the independent libforlo.so calculation engine. Remove the unused
+libscuilo.so dependency only after checking its strong and weak imports.
+
+Two builds reproduced both stripped libraries. Run check-calc-dialogs251.py
+with PROGRAM205 PROGRAM206 and again with PROGRAM206 PROGRAM207. No
+packaged ELF retains a dependency on libforuilo.so. Only the deferred
+provider imports moved functions and Calc defines all of them. All prior
+Calc exports remain. Static engine plus formula UI file bytes fell from
+17064604 to 16948396, writable lengths from 489596 to 486496 and non-PLT
+records from 29029 to 28777. The optional provider grew by 91024 bytes,
+leaving 25184 fewer installed bytes overall. These are static comparisons.
+
+Four relocation checks including negative cases, 225-image audit, curl
+staging and 3168 hashes passed. Manifest SHA256
+9fa3b80c77f914fa437e9031da3e0933d0b62da94fd1f2acfdf31adc93dabbb9.
+The 206 Solaris checks remain pending. Include argument tips, nested
+functions, range picking, matrix formulas and cancel/reopen after edits.

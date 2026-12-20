@@ -57,7 +57,23 @@ auto loadDialogs251()
     flags = cmd[cmd.index('sparc-sun-solaris2.7-g++'):].replace('$W','/tmp/check/workdir').replace('$S','/src').replace('$B','/tmp/check')
     import shlex
     args = shlex.split(flags)
-    for kind,source in [('stub',stub),('factory',provider)]:
+    units = [('stub',stub),('factory',provider)]
+    if os.getenv('SST251_SPLIT_FORUI') == '1':
+        src = Path('/src/formula/source/ui/dlg')
+        controls = (src/'funcutl.cxx').read_text()
+        wizard = (src/'formula.cxx').read_text()
+        a = controls.index('ArgEdit::ArgEdit(')
+        b = controls.index('RefEdit::RefEdit(')
+        c = wizard.index('class FormulaDlg_Impl')
+        d = wizard.index('void FormEditData::SaveValues()')
+        units.extend([('ranges',controls[:a]+controls[b:]),
+                      ('arguments',controls[:b]+'\n}\n'),
+                      ('editdata',re.sub(r'^#define TOKEN_(OPEN|CLOSE).*$', '', wizard[:c], flags=re.M)+wizard[d:]),
+                      ('wizard',wizard[:d]+'\n}\n')])
+    for kind,source in units:
+        if kind == 'ranges':
+            args[args.index('-DSC_DLLIMPLEMENTATION')] = '-DFORMULA_DLLIMPLEMENTATION'
+            args[1:1] = ['-I/src/formula/inc','-I/src/formula/source/ui/dlg']
         path = out/(kind+'.cxx')
         path.write_text(source)
         args[args.index('-c')+1] = str(path)
@@ -73,6 +89,11 @@ def partition(out, sax, version):
         areasdlg xmlsourcedlg'''.split())
     order = (sax/(calc+'.order')).read_text()
     groups = [[],[out/'factory.o']]
+    if os.getenv('SST251_SPLIT_FORUI') == '1':
+        folder = Path('/tmp/check/workdir/CxxObject/formula/source/ui/dlg')
+        groups[0].extend([out/'ranges.o',out/'editdata.o',folder/'FormulaHelper.o'])
+        groups[1].extend([out/'arguments.o',out/'wizard.o',folder/'funcpage.o',
+                          folder/'parawin.o',folder/'structpg.o'])
     found = set()
     for item in (sax/(calc+'.list')).read_text().split():
         path = Path(item)
@@ -130,6 +151,8 @@ def link(out,sax,hint,runtime):
                '-Wl,--section-ordering-file='+str(out/'calc.order')]
     d.liblists[calc] = out/(calc+'.list')
     omit = {'libicui18n.so.78','liborcus-parser-0.21.so.0','libtextconversiondlgslo.so'}
+    if os.getenv('SST251_SPLIT_FORUI') == '1':
+        omit.add('libforuilo.so')
     if d.link(calc,out,omit=omit):
         raise RuntimeError((d.logs/calc).read_text()[-1600:])
     d.start = [*start,out/calc]

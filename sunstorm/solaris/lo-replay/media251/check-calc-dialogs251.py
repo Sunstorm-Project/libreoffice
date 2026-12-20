@@ -22,7 +22,11 @@ def compare(old, new):
     images = {p.name:Image(p) for p in new.iterdir() if '.so' in p.name or p.name=='soffice.bin'}
     base, engine, provider = Image(old/calc),images[calc],images[dialogs]
     check(provider.defs=={entry} and calc in provider.needed, 'wrong provider')
-    check(engine.needed==base.needed and all(dialogs not in i.needed for i in images.values()),
+    ui_name = 'libforuilo.so'
+    split = ui_name not in images
+    moved = Image(old/ui_name).defs if split else set()
+    removed = {ui_name} if split else set()
+    check(engine.needed==base.needed-removed and all(dialogs not in i.needed for i in images.values()),
           'eager dialog dependency')
     check(all(s.encode()+b'\0' in (new/calc).read_bytes() for s in (dialogs,entry)),
           'missing loader names')
@@ -30,10 +34,29 @@ def compare(old, new):
         if n!=calc:
             check(not (engine.defs-base.defs)&i.defs, ('duplicate definition',n))
             check(not (base.defs-engine.defs)&(i.refs|i.weak_refs), ('lost export',n))
-    check(not (engine.defs-base.defs)-provider.refs,'unnecessary export')
+    check(not (engine.defs-base.defs)-provider.refs-moved,'unnecessary export')
     check(not any('CreateRefDialogController' in s for s in provider.refs),'recursive dispatch')
-    ui = images['libforuilo.so'].defs
-    check((base.refs & ui)==((engine.refs | provider.refs) & ui),'lost formula references')
+    if split:
+        check(ui_name in base.needed and base.defs <= engine.defs, 'missing prior Calc exports')
+        for path in new.parent.parent.rglob('*'):
+            if not path.is_file():
+                continue
+            with path.open('rb') as stream:
+                if stream.read(4)!=b'\x7fELF':
+                    continue
+            image = Image(path)
+            check(ui_name not in image.needed, ('stale dependency',path))
+            calls = (image.refs | image.weak_refs) & moved
+            check(not calls or (path==new/dialogs and calls<=engine.defs),
+                  ('unresolved formula call',path))
+        check(any('FormulaHelper' in s for s in engine.defs) and
+              any('RefEdit' in s for s in engine.defs), 'missing range or input helpers')
+        check('formula/ui/formuladialog.ui'.encode('utf-16-be') in (new/dialogs).read_bytes(),
+              'missing wizard')
+        print(ui_name,*footprint(old/ui_name))
+    else:
+        ui = images[ui_name].defs
+        check((base.refs & ui)==((engine.refs | provider.refs) & ui),'lost formula references')
     for path in (old/calc,new/calc,new/dialogs):
         print(path.name,*footprint(path))
 

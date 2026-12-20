@@ -72,6 +72,10 @@ def assemble(args):
         require(old.needed == new.needed and old.defs == new.defs and old.refs == new.refs
                 and old.weak_refs == new.weak_refs, 'Cairo ABI mismatch')
         selected[name] = args.flat_cairo
+    formula_ui = 'libforuilo.so'
+    if args.split_forui:
+        require(args.calc_dialogs and args.shared_unwind, 'Missing Calc dialog build')
+        former = audit['Image'](base/program/formula_ui)
     if args.calc_dialogs:
         require(args.engine_controls, 'Calc dialogs require engine controls')
         selected[program/'libsstscdialogs.so'] = args.calc_dialogs
@@ -84,16 +88,24 @@ def assemble(args):
             new = audit['Image'](args.raw/name)
             if args.calc_dialogs and name == 'libsclo.so':
                 provider = audit['Image'](args.calc_dialogs)
+                moved = former.defs if args.split_forui else set()
+                dropped = {formula_ui} if args.split_forui else set()
+                extra = {'_Z8ForResId11TranslateId'} if args.split_forui else set()
+                if args.split_forui:
+                    require(not (new.refs & moved) and (provider.refs & moved) <= new.defs and
+                            'formula/ui/formuladialog.ui'.encode('utf-16-be') in args.calc_dialogs.read_bytes() and
+                            'formula/ui/formuladialog.ui'.encode('utf-16-be') not in (args.raw/name).read_bytes(),
+                            'Review wizard placement')
                 require(provider.defs == {'sst_calc_dialog_v1'} and
                         provider.needed == new.needed | {name} and
                         'libsstscdialogs.so' not in new.needed and
-                        old.needed == new.needed and new.weak_refs <= old.weak_refs and
-                        new.refs-old.refs == {'__wrap__Unwind_Resume'} and
-                        old.refs-new.refs-provider.refs == {'dl_iterate_phdr'} and
-                        new.defs-old.defs <= provider.refs and
+                        old.needed-dropped == new.needed and new.weak_refs <= old.weak_refs and
+                        new.refs-old.refs == {'__wrap__Unwind_Resume'} | extra and
+                        old.refs-new.refs-provider.refs-moved == {'dl_iterate_phdr'} and
+                        new.defs-old.defs <= provider.refs | moved and
                         all(s.startswith(('_ZSt','_ZNSt','_ZNKSt')) for s in old.defs-new.defs) and
                         not any('10FormulaDlg' in s for s in new.refs) and
-                        any('10FormulaDlg' in s for s in provider.refs),
+                        (args.split_forui or any('10FormulaDlg' in s for s in provider.refs)),
                         'Calc dialog boundary changed')
                 continue
             require(old.defs == new.defs and old.needed == new.needed and
@@ -185,6 +197,18 @@ def assemble(args):
         merged = runpy.run_path(str(here/'merged-deps251.py'))
         for name in merged['stage'](out/program):
             paths[program/name] = digest(out/program/name)
+        if args.split_forui:
+            rel = program/'libscuilo.so'
+            path = out/rel
+            ui = audit['Image'](path)
+            require(not ((ui.refs | ui.weak_refs) & former.defs), 'Live scui formula import')
+            path.write_bytes(merged['compact'](path.read_bytes(), {formula_ui}, None))
+            paths[rel] = digest(path)
+            for f in (out/program).glob('*.so*'):
+                require(formula_ui not in audit['Image'](f).needed, f)
+            # Only remove the fresh staging copy after checking all consumers.
+            (out/program/formula_ui).unlink()
+            del paths[program/formula_ui]
         if args.query_demand:
             rel = program/'libunordflo.so'
             client = out/rel
@@ -254,6 +278,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--split-forui', action='store_true')
     parser.add_argument('--calc-dialogs', type=Path)
     parser.add_argument('--compact-names', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
