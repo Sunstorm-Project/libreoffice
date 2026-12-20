@@ -4688,3 +4688,33 @@ Check toolbar pixels, Draw strip, resizing, repeated windows and final
 display close with the combined menu and panel changes. The transient
 upload batch ends at placement or display shutdown. Finished pixmaps
 still use the existing display cache. No guest savings measured yet.
+
+### 185 combined UI test on a 64 MiB SS2, run 189
+
+In the private Solaris 2.5.1 QEMU GX CDE development guest, apply the
+three changed files from 185 to a child of 172 after login. Mount the
+resulting lo37 tree read-only at /mnt and run menu-cycle251.sh in order
+for writer, calc and draw from a focused terminal in /var/tmp. The 186
+installation passed inventory and extent checks against 185. Two children
+of 186 failed before login with Xsun reporting Server already running.
+Do not count those boots as application tests. Run 189 used the same
+three-file update in the active desktop session. After the workload use
+init 0, quit at the firmware prompt and check the stopped overlay.
+qemu-img check and package-ufs251.py --installed passed all 3168 files
+and owner execute checks. ufs-map251.py produced 85510 rows.
+
+| Application | Tools | Edit rows on each open | Sampled peak process RSS KiB | Peak brk KiB |
+|---|---:|---:|---:|---:|
+| Writer | 60 | 29 | 43300 | 8112 |
+| Calc | 65 | 24 | 42544 | 6912 |
+| Draw | 68 | 23 | 40548 | 7664 |
+
+At width 1125 each panel reported height 81. The first and repeated Edit
+menu crops matched within each app and each close released all transient
+rows. Writer Go to Page passed the selection, caret, clear and typed
+checks. The saved documents retained Writer text, Calc 21 and 42 with
+the doubling formula, and all 24 Draw labels with the first edited.
+Visual inspection showed horizontal icons and the vertical Draw strip.
+No evidence yet for nested dispatch, resizing, accessibility, reboot of
+189, or a 16 MiB improvement. These peaks include file-backed mappings
+under a larger RAM limit. No physical hardware was used.
