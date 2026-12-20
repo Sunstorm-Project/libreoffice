@@ -107,7 +107,44 @@ static void PrependItem''')
                 return;
             }
 ''' + text[at:]
-    return text
+    # Both append paths already know the post-truncation length. Toggle
+    # obtains its own length after reading the current order list.
+    for name in ('PrependItem', 'MoveItemToUnpinned'):
+        signature = 'static void ' + name + '('
+        if text.count(signature) != 2:
+            raise ValueError(signature)
+        text = replace(text, signature, signature + 'sal_Int32 nLength, ', 2)
+        call = name + '(xCfg, xOrderList,'
+        text = replace(text, call, name + '(nLength, xCfg, xOrderList,', 3)
+    text = replace(text, '            // Shift item to the beginning',
+                   '            const sal_Int32 nLength = xOrderList->getElementNames().getLength();\n'
+                   '            // Shift item to the beginning')
+    cut = text.rindex('static void PrependItem(')
+    tail = text[cut:]
+    for container in ('xList', 'xOrderList'):
+        tail = replace(tail, '    const sal_Int32 nLength = ' + container +
+                       '->getElementNames().getLength();\n', '')
+    # A moved row becomes the next destination. Retain that reference only
+    # for the shift, preserving the original property write sequence.
+    tail = replace(tail, '                uno::Reference<beans::XPropertySet> xPrevSet;\n'
+                   '                uno::Reference<beans::XPropertySet> xNextSet;',
+                   '                uno::Reference<beans::XPropertySet> xNextSet;')
+    tail = replace(tail, '                xList->getByName(OUString::number(j + 1)) >>= xPrevSet;\n', '')
+    tail = replace(tail, 'xPrevSet->setPropertyValue(s_sHistoryItemRef, uno::Any(sTemp));',
+                   'xSet->setPropertyValue(s_sHistoryItemRef, uno::Any(sTemp));\n'
+                   '                xSet = xNextSet;')
+    tail = replace(tail, '            xList->getByName(OUString::number(0)) >>= xSet;\n', '')
+    text = text[:cut] + tail
+    text = replace(text, '            for (sal_Int32 j=nLength-1; j>0; --j)',
+                   '            xOrderList->getByName(OUString::number(nLength-1)) >>= xPrevSet;\n'
+                   '            for (sal_Int32 j=nLength-1; j>0; --j)')
+    text = replace(text, '                xOrderList->getByName( OUString::number(j) )   >>= xPrevSet;\n', '')
+    return replace(text, '''            }
+            xOrderList->getByName( OUString::number(0) ) >>= xSet;
+            xSet->setPropertyValue(s_sHistoryItemRef, uno::Any(sURL));''',
+                   '''                xPrevSet = xNextSet;
+            }
+            xPrevSet->setPropertyValue(s_sHistoryItemRef, uno::Any(sURL));''')
 
 
 if __name__ == '__main__':

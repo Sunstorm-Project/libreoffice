@@ -7380,3 +7380,24 @@ Keep this out of shipping packages. Changing private C++ spellings breaks
 callers using the old names, including possible external modules or
 computed runtime requests. The packaged scan cannot prove their absence.
 No RAM, speed or physical storage saving has been established.
+
+### Solaris history row reuse after run 275
+
+Generate with history-demand251.py as in the run 270 overlay and run
+`python3 check-history-demand251.py "$out/historyoptions.cxx"`.
+The generated shifts reuse adjacent property sets only within the current
+operation. Append passes the current order length to both movement helpers.
+Toggle reads its own length. The unpinned movement loops remain unchanged.
+
+Host checks passed 16899 truncation cases and 8512 insertion, prepend and
+missing-item cases. The latter check distinct rows, ordering, lookup counts
+and prepend flush counts. For a new list length n the insertion shift uses
+n order lookups instead of 2n-1. Moving a pinned item from index i to the
+front takes 2i+1 instead of 3i+2 including the search.
+
+Cross-compiled with the existing SPARC history recipe. Both baseline
+controls matched. The history object changed from 30744 to 30452 text
+bytes and 1580 to 1604 data bytes with 118 BSS bytes unchanged. This
+does not establish resident savings. Include mixed pinned and unpinned
+lists, capacity changes, close and reopen in the next integrated guest
+test. No new guest run or physical qualification for this change.
