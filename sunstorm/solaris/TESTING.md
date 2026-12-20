@@ -4773,3 +4773,50 @@ actual loader order, PLT use, other callers, swap and read-ahead. Keep
 the trial opt-in pending Solaris startup, first use and repeat checks
 including localization, XML import and rendering. No target RAM, CPU
 or disk saving established. No physical or guest run in this batch.
+
+### 193 Compact ODF XML token tables and on-demand names
+
+From a fresh replay directory containing xml-cache251.hxx run
+python3 xml-names251.py BASE LOG3 with the absolute 190 link directory
+and the log3 used for both xmloff/source/core objects. Use the 190
+language-link251.py command and 192 placement and staging recipe with
+this core. The generator compares both control objects byte for byte.
+Use the matching generated tokenhash.inc and tokens.hxx from this build.
+It checks every fast parser spelling and ID and emits compile-time
+checks against the legacy enum, whose DUMMY entries have distinct names.
+Review any upstream changes to the two APIs before updating the replay.
+
+Build the host check in the same directory with
+g++ -std=c++20 -O2 -pthread -Wall -Wextra -Werror check-xml-names251.cxx -o probe
+and run ./probe /src/xmloff/source/token/tokens.txt. Both 3357-entry
+vocabularies passed, including legacy C++ literal comparison, fast
+round-trip, unknown inputs with NUL or high bytes, invalid lengths,
+four concurrent readers, retry after a throwing factory and stable
+references. The host probe uses std::string for the cache value.
+
+The shared name pool uses 49246 bytes before the final terminator.
+The fixed 8192-slot index uses 16-bit token numbers. Lookups compare
+the full key after probing. No per-name pointers need relocation.
+UTF-8 sequences, Unicode names and legacy strings use separate caches
+with 16 slots per allocated block. Published values must stay alive
+for callers retaining references. They are released at static teardown.
+
+SPARC size totals for the two input objects
+
+| Section | 190 | 193 |
+| --- | ---: | ---: |
+| Text and read-only data | 565810 | 85209 |
+| Data | 1316 | 1508 |
+| BSS | 53793 | 2793 |
+
+The linked core went from 58043648 to 57570128 bytes with identical
+dynamic contract. Calc linked identically. Only libsofficeapp.so changed
+in the 192 versus 193 manifests. All 3168 checksums, relocation checks,
+dependency and curl staging checks passed. SHA256SUMS digest
+c4ce6e7636fc3263e81207882289f48589851393b43cd9a78bd216991d3c1a08.
+
+BSS excludes allocated blocks and strings. Measure actual CPU and
+paging including probe collisions, string length scans and locking.
+Check first and repeated ODF import, namespace handling, unknown
+attributes, edit, save and reopen across all three apps. Include large
+documents and shutdown. No new guest or hardware measurements.
