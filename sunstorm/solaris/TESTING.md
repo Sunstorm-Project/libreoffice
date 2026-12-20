@@ -4213,3 +4213,27 @@ byte-identical. All 33 provider/application totals matched the original
 file report (absent rows counted as zero). The Calc-only report matched
 the Calc rows from the complete run. These checks exercise host
 accounting only.
+
+### SFX signature service lifetime trial
+
+The 16 MiB QEMU Calc workload on the 164 installation read 1,146,880
+bytes of libxmlsecurity.so and 1,417,216 bytes of libxsec_xmlsec.so.
+This is file traffic across both sessions. It cannot identify callers.
+SfxObjectShell::GetDocumentSignatureInformation constructs the UNO
+signer before the existing ZIP signature stream check. The trial moves
+construction to the three paths that use the signer. The original
+stream check, verifier calls and supplied signer handling remain intact.
+
+Run `python3 check-signature-service251.py /src/sfx2/source/doc/objserv.cxx`
+from media251 with a host C++ compiler. The original and transformed
+branches each passed 32 cases with counted service construction and
+stubbed storage and verifier operations. A missing provider still reaches
+the exception handler on each path requiring construction.
+
+In a fresh cross-build directory run `bash "$media/signature-service251.sh" "$base"`
+with the absolute 161 input directory, then repeat language-link251.py
+with the same version maps and hint object as 161. Both SPARC libraries
+linked and libsclo.so compared byte-identical to 161. This candidate is
+separate from the running 165 workload. Check unsigned and signed ZIP,
+script signatures, PDF and missing-provider behavior with real services
+before promotion. Other callers can still activate these libraries.
