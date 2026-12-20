@@ -21,7 +21,22 @@ run() {
     if test "${SST251_UI_TRACE:-0}" = 1; then
         egrep '^(pending251|ui251|tree251) ' "lo251.$process/log" >/dev/cua/a || :
     fi
-    test "$status" = 0
+    if test "$status" != 0; then
+        # Keep diagnostic captures distinct from successful checkpoints.
+        dir=lo251.$process
+        echo "failure251 $sample launcher $status $dir" >/dev/cua/a
+        if test -s "$dir/failure251"; then
+            cat "$dir/failure251" >/dev/cua/a
+        fi
+        if test -s "$dir/watch.err"; then
+            cat "$dir/watch.err" >/dev/cua/a
+        fi
+        if test -s "$dir/process.log"; then
+            uuencode "$dir/process.log" "$sample.failed.txt" >/dev/cua/a
+        fi
+        echo "failed251 $sample $status" >/dev/cua/a
+        exit "$status"
+    fi
     test -s "lo251.$process/process.log"
 }
 if test "$1" = draw && test "${2:-}" = fixture; then

@@ -84,11 +84,22 @@ tail -5 log
 vmstat 5 6 | tee "$d/startup.vmstat"
 tail -5 log
 tail -4 process.log
-wait "$pid" || { echo status=$?; tail log; exit 1; }
+wait "$pid" || {
+    status=$?
+    echo status=$status
+    echo "office $status" >failure251
+    tail log
+    exit 1
+}
 if test "${SST251_PHASE_MARKS:-0}" = 1; then
     # The sampler normally ends on a failed procfs ioctl after exit.
     # Validate every marker against the transferred rows on the host.
-    wait "$sampler" || { cat watch.err >&2; exit 1; }
+    wait "$sampler" || {
+        status=$?
+        echo "sampler $status" >failure251
+        cat watch.err >&2
+        exit 1
+    }
 fi
 if test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
     test -s "$state/profile/user/registrymodifications.xcu"

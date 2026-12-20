@@ -64,6 +64,10 @@ finish(){
     key ctrl-q
     for i in {1..300}; do
         tail -c "+$((start+1))" "$vm/serial.log" >"$out-$mode.log"
+        if grep -aq "^failed251 $app-$sample " "$out-$mode.log"; then
+            grep -a -A2 "^failure251 $app-$sample " "$out-$mode.log" >&2
+            exit 4
+        fi
         if grep -aq " $app-$sample.txt" "$out-$mode.log" &&
            python3 "$media/metrics251.py" "$out-$mode.log" "$app-$sample.txt" "$out-$mode.txt" 2>"$out-$mode.err"; then
             if [[ $profile != fresh ]]; then

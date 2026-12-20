@@ -4237,3 +4237,27 @@ linked and libsclo.so compared byte-identical to 161. This candidate is
 separate from the running 165 workload. Check unsigned and signed ZIP,
 script signatures, PDF and missing-provider behavior with real services
 before promotion. Other callers can still activate these libraries.
+
+### Distinguishing failed SS2 launcher transfers
+
+In the 165 QEMU session Writer produced writer-test.vmstat but no normal
+profile confirmation, ODT transfer or process report. Its terminal log
+and empty watch.err did not establish the exit code. The ODT manually
+recovered from the same private directory passed verify-saved.py with
+6806 bytes and paragraphs Sunstorm SS2 and Second page. The recovered
+632 process samples peaked at 9724 KiB RSS. Keep the first Writer exit
+out of clean comparisons because recovery I/O preceded its checkpoint.
+Neither navigation timing met the unchanged reference tolerance.
+
+Rebuild the medium with office-run.sh and exercise251.sh together.
+The wrapper records a failed office or sampler wait separately from
+the launcher code. On failure exercise251.sh sends a diagnostic transfer
+ending in failed251. The paired controller rejects it without waiting
+for the success timeout. The normal profile and saved-file gates remain.
+
+Host Bash simulation replaced the launcher with a process returning 1
+and a recorded office status of 17. The old script stopped after vmstat.
+The revised script preserved status 1 and sent writer-test.failed.txt,
+office 17 and the completion marker. The paired finish function returned
+4 and no ordinary writer-test.txt was emitted. Solaris ksh behavior and
+the cause of the original Writer exit still require verification.
