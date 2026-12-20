@@ -109,6 +109,8 @@ def assemble(args):
         require(args.engine_controls, 'Calc dialogs require engine controls')
         selected[program/'libsstscdialogs.so'] = args.calc_dialogs
     font_raw = args.raw
+    if args.font_iterators:
+        require(args.engine_controls and args.shared_fonts, 'Missing font iteration controls')
     if args.engine_controls:
         require(args.shared_unwind and args.shared_fonts, 'Missing shared runtime or font build')
         font_raw = args.engine_controls
@@ -137,11 +139,22 @@ def assemble(args):
                         (args.split_forui or any('10FormulaDlg' in s for s in provider.refs)),
                         'Calc dialog boundary changed')
                 continue
+            added = {'__wrap__Unwind_Resume'}
+            removed = {'dl_iterate_phdr', 'abort', 'malloc', 'free'}
+            if args.font_iterators and name == 'libsofficeapp.so':
+                iterators = {'FcPatternIter' + suffix for suffix in
+                             ('Equal', 'GetObject', 'IsValid', 'Next', 'Start')}
+                fc = 'libfontconfig-lo.so.1.16.1'
+                require(fc in new.needed and 'FcPatternEqual' in old.refs-new.refs and
+                        iterators <= audit['Image'](args.shared_fonts/'shared'/fc).defs,
+                        'Fontconfig iterator contract changed')
+                added.update(iterators)
+                removed.add('FcPatternEqual')
             require(old.defs == new.defs and old.needed == new.needed and
                     'libstdc++.so.6' in new.needed and new.weak_refs <= old.weak_refs and
-                    new.refs-old.refs == {'__wrap__Unwind_Resume'} and
+                    new.refs-old.refs == added and
                     'dl_iterate_phdr' in old.refs-new.refs and
-                    old.refs-new.refs <= {'dl_iterate_phdr','abort','malloc','free'},
+                    old.refs-new.refs <= removed,
                     ('Unexpected engine relink', name))
     if args.shared_fonts:
         require(args.flat_cairo, 'Shared fonts require the flat Cairo control')
@@ -395,6 +408,7 @@ if __name__ == '__main__':
     parser.add_argument('--lazy-buckets', action='store_true')
     parser.add_argument('--client-layout', action='store_true')
     parser.add_argument('--lookup-priority', action='store_true')
+    parser.add_argument('--font-iterators', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
     parser.add_argument('--font-unwind', type=Path)

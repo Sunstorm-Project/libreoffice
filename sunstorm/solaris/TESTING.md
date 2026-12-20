@@ -7249,3 +7249,46 @@ Latin and non-Latin text, first/repeat lookups and user overrides.
 Compare eager SST251_EAGER_KEYS against ordinary access separately.
 Verify actual property values, missing files, rendering and paging.
 No runtime or physical hardware savings inferred.
+
+### 272 and 273. Font discovery and cached rendering options
+
+Run 266 recorded the same six regular Fontconfig cache files across
+the six launches. Matching metadata alone cannot prove a cache hit.
+The 29581312 guest bytes attributed to the combined Fontconfig and
+FreeType provider include rendering and read-ahead.
+
+Repeat the 123 fontconfig.cxx build at -O2 with function sections.
+Check the prior control object byte for byte. Apply font-demand.py
+to upstream as in 123. For the 272 intermediate comparison use only
+compare_faces on the old 123 source. For 273 include render_options.
+Repeat 271 replacing this object in both the input list and order
+file. Stage with --font-iterators. Require the five public iterator
+symbols from the existing shared font provider and removal of the
+FcPatternEqual import. No additional shared library is required.
+
+The comparison skips the same seven discovery attributes as the
+copy-and-delete implementation and retains family and version order.
+The Cairo-only rendering copy drops discovery fields after matching
+and before LRU insertion. SyncPattern supplies the selected file,
+face index, emboldening and variations. Do not apply this projection
+to the match pool, substitution inputs or another rendering backend.
+
+From media251 run check-font-demand251.py. With host Fontconfig and
+Cairo development files and pkg-config, run check-font-faces251.py
+and check-font-options251.py with the source root and installed
+truetype directory as arguments. Control and candidate passed 4096
+font sets each and cache reset. The host differential test passed
+65562 comparisons. Two listings of 13 bundled faces took 93 temporary
+pattern copies before and zero after. This is a fixture, not a count
+of duplicate fonts on Solaris. Across 78 prepared patterns, attribute
+counts fell from 3060 to 2052. All 156 A8 image pairs matched with
+three sizes, antialiasing off/on and direct and cached bold draws.
+
+The installed core measured 57379368, 57379976 and 57380296 bytes
+in 271, 272 and 273. Only this file changed. Both candidate inventories,
+3201 hashes each, launcher, curl staging and relocation tests passed.
+273 SHA256SUMS digest
+61a14b91dbc489108f59fc838207be5849fffbd6102d82c83227f274ac1a1090.
+Check actual Solaris font selection, variable fonts, 8-bit output,
+CPU, heap and paging during combined qualification. No guest speed
+or memory savings inferred from host attribute counts.
