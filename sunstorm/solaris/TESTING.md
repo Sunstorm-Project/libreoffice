@@ -6262,3 +6262,40 @@ aa0ad370e8887fd7f0f2ea7b458bc89256b31899e3c6bc1078f1a2b14181791b.
 The candidate invalidates the exposed upper strip after the new
 origin is installed. Neither the redraw nor the underline is verified
 fixed. Keep the guest gate open for the next combined test.
+
+## 241 Demand-driven drawing model
+
+The 239 file trace contained no newly read paths relative to 232.
+libspelllo.so was present in both Writer and Draw traces and absent
+from Calc in both. This does not identify the cause of the five
+failed Writer probes. Run 239 read all seven installed document
+theme files in each app. Run 69 execution masks show SdrModel
+construction in phases 1,9,11,12,20,23,30, getTheme in 1,7,9,18,
+23,28,30 and setTheme in 9,20. No GetChainingOutliner execution
+was recorded. The profile cannot establish call order within a phase.
+
+In media251 in the isolated cross environment run
+
+    python3 check-drawing-demand251.py /src
+    SST251_DRAWING_DEMAND=1 SST251_OBJECTS_ONLY=1 SST251_FUNCTION_SECTIONS=1 bash shared-size251.sh
+
+Replace svx/source/svdraw/svdmodel.o in both 238 inputs and order.ld
+with the resulting -O2 object. Repeat the 224 core link, retaining
+the 240 Writer candidate and other 240 inputs for staging. Only the
+core changed. The stripped file stayed at 57394920 bytes. Exports,
+imports and dependencies matched. Raw SHA256
+669f8755bd71b3f7da190a432e43c1dccb58981a5d396550a8435d849a17a932.
+All 3168 hashes, launch controls, curl staging, loader bias and
+corruption checks passed. Manifest SHA256
+49daa2c4ac2c3da20cf60e6c121f7f936f6710487fe15bec62e2e5da343d6f83.
+
+The dedicated overflow editor is created on the first chaining
+request with the then-current pool and device settings. Keep the
+primary and hit-test editors and TextChain lifetime intact. Resolve
+the default document palette at first use. Explicit null and imported
+themes bypass default creation. XML diagnostics use the same getter.
+The fixture exercised extracted methods with fake dependencies,
+including failure, retry, reuse and destruction. Check actual linked
+text flow, changed reference devices, imported colors, untouched
+defaults, explicit clearing and save/reopen in the next guest batch.
+Rendering and resource effects unverified. Keep 232 as the reference.
