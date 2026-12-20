@@ -4297,3 +4297,36 @@ libicui18n.so.78 had 466944 bytes in Calc and zero in Writer and Draw.
 The measured shared core still accounted for 210.15 MiB of Calc reads
 and 208.63 MiB of Draw reads. Paging remains excessive. The guest was
 stopped after the controller finished and qemu-img check passed.
+
+### 168 indexed Cairo upload and combined package
+
+From a fresh cross-build scratch directory run
+`bash "$media/flat-upload251.sh" /tmp/bands251.o` with the matching
+bands251 compositor and exact251 surface. The script relinks the
+control and rejects a different digest. The stale standalone bands251.so
+in the build workspace did not match the installed library. Relinking
+the paired objects reproduced the installed b56718c7 control exactly.
+The candidate uses the same 137-object recipe with the visual and
+surface objects rebuilt together. Dynamic symbols and dependencies
+matched. SPARC size reported 164 additional bytes of text and read-only
+data, unchanged data and BSS. Each indexed visual adds 512 bytes for
+a reverse lookup built from the existing X color snapshot.
+
+Run `python3 check-flat251.py` in media251. The generated upload branch
+passed host checks for all 256 indices, duplicate colors and repeated
+misses over 16 dither phases with a simulated palette. Unavailable RGB
+values use the existing gray ramp or color cube at zero adjustment.
+This affects document images as well as desktop painting on the 8-bit
+display. Inspect gradients, shadows, glyphs, solid fills and readback
+on the next guest run. Image banding is a possible tradeoff. The
+document model and vector output are outside this screen upload path.
+
+Combine the SFX service trial with 161 inputs, repeat the lookup layout,
+demand and reuse steps, and pass --flat-cairo flat.so together with
+--phase-watch, --relative-runs and --definition-index to stage-integrated251.py.
+Marked builds now stage the current exercise script and retain the
+strings251 trace alongside failure diagnostics. All 3168 file digests,
+225 office images, 16 SDK dependencies, relocation checks and curl staging
+checks passed. SHA256SUMS digest
+b060cdc28d8d63af3c054844edadc16101cf0fc7dd1bd0094bc4f3b84931dab0.
+No runtime performance or rendering claim for this package yet.

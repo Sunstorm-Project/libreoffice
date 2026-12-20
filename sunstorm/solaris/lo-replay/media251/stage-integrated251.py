@@ -48,6 +48,15 @@ def assemble(args):
         selected[Path(name)] = args.support/Path(name).name
     if args.phase_watch:
         selected[Path('watch251')] = args.phase_watch
+        selected[Path('exercise251.sh')] = here/'exercise251.sh'
+    if args.flat_cairo:
+        name = program/'libcairo-lo.so.2'
+        require(digest(base/name) == 'b56718c77c43a6978898211d2f716f435973b947402c77969509812ef01055a7',
+                'Review installed Cairo control')
+        old, new = (audit['Image'](p) for p in (base/name, args.flat_cairo))
+        require(old.needed == new.needed and old.defs == new.defs and old.refs == new.refs
+                and old.weak_refs == new.weak_refs, 'Cairo ABI mismatch')
+        selected[name] = args.flat_cairo
     selected[Path('office-run.sh')] = here/'office-run.sh'
     for src in selected.values():
         require(src.is_file(), src)
@@ -76,7 +85,16 @@ def assemble(args):
         for rel, src in sorted(selected.items()):
             target = out/rel
             target.parent.mkdir(exist_ok=True, parents=True)
-            if rel == Path('office-run.sh'):
+            if rel == Path('exercise251.sh') and args.phase_watch:
+                text = src.read_text()
+                require(text.count('set -eu\n') == 1 and 'failed251 ' in text,
+                        'Missing failure reporting in marked exercise')
+                text = text.replace('set -eu\n', 'set -eu\nexport SST251_UI_TRACE=1\n')
+                text = text.replace('^(pending251|ui251|tree251)', '^(pending251|strings251|ui251|tree251)')
+                target.write_text(text)
+                subprocess.run(['bash', '-n', target], check=True)
+                expected = sha256(text.encode()).hexdigest()
+            elif rel == Path('office-run.sh'):
                 text = src.read_text()
                 require(text.count('set -eu\n') == 1, 'Unexpected launcher')
                 text = text.replace('set -eu\n', 'set -eu\nexport PIPE251=1 SST251_COMMANDS=1 '
@@ -130,6 +148,7 @@ def assemble(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
+    parser.add_argument('--flat-cairo', type=Path)
     parser.add_argument('--definition-index', action='store_true')
     parser.add_argument('--relative-runs', action='store_true')
     for key in ('base', 'support', 'raw', 'placed', 'libraries', 'destination'):
