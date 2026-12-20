@@ -1,6 +1,7 @@
 """Link the transformed shared and spreadsheet objects in the ordered replay."""
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import sys
 
@@ -31,5 +32,7 @@ d.liblists[calc] = work/(calc+'.list')
 if d.link(calc, out, omit={'libicui18n.so.78', 'liborcus-parser-0.21.so.0',
                            'libtextconversiondlgslo.so'}):
     raise RuntimeError((work/calc).read_text()[-1500:])
+if os.environ.get('SST251_KEEP_CORE_SYMBOLS') == '1':
+    shutil.copyfile(out/core, work/'core.unstripped')
 for name in (core, calc):
     subprocess.run(['sparc-sun-solaris2.7-strip', '--strip-unneeded', out/name], check=True)

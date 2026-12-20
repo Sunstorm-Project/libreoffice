@@ -4330,3 +4330,43 @@ strings251 trace alongside failure diagnostics. All 3168 file digests,
 checks passed. SHA256SUMS digest
 b060cdc28d8d63af3c054844edadc16101cf0fc7dd1bd0094bc4f3b84931dab0.
 No runtime performance or rendering claim for this package yet.
+
+### 169 UI function placement in the shared core
+
+The 165 UFS trace mapped 8,004,824 bytes of core text traffic to the
+Motif builder object excluding open-start and the recovered Writer
+open-exit. This includes filesystem read-ahead. It does not establish
+execution counts. For placement use the independent 69 executed-block
+trace and its digest-matched unstripped 68 core.
+
+In fresh cross-build scratch, with the 167 SFX trial as base, run
+
+    bash "$media/ui-sections251.sh" "$base"
+    python3 "$media/ui-placement251.py" --prepare "$base" "$elf68" "$matched69"
+
+Each of the 13 generated UI objects must reproduce its input byte for
+byte before recompilation with function sections. Link in separate
+directories using language-link251.py with SST251_KEEP_CORE_SYMBOLS=1
+and the same version maps and hint object as 167. Use the original
+inputs, order.ld and Calc lists for the control. Run
+
+    python3 "$media/ui-placement251.py" --compare control/core.unstripped core.unstripped
+
+Both Calc links were identical. The stripped control reproduced the
+167 core. The candidate retained the dynamic symbol names and types,
+dependencies and SONAME. SPARC size reported 18780 fewer text bytes
+and 4132 fewer data bytes. The 1061 new selectors matched 893 names
+unique in both final links. Over the 31 recorded phase masks the sum
+of distinct 4 KiB pages containing those function entries changed from
+2798 to 1906. Across all 26221 common unique names of 26264 recorded
+names it changed from 15597 to 14728, decreasing in every phase.
+
+These counts reuse historical function names and count a page again
+in each phase that references it. They exclude function bodies beyond
+the entry page, data accesses and missed or ambiguous names. They are
+neither measured RAM savings nor predictions of page fault counts.
+
+Repeating the 168 package procedure with the reordered core passed
+all 3168 digest checks, the 225 office image and 16 SDK dependency
+audit, relocation checks and curl staging tests. SHA256SUMS digest
+eede27d58a8c85651f80b7bb8ba071212887da61e186ce349cf58f81907fe1e2.
