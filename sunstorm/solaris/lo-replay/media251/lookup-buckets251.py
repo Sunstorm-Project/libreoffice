@@ -20,7 +20,9 @@ def plan(image, callers):
     pinned = {ops['bucket'](name, count) for name in (eager | calls.keys()) - defined}
     edits = {}
     for key, chain in chains.items():
-        if key in pinned:
+        # UNO factories are located by name, outside the relocation stream.
+        # Keep their probe prefixes intact for on-demand service creation.
+        if key in pinned or any(image.names[i].endswith(b'_get_implementation') for i in chain):
             continue
         # Preserve the prefix through the last eager spelling, including
         # alternate versions. A lazy lookup can skip unrelated entries

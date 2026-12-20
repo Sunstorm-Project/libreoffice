@@ -143,7 +143,8 @@ def assemble(args):
             removed = {'dl_iterate_phdr', 'abort', 'malloc', 'free'}
             if args.font_iterators and name == 'libsofficeapp.so':
                 iterators = {'FcPatternIter' + suffix for suffix in
-                             ('Equal', 'GetObject', 'IsValid', 'Next', 'Start')}
+                             ('GetValue', 'GetObject', 'IsValid', 'Next', 'Start')}
+                iterators.add('FcValueEqual')
                 fc = 'libfontconfig-lo.so.1.16.1'
                 require(fc in new.needed and 'FcPatternEqual' in old.refs-new.refs and
                         iterators <= audit['Image'](args.shared_fonts/'shared'/fc).defs,

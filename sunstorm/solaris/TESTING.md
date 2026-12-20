@@ -7292,3 +7292,35 @@ in 271, 272 and 273. Only this file changed. Both candidate inventories,
 Check actual Solaris font selection, variable fonts, 8-bit output,
 CPU, heap and paging during combined qualification. No guest speed
 or memory savings inferred from host attribute counts.
+
+### 274–275. Correct the cached face comparator
+
+Run 274 installed the 273 package. The 16 MiB QEMU SS2 run failed at
+Calc startup, status 134. Discard performance numbers from this run.
+The application log showed the DefaultFonts index and English payload
+before the abort. A separate 64 MiB diagnostic guest using the same
+installed image reproduced the abort. Its SPARC stack returned to
+libsofficeapp.so offset 0x799b54 in countFontconfigFonts. Disassembly
+identifies the call to FcPatternIterEqual. The bundled fcpat.c passes
+raw value list entries to FcValueEqual there. Serialized cache entries
+may hold offsets, whereas FcPatternIterGetValue canonicalizes them.
+
+Extend the 272 comparison fixture with a private cache directory.
+Force a write, unload, reload from disk and compare the cache-backed
+set and both orders of cache-backed and duplicated faces. The new test
+reproduced SIGSEGV with the 273 implementation. Use the public value
+accessor and FcValueEqual in 275. Check the six corresponding imports
+in place of the previous five. This leaves the original font library
+and read-only pattern ownership intact. All 65601 comparisons and 156
+A8 render pairs passed on the build host.
+
+Repeat 273 from the same 270 inputs. With the new symbol positions the
+old lazy bucket pass raised Writer core-first 256-page modeled misses
+from 889 to 890. Preserve chains containing dynamic UNO factories in
+both private ordering passes. Verify every entry in such chains including
+unreferenced ones. The 529 changed chains saved 1226 PLT comparisons,
+with 18879 symbols and five corruption cases checked. Combined model,
+relocations, 3201 file hashes, curl staging and launcher checks passed.
+Manifest SHA256
+83d98fabb7e63874ee0cdfb8423c457aa2a362b25ed253d82e5f057f83ef7d1f.
+These host checks alone do not qualify this package on Solaris.

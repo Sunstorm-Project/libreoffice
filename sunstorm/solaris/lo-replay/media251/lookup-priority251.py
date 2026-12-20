@@ -14,6 +14,8 @@ def generate(image, demand):
     off, count, chains = idx['index'](image)
     data = bytearray(image.b)
     for key, chain in chains.items():
+        if any(image.names[i].endswith(b'_get_implementation') for i in chain):
+            continue
         # Stable partition by spelling preserves version and weak/strong order.
         prev = key
         for i in sorted(chain, key=lambda i: image.names[i] not in demand):
@@ -32,6 +34,9 @@ def verify(before, after, demand):
     untouched = set(range(len(before.sy)))
     for key, chain in chains.items():
         untouched.difference_update(chain)
+        if any(before.names[i].endswith(b'_get_implementation') for i in chain):
+            expected[key] = chain
+            continue
         expected[key] = [i for active in (True, False) for i in chain
                          if (before.names[i] in demand) == active]
     check(idx['index'](after)[2] == expected, 'wrong membership or priority')
@@ -73,6 +78,11 @@ def stage(program):
             continue
         defined = {before.names[i] for _, chain in before.chains()
                    for i in chain if before.sy[i][-1]}
+        # Factory chains retain their entire original probe sequence, including
+        # entries without a relocation caller.
+        pinned = {i for _, chain in before.chains()
+                  if any(before.names[j].endswith(b'_get_implementation') for j in chain)
+                  for i in chain}
         for eager in (True, False):
             for resolved in (True, False):
                 names = [s for s, now in stream if (now or not eager)
@@ -81,7 +91,7 @@ def stage(program):
                 check(len(new) <= len(old), 'more chain visits')
                 if resolved:
                     # A positive probe can only lose unrelated comparisons.
-                    check([i for i in old if before.names[i] in demand] == new,
+                    check([i for i in old if i in pinned or before.names[i] in demand] == new,
                           'changed positive probes')
                 for cap in (8, 32, 64, 128, 256):
                     a, b = (ops['page_misses'](before, seq, cap) for seq in (old, new))

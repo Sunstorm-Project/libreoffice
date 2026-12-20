@@ -5,6 +5,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from xml.sax.saxutils import escape
 
 ops = runpy.run_path(str(Path(__file__).resolve().parent.parent/'font-demand.py'))
 old = (Path(sys.argv[1])/ops['fonts']).read_text()
@@ -89,6 +90,33 @@ int main(int argc, char** argv) {
     std::printf("%d real entries, %u original temporary copies, zero candidate copies\n",
                 fonts->nfont, copies);
     FcFontSetDestroy(fonts);
+    // Query faces again through a serialized directory cache. FcCacheCopySet
+    // keeps the cache-backed patterns, unlike a deep pattern copy.
+    FcConfig* config = FcConfigCreate();
+    assert(FcConfigParseAndLoad(config, reinterpret_cast<const FcChar8*>(getenv("TEST_CONF")), FcTrue));
+    const auto* dir = reinterpret_cast<const FcChar8*>(getenv("TEST_FONT_DIR"));
+    auto* cache = FcDirCacheRead(dir, FcTrue, config);
+    assert(cache);
+    FcDirCacheUnload(cache);
+    FcChar8* filename = nullptr;
+    cache = FcDirCacheLoad(dir, config, &filename);
+    assert(cache && filename && FcCacheNumFont(cache) == argc-1);
+    FcStrFree(filename);
+    auto* disk = FcCacheCopySet(cache);
+    assert(disk && disk->nfont == argc-1);
+    std::stable_sort(disk->fonts, disk->fonts+disk->nfont, original::SortFont());
+    for (int i=0; i<disk->nfont; ++i) {
+        compare(disk, i);
+        FcPattern* pair[] = {disk->fonts[i], FcPatternDuplicate(disk->fonts[i])};
+        FcFontSet mixed{2,2,pair};
+        compare(&mixed, 1);
+        std::swap(pair[0],pair[1]);
+        compare(&mixed, 1);
+        FcPatternDestroy(pair[0]);
+    }
+    FcFontSetDestroy(disk);
+    FcDirCacheUnload(cache);
+    FcConfigDestroy(config);
     for (int i=0; i<128; ++i) {
         FcPattern* pair[2] = {make(i, 0), nullptr};
         FcFontSet set{2,2,pair};
@@ -113,4 +141,13 @@ with tempfile.TemporaryDirectory() as d:
     flags = shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'fontconfig'], text=True))
     subprocess.run(['c++', '-std=c++17', '-O2', '-x', 'c++', '-', '-o', exe, *flags],
                    input=code, text=True, check=True)
-    subprocess.run([exe, *sorted(Path(sys.argv[2]).glob('*.ttf'))], check=True)
+    import os
+    import shutil
+    fonts = Path(d)/'fonts'
+    fonts.mkdir()
+    for path in Path(sys.argv[2]).glob('*.ttf'):
+        shutil.copyfile(path, fonts/path.name)
+    (Path(d)/'test.conf').write_text('<fontconfig><cachedir>' + escape(d) +
+                                     '/cache</cachedir></fontconfig>')
+    subprocess.run([exe, *sorted(fonts.glob('*.ttf'))], check=True, cwd=d,
+                   env=dict(os.environ, TEST_FONT_DIR=str(fonts), TEST_CONF=str(Path(d)/'test.conf')))

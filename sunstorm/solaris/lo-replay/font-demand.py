@@ -40,6 +40,25 @@ def compare_faces(text):
             || !strcmp(key, FC_POSTSCRIPT_NAME);
     }
 
+    bool equalFontValues251(const FcPattern* a, FcPatternIter& ia,
+                            const FcPattern* b, FcPatternIter& ib)
+    {
+        if (strcmp(FcPatternIterGetObject(a, &ia), FcPatternIterGetObject(b, &ib)))
+            return false;
+        // FcPatternIterEqual in the bundled library compares encoded cache
+        // offsets as pointers. GetValue canonicalizes each borrowed value.
+        for (int i = 0;; ++i)
+        {
+            FcValue va, vb;
+            FcResult ra = FcPatternIterGetValue(a, &ia, i, &va, nullptr);
+            FcResult rb = FcPatternIterGetValue(b, &ib, i, &vb, nullptr);
+            if (ra != FcResultMatch || rb != FcResultMatch)
+                return ra == FcResultNoId && rb == FcResultNoId;
+            if (!FcValueEqual(va, vb))
+                return false;
+        }
+    }
+
     bool sameFace251(const FcPattern* a, const FcPattern* b)
     {
         if (a == b)
@@ -49,11 +68,11 @@ def compare_faces(text):
         FcPatternIterStart(b, &ib);
         bool left = FcPatternIterIsValid(a, &ia);
         bool right = FcPatternIterIsValid(b, &ib);
-        // Fontconfig orders attributes by object ID. Compare whole value lists
-        // directly. Only inspect attribute names when the two lists diverge.
+        // Fontconfig orders attributes by object ID. Only test the ignored
+        // names if the current attributes differ.
         while (left || right)
         {
-            if (left && right && FcPatternIterEqual(a, &ia, b, &ib))
+            if (left && right && equalFontValues251(a, ia, b, ib))
             {
                 left = FcPatternIterNext(a, &ia);
                 right = FcPatternIterNext(b, &ib);
