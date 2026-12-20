@@ -5,8 +5,13 @@ import sys
 import tempfile
 
 source = (Path(sys.argv[1])/'filter/source/config/cache/filtercache.cxx').read_text()
-start = source.index('void FilterCache::prepareNamed251(')
-end = source.index('\n}', start) + 2
+
+def method(name):
+    start = source.index('void FilterCache::' + name + '(')
+    return source[start:source.index('\n}', start) + 2]
+
+
+methods = '\n'.join(method(n) for n in ('load', 'impl_load', 'prepareNamed251'))
 fixture = r'''
 #include <cassert>
 #include <map>
@@ -49,12 +54,42 @@ using Ref = css::uno::Reference<Provider>;
 using EItemType = int;
 enum { E_TYPE, E_FILTER, E_CONTAINS_FILTERS=4, E_CONTAINS_TYPES=2,
        E_PROVIDER_FILTERS=5, E_PROVIDER_TYPES, CFGSET_FILTERS, CFGSET_TYPES,
-       E_READ_ALL, E_READ_UPDATE };
+       E_READ_ALL, E_READ_UPDATE, E_READ_STANDARD };
 const OUString PROPNAME_ENABLED=u"Enabled", PROPNAME_MEDIATYPE=u"MediaType";
 struct CacheItem : std::map<OUString,int> {
     void update(const CacheItem& item){for(auto& [k,v]:item)(*this)[k]=v;}
 };
+#define SAL_INFO(a,b) ((void)0)
+using sal_Int32 = int;
+using EFillState = int;
+enum { E_CONTAINS_METADATA251=32, E_CONTAINS_STANDARD=1, E_CONTAINS_NOTHING=0,
+       E_CONTAINS_FRAMELOADERS=8, E_CONTAINS_CONTENTHANDLERS=16,
+       E_FRAMELOADER, E_CONTENTHANDLER, E_PROVIDER_OTHERS,
+       CFGDIRECTKEY_OFFICELOCALE, DEFAULT_OFFICELOCALE };
+struct Locale {
+    bool isEmpty() const {return false;}
+    void operator=(int){}
+};
+struct Config { void operator>>=(Locale&){} };
 struct FilterCache {
+    Locale m_sActLocale;
+    int m_lTypes=0, m_lFilters=0, m_lFrameLoaders=0, m_lContentHandlers=0;
+    int metadata=0, standard=0, optional=0, full=0, validations=0;
+    bool invalid=false;
+    Config impl_getDirectCFGValue(int){return {};}
+    void impl_readOldFormat(){++metadata;}
+    void impl_loadSet(Ref,int type,int mode,int* count){
+        ++*count;
+        if(type==E_TYPE){
+            if(mode==E_READ_STANDARD) ++standard;
+            else if(mode==E_READ_UPDATE) ++optional;
+            else if(mode==E_READ_ALL) ++full;
+            else assert(false);
+        }
+    }
+    void impl_validateAndOptimize(){++validations;if(invalid) throw std::runtime_error("bad");}
+    void load(EFillState);
+    void impl_load(EFillState);
     int m_aMutex=0, m_eFillState=1, opens=0, reads=0;
     bool fail=false, remove=false;
     Provider root, entries;
@@ -78,6 +113,37 @@ struct FilterCache {
 tests = r'''
 int main(){
     OUString n=u"writer8";
+    FilterCache cold;
+    cold.m_eFillState=0;
+    cold.load(E_CONTAINS_METADATA251);
+    cold.load(E_CONTAINS_METADATA251);
+    assert(cold.metadata==1 && !cold.opens && !cold.validations);
+    cold.prepareNamed251(E_FILTER,n,true);
+    cold.prepareNamed251(E_FILTER,n,true);
+    assert(cold.reads==1 && cold.opens==1 && !cold.m_lTypes && !cold.m_lFilters);
+    cold.load(E_CONTAINS_TYPES);
+    cold.load(E_CONTAINS_STANDARD);
+    cold.load(E_CONTAINS_TYPES);
+    assert(cold.full==1 && cold.m_lTypes==1 && cold.validations==1);
+    cold.load(E_CONTAINS_FILTERS);
+    cold.load(E_CONTAINS_FILTERS);
+    assert(cold.m_lTypes==1 && cold.m_lFilters==1 && cold.metadata==1);
+    FilterCache warm;
+    warm.m_eFillState=0;
+    warm.load(E_CONTAINS_STANDARD);
+    warm.load(E_CONTAINS_TYPES);
+    assert(warm.standard==1 && warm.optional==1 && !warm.full);
+    FilterCache retry;
+    retry.m_eFillState=0;
+    retry.invalid=true;
+    for(int i=0;i<2;++i){
+        try {retry.load(E_CONTAINS_FRAMELOADERS);assert(false);}
+        catch(const std::runtime_error&){}
+        assert(retry.m_eFillState==E_CONTAINS_METADATA251);
+    }
+    retry.invalid=false;
+    retry.load(E_CONTAINS_FRAMELOADERS);
+    assert(retry.standard==3 && retry.m_lFrameLoaders==3 && retry.metadata==1);
     FilterCache c;
     c.types[n][u"Extensions"]=7;
     c.prepareNamed251(E_TYPE,n,false);
@@ -121,6 +187,6 @@ int main(){
 with tempfile.TemporaryDirectory() as temp:
     exe = Path(temp)/'named'
     subprocess.run(['g++', '-std=c++20', '-fsanitize=address,undefined', '-no-pie',
-                    '-x', 'c++', '-', '-o', exe], input=fixture+source[start:end]+tests,
+                    '-x', 'c++', '-', '-o', exe], input=fixture+methods+tests,
                    text=True, check=True)
     subprocess.run([exe], check=True)

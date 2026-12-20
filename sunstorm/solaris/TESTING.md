@@ -6886,3 +6886,34 @@ Pending integrated checks include unused startup, first and repeat named
 reads, full enumeration after partial reads, localized descriptors,
 edited registrations and failed providers. Compare actual filter loads,
 RSS and paging before attributing savings. No guest run for 260 alone.
+
+### 261 — separate detection index from filter container construction
+
+Repeat 260 with the updated overlay and provider check. Construction
+initializes the locale and old-format registrations. URL detection,
+general descriptor detection, type lookups, frame loader creation and
+complete catalogue requests still ensure the standard index. An explicit
+valid filter can return before general detection. For a complete type
+request on a cold cache, read all fields together. For a warm standard
+index, retain the optional update pass. On validation failure restore the
+previous fill flags and propagate the error.
+
+The generated load, impl_load and prepareNamed251 methods passed host
+ASan and UBSan with provider stand-ins. Two metadata requests and two
+identical named filter lookups used one metadata initialization, one
+descriptor read and zero set enumerations. The first cold complete type
+request read the set once. The warm path read standard then optional
+fields. Two forced validation failures followed by retry rebuilt the
+index each time. These are isolated call counts. Staged top-level XCD
+files contain 185 distinct type names and 243 filter names before
+runtime overrides.
+
+The strict control reproduced 123. The candidate retained the 260 size
+of 394712 bytes and passed the dynamic contract comparison. Only the
+filter library changed in staging. All 3168 file hashes, relocation
+checks, negative cases, curl staging and launcher diagnostics passed.
+Manifest SHA256 abda92815027ac95b0e44de44fe7d34cce804cce1b708e4f447b133985bb2f53.
+No separate guest qualification. Include URL patterns, preferred
+extensions, explicitly selected and invalid filters, frame loading,
+cold and warm enumeration and provider failure in integrated checks.
+Actual startup demand and memory impact remain unmeasured.
