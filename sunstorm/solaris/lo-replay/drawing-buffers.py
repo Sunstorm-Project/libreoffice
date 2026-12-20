@@ -22,6 +22,24 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
+def viewport(text):
+    start = text.index('void SwViewShell::VisPortChgd(')
+    end = text.index('bool SwViewShell::SmoothScroll(', start)
+    marker = '        GetWin()->SetMapMode( aMapMode );'
+    body = replace(text[start:end], marker, marker + """
+        // The direct X11 scroll can leave the old page above the copied
+        // overlap. Mark the exposed strip in the NEW document coordinates
+        // before PaintImmediately, leaving the shared area alone.
+        if (bScrolled && !mnLockPaint && VisArea().Left() == aPrevArea.Left()
+            && VisArea().Top() < aPrevArea.Top())
+        {
+            tools::Rectangle exposed(VisArea().SVRect());
+            exposed.SetBottom(aPrevArea.Top() - 1);
+            GetWin()->Invalidate(exposed);
+        }""")
+    return text[:start] + body + text[end:]
+
+
 def adapt(root):
     schema = root/'officecfg/registry/schema/org/openoffice/Office/Common.xcs'
     writer = root/'sw/source/core/view/viewsh.cxx'
@@ -59,7 +77,7 @@ def adapt(root):
         buffer.disposeAndClear();
     }""")
     schema.write_text(defaults(schema.read_text()))
-    writer.write_text(view)
+    writer.write_text(viewport(view))
     overlay.write_text(paint)
     scratch.write_text(buf)
 

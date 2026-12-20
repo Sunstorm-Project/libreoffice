@@ -6218,3 +6218,47 @@ launcher controls, curl staging, relocation, load bias and corruption
 checks passed. Manifest SHA256
 f4893be5eae0551a7b2c52de2406ba6d9ec108292c511a25d528f706dba50bf2.
 Guest traffic, rendering and runtime savings remain unmeasured.
+
+## 239 Failed integrated SS2 run and 240 Writer repaint candidate
+
+Repeat 232 using the integrated 238 image. The 64 MiB installer
+halted and all 3168 files verified. The measured Solaris 2.5.1
+QEMU SS2 guest used 16 MiB, 8-bit GX, and 4 MiB/s disk cap.
+Both guests exited. The saved files passed structural checks.
+compare-suite251.py --check-render FAILED. Keep 232 as the last
+passing reference.
+
+| App | Guest reads MiB | CPU seconds | Major faults | Peak process RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 669.61 → 685.66 | 48.631 → 50.023 | 89497 → 90742 | 9940 → 9612 |
+| Writer | 628.43 → 657.70 | 47.773 → 50.067 | 85145 → 89080 | 9888 → 9744 |
+| Draw | 675.12 → 738.40 | 54.000 → 58.409 | 92062 → 101415 | 9700 → 9280 |
+
+Guest reads rose from 1973.16 to 2081.75 MiB including swap
+523.09 → 554.16. Lower RSS under paging is inconclusive. The
+runs differ in multiple components and cannot isolate a cause.
+
+All eight Calc frames matched. Draw differed only in a 2×17
+selection area. Writer failed five content probes. Second and Down
+showed extra dotted pixels below the word. Home, Back and Save
+lost the first-page text entirely. The vertical scrollbar matched
+232, but the document region (181,154)-(946,650) remained unchanged
+from Second through Back. Reopen and End matched 232 exactly.
+Retain the original 17 content probes. The additional margin and
+thumb checks in writer_navigation pass 226 and 232 and identify
+all three stale 239 frames independently of spelling or cursor state.
+
+For 240 apply drawing-buffers.py viewport to the existing 139
+viewsh.cxx once. Use 139 Writer includes before VCL, -Os,
+-ffunction-sections and -fdata-sections. Preserve source basename.
+The control object matched 139 byte for byte and the control link
+matched the raw 231 Writer library. Substitute viewsh.o in both
+the Writer list and section ordering. Relink and stage as 238.
+Only libswlo.so changed. Its dynamic names and types matched and
+the file size remained 18903900 bytes. All 3168 hashes, launcher
+controls, curl, relocation and three load bias tests with corruption
+checks passed. Manifest SHA256
+aa0ad370e8887fd7f0f2ea7b458bc89256b31899e3c6bc1078f1a2b14181791b.
+The candidate invalidates the exposed upper strip after the new
+origin is installed. Neither the redraw nor the underline is verified
+fixed. Keep the guest gate open for the next combined test.

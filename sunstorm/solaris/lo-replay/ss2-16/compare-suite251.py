@@ -32,8 +32,31 @@ probes = {
 }
 
 
-def check_render(vm):
+def writer_navigation(vm):
+    # Compare within one session so palette changes do not affect the test.
+    # The left paper margin includes the page boundary but excludes text,
+    # caret, mouse pointer and spelling decorations. Reopen moves the window.
+    positions = {}
+    for phase in ('edit', 'second', 'home', 'down', 'back', 'save'):
+        with Image.open(vm/'warm-writer'/f'writer-{phase}.png') as image:
+            positions[phase] = tuple(image.crop(box).convert('RGB').tobytes() for box in
+                                     ((190, 154, 210, 650), (1120, 145, 1134, 626)))
     failures = []
+    for i, part in enumerate(('page margin', 'scrollbar')):
+        # Inserting a page changes thumb length. Compare the thumb only
+        # after insertion, while the page count stays constant.
+        top = 'home' if part == 'scrollbar' else 'edit'
+        if positions[top][i] == positions['second'][i]:
+            failures.append(('writer', part, 'no initial movement'))
+        for phase in ('home', 'down', 'back', 'save'):
+            expected = 'second' if phase == 'down' else top
+            if positions[phase][i] != positions[expected][i]:
+                failures.append((f'writer-{phase}.png', part, 'expected '+expected))
+    return failures
+
+
+def check_render(vm):
+    failures = writer_navigation(vm)
     for app, (folder, _, _) in apps.items():
         phases = ['home', 'down', 'back', 'save', 'reopen']
         if app == 'writer':
