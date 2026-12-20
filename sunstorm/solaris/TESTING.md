@@ -5053,3 +5053,22 @@ sets. Installed binaries shrank by 2313396 bytes, including 617380 across
 22 clients seen in run 173. This measures file size only. The three main
 application libraries still use their custom builds. Solaris exception
 cleanup, rendering, CPU, paging and memory remain unverified for this tree.
+
+### 200 — shared exception cleanup for the customized font clients
+
+Run `python3 shared-unwind251.py NEW_OUTPUT RUNTIME_DIR FONT197 UI185 FILTER138`
+with the consolidated font build, native Motif object list directory and
+Writer filter object list directory. Add `--font-unwind NEW_OUTPUT` to the
+199 staging command alongside --shared-unwind and --shared-fonts. The
+runtime must match both pairs. Locate it by filename in the link inputs
+because the Motif plugin prepends libXm, Xt and X11.
+
+Two builds reproduced the same stripped controls and candidates. Exactly
+the 15 font clients changed from 199. Their final export names and needed
+libraries were unchanged. This brings the alias to 97 clients, saving
+another 428356 installed bytes. Five of the 15 appeared in run 173.
+The 225-image program audit, font checks, four relocation comparisons
+with negative cases, curl staging checks and 3168 manifest hashes passed.
+Manifest SHA256 2895d9a19d32f12226c0ebb9bcdee2ee4afdc81d199fe55cc8fe1bf7b5cecfc1.
+No new guest or hardware measurement. Test exception propagation through
+Motif callbacks and Writer filter failures during integrated qualification.

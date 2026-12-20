@@ -129,7 +129,11 @@ def link(n, output=None, *, omit=(), soname=None):
             raise ValueError(runtime)
         if '[libstdc++.so.6]' in info:
             kind.append('-Wl,--wrap=_Unwind_Resume')
-            link_deps=[provider,*deps[1:]]
+            link_deps=list(deps)
+            runtime_slots=[i for i,dep in enumerate(deps) if P(dep).name==provider.name]
+            if len(runtime_slots)!=1:
+                raise ValueError(('expected one private C++ runtime',deps))
+            link_deps[runtime_slots[0]]=provider
     cmd=[*flags,*provisional,*kind,*a,'@'+str(liblists[n]),*libs,'-Wl,--start-group',*selected,'-Wl,--end-group',*link_deps,*b,'-o',target]
     with (logs/n).open('w') as f:
         print('provisional',*fallback,file=f,flush=True)

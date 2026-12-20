@@ -12,10 +12,26 @@ runtime = 'libstdc++.so.6'
 alias = '__wrap__Unwind_Resume'
 
 
-def build(root, provider):
+def font_recipe():
+    return runpy.run_path(str(here/'cairo251/one-font.py'))
+
+
+def build(root, provider, *font_inputs):
     root.mkdir()
     os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
     import desktop251 as desk
+    names = clients
+    plugin = None
+    if font_inputs:
+        fonts, ui, filters = font_inputs
+        recipe = font_recipe()
+        plugin = recipe['plugin']
+        names = [name for name in recipe['clients'] if name != plugin]
+        desk.liblists[recipe['plugin']] = ui/'native-gen.list'
+        desk.liblists[recipe['writer']] = filters/'writerfilter.list'
+        index, = [i for i, a in enumerate(desk.archives) if a.name == 'libfreetype.a']
+        desk.archives[index:index+1] = ['-Wl,--push-state,--as-needed',
+                                       fonts/'shared'/recipe['fc'], '-Wl,--pop-state']
     for mode in ('control', 'shared'):
         out = root/mode
         desk.logs = out/'logs'
@@ -31,7 +47,8 @@ def build(root, provider):
                             '-o', dst, src], check=True)
 
         def link(name):
-            if desk.link(name, out):
+            native = name == plugin
+            if desk.link(name, out, omit={'libepoxy.so'} if native else ()):
                 raise RuntimeError(desk.logs/name)
             image = out/name
             strip(image, out/(name+'.stripped'))
@@ -39,18 +56,32 @@ def build(root, provider):
 
         strip(source, out/runtime)
         with ThreadPoolExecutor(3) as pool:
-            list(pool.map(link, clients))
+            list(pool.map(link, names))
+        if font_inputs:
+            # Native Motif dependencies precede the usual C++ runtime.
+            original = desk.deps
+            desk.deps = ['/opt/sysroot-build/usr/dt/lib/libXm.so.3', '-lXt', '-lX11', *original]
+            try:
+                link(plugin)
+            finally:
+                desk.deps = original
 
 
-def stage(root, program, image, require):
+def stage(root, program, image, require, fonts=None):
     layout = runpy.run_path(str(here/'lookup-layout251.py'))
     elf = layout['Elf']
     streams = []
     for name in (layout['core'], *layout['apps']):
         streams.extend(layout['requests'](elf((program/name).read_bytes())))
-    for name in (runtime, *clients):
+    sources = dict.fromkeys((runtime, *clients), root)
+    if fonts:
+        for mode in ('control', 'shared'):
+            require((fonts/mode/runtime).read_bytes() == (root/mode/runtime).read_bytes(),
+                    'Mismatched font client runtime')
+        sources.update(dict.fromkeys(font_recipe()['clients'], fonts))
+    for name, source in sources.items():
         target = program/name
-        control, candidate = (root/mode/name for mode in ('control', 'shared'))
+        control, candidate = (source/mode/name for mode in ('control', 'shared'))
         old, new = image(control), image(candidate)
         require(old.needed == new.needed, name)
         data = candidate.read_bytes()
@@ -73,8 +104,8 @@ def stage(root, program, image, require):
                     'dl_iterate_phdr' in old.refs - new.refs and
                     len(data) < control.stat().st_size, name)
         target.write_bytes(data)
-    return (runtime, *clients)
+    return tuple(sources)
 
 
 if __name__ == '__main__':
-    build(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    build(*(Path(arg).resolve() for arg in sys.argv[1:]))
