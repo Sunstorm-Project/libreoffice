@@ -5890,3 +5890,37 @@ Keep opt-in for combined guest checks. Compare immediate and paused
 numeric entry, formula input, text-formatted digits, mixed text, spelling
 on and off, misspelling marks on the next edit, dictionary first use and
 reuse, and save/reopen. No measured CPU, paging or RAM saving yet.
+
+### 228 — defer Calc online spelling until editable text needs it
+
+Repeat 227 with SST251_CELL_SPELLING=1 and SST251_LIVE_SPELLING=1.
+Without the second switch the generated control and stripped Calc
+library matched 227 byte for byte. The raw link grew by 712 text bytes
+with unchanged data and BSS. Only libsclo.so changed across 3168 hashes.
+Program, relocation, launcher and curl staging checks passed. Manifest
+SHA256 a404cbed4d27c785528eef122b28a9c4177197bf5c44015e3de70fd296b5f09b.
+
+StartTable previously set ONLINESPELLING and requested the speller
+before filling the editor. ImpEditEngine::SetControlWord stops its
+online timer on a spelling flag transition and creates wrong lists
+when spelling becomes active. Keep the flag off during initial fill.
+Reevaluate on existing cell edits, formula mode updates, preference
+changes and changed input before commit. Preserve language and hyphenation
+setup. The gate checks the cell formatter for plain digits and treats
+multiline text separately. Repeated digit formatting costs CPU and
+requires measurement.
+
+Run check-calc-spelling251.py against the original 66 generated source
+and each of the 227 and 228 variants. Both sanitizer runs passed 896
+commit decisions plus follow-up edits. The additional mock sequence
+requested no speller for empty, 2, 21 or =A1*2, acquired it for 21a,
+and made no additional request for 21ab. It also exercised transitions
+back to formulas, preference changes, formatter rejection, multiline
+input and text changed before commit. The mock formatter must return
+false for corrected text, otherwise the existing numeric exclusion
+correctly discards the mock spelling error.
+
+These checks exercise extracted decision code. The 227 guest matrix
+remains pending, including actual timer delivery, reading a dictionary
+after a pause, typing latency, missing provider handling and text edits
+after cancellation. Other spelling callers can still load dictionaries.

@@ -76,6 +76,9 @@ for side in ('Start','End'):
                  'sal::static_int_cast<sal_Unicode>(Quotes251::'+key+'::get().value_or(0))')
 if os.getenv('SST251_CELL_SPELLING') == '1':
     import runpy
-    s = runpy.run_path(str(P(__file__).with_name('calc-spelling251.py')))['edit'](s)
+    spelling = runpy.run_path(str(P(__file__).with_name('calc-spelling251.py')))
+    s = spelling['edit'](s)
+    if os.getenv('SST251_LIVE_SPELLING') == '1':
+        s = spelling['live'](s)
 emit('ui/app/inputhdl',s)
 P('formula-demand251.list').write_text(objects)
