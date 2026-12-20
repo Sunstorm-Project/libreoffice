@@ -54,6 +54,14 @@ if [[ ${SST251_SUITE_SIZE:-0} == 1 ]]; then
  fi
  libraries+=(basegfx drawinglayer drawinglayercore editeng svt svx svxcore xo)
 fi
+if [[ ${SST251_PATH_STORAGE:-0} == 1 ]]; then
+    test "${SST251_OBJECTS_ONLY:-0}" == 1
+    test "${SST251_FUNCTION_SECTIONS:-0}" == 1
+    test "${SST251_SUITE_SIZE:-0}" == 0
+    test "${SST251_EDIT_SIZE:-0}" == 0
+    python3 "$recipes/path-storage251.py" /src "$trial"
+    printf '%s\n' framework/source/services/pathsettings framework/source/loadenv/loadenv unotools/source/config/pathoptions >hot
+fi
 # Extract only compile commands. Exclude recursive external builds under make -n.
 args=(); while read -r f; do args+=(-W "/src/$f.cxx"); done <hot
 for lib in $(cat /tmp/desktop251-local/stock251/members); do args+=(-o "/tmp/check/workdir/Headers/Library/$lib");done
@@ -82,7 +90,13 @@ for stem in stems:
  a[idx]=str(target)
  if os.environ.get('SST251_FUNCTION_SECTIONS')=='1':
   a.append('-ffunction-sections')
- jobs.append((orig,target,a+['-Os']))
+ flags=['-Os']
+ if os.environ.get('SST251_PATH_STORAGE')=='1':
+  a[a.index('/src/'+src)]=str(P.cwd()/src)
+  a.extend(['-iquote',str((P('/src')/src).parent)])
+  if stem=='unotools/source/config/pathoptions':
+   flags=[]  # Retain the suite's -O2 template exports.
+ jobs.append((orig,target,a+flags))
 def compile(job):
  orig,target,cmd=job
  with target.with_suffix('.log').open('w') as log:

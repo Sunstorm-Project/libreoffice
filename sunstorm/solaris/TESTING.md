@@ -6062,3 +6062,36 @@ all of the aggregate package improvement came from fewer repeats.
 Reads include speculative UFS read-ahead. Neither the 21.898 MiB
 intersection nor the 29–32 MiB per-launch distinct file traffic
 establishes a minimum RAM requirement or an initialization count.
+
+## 234 Shared path settings and load defaults
+
+In the 231 cross environment run from media251
+
+    python3 check-path-storage251.py /src
+    SST251_PATH_STORAGE=1 SST251_OBJECTS_ONLY=1 SST251_FUNCTION_SECTIONS=1 bash shared-size251.sh
+
+Replace the three matching object suffixes in both 231 core inputs
+and order.ld with their new absolute paths. Keep pathoptions at -O2
+and the framework pair at -Os. Repeat the 224 core link and 231
+staging with the new core only. A private unused template anchor keeps
+the original weak exports available to the linker. Check the anchor
+itself is absent from nm on the linked unstripped core. Compare sorted
+dynamic symbol names and types, imports and ordered DT_NEEDED entries.
+All 17517 exports matched, imports and dependencies unchanged. A second
+link from the recipe reproduced the same raw library SHA256
+f7e7e79c747a5385997534edd4d0af11b61a725e659201b596ce27c09aeae4c7.
+
+The path service retains one name per four handles alongside the
+property helper. The options client drops a temporary hash table,
+an enum hash table and a four-name set. LoadEnv skips default UI
+handler construction only when both descriptor keys exist. Hidden
+mode and update and macro policy are unchanged. Host fixtures exercised
+4225 mappings and notification ID lists, plus four descriptor cases.
+They do not drive live UNO listeners. Test custom paths, changes,
+read-only overrides and missing-file dialogs in the next guest batch.
+
+Only libsofficeapp.so changed, 57468664 → 57461560 bytes installed.
+All 3168 checksums, launcher controls, curl staging, relocation checks,
+three load biases and corruption cases passed. Manifest SHA256
+295dc9c20a7496a23edd0d95d44ff967491cb5db45ecf07980167715f7e45567.
+No runtime saving measured yet.
