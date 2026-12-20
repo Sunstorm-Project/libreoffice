@@ -5326,3 +5326,28 @@ before comparing paging. No guest or hardware measurements in this batch.
 Four relocation checks and negative cases, 225-image audit, curl checks
 and all 3168 hashes passed. Manifest SHA256
 893279e666ab88f9618710eb372241697a77fccf2461e7dd30742a4b66308840.
+
+### 211 — reduce Motif menu and label measurements
+
+Use the C flags from native-gen251.sh with the 185 generated panel and
+icon header and 99 focus includes. The original widget object matched
+185 byte for byte. Replace native-label251.inc and native-menu251.inc,
+recompile the widget, substitute its absolute path in the private native
+object list and rerun the 205 font-group recipe with that list. Supply
+the resulting shared/libvclplug_genlo.so via --motif-metrics on 210
+staging. Verify the provider interface before indexing.
+
+Skip disabled-caption layout when no insensitive non-separator exists.
+Reuse measured widths and heights for the first 64 rows within a single
+negotiation (256 transient bytes on SPARC). Further rows use their live
+font and label metrics. Labels use additive core-font advances instead
+of repeatedly measuring growing prefixes. Run python3 check-label-wrap251.py.
+The sanitizer test compared 10000 synthetic single-byte strings including
+newlines, blanks and negative advances. Wraps matched and width input
+fell from 69695355 to 4725108 bytes. This does not measure X server or
+guest CPU cost. Repeat actual CDE menu cycles, insensitive accelerators,
+page-number traversal, wrapping and font changes during qualification.
+
+The four relocation comparisons and negative cases, 225-image audit,
+curl checks, host launcher fixtures and 3168 manifest checks passed.
+Manifest SHA256 1bde84838800a24a0e335b99b9749ac1d960da03b7cc4fecb2f60b9b42031822.

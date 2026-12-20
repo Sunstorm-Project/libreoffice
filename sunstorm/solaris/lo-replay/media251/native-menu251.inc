@@ -61,6 +61,9 @@ static void manage_entries251(Widget pane,Cardinal first) {
     WidgetList kids;
     Cardinal i,n;
     Dimension widest=0;
+    /* Reuse metrics within this negotiation only. Font changes on later
+       activations must be reflected. Larger panes retain the same layout. */
+    Dimension widths[64],heights[64];
     Pixel bg,shadow,light,fg;
     int depth=0;
     GC gc=NULL;
@@ -73,6 +76,9 @@ static void manage_entries251(Widget pane,Cardinal first) {
        labels. Including a whole gadget width in the disabled caption
        reserves the accelerator column twice. */
     XtManageChildren(kids+first,n-first);
+    for(i=first;i<n;++i)
+        if(!XtIsSensitive(kids[i]) && !XmIsSeparatorGadget(kids[i])) break;
+    if(i==n) goto finished;
     for(i=first;i<n;++i) {
         XmString text=NULL;
         XmFontList font=NULL;
@@ -81,6 +87,7 @@ static void manage_entries251(Widget pane,Cardinal first) {
         XtVaGetValues(kids[i],XmNfontList,&font,XmNlabelString,&text,NULL);
         if(text && font) XmStringExtent(font,text,&width,&height);
         if(text) XmStringFree(text);
+        if(i-first<64) {widths[i-first]=width;heights[i-first]=height;}
         if(width>widest) widest=width;
     }
     for(i=first;i<n;++i) {
@@ -92,7 +99,10 @@ static void manage_entries251(Widget pane,Cardinal first) {
         int pass;
         if(XtIsSensitive(w) || XmIsSeparatorGadget(w)) continue;
         XtVaGetValues(w,XmNfontList,&font,XmNlabelString,&label,XmNacceleratorText,&acc,NULL);
-        if(label && font) XmStringExtent(font,label,&tw,&th);
+        if(label && font) {
+            if(i-first<64) {tw=widths[i-first];th=heights[i-first];}
+            else XmStringExtent(font,label,&tw,&th);
+        }
         if(acc && font) XmStringExtent(font,acc,&aw,&ah);
         if(!tw || !th || tw>8192 || aw>8192 || th>1024 || ah>1024) goto release;
         width=tw+1;
@@ -121,6 +131,7 @@ release:
         if(label) XmStringFree(label);
         if(acc) XmStringFree(acc);
     }
+finished:
     if(gc) XFreeGC(display,gc);
     if(getenv("SST251_MENU_TRACE"))
         fprintf(stderr,"menu managed rows=%u disabled_pixels=%lu\n",(unsigned)(n-first),bytes);

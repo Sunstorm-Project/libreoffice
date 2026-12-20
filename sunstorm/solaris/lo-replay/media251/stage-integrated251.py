@@ -213,6 +213,15 @@ def assemble(args):
             unwind = runpy.run_path(str(here/'shared-unwind251.py'))
             for name in unwind['stage'](args.shared_unwind, out/program, audit['Image'], require, args.font_unwind):
                 paths[program/name] = digest(out/program/name)
+        if args.motif_metrics:
+            require(args.font_unwind, 'Motif metrics require integrated font client')
+            rel = program/'libvclplug_genlo.so'
+            prior = out/rel
+            old,new = (audit['Image'](path) for path in (prior,args.motif_metrics))
+            require(all(getattr(old,k)==getattr(new,k) for k in ('defs','needed','refs','weak_refs')),
+                    'Motif module interface changed')
+            prior.write_bytes(args.motif_metrics.read_bytes())
+            paths[rel] = digest(prior)
         # Relinking the signature provider restores its upstream curl dependency.
         curl = runpy.run_path(str(here/'curl-stage251.py'))
         curl['stage'](out/program, out/program/'lo_curl.so.4')
@@ -306,6 +315,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
+    parser.add_argument('--motif-metrics', type=Path)
     parser.add_argument('--compact-sal', type=Path)
     parser.add_argument('--tag-demand', type=Path)
     parser.add_argument('--split-forui', action='store_true')
