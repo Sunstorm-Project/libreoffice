@@ -2,7 +2,8 @@
 from pathlib import Path
 import runpy
 import struct
-import sys
+import argparse
+from functools import cache
 
 mod=runpy.run_path(str(Path(__file__).with_name('definition-index251.py')))
 ops, Elf, check = mod['ops'], mod['Elf'], mod['check']
@@ -27,9 +28,9 @@ def corrupt(a,b):
         raise ValueError('accepted corrupt index or symbol')
 
 
-def report(old,new):
+def report(old,new,providers=False):
     a,b=manifest(old),manifest(new)
-    names=(core,*apps)
+    names=ops['shared'] if providers else (core,*apps)
     check(a.keys()==b.keys() and {n for n in a if a[n]!=b[n]}==
           {'libreoffice/program/'+n for n in names},'unexpected changes')
     pairs={}
@@ -41,9 +42,14 @@ def report(old,new):
         pairs[name]=before,after
     # As in lookup-demand251, model each searched image independently.
     # This cannot establish Solaris loader search order or actual I/O.
+    @cache
+    def requests(name):
+        image = pairs[name][0] if name in pairs else Elf((old/'tree/libreoffice/program'/name).read_bytes())
+        return ops['requests'](image)
+
     for app in apps:
-        stream=ops['requests'](pairs[core][0])+ops['requests'](pairs[app][0])
-        for name in (core,app):
+        stream=requests(core)+requests(app)
+        for name in (names if providers else (core,app)):
             rows=[]
             for image in pairs[name]:
                 rows.append([sum(1 for _ in ops['walk'](image,stream))]+
@@ -53,4 +59,8 @@ def report(old,new):
 
 
 if __name__=='__main__':
-    report(*map(Path,sys.argv[1:]))
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--providers', action='store_true')
+    parser.add_argument('old',type=Path)
+    parser.add_argument('new',type=Path)
+    report(**vars(parser.parse_args()))

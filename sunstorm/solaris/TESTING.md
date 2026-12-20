@@ -4742,3 +4742,34 @@ history size, restore path or copy count.
 In the integrated guest run check changed and unchanged profiles,
 extension state, recovery of pre-change and new backups, safe mode,
 and exit paging. No guest or hardware results for this candidate yet.
+
+### 191 and 192 Private provider lookup chains
+
+For 191 use the linked 190 core, 184 app inputs and 185 plugin with
+the 185 recipe. Recompute lookup-layout251.py, lookup-demand251.py and
+lookup-reuse251.py before staging with --defer-menu --relative-runs
+--definition-index and the same phase sampler and flat Cairo. For 192
+add --provider-index only. Compare with
+python3 check-definition-index251.py --providers CONTROL CANDIDATE
+where both directories contain SHA256SUMS and tree. Verify each complete
+manifest inside tree and run curl-stage-test251.py on each program tree.
+
+Both 3168-file packages passed checksums, dependency audit, relocation
+checks and curl staging. Manifest digests in control and candidate order
+
+    ff0cc6537f3175b8cc246c173b6a38d09c764613fdad35b8473a648b58cd3763
+    5ec7f6d9cd670598f81c4ad699c28758738359cbb453fa5c066663de29ad8d45
+
+Only the six private provider hash indexes changed. The 159 rule bypassed
+141 libstdc++, 93 ICU common, 756 ICU i18n, 72 XML, 288 Cairo and 771
+Motif plugin import-only records. Ordered surviving chains, bytes outside
+the index, idempotence and three corruption checks per library passed.
+
+Independently probing every provider with each app and core non-PLT
+stream totaled 178337 versus 132766 chain visits. Modeled 32-page
+misses fell from 15763 to 15598. Both 128 and 256 pages gave 573 for
+each layout. This overstates searches for unloaded providers and ignores
+actual loader order, PLT use, other callers, swap and read-ahead. Keep
+the trial opt-in pending Solaris startup, first use and repeat checks
+including localization, XML import and rendering. No target RAM, CPU
+or disk saving established. No physical or guest run in this batch.
