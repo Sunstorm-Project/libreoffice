@@ -4820,3 +4820,42 @@ paging including probe collisions, string length scans and locking.
 Check first and repeated ODF import, namespace handling, unknown
 attributes, edit, save and reopen across all three apps. Include large
 documents and shutdown. No new guest or hardware measurements.
+
+### 194 ODF style maps and converter demand
+
+In a fresh cross-build directory run python3 xml-maps251.py BASE LOG1
+LOG2 COMMANDS with the absolute 193 link directory, the two shared-size
+log3 files for sdpropls and PropertyMaps respectively, and the module
+split commands file for Calc. The unchanged inputs must reproduce all
+six linked objects byte for byte. Keep the Calc split control at -O2.
+Copy module-private251.py for contract checks. Use the 193 link command
+and regenerate the 193 placement and staging with BOTH linked outputs.
+Run python3 check-xml-maps251.py alongside xml-maps251.py in the same
+container with the matching /src mounted.
+
+The host probe compiles both mapper bodies against stand-ins for UNO,
+the vocabulary and the converter factory. Before first conversion the
+export and import factories held 2 and 3 distinct types respectively
+in the control, zero each in the candidate. Entry order, import-only
+filtering, namespace and type matching, duplicate iteration, merging,
+factory ownership after source release, removal, repeated lookup and
+two concurrent readers passed. Actual property conversions require
+the integrated suite. Each entry refers back to its factory owned by
+maHdlFactories, and the factory retains the converter by masked type.
+Lookup and insertion share a recursive mutex across merged mappers.
+The name stays a token until a caller requests the Unicode string.
+
+Thirteen drawing, chart, page and spreadsheet arrays use constinit.
+The text totals for the four array objects fell by 35788 bytes. Data
+grew by 16008 bytes and BSS decreased by the same amount. The raw core
+and Calc gained 412 and 89 relative relocations respectively. The
+core shrank from 57570128 to 57558712 bytes and Calc grew from 17582112
+to 17583744. Both dynamic contracts matched. Relocation and curl checks,
+dependency audit and 3168 checksums passed. Manifest digest
+32d0776444c95a61d0a11e4ca0a22da2b467f7bd67f7f118821b31fbe10d9db2.
+
+Measure first and repeated style conversion and exit, including the
+added relocation writes and factory lock costs. Compare Writer page
+styles, Calc cell/row/column formats and Draw chart and shape attributes
+through save and reopen. Cover missing handlers and legacy namespaces.
+No guest or physical measurement in this batch.
