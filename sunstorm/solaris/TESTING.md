@@ -7324,3 +7324,38 @@ relocations, 3201 file hashes, curl staging and launcher checks passed.
 Manifest SHA256
 83d98fabb7e63874ee0cdfb8423c457aa2a362b25ed253d82e5f057f83ef7d1f.
 These host checks alone do not qualify this package on Solaris.
+
+### Run 275 on QEMU SS2 at c9e59ba46
+
+Solaris 2.5.1, CDE, 8-bit X, 4 MiB/s storage. Installation used 64 MiB.
+The separate test guest had 16 MiB total. Each application ran alone
+and reopened its saved file. All 17 content checks passed, including
+Calc's 21 and 42 with formula, Writer's two paragraphs across pages
+and Draw's 24 paragraphs. Against run 266 all 8 Calc and 7 Draw frames
+matched. Four of ten Writer frames differed within 2 by 16 pixels,
+consistent with a blinking caret. Physical qualification remains pending.
+
+| Application | Guest reads MiB | Writes MiB | Peak sampled app RSS KiB | CPU s | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 676.59 | 118.40 | 9636 | 53.368 | 89808 |
+| Writer | 643.63 | 109.00 | 9580 | 52.823 | 86448 |
+| Draw | 704.04 | 133.04 | 9396 | 60.653 | 95879 |
+
+Across six launches, guest reads rose from 1925.69 to 2024.27 MiB
+and major faults from 255587 to 272135. Opening and reopening accounted
+for 84.12 MiB of the 98.58 MiB increase, including 60.00 MiB on reopen.
+Swap reads rose from 508.34 to 537.11 MiB and libsofficeapp.so reads
+from 470.25 to 498.55 MiB. Of 387.66 MiB of repeated core reads,
+309.31 MiB occurred during opens and reopens. Font defaults fell from
+366 to 84 KiB, including the index and en, zh-cn, hi and ar payloads.
+File traffic alone cannot establish which locales were parsed.
+
+Peak sampled RSS rose 28 KiB. CPU fell from 179.078 to 166.844 s,
+including 11.596 s less on Draw save, which has varied across runs.
+The updated visual references reduced six capture waits from about
+539 to 17 seconds in aggregate. This changes guest idle time and
+precludes attributing the paired differences to code changes alone.
+Page down and return showed recurring target frames after approximately
+3.06/2.04 s for Calc, 0.52/0.52 s for Writer and 2.54/2.02 s for Draw.
+Sampling was roughly half-secondly and measures screen appearance only.
+Sustained usability at 16 MiB remains unproven.
