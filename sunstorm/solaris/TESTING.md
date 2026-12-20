@@ -6743,3 +6743,34 @@ failure and retry. Add-in isolation and missing entry rejection passed.
 Pending combined guest checks include ordinary arithmetic, insertion,
 localized tips, the function pane, repeated calls, add-ins and UNO data.
 No measured memory or timing savings.
+
+### 257 — Calc desktop suggestion lifetime
+
+Use a fresh directory with the 228 live spelling generator output, 206
+dialog visibility tools and 256 link directory. Keep the 256 function
+text and 254 placement changes. From the cross-build directory run
+
+    python3 "$media/calc-suggestions-build251.py" "$live" "$dialog" "$base"
+    # Repeat the Calc link with the local list, ordering and runs object.
+    python3 "$media/check-calc-suggestions251.py" fixed/formula-inputhdl251.cxx
+
+The desktop input handler keeps document entries and recent functions
+locally. It copies standard entries matching the current prefix from
+the shared catalogue, excluding promoted entries, and releases both
+suggestion sets and character nodes on all four formula mode exits.
+LOK retains the complete index. The shared catalogue still exists.
+Both 252 and 254 launchers enable on-demand argument signatures.
+
+The control reproduced the linked input handler including visibility.
+The new object appears in the link map. Dynamic names, binding types,
+dependencies and stripped length matched 256. Calc SHA256
+b64df33f6dee3672420c587597907774a313f93fa410b44b4e0c7ed47cb66c0f.
+The host ASan and UBSan run compared the extracted upstream search
+routine on complete and filtered sets with simulated transliteration.
+All 12288 selections and result vectors agreed across prefix changes,
+collisions, MRU, document entries and forward and reverse cycling.
+
+Check actual locale collation, cancel, commit, focus transfer, repeated
+entry, named ranges and function tips in the combined guest run.
+A broad prefix incurs additional matching and insertion work. Freeing
+the nodes need not reduce the heap break. No measured guest savings.
