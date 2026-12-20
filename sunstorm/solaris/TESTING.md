@@ -4197,3 +4197,19 @@ and SHA256SUMS digest
 Use the reconfigured child as a read-only backing image for subsequent
 overlays. Retain its installation parent. No office process ran in these
 two sessions. This establishes installation and display readiness only.
+
+### Per-application provider reads during SS2 qualification
+
+Run `python3 suite-files251.py MAP VM --providers` in the ss2-16
+directory. Add `--through calc` or `--through writer` after that
+application's reopen-exit marker to analyze a completed prefix. Use
+the extent map for the corresponding installed image. The report
+retains zero-read paths for the selected library families. Filesystem
+readahead can fetch unused code and cache hits can hide actual calls.
+Use service and mapping evidence separately to establish activation.
+
+On the archived 122 QEMU workload the default file report remained
+byte-identical. All 33 provider/application totals matched the original
+file report (absent rows counted as zero). The Calc-only report matched
+the Calc rows from the complete run. These checks exercise host
+accounting only.
