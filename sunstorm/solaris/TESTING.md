@@ -6992,3 +6992,39 @@ candidate. All 3168 hashes, launcher, relocation, corruption and curl
 checks passed. Manifest SHA256
 893ff7d62614c76117ee068c44c8f104904458eff066d6bcb17a352a921db50f.
 Keep optional pending combined SPARC measurements.
+
+### 265 — exchange groups of neighboring SPARC functions
+
+Use the 254 unstripped core directory, the same application phase
+masks from 69 used for 216 and an empty output directory. From media251
+
+    python3 check-phase-groups251.py
+    python3 phase-groups251.py "$base" "$trace" "$out/order.ld"
+    cp "$base/inputs" "$out/"
+    (cd "$out" && bash "$link224")
+    python3 phase-groups251.py "$base" "$trace" "$out/order.ld" "$out/core"
+
+Use the 224 candidate link.sh with its shared unwind library and
+original version map. Only swap explicitly placed contiguous sections
+of equal aggregate byte length inside two distinct 4 KiB pages. No page
+can participate twice in one pass. Include fixed occupants and reject
+any increase in a phase. The synthetic tests include two-for-one
+exchanges, fixed occupants and 100 deterministic randomized cases.
+
+The 18936 movable selectors matched the linked addresses and all
+146226 function symbol names and sizes matched as a multiset. 1354
+symbol positions changed. The 31 phase counts fell from 12741 to 12591
+in aggregate with reductions of 1 to 10 pages per phase. This counts
+whole profiled functions and does not measure resident pages. Engine
+planning yielded only 1 fewer page for Writer and 4 for Calc across
+their respective phases. Draw had no gain and the tool rejected the
+plan. Retain all three existing engines.
+
+The raw stripped core SHA256 was
+d3d2a220b9a03ca60547a39d7bf5574a1eed9ea795c80e089c07b4441e3d1492.
+Dynamic symbol names, binding types, dependencies and SONAME matched.
+Reapply lookup-layout, lookup-demand and lookup-reuse then stage as
+264. Only libsofficeapp.so changed. All 3168 hashes, relocation and
+corruption checks, launcher and curl diagnostics passed. Manifest SHA256
+0688da58594750745bdb6ba2b829d9bf0cdb85ea3857af121e3fae9b3cb66349.
+Guest performance and rendering remain pending combined qualification.
