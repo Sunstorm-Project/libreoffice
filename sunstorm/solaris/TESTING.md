@@ -5687,3 +5687,30 @@ across the six exits. No reads attributed to that file through save or
 between first exit and reopen. This includes read-ahead and does not
 prove service activation or savings. Check regular backup and recovery,
 deployment reads, shutdown paging and reopen in the next combined run.
+
+### 223 — concentrate short string reuse by occupied bytes
+
+Repeat 209 with SST251_STRING_BANDS=0 for a byte-identical control and
+1 for the new allocator. Use the candidate with --compact-sal in 222.
+The four lists per size class track 1024-byte bands within each 4080-byte
+chunk. Counting live bytes in the existing 16-bit field permits a shift
+to select the band. Allocation may check two more heads. More frequent
+list transitions may cost CPU or dirty other pages.
+
+Compile string-pages-test251.cxx with clang++ -std=c++17 -O1 -g -pthread
+-fsanitize=address,undefined -fno-sanitize-recover=all -DSST251_COMPACT_STRINGS.
+Run all four combinations of defining SST251_STRING_BANDS and
+SST251_STRING_STATS or leaving each undefined. Host sanitizer runs passed
+including directory growth, concurrent release and empty-list checks.
+After draining sparse chunks in a constructed workload the controls held
+44 chunks and candidates 32 at each of 16, 32, 64 and 128 bytes per slot.
+This is 48960 fewer bytes held by the pool per case. libc may retain
+released chunks. Application RSS, paging and speed remain unmeasured.
+
+SPARC size text fell from 445168 to 445032 and data grew from 7176 to
+7368 with unchanged BSS. Only pipewake/libuno_sal.so.3 changed against
+222. The dependency and relocation audits, curl and launcher harnesses
+and 3168 hashes passed. Manifest SHA256
+4e0472efece57f8ee48615d36b33c53cd3033384af2c73624674eb2e93db91be.
+Confirm mapped SAL and measure the edit, save, exit and reopen phases
+in the combined guest run before deciding on adoption.

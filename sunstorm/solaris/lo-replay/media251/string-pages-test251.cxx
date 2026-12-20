@@ -37,7 +37,8 @@ void empty() {
     assert(pool.count == 0 && pool.table == pool.local);
     assert(pool.capacity == sst_strings::initial);
     for (auto& heads : pool.available)
-        assert(!heads[0] && !heads[1]);
+        for (auto* head : heads)
+            assert(!head);
 }
 
 template<class F> void concurrent(F run) {
@@ -57,6 +58,34 @@ int main() {
         assert(stride >= n && stride <= (n+7)/8*8);
         assert(sst_strings::slotFor(stride) == slot);
         assert(stride % sst_strings::alignment == 0);
+    }
+    // Free almost all of every other chunk after making the retained
+    // chunks partially available. New strings should leave the sparse
+    // chunks free to drain when their last original owner goes away.
+    for (unsigned size : {16u, 32u, 64u, 128u}) {
+        const unsigned slots = (sst_strings::chunk-sizeof(sst_strings::Page))/size;
+        const unsigned keep = 2560/size;
+        constexpr unsigned pairs = 32;
+        std::vector<Item> items, more;
+        for (unsigned i = 0; i < pairs*2*slots; ++i)
+            items.push_back(make(size, i, false));
+        for (unsigned i = 0; i < pairs*2; ++i)
+            for (unsigned j = i < pairs ? keep : 1; j < slots; ++j)
+                items[i*slots+j].dispose();
+        for (unsigned i = 0; i < pairs*(slots-keep); ++i)
+            more.push_back(make(size, i, false));
+        for (unsigned i = pairs; i < pairs*2; ++i)
+            items[i*slots].dispose();
+        std::printf("stride %u retained %zu chunks\n", size, sst_strings::pool.count);
+#ifdef SST251_STRING_BANDS
+        assert(sst_strings::pool.count == pairs);
+#endif
+        for (unsigned i = 0; i < pairs; ++i)
+            for (unsigned j = 0; j < keep; ++j)
+                items[i*slots+j].dispose();
+        for (auto& item : more)
+            item.dispose();
+        empty();
     }
     // Cross multiple directory growth thresholds, then free interleaved
     // slots from dense and sparse chunks and force a return to local storage.

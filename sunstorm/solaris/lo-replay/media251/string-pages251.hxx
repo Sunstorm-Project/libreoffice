@@ -35,9 +35,16 @@ struct alignas(8) Page {
     unsigned short used, cursor, stride;
 };
 
+#ifdef SST251_STRING_BANDS
+constexpr unsigned bands = 4;
+static_assert(chunk <= 4096);
+#else
+constexpr unsigned bands = 2;
+#endif
+
 struct Pool {
     pthread_mutex_t lock;
-    Page* available[slotFor(limit)+1][2];
+    Page* available[slotFor(limit)+1][bands];
     Page* local[initial];
     Page** table;
     std::size_t count, capacity;
@@ -112,15 +119,21 @@ static void erase(std::size_t pos) {
     }
 }
 
-static bool dense(Page* page) {
+#ifdef SST251_STRING_BANDS
+// Count occupied bytes so the V7 release path needs no multiply or divide.
+// The largest possible occupancy is below 4096, even for a full chunk.
+static unsigned band(Page* page) { return page->used >> 10; }
+#else
+static bool band(Page* page) {
     return std::size_t(page->used) * page->stride >= (chunk-sizeof(Page))*3/4;
 }
+#endif
 
 static void attach(Page* page) {
 #if defined(SST251_COMPACT_STRINGS) || defined(SST251_STRING_STATS)
-    Page** head = &pool.available[slotFor(page->stride)][dense(page)];
+    Page** head = &pool.available[slotFor(page->stride)][band(page)];
 #else
-    Page** head = &pool.available[page->stride/8 - 1][dense(page)];
+    Page** head = &pool.available[page->stride/8 - 1][band(page)];
 #endif
     page->next = *head;
     page->prev = head;
@@ -146,9 +159,15 @@ static void* allocate(std::size_t size) {
 #endif
     pthread_mutex_lock(&pool.lock);
     // Fill mostly occupied chunks first so sparse ones can drain.
+#ifdef SST251_STRING_BANDS
+    Page* page = nullptr;
+    for (unsigned i = bands; i && !page; --i)
+        page = pool.available[slot][i-1];
+#else
     Page* page = pool.available[slot][1];
     if (!page)
         page = pool.available[slot][0];
+#endif
     if (!page) {
         void* memory = std::malloc(chunk);
         if (!memory) {
@@ -176,8 +195,12 @@ static void* allocate(std::size_t size) {
         result = reinterpret_cast<unsigned char*>(page) + page->cursor;
         page->cursor += page->stride;
     }
-    const bool wasDense = dense(page);
+    const auto priorBand = band(page);
+#ifdef SST251_STRING_BANDS
+    page->used += page->stride;
+#else
     ++page->used;
+#endif
 #ifdef SST251_STRING_STATS
     ++usage.allocations;
     usage.live += page->stride;
@@ -198,7 +221,7 @@ static void* allocate(std::size_t size) {
 #endif
     if (!page->recycled && page->cursor + page->stride > chunk)
         detach(page);
-    else if (wasDense != dense(page)) {
+    else if (priorBand != band(page)) {
         detach(page);
         attach(page);
     }
@@ -222,12 +245,17 @@ static void release(void* p) {
         auto delta = reinterpret_cast<std::uintptr_t>(p)
                      - reinterpret_cast<std::uintptr_t>(page);
         if (delta >= sizeof(Page) && delta < chunk) {
-            const bool wasDense = dense(page);
+            const auto priorBand = band(page);
 #ifdef SST251_STRING_STATS
             usage.live -= page->stride;
             usage.rounded -= (page->stride+7u) & ~7u;
 #endif
+#ifdef SST251_STRING_BANDS
+            page->used -= page->stride;
+            if (!page->used) {
+#else
             if (--page->used == 0) {
+#endif
                 if (page->prev)
                     detach(page);
                 erase(pos-1);
@@ -235,7 +263,7 @@ static void release(void* p) {
                 std::free(page);
                 return;
             }
-            if (page->prev && wasDense != dense(page))
+            if (page->prev && priorBand != band(page))
                 detach(page);
             if (!page->prev)
                 attach(page);

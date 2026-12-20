@@ -60,7 +60,7 @@ for unit in ['strimp', 'string', 'ustring', 'strbuf', 'ustrbuf']:
     if unit == 'strimp':
         args[args.index(str(p))] = str(Path.cwd()/'strimp.cxx')
         args.append('-I/src/sal/rtl')
-        for flag in ('SST251_COMPACT_STRINGS', 'SST251_STRING_STATS'):
+        for flag in ('SST251_COMPACT_STRINGS', 'SST251_STRING_STATS', 'SST251_STRING_BANDS'):
             if os.environ.get(flag) == '1':
                 args.append('-D'+flag)
         with Path('strimp.cxx').open('a') as source:
