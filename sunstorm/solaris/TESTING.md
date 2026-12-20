@@ -6193,3 +6193,28 @@ alive through synchronous decoding. The public UNO stream interface
 remains available. Only a PNG-only index with no dark conversion or
 upscaling skips the persistent variant probe. Check actual rendering,
 aliases, localization, variants and paging in the next SS2 batch.
+
+## 238 Group icon records by directory and format
+
+Using the 231 map, intersect the 232 suite UFS reads with the core
+entries251 file range [0x02c62150,0x02cae178). The span accounts for
+4063096 read bytes including read-ahead. The Colibre ZIP accounts for
+724992 bytes in suite-files251.py. These are whole-run observations.
+
+Repeat 237 generation, compile, link and staging. Directory groups
+are sorted by record kind, PNG flag and exact prefix including the
+last slash. Only the stem is stored in each bucket. An eight-bit
+mask rejects some misses before searching the exact bytes. Preserve
+non-PNG aliases and distinguish PNG and unsuffixed names. Packed
+records fell from 311336 to 233322 bytes, excluding index tables.
+The installed core fell from 57461160 to 57394920 bytes. Only this
+file changed. Raw stripped core SHA256
+343e2c2243c91ff161467758d3b22e80357bf0ed790d3c62513bfa46e09a79ed.
+
+Run check-indexed-icons251.py as in 237. ASan and UBSan checks
+matched 2393 aliases and 4538 PNGs and rejected 9076 missing names
+and six error cases. Dynamic names and types, all 3168 hashes,
+launcher controls, curl staging, relocation, load bias and corruption
+checks passed. Manifest SHA256
+f4893be5eae0551a7b2c52de2406ba6d9ec108292c511a25d528f706dba50bf2.
+Guest traffic, rendering and runtime savings remain unmeasured.

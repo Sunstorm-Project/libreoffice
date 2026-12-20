@@ -70,6 +70,22 @@ int main(int argc, char** argv) {
     OUString name;
     std::string_view entry;
     while(std::getline(std::cin,name)) {
+        if(name.at(0)=='L') {
+            name.erase(0,1);
+            auto alias=lookup251('L',name);
+            assert(!alias.empty());
+            std::cout.write(alias.data(),alias.size());
+            std::cout.put('\n');
+            continue;
+        }
+        assert(name.at(0)=='I');
+        name.erase(0,1);
+        OUString absent(name.c_str());
+        absent += ".svg";
+        assert(lookup251('I',absent).empty());
+        absent = OUString("invalid-locale/");
+        absent += name;
+        assert(lookup251('I',absent).empty());
         entry=lookup251('I',name);
         auto data=index.readEntry(entry);
         std::cout.write(reinterpret_cast<const char*>(data.getConstArray()),data.size());
@@ -91,7 +107,21 @@ with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as z:
                    cwd=tmp,input=program.encode(),check=True)
     names = [n for n in z.namelist() if n.endswith('.png')]
     assert names and len(set(names))==len(names)
-    result = subprocess.run(['./check',archive],cwd=tmp,input=('\n'.join(names)+'\n').encode(),
+    aliases = {}
+    def large(name):
+        folder, slash, leaf = name.rpartition(b'/')
+        if slash and leaf.startswith(b'lc_'):
+            return folder+b'/32/'+leaf[3:]
+    for row in z.read('links.txt').splitlines():
+        if row and not row.startswith(b'#'):
+            key, target = row.split()
+            aliases[key] = target
+            if large(key) and large(target):
+                aliases[large(key)] = large(target)
+    requests = [b'L'+key for key in aliases]+[b'I'+n.encode() for n in names]
+    result = subprocess.run(['./check',archive],cwd=tmp,input=b'\n'.join(requests)+b'\n',
                             stdout=subprocess.PIPE,check=True)
-    assert result.stdout == b''.join(z.read(n) for n in names)
-    print(len(names), 'PNGs,', len(result.stdout), 'bytes and six error cases passed')
+    payload = b''.join(z.read(n) for n in names)
+    assert result.stdout == b''.join(target+b'\n' for target in aliases.values()) + payload
+    print(len(aliases), 'aliases and', 2*len(names), 'missing requests passed')
+    print(len(names), 'PNGs,', len(payload), 'bytes and six error cases passed')

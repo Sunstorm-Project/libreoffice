@@ -8,13 +8,35 @@ namespace {
 #include "icon-index251.hxx"
 std::string_view lookup251(char kind, const OUString& path) {
     OString key=OUStringToOString(path,RTL_TEXTENCODING_UTF8);
-    unsigned slot=rtl_crc32(rtl_crc32(0,&kind,1),key.getStr(),key.getLength())%512;
-    const unsigned char* p=entries251+offsets251[slot];
-    while(p<entries251+offsets251[slot+1]) {
-        if(p[2]==kind && p[0]==key.getLength()+1 &&
-           !std::memcmp(p+3,key.getStr(),key.getLength()))
-            return {reinterpret_cast<const char*>(p+2+p[0]),p[1]};
-        p+=2+p[0]+p[1];
+    std::string_view text(key.getStr(),key.getLength());
+    const auto split=text.rfind('/')+1;
+    const auto prefix=text.substr(0,split);
+    auto stem=text.substr(split);
+    const bool png=stem.ends_with(".png");
+    if(png) stem.remove_suffix(4);
+    if(stem.empty() || stem.size()>255) return {};
+    unsigned lo=0, hi=sizeof(groups251)/sizeof(groups251[0]);
+    while(lo<hi) {
+        const unsigned mid=lo+(hi-lo)/2;
+        const auto& g=groups251[mid];
+        int cmp=kind-g.kind;
+        if(!cmp) cmp=int(png)-g.png;
+        if(!cmp) cmp=prefix.compare(std::string_view(
+            reinterpret_cast<const char*>(dirs251+g.pos),g.len));
+        if(cmp<0) hi=mid;
+        else if(cmp>0) lo=mid+1;
+        else {
+            const auto code=rtl_crc32(0,stem.data(),stem.size());
+            const auto slot=g.first+code%g.count;
+            if(!(masks251[slot] & (1u<<((code>>24)&7)))) return {};
+            const auto* p=entries251+offsets251[slot];
+            while(p<entries251+offsets251[slot+1]) {
+                if(p[0]==stem.size() && !std::memcmp(p+2,stem.data(),stem.size()))
+                    return {reinterpret_cast<const char*>(p+2+p[0]),p[1]};
+                p+=2+p[0]+p[1];
+            }
+            break;
+        }
     }
     return {};
 }

@@ -26,10 +26,35 @@ for line in z.read('links.txt').splitlines():
         a,b=line.split()
         records[b'L'+a]=b
         if big(a) and big(b): records[b'L'+big(a)]=big(b)
-buckets=[bytearray() for _ in range(512)]
+# Keep directory and format checks together. A missing locale or SVG
+# request should never touch the distributed archive records.
+groups={}
 for k,v in sorted(records.items()):
-    assert 0<len(k)<256 and 0<len(v)<256
-    buckets[zlib.crc32(k)%512]+=bytes([len(k),len(v)])+k+v
+    kind,path=k[:1],k[1:]
+    directory,slash,leaf=path.rpartition(b'/')
+    png=leaf.endswith(b'.png')
+    stem=leaf[:-4] if png else leaf
+    if not (0<len(stem)<256 and 0<len(v)<256):
+        raise ValueError(k)
+    groups.setdefault((kind,png,directory+slash),[]).append((stem,v))
+buckets=[]
+masks=[]
+directories=bytearray()
+descriptors=[]
+for (kind,png,prefix),items in sorted(groups.items()):
+    count=(len(items)+5)//6
+    first=len(buckets)
+    descriptors.append((kind[0],int(png),len(directories),len(prefix),first,count))
+    directories.extend(prefix)
+    buckets.extend(bytearray() for _ in range(count))
+    masks.extend([0]*count)
+    for stem,v in items:
+        code=zlib.crc32(stem)
+        slot=first+code%count
+        masks[slot]|=1<<((code>>24)&7)
+        buckets[slot]+=bytes([len(stem),len(v)])+stem+v
+if max(len(buckets),len(directories),max(len(key[2]) for key in groups))>65535:
+    raise ValueError('icon directory exceeds index limits')
 offsets=[0]
 for b in buckets: offsets.append(offsets[-1]+len(b))
 data=b''.join(buckets)
@@ -37,6 +62,12 @@ with open('icon-index251.hxx','w') as f:
     png_only=all(item.filename=='links.txt' or item.filename.endswith('.png') for item in z.infolist())
     print('constexpr bool indexedPngOnly251 =',str(png_only).lower(),';',file=f)
     print('constexpr unsigned archiveSize251=',len(raw),';',file=f)
+    print('struct IconGroup251 { unsigned char kind,png; unsigned short pos,len,first,count; };',file=f)
+    print('constexpr IconGroup251 groups251[]={',file=f)
+    for row in descriptors: print('{'+','.join(map(str,row))+'},',file=f)
+    print('};',file=f)
+    print('constexpr unsigned char dirs251[]={',','.join(map(str,directories)),'};',file=f)
+    print('constexpr unsigned char masks251[]={',','.join(map(str,masks)),'};',file=f)
     print('constexpr unsigned offsets251[]={',','.join(map(str,offsets)),'};',file=f)
     print('constexpr unsigned char entries251[]={',file=f)
     for i in range(0,len(data),64):print(','.join(map(str,data[i:i+64]))+',',file=f)
