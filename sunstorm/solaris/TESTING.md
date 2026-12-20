@@ -7359,3 +7359,24 @@ Page down and return showed recurring target frames after approximately
 3.06/2.04 s for Calc, 0.52/0.52 s for Writer and 2.54/2.02 s for Draw.
 Sampling was roughly half-secondly and measures screen appearance only.
 Sustained usability at 16 MiB remains unproven.
+
+### Private C++ name model on the run 275 tree
+
+Run `python3 lo-replay/media251/model-private-names251.py "$tree/libreoffice"`
+from sunstorm/solaris with the staged tree. This host experiment changes
+only in-memory copies. Seven-letter spellings retain the SysV hash, so
+all bucket counts can use their original chains. The candidate set
+uses selected class and namespace prefixes, unique strong core functions,
+plain unversioned imports, and exclusions for literal names and collisions.
+
+The run scanned 238 ELF images. The 4233 names involved 93 images and
+preserved 32275 modeled core probes. All 15 combined core plus application
+symbol and string page models improved at capacities 8, 32, 64, 128 and
+256. At 64 pages Writer changed from 399 to 323 misses, Calc from 500
+to 419 and Draw from 563 to 486. These exclude client-side cache effects,
+other loader traffic, and application execution.
+
+Keep this out of shipping packages. Changing private C++ spellings breaks
+callers using the old names, including possible external modules or
+computed runtime requests. The packaged scan cannot prove their absence.
+No RAM, speed or physical storage saving has been established.
