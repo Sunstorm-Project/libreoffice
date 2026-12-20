@@ -7151,3 +7151,28 @@ Replayed the other eleven runs in 267 against 266 with
 `--alternate-caret RUN259`. Ten passed. Run 239 was excluded because
 Writer down and back differed by 109 and 27432 pixels respectively.
 The stale Calc reference also failed as expected. No guest launched.
+
+### 269. Private SysV lookup priorities
+
+Repeat 266 with --lookup-priority after --client-layout. Use
+`python3 check-lookup-priority251.py CONTROL CANDIDATE` from media251
+on the package directories containing SHA256SUMS. Only reorder entries
+within each hash chain, keeping all names, same-name order and indices.
+Prioritize names from the library's own relocations and other bundled
+libraries' imports. A dynamic lookup absent from these inputs can still
+resolve but may visit more entries. No system library changes.
+
+Compare eager and all relocation streams, with and without unresolved
+probes, at 8, 32, 64, 128 and 256 modeled symbol and string pages.
+Exclude ICU because the eight-page mixed probe model regressed for
+both ICU images. Draw already had the requested order. Across the
+eight changed images, successful all-stream visits fell from 79011
+to 75343, including 11432 to 9026 in the C++ runtime. At 32 pages
+modeled misses fell only from 43640 to 43615. These synthetic streams
+do not predict actual loading order, CPU or guest reads.
+
+Both 3168-file manifests, expected changed set, repeat application,
+24 corruptions, relocation comparisons and negative cases, launcher
+and curl checks passed. Candidate manifest SHA256
+f9673fbc75a989d2d86aa0b11d8faeba7fd4c6160866a37f2f88ccf345c5b989.
+Pending combined QEMU qualification and physical SPARC tests.

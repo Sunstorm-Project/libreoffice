@@ -337,6 +337,11 @@ def assemble(args):
             clients = runpy.run_path(str(here/'lookup-clients251.py'))
             name = clients['stage'](out/program)
             paths[program/name] = digest(out/program/name)
+        if args.lookup_priority:
+            require(args.client_layout, 'Prioritize after final client placement')
+            priority = runpy.run_path(str(here/'lookup-priority251.py'))
+            for name in priority['stage'](out/program):
+                paths[program/name] = digest(out/program/name)
         if args.filter_defaults:
             stage_defaults = runpy.run_path(str(here/'filter-defaults251.py'))['stage']
             for target, data in stage_defaults(out/'libreoffice/share/registry').items():
@@ -382,6 +387,7 @@ if __name__ == '__main__':
     parser.add_argument('--component-index', action='store_true')
     parser.add_argument('--lazy-buckets', action='store_true')
     parser.add_argument('--client-layout', action='store_true')
+    parser.add_argument('--lookup-priority', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
     parser.add_argument('--font-unwind', type=Path)
