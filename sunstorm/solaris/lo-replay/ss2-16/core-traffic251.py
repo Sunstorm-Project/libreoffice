@@ -72,7 +72,7 @@ def attribute(rows, counts):
     return result
 
 
-def measure(path, vm, data, link):
+def measure(path, vm, data, link, *, repeat=False):
     spans, objects = layout(data, link)
     offsets = {}
     for line in path.read_text().splitlines():
@@ -100,6 +100,20 @@ def measure(path, vm, data, link):
         expected = ref[app, phase]['core']
         if sum(counts.values()) != expected:
             raise ValueError((app, phase))
+        if repeat:
+            # Count each sector once within the application/phase pair.
+            # A split request for two halves of a page is not a reread.
+            first = {key: key[1] for key in counts}
+            once = attribute(spans, first)
+            total = attribute(spans, counts)
+            if sum(total.values()) != expected or sum(once.values()) != sum(first.values()):
+                raise ValueError('sector accounting mismatch')
+            for name, size in total.most_common():
+                if not 0 < once[name] <= size:
+                    raise ValueError((app, phase, name, size))
+                print(app, phase, 'first', name, once[name], sep='\t')
+                print(app, phase, 'repeat', name, size-once[name], sep='\t')
+            continue
         for kind, rows in [('section', spans), ('object', objects)]:
             costs = attribute(rows, counts)
             if sum(costs.values()) != expected:
@@ -117,5 +131,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('ufs', 'vm', 'core', 'link'):
         parser.add_argument(arg, type=Path)
+    parser.add_argument('--repeat', action='store_true',
+                        help='split section traffic into first and repeated sector reads per app and phase')
     args = parser.parse_args()
-    measure(args.ufs, args.vm, args.core.read_bytes(), args.link)
+    measure(args.ufs, args.vm, args.core.read_bytes(), args.link, repeat=args.repeat)

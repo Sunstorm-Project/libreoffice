@@ -6951,3 +6951,44 @@ curl staging and launcher diagnostics passed. Manifest SHA256
 cdda5f5c046ba04a6534b421fd32c8b49abb5f176948bf4bcefd10bde9ed10ef.
 No new guest measurements. Earlier 259 recorded 10559488 bytes of reads
 from this library, excluding allocated data and configuration providers.
+
+### 264 — repeated reads and client lookup placement
+
+Repeat 244 on the 259 trace using the 254 core map with .text offset
+0x60e9c8 and length 0x2547088. Add --repeat to core-traffic251.py to
+count the first 512 bytes for each file sector in each app and phase
+separately from subsequent reads. All 325 section rows reconciled to
+517550080 bytes. Default output reproduced the earlier analysis exactly.
+Exit combines two process exits. Reopen includes End. Read-ahead counts
+as traffic and repeated sector reads do not establish a page fault count.
+
+| Core section | Read MiB | Repeated MiB |
+|---|---:|---:|
+| .text | 232.03 | 181.41 |
+| .rodata | 91.55 | 69.61 |
+| .dynstr | 90.66 | 77.27 |
+| .dynsym | 33.11 | 28.62 |
+| .hash | 13.60 | 11.36 |
+| All sections and gaps | 493.57 | 379.77 |
+
+Repeat 263 with --client-layout after --lazy-buckets. Model the engine
+probes and import streams from staged libraries. Keep earlier core probe
+and source ordering, seed with the first additional eager client probe,
+then place engine and remaining client names in first-visit order.
+A client-first variant hurt module calls. Reject regressions at 8, 32,
+64, 128 and 256 pages for each of ten streams. At 32 pages modeled
+client eager misses fell from 6790 to 6158 and all-call misses from
+65742 to 63435. Engine eager and core counts stayed unchanged. Also
+concatenated eager imports from 55 libraries in 259 files.tsv order
+and reverse order. At 32 pages misses changed from 812 to 796 and 804
+to 787. The trace defines this subset only. Neither sequence represents
+observed loader order or actual RAM savings.
+
+9869 symbol offsets changed. Repacking produced identical bytes. The
+existing pack check preserved names, attributes, pinned strings and
+bytes outside the offsets and string table. Only libsofficeapp.so
+changed from 263. Its staged digest matched the independently packed
+candidate. All 3168 hashes, launcher, relocation, corruption and curl
+checks passed. Manifest SHA256
+893ff7d62614c76117ee068c44c8f104904458eff066d6bcb17a352a921db50f.
+Keep optional pending combined SPARC measurements.
