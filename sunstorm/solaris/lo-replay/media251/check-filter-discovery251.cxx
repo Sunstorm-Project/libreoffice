@@ -7,12 +7,22 @@
 #include <com/sun/star/uno/XComponentContext.hpp>
 #include <cppuhelper/component_context.hxx>
 #include <cassert>
+#include <ctime>
 #include <cppuhelper/implbase.hxx>
 #include <com/sun/star/lang/XMultiComponentFactory.hpp>
 #include <cstdio>
 #include <map>
 
 extern "C" std::size_t __sanitizer_get_current_allocated_bytes();
+// The test executes discovery serially. Count allocation requests separately
+// from ASan's estimate of retained allocation bytes.
+static thread_local unsigned requests;
+extern "C" __attribute__((no_sanitize_address)) void __sanitizer_malloc_hook(
+    const volatile void*, std::size_t)
+{
+    ++requests;
+}
+
 using namespace configmgr;
 using css::uno::Any;
 using css::uno::Reference;
@@ -103,6 +113,20 @@ try {
         u"/org.openoffice.TypeDetection.Types/Types"_ustr, u"en-US"_ustr, false),
         {u"PreferredFilter"_ustr, u"DetectService"_ustr, u"URLPattern"_ustr,
          u"Extensions"_ustr, u"Preferred"_ustr, u"ClipboardFormat"_ustr}, {}};
+    if (argc == 3) {
+        auto writer = filters.open(u"writer8"_ustr);
+        for (int i = 0; i != 2; ++i) {
+            try {
+                writer->getPropertyValues(filters.names);
+                return 4;
+            } catch (css::uno::RuntimeException const& e) {
+                assert(e.Message == u"invalid registry field index");
+            }
+        }
+        assert(filters.open(u"calc8"_ustr)->getPropertyValues(filters.names).getLength() == 4);
+        std::puts("invalid field rejected twice and unrelated filter readable");
+        return 0;
+    }
     if (argc == 2) {
         assert(context->getServiceManager().get() == missing.get());
         auto writer = filters.open(u"writer8"_ustr);
@@ -133,18 +157,27 @@ try {
     }
     auto base = properties();
     auto heap = __sanitizer_get_current_allocated_bytes();
+    auto begin = std::clock();
+    auto startRequests = requests;
     filters.scan(243);
     auto afterFilters = properties();
     types.scan(185);
     auto afterTypes = properties();
+    auto scanRequests = requests - startRequests;
+    auto elapsed = std::clock() - begin;
     auto loaded = __sanitizer_get_current_allocated_bytes();
     filters.repeat();
     types.repeat();
     assert(properties() == afterTypes);
     auto repeated = __sanitizer_get_current_allocated_bytes();
+    std::printf("discovery requests %u CPU ticks %ld/%ld\n", scanRequests,
+                long(elapsed), long(CLOCKS_PER_SEC));
     std::printf("native allocated bytes %zu %zu %zu\n", heap, loaded, repeated);
     std::printf("live properties %zu %zu %zu ", base, afterFilters, afterTypes);
     auto changed = filters.open(u"writer8"_ustr);
+    auto original = filters.saved.at(u"writer8"_ustr);
+    assert(changed->getPropertyValues({u"UIName"_ustr})[0] == Any(u"ODF Text Document"_ustr));
+    assert(changed->getPropertyValues(filters.names) == original);
     changed->setPropertyValues({u"Type"_ustr}, {Any(u"private-test-type"_ustr)});
     assert(changed->getPropertyValues(filters.names)[0] == Any(u"private-test-type"_ustr));
     assert(filters.root->hasPendingChanges());

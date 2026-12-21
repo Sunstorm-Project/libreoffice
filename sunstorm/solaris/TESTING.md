@@ -10350,3 +10350,64 @@ editing, saving and reopening. Check total CPU, first use, repeated
 reads and paging against the same workload. The host test cannot
 establish how many records remain compact in a live editor. No guest
 or physical memory saving is attributed to this build yet.
+
+### Read standard fields from the installed XML (350)
+
+For the discovery-only request, use offsets into the existing record
+instead of creating the complete temporary tree in 349. Staging
+requires the pinned, simple XML grammar and checks the reversible
+transformation. Unsupported packaged forms fail staging. The index
+covers 1519 explicit values, 563 defaults and 238 label-only updates.
+The original value parser handles conversion, including the three
+semicolon-separated extension lists. The immutable schema supplies
+defaults and layer precedence. No extra file is opened. A regular
+configuration override, descriptor or full request still requires
+the standard layered parser.
+
+    bash config-node-build251.sh "$discovery" "$work/trial" fields
+
+Use the 349 tree for discovery and stage the candidate library with
+the 349 inputs. Run these checks with absolute paths. Use empty output
+directories for both native builds. Use the same compiler and libraries.
+
+    python3 check-filter-fields251.py "$oldRegistry" "$registry"
+    bash check-filter-discovery251.sh "$discovery" "$baseline" "$oldRegistry" current
+    bash check-filter-discovery251.sh "$work/trial" "$tested" "$registry" fields
+    python3 bench-filter-fields251.py "$baseline/test-discovery" "$oldRegistry" \
+        "$tested/test-discovery" "$registry"
+
+All 428 indexed rows matched their full XML reads, including a localized
+name read, subsequent edits and reordering the requested fields. All
+428 repeat lookups reused their sequences. The additional layer test
+covered overrides, an absent provider and repeated descriptor errors.
+The field checker rejected 30 changed inputs. The native manager also
+rejected an out-of-bounds Writer offset twice while Calc remained
+readable. The installed and control registry directories matched byte
+for byte for this candidate. Address, leak and undefined behavior
+checks passed.
+
+The native comparison alternated order for ten runs of each build.
+The timed section starts after registry setup and includes discovery
+and retaining comparison data for all 428 items. Timings use CPU time
+in the instrumented host process. The harness counts allocation calls
+on the discovery thread separately from retained allocation bytes.
+
+| Native discovery measurement | 349 | 350 |
+| --- | ---: | ---: |
+| Allocation requests | 19215 | 6583 |
+| Median CPU ms | 18.068 | 7.123 |
+| CPU range in ms | 17.254 to 20.672 | 6.182 to 9.209 |
+| Retained allocation growth in bytes | 191442 | 184348 |
+
+The control relink matched exactly. The first candidate introduced two
+new imports. The revised candidate passed the unchanged SPARC ABI check.
+The stripped library grew by 7976 bytes and ten XCD files grew by
+12136 bytes combined. These were the only payload differences across
+3225 files. Source, checksums, dependencies, launcher, font, schema,
+type, direct call, address and 12 client checks passed. SHA256SUMS
+digest 1c8311564519143b75fc1e13cb18a0751ddcabeb1596fc259ba4b871cd4e058e.
+
+The extra application code and file reads can cost pages on a 16 MiB
+system. Check discovery251 indexed counts, actual full reads and
+whole-launch CPU and paging in the combined SS2 test. The native
+comparison gives no SPARC timing, RSS or swap result.

@@ -131,6 +131,8 @@ def check(before, after):
     for rel in sorted(files(before)):
         old = (before/rel).read_bytes()
         new = (after/rel).read_bytes()
+        if rel.suffix == '.xcd' and b'sst-fields251' in new:
+            new = runpy.run_path(str(here/'filter-fields251.py'))['restored'](new)
         if before/rel not in changed:
             assert new == old, rel
             continue

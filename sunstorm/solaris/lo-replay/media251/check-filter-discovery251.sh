@@ -1,7 +1,7 @@
 #!/bin/bash
 # Link the actual generated configmgr objects against the native build libraries.
 set -euo pipefail
-# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current
+# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$(cd "$1" && pwd)
 out=$(cd "$2" && pwd)
@@ -36,10 +36,26 @@ case "$4" in
     prior) grep -Ex 'live properties ([0-9]+) [0-9]+ ([0-9]+) \2' counts.log
            test "$(grep -c '^record251 ' trace.log)" = 428
            if grep -q '^discovery251 ' trace.log; then exit 1; fi ;;
-    current) grep -Ex 'live properties ([0-9]+) \1 \1 [0-9]+' counts.log
+    current|fields) grep -Ex 'live properties ([0-9]+) \1 \1 [0-9]+' counts.log
              grep -Fx 'discovery251 filters=243 types=185 reuse=428 expanded=428 direct=0' trace.log ;;
     *) exit 2 ;;
 esac
+if test "$4" = fields;then
+    grep -Fx 'discovery251 indexed=428' trace.log
+    cp -R "$3" damaged
+    python3 - <<'PY'
+from pathlib import Path
+import re
+p = Path('damaged/writer.xcd')
+data = p.read_bytes()
+pattern = rb'(<node oor:name="writer8" [^>]*sst-fields251="[0-9]+:)[0-9]+(,[0-9]+:[0-9]+,[0-9]+:[0-9]+,[0-9]+:[0-9]+,[0-9]+">)'
+after, hits = re.subn(pattern, rb'\g<1>65535\2', data)
+assert hits == 1
+p.write_bytes(after)
+PY
+    CONFIGURATION_LAYERS="xcsxcu:file://$out/damaged res:file://$out/damaged" \
+        UBSAN_OPTIONS=halt_on_error=1 ./test-discovery bad index
+fi
 mkdir -p overlay/res
 python3 - "$here/filter-records251.py" <<'PY'
 import runpy

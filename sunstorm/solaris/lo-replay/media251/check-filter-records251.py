@@ -49,6 +49,8 @@ def test(before, after):
     for path in files:
         original = (before/path).read_bytes()
         indexed = (after/path).read_bytes()
+        if b'sst-fields251' in indexed:
+            indexed = runpy.run_path(str(Path(__file__).with_name('filter-fields251.py')))['restored'](indexed)
         keys = check(original,indexed)
         count.update(keys)
         if keys:

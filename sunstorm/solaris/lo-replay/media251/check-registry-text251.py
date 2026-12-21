@@ -136,7 +136,7 @@ def exercise(old,new,registry):
     samples = []
     for path in sorted(registry.rglob('*.xcd')):
         for record in ET.parse(path).getroot().iter():
-            if 'sst-record251' not in record.attrib:
+            if not {'sst-record251', 'sst-fields251'}.intersection(record.attrib):
                 continue
             samples.append('-')
             for item in list(record.iter())[1:]:

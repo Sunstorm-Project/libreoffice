@@ -505,6 +505,13 @@ def assemble(args):
                 require(digest(target) == paths[rel], rel)
                 target.write_bytes(data)
                 paths[rel] = digest(target)
+        if b'sst-fields251' in config_image:
+            fields = runpy.run_path(str(here/'filter-fields251.py'))
+            for target, data in fields['stage'](out/'libreoffice/share/registry').items():
+                rel = target.relative_to(out)
+                require(digest(target) == paths[rel], rel)
+                target.write_bytes(data)
+                paths[rel] = digest(target)
         if args.type_layout:
             for name, data in type_layout251(out/program, args.type_layout).items():
                 rel = program/name
