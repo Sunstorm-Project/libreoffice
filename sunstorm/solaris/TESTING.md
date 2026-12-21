@@ -9399,3 +9399,44 @@ Manifest SHA256 is
 The counts project the recorded byte spans onto a different layout.
 They cannot predict the Solaris eviction sequence or disk read-ahead.
 Measure 331 and 332 together against 328 at 16 MiB.
+
+### Deferred XML parser storage (333)
+
+The configuration library in 332 matches the 322 demand-trees candidate.
+Use the 322 build directory with its private XML reader and object list.
+From media251 in the cross environment run
+
+    bash config-node-build251.sh "$base322" "$trial" registry-text
+
+The initial build missed the private xmlreader/xmlreader.hxx declaration
+for fragment readers. Copying the control header before compiling all
+31 objects fixed that build failure. The control reproduced the 522472
+byte library. The 522712 byte candidate retained the same dynamic
+contract. Only libconfigmgrlo.so changed in the 3225 file integration
+against 332. The 332 name order, destination bytes, launcher, registry,
+font cache, 228 office images and 16 SDK dependency checks passed.
+Manifest SHA256 is
+712d70344cd6ad6ca57cc7035ffd885634cf1dac950c9d16003603a6932609f5.
+
+Allocate name and value slots separately on first use. Only the
+deferred filter reader can borrow storage across parser instances.
+One registry owns at most one idle pair of arrays of 64 and 128
+OUString references. Their payload can remain live until replacement
+or registry destruction. Each parser keeps exclusive ownership while
+working. Errors discard its borrowed slots. Layer application still
+occurs on a detached copy and parsing state remains local. Normal XCS
+and XCU readers keep private caches.
+
+    python3 check-registry-text251.py "$base322/configmgr/source" \
+        "$trial/configmgr/source" "$program332/../share/registry"
+
+The host ASan and UBSan fixture runs the old and new helpers with a
+stand-in UTF-16 decoder on names and scalar XML samples. It supplies
+all 666 indexed fragments in file order. 5883 samples required 5839
+decoder calls with fresh caches and 1437 with reuse. Peak slot content
+was 5037 UTF-16 code units. The fixture includes hash collisions,
+mutable input, nested borrowing, malformed input, retry, isolation and
+4000 concurrent transfers. This is a field replay. It does not establish
+which records the office applications access. Check unused and repeated
+access, overrides, errors, actual allocations, CPU and disk activity in
+the next integrated guest batch. Run 332 excludes this change.
