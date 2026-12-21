@@ -24,6 +24,22 @@ if seen != {k for k in rows if not k.endswith('-reopen-start')}:
 
 with files.open() as stream:
     by_file = list(csv.DictReader(stream, delimiter='\t'))
+groups = m['breakdown'](rows)
+# The archived UFS report includes the post-reopen End key in reopen.
+# Count that navigation separately from application startup here.
+for r in by_file:
+    path = r['path']
+    end = rows['writer-end'][0][path]
+    expected = {
+        'startup': int(r['open']) + int(r['reopen']) - end,
+        'interaction': int(r['edit']) + int(r['scroll']) + end,
+        'save': int(r['save']),
+        'shutdown': int(r['exit']),
+        'between': int(r['between']),
+        'active': int(r['total_B']) - int(r['exit']) - int(r['between']),
+    }
+    if {k: v[0][path] for k, v in groups.items()} != expected:
+        raise ValueError((path, 'grouped file attribution mismatch'))
 for app in m['apps']:
     total = m['combine']([v for k,v in rows.items() if k.startswith(app+'-')])
     expected = {r['path']:int(r[app]) for r in by_file if int(r[app])}

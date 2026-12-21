@@ -74,6 +74,28 @@ def rank(label, diff):
             print(label, direction, f'{diff[name]/MiB:+.3f}', name, sep='\t')
 
 
+def breakdown(run):
+    groups = {key: [] for key in ('startup', 'interaction', 'save', 'shutdown', 'between')}
+    for tag, row in run.items():
+        operation = tag.split('-', 1)[1]
+        if operation == 'reopen-start':
+            key = 'between'
+        elif operation.endswith('-exit'):
+            key = 'shutdown'
+        elif operation in ('open', 'reopen'):
+            key = 'startup'
+        elif operation == 'save':
+            key = 'save'
+        else:
+            key = 'interaction'
+        groups[key].append(row)
+    totals = {key: combine(rows) for key, rows in groups.items()}
+    if combine(list(totals.values())) != combine(list(run.values())):
+        raise ValueError('phase totals disagree')
+    totals['active'] = combine([totals[k] for k in ('startup', 'interaction', 'save')])
+    return totals
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('reference','reference_map','candidate','candidate_map'):
@@ -95,8 +117,17 @@ def main():
         summary(app, *(combine(r) for r in rows))
     totals = [combine(list(run.values())) for run in (a,b)]
     summary('suite', *totals)
+    before, after = breakdown(a), breakdown(b)
+    for key in before:
+        summary(key, before[key], after[key])
+    print('candidate\tread_MiB\tswap_read_MiB\twrite_MiB\tCPU_s\tmajor\tRSS_KiB\tbrk_KiB')
+    for key, row in after.items():
+        values = metrics(row)
+        print(key, *(f'{v:.3f}' for v in values[:4]), *values[4:], sep='\t')
     print('scope\tdirection\tread_MiB\tfile')
     rank('suite', delta(*totals))
+    for key in before:
+        rank(key, delta(before[key], after[key]))
     for key in sorted(a, key=lambda k:metrics(b[k])[0]-metrics(a[k])[0], reverse=True)[:3]:
         if metrics(b[key])[0] > metrics(a[key])[0]:
             rank(key,delta(a[key],b[key]))
