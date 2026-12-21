@@ -10493,3 +10493,96 @@ observed at 2.035 and 2.035 seconds for Calc, 1.026 and 0.523 for Writer
 and 1.035 and 0.526 for Draw. Observations sample at approximately half
 second intervals and include the caret. They cannot establish input
 readiness. This run does not qualify usability or physical hardware.
+
+### Compact XML menu rows and first activation of managed cascades (352)
+
+The XML reader retains standard menu children as rows with a shared lock.
+UNO callers still receive the standard property sequence, including full
+descriptors for edits. A managed menubar reserves depth-first IDs and
+keeps copy-on-write snapshots for eligible unopened panes. It freezes
+the command exclusions at construction. The native cascade activation
+creates the VCL menu items and dispatch handlers once. A parent refresh
+skips unopened panes. A missing factory fails before materialization.
+A partial build disposes the failed manager.
+
+The existing SST251_DEFER_MENU policy applies. Accessibility, disabled
+command traversal, add-on merge instructions and standalone menus require
+their descendants at construction. Help, Window, Tools with add-ons,
+controller-owned panes and arbitrary UNO data keep their required setup.
+The native toolkit selection is unchanged. The planning pass still
+traverses the XML rows at startup and checks experimental commands. The
+change does not unload a pane after it has been used.
+
+Use the matched 182 generated manager, 251 object log, 334 resident
+link and 350 client inputs. Run in a fresh scratch directory inside the
+cross-build environment. The modules argument points to the installed
+share/config/soffice.cfg/modules directory.
+
+    python3 menu-build251.py "$scratch" "$manager182" "$shared251"
+    mkdir "$scratch/native"
+    bash check-menu-rows251.sh "$scratch/native" "$modules" \
+        "$scratch/objects/menubarmanager251.cxx"
+    python3 check-menu-demand251.py "$original/menubarmanager251.cxx"
+    python3 check-menu-demand251.py "$original/menubarmanager251.cxx" \
+        "$scratch/objects/menubarmanager251.cxx"
+    bash resident-core251.sh --menu-rows "$link334" "$scratch" \
+        "$merged" "$registry" "$frames" "$scratch/linked"
+
+The two reader tests build the upstream and compact XML handlers against
+the native Linux UNO libraries. The installed menu XML supplies SAX events.
+ASan and UBSan instrument both readers. The unchanged root container
+uses ASan only because GCC 14 rejects its constexpr property definitions
+with UBSan. Live bytes are sampled after SAX teardown. Pending bytes are
+the additional live allocation for an unused plan with no synthetic
+exclusions. The readings omit VCL item storage and native widgets.
+
+| Module | XML rows | Upstream bytes | Compact bytes | Pending bytes | Pending panes | SAX requests before and after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Writer | 664 | 210996 | 85132 | 8544 | 9 | 2628 to 2036 |
+| Calc | 589 | 184142 | 71750 | 8112 | 9 | 2217 to 1698 |
+| Draw | 505 | 155254 | 60254 | 6256 | 8 | 1853 to 1403 |
+
+XML preorder IDs, nested styles, separators, snapshots, edits, index
+exceptions, standalone popups and overflow passed. A recording menu
+compared eager and deferred builder calls in reverse cascade order,
+with policy and add-on test doubles. The separate lifecycle test
+exercises generated activation code with a counted service factory,
+including retry, disposal, re-entry, repeat opens and partial failure.
+
+All three control objects reproduced byte for byte. The SPARC text
+extent grew from 39087604 to 39098076 bytes. The link keeps 17846
+dynamic entries and the same lookup streams. The initial factory cast
+introduced a new eager lookup and was removed. Moving 2304 bytes of
+clean menu tables brought externally written 4 KiB pages from 62 to 61
+despite two additional private type descriptors (7090 to 7092 writes).
+This count excludes other types of loader writes.
+
+Repeat the 328 unplaced control with resident-stage251.py prepare and
+verify, using the same nonresident inputs as 350 and the new linked
+binary and adapter. Recreate the 342 lookup reference for this link.
+
+    python3 menu-names251.py "$program342" "$control342" \
+        "$work/check-control" "$order342" "$work/probe"
+
+Use probe/names.order and probe for the desktop name order and probe
+reference. Use the 350 staging inputs for three passes. First omit desktop
+addresses, bound layout and type layout. Next enable desktop addresses
+alone. Finally include all three. Use the first two outputs for the
+address audit and the last two for the bound-layout audit. The 347
+type inputs are unchanged. The independent link map matched 75397 text
+contributions. The host checked 7136 module references and 14373 fixed
+slots across twelve clients. GNU as in SPARC V7 mode reproduced all
+56892 bytes of the 7111 destination pairs and final delay instruction.
+The address comparison accounted for 7081 resolved writes across 13
+images. The final package changed only soffice.bin and its twelve call
+clients relative to 350. All 3225 file hashes, 228 office images, 16 SDK
+dependencies, launcher, font, registry, type and layout checks passed.
+Manifest SHA256 is
+1b48e1fd1f57872d48a17cae9b313fd9fbe80bb6b26016c78dd859562766ef8d.
+
+This is an incremental cross-build. A clean rebuild of all header
+consumers remains outstanding. No new guest or hardware run is reported.
+Check first use, repeated activation, keyboard navigation, menu updates
+and never-opened panes with SST251_UI_TRACE and the actual Motif panel.
+Compare edit, save and reopen with 350. CPU, memory, first-use latency,
+display output and paging at 16 MiB remain unmeasured for this package.

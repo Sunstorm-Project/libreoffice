@@ -3,7 +3,11 @@
 set -euo pipefail
 recipe=$(cd "$(dirname "$0")" && pwd)
 view=()
-if [[ $1 == --view-cache ]]; then
+overlay=view-cache-link251.py
+if [[ $1 == --menu-rows ]]; then
+    overlay=menu-link251.py
+fi
+if [[ $1 == --view-cache || $1 == --menu-rows ]]; then
     [[ $# == 7 ]] || exit 2
     view=("$(cd "$2" && pwd)" "$(cd "$3" && pwd)")
     shift 3
@@ -74,7 +78,7 @@ if (items[:1] != [a] or Path(items[1]).name != 'runs.o' or items[2] != b
 (out/'body').write_text('\n'.join(items[3:-2])+'\n')
 PY
 if (( ${#view[@]} )); then
-    python3 "$recipe/view-cache-link251.py" prepare "${view[0]}" "$out" "${view[1]}"
+    python3 "$recipe/$overlay" prepare "${view[0]}" "$out" "${view[1]}"
     pool=("${view[0]}/pool.bin")
 fi
 if (( ${#pool[@]} )); then
@@ -116,5 +120,5 @@ elif [[ -n $layout ]]; then
     python3 "$recipe/window-place251.py" verify "$layout" "$out"
 fi
 if (( ${#view[@]} )); then
-    python3 "$recipe/view-cache-link251.py" verify "${view[0]}" "$out" "${view[1]}"
+    python3 "$recipe/$overlay" verify "${view[0]}" "$out" "${view[1]}"
 fi
