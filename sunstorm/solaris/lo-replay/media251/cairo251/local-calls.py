@@ -20,6 +20,25 @@ def slots(image):
     return result
 
 
+def verify_slots(control, trial):
+    images = [Elf(f.read_bytes()) for f in (control, trial)]
+    require(images[0].bytes('.text') != images[1].bytes('.text'), 'unchanged glyph code')
+    for image in images:
+        tags = list(struct.iter_unpack('>II', image.bytes('.dynamic')))
+        sonames = [image.t[i:image.t.index(0, i)] for t, i in tags if t == 14]
+        require(sonames == [b'libpixman-1.so.0'] and not any(t in (15, 22, 29) for t, _ in tags),
+                'unexpected Pixman SONAME, search path or text relocations')
+
+    def contract(image):
+        return Counter((image.names[i], s[3], s[4], bool(s[5]), s[2] if s[3] & 15 == 1 else 0)
+                       for i,s in enumerate(image.sy) if s[3] >> 4)
+
+    require(contract(images[0]) == contract(images[1]), 'changed Pixman symbols')
+    require(Image(control).needed == Image(trial).needed, 'changed Pixman dependencies')
+    require(Counter(slots(images[0]).values()) == Counter(slots(images[1]).values()),
+            'changed Pixman PLT dependencies')
+
+
 def compare(before, after, providers):
     old, new = (Image(p) for p in (before, after))
     for field in ('defs', 'refs', 'weak_refs', 'needed'):

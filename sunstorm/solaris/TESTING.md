@@ -10058,3 +10058,43 @@ and font cache tests. Manifest SHA256
 6ce72016015905ae78e0a45bd1745505ee70d86fdcab688e8d9464a8bf8d31bf.
 Decode counts measure host work on this corpus. Guest disk, CPU,
 RAM, editing, rendering and physical checks remain pending.
+
+### On-demand Pixman glyph slots (345)
+
+The 321 Calc and Writer opening traces each showed a 131096-byte
+allocation in libpixman-1.so.0 at 0x40ae0, the malloc call eight bytes
+into pixman_glyph_cache_create at 0x40ad8. The matched 0.46.4
+glyph cache reserved 32768 pointers on creation. Keep 256 slots
+inline, growing the index at half occupancy through the original
+capacity. Preserve glyph addresses, MRU order, pixel and glyph limits
+and nested freeze semantics. Compact tombstones on outer thaw and
+return to inline storage at 64 or fewer entries.
+
+From media251/cairo251 in the replay container use fresh directories.
+
+    bash glyph-slots-build251.sh "$work/slots"
+    bash check-glyph-slots251.sh "$work/host"
+    sparc-sun-solaris2.7-objdump -dr "$work"/slots/{control,trial}/glyph.o
+
+The control translation unit matched the original object and the
+linked control matched 229 local. Both SPARC compilations reported the
+same ignored force_align_arg_pointer attribute. At glyph cache creation
+the malloc argument changed from 0x20018 to 0x420 bytes. This reduces
+the initial request by 130040 bytes. Growth temporarily holds both
+slot vectors. At maximum capacity the cache retains 1032 more bytes
+than before. These figures exclude glyph images and allocator costs.
+
+The sanitized native test held 32768 handles through seven growth
+steps, injected allocation failure at each boundary, retried and
+checked full-table misses, nested thaw, MRU eviction, collisions,
+compaction and shrink. Upstream glyph-test passed all 30000 cases
+with checksum FA478A79.
+
+Stage as for 344 with --glyph-slots pointing to the rebuilt slots
+directory. Only libpixman-1.so.0 changed. Its text grew 424 bytes
+while both files remained 388420 bytes with 242 dynamic symbols and
+33 PLT entries. Dependency, symbol, loader, installation, font,
+registry and launcher checks passed for 3225 files. Manifest SHA256
+9862d2a06ba9fd9780d09c0dd3b4b54d3c31af7f47e8524ed0e0822e844b7c77.
+Guest cache occupancy, RAM, CPU, paging, rendering and physical tests
+remain pending.

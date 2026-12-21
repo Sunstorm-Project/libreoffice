@@ -35,6 +35,8 @@ def digest(path):
 
 
 def assemble(args):
+    require(not args.glyph_slots or args.graphics_calls,
+            'private Pixman slots require --graphics-calls')
     require(not args.desktop_addresses or args.resident_core,
             'desktop addresses need the matched fixed executable')
     require(not args.desktop_probe_reference or args.desktop_name_order,
@@ -286,6 +288,13 @@ def assemble(args):
                 rel = program/name
                 (out/rel).write_bytes((args.graphics_calls/'local'/name).read_bytes())
                 paths[rel] = digest(out/rel)
+        if args.glyph_slots:
+            rel = program/'libpixman-1.so.0'
+            control, trial = (args.glyph_slots/k/rel.name for k in ('control', 'trial'))
+            require(control.read_bytes() == (out/rel).read_bytes(), 'wrong Pixman control')
+            graphics['verify_slots'](control, trial)
+            (out/rel).write_bytes(trial.read_bytes())
+            paths[rel] = digest(out/rel)
         if args.verify_context:
             require(args.shared_unwind, 'Verification service requires shared exception runtime')
             rel = program/'libxmlsecurity.so'
@@ -551,6 +560,7 @@ if __name__ == '__main__':
     parser.add_argument('--extension-config', type=Path, required=True,
                         help='target config_host/config_extensions.h from this build')
     parser.add_argument('--graphics-calls', type=Path)
+    parser.add_argument('--glyph-slots', type=Path)
     parser.add_argument('--interaction-handler', type=Path)
     parser.add_argument('--verify-context', type=Path)
     parser.add_argument('--xml-operations', type=Path)
