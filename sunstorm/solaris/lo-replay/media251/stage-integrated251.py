@@ -93,6 +93,10 @@ def assemble(args):
     if args.phase_watch:
         selected[Path('watch251')] = args.phase_watch
         selected[Path('exercise251.sh')] = here/'exercise251.sh'
+    if args.installed_fonts:
+        require(args.font_cache and args.graphics_calls and args.phase_watch,
+                'installed fonts require the setup utility, graphics link and workload trace')
+        selected[program/'libsstfontrules.so'] = args.installed_fonts/'libsstfontrules.so'
     if args.font_cache:
         require(args.shared_fonts and args.font_cache.stat().st_mode & 0o100,
                 'Native font setup requires the installed Fontconfig build')
@@ -249,6 +253,9 @@ def assemble(args):
                         'Missing failure reporting in marked exercise')
                 text = text.replace('set -eu\n', 'set -eu\nexport SST251_UI_TRACE=1\n')
                 text = text.replace('^(pending251|ui251|tree251)', '^(pending251|strings251|ui251|tree251|catalog251|storage251|schema251)')
+                if args.installed_fonts:
+                    require(text.count('|storage251') == 1, 'missing font trace group')
+                    text = text.replace('|storage251', '|fontdirs251|fontmap251|storage251')
                 if b'factory251 %s' in selected[program/'libuno_cppuhelpergcc3.so.3'].read_bytes():
                     require(text.count('|storage251') == 1, 'Missing factory trace group')
                     text = text.replace('|storage251', '|storage251|factory251')
@@ -317,6 +324,22 @@ def assemble(args):
                 rel = program/name
                 (out/rel).write_bytes((args.graphics_calls/'local'/name).read_bytes())
                 paths[rel] = digest(out/rel)
+        if args.installed_fonts:
+            rel = program/'libfontconfig-lo.so.1.16.1'
+            control, trial = (args.installed_fonts/k/rel.name for k in ('control', 'trial'))
+            require(control.read_bytes() == (out/rel).read_bytes(), 'wrong font control')
+            require((out/'fonts.conf').read_bytes() == (args.installed_fonts/'fonts.conf').read_bytes()
+                    and (out/'fonts.conf').read_bytes()+b'\0' in trial.read_bytes(),
+                    'compiled font configuration mismatch')
+            before, after = map(audit['Image'], (control, trial))
+            removed = {'getentropy', 'gettimeofday'}
+            added = {'dlclose', 'dlerror', 'dlopen', 'dlsym', 'mmap64', 'munmap'}
+            require(before.defs == after.defs and before.weak_refs == after.weak_refs
+                    and after.needed == before.needed | {'libdl.so.1'}
+                    and before.refs - after.refs == removed and after.refs - before.refs == added,
+                    'unexpected Fontconfig dependency change')
+            (out/rel).write_bytes(trial.read_bytes())
+            paths[rel] = digest(out/rel)
         if args.glyph_slots:
             rel = program/'libpixman-1.so.0'
             control, trial = (args.glyph_slots/k/rel.name for k in ('control', 'trial'))
@@ -620,6 +643,7 @@ if __name__ == '__main__':
     parser.add_argument('--extension-config', type=Path, required=True,
                         help='target config_host/config_extensions.h from this build')
     parser.add_argument('--graphics-calls', type=Path)
+    parser.add_argument('--installed-fonts', type=Path)
     parser.add_argument('--glyph-slots', type=Path)
     parser.add_argument('--interaction-handler', type=Path)
     parser.add_argument('--verify-context', type=Path)

@@ -15,6 +15,7 @@
 #include <com/sun/star/uno/XComponentContext.hpp>
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <vector>
@@ -157,6 +158,35 @@ try
     size_t initial = live() - original;
     assert(initial < original && left->requests.empty() && right->requests.empty());
     std::printf("Unused properties %zu -> %zu\n", original, initial);
+    if (std::getenv("SST251_CHECK_DEFAULTS"))
+    {
+        rtl::Reference<MissingProvider> isolated(new MissingProvider);
+        Components edited(context(isolated.get()));
+        auto group = lookup(edited,"component org.openoffice.Office.Common Drawinglayer");
+        auto x = u"OverlayBuffer_Calc"_ustr;
+        auto y = u"OverlayBuffer_Writer"_ustr;
+        auto no = u"OverlayBuffer"_ustr;
+        auto& members = group->getMembers();
+        auto snapshot = members.defaultField251(y);
+        assert(snapshot && snapshot->frozen251() && snapshot == members.defaultField251(x));
+        assert(snapshot != members.defaultField251(no));
+        auto clone = group->clone(true);
+        auto value = group->getMember(x);
+        assert(value.get() != snapshot && !value->frozen251());
+        auto* prop = static_cast<PropertyNode*>(value.get());
+        assert(prop->getValue(edited) == Any(true));
+        prop->setValue(INT_MAX,Any(false),true);
+        assert(prop->isModified() && prop->getValue(edited) == Any(false));
+        assert(members.defaultField251(y) == snapshot);
+        assert(clone->getMembers().defaultField251(x) == snapshot);
+        for (auto sibling : {group->getMember(y),clone->getMember(x),clone->getMember(y)})
+        {
+            assert(sibling.get() != value.get() && !sibling->frozen251());
+            auto* peer = static_cast<PropertyNode*>(sibling.get());
+            assert(!peer->isModified() && peer->getValue(edited) == Any(true));
+        }
+        std::puts("Frozen defaults detached on write without changing siblings or clones");
+    }
     const std::string key = "component org.openoffice.Office.Common Filter";
     auto old = lookup(prior,key);
     auto next = lookup(trial,key);

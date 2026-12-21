@@ -89,6 +89,7 @@ def check(tree, install, vm, ufs):
     caches = {s.split()[-1] for s in files}
     if len(caches) != int(setup[0][0]) or not all(n.startswith('/var/lo37-fc/') for n in caches):
         raise ValueError('unexpected native cache paths')
+    installed_fonts = (program/'libsstfontrules.so').is_file()
     run = cost['measure'](vm, ufs)
     print('launch registrations singleton_records opened reused names_B added_services retired cache_read_B input_fonts_B')
     seen = set()
@@ -96,6 +97,21 @@ def check(tree, install, vm, ufs):
         for mode in ('open','reopen'):
             key = app+'-'+mode
             raw = (vm/folder/(key+'.log')).read_bytes().decode('ascii',errors='replace')
+            if installed_fonts:
+                dirs = [s for s in raw.splitlines() if s.startswith('fontdirs251 ')]
+                cache_events = [s.split() for s in raw.splitlines() if s.startswith('fontmap251 ')]
+                if not dirs or set(dirs) != {'fontdirs251 installed'} or not cache_events:
+                    raise ValueError((key,'missing or unexpected font initialization',dirs))
+                mapped = 0
+                for _, method, length in cache_events:
+                    n = int(length)
+                    if n <= 0 or method != ('mapped' if n >= 1024 else 'read'):
+                        raise ValueError((key,'unexpected font cache storage',method,n))
+                    if method == 'mapped':
+                        mapped += n
+                if not mapped:
+                    raise ValueError((key,'no mapped font caches'))
+                print(key,'font directory parses',len(dirs),'mapped bytes including repeats',mapped)
             events = [line.split() for line in raw.splitlines() if line.startswith('catalog251 ')]
             if [row[1] for row in events] != ['init','dispose']:
                 raise ValueError((key,'unexpected service indexing or expansion',events))
@@ -131,6 +147,8 @@ def check(tree, install, vm, ufs):
             print(key,total,init[1],opened,hits,used,added,retired,sum(reads[f] for f in caches),
                   sum(n for f,n in reads.items() if f.endswith(('.ttf','.pfa'))))
     for phase,(reads,*_) in run.items():
+        if installed_fonts and any(k.endswith('/libsstfontrules.so') and n for k,n in reads.items()):
+            raise ValueError((phase,'unexpected font rules provider traffic'))
         if any(k.endswith('/font-cache251') and n for k,n in reads.items()):
             raise ValueError((phase,'unexpected setup utility traffic'))
     if seen != caches:

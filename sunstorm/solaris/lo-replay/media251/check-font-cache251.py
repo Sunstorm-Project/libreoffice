@@ -14,7 +14,22 @@ config = (tree/'fonts.conf').read_text()
 assert config.index('/var/lo37-fc') < config.index('~/.cache/fontconfig')
 fonts = sorted((tree/'libreoffice/share/fonts/truetype').glob('Liberation*.ttf'))
 assert len(fonts) == 12
-flags = subprocess.check_output(['pkg-config','--cflags','--libs','fontconfig'],text=True)
+installed = len(sys.argv) == 3
+env = dict(os.environ)
+if installed:
+    import re
+    folder = Path(sys.argv[2]).resolve(strict=True)
+    fc = folder/'candidate/libfontconfig-lo.so.1.16.1'
+    rules = folder/'rules/libsstfontrules.so'
+    if not fc.is_file() or not rules.is_file():
+        raise ValueError('missing private host libraries')
+    env.update(SST251_UI_TRACE='1', LD_LIBRARY_PATH=str(fc.parent)+':'+str(rules.parent))
+    flags = ['-I'+str(folder/'hostfont'), str(fc)]
+elif len(sys.argv) == 2:
+    flags = shlex.split(subprocess.check_output(
+        ['pkg-config','--cflags','--libs','fontconfig'],text=True))
+else:
+    raise ValueError('expected staged tree and optional native font test directory')
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
     bundled = root/'libreoffice/share/fonts/truetype'
@@ -30,13 +45,19 @@ with tempfile.TemporaryDirectory() as tmp:
             '/usr/openwin/lib/X11/fonts/',str(root)+'/openwin/')
     (root/'fonts.conf').write_text(redirect(config))
     exe = root/'probe'
-    subprocess.run(['cc','-Wall','-Wextra','-Werror','-x','c','-',*shlex.split(flags),'-o',exe],
+    subprocess.run(['cc','-Wall','-Wextra','-Werror','-x','c','-','-x','none',*flags,'-o',exe],
                    input=redirect(src),text=True,check=True)
     def run(mode,status=0):
         result = subprocess.run([exe,mode],text=True,capture_output=True,
-                                env=dict(os.environ,HOME=str(root),FONTCONFIG_PATH=str(root)))
+                                env=dict(env,HOME=str(root),FONTCONFIG_PATH=str(root)))
         if result.returncode != status:
             raise RuntimeError((mode,result.returncode,result.stdout,result.stderr))
+        if installed and mode == 'verify' and status == 0:
+            events = re.findall(r'^fontmap251 (mapped|read) ([0-9]+)$', result.stderr, re.M)
+            if (len(events) != 3 or not any(m == 'mapped' for m,_ in events) or
+                    any(m != ('mapped' if int(n) >= 1024 else 'read') for m,n in events)):
+                raise ValueError(result.stderr)
+            print('verified font cache ownership',events)
         return result.stdout.splitlines()
     run('verify',10)
     old = run('build')

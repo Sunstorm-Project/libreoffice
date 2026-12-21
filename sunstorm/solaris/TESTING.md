@@ -10792,3 +10792,99 @@ and 14336 bytes on the target. Check the separate factory251 counters
 at initialization and disposal against the opening counts. These are
 storage expectations. Runtime behavior, allocator consumption, CPU,
 paging and physical hardware results remain pending.
+
+### Shared configuration defaults and installed font startup (359)
+
+The previous 354 QEMU measurements cover the 352 menu and 353 schema
+changes together. Solaris 2.5.1 reported 16 MiB on the emulated SS2 and
+the X root had eight planes. The UFS disk limit was 4194304 bytes/s.
+These runs do not model BlueSCSI latency or measure physical hardware.
+
+| 354 open through final exit | Guest read MiB | Swap read MiB | Guest write MiB | Process CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 509.858 | 110.766 | 81.364 | 42.062 | 62495 | 9684 | 4240 |
+| Writer | 465.995 | 102.410 | 70.407 | 42.006 | 56448 | 9384 | 3824 |
+| Draw | 487.547 | 115.191 | 87.382 | 44.533 | 55416 | 9716 | 4608 |
+| Combined | 1463.400 | 328.367 | 239.153 | 128.601 | 174359 | 9716 | 4608 |
+
+All 17 render probes passed. Of the 25 frames, 21 matched 350 exactly.
+The other four changed at the caret. All saved files and the Draw
+previews passed. Swap reads are a subset of guest reads. Samples include
+automation and host paging. Peak brk decreased in each editor while peak
+RSS rose. The six launch phases accounted for 981.250 MiB of guest reads,
+including 196.445 MiB of swap. Installation reads were 601.177 MiB, with
+452.150 MiB repeated within the same launch. Of those repeats 367.282 MiB
+came from sectors that repeated in all six. Counts include read-ahead.
+
+Use the 351 reports plus menu-use251.py on the document run. The trace
+showed no deferred popup opened. Run menu-cycle251.sh with
+SST251_MENU_MEASURE=1 for each editor on a separate 16 MiB overlay from
+the same stopped disk, then use menu-use251.py with --edit. The second
+overlay is excluded from the totals above. Each editor expanded Edit
+once, managed and released its rows twice and saved the edit. The Writer
+page field passed selection, deletion and retyping. Times below run from
+the accelerator to the first observed frame that recurred for a second.
+
+| Editor | Rows | First s | First read B | Repeat s | Repeat read B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 24 | 3.8495 | 11278336 | 1.8346 | 4370432 |
+| Writer | 29 | 3.8628 | 11280384 | 1.8156 | 5017600 |
+| Draw | 23 | 3.6322 | 9478144 | 1.0298 | 2465792 |
+
+**359 build.** Use the 353 trial as config input. Defaults of the same
+layer, type, nullability and value share an immutable node for the life
+of each parser. Existing NodeMap ownership rules detach on access.
+Exclude external values, extensions, descriptions, modified, finalized
+and staticized nodes. Use the 353 registry, path list and comparison
+registry in the sanitized checks.
+
+    bash config-node-build251.sh "$trial353" "$trial" defaults
+    mkdir "$native"
+    bash check-filter-discovery251.sh "$trial" "$native" "$registry353" fields
+    SST251_CHECK_DEFAULTS=1 bash check-schema-branches251.sh "$trial" "$native" "$registry352" "$registry353" "$paths"
+
+With the same 353 registry the two native Linux runs reported 1200
+versus 922 live property nodes before first use and 610816 versus 598744
+ASan bytes before discovery. The two registry inputs in the new test
+alone measured 950 and 922 nodes. The test walked 261 paths twice,
+edited a shared default in isolation and checked peers, clones, missing
+providers, overrides and malformed spans. The 428 discovery records
+passed. The SPARC libraries were 539464 and 539512 bytes with identical
+dynamic contracts.
+
+**Font path.** From an empty directory in the cross-build container run
+the first command below. Use the exact staged 357 fonts.conf including
+the system cache directory. For the next two commands use a separate
+empty native work directory and a private pristine host build of the
+same Fontconfig sources. The native script replaces two files and
+rebuilds that private copy. Use absolute paths throughout.
+
+    bash "$media/cairo251/installed-fonts251.sh" "$tree357/fonts.conf"
+    bash "$media/cairo251/check-installed-fonts251.sh" "$hostfont" "$fontbuild"
+    python3 "$media/check-font-cache251.py" "$tree357" "$PWD"
+
+The exact installed XML invokes generated Fontconfig SAX events. Edited
+files use the separately linked Expat provider. A single versioned entry
+exports its API. Each parse owns its handle through cleanup. The native
+tests checked directory and cache precedence, edited input, repeated
+loads, malformed XML diagnostics, absent provider and unload. The cache
+fixture exercised cold setup, stale files, installation of a new font
+and warm reuse. It read a 168-byte cache and mapped both larger caches.
+The SPARC build enables read-only shared mappings of eligible local
+caches without whole-cache advice. libsolcompat supplies mmap64.
+The private font library went from 1220004 to 1085116 bytes and the new
+provider is 146204 bytes. This adds 11316 bytes to the two-file total.
+
+Stage using 357 inputs with the new configuration library and
+--installed-fonts "$fontbuild". The provider, font library, configmgr and
+exercise trace were the only package differences. The program audit
+covered 229 images and 16 SDK dependencies. The launcher checks and
+3226 package hashes passed. SHA256 of the package manifest is
+e59a722c276787ef7884aa5fba9e7a7ffba5e0d20f0cb4484da7dbcde5349c9b.
+
+The 359 changes have no guest or hardware results yet. Use
+check-service-startup251.py on the next integrated run to check the
+mappings, installed directory path and absence of provider reads during
+ordinary document use. Compare first and repeated custom font use and
+the missing-provider error separately. The build size and host
+allocation data cannot establish Solaris RSS or paging savings.

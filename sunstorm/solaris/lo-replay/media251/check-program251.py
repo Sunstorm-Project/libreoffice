@@ -93,6 +93,17 @@ def check(stage, sdk):
                 todo.extend(images[n].needed)
         return scope
 
+    rules = 'libsstfontrules.so'
+    font = 'libfontconfig-lo.so.1.16.1'
+    if rules in suite or (font in suite and b'fontdirs251 installed' in paths[font].read_bytes()):
+        require(rules in suite and font in suite and images[rules].defs == {'sst_font_rules_v1'}
+                and images[rules].needed == {'libc.so.1','libsolcompat.so.1'}
+                and not any(rules in image.needed for image in images.values()),
+                'missing or eager font rules parser')
+        require({'mmap64','munmap','dlopen','dlsym','dlclose'} <= images[font].refs
+                and all(key in paths[font].read_bytes() for key in
+                        (rules.encode(), b'sst_font_rules_v1', b'fontdirs251 installed', b'fontmap251 %s')),
+                'wrong font cache or rules consumer')
     provider = 'libsstpngwrite.so'
     require(provider in suite and images[provider].defs == {'sunstorm_png_write_v1'},
             'Wrong PNG provider')
