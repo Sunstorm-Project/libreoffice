@@ -7870,3 +7870,27 @@ led by sfxbasemodel.o (2627368), motif-builder251.o (2367668) and
 window.o (1795720). Includes read-ahead. These are file overlaps and
 cannot establish which functions executed or predict savings from
 moving any one object. No new guest run or runtime changes.
+
+### Parser-local registry string reuse after run 290
+
+Build with config-node-build251.sh using the 128 inputs and filter-leaves.
+Only generated valueparser.cxx changed against the 281 build. The 31-unit
+SPARC rebuild reproduced the 498968-byte control and passed the dynamic
+contract check. Before staging the candidate is 506240 bytes (+304),
+SHA256 4e48b3dc9601ca534703cfa41808d10d66150a142ba3c766f36977c721976eb7.
+
+Run check-config-text251.py from media251 against the following globs
+expanded in run 290 share/registry. The host ASan and UBSan harness resets
+per component, validates returned strings against independent decoding,
+and checks malformed input, exact hash collisions and eviction order.
+
+| Input | Prior name hits | New name hits | Prior value hits | New value hits |
+|---|---:|---:|---:|---:|
+| *.xcd res/*.xcd | 3557/7627 | 3950/7627 | 1495/3814 | 1559/3814 |
+| *.xcd res/*.xcd *.lazy | 10077/17663 | 10620/17663 | 4548/10698 | 4731/10698 |
+
+Four-way buckets use the same 64 name and 128 value slots. The second
+row includes optional files regardless of application. These synthetic
+streams count avoided conversions, not retained heap bytes. Additional
+probes and reference moves have a CPU cost. Compare startup, overrides,
+first and repeat filter access, paging and CPU in combined qualification.

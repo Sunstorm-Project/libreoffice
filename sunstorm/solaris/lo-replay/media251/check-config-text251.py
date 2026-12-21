@@ -69,11 +69,23 @@ int main() {
         }
         // Same length and hash, different bytes.
         assert(decode("Ay").hashCode() == decode("BT").hashCode());
-        for (auto key: {"Ay","BT","Ay",u8"é",u8"中文",u8"🙂"}) {
+        for (auto key: {"Ay","BT",u8"é",u8"中文",u8"🙂"}) {
             calls=0;
             p.test(key,name);
             assert(calls == 1);
         }
+        // Same bucket in both caches. Refresh Ay before adding a fifth
+        // string, so BT is evicted even though Ay was inserted first.
+        p=ValueParser{};
+        for (auto key: {"Ay","BT","ay","bt"}) p.test(key,name);
+        calls=0;
+        p.test("Ay",name);
+        assert(calls == 0);
+        p.test("AY",name);
+        p.test("Ay",name);
+        assert(calls == 1);
+        p.test("BT",name);
+        assert(calls == 2);
         p.test(std::string("a\0b",3),name);
         for (auto key: {"\xc3","\xff","\x80"}) {
             calls=0;

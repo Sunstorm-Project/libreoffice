@@ -11,6 +11,16 @@ def change(text, old, new, count=1):
 
 
 helper = r'''
+// Four entries per bucket, most recently used first. Keep the existing
+// parser-local storage and move references only on misses and older hits.
+static OUString promote251(OUString * bucket, unsigned slot, OUString value)
+{
+    for (; slot; --slot)
+        bucket[slot] = std::move(bucket[slot - 1]);
+    bucket[0] = std::move(value);
+    return bucket[0];
+}
+
 // Same length seed and unsigned recurrence as RTL hashCode_WithLength.
 // No XML pointer survives this call. Always validate non-ASCII through
 // the original decoder, including malformed and truncated sequences.
@@ -28,38 +38,40 @@ static OUString sharedText251(xmlreader::Span const & text, OUString * cache,
             OUString value = text.convertFromUtf8();
             if (value.isEmpty() || value.getLength() > limit)
                 return value;
-            auto & prior = cache[static_cast<unsigned>(value.hashCode()) & mask];
-            if (prior == value)
-                return prior;
-            prior = value;
-            return value;
+            auto bucket = cache + 4 * (static_cast<unsigned>(value.hashCode()) & mask);
+            for (unsigned j = 0; j < 4; ++j)
+                if (bucket[j] == value)
+                    return j ? promote251(bucket, j, std::move(bucket[j])) : bucket[0];
+            return promote251(bucket, 3, std::move(value));
         }
         hash = hash * 37U + c;
     }
     if (text.length > limit)
         return text.convertFromUtf8();
-    auto & prior = cache[hash & mask];
-    if (prior.getLength() == text.length)
+    auto bucket = cache + 4 * (hash & mask);
+    for (unsigned j = 0; j < 4; ++j)
     {
+        auto & prior = bucket[j];
+        if (prior.getLength() != text.length)
+            continue;
         const auto * chars = prior.getStr();
         sal_Int32 i = 0;
         while (i < text.length && chars[i] == text.begin[i])
             ++i;
         if (i == text.length)
-            return prior;
+            return j ? promote251(bucket, j, std::move(prior)) : prior;
     }
-    prior = text.convertFromUtf8();
-    return prior;
+    return promote251(bucket, 3, text.convertFromUtf8());
 }
 
 OUString ValueParser::shareName(xmlreader::Span const & text)
 {
-    return sharedText251(text, recentNames_, 63, 128);
+    return sharedText251(text, recentNames_, 15, 128);
 }
 
 OUString ValueParser::shareValue(xmlreader::Span const & text)
 {
-    return sharedText251(text, recentValues_, 127, 1024);
+    return sharedText251(text, recentValues_, 31, 1024);
 }
 '''
 
