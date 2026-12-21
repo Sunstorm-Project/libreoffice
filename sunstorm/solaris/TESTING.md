@@ -7581,3 +7581,41 @@ dependency, curl, launcher and manifest checks passed. Manifest SHA256
 9b2533b9252e0fe247e4d892e1cf2aa9f051e10e287ee84bf9f5d803da38385d.
 Check repeated redraws, font switching, cache release, CPU, heap and
 paging in combined emulation. Hardware verification is outstanding.
+
+### Run 284 on QEMU SS2 at cb45a87e8
+
+Verified the 284 manifest and all 3201 installed files. The 64 MiB
+installation guest shut down before starting the independent 16 MiB test
+guest on Solaris 2.5.1 with 8-bit CDE and 4194304 B/s storage. Used the
+same navigation references as 282. Both images checked clean and were
+removed with the ISO. Retained traces and application captures.
+
+All 17 content probes passed. Reconciled 31 phases and 343 file records.
+Against 282 all eight Calc captures matched. Six Writer and one Draw
+capture differed only within 2 by 16 or 2 by 17 pixel rectangles,
+consistent with blinking carets. Draw reopened showing page 1 of 24.
+
+| App | Guest read MiB | Write MiB | Peak sampled app RSS KiB | Sampled CPU s | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 649.57 | 115.57 | 9368 | 50.545 | 77098 |
+| Writer | 605.52 | 103.69 | 9588 | 50.010 | 73725 |
+| Draw | 664.64 | 129.67 | 9556 | 70.173 | 89104 |
+
+Guest reads fell 23.677 MiB to 1919.734 MiB including 503.590 MiB swap
+and 467.535 MiB core. Cairo, Pixman and Fontconfig together changed from
+69.527 to 69.473 MiB. Editing and scrolling combined rose from 206.519
+to 214.051 MiB. Peak sampled RSS fell 240 KiB while peak brk stayed at
+7304 KiB. Opens and reopens took 160 to 201 seconds between harness
+markers, including waits. Page down and return visual sample windows ended
+at 2.55/2.55 s Calc, 0.53/0.53 s Writer and 2.54/2.05 s Draw.
+
+Use report phases excluding both exit labels for each app to check the
+shutdown sensitivity. Exit samples fell from 116 to 76, accounting for
+15595 of the 18711 fewer sampled major faults. Excluding exits, CPU
+rose from 150.921 to 160.270 s and faults fell from 220372 to 217256.
+Draw save changed from 3.935 to 10.272 s CPU. cpu-bursts251.py flagged
+12-second sampling gaps at Draw save sample 405 and Writer save sample
+427. Save variability predates this build. No isolated causal attribution
+or demonstrated speed gain. Actual cache occupancy, diverse font sizes,
+vertical text and explicit cache eviction remain untested in the guest.
+Physical performance and comfortable 16 MiB operation remain unproven.
