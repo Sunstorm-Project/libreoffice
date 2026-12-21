@@ -9652,3 +9652,46 @@ The package manifest SHA256 is
 The 335 guest excludes this trial. Verify registry reads, first and
 repeat use, overrides and invalid input with the next integrated batch.
 Measure heap, CPU and paging before drawing conclusions from the sizes.
+
+### On-demand settings within components (337)
+
+The private build starts with the 336 configuration tree. In media251 run
+
+    bash config-node-build251.sh "$member336" "$work/trial" schema-groups
+    python3 check-schema-groups251.py "$registry336" "$registry337"
+
+Stage the candidate with stage-integrated251.py and the 336 inputs.
+The new pass runs after the component split. It keeps all defaults and
+overrides in the original XML order. Only direct component groups with
+four or more properties and a known, self-contained grammar receive
+length markers. Templates, sets, node references, user layers, extension
+files and cross-component references are outside this pass.
+
+The group identity is available when its parent is parsed. Member access,
+cloning, a schema merge or a dependent configuration update can cause
+first use. Replay uses the original layer and a borrowed span backed by
+a reference to the mapped file. A temporary component receives the
+members. Only a complete parse can transfer them to the original group.
+A failed request retains its source and releases the recursion guard.
+SST251_UI_TRACE prints schema251 with the URL, group name and length
+on successful loading.
+
+The first SPARC link added memchr. A bounded scan removed that dependency.
+Rebuilding all 31 units then matched the 522648 byte control and preserved
+the dynamic contract. The candidate is 530840 bytes. There are 91 groups
+and 1472 properties in 15 files with 147299 bytes of group bodies and
+1870 bytes of new attributes. This is coverage, not memory saved.
+The host check parsed every marked slice, compared its complete member
+order and values, recovered every original registry byte, rejected
+duplicate indexing, changed content, missing and wrong lengths, and
+ran the actual span method under ASan and UBSan on synthetic reader
+state including truncated buffers and inner closing tags.
+
+The 3225-file package differs from 336 only in libconfigmgrlo.so and the
+15 registry inputs. Launcher checks, 228 office images, 16 SDK dependencies,
+font setup and all 14373 fixed slots passed. Package manifest SHA256
+4e789903babe4ebce78a41b87580d3418ef6c2d1af169b19e2b75d593012d0ef.
+
+The current 335 guest excludes 336 and 337. The next integrated run needs
+actual parser first and repeat access, overrides, failure and retry,
+all three applications and paging. No host check proves a guest saving.

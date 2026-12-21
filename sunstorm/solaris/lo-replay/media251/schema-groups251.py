@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Index whole schema groups in final packaged XML. Leave every value in place."""
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from xml.parsers import expat
+import re
+
+oor = '{http://openoffice.org/2001/registry}'
+name = oor + 'name'
+marker = 'sst-schema251'
+types = {'xs:'+s for s in ('string', 'boolean', 'short', 'int', 'long', 'double')}
+types.update(('oor:string-list', 'oor:int-list'))
+attributes = {'group': {name, oor+'extensible', oor+'nillable'},
+              'prop': {name, oor+'type', oor+'nillable', oor+'localized'},
+              'value': set(), 'it': set()}
+children = {'group': {'group', 'prop'}, 'prop': {'value'}, 'value': {'it'}, 'it': set()}
+
+
+def eligible(group):
+    if len(group.findall('.//prop')) < 4:
+        return False
+    for x in group.iter():
+        if (x.tag not in attributes or set(x.attrib) - attributes[x.tag]
+                or any(c.tag not in children[x.tag] for c in x)):
+            return False
+        if x.tag in ('prop','group') and not x.get(name):
+            return False
+        if x.tag == 'prop' and (x.get(oor+'type') not in types or len(x) > 1):
+            return False
+        if x.tag == 'group' and len({c.get(name) for c in x}) != len(x):
+            raise ValueError('duplicate schema member')
+    return True
+
+
+def index(raw):
+    if marker.encode() in raw:
+        raise ValueError('schema already indexed')
+    root = ET.fromstring(raw)
+    if root.tag != oor+'data':
+        raise ValueError('unexpected schema container')
+    starts, ends, stack = [], {}, []
+    parser = expat.ParserCreate()
+    def start(tag, attrs):
+        stack.append(parser.CurrentByteIndex)
+        starts.append(stack[-1])
+    def finish(tag):
+        ends[stack.pop()] = parser.CurrentByteIndex
+    parser.StartElementHandler = start
+    parser.EndElementHandler = finish
+    parser.Parse(raw, True)
+    positions = dict(zip(root.iter(), starts, strict=True))
+    head = raw[starts[0]:raw.index(b'>', starts[0])]
+    if (b'xmlns:oor="http://openoffice.org/2001/registry"' not in head
+            or b'xmlns:xs="http://www.w3.org/2001/XMLSchema"' not in head):
+        raise ValueError('review namespace bindings for schema records')
+    edits = []
+    for schema in root.findall(oor+'component-schema'):
+        if b'xmlns' in raw[positions[schema]:ends[positions[schema]]]:
+            raise ValueError('review schema namespace override')
+        for group in schema.findall('component/group'):
+            if not eligible(group):
+                continue
+            start = positions[group]
+            pos = raw.index(b'>', start)
+            stop = ends[start]
+            size = stop-pos-1
+            segment = raw[start:stop+8]
+            if (not segment.startswith(b'<group ') or not segment.endswith(b'</group>')
+                    or b'<!' in segment or b'<?' in segment
+                    or re.search(rb'<group [^>]+/>', segment)
+                    or not 0 < size <= 65535 or pos-start >= 65535):
+                raise ValueError(('unexpected schema fragment', group.get(name)))
+            edits.append((pos, (' '+marker+'="'+str(size)+'"').encode()))
+    chunks = []
+    offset = 0
+    for pos, data in edits:
+        chunks.extend((raw[offset:pos], data))
+        offset = pos
+    return b''.join(chunks+[raw[offset:]])
+
+
+def stage(root):
+    result = {}
+    for path in [root/'main.xcd', *sorted(root.glob('*.tree251'))]:
+        raw = path.read_bytes()
+        updated = index(raw)
+        if updated != raw:
+            result[path] = updated
+    if root/'main.xcd' not in result:
+        raise ValueError('no shared schema groups')
+    return result

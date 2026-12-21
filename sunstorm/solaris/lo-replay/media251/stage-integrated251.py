@@ -456,6 +456,13 @@ def assemble(args):
                     with (out/rel).open('xb') as f:
                         f.write(body)
                 paths[rel] = digest(out/rel)
+        if b'sst-schema251' in config_image:
+            schema = runpy.run_path(str(here/'schema-groups251.py'))
+            for target, data in schema['stage'](out/'libreoffice/share/registry').items():
+                rel = target.relative_to(out)
+                require(digest(target) == paths[rel], rel)
+                target.write_bytes(data)
+                paths[rel] = digest(target)
         if args.registry_layout:
             pack = runpy.run_path(str(here/'registry-layout251.py'))['pack']
             for rel in (program/'types.rdb', program/'types/offapi.rdb'):
