@@ -10888,3 +10888,68 @@ mappings, installed directory path and absence of provider reads during
 ordinary document use. Compare first and repeated custom font use and
 the missing-provider error separately. The build size and host
 allocation data cannot establish Solaris RSS or paging savings.
+
+### Resolve the desktop class descriptors at link time (360)
+
+Start with the same resident link as 359, the private export map and
+the read-only frames script. Run the link recipe in an empty directory
+in the SPARC cross-build environment. Use a separate empty directory
+for the native C++ test.
+
+    bash "$media/class-runtime251.sh" "$resident352" "$private318" "$frames"
+    python3 "$media/class-map251.py" "$PWD"
+
+The control must reproduce the prior stripped executable byte for byte.
+The trial adds only class_type_info.o, si_class_type_info.o,
+vmi_class_type_info.o and tinfo.o from the target compiler's libsupc++.a.
+The linker localizes 27 methods. Twelve weak data exports match the
+shipped libstdc++.so.6 names, sizes, visibility and versions. Keep the
+shared C++ runtime, allocator, unwinder and exception implementation.
+The code map retains all 75397 old input sections in order and adds
+22 sections from the four inputs. Use trial/class.link with this
+package for subsequent trace analysis.
+
+Stage with the 359 inputs and replace --resident-core with the raw
+trial directory. Add --class-runtime pointing at the prior raw link
+directory. First omit --desktop-name-order, --desktop-probe-reference,
+--desktop-addresses, --bound-layout and --support-index. Generate the
+new order from the 352 post-profile program and the 359 order file.
+
+    python3 "$media/class-names251.py" "$probe352" "$order359" "$plainprogram" names.order
+
+For the final stage use --desktop-name-order with this file and
+restore --desktop-addresses, --bound-layout and --support-index.
+The current client set supplies the probe requests. The new layout
+protects 14411 symbol entries and moves 3437 string offsets. All
+modeled lookup checks passed. Compare both installed program directories
+and run the native GCC boundary test in its own scratch directory.
+
+    python3 "$media/check-class-runtime251.py" "$program359" "$program360"
+    bash "$media/check-class-boundary251.sh"
+
+The control and trial passed lazy and eager binding on Linux GCC 14.
+The fixture checks type identity, single, multiple and virtual
+inheritance, failed casts and exceptions crossing the library boundary
+in both directions. This does not exercise the Solaris loader.
+
+| Final soffice.bin | 359 | 360 |
+| --- | ---: | ---: |
+| Bytes | 52661512 | 52588008 |
+| R_SPARC_32 | 7096 | 495 |
+| R_SPARC_GLOB_DAT | 715 | 718 |
+| Total non-PLT relocations | 7811 | 1213 |
+| Distinct 4 KiB target ranges | 88 | 57 |
+| Distinct 8 KiB target ranges | 49 | 32 |
+
+The raw link had 8454 and 1856 non-PLT relocations respectively.
+The installed comparison verified all 6601 class pointers at the
+original section offsets, the additional three GOT writes, unchanged
+PLT requests, adapter and dependencies. Only the executable and its
+12 address-bound clients changed. Host checks covered the launcher,
+229 office images, 16 SDK dependencies and all 3226 package hashes.
+Manifest SHA256 is
+0def5f6c899662f4bdd52136bc5d1b54da925628def401def4bdfc1fc654facc.
+
+These counts describe relocation targets. Other writes can dirty the
+same pages. RAM, paging and elapsed time require a matched integrated
+guest run. The Solaris runtime and physical hardware remain unverified.

@@ -57,6 +57,8 @@ def assemble(args):
             'shared runtime indexes require --bound-layout')
     require(not args.bound_layout or args.desktop_addresses,
             'bound layout requires --desktop-addresses')
+    require(not args.class_runtime or args.resident_core,
+            'class runtime requires --resident-core and its prior raw link')
     require(not args.desktop_addresses or args.resident_core,
             'desktop addresses need the matched fixed executable')
     require(not args.desktop_probe_reference or args.desktop_name_order,
@@ -575,7 +577,8 @@ def assemble(args):
             require(args.direct_registrations and args.private_tables and args.relative_runs,
                     'resident core requires a verified integrated control')
             resident = runpy.run_path(str(here/'resident-stage251.py'))
-            for name, data in resident['prepare'](out/program, args.resident_core).items():
+            for name, data in resident['prepare'](
+                    out/program, args.resident_core, args.class_runtime).items():
                 rel = program/name
                 require(digest(out/rel) == paths[rel], rel)
                 (out/rel).write_bytes(data)
@@ -676,6 +679,7 @@ if __name__ == '__main__':
     parser.add_argument('--filter-defaults', action='store_true')
     parser.add_argument('--direct-registrations', action='store_true')
     parser.add_argument('--resident-core', type=Path)
+    parser.add_argument('--class-runtime', type=Path, metavar='CONTROL')
     parser.add_argument('--desktop-name-order', type=Path)
     parser.add_argument('--desktop-probe-reference', type=Path)
     parser.add_argument('--desktop-addresses', action='store_true')

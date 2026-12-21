@@ -141,12 +141,14 @@ def verify(program):
           struct.iter_unpack('>III',exe.bytes('.rela.dyn'))}))
 
 
-def prepare(program, source):
-    old, new = Image(program/core), Image(source/main)
+def prepare(program, source, prior=None):
+    old, new = Image(program/core), Image((prior or source)/main)
     check(old.defs <= new.defs and new.needed == old.needed | {core}
           and old.refs <= new.refs, 'core ABI changed')
     check(new.defs-old.defs == {'__wrap_main','__wrap_soffice_main','_start','main',
                                 'sst_register_core251','__bss_start'}, 'unexpected export')
+    if prior is not None:
+        runpy.run_path(str(here/'check-class-runtime251.py'))['verify'](program, prior, source)
     exe = Executable((source/main).read_bytes())
     check(len(exe.bytes('.ctors')) == len(Elf((program/core).read_bytes()).bytes('.ctors')),
           'changed desktop initializer count')
