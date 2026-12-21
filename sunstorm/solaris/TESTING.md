@@ -7808,3 +7808,46 @@ first and repeated certificate and signature requests, missing provider,
 signed and unsigned ODF, invalid signatures, scripts, encrypted packages,
 OOXML and PDF, exception presentation and teardown. No signature validity,
 guest performance or physical hardware result follows from these host tests.
+
+### Run 290 on QEMU SS2 at f23dd048b
+
+Installed the combined 290 package on Solaris 2.5.1 in a private 64 MiB
+guest and checked all 3203 files before and after installation. Halted
+the installer before the 16 MiB run with a 4194304 B/s disk limit.
+Both sessions reported 8 planes. Repeated 284's workload and navigation
+references. Compared 31 phases and 335 file records with the archived
+traces. Both disks checked clean and were removed along with the ISO.
+
+| Application | Guest read MiB | Write MiB | Peak sampled app RSS KiB | Sampled CPU s | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 667.36 | 117.67 | 9824 | 54.737 | 88007 |
+| Writer | 635.02 | 108.50 | 9516 | 54.236 | 85500 |
+| Draw | 659.00 | 127.96 | 9512 | 61.467 | 85489 |
+
+All 17 content probes passed including Calc's 21 and 42 and formula
+of:=[.A1]*2, two Writer paragraphs and 24 Draw paragraphs. Pixel
+comparisons against 284 matched 8/8 Calc and 7/7 Draw frames. The only
+differences in 5 of 10 Writer frames were 2 by 16 pixel inversions
+consistent with a blinking caret. The down and return observation
+windows ended at 2.54/2.03 s Calc, 0.52/0.51 s Writer and 2.06/1.54 s
+Draw. Open/reopen marker intervals including harness waits were
+176/164, 124/156 and 188/209 seconds respectively. QEMU host page-ins
+were zero, with host swap activity in both runs.
+
+No reads attributed to libuuilo.so, libsstxmlops.so, libxsec_xmlsec.so
+or the private NSS stack. The new interaction entry read 2719744 bytes
+and the signature service 2674688. This cannot prove unmapped status
+or certify first-use functionality. Separate actual prompts, certificate
+operations, signed documents and provider failures still need testing.
+
+Relative to 284, total guest reads rose 41.652 MiB including 18.766 MiB
+more swap reads. Active reads rose 38.305 MiB, including 16.109 more
+from swap and 11.992 more from libsofficeapp.so. Startup alone rose
+38.921 MiB. Interaction reads fell 1.937 MiB. Active CPU fell 6.687 s
+but Draw save alone fell 6.183 s and has varied before. Including exits,
+CPU fell only 0.288 s. Of 19069 additional major faults, 12353 occurred
+during shutdown. Peak sampled application RSS rose 236 KiB on Calc
+save. The sampled brk peak rose 64 to 96 KiB on every open and reopen,
+and the suite peak rose from 7304 to 7384 KiB. Investigate the common
+heap increase before attributing these changes to any individual patch.
+Sustained usability at 16 MiB and physical performance remain unproven.
