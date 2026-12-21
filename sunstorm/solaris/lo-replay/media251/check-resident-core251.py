@@ -67,9 +67,18 @@ def audit(control, candidate):
     functions = stage['targets'](exe)
     check((control/'services/services.rdb').read_bytes() ==
           (candidate/'services/services.rdb').read_bytes(), 'registry changed')
-    for name in stage['apps']:
+    calls = runpy.run_path(str(Path(__file__).with_name('resident-calls251.py')))
+    clients, targets = calls['inventory'](candidate)
+    total = 0
+    for name in clients:
         old = Elf((control/name).read_bytes())
-        new = Elf((candidate/name).read_bytes())
+        data, count = calls['restore'](Elf((candidate/name).read_bytes()), targets)
+        check(count > 0, ('unbound client', name))
+        total += count
+        if name not in stage['apps']:
+            check(old.b == data, ('unrelated client change', name))
+            continue
+        new = Elf(data)
         print(name, check_client(old,new,functions), 'verified references')
         wrong = {name:address+4 for name,address in functions.items()}
         try:
@@ -79,6 +88,7 @@ def audit(control, candidate):
                 raise
         else:
             raise ValueError('mismatched executable accepted')
+    print(len(clients), 'desktop clients,', total, 'verified direct calls')
 
 
 if __name__ == '__main__':

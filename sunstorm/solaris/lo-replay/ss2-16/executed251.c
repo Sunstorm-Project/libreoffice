@@ -3,6 +3,8 @@
  * Diagnostic only. No timing comparisons with uninstrumented runs. */
 #include <qemu-plugin.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -22,6 +24,39 @@ static FILE *out;
 static volatile unsigned char *phase;
 static unsigned dropped;
 
+/* Optional order trace. Keep the first entry of each translated block
+ * per interval of 32768 block entries in the specified virtual range.
+ * Ids refer to the fingerprint table, never to guest data. The offline
+ * reader must still validate each block against the linked text. */
+static FILE *windows;
+static unsigned low, high, last[NSLOTS], epoch, marker, entries, words;
+
+static void record(unsigned value)
+{
+    if (words >= (1U << 25))
+        return;
+    ++words;
+    uint32_t v = htonl(value);
+    if (fwrite(&v, sizeof(v), 1, windows) != 1 || words == (1U << 25))
+        ++dropped;
+}
+
+static void window_hit(struct slot *s, unsigned current)
+{
+    if (marker != current || entries == 32768) {
+        marker = current;
+        ++epoch;
+        entries = 0;
+        record(0x80000000u | current);
+    }
+    ++entries;
+    unsigned id = (unsigned)(s-slots);
+    if (last[id] != epoch) {
+        last[id] = epoch;
+        record(id);
+    }
+}
+
 static void hit(unsigned cpu, void *opaque)
 {
     (void)cpu;
@@ -29,6 +64,8 @@ static void hit(unsigned cpu, void *opaque)
     unsigned current = *phase;
     if (current < 32)
         s->phases |= 1U << current;
+    if (windows && current && current < 32 && s->pc >= low && s->pc < high)
+        window_hit(s, current);
     if (s->count != UINT32_MAX)
         ++s->count;
 }
@@ -80,13 +117,22 @@ static void finish(qemu_plugin_id_t id, void *opaque)
     (void)id;
     (void)opaque;
     size_t rows = 0;
+    if (windows)
+        record(0xffffffffu);
     for (unsigned i = 0; i < NSLOTS; ++i) {
         struct slot *s = &slots[i];
         if (!s->count)
             continue;
         fprintf(out, "%x %u %llx %llx %u %x\n", s->pc, s->length,
                 (unsigned long long)s->prefix, (unsigned long long)s->hash, s->count, s->phases);
+        if (windows)
+            record(i);
         ++rows;
+    }
+    if (windows) {
+        record(0xfffffffeu);
+        if (fclose(windows))
+            ++dropped;
     }
     fprintf(out, "end %zu %u\n", rows, dropped);
     fclose(out);
@@ -95,10 +141,24 @@ static void finish(qemu_plugin_id_t id, void *opaque)
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
     const qemu_info_t *info, int argc, char **argv)
 {
-    if (argc != 2 || strncmp(argv[0], "out=", 4) || strncmp(argv[1], "phase=", 6) ||
+    if ((argc != 2 && argc != 5) || strncmp(argv[0], "out=", 4) || strncmp(argv[1], "phase=", 6) ||
         strcmp(info->target_name, "sparc") ||
         !info->system_emulation || info->system.smp_vcpus != 1)
         return -1;
+    if (argc == 5) {
+        char tail;
+        if (strncmp(argv[2], "windows=", 8) ||
+            sscanf(argv[3], "low=%x%c", &low, &tail) != 1 ||
+            sscanf(argv[4], "high=%x%c", &high, &tail) != 1 ||
+            !low || low >= high || (low | high) % 4)
+            return -1;
+        windows = fopen(argv[2]+8, "wbx");
+        if (!windows)
+            return -1;
+        record(0x53535457u);
+        record(low);
+        record(high);
+    }
     out = fopen(argv[0]+4, "wx");
     if (!out)
         return -1;

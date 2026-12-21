@@ -9077,3 +9077,93 @@ cross-compile overlapped part of the Calc run. Both emulator processes
 reported zero host page-ins. Avoid wall-clock speed claims from these
 runs. This verifies the scripted graphical paths under emulation.
 Interactive usability at 16 MiB and physical hardware remain unverified.
+
+### Fixed desktop calls and remaining loader probes (326–327)
+
+Use the 324 integrated recipe with the same inputs and --resident-core.
+Keep this set private and inseparable. Changing the executable requires
+restaging every client. Do not install any module independently.
+
+The new pass starts with Writer, Calc and Draw and walks the reverse
+DT_NEEDED closure. The matched package has 12 such images. Restrict
+the pass to plain unversioned function imports that have one strong,
+default-visible, unversioned definition in executable text and no
+other packaged DSO definition. Keep external, weak, versioned and
+ambiguous requests under loader control. No service or optional
+provider is opened at run time by the new staging passes.
+
+Follow the [32-bit SPARC procedure linkage table example](https://docs.oracle.com/cd/E26502_01/html/E26507/chapter6-1235.html)
+in the Solaris Linkers and Libraries Guide. Keep the first four slots,
+the first instruction of every slot, the final delay instruction and
+the complete loader relocation stream. Encode the fixed high and low
+address instructions only in eligible entries. The normal lazy loader
+can reach these targets without resolving their names on first call.
+An eager loader still has the original relocation records.
+
+Use the existing check-resident-core251.py with the matched nonresident
+control. It decodes and reverses the fixed calls before verifying the
+7136 earlier direct references. Also run the following against the
+324 and new installed program directories and a new scratch directory.
+
+    python3 media251/check-resident-calls251.py "$control" "$candidate" "$asm"
+    cd "$asm"
+    sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings -o calls.o calls.s
+    sparc-sun-solaris2.7-objcopy -O binary -j .text calls.o actual
+    cmp expected actual
+
+Of 14373 fixed entries, Writer accounts for 4408, Calc 3574 and Draw
+3290. The assembler reproduced all 7111 distinct destinations.
+The audit checks all other bytes of each module against the control,
+rejects mismatched addresses, invalid instructions, changed dynamic
+slots, damaged indices, relocations and repeated application. Only
+those 12 clients changed in 326.
+
+327 repacks the executable symbol and string tables after accounting
+for the calls still using dynamic lookup. Keep names, versions, hash
+chains and relocation identities. Compare with the 326 executable
+at 8, 32, 64, 128 and 256 pages. No increase was observed in any of
+50 model comparisons. At 32 pages the common dependency model
+decreased from 444 to 166 misses. Application eager requests stayed
+at 236, 254 and 264. This models symbol and string page visits in
+relocation order. It excludes hash pages, competing traffic, actual
+lazy call order and disk read-ahead.
+
+Both stages verified all 3225 payloads, 228 office images, 16 SDK
+dependencies, launcher failure propagation and font caches. Manifest
+SHA256 for 327 is
+42a20ffe0a1fce8f87806f0400328ede291efb299093bddca7a627a3ea964558.
+
+#### Fixed-executable interval trace
+
+Build executed251.c using the earlier matching QEMU header command.
+Keep out=blocks52,phase=phase52 and append the optional arguments
+windows=visits327,low=19a93c,high=26e16bc for this exact executable.
+Derive the hexadecimal bounds from the virtual address and length of
+.text in executed251.py for any other image. Use one CPU. Preserve
+the per-phase tags52. Use windows251.py with the installed executable,
+blocks52, visits327 and tags52. The optional file contains big-endian
+block IDs from the fingerprint table, grouped by phase and intervals
+of 32768 block entries in the address range. Retain the first visit
+to each block per interval. Verify the instruction fingerprints offline.
+The address range alone cannot identify a process. A block entry does
+not establish execution of every instruction in that block.
+
+The 327 diagnostic used a private 64 MiB QEMU SS2, Solaris 2.5.1,
+8-plane CDE and a 4 MiB/s disk limit. All 3225 installed files passed
+verification. Both launches of each app completed. The saved spreadsheet
+retained 21, the formula and 42. Writer retained both paragraphs and
+Draw retained all 24 pages. All 17 content probes matched. Against the
+16 MiB 324 reference, 20 of 25 full frames matched. Four Writer differences
+were 2 by 16 pixels and one Draw difference was 2 by 17, consistent with
+caret timing. No time or memory comparison between these runs is valid.
+
+Run check-windows251.py on the staged executable and check-plt-visits251.py
+on the program directory and blocks52. The former accepted the synthetic
+trace and rejected ten invalid streams. The plugin recorded 967154 distinct
+entries with no reported drops. Address and instruction matches covered
+1247 distinct fixed call slots in Calc, 1117 in Writer and 1066 in Draw,
+with matches on both launches of each application. This confirms use of
+those locations. It cannot count avoided symbol lookups or prove the
+source of each instruction in a system-wide trace. The fixed executable
+matched 211032 blocks in 7277 intervals. The 16 MiB effect of this change
+and physical SPARC behavior remain unmeasured.

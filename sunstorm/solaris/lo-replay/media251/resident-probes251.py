@@ -1,0 +1,99 @@
+"""Pack desktop symbols probed by external imports after fixed SPARC calls."""
+from pathlib import Path
+import runpy
+import struct
+import sys
+
+calls = runpy.run_path(str(Path(__file__).with_name('resident-calls251.py')))
+stage = calls['stage']
+lookup = stage['lookup']
+check = stage['check']
+main = stage['main']
+apps = stage['apps']
+capacities = (8, 32, 64, 128, 256)
+
+
+def streams(program, exe):
+    clients, targets = calls['inventory'](program)
+    # Follow the desktop's local DT_NEEDED closure. Include common UNO
+    # services by name. This reads the link inventory only at build time.
+    common = ['libconfigmgrlo.so', 'libvclplug_genlo.so', 'libfilterconfiglo.so',
+              'libi18npoollo.so', 'libucb1.so', 'libucpfile1.so', 'libpackage2.so']
+    paths = {p.name:p for p in program.glob('*.so*') if p.is_file() and not p.is_symlink()}
+    shared = {}
+    def visit(name):
+        if name in shared or name in clients:
+            return
+        shared[name] = None
+        for dep in sorted(stage['Image'](program/name).needed):
+            if dep in paths:
+                visit(dep)
+    visit(main)
+    for key in common:
+        visit(key)
+    first, lazy = {}, {}
+    startup = {}
+    for name in dict.fromkeys([*shared, *apps, *sorted(paths)]):
+        image = exe if name == main else stage['Elf'](paths[name].read_bytes())
+        if name in apps:
+            startup[name] = lookup['requests'](exe) + lookup['requests'](image)
+        if name in clients:
+            calls['restore'](image, targets)
+        for sec, group in (('.rela.dyn', first), ('.rela.plt', lazy)):
+            requests = {}
+            if sec in image.sec:
+                for _, info, _ in struct.iter_unpack('>III', image.bytes(sec)):
+                    i = info >> 8
+                    if i and not image.sy[i][-1]:
+                        symbol = image.names[i]
+                        if (name in clients and sec == '.rela.plt' and symbol in targets
+                                and image.sy[i][1:] == (0,0,18,0,0)
+                                and stage['version'](image,i) == 1):
+                            continue
+                        requests[symbol] = None
+            group[name] = list(requests)
+    def join(group, keys):
+        return [s for k in keys for s in group[k]]
+    other = sorted(first.keys()-shared.keys()-set(apps))
+    return {**startup,
+            'common':join(first,shared), 'calls':join(lazy,shared),
+            **{n+'-calls':lazy[n] for n in apps},
+            'optional':join(first,other), 'optional-calls':join(lazy,other)}
+
+
+def measure(image, runs):
+    values = {}
+    for name, names in runs.items():
+        indices = list(lookup['walk'](image,names))
+        values[name] = [lookup['page_misses'](image,indices,n) for n in capacities]
+    return values
+
+
+def place(program, exe):
+    runs = streams(program, exe)
+    seen = set(range(exe.ds[7])) | exe.now | exe.plt
+    for name in apps:
+        seen.update(lookup['walk'](exe, runs[name]))
+    # Retain the existing order up through the last bootstrap entry.
+    prefix = max(seen)+1
+    order = dict.fromkeys(range(prefix))
+    # Writer, Draw, Calc was the only order in the matched application
+    # profile to avoid increasing any of the individual model costs.
+    for name in ('common', 'libswlo.so-calls', 'libsdlo.so-calls', 'libsclo.so-calls',
+                 'calls', 'optional', 'optional-calls'):
+        order.update(dict.fromkeys(lookup['walk'](exe, runs[name])))
+    order.update(dict.fromkeys(range(len(exe.sy))))
+    after = lookup['place'](exe, list(order))
+    check(stage['targets'](exe) == stage['targets'](after), 'fixed function moved')
+    before, result = (measure(image, runs) for image in (exe, after))
+    for name in runs:
+        print('probe misses', name, before[name], result[name])
+        check(all(b <= a for a,b in zip(before[name], result[name], strict=True)),
+              ('desktop probe regression', name))
+    check(result['common'][1] < before['common'][1], 'no common probe improvement')
+    return after
+
+
+if __name__ == '__main__':
+    program = Path(sys.argv[1])
+    place(program, stage['Executable']((program/main).read_bytes()))

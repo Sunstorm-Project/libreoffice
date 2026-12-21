@@ -484,6 +484,20 @@ def assemble(args):
                 (out/rel).write_bytes(data)
                 paths[rel] = digest(out/rel)
             resident['verify'](out/program)
+            calls = runpy.run_path(str(here/'resident-calls251.py'))
+            for name, data in calls['prepare'](out/program):
+                rel = program/name
+                require(digest(out/rel) == paths[rel], rel)
+                (out/rel).write_bytes(data)
+                paths[rel] = digest(out/rel)
+            probes = runpy.run_path(str(here/'resident-probes251.py'))
+            rel = program/resident['main']
+            require(digest(out/rel) == paths[rel], rel)
+            executable = resident['Executable']((out/rel).read_bytes())
+            placed = probes['place'](out/program, executable)
+            (out/rel).write_bytes(placed.b)
+            paths[rel] = digest(out/rel)
+            resident['verify'](out/program)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
