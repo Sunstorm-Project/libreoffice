@@ -9440,3 +9440,53 @@ mutable input, nested borrowing, malformed input, retry, isolation and
 which records the office applications access. Check unused and repeated
 access, overrides, errors, actual allocations, CPU and disk activity in
 the next integrated guest batch. Run 332 excludes this change.
+
+### Empty drawing view caches (334)
+
+The 64 MiB allocation diagnostic in 321 showed 734 live pairs of
+512 and 32 byte requests under SPARC return site 0x374230 at Draw
+open (phase 5/23), 731 at save (5/28) and 710 at reopen (6/30).
+The 318 link map and disassembly place the site in the ViewContact
+constructor. The common deque allocator body alone does not identify
+the owner. The 399296 bytes at open include populated caches. They
+are requested bytes, not a prediction of savings or resident pages.
+
+The source replay defers the retained primitive container until the
+first nonempty result, preserves existing bitmaps on equal results and
+releases the container on empty results or removal of all view object
+contacts. Empty visits remain synchronous and const. Padding preserves
+the private SPARC layout for the diagnostic relink.
+
+From media251 use an unmodified source input and the original shared
+compile directory with its build log. Use fresh trial and linked paths.
+
+    python3 check-view-cache251.py /src
+    python3 view-cache-build251.py "$shared" "$work/trial"
+    bash resident-core251.sh --view-cache "$link331" "$work/trial" \
+        "$merged318" "$registry" "$frames" "$work/linked"
+
+The host ASan and UBSan comparison extracts both method bodies with
+stand-ins for the container and visitor. 508 visits matched, including
+equal and changed sequences, exceptions and 250 resets. Constructing
+734 unused contacts created zero retained containers instead of 734.
+The control reproduced viewcontact.o. The base size, alignment and
+derived probe size remained 60, 4 and 64 bytes on SPARC. The linked
+core retained 17846 symbol entries and 7090 external writes on 62 pages.
+
+Prepare and verify an unplaced fixed-call control as in 328. Transfer
+the 332 name order against that control before the final stage.
+
+    python3 view-cache-names251.py "$program331" "$work/check-control" \
+        "$order332" "$work/names.order"
+
+Stage as in 332 with the new core, regenerated order and 333 registry
+library. Only soffice.bin and twelve call clients changed from 333.
+All 3225 files, 228 office images, 16 SDK dependencies, registry,
+launcher, font cache, 7136 module references, 14373 call slots and
+7111 destinations passed the host checks. Manifest SHA256 is
+e5cb7f8f1cd6e3ddac82cdbace626d289b3bc72a2709fe97b29237cd286bf825.
+
+The integrated diagnostic replaces one object. A clean replay of all
+header consumers and a guest comparison of drawing, invalidation,
+scrolling, save, reopen, heap and disk activity remain pending.
+The 332 guest does not include this change.

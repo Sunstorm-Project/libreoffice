@@ -2,6 +2,12 @@
 # Reuse the matched merged-core object inventory and complete Solaris startup.
 set -euo pipefail
 recipe=$(cd "$(dirname "$0")" && pwd)
+view=()
+if [[ $1 == --view-cache ]]; then
+    [[ $# == 7 ]] || exit 2
+    view=("$(cd "$2" && pwd)" "$(cd "$3" && pwd)")
+    shift 3
+fi
 control=$(cd "$1" && pwd)
 registry=$(cd "$2/services" && pwd)/services.rdb
 frames=$(cd "$3" && pwd)/readonly-frames251.ld
@@ -67,6 +73,10 @@ if (items[:1] != [a] or Path(items[1]).name != 'runs.o' or items[2] != b
     raise ValueError('unexpected merged link')
 (out/'body').write_text('\n'.join(items[3:-2])+'\n')
 PY
+if (( ${#view[@]} )); then
+    python3 "$recipe/view-cache-link251.py" prepare "${view[0]}" "$out" "${view[1]}"
+    pool=("${view[0]}/pool.bin")
+fi
 if (( ${#pool[@]} )); then
     cp "${pool[0]}" "$out/pool.bin"
     (cd "$out" && sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings \
@@ -104,4 +114,7 @@ if [[ -n $tables ]]; then
     python3 "$recipe/data-place251.py" verify "$tables" "$out" "$out/reference" "${pool[@]}"
 elif [[ -n $layout ]]; then
     python3 "$recipe/window-place251.py" verify "$layout" "$out"
+fi
+if (( ${#view[@]} )); then
+    python3 "$recipe/view-cache-link251.py" verify "${view[0]}" "$out" "${view[1]}"
 fi
