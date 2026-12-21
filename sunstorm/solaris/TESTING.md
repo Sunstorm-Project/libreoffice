@@ -9225,3 +9225,52 @@ and fixed-call checks passed on the host. The assembler reproduced
 all 7111 distinct destinations. These are in-sample layout estimates
 and cross-build checks. Runtime behavior, physical page residency,
 CPU, swap and disk traffic for 328 still require measurement.
+
+#### QEMU SS2 results at 16 MiB for 90ba7ad0a
+
+Install the 328 manifest as in 324 on its own private 64 MiB guest.
+Verify package-ufs251.py against the halted installation disk and generate
+a new UFS extent map. Run a fresh private 16 MiB child with 8-plane
+Solaris 2.5.1 CDE, a 4194304 byte/s disk cap and no execution plugin.
+Use the same 324 launch order, navigation reference and phase markers.
+Run report-suite251.sh, compare-suite251.py --check-render and
+check-service-startup251.py. Check the 16 MiB run with the provenance
+and measurement functions from pressure-curve251.py and run both
+--repeat and --repeat-objects in core-traffic251.py with the new map.
+
+Each column is one run of all six launches. Reads and writes are
+guest disk traffic. The launch-only rows cover the LibreOffice directory
+and include filesystem read-ahead. Count a sector again if it is reread
+within the same launch.
+
+| Metric | 324 | 328 |
+| --- | ---: | ---: |
+| Guest reads MiB | 1831.25 | 1558.54 |
+| Swap reads included above MiB | 414.77 | 366.67 |
+| Guest writes MiB | 293.63 | 270.21 |
+| Office major faults | 236879 | 196243 |
+| Office CPU seconds | 135.378 | 128.918 |
+| Peak sampled RSS KiB | 9616 | 9688 |
+| Peak sampled brk KiB | 6064 | 6056 |
+| Office launch reads MiB | 771.15 | 632.71 |
+| Repeated launch reads MiB | 613.74 | 478.96 |
+| Repeated launch code MiB | 313.99 | 246.31 |
+| Repeated launch lookup MiB | 150.11 | 101.63 |
+
+Reads before shutdown fell from 1571.61 to 1338.66 MiB across startup,
+interaction and save. Full workload reads fell in Calc from 617.58 to
+538.89 MiB, Writer from 574.60 to 488.10 MiB and Draw from 639.07 to
+531.55 MiB. Draw CPU rose from 48.452 to 50.766 seconds. The host
+recorded swap activity in both runs. Both QEMU processes reported zero
+host page-ins. This compares the combined changes in 326 through 328.
+The 327 diagnostic has different RAM and instrumentation. Neither the
+model nor this comparison isolates the contribution of an individual
+change. The lower disk traffic still leaves substantial paging.
+
+All 3225 installed files verified. All six launches passed the service
+and font-cache checks. Calc retained 21, its formula and 42. Writer
+retained both paragraphs. Draw retained the edit and all 24 pages.
+All 17 content probes passed. All eight Calc and seven Draw frames
+matched 324 exactly. Four of ten Writer frames matched exactly. Each
+remaining difference fit a 2 by 16 pixel rectangle consistent with the
+caret. Interactive usability and physical SPARC performance remain open.
