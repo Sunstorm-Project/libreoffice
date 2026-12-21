@@ -9350,3 +9350,52 @@ SPARC assembler and the previous package. Manifest SHA256 is
 4f2ede56890e0ab64df0da4eaf87e25bb68767d196bdcbdd9b751fe124898dc3.
 These are in-sample projections and host checks. The new layout still
 requires 16 MiB runtime measurement and separate hardware validation.
+
+### Desktop dynamic names (332)
+
+Run with the 329 profile from the exact 328 installed executable and
+the complete 331 staged control. The two installations have identical
+section layouts, name strings, symbol order, function addresses, hash
+chains, versions and relocation requests. Only constant addresses may
+differ among the symbol values. From lo-replay run
+
+    python3 media251/desktop-names251.py "$program331" \
+        "$program328/soffice.bin" "$run329" "$scratch/names.order"
+    python3 media251/check-desktop-names251.py "$program331" \
+        "$program328/soffice.bin" "$run329" "$scratch/names.order"
+
+Repeat the integrated stage from 331 with the additional option
+`--desktop-name-order "$scratch/names.order"`. Pass the same order
+as the fourth argument to check-resident-calls251.py. The order must
+match both input and output executable digests. A missing or unmatched
+requested order fails staging. The executable uses no profile at runtime.
+
+The trace touched 11150 names or adjacent strings in the same four-byte
+words. The planner retains the first 14405 symbol offsets through the
+last statically probed symbol, including unresolved searches and optional
+clients. A broader frequency reordering increased static misses. The
+selected order groups the remaining names by number of intervals and
+first observed read. All 50 static page costs were unchanged. An
+independent byte walk checked the modeled counts on both layouts,
+including adjacent names sharing a word. Seven negative cases passed.
+
+| Application | Page KiB | Distinct pages | Sum across intervals |
+| --- | ---: | ---: | ---: |
+| Calc | 4 | 255 to 225 | 6535 to 5994 |
+| Writer | 4 | 255 to 225 | 6035 to 5483 |
+| Draw | 4 | 255 to 225 | 6033 to 5541 |
+| Calc | 8 | 128 to 114 | 4523 to 4114 |
+| Writer | 8 | 128 to 114 | 4127 to 3730 |
+| Draw | 8 | 128 to 114 | 4154 to 3807 |
+
+3434 symbol name offsets changed. All strings, versions, addresses
+and lookup chains were retained. Only soffice.bin changed from 331.
+All 3225 package files, 228 office images, 16 SDK dependencies, launcher,
+registry, font cache, 7136 module references and 14373 call slots passed
+the host checks. The 7111 destinations matched the 331 assembler output.
+Manifest SHA256 is
+12f00808709f21762469c41e806f6c45937c381fb759204a9ea902cd9946584f.
+
+The counts project the recorded byte spans onto a different layout.
+They cannot predict the Solaris eviction sequence or disk read-ahead.
+Measure 331 and 332 together against 328 at 16 MiB.

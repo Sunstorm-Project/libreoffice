@@ -1,0 +1,164 @@
+"""Cluster desktop name reads outside all modeled lookup prefixes."""
+from bisect import bisect_right
+from collections import defaultdict
+from pathlib import Path
+from hashlib import sha256
+import runpy
+import sys
+
+here = Path(__file__).resolve().parent
+probes = runpy.run_path(str(here/'resident-probes251.py'))
+lookup = probes['lookup']
+check = probes['check']
+profile = runpy.run_path(str(here.parent/'ss2-16/desktop-words251.py'))
+model = runpy.run_path(str(here/'window-order251.py'))
+
+
+def words(elf, groups):
+    # A word may contain the tail and start of two adjacent names. Carry
+    # all its bytes with the corresponding string, including the terminator.
+    start = elf.ss[3]
+    end = start+len(elf.t)
+    active = defaultdict(int)
+    phases = defaultdict(int)
+    for j,(phase,items) in enumerate(groups):
+        bit = 1 << j
+        phases[phase] |= bit
+        for addr in items:
+            if start <= addr < end:
+                active[addr-start] |= bit
+    roots = [0]+[i+1 for i,x in enumerate(elf.t[:-1]) if not x]
+    seen = defaultdict(int)
+    ranges = defaultdict(list)
+    for pos,bits in active.items():
+        lo = pos
+        while lo < min(pos+4,len(elf.t)):
+            base = roots[bisect_right(roots,lo)-1]
+            stop = min(pos+4,elf.t.index(0,lo)+1)
+            ranges[base].append((lo-base,stop-base-1,bits))
+            seen[base] |= bits
+            lo = stop
+    first = {}
+    masks = {}
+    for i,sym in enumerate(elf.sy):
+        base = roots[bisect_right(roots,sym[0])-1]
+        if base in seen:
+            first.setdefault(base,(i,sym[0]-base))
+            masks[i] = seen[base]
+    check(masks,'no symbol reads')
+    return masks,first,phases,ranges
+
+
+def visits(elf, first, phases, ranges):
+    located = {}
+    for root,reads in ranges.items():
+        dest = root
+        if root in first:
+            i,offset = first[root]
+            dest = elf.sy[i][0]-offset
+        for low,high,bits in reads:
+            for pos in (low,high):
+                key = dest+pos
+                located[key] = located.get(key,0)|bits
+    return model['pages']([(elf.ss[3],len(elf.t),None,None)],[0],{0:located},phases)
+
+
+def prefix(elf,runs):
+    # Keep names used in static requests in their original order. Include
+    # every probed chain entry, even if the search found no definition.
+    used = {*elf.now,*elf.plt,elf.ds[7]-1}
+    for run in runs.values():
+        used.update(lookup['walk'](elf,run))
+    return max(used)+1
+
+
+def orders(elf,limit,masks,phases):
+    rows = [(0,len(name)+1,None,None) for name in elf.names[limit:]]
+    for level in (1,2,4):
+        active = {i-limit:bits for i,bits in masks.items()
+                  if i >= limit and bits.bit_count() >= level}
+        if active:
+            for tag,order in model['candidates'](rows,active,phases):
+                yield tag,level,[*range(limit),*(limit+i for i in order)]
+
+
+def validate(table,other):
+    check(table.keys()==other.keys() and all(x<=y for k in table for x,y in
+          zip(other[k],table[k],strict=True)), 'lookup cost increased')
+
+
+def apply(elf,order,limit):
+    check(limit<len(elf.sy) and order[:limit]==list(range(limit)) and
+          sorted(order)==list(range(len(elf.sy))), 'invalid name order')
+    after = elf.pack({i:-j for j,i in enumerate(order)})
+    check(after.sy[:limit]==elf.sy[:limit], 'static name displaced')
+    return after
+
+
+def plan(elf,program,groups):
+    masks,first,phases,ranges = words(elf,groups)
+    base = visits(elf,first,phases,ranges)
+    print(len(masks),'observed names, control',base,flush=True)
+    runs = probes['streams'](program,elf)
+    limit = prefix(elf,runs)
+    print('protected prefix',limit,flush=True)
+    best = sum(k[1]*v[0] for k,v in base.items())
+    result = None
+    seen = set()
+    for tag,level,order in orders(elf,limit,masks,phases):
+        key = tuple(order[limit:])
+        if key in seen:
+            continue
+        seen.add(key)
+        after = apply(elf,order,limit)
+        cost = visits(after,first,phases,ranges)
+        score = sum(k[1]*v[0] for k,v in cost.items())
+        if score >= best or any(x>y for k in cost for x,y in zip(cost[k],base[k],strict=True)):
+            continue
+        print(tag,level,score,flush=True)
+        best,result = score,(tag,level,order,cost)
+    check(result,'no qualifying name layout')
+    tag,level,order,cost = result
+    validate(base,cost)
+    print('selected',tag,level,cost)
+    return order
+
+
+def match(source,elf):
+    # A new constant layout can change symbol values, never name offsets,
+    # code addresses, lookup chains, versions or relocation requests.
+    check(source.sec==elf.sec and source.names==elf.names and
+          all(a[:1]+a[2:]==b[:1]+b[2:] for a,b in zip(source.sy,elf.sy,strict=True)) and
+          all(source.bytes(s)==elf.bytes(s) for s in (
+              '.hash','.dynstr','.gnu.version','.gnu.version_r','.rela.dyn','.rela.plt','.dynamic'))
+          and probes['stage']['targets'](source)==probes['stage']['targets'](elf),
+          'unmatched desktop profile')
+
+
+def place(elf,runs,path):
+    lines = path.read_text().splitlines()
+    check(lines and lines[0]==sha256(elf.b).hexdigest(), 'wrong desktop name control')
+    order = [int(x) for x in lines[2:]]
+    after = apply(elf,order,prefix(elf,runs))
+    check(sha256(after.b).hexdigest()==lines[1] and after.t!=elf.t,
+          'wrong desktop name result')
+    validate(probes['measure'](elf,runs),probes['measure'](after,runs))
+    print(sum(x!=y for x,y in zip(elf.sy,after.sy,strict=True)),
+          'name offsets moved, all static costs checked')
+    return after
+
+
+def generate(program,source,guest,path):
+    reference,groups = profile['read'](source,guest)
+    elf = probes['stage']['Executable']((program/'soffice.bin').read_bytes())
+    match(reference,elf)
+    order = plan(elf,program,groups)
+    runs = probes['streams'](program,elf)
+    after = apply(elf,order,prefix(elf,runs))
+    with path.open('x') as out:
+        print(sha256(elf.b).hexdigest(),sha256(after.b).hexdigest(),*order,sep='\n',file=out)
+    check(place(elf,runs,path).b==after.b, 'name replay differs')
+
+
+if __name__ == '__main__':
+    generate(*map(Path,sys.argv[1:]))

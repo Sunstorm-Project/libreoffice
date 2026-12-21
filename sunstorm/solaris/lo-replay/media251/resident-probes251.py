@@ -69,7 +69,7 @@ def measure(image, runs):
     return values
 
 
-def place(program, exe):
+def place(program, exe, name_order=None):
     runs = streams(program, exe)
     seen = set(range(exe.ds[7])) | exe.now | exe.plt
     for name in apps:
@@ -91,6 +91,10 @@ def place(program, exe):
         check(all(b <= a for a,b in zip(before[name], result[name], strict=True)),
               ('desktop probe regression', name))
     check(result['common'][1] < before['common'][1], 'no common probe improvement')
+    if name_order is not None:
+        profile = runpy.run_path(str(Path(__file__).with_name('desktop-names251.py')))
+        after = profile['place'](after, runs, name_order)
+        check(stage['targets'](exe) == stage['targets'](after), 'fixed destination changed')
     return after
 
 

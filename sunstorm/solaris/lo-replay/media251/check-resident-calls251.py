@@ -23,11 +23,11 @@ def flip(e, pos):
     return Elf(bytes(b))
 
 
-def audit(control, candidate, out):
+def audit(control, candidate, out, name_order=None):
     clients, targets = ops['inventory'](candidate)
     probes = runpy.run_path(str(Path(__file__).with_name('resident-probes251.py')))
     exe = ops['stage']['Executable']((control/'soffice.bin').read_bytes())
-    expected = probes['place'](candidate, exe)
+    expected = probes['place'](candidate, exe, name_order)
     check(expected.b == (candidate/'soffice.bin').read_bytes(), 'unexpected desktop changes')
     check(ops['inventory'](control) == (clients, targets), 'changed destinations')
     blocks = {}
