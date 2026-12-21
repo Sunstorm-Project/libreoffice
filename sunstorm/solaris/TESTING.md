@@ -9907,3 +9907,112 @@ checks passed, including 14373 slots in 12 clients. Manifest SHA256 is
 Target memory, paging, edit and reopen behavior remain unmeasured for
 this change. Check first and repeated use, overrides and missing
 providers in Solaris separately from host checks.
+
+### SS2 desktop 338 and fixed addresses in 343
+
+Run the 338 manifest on a verified private UFS overlay in QEMU.
+Use the 305 procedure at 16 MiB with Solaris 2.5.1, 8-bit GX CDE,
+a 4 MiB/s disk cap and one guest. Run report-suite251.sh against
+335, compare-suite251.py --check-render, check-preview-pixels251.py,
+check-service-startup251.py and the pressure-curve251.py measurement
+and provenance checks at 16 MiB. Guest bytes include read-ahead.
+The six launches include both opens and reopens of the three apps.
+
+| Metric | 335 | 338 |
+| --- | ---: | ---: |
+| Total guest reads MiB | 1551.85 | 1512.45 |
+| Swap reads MiB | 365.86 | 349.11 |
+| Guest writes MiB | 265.44 | 257.64 |
+| Repeated package reads during launches MiB | 470.02 | 462.70 |
+| Office major faults | 192963 | 184518 |
+| Peak sampled RSS KiB | 9648 | 9776 |
+| Peak sampled brk KiB | 5304 | 5200 |
+| Sampled office CPU seconds | 146.581 | 180.870 |
+
+All 17 content probes passed. All 8 Calc and 7 Draw frames matched,
+including five visible thumbnails in each Draw capture. Three of
+the 10 Writer frames differed only within 2 by 16 caret rectangles.
+Calc retained 21, the doubling formula and 42, Writer both paragraphs,
+and Draw the edit and all 24 pages. The service catalog used 35508
+bytes of string storage in a 36864-byte reservation at initialization
+and disposal in all six processes. Calc loaded 32 of 91 deferred
+schema groups, Writer 41 and Draw 28 on both opens.
+
+This single comparison recorded fewer reads and higher sampled CPU.
+Calc CPU rose from 41.050 to 74.154 seconds and Writer from 44.593
+to 57.082. Draw fell from 60.938 to 49.634. Host swap-in and swap-out
+in the approximate 338 Calc interval were 4648 and 6489 MiB versus
+106 and 615 MiB during 335 Calc. These system-wide host counters do
+not establish a cause or measure guest swap. Usability at 16 MiB
+remains unproven. Preserve CPU as a regression to investigate.
+
+#### Indexed thumbnail round trip on 342
+
+On the same QEMU SS2 model in a separate 64 MiB CDE session,
+run preview-trip251.sh from 341 with the 342 package. The 8-plane
+GX display and 4 MiB/s disk cap matched the 339 diagnostic on
+338. Run check-preview-roundtrip251.py with --indexed and
+check-preview-pixels251.py with --roundtrip. Compare each full
+1152 by 900 frame in RGB against its counterpart from 339.
+
+| Counter | 338 package | 342 package |
+| --- | ---: | ---: |
+| Renders, disk writes, disk reads | 24, 24, 17 | 24, 24, 17 |
+| Peak retained thumbnail bitmap bytes | 315495 | 114669 |
+| Preview bytes written | 851472 | 281332 |
+| Preview bytes read | 603126 | 199281 |
+| Peak sampled office RSS KiB | 30532 | 29904 |
+| Peak sampled brk KiB | 5472 | 4992 |
+| Sampled office CPU seconds | 26.537 | 19.896 |
+| Major faults | 3425 | 3372 |
+
+All seven full frames matched pixel for pixel. There were five
+visible thumbnails in each. No extra page renders occurred on return.
+Each record held 11717 to 11729 bytes of pixel and palette data.
+The counts cover payload, excluding filesystem overhead. There were
+no offscreen bitmap bytes in the normal pool and no compactor starts.
+Initial rendering still produced 46740 bytes per page before conversion.
+The whole-process figures include language and filter changes and one
+run per package. They do not isolate a CPU saving or qualify 16 MiB.
+
+#### Offline desktop address resolution
+
+Use identical 342 program and resident inputs. Run stage-integrated251.py
+as in 342 to obtain the matched control. Run the original core and call
+checks on that control. Stage again with --desktop-addresses in addition
+to --resident-core and --desktop-name-order, then run
+
+    python3 "$media/check-desktop-addresses251.py" "$control/tree" "$trial/tree" \
+        "$sdk129" "$sdk/openwin/lib" "$sdk/lib"
+
+The new pass runs after the fixed PLT and probe layout. It considers
+only the executable and the same 12 private clients. Exclude duplicate
+definitions across optional and required providers, including transitive
+SDK libraries. Resolve only ordinary zero-addend R_SPARC_32 data and
+R_SPARC_GLOB_DAT slots. Weak imports remain dynamic. The only eligible
+weak definitions are unique executable C++ typeinfo and vtables. The
+slots point to the original objects. No separate identity is created.
+Keep these files together with their exact executable.
+
+Validation reconstructed the original bytes of each image, including
+DT_RELA and the distinct executable virtual and file offsets. Four
+negative checks per image covered a wrong target, an unrelated text
+change, nonzero padding and a competing provider. All 14373 fixed calls
+remain intact. The 13 expected binaries changed in the 3225-file tree.
+The launcher, registry, font, 228 office images and 16 SDK library
+checks passed. Manifest SHA256 is
+dae64ef54ab504a43ba0be7ff7760055ce7d02a7f845bc901cb53f8e653c4a38.
+
+| Image | Fewer runtime writes | Target pages before and after | Modeled misses at 32 pages before and after |
+| --- | ---: | ---: | --- |
+| Desktop | 643 | 89 | Included with each module |
+| Writer | 608 | 112 | 236 to 164 |
+| Calc | 429 | 94 | 254 to 164 |
+| Draw | 446 | 75 | 264 to 183 |
+
+7081 fewer writes across all 13 images includes optional clients.
+No decrease in the count of pages receiving writes. The probe model
+uses a 32-page cache of symbol lookup data. At 64 pages the three
+numbers were unchanged. Neither is an observed fault count. Solaris
+startup, first and repeated optional use, CPU, paging, rendering and
+physical hardware checks remain outstanding for 343.

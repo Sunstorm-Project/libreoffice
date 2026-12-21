@@ -35,6 +35,8 @@ def digest(path):
 
 
 def assemble(args):
+    require(not args.desktop_addresses or args.resident_core,
+            'desktop addresses need the matched fixed executable')
     require(not args.desktop_name_order or args.resident_core,
             'desktop name order requires --resident-core')
     if (args.placed/'requires-definition-index').exists():
@@ -515,6 +517,19 @@ def assemble(args):
             (out/rel).write_bytes(placed.b)
             paths[rel] = digest(out/rel)
             resident['verify'](out/program)
+            if args.desktop_addresses:
+                address = runpy.run_path(str(here/'desktop-addresses251.py'))
+                verify = runpy.run_path(str(here/'check-desktop-addresses251.py'))['verify']
+                excluded = address['scope'](out,args.sdk)
+                exe = resident['Executable']((out/rel).read_bytes())
+                for name, data in address['prepare'](out,args.sdk):
+                    rel = program/name
+                    require(digest(out/rel) == paths[rel], rel)
+                    cls = resident['Executable'] if name == resident['main'] else resident['Elf']
+                    verify(cls((out/rel).read_bytes()), cls(data), exe, excluded)
+                    (out/rel).write_bytes(data)
+                    paths[rel] = digest(out/rel)
+                resident['verify'](out/program)
         if args.tag_demand:
             for client in (out/program).iterdir():
                 if client.is_file() and ('.so' in client.name or client.name == 'soffice.bin'):
@@ -565,6 +580,7 @@ if __name__ == '__main__':
     parser.add_argument('--direct-registrations', action='store_true')
     parser.add_argument('--resident-core', type=Path)
     parser.add_argument('--desktop-name-order', type=Path)
+    parser.add_argument('--desktop-addresses', action='store_true')
     parser.add_argument('--registry-layout', action='store_true')
     parser.add_argument('--refresh-shared', action='store_true')
     parser.add_argument('--provider-index', action='store_true')
