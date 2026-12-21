@@ -7924,3 +7924,28 @@ Property access still detaches shared defaults. Snapshot construction
 and small sets may cost more than eager copies. Check toolbar visibility,
 window state persistence, first and repeat command access, factory
 overrides, heap and paging during integrated guest qualification.
+
+### UNO constructor name storage after run 290
+
+Regenerate service-storage.py then service-names.py on the upstream
+cppuhelper sources. Rebuild the three units and link as for 288. The
+regenerated sources matched the compile inputs. Both SPARC class dumps
+show 40 bytes for Implementation. The stripped library grew by 168 bytes
+to 1052024, SHA256
+d52ea175f0df0e440a2606d92138cd57ac7f994329eedb02454effaf29a5357f.
+Defined exports matched. The three additional rtl_string imports
+(acquire, ensureCapacity, newReplace) have matching versions in SAL.
+
+Run check-constructor-names251.py with the staged program directory.
+On run 290 inputs the host ASan and UBSan probe checked 871 registrations
+twice including absent constructors. Of 799 symbols, 459 matched the
+ASCII stem exactly, with or without _get_implementation. Their 27323
+payload bytes need no retained symbol string. All other names keep their
+original bytes. check-service-names251.py passed the registration, loader,
+missing symbol, mapping failure and enumeration probes. Source digests
+and script syntax passed on the combined recipe snapshot.
+
+The payload count excludes headers and allocation rounding. Parsing
+still creates temporary strings and first lookup reconstructs compact
+symbols. Measure startup, first and repeat provider use, missing providers,
+CPU, heap and paging together with the configuration changes.

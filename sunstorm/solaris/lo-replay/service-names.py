@@ -48,6 +48,54 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
+symbols = r'''            enum class Form : unsigned char { Explicit, Stem, Suffixed };
+            static Form classify(std::u16string_view id, std::string_view symbol) {
+                if (id.empty() || symbol.size() < id.size())
+                    return Form::Explicit;
+                auto tail = symbol.substr(id.size());
+                if (!tail.empty() && tail != "_get_implementation")
+                    return Form::Explicit;
+                for (std::size_t i = 0; i < id.size(); ++i) {
+                    auto c = id[i];
+                    if (!c || c >= 128 || symbol[i] != (c == u'.' ? '_' : c))
+                        return Form::Explicit;
+                }
+                return tail.empty() ? Form::Stem : Form::Suffixed;
+            }
+            Form form = Form::Explicit;
+            bool hasConstructor() const {
+                return form != Form::Explicit || !constructorName.isEmpty();
+            }
+            OString constructorBytes() const {
+                if (form == Form::Explicit)
+                    return constructorName;
+                auto stem = OUStringToOString(name, RTL_TEXTENCODING_ASCII_US).replace('.', '_');
+                if (form == Form::Suffixed)
+                    stem += "_get_implementation";
+                return stem;
+            }
+'''
+
+
+def compact(h, s):
+    h = replace(h, '#include <memory>', '#include <memory>\n#include <string_view>')
+    h = replace(h, '            bool isSingleInstance;', symbols+'            bool isSingleInstance;')
+    h = replace(h, 'constructorName(std::move(symbol)), isSingleInstance(single), status(STATUS_NEW)\n            {}',
+                '''form(classify(name, symbol)), isSingleInstance(single), status(STATUS_NEW)
+            {
+                if (form == Form::Explicit)
+                    constructorName = std::move(symbol);
+            }''')
+    h = replace(h, 'OStringToOUString(constructorName,', 'OStringToOUString(constructorBytes(),')
+    s = replace(s, '!implementation->constructorName.isEmpty()', 'implementation->hasConstructor()')
+    s = replace(s, 'implementation->constructorName, loaded', 'implementation->constructorBytes(), loaded')
+    s = replace(s, '!rEntry.second->constructorName.isEmpty()', 'rEntry.second->hasConstructor()')
+    s = replace(s, 'rEntry.second->constructorName.isEmpty()', '!rEntry.second->hasConstructor()')
+    if 'constructorName' in s:
+        raise ValueError('review direct constructor symbol use')
+    return h, s
+
+
 def adapt(folder):
     header = folder/'servicemanager.hxx'
     source = folder/'servicemanager.cxx'
@@ -64,6 +112,7 @@ def adapt(folder):
                 'small_vector< std::shared_ptr< Implementation >, 1 >')
     s = replace(s, 'boost::container::small_vector< std::shared_ptr< Data::Implementation >, 2 > impls;',
                 'Data::ImplementationMap::mapped_type impls;')
+    h, s = compact(h, s)
     header.write_text(h)
     source.write_text(s)
 
