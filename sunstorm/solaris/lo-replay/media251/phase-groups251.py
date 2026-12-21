@@ -110,7 +110,7 @@ def exchange(rows, active, script, width):
     return gain
 
 
-def run(base, trace, dest, linked=None):
+def run(base, trace, dest, linked=None, *, planner=exchange, passes=(8, 12, 16, 20, 24, 24, 24, 24)):
     masks = {k:int(v) for k,v in (line.split() for line in trace.read_text().splitlines())}
     if not masks or any(v <= 0 or v & ~0xfffffffe for v in masks.values()):
         raise ValueError('expected 31 phases')
@@ -119,9 +119,9 @@ def run(base, trace, dest, linked=None):
     original = Counter(script)
     active = selectors(script, base/'core.map', rows)
     initial = pages(rows)
-    for width in (8, 12, 16, 20, 24, 24, 24, 24):
+    for width in passes:
         prior = pages(rows)
-        gain = exchange(rows, active, script, width)
+        gain = planner(rows, active, script, width)
         current = pages(rows)
         if sum(prior)-sum(current) != gain or any(a>b for a,b in zip(current,prior)):
             raise ValueError('unexpected page counts')

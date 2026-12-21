@@ -7974,3 +7974,35 @@ snapshots, removal down to empty and final reference release. The
 service-name and loader checks, recipe digests and syntax passed.
 Exercise dynamic registration, enumeration and disposal in the combined
 guest campaign. Net RAM, paging and CPU effects remain unmeasured.
+
+### Repack SPARC text across page boundaries after 290
+
+Use the unstripped glyph283 renderer core with its map, order.ld and
+inputs, and the same all-phases.tsv masks as 265. From media251 run
+
+    python3 check-phase-boundaries251.py
+    python3 check-phase-groups251.py
+    python3 phase-boundaries251.py "$base" "$trace" "$out/order.ld"
+    cp "$base/inputs" "$out/"
+    (cd "$out" && bash "$base/link.sh")
+    python3 phase-boundaries251.py "$base" "$trace" "$out/order.ld" "$out/core"
+
+Alternate disjoint adjacent 4 KiB page pairs. Exchange or rotate variable
+length sections through a contiguous run crossing the pair boundary.
+The union of phase masks in each pair is fixed. Reject any new phase
+in the intersection, including occupants outside the movable interval.
+Then repeat the equal-length group exchanges from 265.
+
+Both synthetic suites passed including 100 randomized boundary cases.
+The first boundary pass sequence removed 59 modeled phase pages and
+group exchanges another 45. Subsequent cycles made no changes. The
+31-phase sum fell from 12717 to 12613 with no phase increase. This
+counts pages overlapping profiled functions once per phase, without
+measuring repeated reads, CPU time, peak residency or actual savings.
+
+The combined link matched planned addresses, selectors and function
+inventory. All 18876 dynamic symbol entries, dependencies and SONAME
+matched. Both stripped files were 57380472 bytes. Candidate SHA256
+676283665415bbfdd9c9ab1e83b30458dd4efd4a2788582c2d3023888ce82a7a
+before the usual lookup layout and staging. Include with configuration
+and service changes in the next integrated measurement.
