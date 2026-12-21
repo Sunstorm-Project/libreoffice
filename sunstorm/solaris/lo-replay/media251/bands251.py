@@ -1,6 +1,9 @@
 """Compile only the fallback compositor in scratch, using its Ninja flags."""
 from pathlib import Path
-import subprocess as sp,shlex,re
+import subprocess as sp,shlex,re,sys
+if len(sys.argv) > 2:
+    raise SystemExit('usage: bands251.py [scratch-directory]')
+work = Path(sys.argv[1]).resolve(strict=True) if len(sys.argv) == 2 else Path('/tmp')
 s=Path('../src/cairo-fallback-compositor.c').read_text()
 def band(m):
     op=m[2]
@@ -12,8 +15,11 @@ def band(m):
     if (band.width > 500 && band.height > 300)
         fprintf(stderr, "region %s %dx%d pattern=%d op=%d\\n", __FUNCTION__, band.width, band.height, extents->source_pattern.base.type, extents->op);
     if (extents->surface->type == CAIRO_SURFACE_TYPE_XLIB &&
-        '''+guard+''' && rows > 64 && band.width >= 256)
-        rows = 64;
+        '''+guard+''' && rows > 8 && band.width >= 256) {
+        int limit = cairo_xlib_surface_get_depth (extents->surface) == 8
+                  ? band_rows251 (band.width) : 64;
+        rows = MIN (rows, limit);
+    }
     do {
         band.height = MIN(rows, bottom - band.y);
 '''+m[1].replace('extents->unbounded','band')+'''
@@ -44,8 +50,8 @@ s=s.replace(anchor,anchor+"""
                      ((const cairo_surface_pattern_t *)&extents->source_pattern.base)->surface->type);
     }
 """,1)
-src=Path('/tmp/bands251.c')
+src=work/'bands251.c'
 src.write_text(s)
 obj='src/libcairo-lo.so.2.11804.4.p/cairo-fallback-compositor.c.o'
 args=shlex.split(sp.check_output(['ninja','-t','commands',obj],text=True).splitlines()[-1])
-sp.run(args[:args.index('-MD')]+['-c',src,'-o','/tmp/bands251.o'],check=True)
+sp.run(args[:args.index('-MD')]+['-c',src,'-o',work/'bands251.o'],check=True)

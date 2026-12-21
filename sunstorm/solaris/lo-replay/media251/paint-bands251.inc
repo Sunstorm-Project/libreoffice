@@ -1,6 +1,19 @@
 #include "cairo-xlib-private.h"
 #include <stdlib.h>
 
+/* Converted X images use four bytes per pixel. Aim for 96 KiB per
+ * mapped surface while keeping full strips on eight-row boundaries.
+ * An unusually wide drawable must still make forward progress. */
+static int
+band_rows251 (int width)
+{
+    int rows;
+    if (width <= 384)
+        return 64;
+    rows = (96 * 1024 / 4 / width) & ~7;
+    return rows < 8 ? 8 : rows;
+}
+
 /* A drawable used as a source normally maps in full, even for a small
  * damage rectangle. Restrict both sides of integer-aligned transfers.
  * Never split a self-copy or a filter that samples across strip edges. */
@@ -40,12 +53,13 @@ paint_bands251 (cairo_composite_rectangles_t *extents,
 {
     const cairo_pattern_t *p = &extents->source_pattern.base;
     int bottom = band.y + band.height;
+    const int rows = band_rows251 (band.width);
     while (band.y < bottom) {
         cairo_surface_pattern_t local;
         cairo_rectangle_int_t src;
         cairo_image_surface_t *input, *output;
         cairo_int_status_t status, released;
-        band.height = MIN (64, bottom - band.y);
+        band.height = MIN (rows, bottom - band.y);
         src = band;
         src.x += (int)p->matrix.x0;
         src.y += (int)p->matrix.y0;

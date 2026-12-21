@@ -8066,3 +8066,31 @@ not infer a shutdown regression or extrapolate the absent tail.
 Against 284, 297 active guest reads increased 15.479 MiB including
 11.309 MiB of swap, while sampled active CPU fell 10.384 seconds.
 The improvement versus 290 does not establish a sustained paging gain.
+
+### Width-aware 8-bit compositor strips after 297
+
+Use the run 284 flat X11 directory and original bands251.o as the
+control. To regenerate that object use bands251.py and paint-bands251.inc
+from 635d09ef6. In a fresh directory with an empty shared build folder:
+
+    python3 "$media/check-paint-bands251.py"
+    (cd "$cairo/builddir" && python3 "$media/bands251.py" "$scratch")
+    (cd "$scratch/shared" && bash "$media/cairo251/one-font.sh" "$flat" "$control" --bounded-glyphs "$scratch/bands251.o")
+
+The first link supplied the candidate object to both builds, correctly
+failing the flat.so control comparison. The fourth argument substitutes
+the new object only for the shared build. The original control then
+matched, the candidate reproduced, and the 284 Fontconfig file matched.
+SPARC Cairo dynamic symbols, dependencies and size (1086592 bytes)
+were unchanged. Shared candidate SHA256
+a7237e302b7010b7ad38acf0b92ba9b3b87c38b9e036d952729a2f02964dd120.
+
+For the five existing solid drawing paths and eligible paired paints,
+use 8 to 64 rows, targeting up to 96 KiB per converted surface through
+3072 pixels. At 1152 pixels the paired RGB payload drops from 576 to
+144 KiB for a full strip. This excludes X images and other allocations.
+A 900-row paired repaint now takes 57 strips instead of 15. Check CPU
+and X traffic as well as peak heap, paging, clip edges and text on the
+next combined guest run. The host ASan/UBSan check covered widths
+1 through 32767 and matched 13 clipped, translated Cairo image pairs.
+It does not exercise the Solaris Xlib backend.

@@ -3,11 +3,15 @@
 set -euo pipefail
 dest=$PWD
 recipes=$(cd "$(dirname "$0")" && pwd)
-if [[ $# != 2 && ( $# != 3 || $3 != --bounded-glyphs ) ]]; then
-    echo 'expected FLAT_DIR BANDS_OBJECT [--bounded-glyphs]' >&2
+if [[ $# != 2 && ( ( $# != 3 && $# != 4 ) || ${3-} != --bounded-glyphs ) ]]; then
+    echo 'expected FLAT_DIR CONTROL_BANDS_OBJECT [--bounded-glyphs [CANDIDATE_BANDS_OBJECT]]' >&2
     exit 2
 fi
 budget=${3-}
+if [[ $# == 4 ]]; then
+    test -f "$4"
+    candidate_bands=$(cd "$(dirname "$4")" && pwd)/$(basename "$4")
+fi
 flat=$1
 bands=$2
 test -f "$flat/surface.o" && test -f "$flat/visual.o" && test -f "$bands"
@@ -37,6 +41,16 @@ for mode in control shared;do
         args=()
         archive=("$t/freetype/instdir/lib/libfreetype.a")
         if test "$mode" = shared;then
+            if [[ -n ${candidate_bands-} && $# == 4 ]]; then
+                count=0
+                for k in "${!objects[@]}"; do
+                    if [[ ${objects[k]} == "$bands" ]]; then
+                        objects[k]=$candidate_bands
+                        count=$((count+1))
+                    fi
+                done
+                test "$count" = 1
+            fi
             args=(-Wl,-u,FT_Get_Glyph,-u,FT_GlyphSlot_Embolden)
             archive=()
             if [[ $budget == --bounded-glyphs ]]; then
