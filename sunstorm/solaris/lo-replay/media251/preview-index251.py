@@ -19,17 +19,26 @@ def adapt(src):
     change('    const Bitmap& GetPreview() const { return maPreview; }','''    Bitmap GetPreview() const {
         return mpIndex251 ? mpIndex251->expand() : maPreview;
     }
-    void Index251() {
-        if (!mpReplacement || maPreview.IsEmpty()) return;
-        auto index = std::make_shared<PreviewIndex251>(maPreview);
-        if (!index->index(maPreview)) return;
-        if (std::getenv("SST251_PREVIEW_TRACE"))
-            std::fprintf(stderr,"indexed251 colors=%u bytes=%ld\\n",index->count,long(index->bytes()));
-        mpIndex251 = std::move(index);
-        maPreview.SetEmpty();
+    void TraceIndex251() const {
+        if (mpIndex251 && std::getenv("SST251_PREVIEW_TRACE"))
+            std::fprintf(stderr,"indexed251 colors=%u bytes=%ld\\n",
+                         mpIndex251->count,long(mpIndex251->bytes()));
     }''')
-    change('if (mpReplacement) mpCompressor=codec;',
-           'if (mpReplacement) { mpCompressor=codec; Index251(); }')
+    change('        mpReplacement=codec->Compress(maPreview);', '''        auto index = mpIndex251;
+        if (!index && !maPreview.IsEmpty()) {
+            auto candidate = std::make_shared<PreviewIndex251>(maPreview);
+            if (candidate->index(maPreview)) index = std::move(candidate);
+        }
+        if (index) {
+            mpReplacement = index->save(codec->store);
+            if (mpReplacement) {
+                mpIndex251 = std::move(index);
+                maPreview.SetEmpty();
+                TraceIndex251();
+            }
+        } else {
+            mpReplacement = codec->Compress(maPreview);
+        }''')
     change('    return ! maPreview.IsEmpty();','    return mpIndex251 || !maPreview.IsEmpty();')
     change('        maPreview = rEntry.maPreview;', '''        maPreview = rEntry.maPreview;
         mpIndex251 = rEntry.mpIndex251;''')
@@ -45,6 +54,15 @@ def adapt(src):
     }
     if (  maPreview.IsEmpty())''')
     change('mpCompressor != nullptr && maPreview.IsEmpty()', 'mpCompressor != nullptr && !HasPreview()')
-    change('        if ( ! mpCompressor->IsLossless())','''        if (disk251()) Index251();
-        if ( ! mpCompressor->IsLossless())''')
+    change('        maPreview = mpCompressor->Decompress(*mpReplacement);','''        if (disk251() && mpCompressor == diskCodec251()) {
+            const auto& record = static_cast<const PreviewRecord251&>(*mpReplacement);
+            if (record.indexed) {
+                maMarkedPreview.SetEmpty();
+                mpIndex251 = PreviewIndex251::load(record);
+                if (!mpIndex251) Invalidate();
+                TraceIndex251();
+                return;
+            }
+        }
+        maPreview = mpCompressor->Decompress(*mpReplacement);''')
     return src

@@ -9828,3 +9828,36 @@ Manifest SHA256 is
 
 The 338 guest run excludes this change. Verify the new library with
 the next integrated package. Physical SPARC testing remains pending.
+
+### Indexed Draw preview storage (341)
+
+The 338 guest kept 12741 bytes per newly indexed page but restored
+35055 bytes on every disk hit. Keep the private record descriptor
+with its size, map mode, preferred dimensions, format and color count.
+For an eligible bitmap, write just the used four-byte palette entries
+and one byte per pixel. Read both directly into the index on return.
+High-color or otherwise incompatible sources retain full-precision DIB
+storage. A failed indexed write leaves the original live preview intact.
+A failed read invalidates its record. No PNG codec participates.
+
+Repeat the 335 module build, storage tests and layout checks with
+the 340 desktop, registry and language inputs. The host cache test
+uses the actual unlinked file for indexed entries and exercises
+unaligned bitmaps, both formats, 256 and 257 colors, truncation,
+invalid indices, unavailable blocks, metadata and shared eviction.
+A 95 by 123 ten-color example used one 16 KiB block and 11725 bytes
+of payload. The memory and disk figures on SPARC remain to be checked.
+
+Run the 339 navigation procedure with this revision's scripts.
+check-preview-roundtrip251.py --indexed after the log argument
+additionally requires a matching index for every disk write and read,
+correct lengths and a bounded window. It rejected the archived 338
+trace with "Missing compact disk restores".
+
+Both control links matched. Both new SPARC links retained the symbol
+and dependency contracts. The three layout models matched the control.
+Only libsdlo.so changed in the staged 3225-file tree relative to 340.
+The 228 office images, 16 SDK libraries, launcher, font and registry
+checks and all 14373 fixed calls passed. Manifest SHA256 is
+9abdf85637f0b78c75b5cee5ab43ee42891f8cc969dc74d985c84fba50feae4e.
+Target navigation, 16 MiB performance and physical tests remain pending.

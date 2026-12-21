@@ -25,4 +25,25 @@ require(first and first[0] == first[-1] == 0 and max(first) >= 18,
         'Missing 24-page outward and return navigation')
 normal = numbers(r'^cache251 op=\w+ normal=(\d+) ')
 require(normal and max(normal) == 0, 'Offscreen bitmap data retained')
+if sys.argv[2:] == ['--indexed']:
+    operations = [line for line in lines if line.startswith(('disk251 ', 'indexed251 '))]
+    require(len(operations) == 2*(len(writes)+len(reads)), 'Missing compact disk restores')
+    sizes = set()
+    for op,index in zip(operations[::2],operations[1::2]):
+        event = re.fullmatch(r'disk251 (?:write|read)=([0-9]+)', op)
+        compact = re.fullmatch(r'indexed251 colors=([0-9]+) bytes=([0-9]+)', index)
+        require(event and compact, 'Unexpected preview operation order')
+        colors,size = map(int,compact.groups())
+        require(0 < colors <= 256 and int(event[1]) == 95*123+4*colors,
+                'Incorrect palette or pixel length')
+        require(95*123+1024 <= size <= 16384, 'Unexpected resident preview size')
+        sizes.add(size)
+    require(len(sizes)==1,'Inconsistent index storage')
+    size = sizes.pop()
+    peaks = numbers(r'^cache251 op=[a-z]+ normal=0 precious=([0-9]+) ')
+    require(peaks and all(n % size == 0 for n in peaks) and 0 < max(peaks) <= 9*size,
+            'Unexpected retained bitmap data')
+    print('Indexed preview bytes',sum(writes),'written,',sum(reads),'read, peak',max(peaks))
+elif sys.argv[2:]:
+    raise SystemExit('Expected LOG [--indexed]')
 print('Draw disk round trip passed:',len(pages),'renders,',len(writes),'writes,',len(reads),'reads')

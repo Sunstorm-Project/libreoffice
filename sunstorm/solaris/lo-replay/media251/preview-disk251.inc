@@ -27,11 +27,13 @@ struct PreviewStore251 {
     }
     ~PreviewStore251() { if (fd>=0) close(fd); }
 };
+struct PreviewMeta251;
 struct PreviewRecord251 final : BitmapReplacement {
     std::shared_ptr<PreviewStore251> store;
     std::vector<unsigned> blocks;
     size_t bytes = 0;
     bool alpha = false;
+    std::shared_ptr<const PreviewMeta251> indexed;
     ~PreviewRecord251() {
         if (!store) return;
         std::lock_guard guard(store->lock);
@@ -161,6 +163,7 @@ struct DiskPreview251 final : BitmapCompressor {
     }
     Bitmap Decompress(const BitmapReplacement& replacement) const override {
         const auto& rec = static_cast<const PreviewRecord251&>(replacement);
+        if (rec.indexed) return {}; // Only CacheEntry can restore native indices.
         PreviewStream251 stream(rec);
         Bitmap result;
         const bool ok = rec.alpha ? ReadDIBBitmapEx(result,stream)
@@ -172,7 +175,7 @@ struct DiskPreview251 final : BitmapCompressor {
     }
     bool IsLossless() const override { return true; }
 };
-std::shared_ptr<BitmapCompressor> diskCodec251()
+std::shared_ptr<DiskPreview251> diskCodec251()
 {
     static std::mutex lock;
     static std::weak_ptr<DiskPreview251> weak;

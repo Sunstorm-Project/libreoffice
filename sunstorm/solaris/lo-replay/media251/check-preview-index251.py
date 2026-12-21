@@ -6,6 +6,11 @@ import sys
 
 headers = r'''
 #include <algorithm>
+#include <unistd.h>
+#include <mutex>
+#include <fcntl.h>
+#include <cerrno>
+#include <bitset>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -63,14 +68,22 @@ struct Bitmap {
     int GetSizeBytes() const {return obj ? 4*size.w*size.h : 0;}
 };
 struct BitmapReplacement { Bitmap saved; int GetMemorySize() const {return 0;} };
+static int previewTemp251(char* path) { return mkstemp(path); }
+'''
+disk = Path(__file__).with_name('preview-disk251.inc').read_text()
+headers += disk[disk.index('struct PreviewStore251'):disk.index('class PreviewStream251')]
+headers += r'''
 struct BitmapCompressor {
+    std::shared_ptr<PreviewStore251> store = std::make_shared<PreviewStore251>();
     int writes=0,reads=0;
     bool badRead=false,badWrite=false;
     std::shared_ptr<BitmapReplacement> Compress(const Bitmap& b) {
         ++writes;
         assert(!b.IsEmpty());
         if(badWrite) return {};
-        return std::make_shared<BitmapReplacement>(BitmapReplacement{b});
+        auto r=std::make_shared<PreviewRecord251>();
+        r->saved=b;
+        return r;
     }
     Bitmap Decompress(const BitmapReplacement& item) {
         ++reads;
@@ -118,7 +131,7 @@ int main() {
                 eq(e.GetPreview(),original);
                 e.Decompress();
             }
-            assert(disk->writes==writes+1 && disk->reads==reads);
+            assert(disk->writes==writes+(n>256) && disk->reads==reads);
             Entry other(1,false);
             other.Recycle(e);
             e.SetMarkedPreview(original);
@@ -126,7 +139,7 @@ int main() {
             assert(!e.HasPreview() && e.HasReplacement() && !e.GetMemorySize());
             eq(other.GetPreview(),original);
             e.Decompress();
-            assert(bytes==e.GetMemorySize() && disk->reads==reads+1);
+            assert(bytes==e.GetMemorySize() && disk->reads==reads+(n>256));
             eq(e.GetPreview(),original);
             other.Invalidate();
             assert(!other.IsUpToDate() && !other.HasReplacement());
@@ -137,6 +150,7 @@ int main() {
             eq(other.GetPreview(),changed);
             e.Compress(disk);
             disk->badRead=true;
+            if(n<=256) assert(ftruncate(disk->store->fd,0)==0);
             e.Decompress();
             assert(!e.HasPreview() && !e.HasReplacement() && !e.IsUpToDate());
             disk->badRead=false;
@@ -156,13 +170,31 @@ int main() {
         if(i==1)buf.meDirection=ScanlineDirection::BottomUp;
         if(i==2)++buf.mnScanlineSize;
         if(i==3)buf.meFormat=ScanlineFormat::NONE;
-        if(i==4)disk->badWrite=true;
+        if(i==4)disk->store->used.set();
         Entry e(b,0,true);
         e.Back251();
         assert(e.GetMemorySize()==b.GetSizeBytes());
         eq(e.GetPreview(),b);
     }
-    std::puts("16 color/format cases, 4 sizes, 5 exclusion/error paths, no leaked access");
+    disk->store->used.reset();
+    {
+        auto b=make(10);
+        PreviewIndex251 index(b);
+        assert(index.index(b));
+        auto rec=index.save(disk->store);
+        assert(rec && rec->bytes == 95*123+40 && rec->blocks.size()==1);
+        auto restored=PreviewIndex251::load(*rec);
+        assert(restored);
+        eq(restored->expand(),b);
+        uint8_t invalid=10;
+        assert(rec->writeAt(40,&invalid,1));
+        assert(!PreviewIndex251::load(*rec));
+        --rec->bytes;
+        assert(!PreviewIndex251::load(*rec));
+        assert(!outstanding);
+    }
+    assert(disk->store->used.none());
+    std::puts("16 exact format/color cases, 4 sizes, 5 exclusions/errors, corrupt indices and short records rejected");
 }
 '''
 
