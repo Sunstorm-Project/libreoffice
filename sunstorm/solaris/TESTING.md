@@ -9603,3 +9603,52 @@ Check visible thumbnail pixels and measurements under the guest limit.
 A separate traced 24-page outward and return pass is still required
 to measure indexing eligibility and disk restoration. Do not compare
 the combined 333–335 package to 332 as a test of indexing alone.
+
+### Stable configuration member storage (336)
+
+Use the 333 registry-text candidate as the base for the complete
+private library. From media251 in the SPARC cross environment run
+
+    bash config-node-build251.sh "$registry333" "$work/trial" member-directory
+    bash member-directory-size251.sh "$registry333" "$work/trial"
+    python3 check-member-directory251.py "$work/trial/configmgr/source"
+
+The 321 allocation trace at Calc open included 54 live page allocations
+totaling 217080 bytes from the Boost map node pool. Those counts predate
+the later schema changes. This trial keeps the length-first string order
+and uses a sorted vector of pointers to pooled key and reference pairs.
+Inserting and removing siblings can shift pointers. A live cursor checks
+its saved position and searches by its pinned key if the position has
+moved. Whole-map transfer is confined to detached registry construction.
+The retained single-entry lookup cache holds the pair address and is
+cleared on mutation. Frozen values still detach on access.
+
+| Compiler-emitted SPARC size | 333 bytes | 336 bytes |
+| --- | ---: | ---: |
+| Occupied member excluding spare capacity | 20 | 8 plus 4 |
+| NodeMap | 24 | 20 |
+| GroupNode | 52 | 48 |
+| SetNode | 68 | 64 |
+| PropertyNode | 28 | 28 |
+| Traversal cursor | 4 | 12 |
+
+The directory can reserve unused slots, and larger sets may cost more
+CPU on insertion. The sizes exclude allocator costs. The host sanitizer
+test uses the actual generated wrapper, comparator and directory with
+stand-in strings, references and nodes. It compared 50000 operations
+against an ordered map, held a cursor and value address across sibling
+changes, checked forward and reverse order, and covered frozen clones,
+load failure and retry, cache invalidation, transfer, copy exceptions
+and return of empty pages.
+
+All 31 translation units were rebuilt. The 522712 byte control matched
+333 and the 522648 byte candidate preserved its dynamic contract.
+Staging from 335 changed only libconfigmgrlo.so. Checks passed for
+3225 files, 228 office images, 16 SDK dependencies, the launcher,
+registry, font cache and 14373 slots with 7111 distinct destinations.
+The package manifest SHA256 is
+14badd4fc64d459384b743643b3a5c53612aa8ff57d8b5393df42aa08aae4fd4.
+
+The 335 guest excludes this trial. Verify registry reads, first and
+repeat use, overrides and invalid input with the next integrated batch.
+Measure heap, CPU and paging before drawing conclusions from the sizes.
