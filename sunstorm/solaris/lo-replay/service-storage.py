@@ -10,6 +10,78 @@ def replace(text, old, new, count=1):
     return text.replace(old, new)
 
 
+def share_components(h, s):
+    # Keep the registry identity with the component, including for factories
+    # that survive removal of their registration. Never pool across contexts.
+    start = h.index('            Implementation(\n')
+    stop = h.index('            Implementation(\n', start + 1)
+    old = h[start:stop]
+    if 'OUString theRdbFile' not in old or 'status(STATUS_NEW)' not in old:
+        raise ValueError(old)
+    fields = '''            OUString loader;
+            OUString uri;
+            OUString environment;'''
+    h = replace(h, fields + '\n', '')
+    h = replace(h, '            OUString prefix;\n', '')
+    h = replace(h, '''            css::uno::Reference< css::uno::XComponentContext > alienContext;
+            OUString rdbFile;''', '')
+    h = replace(h, '#include <memory>', '''#include <memory>
+#include <rtl/ref.hxx>
+#include <salhelper/simplereferenceobject.hxx>''')
+    h = replace(h, old, '''            struct Registration final : salhelper::SimpleReferenceObject {
+                using Context = css::uno::Reference<css::uno::XComponentContext>;
+                Registration() = default;
+                Registration(OUString l, OUString u, OUString e, OUString p, Context c, OUString r):
+                    loader(std::move(l)), uri(std::move(u)), environment(std::move(e)),
+                    prefix(std::move(p)), alienContext(std::move(c)), rdbFile(std::move(r)) {}
+                OUString const loader, uri, environment, prefix;
+                Context const alienContext;
+                OUString const rdbFile;
+            };
+            using Origin = rtl::Reference<Registration>;
+            Origin origin;
+
+            Implementation(OUString theName, Origin source, OString symbol, bool single):
+                origin(std::move(source)), name(std::move(theName)),
+                constructorName(std::move(symbol)), isSingleInstance(single), status(STATUS_NEW)
+            {}
+
+''')
+    h = replace(h, 'name(std::move(theName)), isSingleInstance(false),',
+                'origin(new Registration), name(std::move(theName)), isSingleInstance(false),')
+    h = replace(h, 'enum Status {', 'enum Status : unsigned char {')
+    h = replace(h, '            Status status;\n', '')
+    h = replace(h, '            bool isSingleInstance;', '''            bool isSingleInstance;
+            Status status;''')
+    h = replace(h, 'component(std::move(theComponent)), status(STATUS_LOADED)',
+                'status(STATUS_LOADED), component(std::move(theComponent))')
+    impl = 'cppuhelper::ServiceManager::Data::Implementation'
+    s = replace(s, '    OUString attrLoader_;', f'    {impl}::Origin origin_;\n    OUString attrLoader_;')
+    s = replace(s, '#endif\n}\n\nvoid Parser::handleImplementation()', f'''#endif
+    origin_ = new {impl}::Registration(
+        std::move(attrLoader_), std::move(attrUri_), std::move(attrEnvironment_),
+        std::move(attrPrefix_), alienContext_, reader_.getUrl());
+}}
+
+void Parser::handleImplementation()''')
+    s = replace(s, '            if (attrEnvironment_.isEmpty()) {\n                throw css::registry::InvalidRegistryException(\n                    reader_.getUrl()\n                     + ": <implementation>',
+                '            if (origin_->environment.isEmpty()) {\n                throw css::registry::InvalidRegistryException(\n                    reader_.getUrl()\n                     + ": <implementation>')
+    s = replace(s, '''attrName, attrLoader_, attrUri_, attrEnvironment_, attrConstructor,
+            attrPrefix_, attrSingleInstance, alienContext_, reader_.getUrl()''',
+                'attrName, origin_, std::move(attrConstructor), attrSingleInstance')
+    s = replace(s, '''name, readLegacyRdbString(uri, implKey, u"UNO/ACTIVATOR"_ustr),
+                readLegacyRdbString(uri, implKey, u"UNO/LOCATION"_ustr), "", "", "", false,
+                css::uno::Reference< css::uno::XComponentContext >(), uri''',
+                '''name, Data::Implementation::Origin(new Data::Implementation::Registration(
+                    readLegacyRdbString(uri, implKey, u"UNO/ACTIVATOR"_ustr),
+                    readLegacyRdbString(uri, implKey, u"UNO/LOCATION"_ustr),
+                    OUString(), OUString(), css::uno::Reference<css::uno::XComponentContext>(), uri)),
+                OString(), false''')
+    s = re.sub(r'(implementation|j->second|rEntry\.second)->(loader|uri|environment|prefix|alienContext|rdbFile)\b',
+               r'\1->origin->\2', s)
+    return h, s
+
+
 def adapt(folder):
     header = folder / 'servicemanager.hxx'
     source = folder / 'servicemanager.cxx'
@@ -108,6 +180,7 @@ def adapt(folder):
                 impl->ensureRuntime();''')
     marker = '            if (!rEntry.second->constructorName.isEmpty() && fpFactory)'
     s = replace(s, marker, '            rEntry.second->ensureRuntime();\n'+marker)
+    h, s = share_components(h, s)
     header.write_text(h)
     source.write_text(s)
 

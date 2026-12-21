@@ -52,4 +52,63 @@ int main() {
     subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-x','c++','-','-o',folder/'check'],
                    input=code,text=True,check=True)
     subprocess.run([folder/'check'],check=True)
+    # Exercise the generated ownership and symbol branches with a host
+    # lifetime probe and a decoder that reports every non-ASCII input.
+    s = (folder/'servicemanager.cxx').read_text()
+    registration = h[h.index('            struct Registration final'):h.index('            Origin origin;')]
+    symbol = s[s.index('auto const symbol ='):s.index('            if (attrConstructor.isEmpty())')]
+    probe = r'''
+#include <cassert>
+#include <memory>
+#include <string>
+#include <utility>
+using OUString = std::string;
+using OString = std::string;
+using sal_Int32 = int;
+namespace css::uno {
+struct XComponentContext {};
+template<class T> using Reference = std::shared_ptr<T>;
+}
+namespace rtl { template<class T> using Reference = std::shared_ptr<T>; }
+namespace salhelper { struct SimpleReferenceObject {}; }
+''' + registration + r'''
+constexpr int RTL_TEXTENCODING_UTF8 = 1;
+OString OUStringToOString(const OUString& s, int) { return s; }
+struct Span {
+    const char* begin;
+    int length;
+    OUString convertFromUtf8() const {
+        if (length && static_cast<unsigned char>(*begin) == 255) throw 1;
+        return length ? "decoded" : "";
+    }
+    Span getAttributeValue(bool) const { return *this; }
+};
+OString read(Span reader_) {
+    OString attrConstructor;
+''' + symbol + r'''
+    return attrConstructor;
+}
+int main() {
+    auto context = std::make_shared<css::uno::XComponentContext>();
+    std::weak_ptr watch(context);
+    Origin current(new Registration("loader","uri","gcc3","prefix",context,"first"));
+    Origin first = current, second = current;
+    current.reset(new Registration("loader","uri","gcc3","",nullptr,"second"));
+    context.reset();
+    first.reset();
+    assert(!watch.expired() && second->rdbFile == "first" && current->rdbFile == "second");
+    second.reset();
+    assert(watch.expired());
+    char bytes[] = "symbolX";
+    auto name = read({bytes,6});
+    bytes[0] = 'x';
+    assert(name == "symbol" && read({nullptr,0}).empty());
+    assert(read({"a\xc3\xa9",3}) == "decoded");
+    try { read({"\xff",1}); assert(false); } catch (int e) { assert(e == 1); }
+}
+'''
+    subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-x','c++','-','-o',folder/'probe'],
+                   input=probe,text=True,check=True)
+    subprocess.run([folder/'probe'],check=True)
+print('Registration fields and symbol decoding branches passed with host stand-ins')
 print('Service names retained empty entries, duplicates, ordering and repeat enumeration')

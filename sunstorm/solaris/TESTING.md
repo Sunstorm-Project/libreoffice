@@ -7640,3 +7640,28 @@ UTF-16 copies for these symbols and shares literal loader and environment
 strings. Check non-ASCII, empty and malformed attributes, service resolution,
 first use and repeated startup paging in the combined qualification.
 No guest or physical RAM or latency improvement measured yet.
+
+### Batch 286, shared component registration
+
+Repeat the batch 285 build with the new service-storage.py. The three
+SPARC objects and ordered registry-provider link succeeded. Dynamic
+exports matched 285, the rtl_string_acquire import disappeared and
+the stripped helper grew from 1051760 to 1051832 bytes. The initial
+post-link reporting shell had an unmatched quote after the link.
+Rechecked the completed library and class dumps separately.
+
+SPARC GCC -fdump-lang-class shows Implementation shrinking from 64
+to 40 bytes and its make_shared allocation from 104 to 80 bytes.
+The shared immutable Registration is 32 bytes. For 871 implementations
+in 128 XML components in the two run 284 registries, the model saves
+16808 bytes excluding allocator overhead. Legacy and dynamic entries
+with private registrations can cost 8 more bytes each. Neither the
+model nor the host checks establish an RSS saving.
+
+Run python3 media251/check-service-names251.py from lo-replay.
+The generated name container passed repeat enumeration, duplicates
+and empty entries. The host probe uses stand-ins for references and
+the decoder to check registration identity, source lifetime, ASCII
+ownership, empty input, decoder selection and exception propagation.
+Exercise actual RTL reference lifetimes, legacy registration, removal,
+first use and reloading in the integrated Solaris evaluation.
