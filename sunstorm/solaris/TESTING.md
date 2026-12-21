@@ -7619,3 +7619,24 @@ Draw save changed from 3.935 to 10.272 s CPU. cpu-bursts251.py flagged
 or demonstrated speed gain. Actual cache occupancy, diverse font sizes,
 vertical text and explicit cache eviction remain untested in the guest.
 Physical performance and comfortable 16 MiB operation remain unproven.
+
+### Batch 285, UNO discovery on SPARC
+
+Apply service-storage.py and service-names.py in that order to a fresh
+cppuhelper/source tree. Rebuild servicemanager, defaultbootstrap and
+shlib at -Os with function sections as in batch 123. Substitute those
+objects in both split and order.ld for the batch 147 registry provider link.
+The control reproduced the batch 147 helper byte for byte. Run 284's
+installed helper differs from that control at 304 bytes within the first
+5676 bytes. Use the normal staging process for the next integrated run.
+
+Both links passed -z defs and -z text. Dynamic exports matched, and
+the staged SAL defines all three additional UDK_3_0_0 imports
+(rtl_string_acquire, rtl_string_new and rtl_string_newFromStr_WithLength).
+The stripped helper changed from 1051768 to 1051760 bytes.
+Parsing both staged services.rdb files with ElementTree found 799 ASCII
+constructor names totaling 43753 bytes. The new reader avoids temporary
+UTF-16 copies for these symbols and shares literal loader and environment
+strings. Check non-ASCII, empty and malformed attributes, service resolution,
+first use and repeated startup paging in the combined qualification.
+No guest or physical RAM or latency improvement measured yet.

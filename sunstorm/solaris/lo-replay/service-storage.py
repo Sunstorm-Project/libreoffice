@@ -14,8 +14,26 @@ def adapt(folder):
     header = folder / 'servicemanager.hxx'
     source = folder / 'servicemanager.cxx'
     h, s = header.read_text(), source.read_text()
-    h = replace(h, 'constructorName(std::move(theConstructorName))',
-                'constructorName(OUStringToOString(theConstructorName, RTL_TEXTENCODING_UTF8))')
+    h = replace(h, 'OUString theConstructorName,', 'OString theConstructorName,')
+    # Registry spans expire on the next XML read. Copy ASCII symbols directly
+    # into their owned storage. Keep xmlreader's strict decoding for other bytes.
+    s = replace(s, 'OUString attrConstructor;', 'OString attrConstructor;')
+    s = replace(s, '''attrConstructor = reader_.getAttributeValue(false)
+                .convertFromUtf8();''', '''auto const symbol = reader_.getAttributeValue(false);
+            sal_Int32 i = 0;
+            while (i < symbol.length && static_cast<unsigned char>(symbol.begin[i]) < 128)
+                ++i;
+            if (i == symbol.length && i != 0)
+                attrConstructor = OString(symbol.begin, symbol.length);
+            else
+                attrConstructor = OUStringToOString(symbol.convertFromUtf8(), RTL_TEXTENCODING_UTF8);''')
+    for field, literal, space in (
+            ('attrLoader_', 'com.sun.star.loader.SharedLibrary', ''),
+            ('attrEnvironment_', 'gcc3', '\n                ')):
+        s = replace(s, f'{field} = reader_.getAttributeValue(false){space}.convertFromUtf8();',
+                    f'''auto const value = reader_.getAttributeValue(false);
+            {field} = value.equals(RTL_CONSTASCII_STRINGPARAM("{literal}"))
+                ? u"{literal}"_ustr : value.convertFromUtf8();''')
     h = replace(h, 'OUString constructorName;', '''OString constructorName;
             OUString constructorSymbol() const {
                 return OStringToOUString(constructorName, RTL_TEXTENCODING_UTF8);
