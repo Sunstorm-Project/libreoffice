@@ -9,7 +9,7 @@ apps = ('calc', 'writer', 'draw')
 sector = 512
 
 
-def measure(path, vm):
+def measure(path, vm, *, launch_only=False):
     ranges = traffic['extents'](path, False)
     files = {}
     for row in path.read_text().splitlines():
@@ -25,7 +25,18 @@ def measure(path, vm):
         if start % sector or end % sector or offset % sector:
             raise ValueError(('unaligned extent', name))
         blocks.extend((i, i+sector, (name, offset+i-start)) for i in range(start, end, sector))
-    totals = traffic['report'](vm, blocks, apps, False, emit=False)
+    starts = {}
+
+    def checkpoint(tag, values):
+        app, phase = tag.split('-', 1)
+        if phase in ('open', 'reopen'):
+            starts[app, phase] = values
+
+    totals = traffic['report'](vm, blocks, apps, False, emit=False,
+                               on_checkpoint=checkpoint if launch_only else None)
+    if launch_only:
+        # The standard reopen group also includes End navigation.
+        totals = starts
     result = defaultdict(Counter)
     for app in apps:
         for phase in ('open', 'reopen'):

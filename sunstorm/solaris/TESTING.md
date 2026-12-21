@@ -10098,3 +10098,88 @@ registry and launcher checks passed for 3225 files. Manifest SHA256
 9862d2a06ba9fd9780d09c0dd3b4b54d3c31af7f47e8524ed0e0822e844b7c77.
 Guest cache occupancy, RAM, CPU, paging, rendering and physical tests
 remain pending.
+
+### Cross-application launch reads (346)
+
+In ss2-16, use the matched UFS map, verified guest directory and
+installed tree. The fourth argument to the check is the report with
+unrounded pressure-curve launch and section totals in MiB.
+
+    python3 shared-reads251.py "$map" "$vm" "$tree"
+    python3 check-shared-reads251.py "$map" "$vm" "$tree" "$totals"
+
+This analysis counts each 512-byte sector's first read separately
+for every open and reopen of each editor. It includes UFS read-ahead
+within libreoffice/ and excludes End navigation, swap and unrelated
+system traffic. The original startup-reuse251.py default includes End.
+All 169 per-file histories for 338 matched that default after the change.
+
+A shared sector in the table below was read at least twice in each
+of the six launches. The shared column counts only reads after the
+first in each launch. No sectors are matched across build versions.
+
+| Package | Total RAM MiB | Repeated MiB | Shared repeated MiB |
+| --- | ---: | ---: | ---: |
+| 305 | 16 | 602.777 | 493.048 |
+| 305 | 32 | 41.665 | 16.966 |
+| 305 | 48 | 0.530 | 0 |
+| 305 | 64 | 1.520 | 0 |
+| 338 | 16 | 462.703 | 374.400 |
+| 342 | 16 | 455.087 | 367.939 |
+
+The 305 rows matched the published read, repeat and section totals
+at the recorded precision. On both 338 and 342 the independent byte
+union and ELF section counters agreed exactly. Test sector identity,
+missing launches, invalid offsets, sizes and selection independence
+with check-shared-reads251.py.
+
+To test how concentrated these reads were, hold out one editor at a
+time. Rank 4 KiB file ranges by the smaller of the other two editors'
+repeat byte counts for each range. Measure repeat traffic there in
+the held-out editor. Combine the three held-out results. At 342 a
+128 KiB selection covered 1.68% of launch rereads, 1 MiB covered
+12.13% and 4 MiB covered 41.54%. These are overlap statistics. They
+do not simulate pinning ranges or predict the effects of freeing RAM.
+
+#### QEMU 342 at 16 MiB
+
+Use the same 338 procedure with 342, one SS2, Solaris 2.5.1,
+8-bit GX CDE and a 4 MiB/s guest disk limit. The 3225-file staged
+manifest SHA256 was
+7efe714c6a734018a7516272ac67d40bbbf8672adbe279b03fbfb882d2ef5c79.
+The guest ran the 342 package before changes 343 through 345.
+
+| Metric | 338 | 342 |
+| --- | ---: | ---: |
+| Guest reads MiB | 1512.45 | 1488.31 |
+| Swap reads included in guest reads MiB | 349.11 | 337.86 |
+| Guest writes MiB | 257.64 | 254.57 |
+| Open and reopen reads MiB | 999.68 | 981.41 |
+| Interaction reads MiB | 185.77 | 183.81 |
+| Save reads MiB | 115.89 | 116.23 |
+| Shutdown reads MiB | 210.30 | 205.79 |
+| Peak sampled office RSS KiB | 9776 | 9496 |
+| Peak sampled brk extent KiB | 5200 | 4944 |
+| Office major faults | 184518 | 177100 |
+| Sampled office CPU seconds | 180.870 | 138.363 |
+
+| Editor | Guest reads MiB | Swap reads MiB | CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 507.36 | 110.97 | 48.524 | 59302 | 9496 | 4608 |
+| Writer | 473.19 | 103.73 | 46.795 | 58245 | 9460 | 4200 |
+| Draw | 507.76 | 123.16 | 43.044 | 59553 | 9324 | 4944 |
+
+All 17 content probes passed. Saved files retained the formula
+doubling 21 to 42, both Writer paragraphs and all 24 Draw pages
+including the edit. All eight Calc frames, seven of ten Writer frames
+and six of seven Draw frames matched exactly. The differences were
+three 2 by 16 Writer carets and a 2 by 17 Draw caret with all 34
+pixels inverted. All seven preview strips matched with five thumbnails
+visible. The observed first downward movement intervals were
+1.515–2.035 s Calc, 0.001–0.529 s Writer and 0.506–1.034 s Draw.
+Return intervals were 1.010–1.530, 0–0.520 and 0–0.520 s respectively.
+
+Host swapping varied substantially. In the Calc interval host swap
+in/out went from 4648/6489 MiB to 494/839 MiB. Treat CPU changes
+as observations from individual runs. The 16 MiB guest still spends
+substantial time paging. Physical validation remains outstanding.
