@@ -1,12 +1,35 @@
 #!/bin/bash
 # Fresh instance only. Requires the local SDK volume and host image from lo-first.
 set -euo pipefail
+prepare=no
+if test "${1-}" = --prepare-only; then
+    prepare=yes
+    shift
+fi
+if test "$#" -ne 2; then
+    echo "Usage: $0 [--prepare-only] LIBREOFFICE_REPO PIPELINE_REPO" >&2
+    exit 2
+fi
+source_repo=$(cd "$1" && pwd)
+pipeline=$(cd "$2" && pwd)
 cd "$(dirname "$0")"
-container=${LO_CONTAINER:-sst-lo-full-1215}
+rev=bed95d99799e0a4b443f92f450857bdbc593b28c
+python3 -E ../verify-source.py --build-inputs
+git -C "$source_repo" cat-file -e "$rev^{commit}"
+git -C "$pipeline" archive 48f64768ccaac69d2fcc59099cf3a0481bdf7407:libs/libx11compat pkgconfig sysroot-overlay >overlay.tar
 mkdir -p downloads
-python3 fetch.py $(cat archives.txt) FONT_LIBERATION
-git -C ../../repos/sst-build-pipeline archive 48f64768ccaac69d2fcc59099cf3a0481bdf7407:libs/libx11compat pkgconfig sysroot-overlay >overlay.tar
-bash start.sh
+python3 -E fetch.py $(cat archives.txt) FONT_LIBERATION
+if test "$prepare" = yes; then
+    echo "Build inputs ready for $rev"
+    exit 0
+fi
+
+container=${LO_CONTAINER:-sst-lo-full-1215}
+docker run -d --name "$container" --network none -e SST_SOLARIS7=yes -e PATH=/opt/cross/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin -v sst-lo-1215-sdk-bccdc4:/sdk:ro -v "$PWD:/out" -v "$PWD/../lo-first:/base:ro" -w /tmp/check sst-lo-host:tools1215 sleep infinity
+docker exec "$container" bash -ec 'mkdir /src; cp -a /sdk/cross /sdk/sysroot-build /opt/'
+git -C "$source_repo" archive "$rev" | docker exec -i "$container" tar xf - -C /src
+docker exec "$container" bash -ec 'cd /src; patch --fuzz=0 -p1 </base/solaris7.patch; mkdir -p external/tarballs; cp /base/tarballs/* external/tarballs/; cd /tmp/check; tar xf /base/gbuild.tar; du -sh /src'
+docker exec "$container" sed -i "s|git log -1 --format=%H|echo $rev|g" /src/instsetoo_native/CustomTarget_setup.mk
 docker exec "$container" bash -ec '
 while read -r name; do cp "/out/downloads/$name" /src/external/tarballs/; done < /out/names.txt
 bash /out/xrender.sh
@@ -17,51 +40,14 @@ bash /out/platform.sh
 python3 /out/compat-math.py
 bash /out/externals.sh
 bash /out/orcus.sh
-python3 /out/csv-demand.py /src
-python3 /out/calc-styles.py /src
 python3 /out/nss.py
-python3 /out/local-only.py
 python3 /out/meson-sparc.py
 bash /out/palette.sh
 bash /out/raptor.sh
 bash /out/posix.sh
 bash /out/font-export.sh
 bash /out/curl-platform.sh
-python3 /out/desktop-port.py
-python3 /out/extension-policy.py listeners /src/linguistic/source/lngsvcmgr.cxx /src/svx/source/smarttags/SmartTagMgr.cxx
-python3 /out/draw-layout.py /src
-python3 /out/draw-geometry.py /src
-python3 /out/sorter-prefs.py /src
-python3 /out/service-storage.py /src
-python3 /out/service-names.py /src
-python3 /out/service-catalog.py /src
-python3 /out/query-bases.py /src
-python3 /out/filter-storage.py /src
-python3 /out/package-demand.py /src
-python3 /out/save-memory.py /src
-python3 /out/package-buffers.py /src
-python3 /out/config-names.py /src
-python3 /out/config-storage.py /src
-python3 /out/writer-web.py /src
-python3 /out/writer-table-demand.py /src
-python3 /out/media251/calc-breaks251.py --apply /src/sc
-python3 /out/media251/view-cache251.py /src
-python3 /out/cache-budget.py /src
-python3 /out/font-demand.py /src
-python3 /out/document-release.py /src
-python3 /out/graphics-storage.py /src
-python3 /out/graphic-pressure.py /src
-python3 /out/xml-stream.py /src
-python3 /out/xml-output.py /src
-python3 /out/payload-storage.py /src
-python3 /out/drawing-buffers.py /src
-python3 /out/x11-only.py /src
-python3 /out/embedded-cache.py /src
-python3 /out/calc-paint.py /src
-python3 /out/document-demand.py /src
-python3 /out/operation-providers.py /src
-python3 /out/depth8.py
-python3 /out/draw-align.py
+bash /out/apply-source.sh /src
 python3 /out/icu-hook.py
 python3 /out/break-port.py
 bash /out/configure.sh

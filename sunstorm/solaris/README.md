@@ -25,24 +25,37 @@ not compile or qualify the suite.
 
 ## Build environment
 
-This is a source checkpoint of a working laboratory build. A standalone
-clean-room rebuild from this branch has not been verified. Copy the source
-directories into a fresh Sunstorm assessment directory alongside the
-workspace's repos directory. The relative path from lo-replay to repos must
-be `../../repos`. Keep the upstream base commit available locally.
-The base recipe requires the local Docker image `sst-lo-host:tools1215`,
-the SDK volume named in `lo-replay/start.sh`, and the external inputs in
-`lo-full/recipe-baseline.sha256` including the gbuild archive and tarballs.
-Verify those checksums from lo-first before running `LO_CONTAINER=<unused-name>
-bash replay.sh` from lo-replay. The Solaris 7 recipe alone does not build
-the 2.5.1 variant.
+Work in a disposable copy of this directory. Place the gbuild archive and
+three external tarballs listed in `lo-full/recipe-baseline.sha256` under
+`lo-first` using their listed paths. Supply local Git repositories containing
+the pinned LibreOffice and sst-build-pipeline commits. Both repository paths
+are resolved from the calling directory. The preparation step verifies the
+recipe and baseline, exports the X11 overlay and verifies the downloads.
+It fetches missing downloads and exits before starting a container.
+
+    bash lo-replay/replay.sh --prepare-only "$libreoffice" "$pipeline"
+
+For the Solaris 7 desktop build, use the local Docker image
+`sst-lo-host:tools1215`, SDK volume `sst-lo-1215-sdk-bccdc4` and a fresh
+container name. The build repeats input verification.
+
+    LO_CONTAINER=lo-fresh bash lo-replay/replay.sh "$libreoffice" "$pipeline"
+
+For upstream updates, run `lo-replay/apply-source.sh` with Bash against a
+disposable source export as described in [testing notes](TESTING.md).
+This isolates the application edits from SDK setup and linking. The full
+clean build and integration of the Solaris 2.5.1 stages remain in progress.
 
 The later 2.5.1 experiments use an already populated SPARC cross-build tree
 with /src, /tmp/check, /tmp/lo-sdk251 and /out/media251. They depend on
-previous link lists, generated resources and staged libraries. The latest
+previous link lists, generated resources and staged libraries. Some earlier
 entry points there are `native-gen251.sh`, `stock251.sh` and the optional
 `preview-demand251.sh`. The host script `weld-iso251.sh` requires a prepared
 office staging directory. Solaris SDKs, guest images, firmware, credentials,
 local lab login helpers, generated binaries and test media are excluded.
+
+For the integrated SS2 package, use `media251/stage-integrated251.py ss2`
+from lo-replay with the compiled inputs and Solaris SDK paths described in
+the testing notes. This stage assembles an existing build.
 
 See [testing notes](TESTING.md) for the evidence and current limitations.

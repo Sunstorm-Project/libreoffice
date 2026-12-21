@@ -1,5 +1,9 @@
 from pathlib import Path
-p=Path('/src/svx/Library_svxcore.mk')
+import sys
+
+src = Path(sys.argv[1])
+
+p=src / 'svx/Library_svxcore.mk'
 s=p.read_text()
 a='    svx/source/unodraw/unopage '+chr(92)+'\n'
 if a in s:

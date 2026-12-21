@@ -1,5 +1,9 @@
 from pathlib import Path
-base=Path('/src/vcl/unx/generic/gdi')
+import sys
+
+src = Path(sys.argv[1])
+
+base=src / 'vcl/unx/generic/gdi'
 def change(file,old,new):
  p=base/file
  s=p.read_text()

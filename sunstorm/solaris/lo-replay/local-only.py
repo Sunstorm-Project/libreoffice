@@ -1,7 +1,10 @@
 """Apply to the disposable target staging tree only. Native build tools retain their own services."""
 from pathlib import Path
+import sys
 import re
-src=Path('/src')
+
+src = Path(sys.argv[1])
+
 def edit(name,pattern,replacement,count=1):
  p=src/name
  s=p.read_text()

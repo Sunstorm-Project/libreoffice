@@ -11091,3 +11091,51 @@ matched. The final motif-layout251.py pass already removes this toolbar
 object after checking for remaining manager references. The generated
 menu and toolbar source files together lost 214 lines. This is a build
 simplification. It has no measured RAM or guest performance result.
+
+### Source replay and build inputs (364)
+
+The entry point is lo-replay/replay.sh. Run from a disposable copy of
+sunstorm/solaris. Use the two Git repositories described in README.md.
+The input check runs before fetching archives or starting a container.
+
+    python3 verify-source.py --build-inputs
+    bash lo-replay/replay.sh --prepare-only "$libreoffice" "$pipeline"
+
+For an upstream update, first check the source transformations against
+a fresh export. Set revision to the candidate commit. Ensure sufficient
+disk space for the export. This check requires Python 3.11 or newer,
+Bash and Git. It does not use the cross-compiler or the build container.
+
+    set -eo pipefail
+    tree=$(mktemp -d)
+    git -C "$libreoffice" archive "$revision" | tar -xf - -C "$tree"
+    bash lo-replay/apply-source.sh "$tree"
+
+Discard the export after a failed edit. The build always applies the
+whole series. The groups identify what to review on a version change.
+
+| Group | Review scope |
+| --- | --- |
+| Services, configuration and document data | Compare storage, ordering and stream behavior with upstream. Check configuration overrides and error handling. |
+| Writer, Calc and Draw | Review each application's data formats and shared library callers. Keep optional providers available at first use. |
+| Resource limits and cache lifetimes | Recheck the small-memory profile with the same workload before promoting any changed limits. |
+| Platform and desktop | Keep Solaris linker policy in platform.sh. Keep local UNO policy, X11 surfaces and V7 alignment separate from the shared data changes. |
+| SS2 experiments | Keep historical link layouts and profiling scripts outside the base recipe. The SS2 packaging step still takes compiled products. |
+
+At the pinned revision, 38 transformations used 139 upstream inputs.
+A host comparison matched all 146 files including seven new outputs.
+The previous control used the original order with the platform link
+edit isolated for the Linux comparison. Both trees in the build
+container included the baseline patch with zero fuzz, single.py, the
+platform edits and all 38 application steps. All 158 files and both
+linker scripts for the stack protector runtime matched. Reapplying
+platform.sh preserved the output. A conflicting link search path failed.
+
+A Git working directory and a missing source anchor were rejected. The
+anchor check was exercised with PYTHONOPTIMIZE set. The input check
+rejected a modified gbuild archive, an indirect archive, an extra tarball
+and a modified application recipe. Preparation verified 86 recipe inputs,
+eight baseline inputs and all 64 cached downloads using explicitly supplied
+repositories. The download inventory matched names.txt plus Liberation.
+These are source and input checks. A complete cross-build from this
+recipe and a subsequent Solaris runtime comparison remain pending.

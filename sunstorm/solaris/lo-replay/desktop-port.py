@@ -1,6 +1,10 @@
 from pathlib import Path
+import sys
+
+src = Path(sys.argv[1])
+
 def replace(name,before,after):
- p=Path('/src')/name
+ p=src/name
  s=p.read_text()
  if after in s:return
  assert s.count(before)==1,name
@@ -17,7 +21,7 @@ for name in ['svmain','watchdog']:
   if api=='OPENCL' and name=='watchdog':continue
   a='#include <'+header+'>'
   replace(f,a,'#if HAVE_FEATURE_'+api+'\n'+a+'\n#endif')
-p=Path('/src/vcl/source/app/watchdog.cxx')
+p=src / 'vcl/source/app/watchdog.cxx'
 s=p.read_text()
 a='template <typename Zone> struct WatchdogHelper'
 if '#if HAVE_FEATURE_OPENGL || HAVE_FEATURE_SKIA\n'+a not in s:
@@ -37,12 +41,12 @@ for name,callback in [('im','IM_IMDestroyCallback'),('ic','IC_IMDestroyCallback'
  a='maDestroyCallback.callback    = '+callback+';'
  replace(f,a,'maDestroyCallback.callback    = reinterpret_cast<XIMProc>('+callback+');')
 f='vcl/unx/generic/app/i18n_im.cxx'
-p=Path('/src')/f
+p=src/f
 s=p.read_text()
 if 'extern "C" char *XSetIMValues' not in s:
  p.write_text('#include <sal/config.h>\n#include <X11/Xlib.h>\nextern "C" char *XSetIMValues(XIM, ...);\n'+s)
 f='vcl/unx/generic/app/i18n_ic.cxx'
-p=Path('/src')/f
+p=src/f
 s=p.read_text()
 if 'mnSupportedStatusStyle &=' in s:
  a=s.index('#ifdef __sun\n    static const char* pIIIMPEnable')
@@ -68,7 +72,6 @@ replace('sw/source/writerfilter/rtftok/rtfcontrolwords.hxx','    SEC,','    RTF_
 replace('sw/source/writerfilter/rtftok/rtftokenizer.cxx','RTFKeyword::SEC }','RTFKeyword::RTF_SEC }')
 # The common form controls use dbtools even with database drivers disabled.
 replace('svx/Library_svxcore.mk','    $(call gb_Helper_optional,DBCONNECTIVITY, '+chr(92)+'\n        dbtools) '+chr(92)+'\n    docmodel', '    dbtools '+chr(92)+'\n    docmodel')
-replace('solenv/gbuild/platform/solaris.mk','-rpath-link$(COMMA)$(INSTDIR)/program -lstdc++','-rpath-link$(COMMA)$(INSTDIR)/program:/opt/sysroot-build/opt/sst/lib -lstdc++')
 replace('svx/Library_svx.mk','    $(call gb_Helper_optional,DBCONNECTIVITY, '+chr(92)+'\n        dbtools) '+chr(92)+'\n    docmodel', '    dbtools '+chr(92)+'\n    docmodel')
 replace('sw/Library_sw.mk','    $(call gb_Helper_optional,DBCONNECTIVITY, '+chr(92)+'\n        dbtools) '+chr(92)+'\n    docmodel', '    dbtools '+chr(92)+'\n    docmodel')
 # The two database field dialogs' callers are already gated by HAVE_FEATURE_DBCONNECTIVITY.
