@@ -40,6 +40,8 @@ class Image:
         def name(pos):
             return strings[pos:strings.index(0, pos)].decode('ascii')
 
+        require(len(tags.get(14, [])) <= 1, path)
+        self.soname = name(tags[14][0]) if 14 in tags else None
         self.needed = {name(pos) for pos in tags.get(1, [])}
         self.defs, self.refs, self.weak_refs = set(), set(), set()
         require(tags[11] == [16], path)

@@ -42,3 +42,14 @@ def resolve(program, original):
             'Unexpected registration changes')
     print(len(changed), 'merged providers,', sum(changed.values()), 'direct registrations')
     return result
+
+
+if __name__ == '__main__':
+    # Produce the adapter inputs without a prior installed SS2 package.
+    import sys
+    program, output = map(Path, sys.argv[1:])
+    handler = runpy.run_path(str(Path(__file__).with_name('interaction-demand251.py')))
+    original = (program/'services/services.rdb').read_text(encoding='utf-8')
+    data = resolve(program, handler['registry'](original).encode('utf-8'))
+    with output.open('xb') as stream:
+        stream.write(data)

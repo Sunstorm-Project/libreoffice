@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-cd /out/media251/mutex
+recipe=$(cd "$(dirname "$0")" && pwd)
+cd "$recipe"
 cc=sparc-sun-solaris2.7-gcc
 u=/tmp/lo-sdk251/usr
 opts=(-mcpu=v7 -Os -std=gnu11 -D_REENTRANT -D__EXTENSIONS__ -Wno-implicit-int -nostdinc -isystem "$($cc -print-file-name=include)")
@@ -18,16 +19,13 @@ for c in mutex test; do
   "$cc" "${opts[@]}" -isystem "$u/include" -fPIC -Werror=incompatible-pointer-types -c "$c.c" -o "$c.o"
 done
 link=(-mcpu=v7 -nostdlib -L"$u/lib" -Wl,-rpath-link,"$u/lib" -Wl,-z,defs)
-flags=()
-for fn in attr_settype attr_gettype attr_destroy _init _destroy _lock _trylock _unlock; do
- flags+=("-Wl,--wrap=pthread_mutex$fn")
-done
-printf '%s\n' "${flags[@]}" >wrap.flags
-"$cc" "${link[@]}" "$($cc -print-file-name=crt1.o)" "$($cc -print-file-name=crti.o)" test.o mutex.o "$($cc -print-file-name=crtn.o)" "${flags[@]}" -lthread -lc -lgcc -o test-mutex251
+source "$recipe/wrappers.sh"
+printf '%s\n' "${mutex_flags[@]}" >wrap.flags
+"$cc" "${link[@]}" "$($cc -print-file-name=crt1.o)" "$($cc -print-file-name=crti.o)" test.o mutex.o "$($cc -print-file-name=crtn.o)" "${mutex_flags[@]}" -lthread -lc -lgcc -o test-mutex251
 sparc-sun-solaris2.7-readelf -d test-mutex251|grep NEEDED
 sparc-sun-solaris2.7-readelf -V test-mutex251
 sparc-sun-solaris2.7-nm -D test-mutex251 |grep mutex
 # Rebuild the same caller using the actual Solaris 7 declarations.
 "$cc" "${opts[@]}" -isystem /opt/sysroot-build/usr/include -fPIC -Werror=implicit-function-declaration -c test.c -o test7.o
-"$cc" "${link[@]}" "$($cc -print-file-name=crt1.o)" "$($cc -print-file-name=crti.o)" test7.o mutex.o "$($cc -print-file-name=crtn.o)" "${flags[@]}" -lthread -lc -lgcc -o test-mutex7
+"$cc" "${link[@]}" "$($cc -print-file-name=crt1.o)" "$($cc -print-file-name=crti.o)" test7.o mutex.o "$($cc -print-file-name=crtn.o)" "${mutex_flags[@]}" -lthread -lc -lgcc -o test-mutex7
 if cmp -s test-mutex251 test-mutex7; then echo 'Both test executables byte-identical';else echo 'Inspect test ABI differences';fi

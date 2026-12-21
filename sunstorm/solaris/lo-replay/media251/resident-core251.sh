@@ -39,11 +39,9 @@ fi
 mkdir "$4"
 out=$(cd "$4" && pwd)
 cd /tmp/check
-cc=sparc-sun-solaris2.7-gcc
-cxx=sparc-sun-solaris2.7-g++
+source "$recipe/desktop-link251.sh"
 u=/tmp/lo-sdk251/usr
 o=/tmp/desktop251-local/lib
-crt() { "$cc" -print-file-name="$1.o"; }
 python3 "$recipe/resident-core251.py" "$registry" "$control/order.ld" "$out"
 if [[ -n $previous ]]; then
     cmp "$previous/order.ld" "$out/order.ld"
@@ -57,15 +55,7 @@ if [[ -n $tables ]]; then
     python3 "$recipe/window-place251.py" verify "$layout" "$tables"
     python3 "$recipe/data-place251.py" prepare "$tables" "$out" "$grouping"
 fi
-common=(-mcpu=v7 -Os -fPIC -Wall -Wextra -Werror)
-"$cc" "${common[@]}" -DSST251_RESIDENT_CORE -nostdinc -isystem "$("$cc" -print-file-name=include)" \
-    -isystem "$u/include" -c "$recipe/entry251.c" -o "$out/entry.o"
-for src in bind dispatch; do
-    "$cxx" "${common[@]}" -std=c++17 -c "$out/$src.cxx" -o "$out/$src.o"
-done
-shared=(-mcpu=v7 -nostdlib -Wl,-z,defs,-z,text,--eh-frame-hdr)
-"$cc" "${shared[@]}" -shared -Wl,-soname,libsofficeapp.so \
-    "$out/dispatch.o" -o "$out/libsofficeapp.so"
+desktop_adapter "$out"
 python3 - "$control/inputs" "$out" "$(crt crti)" "$(crt crtbeginS)" "$(crt crtendS)" "$(crt crtn)" <<'PY'
 from pathlib import Path
 import sys
@@ -87,19 +77,13 @@ if (( ${#pool[@]} )); then
         -o pool.o "$recipe/data-pool251.s")
 fi
 link_desktop() {
-    local extra=()
-    if (( ${#pool[@]} )) && [[ $1 == "$out" ]]; then
-        extra=(-Wl,-u,sst_pool_anchor "$out/pool.o")
-    fi
-    local out=$1
+    local dir=$1 pool_args=() class_args=()
     shift
-    "$cc" "${shared[@]}" -no-pie -Wl,-E,--gc-sections,--wrap=main,--wrap=soffice_main,--wrap=_Unwind_Resume \
-        -Wl,-T,"$frames",--section-ordering-file="$out/order.ld",--version-script="$control/maps/libsofficeapp.so.map" \
-        -L"$u/lib" -L"$u/openwin/lib" -Wl,-rpath-link,"$u/lib:$u/openwin/lib:$o" \
-        $(cat /out/media251/mutex/wrap.flags) -Wl,--wrap=sem_trywait \
-        "$(crt crt1)" "$(crt crti)" "$(crt crtbegin)" "${extra[@]}" "$out/entry.o" "$out/bind.o" \
-        @workdir/LinkTarget/Executable/soffice.bin.objectlist "@$out/body" "$out/libsofficeapp.so" \
-        "$(crt crtend)" "$(crt crtn)" "$@"
+    if (( ${#pool[@]} )) && [[ $dir == "$out" ]]; then
+        pool_args=(-Wl,-u,sst_pool_anchor "$dir/pool.o")
+    fi
+    desktop_binary "$dir" "$control/maps/libsofficeapp.so.map" \
+        @workdir/LinkTarget/Executable/soffice.bin.objectlist "$@"
 }
 link_desktop "$out" -Wl,-Map="$out/exec.map" -o "$out/exec"
 sparc-sun-solaris2.7-strip --strip-unneeded -o "$out/soffice.bin" "$out/exec"

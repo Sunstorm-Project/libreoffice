@@ -115,8 +115,10 @@ def layout(source, dest):
 
 
 if __name__ == '__main__':
-    registry, order, output = map(Path, sys.argv[1:])
+    registry, order, output = sys.argv[1:]
+    output = Path(output)
     names = interface(registry)
     generate(names, output)
-    layout(order, output/'order.ld')
+    if order != '--bindings':
+        layout(Path(order), output/'order.ld')
     print(len(names), 'constructors,', factory, binding(names))

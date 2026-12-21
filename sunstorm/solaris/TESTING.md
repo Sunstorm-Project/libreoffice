@@ -10891,13 +10891,10 @@ allocation data cannot establish Solaris RSS or paging savings.
 
 ### Resolve the desktop class descriptors at link time (360)
 
-Start with the same resident link as 359, the private export map and
-the read-only frames script. Run the link recipe in an empty directory
-in the SPARC cross-build environment. Use a separate empty directory
-for the native C++ test.
-
-    bash "$media/class-runtime251.sh" "$resident352" "$private318" "$frames"
-    python3 "$media/class-map251.py" "$PWD"
+The original comparison used the resident link from 359, the private
+export map and the read-only frames script. Use the current desktop
+link procedure in section 365 below. It checks the control and runs
+class-map251.py automatically.
 
 The control must reproduce the prior stripped executable byte for byte.
 The trial adds only class_type_info.o, si_class_type_info.o,
@@ -11139,3 +11136,62 @@ eight baseline inputs and all 64 cached downloads using explicitly supplied
 repositories. The download inventory matched names.txt plus Liberation.
 These are source and input checks. A complete cross-build from this
 recipe and a subsequent Solaris runtime comparison remain pending.
+
+### Relocatable SPARC desktop link (365)
+
+Use the checked SS2 inputs from section 361. Generate the service registry
+from the base application tree on the host. The same two transforms run in
+the package builder. Copy services.rdb to the cross-build environment.
+
+    python3 "$media/direct-registrations251.py" \
+        "$inputs/base/libreoffice/program" "$work/services.rdb"
+
+To migrate a profiled link once, use the original build environment. Set
+build to the gbuild root containing workdir, resident to the original
+profiled link directory, sdk to the Solaris 2.5.1 usr tree, libraries to
+the indirect library search directory and visibility to the private
+libsofficeapp.so map. Use a fresh profile directory. This migration still
+needs the old objects, order.ld, pool.bin and the unmodified control pair.
+
+    python3 "$media/desktop-inputs251.py" capture "$build" "$resident" \
+        "$sdk" "$libraries" "$visibility" "$profile"
+
+Subsequent links need only the profile, matching cross compiler and SDK,
+generated services.rdb and this source checkout. Preserve the matching
+desktop/names.order with the profile. The order is checked against the
+input and output executable digests during packaging. Use absolute paths
+without spaces for the GNU linker and a fresh output directory.
+
+    mkdir "$link"
+    (cd "$link" && bash "$media/class-runtime251.sh" \
+        "$profile" "$sdk" "$work/services.rdb")
+
+Copy soffice.bin and libsofficeapp.so from each of control and trial
+into its matching desktop subdirectory in the SS2 inputs. Run the SS2
+package command, package comparison and launcher checks from section 361.
+Compare the installed program/services/services.rdb with the registry
+used to generate the adapter. Keep trial/class.link with this build for
+attribution. Only the paired binaries go into the assembly inputs.
+
+The original 2853 desktop objects, archives, 13 direct and seven indirect
+application libraries were collected without copying the Solaris SDK.
+The first link without the indirect libraries reported six unresolved
+providers. Following DT_NEEDED also collected libstorelo.so. The profile
+holds 2932 files. The new link regenerates the startup object, binding
+table, adapter and string pool object. It checks both control hashes
+before accepting the trial and compares 75397 original text sections
+with the 75419 trial sections.
+
+Both executables and adapters reproduced the reference bytes after
+moving the profile and the SDK. All trial LOAD records were inside the
+relocated workspace or compiler tree. The original menu placement check
+also reproduced the control. Both mutex callers built identical SPARC
+test executables. The input tests rejected an incomplete archive group,
+a parent path, a missing object, a stale placement, a missing control
+digest and a symlink. The generated service registry matched all 302
+adapter constructors and the packaged registry bytes.
+
+The package comparison matched all 3226 files, modes and manifest entries,
+including the same manifest digest as section 362. Program checks covered
+229 office images and 16 SDK dependencies. The launcher check used host
+stand-ins. This run provides no new guest or hardware measurements.

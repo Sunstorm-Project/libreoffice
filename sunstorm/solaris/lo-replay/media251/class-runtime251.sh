@@ -3,23 +3,32 @@
 # Use the four class-RTTI members from the compiler that linked the desktop.
 # Never import exception handling, allocation or general C++ library code.
 set -euo pipefail
-prior=$(cd "$1" && pwd)
-control=$(cd "$2" && pwd)
-frames=$(cd "$3" && pwd)/readonly-frames251.ld
+if [[ $# != 3 ]]; then
+    echo "Usage: $0 PROFILE SDK_USR SERVICES_RDB" >&2
+    exit 2
+fi
+recipe=$(cd "$(dirname "$0")" && pwd)
+profile=$(cd "$1" && pwd)
+u=$(cd "$2" && pwd)
+o=$profile/lib
+frames=$recipe/readonly-frames251.ld
 dest=$PWD
-cc=sparc-sun-solaris2.7-gcc
-cxx=sparc-sun-solaris2.7-g++
+source "$recipe/desktop-link251.sh"
 ar=sparc-sun-solaris2.7-ar
 nm=sparc-sun-solaris2.7-nm
-crt() { "$cc" -print-file-name="$1.o"; }
-u=/tmp/lo-sdk251/usr
-o=/tmp/desktop251-local/lib
+mkdir inputs
+python3 "$recipe/desktop-inputs251.py" prepare "$profile" "$u" "$dest"
+python3 "$recipe/resident-core251.py" "$3" --bindings "$dest"
+desktop_adapter "$dest"
+sparc-sun-solaris2.7-strip --strip-unneeded libsofficeapp.so
+(cd "$profile"; sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings -o "$dest/pool.o" "$recipe/data-pool251.s")
+pool_args=(-Wl,-u,sst_pool_anchor "$dest/pool.o")
+
 archive=$("$cxx" -print-file-name=libsupc++.a)
 members=(class_type_info.o si_class_type_info.o vmi_class_type_info.o tinfo.o)
-mkdir inputs
 (cd inputs; "$ar" x "$archive" "${members[@]}"; sha256sum "${members[@]}" >members.sha256)
 "$nm" -g --defined-only inputs/*.o >defined.txt
-python3 - "$control/maps/libsofficeapp.so.map" "$prior/body" <<'PY'
+python3 - "$profile/visibility.map" "$dest/body" <<'PY'
 from pathlib import Path
 import sys
 mapping,body=map(Path,sys.argv[1:])
@@ -47,27 +56,21 @@ if any(x.endswith(('libsupc++.a','/class_type_info.o','/si_class_type_info.o',
                   '/vmi_class_type_info.o','/tinfo.o')) for x in body.read_text().split()):
     raise ValueError('duplicate class runtime input')
 PY
-cd /tmp/check
 for mode in control trial;do
     out=$dest/$mode
     mkdir "$out"
-    flags=$control/maps/libsofficeapp.so.map
-    extra=()
+    flags=$profile/visibility.map
+    class_args=()
     if [[ $mode == trial ]];then
         flags=$dest/trial.map
-        extra=("${members[@]/#/$dest/inputs/}")
+        class_args=("${members[@]/#/$dest/inputs/}")
     fi
-    "$cc" -mcpu=v7 -nostdlib -Wl,-z,defs,-z,text,--eh-frame-hdr -no-pie \
-        -Wl,-E,--gc-sections,--wrap=main,--wrap=soffice_main,--wrap=_Unwind_Resume \
-        -Wl,-T,"$frames",--section-ordering-file="$prior/order.ld",--version-script="$flags" \
-        -L"$u/lib" -L"$u/openwin/lib" -Wl,-rpath-link,"$u/lib:$u/openwin/lib:$o" \
-        $(cat /out/media251/mutex/wrap.flags) -Wl,--wrap=sem_trywait \
-        "$(crt crt1)" "$(crt crti)" "$(crt crtbegin)" -Wl,-u,sst_pool_anchor "$prior/pool.o" \
-        "$prior/entry.o" "$prior/bind.o" @workdir/LinkTarget/Executable/soffice.bin.objectlist \
-        "${extra[@]}" "@$prior/body" "$prior/libsofficeapp.so" "$(crt crtend)" "$(crt crtn)" \
-        -Wl,-Map="$out/exec.map" -o "$out/exec"
+    desktop_binary "$dest" "$flags" "$profile/main.o" -Wl,-Map="$out/exec.map" -o "$out/exec"
     sparc-sun-solaris2.7-strip --strip-unneeded -o "$out/soffice.bin" "$out/exec"
-    sha256sum "$out/soffice.bin"
-    if [[ $mode == control ]];then cmp "$out/soffice.bin" "$prior/soffice.bin";fi
-    cp "$prior/libsofficeapp.so" "$out/"
+    cp "$dest/libsofficeapp.so" "$out/"
+    if [[ $mode == control ]];then
+        sha256sum --strict -c "$profile/control.sha256"
+    fi
 done
+python3 "$recipe/class-map251.py" "$dest"
+sha256sum trial/soffice.bin
