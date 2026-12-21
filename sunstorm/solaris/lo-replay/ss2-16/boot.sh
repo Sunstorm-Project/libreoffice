@@ -3,9 +3,9 @@ set -eu
 umask 077
 case ${SS2_TEST_RAM:-16} in
   16) ram=16; role=qualification ;;
-  32) ram=32; role=memory-development ;;
+  32|48) ram=$SS2_TEST_RAM; role=memory-development ;;
   64) ram=64; role=ui-development ;;
-  *) echo 'SS2_TEST_RAM must be 16, 32 or 64' >&2; exit 2 ;;
+  *) echo 'SS2_TEST_RAM must be 16, 32, 48 or 64 (complete SS2 banks)' >&2; exit 2 ;;
 esac
 # Count allocated blocks, including the unpacked copies beside the ISOs.
 # Never prune here. A stopped guest may still be another run's backing disk.

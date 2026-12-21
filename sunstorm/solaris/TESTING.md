@@ -8257,3 +8257,74 @@ Check SST251_UI_TRACE record251 events on enumeration, named filter
 access and repeat access. Exercise language overrides, missing providers,
 open/edit/save/reopen and compare against 302 at 16 MiB. Keep emulation
 and physical hardware qualification separate.
+
+### Deferred UI defaults, merged UNO registrations and SS2 banks (305)
+
+Use the 293 filter-leaves base with config-node-build251.sh and the
+native-panels variant. This applies the 304 record changes first. The
+522432-byte candidate libconfigmgrlo.so retains the dynamic contract.
+Its SHA256 is e75eccd3e51a4ac33bb5080780e1f1e76aa642759871e35aabb8382a26e789c0.
+Repeat the 304 integrated stage with this library and --direct-registrations.
+The resulting 3203-file manifest has SHA256
+2d5555133d67106f693241e8fba8ab8d6cbe4e1c2215d1faa12d6e61f195ff4e.
+
+A status-bar lookup in a native menu and toolbar session used to parse
+the module's whole WindowState component. The stage validates 19 files
+containing 559 toolbar or popup replacements. While the set is pending,
+an unrelated name can miss without building its map. A matching name,
+mutation, clone or enumeration still gets the normal parser. Check
+first and repeat access, user overrides and failure recovery on target.
+Run check-panel-state251.py with the 304 and 305 share/registry paths.
+The files matched byte for byte. The check rejected a status-bar entry,
+an unsupported operation and an unexpected ancestor.
+
+The direct registration pass follows only verified empty ELF forwarders
+to libsofficeapp.so. All constructors must be defined there. Keep legacy
+factories on their original paths. Run check-direct-registrations251.py
+with the 304 and 305 program directories. This checked 296 registrations
+across 16 providers, registry order, a legacy factory and rejection of a
+missing constructor. Repeat check-filter-records251.py against 302.
+Host image, dependency, manifest, launcher, ISO and stopped UFS inventory
+checks passed. The combined package still needs runtime verification.
+
+An experimental link omitting isolated recovery, toolbox, recorder, tree
+and help objects changed the core size from 57317808 to 57008960 bytes.
+The number of 4 KiB pages targeted by non-JMP_SLOT relocations fell from
+502 to 497, with eleven exports lost and one gained. This counts target
+pages only. It excludes the cost of new providers. Keep the original
+core until a split has a defensible working-set benefit.
+
+#### SS2 memory-pressure comparison
+
+The [Sun SPARCstation 2 Field Service Manual, pp. 46–47](https://docs.oracle.com/cd/E19127-01/sparc2.ws/800-5166-10/800-5166-10.pdf#page=62)
+specifies complete banks of four 4 MiB SIMMs. The 24 MiB attempt stopped
+before Solaris. A separate diskless POST diagnostic reported a failed
+access at 0x01fff000 in bank 1. Use 16, 32, 48 and 64 MiB onboard.
+Only 16 MiB qualifies for the low-memory target.
+
+Use package-ufs251.py to verify the stopped backing image. Generate one
+ufs-map251.py map with SST251_UFS_PREFIX=/export/home/lo37/ and --qcow2.
+For each size use an independent fresh overlay on that same backing image,
+SS2_TEST_RAM and SST251_CURVE_RAM set to the size, SS2_DISK_CAP=4,
+SS2_READ_TRACE=1 and SST251_PHASE_MARKS=1. Run paired-ufs251.sh with
+SST251_CHECK_DEPTH=1 for Calc, then Writer and Draw in the same CDE session
+without remounting. Keep the same reference for visual-nav251.py. Record
+the following with the overlay stopped. Use absolute disk paths.
+
+```sh
+qemu-img info --output=json "$vm/root.qcow2" >"$vm/disk305.json"
+shasum -a 256 "$package/SHA256SUMS" "$map" "$disk" >"$vm/provenance305.txt"
+```
+
+Run pressure-curve251.py with the package, map, backing disk and the four
+run directories in ascending memory order. Require Solaris prtconf RAM,
+8 planes, matching backing and hashes, the saved documents, the 17 render
+probes and consistent disk counters. Also run report-suite251.sh and
+compare-suite251.py --check-render for the 16 MiB comparison against 302.
+The launch table includes only /export/home/lo37/libreoffice/ in open and
+reopen intervals. Count repeat bytes separately inside each launch, with
+read-ahead. Lookup covers .dynsym, .dynstr, .hash, .gnu.version and
+.gnu.version_r. Guest totals cover the full workload including swap and
+other processes. CPU, major faults, RSS and brk are sampled office process
+metrics. Do not infer latency from driver waits or interpret brk as total
+heap consumption.

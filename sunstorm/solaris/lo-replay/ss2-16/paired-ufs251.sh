@@ -11,7 +11,15 @@ case "$app" in
     draw) ext=odg; menu='Page.*Shape|LibreOfficeDev Draw';;
     *) exit 2;;
 esac
-grep -qx ram_MiB=16 "$vm/test-mode.txt"
+ram=${SST251_CURVE_RAM:-16}
+case "$ram" in
+    16) role=qualification ;;
+    32|48) role=memory-development ;;
+    64) role=ui-development ;;
+    *) exit 2 ;;
+esac
+grep -qx "ram_MiB=$ram" "$vm/test-mode.txt"
+grep -qx "role=$role" "$vm/test-mode.txt"
 grep -qx disk_bytes_per_second=4194304 "$vm/test-mode.txt"
 mkdir "$dest"
 out=$dest/$app
@@ -82,7 +90,7 @@ finish(){
             io "$mode-exit" 0
             cp "$vm/symbol-io.tsv" "$out-io.tsv"
             if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
-                python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest"
+                python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest" --curve-ram "$ram"
             fi
             return
         fi
@@ -94,6 +102,9 @@ finish(){
 if [[ ${SST251_CHECK_DEPTH:-0} == 1 ]]; then
     # Check the actual qualification display before starting disk counters.
     offset=$(wc -c <"$vm/serial.log")
+    if [[ -n ${SST251_CURVE_RAM:-} ]]; then
+        type_text $'/usr/sbin/prtconf | grep Memory >/dev/cua/a\n'
+    fi
     type_text $'/usr/openwin/bin/xdpyinfo | grep depth >/dev/cua/a\n'
     for attempt in {1..30}; do
         tail -c "+$((offset+1))" "$vm/serial.log" >"$out-depth.txt"
@@ -101,6 +112,9 @@ if [[ ${SST251_CHECK_DEPTH:-0} == 1 ]]; then
         sleep 1
     done
     grep 'depth of root window: *8 planes' "$out-depth.txt"
+    if [[ -n ${SST251_CURVE_RAM:-} ]]; then
+        grep -Ei "^Memory size: +$ram +Megabytes" "$out-depth.txt"
+    fi
 fi
 type_text $'cd /var/tmp; umask 077; mount -F lofs -o ro /export/home/lo37 /mnt\n'
 if [[ $app = draw ]]; then

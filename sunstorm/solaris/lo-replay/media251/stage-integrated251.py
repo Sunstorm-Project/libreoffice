@@ -405,7 +405,15 @@ def assemble(args):
                 require(digest(target) == paths[rel], rel)
                 target.write_bytes(data)
                 paths[rel] = digest(target)
-        if b'sst-record251' in (out/program/'libconfigmgrlo.so').read_bytes():
+        config_image = (out/program/'libconfigmgrlo.so').read_bytes()
+        if '.panels251'.encode('utf-16-be') in config_image or b'.panels251' in config_image:
+            panels = runpy.run_path(str(here/'panel-state251.py'))
+            for old, new in panels['plan'](out/'libreoffice/share/registry').items():
+                rel = old.relative_to(out)
+                require(digest(old) == paths[rel], rel)
+                old.rename(new)
+                paths[new.relative_to(out)] = paths.pop(rel)
+        if b'sst-record251' in config_image:
             records = runpy.run_path(str(here/'filter-records251.py'))
             for target, data in records['stage'](out/'libreoffice/share/registry').items():
                 rel = target.relative_to(out)
@@ -425,6 +433,13 @@ def assemble(args):
                     require(engine not in audit['Image'](path).needed, path)
         if args.shared_fonts:
             font['verify'](out/program, audit['Image'])
+        if args.direct_registrations:
+            direct = runpy.run_path(str(here/'direct-registrations251.py'))
+            rel = program/'services/services.rdb'
+            target = out/rel
+            require(digest(target) == paths[rel], rel)
+            target.write_bytes(direct['resolve'](out/program, target.read_bytes()))
+            paths[rel] = digest(target)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
@@ -463,6 +478,7 @@ if __name__ == '__main__':
     parser.add_argument('--flat-cairo', type=Path)
     parser.add_argument('--defer-menu', action='store_true')
     parser.add_argument('--filter-defaults', action='store_true')
+    parser.add_argument('--direct-registrations', action='store_true')
     parser.add_argument('--registry-layout', action='store_true')
     parser.add_argument('--refresh-shared', action='store_true')
     parser.add_argument('--provider-index', action='store_true')

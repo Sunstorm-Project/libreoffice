@@ -120,12 +120,13 @@ if __name__ == '__main__':
     p.add_argument('--modes', nargs='+', choices=('open','reopen'), default=['open','reopen'])
     p.add_argument('--marked', action='store_true')
     p.add_argument('--folder',type=Path)
+    p.add_argument('--curve-ram', type=int, choices=(16,32,48,64), default=16)
     args = p.parse_args()
     if args.folder and len(args.apps)!=1:
         p.error('--folder requires one application')
     settings = (args.vm/'test-mode.txt').read_text().splitlines()
-    if 'ram_MiB=16' not in settings or 'disk_bytes_per_second=4194304' not in settings:
-        p.error('expected 16 MiB and 4 MiB/s')
+    if f'ram_MiB={args.curve_ram}' not in settings or 'disk_bytes_per_second=4194304' not in settings:
+        p.error(f'expected {args.curve_ram} MiB and 4 MiB/s')
     if args.marked:
         print('phase first_sample last_sample peak_rss_KiB peak_brk_KiB cpu_ms minor major guest_read_B guest_write_B')
     else:

@@ -79,10 +79,12 @@ def check_render(vm):
     print(vm.name, 'all 17 content probes matched batch 173')
 
 
-def counters(vm):
+def counters(vm, *, curve_ram=16):
     settings = dict(line.split('=', 1) for line in (vm/'test-mode.txt').read_text().splitlines())
+    roles = {16: 'qualification', 32: 'memory-development',
+             48: 'memory-development', 64: 'ui-development'}
     if (settings['role'], settings['ram_MiB'], settings['disk_bytes_per_second']) != (
-            'qualification', '16', '4194304'):
+            roles[curve_ram], str(curve_ram), '4194304'):
         raise ValueError(settings)
     expected = []
     for app, (_, _, phases) in apps.items():

@@ -12,8 +12,8 @@ apps = tuple(suite['apps'])
 MiB = 1048576
 
 
-def measure(vm, blockmap, *, exit_samples=None):
-    counters = suite['counters'](vm)
+def measure(vm, blockmap, *, exit_samples=None, curve_ram=16):
+    counters = suite['counters'](vm, curve_ram=curve_ram)
     extents = traffic['extents'](blockmap, False)
     names = {}
     for row in blockmap.read_text().splitlines():
