@@ -8555,3 +8555,155 @@ utility had no reads during the workload. Both cached runs touched six
 font files versus 31 before setup. Check performance on larger documents,
 target-side missing providers, changed font installations and physical
 hardware separately. The 16 MiB responsiveness target remains open.
+
+
+### SS2 allocation lifetimes across all three applications (311–313)
+
+Use a private copy of the 310 development package. Keep heap251.so and
+the instrumented launcher outside the normal installation. Commands below
+use the media251 and ss2-16 directories as `$m` and `$u` respectively.
+
+Cross-build the helper in the 2.5.1 SDK environment. Bring only the
+resulting shared object back to the Mac.
+
+    bash "$m/heap251.sh" "$work/heap251.so"
+
+From the Mac, make a separate stage, validate the marker and the entire
+input inventory, then create the usual UFS install medium.
+
+    python3 "$u/heap-stage251.py" "$stage310" "$work/heap251.so" "$work/diagnostic"
+    python3 "$u/package-ufs251.py" "$work/diagnostic" --iso "$work/suite.iso"
+    python3 "$u/check-heap-report251.py"
+    clang -Wall -Wextra -Werror -O2 -bundle -undefined dynamic_lookup \
+        -I"$QEMU_SRC/include/plugins" $(pkg-config --cflags --libs glib-2.0) \
+        "$u/heap-events251.c" -o "$work/heap-events251.dylib"
+    clang -Wall -Wextra -Werror -O2 -Wl,-dead_strip -Wl,-undefined,dynamic_lookup \
+        -I"$QEMU_SRC/include/plugins" $(pkg-config --cflags --libs glib-2.0) \
+        "$u/check-heap-events251.c" -o "$work/check-events"
+    "$work/check-events"
+
+Install on a new SS2 disk, run the 310 font setup and verify the stopped
+installation with package-ufs251.py. Run paired-ufs251.sh on a fresh
+child, in Calc, Writer, Draw order. Use 64 MiB, the 4 MiB/s cap, 8 planes,
+fresh profiles, SST251_EXECUTED=1, SST251_PHASE_MARKS=1 and
+SST251_CURVE_RAM=64. Pass the following plugin option only to this
+single-vCPU diagnostic guest in its private working directory.
+
+    -plugin "$work/heap-events251.dylib,out=heap-events.log,phase=phase52"
+
+The preload library resolves malloc, free and realloc in Solaris libc.
+The 2.5.1 calloc path uses the malloc PLT entry. Exercise calloc, resize
+and free on every launch and reject a failed probe. Capture up to ten
+saved SPARC call PCs after flushing register windows. The host callback
+reads only the marked stack record. Keep pointer tracking on the host
+and omit heap addresses and payloads from the output. Closing the
+single-CPU emulator cleanly writes the final record.
+
+    python3 "$u/heap-report251.py" "$vm" "$work/diagnostic/tree/libreoffice/program" \
+        "$link307" "$vm/heap-events.log" "$report" >"$work/summary.tsv"
+
+The optional --symbols argument takes unstripped SPARC shared objects
+with their original basenames. Relink the 305 configuration, 310 UNO
+helper and 223 string builds before stripping. Use the read-only frame
+layout for SAL. Require the same .text bytes and positions as the
+installed images. The private launcher selects pipewake/libuno_sal.so.3.
+Include the three 303 application libraries and the matching
+UNO core library for module-level symbols. Use the 307 executable map only with its checked text digest.
+
+The host records the state at the end of each interval before applying
+the first event of the next one. The 31 markers include six launch
+starts and 25 graphical checkpoints. A new process starts a new history.
+An in-place or moved resize begins a new allocation lifetime. A failed
+nonzero resize preserves the old lifetime. A missing free or a reused
+address can distort totals. Report unmatched releases and replaced
+addresses separately. Unobserved or internal allocator paths, stack,
+mapped files and allocator bookkeeping are outside this measurement.
+The running peak covers each interval, including its starting balance.
+
+The group table reports the first non-runtime caller in each sampled
+stack where available. The table separates 4080-byte SAL page requests
+from their callers. A pooled page can serve many subsequent clients.
+The size buckets count requests up to 64 bytes and at least 16 KiB.
+Roundup8 is a model of padding to an eight-byte boundary. Never use
+these diagnostics for timing or assign the entire heap break to
+observed live requests.
+
+In 311 the first Calc launch produced three starts at phase one.
+The probe inherited by child processes reset the host history. Reject
+that run. In 312 check the Solaris process name at initialization and
+the process ID on every allocator callback. The host rejects extra
+starts, broken phase sequences, malformed records, incorrect live
+balances, missing maps and incomplete termination. The diagnostic
+manifest SHA256 is
+57f61cae00ef8c87a7d1d68cebc84ad11f528ad3a30d52df24eb9b6778f54db1.
+In 312 the launcher used grep -q, which failed on the guest. In 313
+redirect the matching grep output to /dev/null and check its status.
+The private 3,206-file manifest SHA256 is
+2670d3d3047b0095377d313a19a32adf6154879decef731866611d1412924da2.
+
+Validate the three saved files with saved(), both sample sequences
+per application with samples(), and the 17 content probes with
+check_render() from compare-suite251.py. Keep its 16 MiB counter gate
+intact. Only compare images between this 64 MiB SS2 and the 310 16 MiB
+reference. Twenty of 25 full frames matched exactly. The other four
+Writer frames and one Draw frame differed in 2 by 16 or 2 by 17 pixel
+rectangles at the insertion point. All 17 content probes matched.
+The sheet retained 21 and its doubled result, the two paragraphs in
+Writer persisted and the drawing retained all 24 page labels.
+
+| 313 QEMU SS2 | Open B | At save B | Open B surviving to save | Reopen B | Reopen blocks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 4343122 | 5235807 | 4276049 | 5449039 | 65534 |
+| Writer | 4165840 | 6134707 | 4098379 | 4548094 | 34321 |
+| Draw | 5523158 | 6076227 | 5393389 | 5571143 | 38524 |
+
+Each row spans two independent processes. Between 97.65% and 98.46%
+of the initially live requested bytes survived to save. The final
+graphical checkpoints recorded 2 to 5 unmatched releases and 50 to
+161 replacements per process. Do not infer leaks or add the three
+applications together. Each open has 922080 to 962880 bytes of SAL
+chunks, 628928 to 666028 attributed to configuration management and
+552004 to 645094 to the UNO core. At Writer save, 18169 EditEngine
+requests account for 794612 live bytes, only 7948 of them from startup.
+
+The second launch, phase 9, has 21399 row and 2340 column tree nodes
+of 20 requested bytes each. Both stacks pass through
+ScTable::UpdatePageBreaks and ScGridWindow::InitiatePageBreaksTimer.
+The 474780 bytes exclude allocator overhead. This identifies an
+automatic pagination cost on a two-cell sheet. Manual page breaks
+and printing still need their original semantics.
+
+### Initial string capacity in private SAL (314)
+
+The diagnostic identified retained 4106-byte bootstrap buffers and
+522-byte URI buffers. Reserve for the input length with bounded
+initial sizes. Keep normal growth and the existing page allocator.
+Use the same control library and combined link inputs as the 223
+read-only frame build. Include bootstrap and uri when generating
+the compiler command list.
+
+    export SST251_COMPACT_STRINGS=1 SST251_STRING_BANDS=1 SST251_READONLY_FRAMES=1
+    export SST251_CONTROL="$control" SST251_LIBS=/out/media251/combined
+    SST251_SIZED_BUFFERS=1 bash "$m/string-pages251.sh"
+    SST251_SIZED_BUFFERS=0 bash "$m/string-pages251.sh"
+    bash "$m/check-string-capacity251.sh" "$staged_sal_directory" "$work/check-strings"
+
+The disabled build reproduced the original 456500-byte library with
+SHA256 dd060123355abe48f80c24df758cbd3ace34e137250a2d45c93d7cc4faeb43e2.
+The five shared string objects matched. The new 450812-byte library
+has SHA256 73bae004ffe44a928ab2f462fa56b759ebd6e86e9456db4b0e0a7e00a66fb1fd.
+The two additional translation units use the replay size optimization
+flags. Repeat the 310 stage with only --compact-sal changed. Verify
+the unchanged ABI and dependencies, launcher, relocations, all 228
+images, 16 SDK dependencies and 3205 files. The only changed path is
+pipewake/libuno_sal.so.3. The manifest SHA256 is
+ff4a31fdb3b14ae023495f63ff28642f6310c74df0d44c79da6f9c4fa3b769af.
+
+Use a separate private test directory on a fresh 64 MiB 8-plane SS2.
+Run the same SPARC consumer twice, selecting the control directory
+then the candidate pipewake directory first in LD_LIBRARY_PATH,
+followed by the installed program directory, /usr/openwin/lib and
+/usr/dt/lib. Both passed 19 lengths, five reference cases and a long
+expansion. Font setup and the offline UFS comparison passed.
+This exercises the SAL API only. The graphical trace above uses the
+previous library. No new 16 MiB paging or hardware result is claimed.

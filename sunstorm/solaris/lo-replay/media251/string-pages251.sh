@@ -10,7 +10,13 @@ o=${SST251_LIBS:-$m/combined}
 cc=sparc-sun-solaris2.7-gcc
 u=/tmp/lo-sdk251/usr
 args=()
-for unit in strimp string ustring strbuf ustrbuf; do
+units=(strimp string ustring strbuf ustrbuf)
+case ${SST251_SIZED_BUFFERS:-0} in
+    0) ;;
+    1) units+=(bootstrap uri) ;;
+    *) exit 2 ;;
+esac
+for unit in "${units[@]}"; do
     args+=(-W "/src/sal/rtl/$unit.cxx")
 done
 for lib in $(cat /tmp/desktop251-local/stock251/members) libuno_sal.so.3; do
@@ -24,9 +30,12 @@ else
 fi
 cp "$recipes/string-pages251.hxx" "$trial/"
 cd "$trial"
-python3 - <<'PY'
+if [[ ${SST251_SIZED_BUFFERS:-0} == 1 ]]; then
+    python3 "$recipes/string-capacity251.py" /src/sal/rtl
+fi
+python3 - "${units[@]}" <<'PY'
 from pathlib import Path
-import os, shlex, subprocess
+import os, shlex, subprocess, sys
 p = Path('/src/sal/rtl/strimp.cxx')
 code = p.read_text()
 for name, old, new in [('rtl_allocateString', 'malloc', 'allocate'),
@@ -42,7 +51,7 @@ objects = Path('/tmp/lo-sdk251/pipewake/list').read_text().split()
 for stem in ('pipe', 'socket'):
     if objects.count('/tmp/lo-sdk251/pipewake/'+stem+'.o') != 1:
         raise ValueError('missing Solaris wakeup object '+stem)
-for unit in ['strimp', 'string', 'ustring', 'strbuf', 'ustrbuf']:
+for unit in sys.argv[1:]:
     path = 'sal/rtl/'+unit
     line, = [l for l in lines if ' -c $S/'+path+'.cxx ' in l]
     cmd = line[line.index('sparc-sun-solaris2.7-g++ '):]
@@ -57,9 +66,10 @@ for unit in ['strimp', 'string', 'ustring', 'strbuf', 'ustrbuf']:
         raise ValueError(unit)
     args[i] = str(Path.cwd()/(unit+'.o'))
     objects[objects.index(old)] = args[i]
-    if unit == 'strimp':
-        args[args.index(str(p))] = str(Path.cwd()/'strimp.cxx')
+    if unit in ('strimp', 'bootstrap', 'uri'):
+        args[args.index('/src/'+path+'.cxx')] = str(Path.cwd()/(unit+'.cxx'))
         args.append('-I/src/sal/rtl')
+    if unit == 'strimp':
         for flag in ('SST251_COMPACT_STRINGS', 'SST251_STRING_STATS', 'SST251_STRING_BANDS'):
             if os.environ.get(flag) == '1':
                 args.append('-D'+flag)

@@ -1,0 +1,42 @@
+"""Create separate SS2 diagnostic media. The source stage stays immutable."""
+import argparse
+import hashlib
+from pathlib import Path
+import runpy
+import shutil
+
+media = runpy.run_path(str(Path(__file__).with_name('package-ufs251.py')))
+
+
+def stage(package, helper, dest):
+    manifest = media['inventory'](package)
+    original = package/'tree'/'office-run.sh'
+    launch = original.read_text()
+    prefix = '"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" --norestore'
+    marker = bytes.fromhex('0314d4d582106000c222000081c3e00801000000')
+    binary = helper.read_bytes()
+    if (binary[:6] != b'\x7fELF\x01\x02' or binary[16:20] != b'\0\3\0\2' or
+            binary.count(marker) != 1 or 'heap251.so' in manifest or
+            launch.count(prefix) != 1 or 'LD_PRELOAD' in launch):
+        raise ValueError('invalid SPARC helper or unexpected launcher')
+    launch = launch.replace(prefix, 'LD_PRELOAD=/mnt/heap251.so ' + prefix)
+    launch += "\ngrep '^heapmap251 ' log >/dev/cua/a\ngrep '^heapmap251 end$' log >/dev/null\n"
+    dest.mkdir()
+    tree = dest/'tree'
+    shutil.copytree(package/'tree', tree)
+    (tree/'office-run.sh').write_text(launch)
+    shutil.copyfile(helper, tree/'heap251.so')
+    (tree/'heap251.so').chmod(0o755)
+    digest = {k: v[0] for k, v in manifest.items()}
+    for file in ('office-run.sh', 'heap251.so'):
+        digest[file] = hashlib.sha256((tree/file).read_bytes()).hexdigest()
+    (dest/'SHA256SUMS').write_text(''.join(f'{digest[k]}  {k}\n' for k in sorted(digest)))
+    media['inventory'](dest)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ('package', 'helper', 'dest'):
+        parser.add_argument(arg, type=Path)
+    opts = parser.parse_args()
+    stage(opts.package, opts.helper, opts.dest)
