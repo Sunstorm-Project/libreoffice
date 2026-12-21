@@ -22,7 +22,8 @@ with tempfile.TemporaryDirectory() as tmp:
     budget['adapt'](root)
     schema = (root/budget['schema']).read_text()
     ET.fromstring(schema)
-    for name, (_, limit) in budget['limits'].items():
+    for name, limit in [('GlyphsCacheSize', 262144), ('TextRunsCacheSize', 24576),
+                        ('GraphicMemoryLimit', 1048576)]:
         prop = schema.split('<prop oor:name="'+name+'"', 1)[1].split('</prop>', 1)[0]
         assert '<value>'+str(limit)+'</value>' in prop
     try:

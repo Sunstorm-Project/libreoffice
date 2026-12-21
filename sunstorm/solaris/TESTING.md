@@ -2749,8 +2749,9 @@ the candidates in the response file and order script, repeat 119 and
 120 and confirm the three application images before ordering match 119.
 The four-library audit and relocation checks passed.
 
-For the fixed test disk apply cache-budget.py defaults() to the staged
-main.xcd, padding trailing whitespace to the prior file size. Validate
+The fixed test disk used the three cache limits with trailing whitespace
+to preserve the original registry extent. Section 366 retains that
+padding when generating the combined defaults from the base registry. Validate
 XML and compare the entire overlay against the expected raw disk. Use
 the 115 package with the four combined libraries, revised configuration
 library and updated defaults. Keep the 117 plugin. Do not attribute
@@ -3438,7 +3439,7 @@ paging and CPU including repeated small operations.
 
 ### Shared drawing surfaces and Writer repaint
 
-Apply drawing-buffers.py during replay. For the cached SPARC comparison,
+Apply cache-budget.py and drawing-buffers.py during replay. For the cached SPARC comparison,
 recompile drawinglayer/source/processor2d/vclhelperbufferdevice and
 svx/source/svdraw/sdrpaintwindow in the core and sw/source/core/view/viewsh
 in Writer, with the module include paths before VCL resource headers.
@@ -10970,7 +10971,7 @@ back to a scratch checkout. SDK libraries remain external to the package.
 | Path | Contents |
 | --- | --- |
 | base | Unpacked application tree with the unmodified runtime controls |
-| support | main.xcd and the pipewake libuno_sal.so.3 control |
+| support | The pipewake libuno_sal.so.3 control. Section 366 derives main.xcd from base. |
 | config_extensions.h | Generated target configuration header |
 | libraries | Shared components in the staging library inventory |
 | engine/original | Four pre-unwind engine controls with shared fonts |
@@ -11195,3 +11196,41 @@ The package comparison matched all 3226 files, modes and manifest entries,
 including the same manifest digest as section 362. Program checks covered
 229 office images and 16 SDK dependencies. The launcher check used host
 stand-ins. This run provides no new guest or hardware measurements.
+
+### One source for the seven cache and repaint defaults (366)
+
+Run the normal application replay from section 364. cache-budget.py
+updates Common.xcs once. drawing-buffers.py and embedded-cache.py now
+own only the C++ changes. The SS2 staging command in section 361 reads
+main.xcd from base/libreoffice/share/registry. Omit support/main.xcd.
+
+For the intermediate XML check, use package trees before the later
+registry splits. Pass the previous package followed by the new ones.
+The check constructs the expected seven edits independently. Run the
+other checks inside a Git checkout of the pinned application source.
+
+    python3 media251/check-drawing-buffers251.py "$before" "$after"
+    python3 media251/check-cache-budget251.py
+    python3 media251/check-font-demand251.py
+    python3 media251/check-document-release251.py
+
+The former staging path required a saved registry with three changed
+limits and five trailing spaces. The current builder changes only the
+expected defaults inside the Common schema, preserving configuration
+data, other schemas and the original padding convention. The two
+OLE_Objects properties are resolved by their respective groups.
+Unexpected upstream values require review. The staging transform accepts
+previously configured values and can run twice without additional changes.
+
+The source replay matched all 146 files. The unmodified registry, the
+three-limit intermediate, the direct repaint intermediate and the
+completed registry produced identical results. Missing, duplicate and
+invalid fields were rejected. A PaintBuffer configuration override
+survived byte for byte. The host C++ tests covered cache accounting,
+eviction, oversized entries, 4096 font sets, cache reset, document close,
+idle coalescing and shutdown.
+
+The SS2 assembly ran without a registry in support. Its 3226 files,
+modes and complete manifest matched section 365. Program inventory
+and host launcher checks passed. This removes a build input and does
+not change the shipped cache sizes or establish a runtime saving.

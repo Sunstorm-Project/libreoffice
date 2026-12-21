@@ -1,19 +1,6 @@
 """Solaris direct repaint defaults and bounded drawing scratch retention."""
 from pathlib import Path
-import re
 import sys
-
-
-def defaults(text):
-    for name in ('PaintBuffer', 'OverlayBuffer'):
-        prop = f'<prop oor:name="{name}" oor:type="xs:boolean" oor:nillable="false">'
-        pattern = re.escape(prop) + r'(?:(?!</prop>).)*?<value>(true|false)</value>'
-        matches = list(re.finditer(pattern, text, re.S))
-        if len(matches) != 1 or text.count(prop) != 1:
-            raise ValueError(f'Unexpected Drawinglayer schema for {name}')
-        start, end = matches[0].span(1)
-        text = text[:start] + 'false' + text[end:]
-    return text
 
 
 def replace(text, old, new):
@@ -41,7 +28,6 @@ def viewport(text):
 
 
 def adapt(root):
-    schema = root/'officecfg/registry/schema/org/openoffice/Office/Common.xcs'
     writer = root/'sw/source/core/view/viewsh.cxx'
     overlay = root/'svx/source/svdraw/sdrpaintwindow.cxx'
     scratch = root/'drawinglayer/source/processor2d/vclhelperbufferdevice.cxx'
@@ -76,7 +62,6 @@ def adapt(root):
         aGuard.unlock();
         buffer.disposeAndClear();
     }""")
-    schema.write_text(defaults(schema.read_text()))
     writer.write_text(viewport(view))
     overlay.write_text(paint)
     scratch.write_text(buf)

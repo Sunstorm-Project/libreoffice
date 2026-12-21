@@ -1,6 +1,6 @@
 """Set SS2 schema defaults and charge retained storage in the VCL layout caches."""
 from pathlib import Path
-import re
+from xml.parsers import expat
 import sys
 
 schema = 'officecfg/registry/schema/org/openoffice/Office/Common.xcs'
@@ -9,18 +9,69 @@ runs = 'vcl/source/text/TextLayoutCache.cxx'
 fonts = 'vcl/source/font/fontcache.cxx'
 lru = 'include/o3tl/lru_map.hxx'
 glyph_header = 'include/vcl/glyphitemcache.hxx'
-limits = {'GlyphsCacheSize': (20000000, 262144), 'TextRunsCacheSize': (100000, 24576),
-          'GraphicMemoryLimit': (300000000, 1048576)}
+# Keyed by schema path, never by property name alone. A policy override in
+# component-data can have exactly the same group and property names.
+settings = {
+    'Cache/Font/GlyphsCacheSize': ('long', '20000000', '262144'),
+    'Cache/Font/TextRunsCacheSize': ('long', '100000', '24576'),
+    'Cache/GraphicManager/GraphicMemoryLimit': ('int', '300000000', '1048576'),
+    'Cache/DrawingEngine/OLE_Objects': ('int', '200', '2'),
+    'Cache/Writer/OLE_Objects': ('int', '20', '2'),
+    'Drawinglayer/PaintBuffer': ('boolean', 'true', 'false'),
+    'Drawinglayer/OverlayBuffer': ('boolean', 'true', 'false'),
+}
 
 
-def defaults(xml):
-    # Patch only schema defaults. Keep policy, user and installation updates intact.
-    for name, (old, new) in limits.items():
-        pattern = r'(<prop oor:name="'+name+r'"[^>]*>(?:(?!</prop>).)*?<value>)'+str(old)+r'(?=</value>)'
-        xml, count = re.subn(pattern, lambda match: match[1]+str(new), xml, flags=re.S)
-        if count != 1:
-            raise ValueError((name, count))
-    return xml
+def defaults(xml, *, staged=False):
+    # Patch only the value spans. Serializing a whole XCD would change the
+    # byte layout used later when separating on-demand configuration trees.
+    data = xml.encode('utf-8')
+    parser = expat.ParserCreate()
+    stack, seen, edits = [], set(), {}
+    schema_root = ['oor:data'] if staged else []
+    component = schema_root + ['Common', 'component']
+
+    def start(tag, attrs):
+        if (stack == schema_root and tag == 'oor:component-schema'
+                and attrs.get('oor:package') == 'org.openoffice.Office'
+                and attrs.get('oor:name') == 'Common'):
+            stack.append('Common')
+        elif stack[:len(component)] == component and tag in ('group', 'prop'):
+            stack.append(attrs.get('oor:name', ''))
+            key = '/'.join(stack[len(component):])
+            if key in settings:
+                if (key in seen or tag != 'prop' or attrs.get('oor:type') != 'xs:'+settings[key][0]
+                        or attrs.get('oor:nillable') != 'false'):
+                    raise ValueError('unexpected cache property '+key)
+                seen.add(key)
+        else:
+            if tag == 'value' and stack[:len(component)] == component:
+                key = '/'.join(stack[len(component):])
+                if key in seen:
+                    _, old, new = settings[key]
+                    offset = parser.CurrentByteIndex
+                    prior = new if staged and data.startswith(f'<value>{new}</value>'.encode(), offset) else old
+                    if key in edits or not data.startswith(f'<value>{prior}</value>'.encode(), offset):
+                        raise ValueError('unexpected cache default '+key)
+                    edits[key] = (offset+len('<value>'), len(prior), new.encode())
+            stack.append(tag)
+
+    parser.StartElementHandler = start
+    parser.EndElementHandler = lambda tag: stack.pop()
+    try:
+        parser.Parse(data, True)
+    finally:
+        parser.StartElementHandler = parser.EndElementHandler = None
+    if edits.keys() != settings.keys():
+        raise ValueError(('missing cache defaults', sorted(settings.keys()-edits.keys())))
+    # Preserve the original fixed-extent registry padding from the three
+    # memory limits, including when a preconfigured registry is restaged.
+    padding = sum(n-len(value) for name, (_, n, value) in edits.items()
+                  if settings[name][0] == 'long' or name.endswith('/GraphicMemoryLimit'))
+    result = bytearray(data)
+    for offset, size, replacement in reversed(edits.values()):
+        result[offset:offset+size] = replacement
+    return result.decode('utf-8') + (' '*padding if staged else '')
 
 
 def once(source, old, new):

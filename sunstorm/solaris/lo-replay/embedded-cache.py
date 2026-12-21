@@ -1,24 +1,9 @@
 """Bound inactive embedded objects without starting a timer for ordinary edits."""
 from pathlib import Path
-import re
 import sys
 
 
-def defaults(text):
-    for group, old in [('DrawingEngine', 200), ('Writer', 20)]:
-        pattern = (rf'<group oor:name="{group}">(?:(?!</group>|<group ).)*?'
-                   r'<prop oor:name="OLE_Objects" oor:type="xs:int" oor:nillable="false">'
-                   r'(?:(?!</prop>).)*?<value>([0-9]+)</value>')
-        matches = list(re.finditer(pattern, text, re.S))
-        if len(matches) != 1 or matches[0][1] not in (str(old), '2'):
-            raise ValueError(f'Unexpected embedded object limit in {group}')
-        a, b = matches[0].span(1)
-        text = text[:a] + '2' + text[b:]
-    return text
-
-
 def adapt(root):
-    schema = root/'officecfg/registry/schema/org/openoffice/Office/Common.xcs'
     path = root/'svx/source/svdraw/svdetc.cxx'
     text = path.read_text()
 
@@ -79,7 +64,6 @@ OLEObjCache::~OLEObjCache()
     }""")
     change('    if (maObjs.empty())\n        mpTimer->Stop();',
            '    if (mpTimer && maObjs.size() <= mnSize)\n        mpTimer->Stop();')
-    schema.write_text(defaults(schema.read_text()))
     path.write_text(text)
 
 

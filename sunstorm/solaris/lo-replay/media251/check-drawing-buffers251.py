@@ -1,48 +1,75 @@
-"""Check the registry delta against the previous staged package."""
+"""Check all SS2 cache defaults while preserving unrelated registry content."""
 from pathlib import Path
 import runpy
 import sys
 import xml.etree.ElementTree as ET
+from xml.parsers.expat import ExpatError
 
-defaults = runpy.run_path(str(Path(__file__).resolve().parents[1]/'drawing-buffers.py'))['defaults']
-embedded = runpy.run_path(str(Path(__file__).resolve().parents[1]/'embedded-cache.py'))['defaults']
+patch = runpy.run_path(str(Path(__file__).resolve().parents[1]/'cache-budget.py'))['defaults']
 registry = Path('tree/libreoffice/share/registry/main.xcd')
-old = (Path(sys.argv[1])/registry).read_bytes()
-expected = old
-for name in ('PaintBuffer', 'OverlayBuffer'):
-    start = f'<prop oor:name="{name}" oor:type="xs:boolean" oor:nillable="false">'.encode()
-    if old.count(start + b'<value>true</value>') != 1:
-        raise ValueError(name)
-    expected = expected.replace(start + b'<value>true', start + b'<value>false')
-    for invalid in (old.replace(start, b''), old + start, old.replace(start + b'<value>true', start + b'<value>invalid')):
-        try:
-            defaults(invalid.decode())
-        except ValueError:
-            continue
-        raise ValueError(f'Accepted invalid schema for {name}')
-if defaults(expected.decode()).encode() != expected:
-    raise ValueError('Defaults changed on second pass')
-before = expected
-for group, limit in [('DrawingEngine', 200), ('Writer', 20)]:
-    prefix = f'<group oor:name="{group}"><prop oor:name="OLE_Objects" oor:type="xs:int" oor:nillable="false"><value>'.encode()
-    field = prefix + str(limit).encode() + b'</value>'
-    if expected.count(field) != 1:
-        raise ValueError(group)
-    for invalid in (before.replace(field, b''), before.replace(field, prefix + b'3</value>'), before + before):
-        try:
-            embedded(invalid.decode())
-        except ValueError:
-            continue
-        raise ValueError(f'Accepted unexpected schema for {group}')
-    expected = expected.replace(field, prefix + b'2</value>')
-for data in (before, expected):
-    if embedded(data.decode()).encode() != expected:
-        raise ValueError('Unexpected embedded object defaults')
+
+
+def defaults(data):
+    return patch(data.decode('utf-8'), staged=True).encode('utf-8')
+
+
+def reject(data, name):
+    try:
+        defaults(data)
+    except (ValueError, ExpatError):
+        return
+    raise ValueError('accepted invalid registry for '+name)
+
+
 if len(sys.argv) < 3:
     raise ValueError('Supply a previous package and at least one new package')
+old = (Path(sys.argv[1])/registry).read_bytes()
+expected = old
+# Independent expected XML for the packed registry, including fixed-disk
+# padding when starting from the original large-memory configuration.
+for name, kind, before, after in (
+    ('GlyphsCacheSize', 'long', '20000000', '262144'),
+    ('TextRunsCacheSize', 'long', '100000', '24576'),
+    ('GraphicMemoryLimit', 'int', '300000000', '1048576'),
+    ('PaintBuffer', 'boolean', 'true', 'false'),
+    ('OverlayBuffer', 'boolean', 'true', 'false'),
+    ('DrawingEngine', 'int', '200', '2'),
+    ('Writer', 'int', '20', '2'),
+):
+    ole = name in ('DrawingEngine', 'Writer')
+    key = 'OLE_Objects' if ole else name
+    start = (f'<group oor:name="{name}">' if ole else '').encode()
+    start += f'<prop oor:name="{key}" oor:type="xs:{kind}" oor:nillable="false"><value>'.encode()
+    field = start + before.encode() + b'</value>'
+    replacement = start + after.encode() + b'</value>'
+    if old.count(field) == 0 and old.count(replacement) == 1:
+        field = replacement
+    if old.count(field) != 1:
+        raise ValueError(name)
+    reject(old.replace(field, start+b'999</value>'), name)
+    reject(old.replace(start, start.replace(b'oor:name=', b'oor:other=')), name)
+    reject(old.replace(field, field+b'<value>3</value>'), name)
+    reject(old.replace(field, field+b'</prop>'+field[field.index(b'<prop '):]), name)
+    expected = expected.replace(field, replacement)
+    if not ole and kind != 'boolean':
+        expected += b' '*(len(field)-len(replacement))
+
+override = (b'<oor:component-data oor:name="Common" oor:package="org.openoffice.Office">'
+            b'<node oor:name="Drawinglayer"><prop oor:name="PaintBuffer" oor:type="xs:boolean"'
+            b' oor:nillable="false"><value>true</value></prop></node></oor:component-data>')
+
+
+def with_override(data):
+    return data.replace(b'</oor:data>', override+b'</oor:data>')
+
+
+if (defaults(old) != expected or defaults(expected) != expected
+        or defaults(with_override(old)) != with_override(expected) or override not in with_override(old)):
+    raise ValueError('unexpected registry delta or override change')
+reject(old+old, 'duplicate registry')
 for folder in sys.argv[2:]:
     data = (Path(folder)/registry).read_bytes()
     ET.fromstring(data)
     if data != expected:
         raise ValueError(f'Unexpected registry change in {folder}')
-    print(folder, 'only drawing and embedded cache defaults changed')
+    print(folder, 'seven cache defaults, registry overrides and reapplication checked')

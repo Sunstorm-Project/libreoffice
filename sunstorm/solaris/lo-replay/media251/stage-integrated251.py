@@ -190,9 +190,10 @@ def assemble(args):
     if args.interaction_handler:
         handler = runpy.run_path(str(here/'interaction-demand251.py'))
         selected[program/handler['library']] = args.interaction_handler
-    for name in ('pipewake/libuno_sal.so.3',
-                 'libreoffice/share/registry/main.xcd'):
-        selected[Path(name)] = args.support/Path(name).name
+    selected[Path('pipewake/libuno_sal.so.3')] = args.support/'libuno_sal.so.3'
+    registry_main = Path('libreoffice/share/registry/main.xcd')
+    require((base/registry_main).is_file(), registry_main)
+    cache = runpy.run_path(str(here.parent/'cache-budget.py'))
     if args.compact_sal:
         rel = Path('pipewake/libuno_sal.so.3')
         prior = selected[rel]
@@ -410,10 +411,8 @@ def assemble(args):
                 data = handler['registry'](src.read_text(encoding='utf-8')).encode('utf-8')
                 target.write_bytes(data)
                 expected = sha256(data).hexdigest()
-            elif rel == Path('libreoffice/share/registry/main.xcd'):
-                drawing = runpy.run_path(str(here.parent/'drawing-buffers.py'))
-                embedded = runpy.run_path(str(here.parent/'embedded-cache.py'))
-                data = embedded['defaults'](drawing['defaults'](src.read_text(encoding='utf-8'))).encode('utf-8')
+            elif rel == registry_main:
+                data = cache['defaults'](src.read_text(encoding='utf-8'), staged=True).encode('utf-8')
                 target.write_bytes(data)
                 expected = sha256(data).hexdigest()
             else:
