@@ -34,6 +34,22 @@ def digest(path):
     return h.hexdigest()
 
 
+def type_layout251(program_dir, prepared):
+    # Both providers must come from the same round-trip-checked writer run.
+    # Match the actual unmodified input in this stage before accepting output.
+    files = ('types.rdb', 'types/offapi.rdb')
+    result = {name: (prepared/name).read_bytes() for name in files}
+    for side in ('input', 'output'):
+        lines = []
+        for name in files:
+            value = (digest(program_dir/name) if side == 'input'
+                     else sha256(result[name]).hexdigest())
+            lines.append(value + '  ' + name + '\n')
+        require((prepared/(side+'.sha256')).read_bytes() == ''.join(lines).encode('ascii'),
+                'different type layout '+side)
+    return result
+
+
 def assemble(args):
     require(not args.glyph_slots or args.graphics_calls,
             'private Pixman slots require --graphics-calls')
@@ -486,6 +502,13 @@ def assemble(args):
                 require(digest(target) == paths[rel], rel)
                 target.write_bytes(data)
                 paths[rel] = digest(target)
+        if args.type_layout:
+            for name, data in type_layout251(out/program, args.type_layout).items():
+                rel = program/name
+                target = out/rel
+                require(digest(target) == paths[rel], rel)
+                target.write_bytes(data)
+                paths[rel] = digest(target)
         if args.registry_layout:
             pack = runpy.run_path(str(here/'registry-layout251.py'))['pack']
             for rel in (program/'types.rdb', program/'types/offapi.rdb'):
@@ -606,7 +629,9 @@ if __name__ == '__main__':
     parser.add_argument('--desktop-probe-reference', type=Path)
     parser.add_argument('--desktop-addresses', action='store_true')
     parser.add_argument('--bound-layout', action='store_true')
-    parser.add_argument('--registry-layout', action='store_true')
+    registries = parser.add_mutually_exclusive_group()
+    registries.add_argument('--registry-layout', action='store_true')
+    registries.add_argument('--type-layout', type=Path)
     parser.add_argument('--refresh-shared', action='store_true')
     parser.add_argument('--provider-index', action='store_true')
     parser.add_argument('--definition-index', action='store_true')

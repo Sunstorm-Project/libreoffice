@@ -10226,3 +10226,63 @@ pages. No modeled case increased in the selected layout.
 The streams are relocation inventories. They do not identify calls
 actually executed, Solaris resolution scope, fault counts, read-ahead
 or RAM saved. QEMU and physical measurements remain pending.
+
+### Cluster the UNO registry for local queries (348)
+
+Use the original type registries from the 347 program directory and
+the native tools in the pinned build environment. Run from media251.
+
+    bash type-layout-build251.sh "$original" "$work/ordered"
+    bash check-type-pages251.sh "$build344" "$original" "$work/ordered/out" "$work/pages"
+
+The first argument to the page check is the interface-bases-build251.sh
+output containing trial/reader.cxx and trial/manager.cxx. Copy the
+ordered providers into a separate program tree alongside the unchanged
+types/oovbaapi.rdb. Run check-interface-bases251.sh against this tree
+as in 344. Compare both queries and results to those from 344.
+
+The build modifies a private copy of unoidl-write.cxx. Keep common
+mandatory parent names on the root page. Pack module names with the
+tables and reuse NUL-terminated suffixes inside each namespace. Write
+all interface entities consecutively before the other leaves. Only
+standard UNOIDL offsets and indexed strings reach the guest. There is
+no additional reader, runtime index, speculative read or provider.
+
+The upstream writer recreated both original inputs byte for byte from
+the new files. The private writer reproduced its own output exactly.
+The native sanitizer run reproduced all 5531 reference results including
+provider precedence, malformed inputs, retry and full reflection.
+
+The page check instruments numeric reads, strings, binary searches
+and constant tables in the generated reader. It counts 4096-byte file
+pages reached after provider construction in independent successful
+lookups. The sum counts a page once per query. The distinct count
+counts it once per file for that query class. Neither includes filesystem
+read-ahead, cache eviction or any prediction of guest RAM saved.
+
+| Registry and query | Queries | Distinct pages | Sum | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| Core parents | 223 | 15 → 12 | 770 → 616 | 5 → 4 |
+| Core full | 436 | 15 → 14 | 1731 → 1700 | 9 → 8 |
+| Office parents | 1505 | 154 → 99 | 6499 → 5188 | 10 → 7 |
+| Office full | 4011 | 167 → 166 | 23522 → 22174 | 23 → 23 |
+
+The first layout increased the full core sum and maximum. Reject it.
+The final providers occupy 57191 and 677248 bytes, 7078 fewer in total.
+Stage as for 347 with --type-layout "$work/ordered/out". The historical
+--registry-layout option is mutually exclusive. Run the provider
+integrity check after staging.
+
+    python3 check-type-layout251.py "$original" "$work/ordered/out" "$installed"
+
+The two files were the only changed payloads in the 3225-file
+package. Staging rejected six damaged inputs and accepted the restored
+pair. The source, checksum, launcher, font, configuration, dependency
+(228 images and 16 SDK libraries), 14373 fixed call, 7081 address and
+12 client checks passed. SHA256SUMS digest
+29cfa29416697c5cfbcce923ae4ef46bd599ae37d0d036e5c579b22440ce25d7.
+
+The 347 guest uses the old registries. Compare the new files at first
+use, repeat use, edit and save in the next combined guest run. Separate
+registry reads from swap and whole-system traffic. Actual paging, CPU,
+working set and physical SPARC results for the new layout remain open.
