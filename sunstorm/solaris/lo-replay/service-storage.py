@@ -27,6 +27,7 @@ def share_components(h, s):
             OUString rdbFile;''', '')
     h = replace(h, '#include <memory>', '''#include <memory>
 #include <rtl/ref.hxx>
+#include <osl/module.h>
 #include <salhelper/simplereferenceobject.hxx>''')
     h = replace(h, old, '''            struct Registration final : salhelper::SimpleReferenceObject {
                 using Context = css::uno::Reference<css::uno::XComponentContext>;
@@ -37,6 +38,10 @@ def share_components(h, s):
                 OUString const loader, uri, environment, prefix;
                 Context const alienContext;
                 OUString const rdbFile;
+                // Borrow only successful process-lifetime loads. Both fields
+                // are protected by the owning ServiceManager's m_aMutex.
+                OUString resolved;
+                oslModule module = nullptr;
             };
             using Origin = rtl::Reference<Registration>;
             Origin origin;
@@ -80,6 +85,86 @@ void Parser::handleImplementation()''')
     s = re.sub(r'(implementation|j->second|rEntry\.second)->(loader|uri|environment|prefix|alienContext|rdbFile)\b',
                r'\1->origin->\2', s)
     return h, s
+
+
+def reuse_module(folder, s):
+    header = folder / 'loadsharedlibcomponentfactory.hxx'
+    source = folder / 'shlib.cxx'
+    signature = '''WrapperConstructorFn loadRegisteredConstructor(
+    OUString const & uri, OUString const & environment, OUString const & implementation,
+    OString const & symbol, oslModule & handle)'''
+    anchor = 'void loadSharedLibComponentFactory('
+    h = replace(header.read_text(), anchor, signature + ';\n\n' + anchor)
+    anchor = 'void cppuhelper::detail::loadSharedLibComponentFactory('
+    body = signature.replace('WrapperConstructorFn loadRegisteredConstructor',
+                             'cppuhelper::WrapperConstructorFn cppuhelper::detail::loadRegisteredConstructor')
+    body += r'''
+{
+    assert(!environment.isEmpty() && !symbol.isEmpty());
+    osl::Module owned;
+    if (!handle && !owned.load(uri, SAL_LOADMODULE_LAZY | SAL_LOADMODULE_GLOBAL)) {
+        throw css::loader::CannotActivateFactoryException(
+            "loading component library <" + uri + "> failed",
+            css::uno::Reference<css::uno::XInterface>());
+    }
+    oslModule module = handle ? handle : static_cast<oslModule>(owned);
+    bool ascii = true;
+    for (char c : std::string_view(symbol)) {
+        if (!c || static_cast<unsigned char>(c) >= 128) {
+            ascii = false;
+            break;
+        }
+    }
+    auto fp = ascii ? osl_getAsciiFunctionSymbol(module, symbol.getStr())
+                    : osl_getFunctionSymbol(module, OStringToOUString(symbol, RTL_TEXTENCODING_UTF8).pData);
+    if (!fp) {
+        throw css::loader::CannotActivateFactoryException(
+            "no constructor symbol \"" + OStringToOUString(symbol, RTL_TEXTENCODING_UTF8)
+            + "\" in component library <" + uri + ">",
+            css::uno::Reference<css::uno::XInterface>());
+    }
+    auto current = css::uno::Environment::getCurrent();
+    auto result = mapConstructorFn(current, getEnvironment(environment, implementation),
+                                   reinterpret_cast<ImplementationConstructorFn *>(fp));
+    // Match the normal loader's release policy, only after mapping succeeds.
+    owned.release();
+    handle = module;
+    return result;
+}
+
+'''
+    c = replace(source.read_text(), anchor, body + anchor)
+    s = replace(s, '    cppuhelper::WrapperConstructorFn ctor;\n    css::uno::Reference< css::uno::XInterface > f0;',
+                '''    oslModule loaded = nullptr;
+    cppuhelper::WrapperConstructorFn ctor;
+    css::uno::Reference< css::uno::XInterface > f0;''')
+    s = replace(s, '''        cppuhelper::detail::loadSharedLibComponentFactory(
+            uri, implementation->origin->environment,
+            implementation->origin->prefix, implementation->name,
+            implementation->constructorSymbol(), this, &ctor, &f0);''',
+                '''        auto const & origin = *implementation->origin;
+        if (!implementation->constructorName.isEmpty() && !origin.environment.isEmpty()) {
+            {
+                std::unique_lock guard(m_aMutex);
+                if (origin.resolved == uri)
+                    loaded = origin.module;
+            }
+            ctor = cppuhelper::detail::loadRegisteredConstructor(
+                uri, origin.environment, implementation->name, implementation->constructorName, loaded);
+        } else {
+            cppuhelper::detail::loadSharedLibComponentFactory(
+                uri, origin.environment, origin.prefix, implementation->name,
+                implementation->constructorSymbol(), this, &ctor, &f0);
+        }''')
+    anchor = '        implementation->status = Data::Implementation::STATUS_LOADED;'
+    s = replace(s, anchor, '''        if (loaded) {
+            implementation->origin->resolved = uri;
+            implementation->origin->module = loaded;
+        }
+''' + anchor)
+    header.write_text(h)
+    source.write_text(c)
+    return s
 
 
 def adapt(folder):
@@ -181,6 +266,7 @@ def adapt(folder):
     marker = '            if (!rEntry.second->constructorName.isEmpty() && fpFactory)'
     s = replace(s, marker, '            rEntry.second->ensureRuntime();\n'+marker)
     h, s = share_components(h, s)
+    s = reuse_module(folder, s)
     header.write_text(h)
     source.write_text(s)
 

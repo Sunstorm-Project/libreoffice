@@ -7699,3 +7699,35 @@ eligible strings regressed some client models. Restricting to frequently
 visited names and checking all ten lookup-clients251.py streams at five
 capacities left six accepted moves with at most 13 misses saved per
 model. Leave the current layout unchanged.
+
+### Batch 288, reuse successful local component handles
+
+Repeat the ordered 286 link with service-storage.py applied before
+service-names.py as in replay.sh. Apply to a fresh cppuhelper/source
+including shlib.cxx and loadsharedlibcomponentfactory.hxx. SPARC builds
+of servicemanager, defaultbootstrap and shlib succeeded. The linked
+helper grew by 24 bytes to 1051856 bytes, with matching dynamic exports
+and no new imports. Both OSL symbol APIs are defined in the staged SAL.
+The registration now holds two additional target pointers (8 bytes),
+1024 additional bytes across 128 components before allocator overhead
+and storage for the expanded paths of components actually loaded.
+
+Keep successful module handles for the same process lifetime as the
+upstream release() call. Reuse requires a matching expanded URI within
+one registration. A concurrent first load may still repeat the open.
+Do not hold the manager mutex during loading, lookup or environment mapping.
+Each new constructor still requires its own symbol and mapping. Use the
+ordinary OSL UTF-16 path for non-ASCII or embedded NUL. No preloading.
+
+Run python3 media251/check-service-names251.py from lo-replay. Host
+stand-ins exercised the generated loader with two symbols on one handle,
+failed open, mapping failure, missing symbols on borrowed and owned
+modules and non-ASCII and embedded-NUL dispatch. Actual Solaris concurrent
+first use, registry removal, path changes and paging remain unqualified.
+
+Refresh the replay manifest for this script and the already committed
+drawing-buffers.py (3619e7348), font-demand.py (c9e59ba46) and
+xml-stream.py (e553f5d47). The original verifier stopped at the drawing
+digest. Run python3 verify-source.py from sunstorm/solaris on the source
+snapshot with the updated inputs. This verifies recipe integrity and
+syntax only.

@@ -7,8 +7,8 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
-    for suffix in ('cxx', 'hxx'):
-        name = 'servicemanager.'+suffix
+    for name in ('servicemanager.cxx', 'servicemanager.hxx', 'shlib.cxx',
+                 'loadsharedlibcomponentfactory.hxx'):
         (folder/name).write_bytes(subprocess.check_output(
             ['git', 'show', 'HEAD:cppuhelper/source/'+name], cwd=root))
     for script in ('service-storage.py', 'service-names.py'):
@@ -65,6 +65,7 @@ int main() {
 using OUString = std::string;
 using OString = std::string;
 using sal_Int32 = int;
+using oslModule = void*;
 namespace css::uno {
 struct XComponentContext {};
 template<class T> using Reference = std::shared_ptr<T>;
@@ -110,5 +111,99 @@ int main() {
     subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-x','c++','-','-o',folder/'probe'],
                    input=probe,text=True,check=True)
     subprocess.run([folder/'probe'],check=True)
+    loader = (folder/'shlib.cxx').read_text()
+    body = loader[loader.index('\n{', loader.index('detail::loadRegisteredConstructor(')):
+                  loader.index('void cppuhelper::detail::loadSharedLibComponentFactory(')]
+    harness = r'''
+#include <cassert>
+#include <string>
+#include <string_view>
+struct OString : std::string {
+    using std::string::string;
+    bool isEmpty() const { return empty(); }
+    const char* getStr() const { return c_str(); }
+};
+struct OUString : OString {
+    using OString::OString;
+    const char* pData = c_str();
+};
+constexpr int SAL_LOADMODULE_LAZY=1, SAL_LOADMODULE_GLOBAL=2, RTL_TEXTENCODING_UTF8=3;
+OUString OStringToOUString(const OString& s, int) { return {s.data(),s.size()}; }
+using oslModule = void*;
+using ImplementationConstructorFn = int();
+int loads, closed, asciiCalls, unicodeCalls, mapped;
+bool failMapping;
+namespace css::uno {
+struct XInterface {};
+template<class T> struct Reference {};
+struct Environment { static int getCurrent() { return 1; } };
+}
+namespace css::loader {
+struct CannotActivateFactoryException {
+    CannotActivateFactoryException(std::string, css::uno::Reference<css::uno::XInterface>) {}
+};
+}
+namespace osl {
+struct Module {
+    bool held = false;
+    bool load(const OUString& path, int flags) {
+        assert(flags == 3);
+        ++loads;
+        return held = path != "absent";
+    }
+    operator oslModule() const { return held ? &loads : nullptr; }
+    void release() { held = false; }
+    ~Module() { if (held) ++closed; }
+};
+}
+int first() { return 1; }
+int second() { return 2; }
+ImplementationConstructorFn* osl_getAsciiFunctionSymbol(oslModule m, const char* s) {
+    assert(m == &loads);
+    ++asciiCalls;
+    return std::string_view(s) == "one" ? first : std::string_view(s) == "two" ? second : nullptr;
+}
+ImplementationConstructorFn* osl_getFunctionSymbol(oslModule m, const char*) {
+    assert(m == &loads);
+    ++unicodeCalls;
+    return nullptr;
+}
+int getEnvironment(const OUString&, const OUString&) { return 2; }
+auto mapConstructorFn(int a, int b, ImplementationConstructorFn* fp) {
+    assert(a == 1 && b == 2);
+    ++mapped;
+    if (failMapping) throw 1;
+    return fp;
+}
+auto lookup(const OUString& uri, const OUString& environment, const OUString& implementation,
+            const OString& symbol, oslModule& handle)
+''' + body + r'''
+int main() {
+    oslModule handle = nullptr;
+    auto missing = [&](const char* uri, const OString& name) {
+        try { lookup(uri,"gcc3","impl",name,handle); assert(false); }
+        catch (const css::loader::CannotActivateFactoryException&) {}
+    };
+    missing("absent","one");
+    missing("lib","unknown");
+    assert(!handle && loads == 2 && closed == 1);
+    failMapping = true;
+    try { lookup("lib","gcc3","impl","one",handle); assert(false); }
+    catch (int x) { assert(x == 1); }
+    assert(!handle && closed == 2);
+    failMapping = false;
+    assert(lookup("lib","gcc3","impl","one",handle)() == 1);
+    assert(lookup("lib","gcc3","other","two",handle)() == 2);
+    missing("lib","unknown");
+    missing("lib","\xc3\xa9");
+    missing("lib",OString("one\0two",7));
+    assert(handle == &loads && loads == 4 && closed == 2);
+    assert(mapped == 3 && asciiCalls == 5 && unicodeCalls == 2);
+}
+'''
+    subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-x','c++','-','-o',folder/'loader'],
+                   input=harness,text=True,check=True)
+    subprocess.run([folder/'loader'],check=True)
+print('Generated loader passed reuse, failed load, missing symbol and mapping failure probes')
 print('Registration fields and symbol decoding branches passed with host stand-ins')
 print('Service names retained empty entries, duplicates, ordering and repeat enumeration')
