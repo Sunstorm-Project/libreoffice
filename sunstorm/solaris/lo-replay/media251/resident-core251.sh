@@ -1,0 +1,46 @@
+#!/bin/bash
+# Reuse the matched merged-core object inventory and complete Solaris startup.
+set -euo pipefail
+recipe=$(cd "$(dirname "$0")" && pwd)
+control=$(cd "$1" && pwd)
+registry=$(cd "$2/services" && pwd)/services.rdb
+frames=$(cd "$3" && pwd)/readonly-frames251.ld
+mkdir "$4"
+out=$(cd "$4" && pwd)
+cd /tmp/check
+cc=sparc-sun-solaris2.7-gcc
+cxx=sparc-sun-solaris2.7-g++
+u=/tmp/lo-sdk251/usr
+o=/tmp/desktop251-local/lib
+crt() { "$cc" -print-file-name="$1.o"; }
+python3 "$recipe/resident-core251.py" "$registry" "$control/order.ld" "$out"
+common=(-mcpu=v7 -Os -fPIC -Wall -Wextra -Werror)
+"$cc" "${common[@]}" -DSST251_RESIDENT_CORE -nostdinc -isystem "$("$cc" -print-file-name=include)" \
+    -isystem "$u/include" -c "$recipe/entry251.c" -o "$out/entry.o"
+for src in bind dispatch; do
+    "$cxx" "${common[@]}" -std=c++17 -c "$out/$src.cxx" -o "$out/$src.o"
+done
+shared=(-mcpu=v7 -nostdlib -Wl,-z,defs,-z,text,--eh-frame-hdr)
+"$cc" "${shared[@]}" -shared -Wl,-soname,libsofficeapp.so \
+    "$out/dispatch.o" -o "$out/libsofficeapp.so"
+python3 - "$control/inputs" "$out" "$(crt crti)" "$(crt crtbeginS)" "$(crt crtendS)" "$(crt crtn)" <<'PY'
+from pathlib import Path
+import sys
+src,out = map(Path, sys.argv[1:3])
+a,b,c,d = sys.argv[3:]
+items = src.read_text().split()
+if (items[:1] != [a] or Path(items[1]).name != 'runs.o' or items[2] != b
+        or items[-2:] != [c,d] or not all(Path(x).name != 'libsofficeapp.so' for x in items)):
+    raise ValueError('unexpected merged link')
+(out/'body').write_text('\n'.join(items[3:-2])+'\n')
+PY
+"$cc" "${shared[@]}" -no-pie -Wl,-E,--gc-sections,--wrap=main,--wrap=soffice_main,--wrap=_Unwind_Resume \
+    -Wl,-T,"$frames",--section-ordering-file="$out/order.ld",--version-script="$control/maps/libsofficeapp.so.map" \
+    -L"$u/lib" -L"$u/openwin/lib" -Wl,-rpath-link,"$u/lib:$u/openwin/lib:$o" \
+    $(cat /out/media251/mutex/wrap.flags) -Wl,--wrap=sem_trywait \
+    "$(crt crt1)" "$(crt crti)" "$(crt crtbegin)" "$out/entry.o" "$out/bind.o" \
+    @workdir/LinkTarget/Executable/soffice.bin.objectlist "@$out/body" "$out/libsofficeapp.so" \
+    "$(crt crtend)" "$(crt crtn)" -Wl,-Map="$out/exec.map" -o "$out/exec"
+sparc-sun-solaris2.7-strip --strip-unneeded -o "$out/soffice.bin" "$out/exec"
+sparc-sun-solaris2.7-strip --strip-unneeded "$out/libsofficeapp.so"
+sha256sum "$out/soffice.bin" "$out/libsofficeapp.so"

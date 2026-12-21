@@ -1,7 +1,14 @@
 extern int sst251_invocation(const char *);
 extern int __real_main(int, char **);
+#ifdef SST251_RESIDENT_CORE
+extern void sst_register_core251(void);
+extern int __real_soffice_main(void);
+#endif
 int __wrap_main(int argc, char **argv) {
     if (!argc || sst251_invocation(argv[0]) != 0) return 126;
+#ifdef SST251_RESIDENT_CORE
+    sst_register_core251();
+#endif
     return __real_main(argc, argv);
 }
 
@@ -37,6 +44,9 @@ int __wrap_soffice_main(void) {
         fprintf(stderr,"thr_setconcurrency(4) returned %d\n",err);
         if (err) return 123;
     }
+#ifdef SST251_RESIDENT_CORE
+    return __real_soffice_main();
+#else
     void *app = dlopen("libsofficeapp.so", RTLD_LAZY | RTLD_GLOBAL);
     int (*run)(void);
     if (!app) {
@@ -54,4 +64,5 @@ int __wrap_soffice_main(void) {
     if (getenv("SST251_DEP_RANDOM")) advise_dependencies(app);
 #endif
     return run();
+#endif
 }

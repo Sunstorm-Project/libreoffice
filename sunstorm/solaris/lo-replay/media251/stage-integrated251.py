@@ -440,6 +440,16 @@ def assemble(args):
             require(digest(target) == paths[rel], rel)
             target.write_bytes(direct['resolve'](out/program, target.read_bytes()))
             paths[rel] = digest(target)
+        if args.resident_core:
+            require(args.direct_registrations and args.private_tables and args.relative_runs,
+                    'resident core requires a verified integrated control')
+            resident = runpy.run_path(str(here/'resident-stage251.py'))
+            for name, data in resident['prepare'](out/program, args.resident_core).items():
+                rel = program/name
+                require(digest(out/rel) == paths[rel], rel)
+                (out/rel).write_bytes(data)
+                paths[rel] = digest(out/rel)
+            resident['verify'](out/program)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
@@ -479,6 +489,7 @@ if __name__ == '__main__':
     parser.add_argument('--defer-menu', action='store_true')
     parser.add_argument('--filter-defaults', action='store_true')
     parser.add_argument('--direct-registrations', action='store_true')
+    parser.add_argument('--resident-core', type=Path)
     parser.add_argument('--registry-layout', action='store_true')
     parser.add_argument('--refresh-shared', action='store_true')
     parser.add_argument('--provider-index', action='store_true')

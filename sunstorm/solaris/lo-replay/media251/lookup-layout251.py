@@ -81,7 +81,7 @@ def permute(elf, order):
             info = elf.word(off)
             if info >> 8:
                 struct.pack_into('>I', data, off, (inverse[info >> 8] << 8) | (info & 255))
-    return Elf(bytes(data)), inverse
+    return type(elf)(bytes(data)), inverse
 
 
 def arrange(elf, stream):

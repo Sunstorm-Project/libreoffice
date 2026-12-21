@@ -8371,3 +8371,78 @@ advanced during the 16 and 32 MiB runs and remained flat in the reference
 workload. Keep the 16 MiB target open. These fixtures exercise normal
 documents. Separate provider activation, override and error-path checks
 and physical SPARC validation remain outstanding.
+
+### Fixed-address desktop and on-demand clients (307)
+
+This SS2 experiment moves the shared desktop into the non-PIE SPARC
+executable. It does not pin pages in RAM. Keep all five binaries as a
+single unit during staging, installation and updates. The three modules
+remain shared objects. Their read-only function tables include addresses
+from the matching executable. Never mix a module with another link or
+install these libraries as general-purpose UNO providers.
+
+Run resident-core251.sh in the same cross-build directory layout used for
+the 305 desktop. Supply the merged link directory with inputs, order.ld
+and maps, the staged 305 program directory with services/services.rdb,
+the directory holding readonly-frames251.ld and a new output directory.
+Repeat the 305 stage with --resident-core pointing to that output.
+Run check-resident-core251.py with the control and candidate program
+directories before generating the ISO. This compares each bound slot,
+rejects shifted addresses and checks the remaining relocations and
+untouched sections. Repeat the package, filter, cURL, launcher and UFS
+checks from 305. Manifest SHA256 for 3203 files follows.
+
+    047df8b30456acb80fc94419e81292726cf8883d65a4064033b7b01e572050a7
+
+The module adapter exposes the 302 constructors, svt_component_getFactory
+and CreateUnoWrapper. VCL resolves the latter through the libtklo.so
+handle outside the registry. The earlier 306 package omitted that export
+and exited before a Calc sheet appeared. Discard that run. Check all
+three document windows and saved content even on exit status zero.
+
+Compared with 305, desktop writes outside the PLT including the private
+relative initializer changed from 398302 slots on 503 pages to 8452
+slots on 175 pages. The stage also bound 3225 Writer, 2013 Calc and
+1898 Draw function references. These are static counts. The 4 KiB page
+counts exclude PLT work and do not establish a resident size reduction.
+
+Use the 305 workload at 16 MiB. Run report-suite251.sh and
+compare-suite251.py --check-render with both 16 MiB runs. Use soffice.bin
+and the exec.map text rows for core-traffic251.py on 307. Keep the
+libsofficeapp.so map for 305. The suite report counts both files as core
+in both runs. The individual map reports cover only their named binary.
+
+#### QEMU measurements
+
+Solaris 2.5.1 reported 16 MiB with 8 display planes. The 4 MiB/s disk
+limit applied to one application at a time in one CDE session. All
+17 content probes and all three saved-document checks passed. Of 25
+frames compared, 19 were identical. Differences in the other six were
+confined to 2 by 16 or 2 by 17 pixel rectangles at the insertion caret.
+
+| Measurement | 305 | 307 |
+| --- | ---: | ---: |
+| Total guest reads, MiB | 1934.485 | 1881.571 |
+| Swap reads included above, MiB | 505.027 | 463.027 |
+| Guest writes, MiB | 360.320 | 343.637 |
+| Guest reads for six launches, MiB | 1282.953 | 1228.833 |
+| Guest reads during shutdown, MiB | 279.429 | 285.353 |
+| Desktop pair, full run, MiB | 465.416 | 469.488 |
+| Office launch reads, MiB | 779.372 | 762.306 |
+| Repeated office launch reads, MiB | 602.777 | 591.322 |
+| Repeated code, MiB | 312.447 | 303.928 |
+| Repeated symbol tables, MiB | 157.930 | 146.574 |
+| Repeated read-only constants, MiB | 77.469 | 74.710 |
+| Other repeated launch reads, MiB | 54.932 | 66.111 |
+| Sampled office major faults | 252346 | 246284 |
+| Peak office RSS, KiB | 9848 | 9776 |
+| Peak brk, KiB | 7360 | 7360 |
+| Sampled office CPU, seconds | 233.063 | 144.437 |
+
+One run per build. The host paged during both tests and 305 had
+concurrent guest activity. Do not attribute the CPU difference to this
+change alone. Most of the decrease in total reads came from swap.
+The combined desktop pair read more over the full run. The application
+still paged heavily. No physical hardware qualification or new memory
+curve is implied. Optional provider activation and updates that replace
+only part of a matched install still need separate coverage.

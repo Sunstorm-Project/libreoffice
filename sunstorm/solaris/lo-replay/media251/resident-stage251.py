@@ -1,0 +1,156 @@
+"""Finalize an inseparable, private SS2 executable and three loadable modules."""
+from collections import Counter
+from pathlib import Path
+import runpy
+import struct
+
+here = Path(__file__).resolve().parent
+resident = runpy.run_path(str(here/'resident-core251.py'))
+rel = runpy.run_path(str(here/'reloc-order251.py'))
+index = runpy.run_path(str(here/'definition-index251.py'))
+lookup = rel['ops']
+Elf, check, apps, core = (rel[k] for k in ('Elf', 'check', 'apps', 'core'))
+Image = resident['Image']
+main = 'soffice.bin'
+
+
+class Executable(Elf):
+    image_type = 2
+
+
+def version(e, i):
+    return e.unpack('H', e.sec['.gnu.version'][4]+2*i)[0] if '.gnu.version' in e.sec else 1
+
+
+def targets(exe):
+    # Only uniquely defined strong, default-visible functions in the fixed
+    # executable. No version matching, weak resolution, IFUNC or PLT aliases.
+    text, size = exe.sec['.text'][3:6:2]
+    headers = [exe.unpack('8I', exe.word(28)+32*i) for i in range(exe.unpack('H',44)[0])]
+    check(any(t == 1 and flags == 5 and va <= text and text+size <= va+length
+              for t, pos, va, _, length, _, flags, _ in headers), 'unmapped executable text')
+    counts = Counter(exe.names)
+    sec = list(exe.sec).index('.text')
+    return {exe.names[i]: value for i, (_,value,span,info,other,sh) in enumerate(exe.sy)
+            if (sh == sec and info == 18 and other == 0 and value % 4 == 0 and span
+                and text <= value and value+span <= text+size
+                and version(exe, i) == 1 and counts[exe.names[i]] == 1)}
+
+
+def bind_module(elf, definitions):
+    # SPARC R_SPARC_32 with A=0 writes S. These slots are already reserved
+    # in the file. Keep every PLT, GOT and loader-managed relative entry.
+    count, _ = rel['groups'](elf)
+    table = elf.sec['.data.rel.ro']
+    base, pos, size = table[3:6]
+    kept = bytearray()
+    fixed = {}
+    for v, info, addend in struct.iter_unpack('>III', elf.bytes('.rela.dyn')):
+        i = info >> 8
+        value = definitions.get(elf.names[i])
+        if (value and info & 255 == 3 and not addend and base <= v and v+4 <= base+size
+                and elf.sy[i][1:] == (0,0,18,0,0) and version(elf,i) == 1):
+            off = pos+v-base
+            check(elf.word(off) == 0 and off not in fixed, 'unexpected function slot')
+            fixed[off] = value
+        else:
+            kept.extend(struct.pack('>III', v,info,addend))
+    check(fixed, 'no matching module functions')
+    # Keep the end of DT_RELA at the original DT_JMPREL. The existing
+    # .sstrel initializer points to its own table before the old DT_RELA.
+    delta = len(fixed)*12
+    data = bytearray(elf.b)
+    for off, value in fixed.items():
+        struct.pack_into('>I', data, off, value)
+    rela = elf.sec['.rela.dyn']
+    start = rela[4]
+    data[start:start+rela[5]] = bytes(delta)+kept
+    edits = {7:delta, 8:-delta}
+    for i, (tag, value) in enumerate(struct.iter_unpack('>II',elf.bytes('.dynamic'))):
+        if tag in edits:
+            struct.pack_into('>I', data, elf.sec['.dynamic'][4]+8*i+4, value+edits.pop(tag))
+    check(not edits, 'missing loader tags')
+    idx = list(elf.sec).index('.rela.dyn')
+    sh = elf.word(32)+40*idx
+    check(elf.unpack('10I',sh) == rela, 'unexpected section numbering')
+    struct.pack_into('>III',data,sh+12,start+delta,start+delta,rela[5]-delta)
+    after = Elf(bytes(data))
+    check(rel['groups'](after)[0] == count, 'changed relative prefix')
+    check(after.bytes('.rela.dyn') == kept and after.bytes('.rela.plt') == elf.bytes('.rela.plt'),
+          'changed loader records')
+    # Reconstruct the original image, including the relative run program.
+    restored = bytearray(after.b)
+    for off, value in fixed.items():
+        check(after.word(off) == value, 'wrong target')
+        struct.pack_into('>I',restored,off,0)
+    for h in (rela, elf.sec['.dynamic']):
+        restored[h[4]:h[4]+h[5]] = elf.bytes('.rela.dyn' if h == rela else '.dynamic')
+    restored[sh:sh+40] = elf.b[sh:sh+40]
+    check(restored == elf.b, 'unrelated module modification')
+    print(len(fixed), 'fixed function references')
+    return after
+
+
+def arrange(exe, clients):
+    # Reuse the ordinary guarded SysV index and reversible name/symbol
+    # placement. The executable is now first in every application's scope.
+    indexed, _ = index['generate'](exe)
+    def order(e):
+        return list(dict.fromkeys(info >> 8 for _,info,_ in lookup['relocations'](e) if info >> 8))
+    streams = [lookup['requests'](exe)+lookup['requests'](client) for client in clients]
+    eager = [list(lookup['walk'](indexed, stream)) for stream in streams]
+    freq = Counter(i for probe in eager for i in set(probe))
+    hot = sorted(dict.fromkeys(i for probe in eager for i in probe), key=lambda i: -freq[i])
+    later = [e.names[i] for e in [exe,*clients] for i in order(e)]
+    sequence = list(dict.fromkeys([*range(exe.ds[7]), *hot, *order(exe),
+                                   *lookup['walk'](indexed,later), *range(len(exe.sy))]))
+    placed = lookup['place'](indexed,sequence)
+    check(targets(placed) == targets(exe), 'function address changed')
+    for stream in streams:
+        old,new = [lookup['model'](e,stream,32) for e in (exe,placed)]
+        check(new < old, ('lookup locality',old,new))
+        print('32-page model',old,new)
+    return placed
+
+
+def verify(program):
+    names = resident['interface'](program/'services/services.rdb')
+    bind = resident['binding'](names)
+    factories = (resident['wrapper'], resident['factory'])
+    api = set(names) | set(factories)
+    for lib, symbol in zip(('libtklo.so', 'libsvtlo.so'), factories):
+        forwarder = Image(program/lib)
+        check(forwarder.needed == {core} and symbol not in forwarder.defs,
+              ('unexpected factory resolution path', lib, symbol))
+    x, adapter = Image(program/main), Image(program/core)
+    check(api <= x.defs and bind in x.refs and core in x.needed, 'core registration missing')
+    check(adapter.defs == api | {bind, '_DYNAMIC', '_GLOBAL_OFFSET_TABLE_', '_PROCEDURE_LINKAGE_TABLE_'}
+          and not adapter.needed and not adapter.refs and not adapter.weak_refs,
+          'unexpected service adapter ABI')
+    exe = Executable((program/main).read_bytes())
+    functions = targets(exe)
+    check({name.encode() for name in api} <= functions.keys(), 'invalid constructor target')
+    # Check the linker's resolved table against the exact staged registration
+    # order. A binding to the adapter's own export would recurse on first use.
+    table = b''.join(struct.pack('>I', functions[name.encode()])
+                     for name in (*factories, *names))
+    check(exe.bytes('.data.rel.ro').count(table) == 1, 'wrong component function table')
+    check(not any(info & 255 in (19,22) for _,info,_ in lookup['relocations'](exe)),
+          'unexpected copy or relative relocation')
+    print('executable relocation target pages', len({v//4096 for v,_,_ in
+          struct.iter_unpack('>III',exe.bytes('.rela.dyn'))}))
+
+
+def prepare(program, source):
+    old, new = Image(program/core), Image(source/main)
+    check(old.defs <= new.defs and new.needed == old.needed | {core}
+          and old.refs <= new.refs, 'core ABI changed')
+    check(new.defs-old.defs == {'__wrap_main','__wrap_soffice_main','_start','main',
+                                'sst_register_core251','__bss_start'}, 'unexpected export')
+    exe = Executable((source/main).read_bytes())
+    check(len(exe.bytes('.ctors')) == len(Elf((program/core).read_bytes()).bytes('.ctors')),
+          'changed desktop initializer count')
+    definitions = targets(exe)
+    modules = {n:bind_module(rel['read_image'](program,n), definitions) for n in apps}
+    return {main:arrange(exe,list(modules.values())).b, core:(source/core).read_bytes(),
+            **{n:image.b for n,image in modules.items()}}

@@ -12,9 +12,11 @@ def check(cond,msg):
     if not cond: raise ValueError(msg)
 
 class Elf:
+    image_type = 3
     def __init__(self,b):
         self.b=b
-        check(b[:6]==b'\x7fELF\x01\x02' and self.unpack('HH',16)==(3,2),'need SPARC ELF32 shared object')
+        check(b[:6]==b'\x7fELF\x01\x02' and self.unpack('HH',16)==(self.image_type,2),
+              'unexpected SPARC ELF32 image type')
         pos=self.word(32)
         size,count,idx=self.unpack('HHH',46)
         check(size==40 and idx<count,'section headers')
@@ -106,7 +108,7 @@ class Elf:
             old=sym[0]; base=root(old)
             if base in offsets:
                 struct.pack_into('>I',b,self.ds[4]+16*i,offsets[base]+old-base)
-        out=Elf(bytes(b))
+        out=type(self)(bytes(b))
         check(out.names==self.names,'symbol name changed')
         check([s[1:] for s in out.sy]==[s[1:] for s in self.sy],'symbol attribute changed')
         check(len(b)==len(self.b),'file size changed')

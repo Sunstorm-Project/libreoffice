@@ -12,7 +12,7 @@ import struct
 traffic = runpy.run_path(str(Path(__file__).with_name('suite-traffic251.py')))
 
 
-def sections(data):
+def sections(data, *, text_bias=None):
     if data[:6] != b'\x7fELF\x01\x02':
         raise ValueError('expected big-endian ELF32')
     base, = struct.unpack_from('>I', data, 32)
@@ -22,13 +22,26 @@ def sections(data):
     for n, kind, flags, addr, pos, size, *_ in rows:
         if size and kind != 8:
             name = data[start+n:data.index(0, start+n)].decode()
-            if name == '.text' and pos != addr:
-                raise ValueError('text offsets differ from linker addresses')
+            if name == '.text':
+                image, machine = struct.unpack_from('>HH',data,16)
+                if machine != 2 or image not in (2,3) or (image == 3 and pos != addr):
+                    raise ValueError('unexpected desktop text address')
+                ph, = struct.unpack_from('>I',data,28)
+                width, count = struct.unpack_from('>HH',data,42)
+                loads = [struct.unpack_from('>8I',data,ph+width*i) for i in range(count)]
+                if width != 32 or not any(t == 1 and flags == 5 and va-off == addr-pos
+                                          and off <= pos and pos+size <= off+length
+                                          for t,off,va,_,length,_,flags,_ in loads):
+                    raise ValueError('unmapped desktop text')
+                if text_bias is not None:
+                    text_bias.append(addr-pos)
             yield pos, pos+size, name
 
 
 def layout(data, link):
-    spans = sorted(sections(data))
+    bias = []
+    spans = sorted(sections(data, text_bias=bias))
+    adjustment, = bias
     text, = [(a, b) for a, b, name in spans if name == '.text']
     lo, hi = text
     with link.open() as lines:
@@ -37,7 +50,7 @@ def layout(data, link):
         objects = []
         for line in lines:
             addr, size, obj = line.split()[-3:]
-            a, n = int(addr, 16), int(size, 16)
+            a, n = int(addr, 16)-adjustment, int(size, 16)
             if n:
                 if not lo <= a < a+n <= hi:
                     raise ValueError(line)
@@ -97,14 +110,18 @@ def concentration(spans, counts):
 
 def measure(path, vm, data, link, *, repeat=False, heat=False, repeat_objects=False):
     spans, objects = layout(data, link)
+    name_in_map = 'soffice.bin' if struct.unpack_from('>H', data, 16)[0] == 2 else 'libsofficeapp.so'
     offsets = {}
     for line in path.read_text().splitlines():
         start, size, offset, name = line.split('\t', 3)
-        if name == traffic['prefix']+'libreoffice/program/libsofficeapp.so':
+        if name == traffic['prefix']+'libreoffice/program/'+name_in_map:
             offsets[int(start)] = int(offset)
     if not offsets:
         raise ValueError('missing core extents')
-    ranges = traffic['extents'](path, False)
+    # A linker map covers one file. Exclude the other half of the desktop
+    # from both the measured sectors and the independent reference sum.
+    ranges = [(a, b, 'package' if kind == 'core' and a not in offsets else kind)
+              for a,b,kind in traffic['extents'](path, False)]
     blocks = []
     for start, end, kind in ranges:
         if kind != 'core':

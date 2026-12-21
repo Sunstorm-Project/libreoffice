@@ -29,7 +29,9 @@ def category(path):
     if not path.startswith(prefix):
         return 'other'
     name = path.rsplit('/', 1)[-1]
-    if name == 'libsofficeapp.so':
+    # Count both halves so moving the desktop into the executable cannot
+    # turn core traffic into unrelated package traffic.
+    if name in ('libsofficeapp.so', 'soffice.bin'):
         return 'core'
     if name in ('libswlo.so', 'libsclo.so', 'libsdlo.so'):
         return 'modules'

@@ -61,7 +61,7 @@ def generate(elf):
             struct.pack_into('>I',data,off+8+4*tail,i)
             tail = nb+i
         struct.pack_into('>I',data,off+8+4*tail,0)
-    out = Elf(bytes(data))
+    out = type(elf)(bytes(data))
     verify(elf,out)
     return out,removed
 
