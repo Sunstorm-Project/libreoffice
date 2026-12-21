@@ -441,6 +441,19 @@ def assemble(args):
                 require(digest(target) == paths[rel], rel)
                 target.write_bytes(data)
                 paths[rel] = digest(target)
+        if b'org.openoffice.Setup.Migration.SupportedVersions.set251' in config_image:
+            split = runpy.run_path(str(here/'demand-trees251.py'))
+            registry = Path('libreoffice/share/registry')
+            for leaf, body in split['plan'](out/registry).items():
+                rel = registry/leaf
+                if rel.suffix == '.xcd':
+                    require(digest(out/rel) == paths[rel], rel)
+                    (out/rel).write_bytes(body)
+                else:
+                    require(rel not in paths, rel)
+                    with (out/rel).open('xb') as f:
+                        f.write(body)
+                paths[rel] = digest(out/rel)
         if args.registry_layout:
             pack = runpy.run_path(str(here/'registry-layout251.py'))['pack']
             for rel in (program/'types.rdb', program/'types/offapi.rdb'):

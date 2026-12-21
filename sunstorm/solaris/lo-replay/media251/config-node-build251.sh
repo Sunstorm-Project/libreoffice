@@ -8,15 +8,18 @@ out=$(cd "$2" && pwd)
 cd "$out"
 mkdir -p configmgr/source control candidate
 cp "$base"/configmgr/source/*.{cxx,hxx} configmgr/source/
-if [[ ${3:-standard} != filter-records && ${3:-standard} != native-panels ]]; then
+if [[ ${3:-standard} != filter-records && ${3:-standard} != native-panels && ${3:-standard} != demand-trees ]]; then
     python3 "$recipes/config-node-flags251.py" configmgr/source
 fi
 case ${3:-standard} in
     # Records build on the exact existing filter-leaves control.
-    filter-records|native-panels)
+    filter-records|native-panels|demand-trees)
         python3 "$recipes/filter-config251.py" configmgr/source /src/include
-        if [[ $3 == native-panels ]]; then
+        if [[ $3 != filter-records ]]; then
             python3 "$recipes/panel-state251.py" configmgr/source
+            if [[ $3 == demand-trees ]]; then
+                python3 "$recipes/demand-trees251.py" configmgr/source
+            fi
         fi ;;
     standard) ;;
     compact) python3 "$recipes/config-tree251.py" configmgr/source ;;
@@ -29,7 +32,7 @@ case ${3:-standard} in
         if [[ $3 == filter-leaves ]]; then
             python3 "$recipes/filter-leaves251.py" configmgr/source
         fi ;;
-    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records or native-panels tree' >&2; exit 2 ;;
+    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels or demand-trees tree' >&2; exit 2 ;;
 esac
 export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
 python3 - "$base" "$recipes" <<'PY'

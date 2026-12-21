@@ -8925,3 +8925,110 @@ first and repeated menu access, command lists, plain text with number
 formats, tables with custom cell formats and save after deleting the
 last table. A full clean rebuild across consumers, uninstrumented
 16 MiB paging measurements and physical SPARC checks remain pending.
+
+### UNO inheritance, deferred defaults and linker writes (320–324)
+
+#### Reproduce the helper and configuration changes
+
+Run media251/check-query-bases251.py with the UnoApiHeadersTarget
+directory and the original cppuhelper/source. It extracts both original
+walks and compares their interface offsets with the sparse base lookup
+under AddressSanitizer and UndefinedBehaviorSanitizer. The run covered
+1725 interfaces including 103 with multiple inheritance, 2973900 pairs
+and 1229 inherited matches. Check the diamond, cycle, missing type,
+retry and concurrent cold queries too.
+
+Use media251/query-bases-build251.py with the recorded compile commands,
+the 310 helper link directory, a private source root and control. Verify
+the four objects against the originals. Apply query-bases.py to the
+private source root, repeat with trial and check dynamic symbols. The
+SPARC library retained 638 exports and 16 dependencies and imported
+__dynamic_cast. The only changed file against 319 was
+libuno_cppuhelpergcc3.so.3. The 320 application manifest SHA256 is
+48edce688fe3ea79ab21c337653a07a15a850e03333e5d3cd604f31e547c06dd.
+
+The local manager reads ordered mandatory bases from the registry on
+first use without constructing full method descriptions. Keep registered
+type descriptions and external provider chains under their existing
+rules. A local lookup error must propagate. Verify that manager disposal
+retires its cache.
+
+#### SS2 private allocation diagnostic 321
+
+Repeat 317 on the 320 tree. The instrumented manifest SHA256 is
+9bc80ad5d483c816bd78063a7c910e156b602a3a1a9614e5e70be4b0aaf4c2d5.
+Use the 318 executable map and matching unstripped helper symbols.
+Retain the 317 selectors and add the following to both reports.
+
+    --frame command-index251.new.o \
+    --frame libuno_cppu.so.3=typelib_typedescription_newMIInterface \
+    --frame libuno_cppuhelpergcc3.so.3=sst_query251 \
+    --frame libuno_cppuhelpergcc3.so.3=queryDeepNoXInterface
+
+This 64 MiB QEMU comparison combines the 318 command index, corrected
+319 Writer guard and 320 helper. Report live requested bytes at driver
+markers. Allocation stacks overlap. Exclude allocator overhead and do
+not infer resident memory, latency or paging from this trace.
+
+| Marker | 317 bytes | 321 bytes | Reduction |
+| --- | ---: | ---: | ---: |
+| calc-open | 4143398 | 3664896 | 478502 |
+| calc-save | 5015999 | 4421495 | 594504 |
+| calc-reopen | 4746479 | 4212363 | 534116 |
+| writer-open | 3982232 | 3405774 | 576458 |
+| writer-save | 5952131 | 4181869 | 1770262 |
+| writer-reopen | 4363986 | 3765840 | 598146 |
+| draw-open | 5316342 | 4816008 | 500334 |
+| draw-save | 5869163 | 5301993 | 567170 |
+| draw-reopen | 5359871 | 4863263 | 496608 |
+
+Writer plain-text save dropped 29071 live blocks in total. Stacks through
+tablestylesparser.o fell from 20405 blocks and 1014844 bytes to 49
+blocks and 1176 bytes, the same as at open. Calc open stacks through
+newMIInterface dropped from 325107 to 104987 bytes. The corresponding
+new base lookup accounted for 18784 bytes in Calc open.
+
+All 17 settled content checks passed. Of 25 full frames, 22 matched
+exactly. Writer open, edit and reopen each differed in one 2 by 16
+pixel rectangle consistent with caret timing. Verify the Calc formula
+and values 21 and 42, two Writer paragraphs, and all 24 Draw pages.
+Each saved styles.xml matched 317 byte for byte. Calc and Draw
+content.xml also matched. Writer revision metadata changed.
+
+#### Deferred configuration and executable layout
+
+Build config-node-build251.sh with demand-trees on the 293 inputs.
+Retain the earlier native panel changes. Stage with the revised
+libconfigmgrlo.so. Run check-demand-trees251.py on the 320 and new
+share/registry directories. Verify the exact order and values of the
+16 component files and four nested sets, including cross-module
+Embedding entries. The check rejected seven malformed inputs. The
+71741 bytes of deferred XML describe file contents only. Recheck the
+666 filter and type records against a reference with the same tree
+split applied.
+
+Give resident-core251.sh the matching unclustered 318 executable link
+directory as argument five. Check the reference ordering and compare
+both links with cluster-writes251.py verify. The 14174 contributions
+and all 7090 external writes in .data.rel.ro retained their sizes,
+relative write offsets, symbols and addends. Grouping 6005 inputs
+reduced the targeted 4 KiB pages in that section from 148 to 62 and
+across non-PLT executable relocations from 175 to 89. The 344 KiB
+difference is a potential reduction in dirty pages. Verify actual
+paging separately.
+
+The second link reproduced soffice.bin and libsofficeapp.so byte for
+byte. All 7136 direct references passed. The executable map covers all
+39087488 text bytes in 75337 contributions. The 323 and 324 stages
+matched on all 3225 payloads after making registry output order
+deterministic. The 324 manifest SHA256 is
+e10db55d9080781dbc0fd909c8d8f9eabaaf2f889466b88a61840530ec283f5c.
+Launcher, dependency, source, font cache and installation media
+checks passed.
+
+The private trace excludes the new registry and linker layout. Exercise
+324 uninstrumented at 16 MiB on 8-bit GX with the 4194304 byte/s cap.
+Compare all six launches against 310 using identical phase boundaries.
+Keep first and repeat feature checks, missing providers, overrides,
+custom table formats, clean cross-build and physical SPARC validation
+separate from this diagnostic.

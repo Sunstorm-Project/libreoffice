@@ -5,6 +5,10 @@ recipe=$(cd "$(dirname "$0")" && pwd)
 control=$(cd "$1" && pwd)
 registry=$(cd "$2/services" && pwd)/services.rdb
 frames=$(cd "$3" && pwd)/readonly-frames251.ld
+previous=
+if [[ -n ${5:-} ]]; then
+    previous=$(cd "$5" && pwd)
+fi
 mkdir "$4"
 out=$(cd "$4" && pwd)
 cd /tmp/check
@@ -14,6 +18,11 @@ u=/tmp/lo-sdk251/usr
 o=/tmp/desktop251-local/lib
 crt() { "$cc" -print-file-name="$1.o"; }
 python3 "$recipe/resident-core251.py" "$registry" "$control/order.ld" "$out"
+if [[ -n $previous ]]; then
+    cmp "$previous/order.ld" "$out/order.ld"
+    mv "$out/order.ld" "$out/unclustered.ld"
+    python3 "$recipe/cluster-writes251.py" arrange "$previous" "$out/order.ld"
+fi
 common=(-mcpu=v7 -Os -fPIC -Wall -Wextra -Werror)
 "$cc" "${common[@]}" -DSST251_RESIDENT_CORE -nostdinc -isystem "$("$cc" -print-file-name=include)" \
     -isystem "$u/include" -c "$recipe/entry251.c" -o "$out/entry.o"
@@ -44,3 +53,9 @@ PY
 sparc-sun-solaris2.7-strip --strip-unneeded -o "$out/soffice.bin" "$out/exec"
 sparc-sun-solaris2.7-strip --strip-unneeded "$out/libsofficeapp.so"
 sha256sum "$out/soffice.bin" "$out/libsofficeapp.so"
+
+if [[ -n $previous ]]; then
+    cmp "$previous/body" "$out/body"
+    cmp "$previous/libsofficeapp.so" "$out/libsofficeapp.so"
+    python3 "$recipe/cluster-writes251.py" verify "$previous" "$out"
+fi
