@@ -8171,3 +8171,34 @@ in the 3203-file installation. Manifest SHA256
 Source digests, script syntax, package hashes, launch controls and
 mixed-client checks passed. The XImage probe uses host Xlib without a
 display. Solaris frame equivalence, CPU and paging remain unmeasured.
+
+### Run 302 on QEMU SS2 at 8a378c884
+
+Use the 3203-file packed readback package above. Installed execute bits
+and hashes matched on the halted 64 MiB installer disk. Use the same
+separate Solaris 2.5.1 SS2 guest configuration as 297, 16 MiB physical,
+8-bit CDE, 4194304 B/s, one application at a time. Compare with 297
+using report-suite251.sh. All 31 phases and 337 file records reconciled.
+Both guests exited and their checked overlays and ISO were removed.
+
+| Application | Guest read MiB | Guest write MiB | RSS KiB | CPU seconds | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 666.44 | 119.10 | 9680 | 55.301 | 87183 |
+| Writer | 613.12 | 104.27 | 9788 | 55.517 | 82239 |
+| Draw | 653.83 | 125.51 | 9764 | 60.718 | 88191 |
+
+The last three columns use process samples through the final poll.
+All 17 content checks passed. Identical frames were 8/8 Calc, 5/10
+Writer and 6/7 Draw. Each remaining comparison differed only in a
+2x16 or 2x17 rectangle with inverted colors within two channel values,
+consistent with caret blinking.
+
+The six down/back phases used 3.321 CPU seconds versus 4.373, but read
+21438464 guest bytes versus 19834880. Draw down/back visual windows
+were 1.52-2.04 and 1.02-1.54 seconds versus about 2.03-2.55 for both.
+Writer down moved from 0-0.52 to 0.50-1.03 seconds. Calc opening brk
+fell 256 KiB, the Calc peak fell 208 KiB and the suite peak stayed at
+7312 KiB. Guest reads fell 0.632 MiB including 0.723 MiB less swap.
+Sampled CPU rose 4.289 seconds, including 3.094 more at startup. All
+six exits recorded virtual size decreases in both runs. The combined
+rendering changes do not demonstrate a material paging reduction.
