@@ -119,6 +119,9 @@ def assemble(args):
         selected[program/'libsstscdialogs.so'] = args.calc_dialogs
     font_raw = args.raw
     engine_base = args.raw
+    if args.calc_breaks:
+        require(args.private_tables and args.lazy_buckets and args.client_layout,
+                'Calc break layout requires private tables and both lookup passes')
     if args.private_tables:
         require(args.engine_controls, 'Private tables require engine controls')
         tree, engine_base = args.private_tables
@@ -393,12 +396,16 @@ def assemble(args):
         if args.lazy_buckets:
             require(args.component_index, 'Run after final component layout')
             buckets = runpy.run_path(str(here/'lookup-buckets251.py'))
-            name = buckets['stage'](out/program, strict=bool(args.private_tables))
+            # With compact Calc breaks the new link shifts the lazy probe
+            # stream. Keep the full comparison gates on both layout passes.
+            name = buckets['stage'](out/program, strict=bool(args.private_tables),
+                                    minimum=3 if args.calc_breaks else 2)
             paths[program/name] = digest(out/program/name)
         if args.client_layout:
             require(args.lazy_buckets, 'Order client strings after final bucket placement')
             clients = runpy.run_path(str(here/'lookup-clients251.py'))
-            name = clients['stage'](out/program, seed_count=2 if args.private_tables else 1)
+            seeds = 5 if args.calc_breaks else (2 if args.private_tables else 1)
+            name = clients['stage'](out/program, seed_count=seeds)
             paths[program/name] = digest(out/program/name)
         if args.lookup_priority:
             require(args.client_layout, 'Prioritize after final client placement')
@@ -491,6 +498,8 @@ if __name__ == '__main__':
     parser.add_argument('--module-probes', action='store_true')
     parser.add_argument('--component-index', action='store_true')
     parser.add_argument('--lazy-buckets', action='store_true')
+    parser.add_argument('--calc-breaks', action='store_true',
+                        help='use the lookup layout for the compact Calc page break build')
     parser.add_argument('--client-layout', action='store_true')
     parser.add_argument('--lookup-priority', action='store_true')
     parser.add_argument('--font-iterators', action='store_true')

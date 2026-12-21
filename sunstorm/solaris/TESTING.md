@@ -8707,3 +8707,89 @@ followed by the installed program directory, /usr/openwin/lib and
 expansion. Font setup and the offline UFS comparison passed.
 This exercises the SAL API only. The graphical trace above uses the
 previous library. No new 16 MiB paging or hardware result is claimed.
+
+### Compact automatic spreadsheet breaks (315)
+
+The Calc reopening trace from 313 suggested storing equal intervals
+as runs. Keep one run inline, then use a sorted vector for irregular
+spacing. Do not change the manual sets, page sizes, scaling, hidden
+row logic, print ranges or grid timer. Only expand positions to a
+set when a caller explicitly needs one. The print iterator reads the
+runs directly. Automatic break removal still uses inclusive endpoints.
+
+Generate the overlay from the matching original sources. Apply the
+two headers together across Calc and rebuild consumers. In particular
+table1 owns construction and destruction and document constructs the
+print iterator. The two generated source units are mandatory.
+
+    python3 "$m/calc-breaks251.py" /src/sc "$work/overlay"
+    clang++ -std=c++17 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
+        "$m/check-calc-breaks251.cxx" -o "$work/check-breaks"
+    "$work/check-breaks"
+
+The host test compares against ordered sets and counts C++ allocations
+during insertion. It covered 2340 breaks at stride 7, 21399 at stride
+49 and 32767 consecutive positions without any new allocation during
+these three insertion loops. It also exercised partial replacement,
+gaps, duplicate inserts, inclusive deletion, iteration, endpoints and
+120000 random edits. The two regular patterns match trace counts.
+The trace did not collect actual cell coordinates.
+
+The diagnostic replay used the 303 Calc input list and regenerated
+the four changed SPARC objects from matching original compiles. Reuse
+the module-split251.sh flags and apply the 206 dialog visibility edits
+to document.o. Substitute the new paths in both the response file and
+the section order. Update the row iterator constructor section from
+_ZN18ScRowBreakIteratorC2ERSt3setIlSt4lessIlESaIlEE to
+_ZN18ScRowBreakIteratorC2ERK13SstPageBreaksIlE. Preserve the other
+entries. Compile-time checks require the original size and alignment
+of both automatic break fields on SPARC.
+
+Of 77 selected Calc compilation units, 75 reproduced the earlier object
+before the header change. The two customized source files from 138
+and 146, table3 and docsh, did not reproduce their original builds.
+Compiling each with identical comparison flags before and after the
+header change gave identical bytes. Retain their original objects in
+this diagnostic. The four changed units were table1, table5, dociter
+and document. A clean source rebuild across consumers including the
+external filter modules is still pending.
+
+Reproduce both 297 and 303 Calc links with their original scripts.
+The two controls were byte identical. Repeat with the changed objects
+in both links. Check the complete 302 control package for consumers
+of the one removed weak standard library range erase. The stripped
+private link grew from 16953164 to 16958012 bytes.
+
+    python3 "$m/check-calc-breaks-link251.py" "$tree302" "$raw297" "$before315" \
+        "$raw303" "$raw315"
+
+In a private copy of the 302 unpacked inventory replace only libsclo.so
+with the new pre-binding link from before315. Recompute private-tables251.py
+and compare all four name lists with 303. They matched. Repeat the
+three lookup layout passes from 304 on raw315. Use the new control
+tree and before315 as the --private-tables inputs.
+
+The old placement failed the Calc module-first comparison at 256
+pages by one modeled miss. Requiring three saved lazy probes per
+reordered chain passed this comparison but raised the Writer client
+count at eight pages from 7034 to 7040. With five external client
+seeds all 50 client comparisons passed and 24 improved. Keep the
+complete combined module and client gates. These are layout models.
+
+Repeat the 314 stage with --calc-breaks for this link, once without
+--resident-core and once with it. Compare those two program trees
+with check-resident-core251.py. The old 305 client control rejected
+the changed Calc table offsets as expected. The matching control must
+verify all rewritten slots and reject incorrect addresses.
+
+The paired audit verified 3225 Writer, 2013 Calc and 1898 Draw
+references and the mismatched executable rejection tests. All 3205
+files verified, with only libreoffice/program/libsclo.so changed
+relative to 314. The candidate manifest SHA256 is
+9b524128e02708289846d7ad400780e9edc05f519183a8fbe41cd498b0d94e67.
+
+The host results do not establish RAM savings. Exercise grid breaks,
+manual breaks, print ranges, repeated rows, hidden rows, print preview,
+page data export, the two-cell sheet and mixed-size sheets in the
+next integrated guest run. Keep the matched 16 MiB workload separate
+from instrumented allocation diagnostics and physical qualification.

@@ -11,7 +11,7 @@ ops, check, Elf = idx['ops'], idx['check'], idx['Elf']
 core, apps = ops['core'], ops['apps']
 
 
-def plan(image, callers, strict=False):
+def plan(image, callers, strict=False, minimum=2):
     off, count, chains = idx['index'](image)
     eager = {caller.names[i] for caller in callers for i in caller.now}
     calls = Counter(caller.names[i] for caller in callers for i in caller.plt)
@@ -36,15 +36,15 @@ def plan(image, callers, strict=False):
             # once per caller slot and retain the full page-model gate.
             rank = {i: j for j, i in enumerate(chain)}
             saved = sum((rank[i]-j)*calls[image.names[i]] for j, i in enumerate(order))
-            if saved < 2:
+            if saved < minimum:
                 continue
         if order != chain:
             edits[key] = order
     return off, count, edits
 
 
-def verify(before, after, callers, strict=False):
-    off, count, edits = plan(before, callers, strict)
+def verify(before, after, callers, strict=False, minimum=2):
+    off, count, edits = plan(before, callers, strict, minimum)
     end = off + before.sec['.hash'][5]
     check(before.b[:off+8] == after.b[:off+8] and before.b[end:] == after.b[end:],
           'change outside SysV chains')
@@ -58,12 +58,12 @@ def verify(before, after, callers, strict=False):
             check(before.word(pos) == after.word(pos), 'unused link changed')
 
 
-def generate(images, names, strict=False):
+def generate(images, names, strict=False, minimum=2):
     out = dict(images)
     for name in names:
         source = images[name]
         callers = list(images.values()) if name == core else [images[core], source]
-        off, count, edits = plan(source, callers, strict)
+        off, count, edits = plan(source, callers, strict, minimum)
         data = bytearray(source.b)
         for key, order in edits.items():
             tail = key
@@ -72,7 +72,7 @@ def generate(images, names, strict=False):
                 tail = count+i
             struct.pack_into('>I', data, off+8+4*tail, 0)
         target = Elf(bytes(data))
-        verify(source, target, callers, strict)
+        verify(source, target, callers, strict, minimum)
         requests = [caller.names[i] for caller in callers for i in caller.plt]
         old, new = [sum(1 for _ in ops['walk'](image, requests)) for image in (source, target)]
         print(name, len(edits), 'chains, PLT probes', old, new)
@@ -80,9 +80,10 @@ def generate(images, names, strict=False):
     return out
 
 
-def stage(program, strict=False):
+def stage(program, strict=False, minimum=2):
+    check(minimum >= 2, "invalid lazy chain savings threshold")
     images = {n: Elf((program/n).read_bytes()) for n in (core, *apps)}
-    after = generate(images, [core], strict)
+    after = generate(images, [core], strict, minimum)
     check(after[core].b != images[core].b, 'no lazy calls improved')
     reuse['compare'](images, after)
     path = program/core
