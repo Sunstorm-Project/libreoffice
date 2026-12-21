@@ -9861,3 +9861,49 @@ The 228 office images, 16 SDK libraries, launcher, font and registry
 checks and all 14373 fixed calls passed. Manifest SHA256 is
 9abdf85637f0b78c75b5cee5ab43ee42891f8cc969dc74d985c84fba50feae4e.
 Target navigation, 16 MiB performance and physical tests remain pending.
+
+### Shared keys for filter and type discovery (342)
+
+The 321 allocation trace counted 2290 live 28-byte registry nodes
+and 435 52-byte bucket allocations in Calc. This includes complete
+entries. Do not treat the total as recoverable memory.
+
+Keep standard discovery values in the provider's UNO sequence, sharing
+the key sequence across records. Use the original subset comparator
+and preserve explicit void properties, absent flags, type names and
+the key insertion order on expansion. Full loading, old registrations,
+translations, edits, provider exceptions and installed-module checks
+remain with the filter framework. Reject an inconsistent property count
+before indexing. The cache lock protects both forms. Clones copy any
+editable map and share only immutable sequences.
+
+Use the 123 replay sources and strict desktop linker from 260.
+Place the previous 396600-byte libfilterconfiglo.so alongside the new
+output directory. SHA256 of that input is
+fcc657228273c4ae1ccf274f07fcf4cf8693913c7b16910f7cf50457261516d9.
+Use the original private unwind setup for this library. A control
+built with the shared unwind recipe failed comparison and was rejected.
+
+    unset SST251_SHARED_UNWIND
+    python3 "$media/filter-named-build251.py" --entries "$series123" "$new" "$replay"
+    python3 "$media/check-filter-named251.py" "$new/candidate"
+    bash "$media/check-filter-entry251.sh" "$new/candidate"
+
+The corrected control matched byte for byte. Rebuilding all ten private
+clients produced a 403240-byte SPARC library with the same dynamic symbol
+names, kinds, SONAME and dependencies. The named provider harness passed.
+The sanitizer test uses the generated cacheitem.cxx with native UNO and
+comphelper libraries. It compared required and excluded property matches,
+sequence subsets, missing and void values, packed order and state flags,
+replacement, updates and independent edit snapshots against CacheItem.
+The first native link exposed a missing Sequence.hxx include. Both builds
+were repeated with the self-contained header.
+
+Replace only the filter library in the 341 program inputs and repeat
+integrated staging. Only libreoffice/program/libfilterconfiglo.so changed
+among 3225 files. The launcher, registry, font, image and fixed-call
+checks passed, including 14373 slots in 12 clients. Manifest SHA256 is
+7efe714c6a734018a7516272ac67d40bbbf8672adbe279b03fbfb882d2ef5c79.
+Target memory, paging, edit and reopen behavior remain unmeasured for
+this change. Check first and repeated use, overrides and missing
+providers in Solaris separately from host checks.

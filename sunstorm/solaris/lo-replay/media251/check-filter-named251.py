@@ -73,6 +73,10 @@ const OUString PROPNAME_NAME=u"Name";
 const OUString PROPNAME_ENABLED=u"Enabled", PROPNAME_MEDIATYPE=u"MediaType";
 struct CacheItem : std::map<OUString,int> {
     using std::map<OUString,int>::operator=;
+    const int* lookup(const OUString& k) const {
+        auto it=find(k);
+        return it==end()?nullptr:&it->second;
+    }
     void update(const CacheItem& item){for(auto& [k,v]:item)(*this)[k]=v;}
 };
 #define SAL_INFO(a,b) ((void)0)

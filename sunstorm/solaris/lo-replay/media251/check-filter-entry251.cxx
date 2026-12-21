@@ -1,0 +1,90 @@
+#include "cacheitem.hxx"
+#include "constant.hxx"
+#include <com/sun/star/beans/NamedValue.hpp>
+#include <cstdio>
+
+using namespace filter::config;
+using css::uno::Any;
+using css::uno::Sequence;
+using css::beans::NamedValue;
+
+static void compare(const StoredItem251& row, const CacheItem& expected)
+{
+    auto actual = row.snapshot();
+    assert(actual.size() == expected.size());
+    for (const auto& pair: expected)
+    {
+        auto key = pair.first.maString;
+        assert(row.lookup(key) && row.getValue(key) == pair.second);
+    }
+    assert(!row.lookup(u"Absent"_ustr));
+    for (bool f : {true,false})
+        for (bool m : {true,false})
+            assert(actual.getAsPackedPropertyValueList(f,m) == expected.getAsPackedPropertyValueList(f,m));
+    const NamedValue cases[] = {
+        {PROPNAME_NAME,Any(u"writer8"_ustr)},
+        {PROPNAME_EXTENSIONS,Any(Sequence<OUString>{ u"odt"_ustr })},
+        {PROPNAME_EXTENSIONS,Any(Sequence<OUString>{ u"doc"_ustr })},
+        {PROPNAME_FLAGS,Any()}, {PROPNAME_FLAGS,Any(sal_Int32(12))},
+        {PROPNAME_FLAGS,Any(true)}, {PROPNAME_TYPE,Any(u"writer8"_ustr)},
+        {PROPNAME_DOCUMENTSERVICE,Any(u"service"_ustr)}, {u"Absent"_ustr,Any()},
+        {PROPNAME_CLIPBOARDFORMAT,Any()}, {PROPNAME_PREFERRED,Any(true)}
+    };
+    for (size_t i=0; i<=std::size(cases); ++i)
+        for (size_t j=i; j<=std::size(cases); ++j)
+        {
+            auto props = std::span(cases).subspan(i,j-i);
+            assert(expected.haveProps(props) == row.matches(props,true));
+            assert(expected.dontHaveProps(props) == row.matches(props,false));
+        }
+}
+
+int main()
+{
+    const OUString key = u"writer8"_ustr;
+    const Sequence<OUString> typeKeys{ PROPNAME_PREFERREDFILTER, PROPNAME_DETECTSERVICE,
+        PROPNAME_URLPATTERN, PROPNAME_EXTENSIONS, PROPNAME_PREFERRED, PROPNAME_CLIPBOARDFORMAT };
+    const Sequence<OUString> filterKeys{ PROPNAME_TYPE, PROPNAME_FILTERSERVICE,
+        PROPNAME_DOCUMENTSERVICE, PROPNAME_FLAGS };
+    for (int kind = 0; kind != 3; ++kind)
+    {
+        bool type = kind == 0;
+        auto fields = type ? typeKeys : filterKeys;
+        Sequence<Any> values = type
+            ? Sequence<Any>{Any(key),Any(u"detect"_ustr), Any(Sequence<OUString>{}),
+                Any(Sequence<OUString>{u"odt"_ustr,u"ott"_ustr}), Any(true), Any()}
+            : Sequence<Any>{Any(key),Any(u"filter"_ustr),Any(u"service"_ustr),Any(sal_Int32(12))};
+        if (kind==2)
+            values.realloc(3);
+        CacheItem original;
+        if (type)
+            original[PROPNAME_NAME] <<= key;
+        for (sal_Int32 i = 0; i != values.getLength(); ++i)
+            original[fields[i]] = values[i];
+        StoredItem251 entry(fields,values,type?&key:nullptr);
+        fields.getArray()[0]=u"changed"_ustr;
+        values.getArray()[0].clear();
+        compare(entry,original);
+        assert(entry.getUnpackedValueOrDefault(PROPNAME_FLAGS,sal_Int32(-1)) == (kind==1 ? 12 : -1));
+        CacheItemList left;
+        left[key] = entry;
+        CacheItemList right = left;
+        CacheItem delta;
+        delta[PROPNAME_MEDIATYPE] <<= u"text/plain"_ustr;
+        delta[PROPNAME_NAME] <<= key;
+        delta[PROPNAME_FLAGS] <<= sal_Int32(3);
+        right.at(key).update(delta);
+        CacheItem changed = original;
+        changed.update(delta);
+        compare(right.at(key),changed);
+        compare(left.at(key),original);
+        left = right;
+        right.at(key).edit()[PROPNAME_MEDIATYPE].clear();
+        compare(left.at(key),changed);
+        left.at(key) = original;
+        compare(left.at(key),original);
+        left.at(key) = std::move(entry);
+        compare(left.at(key),original);
+    }
+    std::puts("Native filter and type snapshots, queries, packing, overrides and clone isolation passed");
+}

@@ -6,7 +6,9 @@ import shutil
 import subprocess as sp
 import sys
 
-source, out, replay = (Path(x).resolve() for x in sys.argv[1:])
+compact = sys.argv[1] == '--entries'
+args = sys.argv[2:] if compact else sys.argv[1:]
+source, out, replay = (Path(x).resolve() for x in args)
 out.mkdir()
 media = Path(__file__).resolve().parent
 os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
@@ -31,10 +33,18 @@ for variant in ('control', 'candidate'):
     work = out/variant
     shutil.copytree(Path('/src')/folder, work/folder)
     sp.run([sys.executable, media.parent/'filter-storage.py', work], check=True)
-    if variant == 'candidate':
+    if compact or variant == 'candidate':
         sp.run([sys.executable, media.joinpath('filter-named251.py'), work], check=True)
+    if compact and variant == 'candidate':
+        sp.run([sys.executable, media/'filter-entry251.py', work], check=True)
     link = (source/'filter.list').read_text().split()
-    for name in ('basecontainer', 'filtercache', 'filterfactory', 'typedetection'):
+    names = ['basecontainer', 'filtercache', 'filterfactory', 'typedetection']
+    if compact and variant == 'candidate':
+        # Rebuild every client of the private registration list.
+        names = [Path(obj).stem for obj in link]
+        if len(set(names)) != len(link) or any(not (work/folder/(n+'.cxx')).is_file() for n in names):
+            raise ValueError(link)
+    for name in names:
         stem = folder/name
         cmd = command(' -c $S/' + str(folder/'filtercache.cxx') + ' ')
         cmd[cmd.index('/src/' + str(folder/'filtercache.cxx'))] = str(work/stem.with_suffix('.cxx'))
@@ -52,7 +62,8 @@ for variant in ('control', 'candidate'):
         raise RuntimeError((desktop.logs/lib).read_text())
     sp.run(['sparc-sun-solaris2.7-strip', '--strip-unneeded', work/lib], check=True)
     if variant == 'control':
-        sp.run(['cmp', source/'joined/candidate'/lib, work/lib], check=True)
+        reference = out.parent if compact else source/'joined/candidate'
+        sp.run(['cmp', reference/lib, work/lib], check=True)
     print(variant, (work/lib).stat().st_size, flush=True)
 
 def contract(path):
