@@ -249,6 +249,9 @@ def assemble(args):
                         'Missing failure reporting in marked exercise')
                 text = text.replace('set -eu\n', 'set -eu\nexport SST251_UI_TRACE=1\n')
                 text = text.replace('^(pending251|ui251|tree251)', '^(pending251|strings251|ui251|tree251|catalog251|storage251|schema251)')
+                if b'factory251 %s' in selected[program/'libuno_cppuhelpergcc3.so.3'].read_bytes():
+                    require(text.count('|storage251') == 1, 'Missing factory trace group')
+                    text = text.replace('|storage251', '|storage251|factory251')
                 if b'discovery251 filters=' in selected[program/'libconfigmgrlo.so'].read_bytes():
                     require(text.count('|schema251)') == 1, 'Missing discovery trace group')
                     text = text.replace('|schema251)', '|schema251|discovery251)')

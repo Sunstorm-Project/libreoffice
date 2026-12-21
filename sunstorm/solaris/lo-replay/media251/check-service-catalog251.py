@@ -44,6 +44,7 @@ struct OUString : std::u16string {
 OUString operator""_ustr(const char16_t* p, size_t n) {return OUString(p,n);}
 namespace css::uno {struct RuntimeException {OUString message;};}
 struct OString : std::string {
+    using std::string::string;
     OString(std::string s = {}):std::string(s){}
     bool isEmpty() const { return empty(); }
     OString replace(char a, char b) const {
@@ -117,6 +118,51 @@ int main(){
     assert(cat.bytes.size() <= 36864 && cat.bytes.capacity()==36864);
     assert(cat.asciiBytes==59271 && cat.wide.empty() && cat.slots.size()==1963);
     assert(cat.slots.capacity()==2048 && cat.rows.capacity()==896);
+    assert(cat.constructors.size()==5868 && cat.constructors.capacity()==6144);
+    assert(cat.literals.empty() && cat.active.empty() && cat.extended.empty());
+    std::cout<<cat.constructors.size()<<" explicit constructor bytes before first use\n";
+    {
+        C extra;
+        std::vector<std::pair<C::Index,OString>> refs;
+        OUString impl(256,u'y');
+        impl[impl.size()-2]=u'.';
+        for(size_t n:{0u,1u,127u,128u,254u,255u,256u,2048u}){
+            for (bool suffix:{false,true}){
+                for(size_t tail:{0u,1u,2u,127u,128u,256u}){
+                    OString sym(std::string(n,'\xFE'));
+                    for (size_t i=impl.size()-tail;i<impl.size();++i)
+                        sym+=impl[i]==u'.'?'_':'y';
+                    if(suffix)sym+="_get_implementation";
+                    refs.emplace_back(extra.remember(impl,sym),sym);
+                }
+            }
+        }
+        OString embedded("a\0b",3);
+        refs.emplace_back(extra.remember(impl,embedded),embedded);
+        for(auto const& [key,sym]:refs)assert(extra.restore(key,impl)==sym);
+        assert(!extra.literals.empty());
+        for(size_t link:{0u,65534u,65535u,65536u,100000u})
+            for(size_t row:{0u,16383u,16384u,65535u,65536u})
+                for (auto kind:{C::Named,C::Service,C::Singleton}){
+                    extra.link(17,(row<<2)|kind,link);
+                    auto s=extra.slot(extra.slots.size()-1);
+                    assert(s.name==17 && s.row()==row && s.kind()==kind && s.next==link);
+                }
+        assert(extra.extended.size()==57);
+    }
+    {
+        D bad;
+        C ix;
+        assert(ix.insert(u"Å.A",2,std::string("ABC_A_get_implementation"),true));
+        bad.namedImplementations.emplace(u"Å.A",nullptr);
+        try { ix.first(bad,u"Å.A");assert(false); } catch(const css::uno::RuntimeException&){}
+        assert(ix.active.empty() && ix.opened==0);
+        bad.namedImplementations.clear();
+        auto entry=ix.first(bad,u"Å.A");
+        assert(entry->constructorBytes()=="ABC_A_get_implementation");
+        assert(ix.active.size()==1 && ix.first(bad,u"Å.A")==entry && ix.active.size()==1);
+        assert(ix.retire(u"Å.A") && !ix.active[0]);
+    }
     // Verify literal and split names, byte boundaries, embedded NUL,
     // Unicode and oversized inputs, then grow both stores and read again.
     {
@@ -184,6 +230,7 @@ int main(){
         assert(f->name==(services.count(key)?services.at(key).front():key));
         (void)id;
     }
+    assert(cat.active.size()==data.namedImplementations.size() && cat.active.size()>128);
     auto old=data.namedImplementations;
     data.expand251();data.expand251();
     assert(!data.catalog251 && data.namedImplementations.size()==origins.size());

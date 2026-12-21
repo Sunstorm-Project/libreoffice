@@ -9,6 +9,32 @@ def once(source, old, new):
     return source.replace(old, new)
 
 
+def local_symbols(s):
+    # The XML reader may reuse its scratch buffer on the next attribute.
+    # Hold short ASCII symbols on this parser frame until name and flags
+    # are all known. Dynamic insertions still require an owning OString.
+    s = once(s, '    OString attrConstructor;', '''    OString attrConstructor;
+    char localSymbol251[128];
+    sal_Int32 localLength251 = 0;''')
+    s = once(s, 'if (!attrConstructor.isEmpty()) {',
+             'if (localLength251 || !attrConstructor.isEmpty()) {')
+    s = once(s, '''            if (i == symbol.length && i != 0)
+                attrConstructor = OString(symbol.begin, symbol.length);''',
+             '''            if (data_->catalog251 && i == symbol.length && i > 0
+                && i <= static_cast<sal_Int32>(sizeof localSymbol251)) {
+                std::copy_n(symbol.begin, i, localSymbol251);
+                localLength251 = i;
+            } else if (i == symbol.length && i != 0)
+                attrConstructor = OString(symbol.begin, symbol.length);''')
+    s = once(s, 'if (attrConstructor.isEmpty()) {',
+             'if (!localLength251 && attrConstructor.isEmpty()) {')
+    return once(s, '''        if (data_->catalog251->insert(attrName, origin_, std::move(attrConstructor),
+                                      attrSingleInstance))''',
+                '''        const auto symbol = localLength251
+            ? std::string_view(localSymbol251, localLength251) : std::string_view(attrConstructor);
+        if (data_->catalog251->insert(attrName, origin_, symbol, attrSingleInstance))''')
+
+
 def adapt(folder):
     header = folder/'servicemanager.hxx'
     source = folder/'servicemanager.cxx'
@@ -135,7 +161,7 @@ void cppuhelper::ServiceManager::readRdbDirectory(''')
             data_.catalog251->trace(data_, "dispose");
         data_.catalog251.swap(clear.catalog251);
         data_.namedImplementations.swap(clear.namedImplementations);''')
-    source.write_text(s)
+    source.write_text(local_symbols(s))
     header.write_text(h)
 
 

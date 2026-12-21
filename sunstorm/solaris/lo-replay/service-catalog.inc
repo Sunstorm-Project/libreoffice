@@ -16,15 +16,34 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
         Index row() const { return owner >> 2; }
         Kind kind() const { return static_cast<Kind>(owner & 3); }
     };
-    static_assert(sizeof(Slot) == 3 * sizeof(Index));
+    // A bootstrap slot normally needs just two 16-bit links. Kind 3 is
+    // reserved for registrations beyond either bound. Preserve full offsets
+    // for those rows, without limiting the size of an extension registry.
+    struct Cell { Index key; Index links; };
+    std::vector<Slot> extended;
+    Slot slot(Index i) const {
+        const auto c = slots[i];
+        return c.links == 3 ? extended[c.key] : Slot{c.key, c.links & 65535, c.links >> 16};
+    }
+    void link(Name key, Index owner, Index next) {
+        if (owner <= 65535 && next <= 65535) {
+            slots.push_back({key, owner | (next << 16)});
+        } else {
+            extended.push_back({key, owner, next});
+            slots.push_back({extended.size()-1, 3});
+        }
+    }
+    // Until first use, detail locates the constructor. Afterwards it is an
+    // index into the active entries. No pointer into either vector escapes.
+
     struct Row {
         Index first;
         Implementation::Origin origin;
-        OString symbol;
+        Index detail;
         Implementation::Form form;
         bool single;
         bool retired;
-        Entry cached;
+        bool opened;
     };
 
     // A prefix is the part through the last dot, including the dot.
@@ -36,7 +55,10 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
     Index prefixCount = 0;
     std::vector<OUString> wide;
     std::vector<Row> rows;
-    std::vector<Slot> slots;
+    std::vector<Cell> slots;
+    std::vector<unsigned char> constructors;
+    std::vector<OString> literals;
+    std::vector<Entry> active;
     Index heads[2048] = {};
     Index hits = 0;
     Index opened = 0;
@@ -48,6 +70,7 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
         rows.reserve(896);
         slots.reserve(2048);
         bytes.reserve(36864);
+        constructors.reserve(6144);
     }
     unsigned prefix(OUString const& value, sal_Int32 length, unsigned hash) {
         if (length < 5)
@@ -150,15 +173,15 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
         // Reuse spelling only. Distinct providers, aliases and duplicate
         // registrations still have separate slots in their original order.
         Index same = head;
-        while (same && !equal(slots[same-1].name, name))
-            same = slots[same-1].next;
-        const Name key = same ? slots[same-1].name : save(name);
-        slots.push_back({key, ((rows.size()-1) << 2) | Index(kind), head});
+        while (same && !equal(slot(same-1).name, name))
+            same = slot(same-1).next;
+        const Name key = same ? slot(same-1).name : save(name);
+        link(key, ((rows.size()-1) << 2) | Index(kind), head);
         head = slots.size();
     }
     Row* named(OUString const& name) {
-        for (Index i = heads[bucket(name)]; i; i = slots[i-1].next) {
-            const Slot& s = slots[i-1];
+        for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
+            const Slot& s = slot(i-1);
             if (s.kind() == Named && !rows[s.row()].retired && equal(s.name, name))
                 return &rows[s.row()];
         }
@@ -169,75 +192,138 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
         if (!row)
             return false;
         row->retired = true;
-        row->cached.reset();
+        if (row->opened)
+            active[row->detail].reset();
         ++removed;
         return true;
     }
     void retireUnused(OUString const& uri) {
         for (auto& row : rows) {
-            if (!row.cached && !row.retired && row.origin->rdbFile == uri) {
+            if (!row.opened && !row.retired && row.origin->rdbFile == uri) {
                 row.retired = true;
                 ++removed;
             }
         }
     }
+    // Zero means no explicit constructor. Even nonzero keys refer to a
+    // length-prefixed literal followed by a tail shared with the normalized
+    // implementation name and the optional standard factory suffix. Odd
+    // keys own arbitrary long symbols. No byte is a terminator in the index.
+    static constexpr std::string_view suffix251 = "_get_implementation";
+    static char normalized251(char16_t c) {
+        return c == u'.' ? '_' : static_cast<char>(c);
+    }
+    Index remember(std::u16string_view name, std::string_view symbol) {
+        if (symbol.empty())
+            return 0;
+        std::string_view prefix(symbol);
+        const bool suffix = prefix.ends_with(suffix251);
+        if (suffix)
+            prefix.remove_suffix(suffix251.size());
+        Index n = 0;
+        while (n < 127 && n < prefix.size() && n < name.size()) {
+            const auto c = name[name.size()-1-n];
+            if (c >= 128 || normalized251(c) != prefix[prefix.size()-1-n])
+                break;
+            ++n;
+        }
+        prefix.remove_suffix(n);
+        if (prefix.size() > 255 || constructors.size() >= (Index(-1) >> 1)) {
+            literals.emplace_back(symbol.data(), static_cast<sal_Int32>(symbol.size()));
+            return ((literals.size()-1) << 1) | 1;
+        }
+        const Index key = (constructors.size()+1) << 1;
+        constructors.push_back(static_cast<unsigned char>(prefix.size()));
+        constructors.push_back(static_cast<unsigned char>(n | (suffix ? 128 : 0)));
+        constructors.insert(constructors.end(), prefix.begin(), prefix.end());
+        return key;
+    }
+    OString restore(Index key, std::u16string_view name) const {
+        if (!key)
+            return {};
+        if (key & 1)
+            return literals[key >> 1];
+        auto p = constructors.data() + ((key >> 1)-1);
+        const auto n = p[1] & 127u;
+        char value[255+127+suffix251.size()];
+        sal_Int32 length = 0;
+        for (unsigned i = 0; i < p[0]; ++i)
+            value[length++] = static_cast<char>(p[2+i]);
+        for (auto c : name.substr(name.size()-n))
+            value[length++] = normalized251(c);
+        if (p[1] & 128)
+            for (auto c : suffix251)
+                value[length++] = c;
+        return OString(value, length);
+    }
     bool insert(OUString const& name, Implementation::Origin const& origin,
-                OString symbol, bool single) {
+                std::string_view symbol, bool single) {
         if (named(name))
             return false;
         const auto form = Implementation::classify(name, symbol);
-        if (form != Implementation::Form::Explicit)
-            symbol.clear();
-        rows.push_back({slots.size(), origin, std::move(symbol), form, single, false, {}});
+        const Index detail = form == Implementation::Form::Explicit
+            ? remember(name, symbol) : 0;
+        rows.push_back({slots.size(), origin, detail, form, single, false, false});
         append(name, Named);
         return true;
     }
-    Entry const& open(Data& data, Index index) {
+    Entry open(Data& data, Index index) {
         auto& row = rows[index];
         assert(!row.retired);
-        if (row.cached) {
+        if (row.opened) {
             ++hits;
-            return row.cached;
+            return active[row.detail];
         }
+        auto id = text(slot(row.first).name);
+        auto symbol = restore(row.detail, id);
         auto entry = std::make_shared<Implementation>(
-            text(slots[row.first].name), row.origin, row.symbol, row.single);
+            std::move(id), row.origin, std::move(symbol), row.single);
         entry->form = row.form;
-        for (Index i = row.first+1; i < slots.size() && slots[i].row() == index; ++i) {
-            auto& names = slots[i].kind() == Singleton ? entry->singletons : entry->services;
-            names.push_back(equal(slots[i].name, entry->name)
-                            ? entry->name : text(slots[i].name));
+        for (Index i = row.first+1; i < slots.size(); ++i) {
+            const auto child = slot(i);
+            if (child.row() != index)
+                break;
+            auto& names = child.kind() == Singleton ? entry->singletons : entry->services;
+            names.push_back(equal(child.name, entry->name)
+                            ? entry->name : text(child.name));
         }
         // The normal disposal walk sees every materialized instance, even
         // those reached only via an implementation name or enumeration.
+        // Reserve before publishing. A failed allocation or duplicate
+        // leaves the original constructor available for another attempt.
+        if (active.size() == active.capacity())
+            active.reserve(active.empty() ? 128 : active.size()*2);
         if (!data.namedImplementations.emplace(entry->name, entry).second)
             throw css::uno::RuntimeException(u"duplicate service record"_ustr);
-        row.cached = std::move(entry);
+        row.detail = active.size();
+        active.push_back(std::move(entry));
+        row.opened = true;
         ++opened;
-        return row.cached;
+        return active[row.detail];
     }
     Entry first(Data& data, OUString const& name) {
         // Chains are newest first. Preserve the earliest registration, with
         // a service always taking precedence over a matching implementation.
         Index best = 0;
-        for (Index i = heads[bucket(name)]; i; i = slots[i-1].next) {
-            const Slot& s = slots[i-1];
+        for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
+            const Slot& s = slot(i-1);
             if (!rows[s.row()].retired && (s.kind() == Service || (!best && s.kind() == Named))
                 && equal(s.name, name))
                 best = i;
         }
-        if (best && slots[best-1].kind() == Service)
-            return open(data, slots[best-1].row());
+        if (best && slot(best-1).kind() == Service)
+            return open(data, slot(best-1).row());
         if (auto it = data.services.find(name); it != data.services.end())
             return it->second[0];
         if (best)
-            return open(data, slots[best-1].row());
+            return open(data, slot(best-1).row());
         auto it = data.namedImplementations.find(name);
         return it == data.namedImplementations.end() ? Entry() : it->second;
     }
     void enumerate(Data& data, OUString const& name, Providers& result) {
         std::vector<Index> selected;
-        for (Index i = heads[bucket(name)]; i; i = slots[i-1].next) {
-            const Slot& s = slots[i-1];
+        for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
+            const Slot& s = slot(i-1);
             if (s.kind() == Service && !rows[s.row()].retired && equal(s.name, name))
                 selected.push_back(s.row());
         }
@@ -250,14 +336,14 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
     }
     void singletons(Data& data) {
         ImplementationMap values;
-        for (auto const& s : slots)
-            if (s.kind() == Singleton && !rows[s.row()].retired)
+        for (Index i = 0; i < slots.size(); ++i)
+            if (auto s = slot(i); s.kind() == Singleton && !rows[s.row()].retired)
                 values[text(s.name)].push_back(open(data, s.row()));
         data.singletons.swap(values);
     }
     void keys(Data const& data, ImplementationMap& values) const {
-        for (auto const& s : slots)
-            if (s.kind() == Service && !rows[s.row()].retired)
+        for (Index i = 0; i < slots.size(); ++i)
+            if (auto s = slot(i); s.kind() == Service && !rows[s.row()].retired)
                 values.try_emplace(text(s.name));
         for (auto const& item : data.services)
             values.try_emplace(item.first);
@@ -269,8 +355,15 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
                 static_cast<unsigned long>(prefixCount),
                 static_cast<unsigned long>(wide.size()),
                 static_cast<unsigned long>(bytes.capacity()),
-                static_cast<unsigned long>(slots.capacity()*sizeof(Slot)),
+                static_cast<unsigned long>(slots.capacity()*sizeof(Cell)),
                 static_cast<unsigned long>(rows.capacity()*sizeof(Row)));
+            std::fprintf(stderr, "factory251 %s %lu %lu %lu %lu %lu %lu\n", phase,
+                static_cast<unsigned long>(constructors.size()),
+                static_cast<unsigned long>(constructors.capacity()),
+                static_cast<unsigned long>(literals.size()),
+                static_cast<unsigned long>(extended.size()),
+                static_cast<unsigned long>(active.size()),
+                static_cast<unsigned long>(active.capacity()*sizeof(Entry)));
             std::fprintf(stderr, "catalog251 %s %lu %lu %lu %lu %lu %lu\n", phase,
                 static_cast<unsigned long>(rows.size()),
                 static_cast<unsigned long>(opened),

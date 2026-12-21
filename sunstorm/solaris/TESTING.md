@@ -10731,3 +10731,64 @@ Replaying previously recorded frames exercised the timing driver for
 all three editors. That replay does not measure menu latency.
 Complete QEMU results for 354, runtime checks for 355 and physical
 hardware qualification are pending.
+
+### Allocate UNO provider cache entries on first use (357)
+
+The 354 Calc trace registered 871 implementations in each of two
+processes. Only 101 opened before the first exit and 93 before the
+second. Writer opened 105 and 102. These are counts of catalog
+materializations across each entire launch. They do not measure
+dynamic library loads or the number of live service instances.
+
+Keep the XML and its validation, loader, URI resolution and registration
+order. Use a pair of 16-bit links in an ordinary catalog cell. An
+out-of-range link indexes a full-size record, without an extension size
+limit at the short boundary. Reuse the detail field first for the
+constructor location and then for the active entry index. Only a
+successful first lookup publishes an entry. Retirement releases that
+reference. An explicit preload still expands the entire catalog.
+
+The XML reader can reuse its scratch space on the next attribute.
+Copy short ASCII constructor names to the parser frame before moving
+on to any other attribute. Preserve UTF-8 conversion, empty and
+duplicate attribute checks and ownership for dynamic insertions.
+Explicit constructor records store a literal prefix and a shared
+tail from the implementation name, plus the optional standard suffix.
+Long literal prefixes retain their exact bytes.
+
+Apply service-storage.py, service-names.py and service-catalog.py in
+replay order. Recompile servicemanager.cxx in the 338 control and
+trial recipe. Both links must use the 344 trial order.ld, split,
+api.o and libunoidllo.so with the corresponding service manager
+object substituted. A first comparison using the old 338 type manager
+did not match the current package and was discarded. The corrected
+control matched the 355 input exactly. The SPARC helper grew from
+1078176 to 1078368 bytes with the same dynamic contract. Replaying
+the three recipes on fresh source from the pinned upstream revision
+reproduced the cross-compiled service manager source byte for byte.
+
+Stage as in 355, replacing the input libuno_cppuhelpergcc3.so.3.
+Run the following from lo-replay, with the new installed program path.
+
+    python3 media251/check-service-catalog251.py "$program"
+    python3 media251/check-constructor-names251.py "$program"
+    python3 media251/check-launch251.py "$trial/tree"
+
+The host sanitizer test checked all 1963 registrations, aliases,
+collision chains, full expansion, delayed publication after a
+duplicate, missing providers, repeated lookup, retirement, large
+offsets and embedded NUL bytes. All 871 constructor names matched
+on repeated reconstruction. The 340 explicit nonempty constructor
+names total 16394 payload bytes. Their packed records occupy 5868
+bytes in a 6144 byte reservation. The staged manifest contains 3225
+files. Only the helper and the exercise trace selector differ from
+355. Package verification covered the launcher, 228 images and 16 SDK
+dependencies. Manifest SHA256
+f80d235a8a6ca4d8f3c7a83f05f2b4b37bd8417cd65e689860599cf38fab60da.
+
+For the six-launch SS2 check, run check-service-startup251.py as for
+354. Require the name, slot and row reservations to be 36864, 16384
+and 14336 bytes on the target. Check the separate factory251 counters
+at initialization and disposal against the opening counts. These are
+storage expectations. Runtime behavior, allocator consumption, CPU,
+paging and physical hardware results remain pending.

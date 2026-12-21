@@ -35,6 +35,21 @@ def inventory(program):
     return events
 
 
+def verify_factories(key, raw, initial, opened):
+    rows = [ln.split() for ln in raw.splitlines() if ln.startswith('factory251 ')]
+    if len(rows) != 2 or any(len(r) != 8 for r in rows):
+        raise ValueError((key, 'missing constructor trace', rows))
+    for row, phase, count in zip(rows, ('init','dispose'), (initial,opened), strict=True):
+        size, capacity, literals, extended, active, allocated = map(int,row[2:])
+        # SPARC32 std::shared_ptr occupies two words. Only first use adds
+        # an active entry. The cache reserves 128 entries on first opening.
+        expected = (1 << max(7,(count-1).bit_length())) * 8 if count else 0
+        if (row[1] != phase or (size,capacity,literals,extended) != (5868,6144,0,0)
+                or active != count or allocated != expected):
+            raise ValueError((key, 'invalid constructor storage', row))
+    print(key,'constructor storage',size,capacity,'active cache bytes',allocated)
+
+
 def check(tree, install, vm, ufs):
     program = tree/'libreoffice/program'
     implementations = set()
@@ -57,7 +72,12 @@ def check(tree, install, vm, ufs):
     if not names or not all(s.isascii() for s in names):
         raise ValueError('review installed names')
     size = sum(len(n) for n in names)
-    packed = b'storage251 %s' in (program/'libuno_cppuhelpergcc3.so.3').read_bytes()
+    helper = (program/'libuno_cppuhelpergcc3.so.3').read_bytes()
+    packed = b'storage251 %s' in helper
+    indexed = b'factory251 %s' in helper
+    if indexed and not packed:
+        raise ValueError('missing name index')
+    capacities = (36864,16384,14336) if indexed else (36864,24576,21504)
     if packed:
         available = inventory(program)
     lines = (install/'serial.log').read_bytes().decode('ascii',errors='replace').splitlines()
@@ -91,9 +111,11 @@ def check(tree, install, vm, ufs):
                     raise ValueError((key, 'changed catalog storage', storage))
                 packed_size,prefixes,wide,byte_capacity,slots,rows = map(int,storage[0][2:])
                 if (not 0 < prefixes <= 255 or wide or not 0 < packed_size <= byte_capacity < size
-                        or (byte_capacity,slots,rows) != (36864,24576,21504)):
+                        or (byte_capacity,slots,rows) != capacities):
                     raise ValueError((key, 'invalid service storage', storage))
                 print(key,'catalog storage',packed_size,prefixes,byte_capacity,slots,rows)
+                if indexed:
+                    verify_factories(key, raw, init[1], opened)
                 observed = Counter()
                 for line in raw.splitlines():
                     if line.startswith('schema251 '):
