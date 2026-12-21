@@ -8094,3 +8094,29 @@ and X traffic as well as peak heap, paging, clip edges and text on the
 next combined guest run. The host ASan/UBSan check covered widths
 1 through 32767 and matched 13 clipped, translated Cairo image pairs.
 It does not exercise the Solaris Xlib backend.
+
+### Full-coverage 8-bit strip uploads
+
+Repeat the width-aware SPARC build using the same original compositor
+object in the control. Run check-paint-upload251.py and
+check-paint-bands251.py from media251. The new shared Cairo file has
+SHA256 7af686b356a99f54adc98ba4b4134b62f03883c1c2c694a407214d763666cb40.
+Control, Fontconfig, dynamic symbols, dependencies and library size
+matched. The compositor references the private Cairo clip containment
+and Xlib image upload functions.
+
+The direct upload requires the existing distinct 8-bit drawable,
+integer translation and bounds checks plus a non-SHM PseudoColor
+destination, matching opaque RGB24 image dimensions, SOURCE or OVER
+and full clip coverage of the strip. Keep the destination palette
+conversion. Upload errors release the source and propagate without retry.
+
+The host sanitizer probe ran the actual strip loop with instrumented
+mapping and clip stand-ins. Both full replacement cases at 1152 by 900
+used 57 source mappings and zero destination mappings. Clipping the
+first strip required one destination mapping. SHM, other visuals,
+non-RGB24 and other operators required all 57. Upload and release
+errors stopped on the first strip. The 13 native image comparisons
+also passed. These checks do not measure X server traffic or verify
+Solaris pixels. Check partial redraws, source retention, CPU and paging
+with the next combined SS2 workload.

@@ -1,4 +1,5 @@
 #include "cairo-xlib-private.h"
+#include "cairo-clip-private.h"
 #include <stdlib.h>
 
 /* Converted X images use four bytes per pixel. Aim for 96 KiB per
@@ -71,14 +72,29 @@ paint_bands251 (cairo_composite_rectangles_t *extents,
          * tells _cairo_surface_unmap_image to upload it to the source,
          * causing extra X traffic and repeated palette quantization. */
         input->base.serial = 0;
-        local = *(const cairo_surface_pattern_t *)p;
-        local.surface = &input->base;
-        cairo_matrix_init_translate (&local.base.matrix, -band.x, -band.y);
-        output = _cairo_surface_map_to_image (extents->surface, &band);
-        status = _cairo_surface_offset_paint (&output->base, band.x, band.y,
-                                             extents->op, &local.base, extents->clip);
-        released = _cairo_surface_unmap_image (extents->surface, output);
-        if (!status) status = released;
+        /* source_bands251 already proved an in-bounds integer translation
+         * between distinct 8-bit drawables. For a full opaque replacement,
+         * use the same palette conversion as Xlib unmap, without fetching
+         * old destination pixels. SHM requires its own damage accounting. */
+        cairo_xlib_surface_t *dst = (cairo_xlib_surface_t *)extents->surface;
+        if (!dst->shm && dst->visual && dst->visual->class == PseudoColor &&
+            input->format == CAIRO_FORMAT_RGB24 &&
+            input->width == band.width && input->height == band.height &&
+            (extents->op == CAIRO_OPERATOR_SOURCE || extents->op == CAIRO_OPERATOR_OVER) &&
+            _cairo_clip_contains_rectangle (extents->clip, &band)) {
+            status = _cairo_xlib_surface_draw_image (dst, input, 0, 0,
+                                                      band.width, band.height,
+                                                      band.x, band.y);
+        } else {
+            local = *(const cairo_surface_pattern_t *)p;
+            local.surface = &input->base;
+            cairo_matrix_init_translate (&local.base.matrix, -band.x, -band.y);
+            output = _cairo_surface_map_to_image (extents->surface, &band);
+            status = _cairo_surface_offset_paint (&output->base, band.x, band.y,
+                                                 extents->op, &local.base, extents->clip);
+            released = _cairo_surface_unmap_image (extents->surface, output);
+            if (!status) status = released;
+        }
         released = _cairo_surface_unmap_image (source, input);
         if (!status) status = released;
         if (status) return status;
