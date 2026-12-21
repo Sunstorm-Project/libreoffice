@@ -9032,3 +9032,48 @@ Compare all six launches against 310 using identical phase boundaries.
 Keep first and repeat feature checks, missing providers, overrides,
 custom table formats, clean cross-build and physical SPARC validation
 separate from this diagnostic.
+
+#### 324 at 16 MiB
+
+Run the uninstrumented 324 tree directly from a verified UFS installation
+on a private SS2 overlay with Solaris 2.5.1, CDE, 8-bit GX and a disk cap
+of 4194304 bytes/s. Verify all 3225 payloads and owner execute bits on
+the installed disk. Use the 310 workload, matching marked phases, separate
+UFS maps and the new executable map. Use report-suite251.sh,
+compare-suite251.py --check-render, check-service-startup251.py and the
+pressure-curve251.py counters. The later drawing container experiment is
+excluded.
+
+Compare 310 to 324 over one six-launch run each. Read and write amounts
+are guest disk traffic in MiB. Swap reads are included in reads. Peak
+brk is the sampled process heap segment in KiB. CPU is guest process
+time in seconds.
+
+| App | Reads | Swap reads | Writes | Peak brk | CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 625.31 to 617.58 | 146.50 to 134.20 | 109.10 to 96.96 | 6280 to 5064 | 44.681 to 45.427 |
+| Writer | 585.71 to 574.60 | 141.81 to 124.26 | 100.35 to 84.73 | 7216 to 4664 | 45.394 to 41.499 |
+| Draw | 624.45 to 639.07 | 161.39 to 156.30 | 118.67 to 111.94 | 6896 to 6064 | 50.155 to 48.452 |
+| Suite | 1835.47 to 1831.25 | 449.71 to 414.77 | 328.12 to 293.63 | 7216 to 6064 | 140.230 to 135.378 |
+
+Major faults fell from 241438 to 236879. Peak application RSS fell from
+9768 to 9616 KiB. Active reads up to and including save and reopen grew
+17.64 MiB. Shutdown reads fell 21.97 MiB. Across all phases soffice.bin
+reads increased 20.19 MiB, including 10.37 MiB in Draw. Launch reads
+within the installation grew from 748.57 to 771.15 MiB. Within-launch
+rereads grew from 588.19 to 613.74 MiB, including code from 302.32 to
+313.99 and lookup tables from 145.25 to 150.11. These figures include
+read-ahead. No individual change can be assigned the aggregate effect.
+
+All six sessions passed the service and font cache checks. The saved
+Calc file retained 21, the formula and 42. Writer retained both
+paragraphs and Draw retained all 24 pages. All three styles.xml files
+matched. All 17 settled content probes matched. The eight Calc and
+seven Draw frames matched 310 exactly. Six of ten Writer frames differed
+only in a 2 by 16 pixel rectangle consistent with caret timing.
+
+The host recorded more swap traffic during 324. A separate low-priority
+cross-compile overlapped part of the Calc run. Both emulator processes
+reported zero host page-ins. Avoid wall-clock speed claims from these
+runs. This verifies the scripted graphical paths under emulation.
+Interactive usability at 16 MiB and physical hardware remain unverified.
