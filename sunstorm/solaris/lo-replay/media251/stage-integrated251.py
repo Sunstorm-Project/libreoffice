@@ -50,6 +50,119 @@ def type_layout251(program_dir, prepared):
     return result
 
 
+def arguments(argv):
+    """The complete SS2 build and diagnostic comparisons share one option list."""
+    flags = (
+        'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
+        'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
+        'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
+        'support-index', 'provider-index', 'definition-index', 'relative-runs',
+    )
+    inputs = (
+        ('extension-config', 'config_extensions.h'), ('type-layout', 'registry'),
+        ('engine-controls', 'engine/original'), ('resident-core', 'desktop/trial'),
+        ('class-runtime', 'desktop/control'), ('desktop-name-order', 'desktop/names.order'),
+        ('runtime-exports', 'runtime/exports'), ('shared-unwind', 'runtime/standard'),
+        ('font-unwind', 'runtime/fonts'), ('shared-fonts', 'graphics/shared-fonts'),
+        ('installed-fonts', 'graphics/fonts'), ('graphics-calls', 'graphics/calls'),
+        ('glyph-slots', 'graphics/glyphs'), ('verify-context', 'verification/context'),
+        ('xml-operations', 'verification/operations'), ('phase-watch', 'native/watch251'),
+        ('interaction-handler', 'native/libsstinteraction.so'), ('font-cache', 'native/font-cache251'),
+        ('query-demand', 'native/librdf-lo.so.0'), ('compact-sal', 'native/libuno_sal.so.3'),
+        ('calc-dialogs', 'native/libsstscdialogs.so'), ('tag-demand', 'native/libi18nlangtag.so'),
+        ('flat-cairo', 'native/libcairo-lo.so.2'), ('motif-metrics', 'native/libvclplug_genlo.so'),
+    )
+    folders = ('base', 'support', 'engine/raw', 'engine/placed', 'libraries')
+    parser = argparse.ArgumentParser(
+        description='Full profile: stage-integrated251.py ss2 INPUTS DESTINATION SDK [SDK ...]. '
+                    'Use individual switches below for controlled comparisons.')
+    for name in (*flags, 'refresh-shared'):
+        parser.add_argument('--'+name, action='store_true')
+    registries = parser.add_mutually_exclusive_group()
+    registries.add_argument('--registry-layout', action='store_true')
+    for name, _ in inputs:
+        group = registries if name == 'type-layout' else parser
+        group.add_argument('--'+name, type=Path, required=name == 'extension-config')
+    parser.add_argument('--desktop-probe-reference', type=Path)
+    parser.add_argument('--private-tables', type=Path, nargs=2, metavar=('CONTROL_TREE','CONTROL_RAW'))
+    for folder in folders:
+        parser.add_argument(Path(folder).name, type=Path)
+    parser.add_argument('destination', type=Path)
+    parser.add_argument('sdk', type=Path, nargs='+')
+    if argv[:1] == ['ss2']:
+        full = argparse.ArgumentParser(prog='stage-integrated251.py ss2')
+        full.add_argument('inputs', type=Path)
+        full.add_argument('destination', type=Path)
+        full.add_argument('sdk', nargs='+')
+        args = full.parse_args(argv[1:])
+        root = args.inputs.resolve(strict=True)
+        require(root.is_dir() and not args.destination.resolve().is_relative_to(root),
+                'keep package output outside the input tree')
+        for path in root.rglob('*'):
+            require(not path.is_symlink() and (path.is_dir() or path.is_file()), path)
+        argv = ['--'+name for name in flags]
+        for option, path in inputs:
+            require((root/path).exists(), path)
+            argv.extend(('--'+option, str(root/path)))
+        argv.extend(('--private-tables', str(root/'engine/scope'), str(root/'engine/visible')))
+        argv.extend(str(root/key) for key in folders)
+        argv.extend((str(args.destination), *args.sdk))
+    return parser.parse_args(argv)
+
+
+def replace(out, paths, rel, data):
+    """Change only a tracked, unchanged private copy and check the bytes written."""
+    target = out/rel
+    require(rel in paths and not target.is_symlink() and target.stat().st_nlink == 1
+            and digest(target) == paths[rel], rel)
+    target.write_bytes(data)
+    expected = sha256(data).hexdigest()
+    require(digest(target) == expected, rel)
+    paths[rel] = expected
+
+
+def link_desktop(args, out, paths):
+    require(args.direct_registrations and args.private_tables and args.relative_runs,
+            'resident core requires a verified integrated control')
+    root = out/program
+    resident = runpy.run_path(str(here/'resident-stage251.py'))
+    calls = runpy.run_path(str(here/'resident-calls251.py'))
+    probes = runpy.run_path(str(here/'resident-probes251.py'))
+    main, executable = resident['main'], resident['Executable']
+
+    def apply(changes):
+        for name, data in changes:
+            replace(out, paths, program/name, data)
+        resident['verify'](root)
+
+    # Each pass consumes the exact output of its predecessor. Fixed-call
+    # destinations and name placement must precede the final address checks.
+    apply(resident['prepare'](root, args.resident_core, args.class_runtime).items())
+    apply(calls['prepare'](root))
+    placed = probes['place'](root, executable((root/main).read_bytes()),
+                             args.desktop_name_order, args.desktop_probe_reference)
+    apply([(main, placed.b)])
+    if args.desktop_addresses:
+        address = runpy.run_path(str(here/'desktop-addresses251.py'))
+        verify = runpy.run_path(str(here/'check-desktop-addresses251.py'))['verify']
+        excluded = address['scope'](out, args.sdk)
+
+        def checked_addresses():
+            for name, data in address['prepare'](out, args.sdk):
+                cls = executable if name == main else resident['Elf']
+                verify(cls((root/name).read_bytes()), cls(data), placed, excluded)
+                yield name, data
+
+        apply(checked_addresses())
+    if args.bound_layout:
+        apply(runpy.run_path(str(here/'bound-layout251.py'))['prepare'](root))
+    if args.support_index:
+        support = runpy.run_path(str(here/'support-index251.py'))
+        for rel, data in support['prepare'](out):
+            replace(out, paths, rel, data)
+        resident['verify'](root)
+
+
 def assemble(args):
     require(not args.glyph_slots or args.graphics_calls,
             'private Pixman slots require --graphics-calls')
@@ -77,7 +190,7 @@ def assemble(args):
     if args.interaction_handler:
         handler = runpy.run_path(str(here/'interaction-demand251.py'))
         selected[program/handler['library']] = args.interaction_handler
-    for name in ('exercise251.sh', 'pipewake/libuno_sal.so.3',
+    for name in ('pipewake/libuno_sal.so.3',
                  'libreoffice/share/registry/main.xcd'):
         selected[Path(name)] = args.support/Path(name).name
     if args.compact_sal:
@@ -95,6 +208,8 @@ def assemble(args):
     if args.phase_watch:
         selected[Path('watch251')] = args.phase_watch
         selected[Path('exercise251.sh')] = here/'exercise251.sh'
+    else:
+        selected[Path('exercise251.sh')] = args.support/'exercise251.sh'
     if args.installed_fonts:
         require(args.font_cache and args.graphics_calls and args.phase_watch,
                 'installed fonts require the setup utility, graphics link and workload trace')
@@ -254,19 +369,20 @@ def assemble(args):
                 require(text.count('set -eu\n') == 1 and 'failed251 ' in text,
                         'Missing failure reporting in marked exercise')
                 text = text.replace('set -eu\n', 'set -eu\nexport SST251_UI_TRACE=1\n')
-                text = text.replace('^(pending251|ui251|tree251)', '^(pending251|strings251|ui251|tree251|catalog251|storage251|schema251)')
+                original = '^(pending251|ui251|tree251)'
+                require(text.count(original) == 1, 'Review exercise trace selector')
+                groups = ['pending251', 'strings251', 'ui251', 'tree251', 'catalog251']
                 if args.installed_fonts:
-                    require(text.count('|storage251') == 1, 'missing font trace group')
-                    text = text.replace('|storage251', '|fontdirs251|fontmap251|storage251')
+                    groups.extend(('fontdirs251', 'fontmap251'))
+                groups.append('storage251')
                 if b'factory251 %s' in selected[program/'libuno_cppuhelpergcc3.so.3'].read_bytes():
-                    require(text.count('|storage251') == 1, 'Missing factory trace group')
-                    text = text.replace('|storage251', '|storage251|factory251')
-                if b'discovery251 filters=' in selected[program/'libconfigmgrlo.so'].read_bytes():
-                    require(text.count('|schema251)') == 1, 'Missing discovery trace group')
-                    text = text.replace('|schema251)', '|schema251|discovery251)')
+                    groups.append('factory251')
+                groups.append('schema251')
                 if args.resident_core and b'menurows251 %s ' in (args.resident_core/'soffice.bin').read_bytes():
-                    require(text.count('|schema251') == 1, 'Missing menu trace group')
-                    text = text.replace('|schema251', '|schema251|menurows251')
+                    groups.append('menurows251')
+                if b'discovery251 filters=' in selected[program/'libconfigmgrlo.so'].read_bytes():
+                    groups.append('discovery251')
+                text = text.replace(original, '^('+'|'.join(groups)+')')
                 target.write_text(text)
                 subprocess.run(['bash', '-n', target], check=True)
                 expected = sha256(text.encode()).hexdigest()
@@ -324,8 +440,7 @@ def assemble(args):
             graphics['verify'](args.graphics_calls, out/program)
             for name in graphics['names']:
                 rel = program/name
-                (out/rel).write_bytes((args.graphics_calls/'local'/name).read_bytes())
-                paths[rel] = digest(out/rel)
+                replace(out, paths, rel, (args.graphics_calls/'local'/name).read_bytes())
         if args.installed_fonts:
             rel = program/'libfontconfig-lo.so.1.16.1'
             control, trial = (args.installed_fonts/k/rel.name for k in ('control', 'trial'))
@@ -340,15 +455,13 @@ def assemble(args):
                     and after.needed == before.needed | {'libdl.so.1'}
                     and before.refs - after.refs == removed and after.refs - before.refs == added,
                     'unexpected Fontconfig dependency change')
-            (out/rel).write_bytes(trial.read_bytes())
-            paths[rel] = digest(out/rel)
+            replace(out, paths, rel, trial.read_bytes())
         if args.glyph_slots:
             rel = program/'libpixman-1.so.0'
             control, trial = (args.glyph_slots/k/rel.name for k in ('control', 'trial'))
             require(control.read_bytes() == (out/rel).read_bytes(), 'wrong Pixman control')
             graphics['verify_slots'](control, trial)
-            (out/rel).write_bytes(trial.read_bytes())
-            paths[rel] = digest(out/rel)
+            replace(out, paths, rel, trial.read_bytes())
         if args.verify_context:
             require(args.shared_unwind, 'Verification service requires shared exception runtime')
             rel = program/'libxmlsecurity.so'
@@ -358,8 +471,7 @@ def assemble(args):
             old, new = (audit['Image'](path) for path in (control, candidate))
             require(all(getattr(old,k) == getattr(new,k) for k in ('defs','needed','refs','weak_refs')),
                     'Verification service interface changed')
-            prior.write_bytes(candidate.read_bytes())
-            paths[rel] = digest(prior)
+            replace(out, paths, rel, candidate.read_bytes())
         if args.xml_operations:
             require(args.verify_context, 'XML operations require the verified context control')
             ops = runpy.run_path(str(here/'xml-operations251.py'))
@@ -375,8 +487,7 @@ def assemble(args):
                     old.refs-new.refs == ops['calls'] and new.refs-old.refs ==
                     {'osl_loadModuleRelative','osl_unloadModule','osl_getAsciiFunctionSymbol'},
                     'Unexpected XML operations boundary')
-            prior.write_bytes(candidate.read_bytes())
-            paths[rel] = digest(prior)
+            replace(out, paths, rel, candidate.read_bytes())
             rel = program/ops['provider']
             require(rel not in paths and not (out/rel).exists(), 'Duplicate XML operations provider')
             shutil.copyfile(args.xml_operations/rel.name, out/rel)
@@ -389,8 +500,7 @@ def assemble(args):
             old,new = (audit['Image'](path) for path in (prior,args.motif_metrics))
             require(all(getattr(old,k)==getattr(new,k) for k in ('defs','needed','refs','weak_refs')),
                     'Motif module interface changed')
-            prior.write_bytes(args.motif_metrics.read_bytes())
-            paths[rel] = digest(prior)
+            replace(out, paths, rel, args.motif_metrics.read_bytes())
         # Relinking the signature provider restores its upstream curl dependency.
         curl = runpy.run_path(str(here/'curl-stage251.py'))
         curl['stage'](out/program, out/program/'lo_curl.so.4')
@@ -499,10 +609,7 @@ def assemble(args):
         if args.filter_defaults:
             stage_defaults = runpy.run_path(str(here/'filter-defaults251.py'))['stage']
             for target, data in stage_defaults(out/'libreoffice/share/registry').items():
-                rel = target.relative_to(out)
-                require(digest(target) == paths[rel], rel)
-                target.write_bytes(data)
-                paths[rel] = digest(target)
+                replace(out, paths, target.relative_to(out), data)
         config_image = (out/program/'libconfigmgrlo.so').read_bytes()
         if '.panels251'.encode('utf-16-be') in config_image or b'.panels251' in config_image:
             panels = runpy.run_path(str(here/'panel-state251.py'))
@@ -514,10 +621,7 @@ def assemble(args):
         if b'sst-record251' in config_image:
             records = runpy.run_path(str(here/'filter-records251.py'))
             for target, data in records['stage'](out/'libreoffice/share/registry').items():
-                rel = target.relative_to(out)
-                require(digest(target) == paths[rel], rel)
-                target.write_bytes(data)
-                paths[rel] = digest(target)
+                replace(out, paths, target.relative_to(out), data)
         if b'org.openoffice.Setup.Migration.SupportedVersions.set251' in config_image:
             split = runpy.run_path(str(here/'demand-trees251.py'))
             registry = Path('libreoffice/share/registry')
@@ -535,31 +639,18 @@ def assemble(args):
             schema = runpy.run_path(str(here/'schema-groups251.py'))
             branches = b'sst-branch251' in config_image
             for target, data in schema['stage'](out/'libreoffice/share/registry', branches).items():
-                rel = target.relative_to(out)
-                require(digest(target) == paths[rel], rel)
-                target.write_bytes(data)
-                paths[rel] = digest(target)
+                replace(out, paths, target.relative_to(out), data)
         if b'sst-fields251' in config_image:
             fields = runpy.run_path(str(here/'filter-fields251.py'))
             for target, data in fields['stage'](out/'libreoffice/share/registry').items():
-                rel = target.relative_to(out)
-                require(digest(target) == paths[rel], rel)
-                target.write_bytes(data)
-                paths[rel] = digest(target)
+                replace(out, paths, target.relative_to(out), data)
         if args.type_layout:
             for name, data in type_layout251(out/program, args.type_layout).items():
-                rel = program/name
-                target = out/rel
-                require(digest(target) == paths[rel], rel)
-                target.write_bytes(data)
-                paths[rel] = digest(target)
+                replace(out, paths, program/name, data)
         if args.registry_layout:
             pack = runpy.run_path(str(here/'registry-layout251.py'))['pack']
             for rel in (program/'types.rdb', program/'types/offapi.rdb'):
-                target = out/rel
-                require(digest(target) == paths[rel], rel)
-                target.write_bytes(pack(target.read_bytes()))
-                paths[rel] = digest(target)
+                replace(out, paths, rel, pack((out/rel).read_bytes()))
         if args.query_demand:
             for path in (out/program).glob('*.so*'):
                 if path.is_file():
@@ -569,130 +660,22 @@ def assemble(args):
         if args.direct_registrations:
             direct = runpy.run_path(str(here/'direct-registrations251.py'))
             rel = program/'services/services.rdb'
-            target = out/rel
-            require(digest(target) == paths[rel], rel)
-            target.write_bytes(direct['resolve'](out/program, target.read_bytes()))
-            paths[rel] = digest(target)
+            replace(out, paths, rel, direct['resolve'](out/program, (out/rel).read_bytes()))
         if args.resident_core:
-            require(args.direct_registrations and args.private_tables and args.relative_runs,
-                    'resident core requires a verified integrated control')
-            resident = runpy.run_path(str(here/'resident-stage251.py'))
-            for name, data in resident['prepare'](
-                    out/program, args.resident_core, args.class_runtime).items():
-                rel = program/name
-                require(digest(out/rel) == paths[rel], rel)
-                (out/rel).write_bytes(data)
-                paths[rel] = digest(out/rel)
-            resident['verify'](out/program)
-            calls = runpy.run_path(str(here/'resident-calls251.py'))
-            for name, data in calls['prepare'](out/program):
-                rel = program/name
-                require(digest(out/rel) == paths[rel], rel)
-                (out/rel).write_bytes(data)
-                paths[rel] = digest(out/rel)
-            probes = runpy.run_path(str(here/'resident-probes251.py'))
-            rel = program/resident['main']
-            require(digest(out/rel) == paths[rel], rel)
-            executable = resident['Executable']((out/rel).read_bytes())
-            placed = probes['place'](out/program, executable, args.desktop_name_order,
-                                     args.desktop_probe_reference)
-            (out/rel).write_bytes(placed.b)
-            paths[rel] = digest(out/rel)
-            resident['verify'](out/program)
-            if args.desktop_addresses:
-                address = runpy.run_path(str(here/'desktop-addresses251.py'))
-                verify = runpy.run_path(str(here/'check-desktop-addresses251.py'))['verify']
-                excluded = address['scope'](out,args.sdk)
-                exe = resident['Executable']((out/rel).read_bytes())
-                for name, data in address['prepare'](out,args.sdk):
-                    rel = program/name
-                    require(digest(out/rel) == paths[rel], rel)
-                    cls = resident['Executable'] if name == resident['main'] else resident['Elf']
-                    verify(cls((out/rel).read_bytes()), cls(data), exe, excluded)
-                    (out/rel).write_bytes(data)
-                    paths[rel] = digest(out/rel)
-                resident['verify'](out/program)
-                if args.bound_layout:
-                    layout = runpy.run_path(str(here/'bound-layout251.py'))
-                    for name, data in layout['prepare'](out/program):
-                        rel = program/name
-                        require(digest(out/rel) == paths[rel], rel)
-                        (out/rel).write_bytes(data)
-                        paths[rel] = digest(out/rel)
-                    resident['verify'](out/program)
+            link_desktop(args, out, paths)
         if args.tag_demand:
             for client in (out/program).iterdir():
                 if client.is_file() and ('.so' in client.name or client.name == 'soffice.bin'):
                     image = audit['Image'](client)
                     require(not retired.intersection(image.refs | image.weak_refs),
                             ('Removed language hash consumer',client.name))
-        if args.support_index:
-            support = runpy.run_path(str(here/'support-index251.py'))
-            for rel, data in support['prepare'](out):
-                target = out/rel
-                require(digest(target) == paths[rel], rel)
-                target.write_bytes(data)
-                paths[rel] = digest(target)
-            resident['verify'](out/program)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
+        audit['manifest'](package)
         # Publish both the tree and its evidence together.
         package.rename(dest)
         print(len(paths), 'materialized files', dest)
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--extension-config', type=Path, required=True,
-                        help='target config_host/config_extensions.h from this build')
-    parser.add_argument('--graphics-calls', type=Path)
-    parser.add_argument('--installed-fonts', type=Path)
-    parser.add_argument('--glyph-slots', type=Path)
-    parser.add_argument('--interaction-handler', type=Path)
-    parser.add_argument('--verify-context', type=Path)
-    parser.add_argument('--xml-operations', type=Path)
-    parser.add_argument('--phase-watch',type=Path)
-    parser.add_argument('--font-cache',type=Path)
-    parser.add_argument('--query-demand', type=Path)
-    parser.add_argument('--motif-metrics', type=Path)
-    parser.add_argument('--compact-sal', type=Path)
-    parser.add_argument('--tag-demand', type=Path)
-    parser.add_argument('--split-forui', action='store_true')
-    parser.add_argument('--calc-dialogs', type=Path)
-    parser.add_argument('--compact-names', action='store_true')
-    parser.add_argument('--module-probes', action='store_true')
-    parser.add_argument('--component-index', action='store_true')
-    parser.add_argument('--lazy-buckets', action='store_true')
-    parser.add_argument('--calc-breaks', action='store_true',
-                        help='use the lookup layout for the compact Calc page break build')
-    parser.add_argument('--client-layout', action='store_true')
-    parser.add_argument('--lookup-priority', action='store_true')
-    parser.add_argument('--font-iterators', action='store_true')
-    parser.add_argument('--runtime-exports', type=Path)
-    parser.add_argument('--engine-controls', type=Path)
-    parser.add_argument('--private-tables', type=Path, nargs=2, metavar=('CONTROL_TREE', 'CONTROL_RAW'))
-    parser.add_argument('--font-unwind', type=Path)
-    parser.add_argument('--shared-unwind', type=Path)
-    parser.add_argument('--shared-fonts', type=Path)
-    parser.add_argument('--flat-cairo', type=Path)
-    parser.add_argument('--defer-menu', action='store_true')
-    parser.add_argument('--filter-defaults', action='store_true')
-    parser.add_argument('--direct-registrations', action='store_true')
-    parser.add_argument('--resident-core', type=Path)
-    parser.add_argument('--class-runtime', type=Path, metavar='CONTROL')
-    parser.add_argument('--desktop-name-order', type=Path)
-    parser.add_argument('--desktop-probe-reference', type=Path)
-    parser.add_argument('--desktop-addresses', action='store_true')
-    parser.add_argument('--support-index', action='store_true')
-    parser.add_argument('--bound-layout', action='store_true')
-    registries = parser.add_mutually_exclusive_group()
-    registries.add_argument('--registry-layout', action='store_true')
-    registries.add_argument('--type-layout', type=Path)
-    parser.add_argument('--refresh-shared', action='store_true')
-    parser.add_argument('--provider-index', action='store_true')
-    parser.add_argument('--definition-index', action='store_true')
-    parser.add_argument('--relative-runs', action='store_true')
-    for key in ('base', 'support', 'raw', 'placed', 'libraries', 'destination'):
-        parser.add_argument(key, type=Path)
-    parser.add_argument('sdk', type=Path, nargs='+')
-    assemble(parser.parse_args())
+    assemble(arguments(sys.argv[1:]))

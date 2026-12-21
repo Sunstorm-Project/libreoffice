@@ -1,4 +1,5 @@
 """Check SPARC loader inputs from program headers, including stripped DSOs."""
+from hashlib import sha256
 from pathlib import Path
 import argparse
 import struct
@@ -52,6 +53,20 @@ class Image:
                 self.refs.add(name(key))
             elif not section:
                 self.weak_refs.add(name(key))
+
+
+def manifest(root):
+    files = {}
+    for line in (root/'SHA256SUMS').read_text().splitlines():
+        digest, name = line.split('  ', 1)
+        rel = Path(name)
+        require(not rel.is_absolute() and '..' not in rel.parts and rel not in files, name)
+        f = root/'tree'/rel
+        require(f.is_file() and not f.is_symlink() and sha256(f.read_bytes()).hexdigest() == digest, rel)
+        files[rel] = (digest, f.stat().st_mode & 0o7777)
+    require(set(files) == {p.relative_to(root/'tree') for p in (root/'tree').rglob('*')
+                         if p.is_file() or p.is_symlink()}, 'package inventory')
+    return files
 
 
 def check(stage, sdk):

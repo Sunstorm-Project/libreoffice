@@ -69,5 +69,5 @@ for mode in control trial;do
     sparc-sun-solaris2.7-strip --strip-unneeded -o "$out/soffice.bin" "$out/exec"
     sha256sum "$out/soffice.bin"
     if [[ $mode == control ]];then cmp "$out/soffice.bin" "$prior/soffice.bin";fi
+    cp "$prior/libsofficeapp.so" "$out/"
 done
-cp "$prior/libsofficeapp.so" "$dest/trial/"

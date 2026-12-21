@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Check the entire paired installation, then count lookup steps in fixed streams."""
 from collections import Counter
-from hashlib import sha256
 from pathlib import Path
 import runpy
 import struct
@@ -15,18 +14,7 @@ program = support['program']
 Elf = idx['Elf']
 
 
-def manifest(root):
-    files = {}
-    for line in (root/'SHA256SUMS').read_text().splitlines():
-        digest, name = line.split('  ', 1)
-        rel = Path(name)
-        check(not rel.is_absolute() and '..' not in rel.parts and rel not in files, name)
-        f = root/'tree'/rel
-        check(f.is_file() and not f.is_symlink() and sha256(f.read_bytes()).hexdigest() == digest, rel)
-        files[rel] = (digest, f.stat().st_mode & 0o111)
-    check(set(files) == {p.relative_to(root/'tree') for p in (root/'tree').rglob('*')
-                         if p.is_file() or p.is_symlink()}, 'package inventory')
-    return files
+manifest = runpy.run_path(str(here/'check-program251.py'))['manifest']
 
 
 def verify(a, b):

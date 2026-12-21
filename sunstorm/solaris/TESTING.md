@@ -10953,3 +10953,56 @@ Manifest SHA256 is
 These counts describe relocation targets. Other writes can dirty the
 same pages. RAM, paging and elapsed time require a matched integrated
 guest run. The Solaris runtime and physical hardware remain unverified.
+
+### Integrated SS2 package inputs and desktop link (361)
+
+Use one build root for all compiled products and their matched controls.
+From lo-replay, pass the Solaris SDK search directories in loader order.
+The output directory must be new and outside the input root.
+
+    python3 media251/stage-integrated251.py ss2 "$inputs" "$package" \
+        "$motif" "$openwin" "$system"
+    python3 media251/check-stage-integrated251.py "$reference" "$package"
+    python3 media251/check-launch251.py "$package/tree"
+
+The ss2 command selects the full profile through the same parser used for
+controlled comparisons. The following paths are relative to the input root.
+Materialize regular files and preserve executable bits. Do not place links
+back to a scratch checkout. SDK libraries remain external to the package.
+
+| Path | Contents |
+| --- | --- |
+| base | Unpacked application tree with the unmodified runtime controls |
+| support | main.xcd and the pipewake libuno_sal.so.3 control |
+| config_extensions.h | Generated target configuration header |
+| libraries | Shared components in the staging library inventory |
+| engine/original | Four pre-unwind engine controls with shared fonts |
+| engine/scope | Complete unpacked symbol visibility control tree |
+| engine/visible | Four raw engine links before private table localization |
+| engine/raw and engine/placed | Private links before and after relocation placement, including the definition-index marker in placed |
+| desktop/control and desktop/trial | Paired class-runtime251.sh links, each with its own copy of the service adapter |
+| desktop/names.order | String order bound to the current probe layout and output by both hashes |
+| registry | Paired type-layout files and input and output checksums |
+| runtime/standard and runtime/fonts | Matched control and shared exception runtime trees |
+| runtime/exports | libstdc++.so.6 with its private runtime.map |
+| graphics/shared-fonts and graphics/calls | Shared FreeType and local graphics link pairs |
+| graphics/fonts and graphics/glyphs | Installed Fontconfig and Pixman inputs, controls and providers |
+| verification/context and verification/operations | Context and XML operations control and provider pairs |
+| native | Active Solaris helpers and relinked libraries listed in arguments() |
+
+The final desktop pass owns the executable, application call sites,
+symbol placement, address verification and support indexes. It checks
+each changed file against the previous digest before writing and reads
+the result back. The whole-package audit checks the file inventory and
+contents before publication. The paired test also compares permissions
+and manifest order and rejects incomplete inputs, nested output, stale
+links, untracked writes, shared targets and modified files.
+
+The first assembly reproduced 360. After temporary input loss the base
+was restored using a verified 3153-file installation and retained input
+files. The target configuration and libraries came from the cross-build
+environment. The resulting 3226 files, modes and manifest again matched
+360 exactly. The 229-image program check, 16 SDK dependencies, private
+lookup comparison and host launcher checks passed. This is package
+reproduction from compiled inputs. A fresh toolchain build and target
+execution are separate checks. No new runtime savings are claimed.
