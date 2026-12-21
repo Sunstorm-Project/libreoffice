@@ -59,6 +59,12 @@ def check(stage, sdk):
     paths = {f.name: f for f in program.iterdir()
              if f.is_file() and ('.so' in f.name or f.name == 'soffice.bin')}
     paths['libuno_sal.so.3'] = stage/'pipewake/libuno_sal.so.3'
+    helper = 'font-cache251'
+    if (stage/helper).is_file():
+        require((stage/'font-setup251.sh').is_file() and
+                b'<cachedir>/var/lo37-fc</cachedir>' in (stage/'fonts.conf').read_bytes(),
+                'Incomplete native font setup')
+        paths[helper] = stage/helper
     required = {'soffice.bin', 'libsofficeapp.so', 'libswlo.so', 'libsclo.so',
                 'libsdlo.so', 'libvclplug_genlo.so', 'libswuilo.so', 'libpackage2.so',
                 'libconfigmgrlo.so', 'libfilterconfiglo.so', 'libuno_cppuhelpergcc3.so.3'}
@@ -235,7 +241,7 @@ def check(stage, sdk):
             'Bundled Calc styles differ from compiled input')
     problems = {}
     for n in sorted(suite):
-        scope = initial | closure([n])
+        scope = closure([n]) if n == helper else initial | closure([n])
         missing = images[n].refs.difference(*(images[x].defs for x in scope))
         if missing:
             problems[n] = sorted(missing)

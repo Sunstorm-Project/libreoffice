@@ -34,6 +34,7 @@ python3 /out/draw-geometry.py /src
 python3 /out/sorter-prefs.py /src
 python3 /out/service-storage.py /src
 python3 /out/service-names.py /src
+python3 /out/service-catalog.py /src
 python3 /out/filter-storage.py /src
 python3 /out/package-demand.py /src
 python3 /out/save-memory.py /src

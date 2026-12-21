@@ -8446,3 +8446,112 @@ The combined desktop pair read more over the full run. The application
 still paged heavily. No physical hardware qualification or new memory
 curve is implied. Optional provider activation and updates that replace
 only part of a matched install still need separate coverage.
+
+### Indexed XML registrations and native font setup on SS2 (308–310)
+
+Use service-storage.py, service-names.py and service-catalog.py in replay
+order. Rebuild the three cppuhelper units and ordered link as for 295.
+The library still uses the upstream XML parser, loader and factory code.
+Bootstrap records share spelling bytes. Singleton context entries need
+their metadata immediately. Lookups materialize other records by name or
+by service in registration order under the existing manager lock.
+Later registrations use the mutable maps. Service lookup takes priority
+over an implementation name, including when a later service hides an
+indexed implementation. Removal retires indexed aliases, leaves existing
+snapshots valid and supports reuse of a name. A binary registry at
+bootstrap or an explicit full preload needs the complete maps.
+
+The 308 helper compiled and linked with the original exported interface.
+The 309 test package added font setup to that helper. All six ordinary
+launches passed the standard document and render tests, but expanded the
+entire directory after opening only 61 records in Calc and Draw and 64
+in Writer. The initial index contained 871 implementations, including
+29 singleton owners for 30 singleton registrations. Reject 309 for
+on-demand registration. In 310 the indexed directory and runtime maps
+coexist. The final helper SHA256 is
+6b86212a0114f9c32da92e3469c6550f353791f536c0c69a3deb4d1f4860fe52.
+
+Run the host probes from lo-replay/media251 with Boost on the C++ include
+path. Supply the installed program directory to check-service-catalog251.py
+and check-constructor-names251.py. Run check-providers251.py without
+arguments. The catalog harness exercises the actual directory code with
+host stand-ins, including forced collisions, lookup priority, changed
+registrations, enumeration order, missing names, Unicode, removal, repeat
+access, explicit expansion and stable references. The two XML files have
+1963 name entries occupying 59271 distinct ASCII bytes. A materialized
+record counts metadata only. It does not imply a DSO was loaded or a
+service instance was created.
+
+Build the cache tool with bash font-cache251.sh PROGRAM OUTPUT in the
+cross-build using the 307 Fontconfig and libsolcompat. Add --font-cache
+OUTPUT to the 307 stage. This adds two files and puts /var/lo37-fc
+before the per-user cache in the private media configuration. No client
+launches the tool. It uses the target Fontconfig API and keeps the
+original outlines. This cache stores font metadata. Glyph rasterization still runs at use.
+Run check-font-cache251.py with the staged tree. It uses isolated host
+paths and checks missing and stale files, unmodified warm reads and
+refresh after installing an extra font.
+
+With the target installation mounted read-only at /mnt, run
+`/bin/ksh /mnt/font-setup251.sh install` once during setup. Use update
+after installing fonts and verify for a read-only check in a new process.
+On the 64 MiB QEMU installation guest, setup including a second process
+verification took 1.1 seconds elapsed, 0.6 user and 0.3 system. Five
+caches held 43 records, including 13 bundled records. Solaris du -sk
+reported 83 KiB. Keep these generated files outside the immutable package.
+
+Repeat the 307 16 MiB workload with fresh profiles. Run
+check-service-startup251.py with the staged tree, cache installation
+guest directory, measurement guest directory and UFS extent map.
+Require the cache setup transcript, mapped cache reads, no setup
+executable reads and an init/dispose pair for each launch. A target
+extension install/remove exercise is separate from the host tests.
+
+#### Results on QEMU SS2, Solaris 2.5.1, 8-bit GX
+
+Installed the updated helper in a fresh child of the stopped 309 disk.
+The first attempt with a short CD image did not reach the login screen.
+The retry used the prior full CD capacity with byte-identical update tar.
+The 310 cache verify command reported the same files and took 0.1 guest
+seconds. Checked all 3205 files on the stopped disk, regenerated the
+extent map and ran the suite in another private child. Manifest SHA256
+9bc5939063a226260c4a764c36a8f726a4d09bc781a2df3e10ba8a158eca82dd.
+
+All six 310 launches remained indexed, with six service keys in the
+mutable map at disposal. The check rejected the 309 expansion trace.
+The second and third columns below count distinct implementation records
+materialized, including singleton owners. All 17 graphical probes and
+the three saved-document checks passed. Of 25 frames, 19 matched 307
+exactly. Six differences were confined to 2 by 16 or 2 by 17 pixel
+caret rectangles. Downward navigation first appeared within 0.52 seconds
+for Writer, 1.52–2.03 seconds for Calc and 1.02–1.53 seconds for Draw
+with roughly half-second observation intervals.
+
+| Application | Open through save and exit | Reopen through exit | Peak RSS KiB | Peak brk KiB | CPU seconds | Major faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 101 | 93 | 9768 | 6280 | 44.681 | 81357 |
+| Writer | 105 | 102 | 9472 | 7216 | 45.394 | 77469 |
+| Draw | 105 | 96 | 9752 | 6896 | 50.155 | 82612 |
+
+| 16 MiB total guest memory, 4 MiB/s disk | 307 | 309 | 310 |
+| --- | ---: | ---: | ---: |
+| Guest read MiB | 1881.571 | 1861.313 | 1835.469 |
+| Swap read MiB, included above | 463.027 | 462.660 | 449.707 |
+| Guest write MiB | 343.637 | 338.523 | 328.120 |
+| Launch read MiB within LibreOffice | 762.306 | 753.212 | 748.574 |
+| Repeated launch MiB within LibreOffice | 591.322 | 592.579 | 588.193 |
+| TTF and PFA read MiB | 29.730 | 11.475 | 11.532 |
+| Native cache read MiB | 0 | 0.387 | 0.387 |
+| UNO helper read MiB | 40.457 | 39.453 | 41.896 |
+| Sampled office major faults | 246284 | 244681 | 241438 |
+| Sampled office CPU seconds | 144.437 | 138.737 | 140.230 |
+| Peak RSS KiB | 9776 | 9764 | 9768 |
+| Peak brk KiB | 7360 | 7376 | 7216 |
+
+One observation per build. The host swapped during the tests. The 309 and
+310 manifests differ only in the UNO helper. Its own disk traffic rose.
+The reduced brk span does not establish a live heap count. The setup
+utility had no reads during the workload. Both cached runs touched six
+font files versus 31 before setup. Check performance on larger documents,
+target-side missing providers, changed font installations and physical
+hardware separately. The 16 MiB responsiveness target remains open.

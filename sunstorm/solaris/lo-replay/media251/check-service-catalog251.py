@@ -1,0 +1,214 @@
+"""Compare indexed and ordinary service resolution for the two staged registries."""
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+root = Path(__file__).resolve().parents[1]
+helpers = runpy.run_path(str(root/'service-names.py'))
+source = (root/'service-catalog.inc').read_text()
+records = []
+for part in ('services.rdb', 'services/services.rdb'):
+    for node in ET.parse(Path(sys.argv[1])/part).getroot():
+        for impl in node:
+            records.append(('N', impl.attrib['name'], impl.get('constructor', ''),
+                            impl.get('single-instance', 'false')))
+            for child in impl:
+                tag = child.tag.rsplit('}', 1)[-1]
+                records.append(({'service':'S', 'singleton':'T'}[tag], child.attrib['name'], '', ''))
+if not records or any(not v.isascii() or '\n' in v for row in records for v in row):
+    raise ValueError('unexpected input')
+
+program = r'''
+#include <algorithm>
+#include <boost/container/vector.hpp>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+using sal_Int32 = int;
+constexpr int RTL_TEXTENCODING_ASCII_US = 0;
+struct OUString : std::u16string {
+    using std::u16string::u16string;
+    OUString(const char* p, int n, int) { while (n--) push_back(*p++); }
+    int getLength() const { return int(size()); }
+    // Force collisions even for completely unrelated names.
+    int hashCode() const { return 0; }
+};
+OUString operator""_ustr(const char16_t* p, size_t n) {return OUString(p,n);}
+namespace css::uno {struct RuntimeException {OUString message;};}
+struct OString : std::string {
+    OString(std::string s = {}):std::string(s){}
+    bool isEmpty() const { return empty(); }
+    OString replace(char a, char b) const {
+        auto x = *this; std::replace(x.begin(),x.end(),a,b);return x;
+    }
+};
+OString OUStringToOString(std::u16string_view name,int){
+    OString s; for (auto c:name) {assert(c<128);s+=char(c);} return s;
+}
+namespace cppuhelper {
+struct ServiceManager {
+    struct Data {
+        struct Implementation {
+            struct Origin {
+                unsigned value;
+                OUString rdbFile;
+                Origin(unsigned n):value(n),rdbFile(n==10000 ? u"stale" : u"main"){}
+                const Origin* operator->() const {return this;}
+                operator unsigned() const {return value;}
+            };
+            OUString name;
+            OString constructorName;
+            Origin origin;
+            bool isSingleInstance;
+            std::vector<OUString> services,singletons;
+''' + helpers['symbols'] + r'''
+            Implementation(OUString n,Origin o,OString c,bool s)
+                :name(n),constructorName(c),origin(o),isSingleInstance(s){}
+        };
+''' + helpers['providers'] + r'''
+        using ImplementationMap = std::map<OUString,Providers>;
+        std::map<OUString,std::shared_ptr<Implementation>> namedImplementations;
+        ImplementationMap services,singletons;
+        struct Catalog251;
+        std::shared_ptr<Catalog251> catalog251;
+        void expand251();
+    };
+};
+}
+''' + source + r'''
+int main(){
+    using D = cppuhelper::ServiceManager::Data;
+    using C = D::Catalog251;
+    D data;
+    auto& cat = *(data.catalog251 = std::make_shared<C>());
+    std::map<OUString,std::vector<OUString>> services,singletons;
+    std::map<OUString,std::string> symbols;
+    std::map<OUString,unsigned> origins;
+    std::map<OUString,bool> singles;
+    OUString current;
+    auto add = [&](OUString name,OString symbol,bool single){
+        unsigned id = origins.size()+1;
+        assert(cat.insert(name,id,symbol,single));
+        assert(!cat.insert(name,id+1,symbol,!single));
+        current=name;symbols[name]=symbol;origins[name]=id;singles[name]=single;
+    };
+    auto bind = [&](OUString alias,bool singleton=false){
+        cat.append(alias,singleton?C::Singleton:C::Service);
+        (singleton?singletons:services)[alias].push_back(current);
+    };
+    std::string kind,name,symbol,single;
+    while(std::getline(std::cin,kind)){
+        assert(std::getline(std::cin,name) && std::getline(std::cin,symbol) && std::getline(std::cin,single));
+        OUString id(name.data(),name.size(),0);
+        if(kind=="N")add(id,symbol,single=="true");else bind(id,kind=="T");
+    }
+    assert(!origins.empty() && !services.empty() && !singletons.empty());
+    std::cout<<origins.size()<<" implementations, "<<cat.slots.size()
+             <<" entries, "<<cat.bytes.size()<<" unique ASCII bytes\n";
+    add(u"test.one",std::string("explicit"),true);
+    bind(u"test.two");bind(u"test.two");bind(u"méthode");bind(u"shared",true);
+    add(u"test.two",{},false);bind(u"test.two");bind(u"shared",true);
+    add(u"test.\u03a9",{},false);bind(u"méthode");
+    add(OUString(u"a\0b",3),{},false);bind(OUString(u"s\0v",3));
+    D::ImplementationMap names;
+    cat.keys(data,names);
+    assert(names.size()==services.size() && data.namedImplementations.empty());
+    assert(!cat.first(data,u"absent"));
+    D::Providers missing;
+    cat.enumerate(data,u"absent",missing);
+    assert(missing.empty() && data.namedImplementations.empty());
+    auto first=cat.first(data,u"test.two");
+    assert(first && first->name==u"test.one" && cat.first(data,u"test.one")==first);
+    assert(data.namedImplementations.size()==1);
+    cat.singletons(data);
+    assert(data.namedImplementations.size()<origins.size());
+    auto check = [&](auto const& expected, D::Providers const& actual){
+        assert(expected.size()==actual.size());
+        for(size_t j=0;j<expected.size();++j)
+            assert(actual[j]==data.namedImplementations.at(expected[j]));
+    };
+    for(auto const& [key,list]:singletons)check(list,data.singletons.at(key));
+    for(auto const& [key,list]:services){
+        assert(names.count(key));
+        auto f=cat.first(data,key);
+        assert(f && f->name==list.front());
+        for(int repeat=0;repeat<2;repeat++){
+            D::Providers p;cat.enumerate(data,key,p);check(list,p);
+        }
+    }
+    for(auto const& [key,id]:origins){
+        auto f=cat.first(data,key);
+        assert(f->name==(services.count(key)?services.at(key).front():key));
+        (void)id;
+    }
+    auto old=data.namedImplementations;
+    data.expand251();data.expand251();
+    assert(!data.catalog251 && data.namedImplementations.size()==origins.size());
+    for(auto const& [key,p]:old)assert(data.namedImplementations.at(key)==p);
+    for(auto const& [key,p]:data.namedImplementations){
+        assert(p->origin==origins.at(key) && p->isSingleInstance==singles.at(key));
+        assert(p->constructorBytes()==symbols.at(key));
+    }
+    for(auto const& [key,list]:services)check(list,data.services.at(key));
+    for(auto const& [key,list]:singletons)check(list,data.singletons.at(key));
+    assert(first==data.services.at(u"test.two")[0]);
+
+    // Exercise mixed bootstrap and later registration without expanding
+    // unrelated records. Retired names can be registered again.
+    D mix;
+    auto& ix=*(mix.catalog251=std::make_shared<C>());
+    assert(ix.insert(u"local",1,{},false));
+    ix.append(u"shared",C::Service);
+    assert(ix.insert(u"remote",2,{},false));
+    ix.append(u"remoteAlias",C::Service);
+    assert(ix.insert(u"unused",10000,{},false));
+    ix.append(u"gone",C::Service);
+    assert(ix.insert(u"spare",3,{},false));
+    ix.append(u"spareAlias",C::Service);
+    ix.singletons(mix);
+    auto ext=std::make_shared<D::Implementation>(u"late",4,OString(),false);
+    mix.namedImplementations.emplace(ext->name,ext);
+    mix.services[u"shared"].push_back(ext);
+    mix.services[u"remote"].push_back(ext);
+    assert(ix.named(u"remote") && !ix.named(u"late") && !ix.opened);
+    assert(ix.first(mix,u"late")==ext && ix.first(mix,u"remote")==ext && !ix.opened);
+    D::ImplementationMap keys;
+    ix.keys(mix,keys);
+    assert(keys.size()==5 && keys.count(u"remote") && !ix.opened);
+    auto chosen=ix.first(mix,u"shared");
+    assert(chosen->name==u"local" && ix.opened==1);
+    D::Providers snapshot;
+    ix.enumerate(mix,u"shared",snapshot);
+    assert(snapshot.size()==2 && snapshot[0]==chosen && snapshot[1]==ext);
+    ix.retireUnused(u"stale");
+    assert(!ix.first(mix,u"gone") && !ix.named(u"unused"));
+    assert(ix.retire(u"local") && !ix.retire(u"local"));
+    mix.namedImplementations.erase(u"local");
+    assert(ix.first(mix,u"shared")==ext && !ix.first(mix,u"local"));
+    assert(ix.retire(u"spare") && !ix.first(mix,u"spareAlias"));
+    assert(ix.opened==1 && ix.removed==3 && ix.named(u"remote"));
+    mix.services[u"remoteAlias"].push_back(ext);
+    mix.expand251();
+    assert(mix.services.at(u"remoteAlias").size()==2);
+    assert(mix.services.at(u"remoteAlias")[0]->name==u"remote");
+    assert(mix.services.at(u"remoteAlias")[1]==ext);
+    assert(snapshot[0]==chosen && !mix.namedImplementations.count(u"local"));
+    assert(!mix.services.count(u"gone") && !mix.services.count(u"spareAlias"));
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp)/'catalog'
+    subprocess.run(['c++','-std=c++20','-O1','-fsanitize=address,undefined',
+                    '-fno-sanitize-recover=all','-x','c++','-','-o',exe],
+                   input=program, text=True, check=True)
+    subprocess.run([exe],input=''.join('\n'.join(row)+'\n' for row in records),
+                   text=True,check=True)
+print('Registry lookup, service order, collisions, missing names, repeat use and expansion passed')

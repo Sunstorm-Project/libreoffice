@@ -65,6 +65,12 @@ def assemble(args):
     if args.phase_watch:
         selected[Path('watch251')] = args.phase_watch
         selected[Path('exercise251.sh')] = here/'exercise251.sh'
+    if args.font_cache:
+        require(args.shared_fonts and args.font_cache.stat().st_mode & 0o100,
+                'Native font setup requires the installed Fontconfig build')
+        selected[Path('font-cache251')] = args.font_cache
+        selected[Path('font-setup251.sh')] = here/'font-setup251.sh'
+        selected[Path('fonts.conf')] = here/'fonts.conf'
     if args.query_demand:
         rel = program/'librdf-lo.so.0'
         engine = 'librasqal-lo.so.3'
@@ -203,9 +209,17 @@ def assemble(args):
                 require(text.count('set -eu\n') == 1 and 'failed251 ' in text,
                         'Missing failure reporting in marked exercise')
                 text = text.replace('set -eu\n', 'set -eu\nexport SST251_UI_TRACE=1\n')
-                text = text.replace('^(pending251|ui251|tree251)', '^(pending251|strings251|ui251|tree251)')
+                text = text.replace('^(pending251|ui251|tree251)', '^(pending251|strings251|ui251|tree251|catalog251)')
                 target.write_text(text)
                 subprocess.run(['bash', '-n', target], check=True)
+                expected = sha256(text.encode()).hexdigest()
+            elif args.font_cache and rel == Path('fonts.conf'):
+                user = ' <cachedir>~/.cache/fontconfig</cachedir>'
+                text = src.read_text()
+                require(text.count(user) == 1 and text.count('<cachedir>') == 1,
+                        'Review target cache precedence')
+                text = text.replace(user, ' <cachedir>/var/lo37-fc</cachedir>\n'+user)
+                target.write_text(text)
                 expected = sha256(text.encode()).hexdigest()
             elif rel == Path('office-run.sh'):
                 text = src.read_text()
@@ -466,6 +480,7 @@ if __name__ == '__main__':
     parser.add_argument('--verify-context', type=Path)
     parser.add_argument('--xml-operations', type=Path)
     parser.add_argument('--phase-watch',type=Path)
+    parser.add_argument('--font-cache',type=Path)
     parser.add_argument('--query-demand', type=Path)
     parser.add_argument('--motif-metrics', type=Path)
     parser.add_argument('--compact-sal', type=Path)
