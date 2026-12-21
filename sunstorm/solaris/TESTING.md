@@ -8328,3 +8328,46 @@ read-ahead. Lookup covers .dynsym, .dynstr, .hash, .gnu.version and
 other processes. CPU, major faults, RSS and brk are sampled office process
 metrics. Do not infer latency from driver waits or interpret brk as total
 heap consumption.
+
+#### SS2 pressure results for 473322861
+
+One QEMU Solaris 2.5.1 GX 8-plane session per size, 4 MiB/s disk cap.
+All four passed pressure-curve251.py with the same manifest, backing
+image and UFS map. The host wrapper omitted the package variable while
+recording checksums after shutdown on the first three runs. Recomputed
+their receipts from the stopped images before verification. No runs
+were spliced. All 17 content probes per session matched. Calc retained
+21, the doubling formula and 42. Writer preserved both paragraphs and
+Draw preserved the page-one edit and the other 23 pages. The 16 MiB
+comparison against 302 matched 21 of 25 full frames. Three Writer
+differences occupy 2 by 16 caret rectangles and the Draw difference
+shows a changed coordinate in the status bar.
+
+| RAM MiB | Guest reads MiB | Swap reads MiB | Writes MiB | Office major faults | Peak RSS KiB | Peak brk KiB | CPU s |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 1934.485 | 505.027 | 360.320 | 252346 | 9848 | 7360 | 233.063 |
+| 32 | 397.417 | 71.789 | 100.821 | 45871 | 22504 | 7368 | 162.982 |
+| 48 | 194.972 | 19.176 | 60.777 | 19617 | 32776 | 7368 | 87.748 |
+| 64 | 75.290 | 3.730 | 41.476 | 8605 | 37792 | 7368 | 74.044 |
+
+The following MiB counts are confined to the installed LibreOffice
+directory during six launches. Rereads are included in the read column.
+Each launch has an independent history. A cache hit across launches
+can reduce reads without changing the within-launch repeat count.
+
+| RAM MiB | Reads | Rereads | Repeated code | Repeated lookup | Repeated constants | Other repeats |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 779.372 | 602.777 | 312.447 | 157.930 | 77.469 | 54.932 |
+| 32 | 197.455 | 41.665 | 24.173 | 3.987 | 6.519 | 6.986 |
+| 48 | 121.197 | 0.530 | 0.311 | 0.043 | 0.099 | 0.077 |
+| 64 | 47.717 | 1.520 | 0.653 | 0.509 | 0.086 | 0.272 |
+
+At 16 MiB the 302 reference read 1933.396 MiB including 515.590 MiB
+from swap. It recorded 606.333 MiB of repeated launch traffic, 257613
+major faults and 171.536 office CPU seconds. The combined 305 changes
+show no clear overall read reduction. The CPU increase needs isolated
+replication. Up to two guests ran concurrently. Host swap counters
+advanced during the 16 and 32 MiB runs and remained flat in the reference
+workload. Keep the 16 MiB target open. These fixtures exercise normal
+documents. Separate provider activation, override and error-path checks
+and physical SPARC validation remain outstanding.
