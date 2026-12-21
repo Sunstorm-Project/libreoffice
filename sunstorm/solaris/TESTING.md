@@ -7665,3 +7665,37 @@ the decoder to check registration identity, source lifetime, ASCII
 ownership, empty input, decoder selection and exception propagation.
 Exercise actual RTL reference lifetimes, legacy registration, removal,
 first use and reloading in the integrated Solaris evaluation.
+
+### Core read concentration on the archived 284 workload
+
+Run core-traffic251.py with the same arguments as 264 and --heat
+in place of --repeat. Count reads per file-aligned 8192-byte range
+within each section. Split boundaries exactly. Exclude unassigned
+bytes from the ranked rows after checking them against the section
+accounting. Ranges may contain parts of more than one section.
+
+For section-only analysis here the link input contained one range
+covering .text with its SHA256, without individual object attribution.
+The original --repeat output reproduced byte for byte after adding
+--heat. A host fixture split a section across ranges with an intervening
+gap before the next section and recovered 36 and 165 bytes respectively.
+
+| Section | Ranges read | Bytes | Busiest 64 ranges in bytes |
+|---|---:|---:|---:|
+| .text | 926 | 234713812 | 52240384 |
+| .dynstr | 131 | 90361024 | 55885824 |
+| .rodata | 287 | 83446880 | 46977024 |
+| .dynsym | 38 | 33708168 | 33708168 |
+| .hash | 18 | 14107056 | 14107056 |
+
+Of 490246144 core bytes, 372887552 were repeated sector reads within
+the same application and phase. These include read-ahead. The three
+lookup tables account for 138176248 bytes overall. This does not
+measure how often ld.so.1 actually consulted them.
+
+A scratch dynstr experiment moved strings off 4096-byte boundaries by
+filling gaps with whole names from the following page. Moving all 155
+eligible strings regressed some client models. Restricting to frequently
+visited names and checking all ten lookup-clients251.py streams at five
+capacities left six accepted moves with at most 13 misses saved per
+model. Leave the current layout unchanged.

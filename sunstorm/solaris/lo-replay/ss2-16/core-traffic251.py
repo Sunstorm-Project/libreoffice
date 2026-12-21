@@ -72,7 +72,30 @@ def attribute(rows, counts):
     return result
 
 
-def measure(path, vm, data, link, *, repeat=False):
+def concentration(spans, counts):
+    """Rank file-aligned 8 KiB ranges, splitting shared boundaries exactly."""
+    sections_by_range = [(max(start, pos), min(pos+8192, end), (name, pos//8192))
+                         for start, end, name in spans
+                         for pos in range(start//8192*8192, end, 8192)]
+    costs = attribute(sections_by_range, counts)
+    expected = attribute(spans, counts)
+    if costs['[outside]'] != expected.pop('[outside]', 0):
+        raise ValueError('unassigned traffic mismatch')
+    groups = {}
+    for key, size in costs.items():
+        if key != '[outside]':
+            name, block = key
+            groups.setdefault(name, Counter())[block] += size
+    if {name: sum(c.values()) for name, c in groups.items()} != dict(expected):
+        raise ValueError('section totals mismatch')
+    print('section', 'ranges', 'bytes', 'top16', 'top32', 'top64', 'top128', sep='\t')
+    for name, size in expected.most_common():
+        c = groups[name]
+        print(name, len(c), size, *(sum(v for _, v in c.most_common(n))
+                                    for n in (16, 32, 64, 128)), sep='\t')
+
+
+def measure(path, vm, data, link, *, repeat=False, heat=False):
     spans, objects = layout(data, link)
     offsets = {}
     for line in path.read_text().splitlines():
@@ -94,12 +117,18 @@ def measure(path, vm, data, link, *, repeat=False):
     apps = ('calc', 'writer', 'draw')
     ref = traffic['report'](vm, ranges, apps, False, emit=False)
     totals = traffic['report'](vm, blocks, apps, False, emit=False)
-    print('app', 'phase', 'type', 'name', 'bytes', sep='\t')
+    if heat:
+        combined = Counter()
+    else:
+        print('app', 'phase', 'type', 'name', 'bytes', sep='\t')
     for (app, phase), values in totals.items():
         counts = {k: v for k, v in values.items() if isinstance(k, tuple)}
         expected = ref[app, phase]['core']
         if sum(counts.values()) != expected:
             raise ValueError((app, phase))
+        if heat:
+            combined.update(counts)
+            continue
         if repeat:
             # Count each sector once within the application/phase pair.
             # A split request for two halves of a page is not a reread.
@@ -125,13 +154,17 @@ def measure(path, vm, data, link, *, repeat=False):
                 raise ValueError('object total differs from text bytes')
             for name, size in costs.most_common():
                 print(app, phase, kind, name, size, sep='\t')
+    if heat:
+        concentration(spans, combined)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('ufs', 'vm', 'core', 'link'):
         parser.add_argument(arg, type=Path)
-    parser.add_argument('--repeat', action='store_true',
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--heat', action='store_true', help='rank reads per section across file-aligned 8 KiB ranges')
+    mode.add_argument('--repeat', action='store_true',
                         help='split section traffic into first and repeated sector reads per app and phase')
     args = parser.parse_args()
-    measure(args.ufs, args.vm, args.core.read_bytes(), args.link, repeat=args.repeat)
+    measure(args.ufs, args.vm, args.core.read_bytes(), args.link, repeat=args.repeat, heat=args.heat)
