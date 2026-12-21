@@ -9734,3 +9734,50 @@ d9c0d01dbe1e4636de959bd9cf08976753a2378eed5a703967dcf416ed6ade48.
 
 The 335 comparison excludes this change and both previous configuration
 changes. Guest and physical results for this package remain outstanding.
+
+### SS2 desktop 335 and Draw navigation on 338 (339)
+
+Use the 332 and 335 installations with the six-launch test, one application
+at a time, Solaris 2.5.1, CDE, GX depth 8, 16 MiB total and a 4 MiB/s disk
+limit. In ss2-16 run the 332 comparison plus
+
+    python3 check-preview-pixels251.py "$run332" "$run335"
+
+All 17 content checks passed. All eight Calc and seven Draw frames were
+identical. Six of ten Writer frames differed in a single 2 by 16 pixel
+rectangle consistent with the caret. The five visible thumbnails and the
+entire sampled page strip matched in all seven Draw frames. The saved files
+retained 21, the formula and 42, both Writer paragraphs and all 24 pages.
+
+| QEMU SS2 totals | 332 | 335 |
+| --- | ---: | ---: |
+| Guest reads MiB | 1538.112 | 1551.854 |
+| Swap reads MiB | 365.422 | 365.855 |
+| Guest writes MiB | 269.985 | 265.441 |
+| Repeated package launch reads MiB | 469.515 | 470.021 |
+| Guest CPU seconds | 128.080 | 146.581 |
+| Major faults | 192595 | 192963 |
+| Largest sampled process RSS KiB | 9604 | 9648 |
+| Largest sampled brk KiB | 6056 | 5304 |
+
+Draw's CPU rose from 46.231 to 60.938 seconds. The reduction in the
+sampled heap extent did not translate to lower paging. This single pair
+combines the XML, drawing view and thumbnail changes. It cannot isolate
+the cause of the CPU increase.
+
+Use a separate fresh overlay of the stopped 338 installation for the
+longer Draw diagnostic. Start with a focused CDE terminal and the same
+disk limit at 64 MiB. From the lab with keys.py, mouse.py and MEDIA251 set,
+run the following with a new output directory.
+
+    bash "$MEDIA251/../ss2-16/preview-trip251.sh" "$vm" "$vm/roundtrip"
+
+In the 338 run, the seven captures showed five thumbnails at each stop.
+The page canvas pixels matched at pages 16, 8 and 1 on return. The process
+log recorded 24 renders, 24 writes, 17 disk reads and no offscreen bitmap
+bytes outside the retained window. Each initial 95 by 123 index occupied
+12741 bytes. The 17 reads restored 35055-byte bitmaps without an index.
+Peak retained bitmap accounting reached 315495 bytes. This is a restore
+cost still to address. The 64 MiB diagnostic sampled peak RSS of 30532 KiB
+and brk of 5472 KiB. Keep this separate from 16 MiB comparisons and
+pending hardware checks.
