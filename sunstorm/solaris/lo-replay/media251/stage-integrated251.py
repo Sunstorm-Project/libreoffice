@@ -37,6 +37,8 @@ def digest(path):
 def assemble(args):
     require(not args.desktop_addresses or args.resident_core,
             'desktop addresses need the matched fixed executable')
+    require(not args.desktop_probe_reference or args.desktop_name_order,
+            'desktop probe reference requires --desktop-name-order')
     require(not args.desktop_name_order or args.resident_core,
             'desktop name order requires --resident-core')
     if (args.placed/'requires-definition-index').exists():
@@ -513,7 +515,8 @@ def assemble(args):
             rel = program/resident['main']
             require(digest(out/rel) == paths[rel], rel)
             executable = resident['Executable']((out/rel).read_bytes())
-            placed = probes['place'](out/program, executable, args.desktop_name_order)
+            placed = probes['place'](out/program, executable, args.desktop_name_order,
+                                     args.desktop_probe_reference)
             (out/rel).write_bytes(placed.b)
             paths[rel] = digest(out/rel)
             resident['verify'](out/program)
@@ -580,6 +583,7 @@ if __name__ == '__main__':
     parser.add_argument('--direct-registrations', action='store_true')
     parser.add_argument('--resident-core', type=Path)
     parser.add_argument('--desktop-name-order', type=Path)
+    parser.add_argument('--desktop-probe-reference', type=Path)
     parser.add_argument('--desktop-addresses', action='store_true')
     parser.add_argument('--registry-layout', action='store_true')
     parser.add_argument('--refresh-shared', action='store_true')

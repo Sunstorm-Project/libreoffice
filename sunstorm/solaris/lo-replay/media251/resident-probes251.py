@@ -69,13 +69,16 @@ def measure(image, runs):
     return values
 
 
-def place(program, exe, name_order=None):
-    runs = streams(program, exe)
+def bootstrap(exe, runs):
     seen = set(range(exe.ds[7])) | exe.now | exe.plt
     for name in apps:
         seen.update(lookup['walk'](exe, runs[name]))
     # Retain the existing order up through the last bootstrap entry.
-    prefix = max(seen)+1
+    return max(seen)+1
+
+
+def plan(exe, runs):
+    prefix = bootstrap(exe, runs)
     order = dict.fromkeys(range(prefix))
     # Writer, Draw, Calc was the only order in the matched application
     # profile to avoid increasing any of the individual model costs.
@@ -83,7 +86,22 @@ def place(program, exe, name_order=None):
                  'calls', 'optional', 'optional-calls'):
         order.update(dict.fromkeys(lookup['walk'](exe, runs[name])))
     order.update(dict.fromkeys(range(len(exe.sy))))
-    after = lookup['place'](exe, list(order))
+    return list(order)
+
+
+def place(program, exe, name_order=None, probe_reference=None):
+    runs = streams(program, exe)
+    # A new import in a client can reshuffle the entire desktop before
+    # applying a measured name profile. Replay its original permutation
+    # only for an exactly matched desktop. Price it against today's imports.
+    if probe_reference is not None:
+        check(name_order is not None, 'probe reference requires a name profile')
+        order = plan(exe, streams(probe_reference, exe))
+        limit = bootstrap(exe, runs)
+        check(order[:limit] == list(range(limit)), 'bootstrap order changed')
+    else:
+        order = plan(exe, runs)
+    after = lookup['place'](exe, order)
     check(stage['targets'](exe) == stage['targets'](after), 'fixed function moved')
     before, result = (measure(image, runs) for image in (exe, after))
     for name in runs:
@@ -95,6 +113,9 @@ def place(program, exe, name_order=None):
         profile = runpy.run_path(str(Path(__file__).with_name('desktop-names251.py')))
         after = profile['place'](after, runs, name_order)
         check(stage['targets'](exe) == stage['targets'](after), 'fixed destination changed')
+        if probe_reference is not None:
+            check(after.b == (probe_reference/main).read_bytes(),
+                  'profile reference desktop mismatch')
     return after
 
 

@@ -10016,3 +10016,45 @@ uses a 32-page cache of symbol lookup data. At 64 pages the three
 numbers were unchanged. Neither is an observed fault count. Solaris
 startup, first and repeated optional use, CPU, paging, rendering and
 physical hardware checks remain outstanding for 343.
+
+### Read mandatory UNO parents on demand (344)
+
+320 avoided building UNO type descriptions on the local query path.
+The binary provider still constructed entire UNOIDL entities. Decode
+only the ordered mandatory parents of the requested binary interface.
+Keep the provider lock, precedence, optional provider handling, full
+reflection and registration paths. Invalid parent records still throw.
+Damage confined to a later member is diagnosed on full entity access.
+
+In the replay container use the 338 helper trial, the matching 320
+compile commands and a staged program with its three type registries.
+
+    bash media251/interface-bases-build251.sh "$helper" "$commands" "$work/build"
+    bash media251/check-interface-bases251.sh "$work/build" "$program" "$work/verified"
+    python3 media251/check-query-bases251.py /tmp/check/workdir/UnoApiHeadersTarget /src/cppuhelper/source
+
+Both SPARC controls matched exactly. Replace libunoidllo.so and
+libuno_cppuhelpergcc3.so.3 together from build/trial. The pair grows
+2672 bytes with unchanged library dependencies. Stage as for 343,
+adding --desktop-probe-reference with the 342 installed program
+directory. Pass that same directory after the name order argument
+to check-resident-calls251.py on the pre-address tree. This reproduces
+the placement used to collect the profile while checking every model
+cost against current requests. The two name-profile digests and final
+reference executable must match. Missing profile, wrong digest and
+unmatched reference desktop were rejected.
+
+The host sanitizer run compared 5519 registry names and 12 extra
+results with the original native reader. All 5531 matched. One lookup
+per interface for 1945 inputs took 2198 indexed string decodes versus
+34014 through full entities. Ordered parents, annotations, precedence,
+misses, failed reads, retry and full reflection checks passed. The
+separate generated-header comparison passed 2973900 query pairs.
+
+Only the two intended libraries changed from 343. All 3225 files,
+228 office images, 16 SDK dependencies, 14373 fixed calls and 7081
+resolved addresses passed host checks, including launcher, registry
+and font cache tests. Manifest SHA256
+6ce72016015905ae78e0a45bd1745505ee70d86fdcab688e8d9464a8bf8d31bf.
+Decode counts measure host work on this corpus. Guest disk, CPU,
+RAM, editing, rendering and physical checks remain pending.
