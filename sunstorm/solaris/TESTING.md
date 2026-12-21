@@ -8006,3 +8006,39 @@ matched. Both stripped files were 57380472 bytes. Candidate SHA256
 676283665415bbfdd9c9ab1e83b30458dd4efd4a2788582c2d3023888ce82a7a
 before the usual lookup layout and staging. Include with configuration
 and service changes in the next integrated measurement.
+
+### Run 297 on QEMU SS2 at 49e38c439
+
+Stage as 290 with the combined filter-leaves library, compact provider
+index and repacked core from the preceding sections. Repeat lookup-layout,
+lookup-demand and lookup-reuse on the new raw core. Only libconfigmgrlo.so,
+libuno_cppuhelpergcc3.so.3 and libsofficeapp.so changed (+1664 bytes
+combined). Manifest SHA256
+4de7f86c4f309cdc77be5807f1c89a0f06b052001ea0c87b806d78f004d53d95.
+All 3203 hashes, relocation checks, loader, launch and curl checks passed.
+Verified files and execute bits on disk after the 64 MiB installer halted.
+
+Separate 16 MiB Solaris 2.5.1 SS2 guest, 8-bit CDE, 4194304 B/s cap,
+one application at a time. Compare with 290 using report-suite251.sh.
+Guest I/O and application CPU, peak RSS and major faults cover the full
+open, edit, navigation, save, exit, reopen and exit workload.
+
+| Application | Read MiB | Write MiB | RSS KiB | CPU seconds | Major faults |
+|---|---:|---:|---:|---:|---:|
+| Calc | 674.68 | 120.26 | 9536 | 55.032 | 88815 |
+| Writer | 613.66 | 105.19 | 9768 | 51.985 | 82467 |
+| Draw | 645.69 | 125.38 | 9564 | 60.230 | 87521 |
+
+All 17 content probes passed. Pixel comparisons matched 8/8 Calc, 8/10
+Writer and 6/7 Draw. Three differences were two pixels wide and 16 or
+17 high, consistent with blinking carets. Down/back visual observation
+windows were about 1.5-2.1 seconds in Calc, 0-0.53 in Writer and 2.0-2.55
+in Draw. No reads attributed to libuuilo, libsstxmlops or libxsec_xmlsec.
+
+Against 290 the suite read 27.359 MiB less including 6.043 MiB less swap.
+CPU decreased 3.193 seconds but major faults decreased by only 193.
+Peak brk fell by 72 KiB for Calc and Writer and 64 KiB for Draw. Calc
+reads increased 7.318 MiB. Shutdown major faults rose by 3362, offsetting
+most of the active reduction of 3555. This single comparison does not
+isolate any patch. Sustained 16 MiB usability remains unproven. Both
+private disks checked clean and were removed along with the ISO.
