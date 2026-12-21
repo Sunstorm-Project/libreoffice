@@ -39,15 +39,17 @@ def streams(program, image):
     return runs
 
 
-def arrange(image, runs):
+def arrange(image, runs, seed_count=1):
     # Preserve the previously optimized bootstrap prefix. Seed the tail
-    # with one external probe, then follow the engines and other clients.
+    # with external probes, then follow the engines and other clients.
     keep = set(runs['source']) | set(runs['core'])
     for app in apps:
         keep.update(runs[app])
     original = sorted(range(len(image.sy)), key=lambda i: image.sy[i][0])
     order = dict.fromkeys(i for i in original if i in keep)
-    order[next(i for i in runs['clients'] if i not in keep)] = None
+    seeds = list(dict.fromkeys(i for i in runs['clients'] if i not in keep))
+    check(len(seeds) >= seed_count, 'insufficient client probes')
+    order.update(dict.fromkeys(seeds[:seed_count]))
     for app in apps:
         order.update(dict.fromkeys(runs[app + '-calls']))
     order.update(dict.fromkeys(runs['client-calls']))
@@ -55,11 +57,11 @@ def arrange(image, runs):
     return image.pack({i: -rank for rank, i in enumerate(order)})
 
 
-def stage(program):
+def stage(program, seed_count=1):
     path = program/core
     before = Elf(path.read_bytes())
     runs = streams(program, before)
-    after = arrange(before, runs)
+    after = arrange(before, runs, seed_count)
     improvements = 0
     for tag, indices in runs.items():
         for capacity in (8, 32, 64, 128, 256):

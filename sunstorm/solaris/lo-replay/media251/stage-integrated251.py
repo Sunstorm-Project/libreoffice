@@ -112,6 +112,12 @@ def assemble(args):
         require(args.engine_controls, 'Calc dialogs require engine controls')
         selected[program/'libsstscdialogs.so'] = args.calc_dialogs
     font_raw = args.raw
+    engine_base = args.raw
+    if args.private_tables:
+        require(args.engine_controls, 'Private tables require engine controls')
+        tree, engine_base = args.private_tables
+        private = runpy.run_path(str(here/'private-tables251.py'))
+        private['validate'](tree, engine_base, args.raw, audit['Image'])
     if args.font_iterators:
         require(args.engine_controls and args.shared_fonts, 'Missing font iteration controls')
     if args.engine_controls:
@@ -119,7 +125,7 @@ def assemble(args):
         font_raw = args.engine_controls
         for name in modules:
             old = audit['Image'](font_raw/name)
-            new = audit['Image'](args.raw/name)
+            new = audit['Image'](engine_base/name)
             if args.calc_dialogs and name == 'libsclo.so':
                 provider = audit['Image'](args.calc_dialogs)
                 moved = former.defs if args.split_forui else set()
@@ -373,17 +379,17 @@ def assemble(args):
         if args.lazy_buckets:
             require(args.component_index, 'Run after final component layout')
             buckets = runpy.run_path(str(here/'lookup-buckets251.py'))
-            name = buckets['stage'](out/program)
+            name = buckets['stage'](out/program, strict=bool(args.private_tables))
             paths[program/name] = digest(out/program/name)
         if args.client_layout:
             require(args.lazy_buckets, 'Order client strings after final bucket placement')
             clients = runpy.run_path(str(here/'lookup-clients251.py'))
-            name = clients['stage'](out/program)
+            name = clients['stage'](out/program, seed_count=2 if args.private_tables else 1)
             paths[program/name] = digest(out/program/name)
         if args.lookup_priority:
             require(args.client_layout, 'Prioritize after final client placement')
             priority = runpy.run_path(str(here/'lookup-priority251.py'))
-            for name in priority['stage'](out/program):
+            for name in priority['stage'](out/program, rank_runtime=bool(args.private_tables)):
                 paths[program/name] = digest(out/program/name)
         font_groups = runpy.run_path(str(here/'font-index251.py'))
         if font_groups['index'].encode() in (out/program/'libconfigmgrlo.so').read_bytes():
@@ -395,6 +401,13 @@ def assemble(args):
         if args.filter_defaults:
             stage_defaults = runpy.run_path(str(here/'filter-defaults251.py'))['stage']
             for target, data in stage_defaults(out/'libreoffice/share/registry').items():
+                rel = target.relative_to(out)
+                require(digest(target) == paths[rel], rel)
+                target.write_bytes(data)
+                paths[rel] = digest(target)
+        if b'sst-record251' in (out/program/'libconfigmgrlo.so').read_bytes():
+            records = runpy.run_path(str(here/'filter-records251.py'))
+            for target, data in records['stage'](out/'libreoffice/share/registry').items():
                 rel = target.relative_to(out)
                 require(digest(target) == paths[rel], rel)
                 target.write_bytes(data)
@@ -443,6 +456,7 @@ if __name__ == '__main__':
     parser.add_argument('--font-iterators', action='store_true')
     parser.add_argument('--runtime-exports', type=Path)
     parser.add_argument('--engine-controls', type=Path)
+    parser.add_argument('--private-tables', type=Path, nargs=2, metavar=('CONTROL_TREE', 'CONTROL_RAW'))
     parser.add_argument('--font-unwind', type=Path)
     parser.add_argument('--shared-unwind', type=Path)
     parser.add_argument('--shared-fonts', type=Path)

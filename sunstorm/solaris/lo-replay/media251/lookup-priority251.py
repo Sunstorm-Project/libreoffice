@@ -1,5 +1,6 @@
 """Prioritize names referenced by the bundled application in private SysV chains."""
 from pathlib import Path
+from collections import Counter
 import runpy
 import struct
 
@@ -10,7 +11,7 @@ targets = (ops['core'], *ops['apps'], 'libstdc++.so.6', 'libxml2.so.16',
            'libcairo-lo.so.2', 'libvclplug_genlo.so', 'libuno_cppuhelpergcc3.so.3')
 
 
-def generate(image, demand):
+def generate(image, demand, frequency=None):
     off, count, chains = idx['index'](image)
     data = bytearray(image.b)
     for key, chain in chains.items():
@@ -18,14 +19,17 @@ def generate(image, demand):
             continue
         # Stable partition by spelling preserves version and weak/strong order.
         prev = key
-        for i in sorted(chain, key=lambda i: image.names[i] not in demand):
+        def rank(i):
+            name = image.names[i]
+            return -frequency[name] if frequency is not None else name not in demand
+        for i in sorted(chain, key=rank):
             struct.pack_into('>I', data, off + 8 + 4*prev, i)
             prev = count + i
         struct.pack_into('>I', data, off + 8 + 4*prev, 0)
     return Elf(bytes(data))
 
 
-def verify(before, after, demand):
+def verify(before, after, demand, frequency=None):
     off, count, chains = idx['index'](before)
     end = off + before.sec['.hash'][5]
     check(before.b[:off+8] == after.b[:off+8] and before.b[end:] == after.b[end:],
@@ -37,8 +41,14 @@ def verify(before, after, demand):
         if any(before.names[i].endswith(b'_get_implementation') for i in chain):
             expected[key] = chain
             continue
-        expected[key] = [i for active in (True, False) for i in chain
-                         if (before.names[i] in demand) == active]
+        if frequency is not None:
+            groups = {}
+            for i in chain:
+                groups.setdefault(frequency[before.names[i]], []).append(i)
+            expected[key] = [i for weight in sorted(groups, reverse=True) for i in groups[weight]]
+        else:
+            expected[key] = [i for active in (True, False) for i in chain
+                             if (before.names[i] in demand) == active]
     check(idx['index'](after)[2] == expected, 'wrong membership or priority')
     for i in untouched:
         pos = off + 8 + 4*(count+i)
@@ -62,7 +72,7 @@ def clients(program):
     return result
 
 
-def stage(program):
+def stage(program, rank_runtime=False):
     callers = clients(program)
     changed = []
     for name in targets:
@@ -72,8 +82,17 @@ def stage(program):
         stream = [(symbol, eager) for client, refs in callers.items()
                   for symbol, local, eager in refs if not local or client == name]
         demand = {symbol for symbol, _ in stream}
-        after = generate(before, demand)
-        verify(before, after, demand)
+        frequency = None
+        if rank_runtime and name == 'libstdc++.so.6':
+            # Keep the complete probe order of startup misses. The loader
+            # may visit every entry on its way to the next provider.
+            _, count, chains = idx['index'](before)
+            definitions = {before.names[i] for c in chains.values() for i in c if before.sy[i][-1]}
+            pinned_buckets = {ops['bucket'](s, count) for s, now in stream
+                              if now and s not in definitions}
+            frequency = Counter(s for s, _ in stream if ops['bucket'](s, count) not in pinned_buckets)
+        after = generate(before, demand, frequency)
+        verify(before, after, demand, frequency)
         if before.b == after.b:
             continue
         defined = {before.names[i] for _, chain in before.chains()
@@ -89,7 +108,16 @@ def stage(program):
                          and (not resolved or s in defined)]
                 old, new = (list(ops['walk'](e, names)) for e in (before, after))
                 check(len(new) <= len(old), 'more chain visits')
-                if resolved:
+                if resolved and frequency is not None:
+                    # Ranked probes may skip other active names. Each successful
+                    # lookup must still stop at the original definition.
+                    def hits(image, chains):
+                        for symbol in names:
+                            yield next(i for i in chains[ops['bucket'](symbol, count)]
+                                       if image.names[i] == symbol and image.sy[i][-1])
+                    prior = list(hits(before, chains))
+                    check(prior == list(hits(after, idx['index'](after)[2])), 'changed runtime binding')
+                elif resolved:
                     # A positive probe can only lose unrelated comparisons.
                     check([i for i in old if i in pinned or before.names[i] in demand] == new,
                           'changed positive probes')

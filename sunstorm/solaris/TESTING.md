@@ -8202,3 +8202,58 @@ fell 256 KiB, the Calc peak fell 208 KiB and the suite peak stayed at
 Sampled CPU rose 4.289 seconds, including 3.094 more at startup. All
 six exits recorded virtual size decreases in both runs. The combined
 rendering changes do not demonstrate a material paging reduction.
+
+### Indexed TypeDetection records and private runtime bindings (304)
+
+The 302 SS2 UFS trace includes the same writer.xcd, calc.xcd,
+graphicfilter.xcd and impress.xcd read volumes for every application.
+Registry metadata remains available without constructing all property
+maps. The filter-records variant retains each participating XML reader
+while there are outstanding records. It saves ranges in the mapped file,
+including subsequent language updates, and applies the original XCU
+parser to a detached template on first member access or clone. An error
+leaves the record pending. Existing eager updates follow normal layer
+rules. This may retain mappings and file handles longer. Check those
+costs as well as heap and first-use latency.
+
+Run config-node-build251.sh with the 293 filter-leaves build as control,
+a new output directory and filter-records as the third argument.
+The cross-link reproduced the 506640-byte control and kept the exact
+dynamic contract of libconfigmgrlo.so. The candidate is 515120 bytes,
+SHA256 29cf1780bbbbe7b6ee12d1a0b701b702e10ef13294d1f3f17267b5aeff3cdfa4.
+Use its candidate library in the program inputs. The integrated stage
+indexes only the record-aware build, after filter-defaults. Run
+check-filter-records251.py on the 302 and candidate share/registry
+directories. Verified 243 filters, 185 types and 238 modify operations,
+including standalone fragment parsing, identical XML after removing
+markers, and negative checks for missing, damaged and mistargeted ranges.
+
+Run private-tables251.py on the 302 installation tree and an empty
+output path. Use private-types251.py maps with the resulting plan and
+the existing linker scripts named LIBRARY.map. Repeat the four 297
+links with those scripts, keeping the input objects and section orders
+unchanged. Only package-unique weak name storage, construction tables
+and virtual tables are eligible. Preserve typeinfo identities. The new
+raw links removed 1042 core, 171 Writer, 24 Calc and 30 Draw exports.
+They removed 1571 symbolic relocation references and 72808 file bytes
+in total. The input is a closed package, with no third-party plugin ABI
+guarantee. Recompute this plan for every change in the package inventory.
+
+Repeat lookup-layout251.py, lookup-demand251.py and lookup-reuse251.py
+on the raw links. Repeat 302 staging with these raw and placed libraries,
+the new configuration manager and --private-tables CONTROL_TREE CONTROL_RAW
+using the 302 tree and 297 raw control. The option checks every changed
+export and dependency, requires multiple saved comparisons per reordered
+lazy chain, and places two external probes before the module tail.
+Preserving startup miss chains in libstdc++ kept the 32-page model
+at 10440 misses. Unrestricted frequency ordering had raised it to 10441.
+
+Source verification, relocation tests, lookup models, 227 office images,
+16 SDK dependencies, mixed transfer clients, launch controls and 3203
+installed file hashes passed on the host. Manifest SHA256
+4af820902981ee8ebf41a9362301011daf8a2b0a8d4468b373d3ae38354573b4.
+This is a development package. Solaris runtime and savings remain open.
+Check SST251_UI_TRACE record251 events on enumeration, named filter
+access and repeat access. Exercise language overrides, missing providers,
+open/edit/save/reopen and compare against 302 at 16 MiB. Keep emulation
+and physical hardware qualification separate.

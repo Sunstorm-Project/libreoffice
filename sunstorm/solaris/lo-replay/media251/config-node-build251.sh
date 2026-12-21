@@ -8,8 +8,12 @@ out=$(cd "$2" && pwd)
 cd "$out"
 mkdir -p configmgr/source control candidate
 cp "$base"/configmgr/source/*.{cxx,hxx} configmgr/source/
-python3 "$recipes/config-node-flags251.py" configmgr/source
+if [[ ${3:-standard} != filter-records ]]; then
+    python3 "$recipes/config-node-flags251.py" configmgr/source
+fi
 case ${3:-standard} in
+    # Records build on the exact existing filter-leaves control.
+    filter-records) python3 "$recipes/filter-config251.py" configmgr/source /src/include ;;
     standard) ;;
     compact) python3 "$recipes/config-tree251.py" configmgr/source ;;
     font-groups|shared-text|filter-leaves)
@@ -21,7 +25,7 @@ case ${3:-standard} in
         if [[ $3 == filter-leaves ]]; then
             python3 "$recipes/filter-leaves251.py" configmgr/source
         fi ;;
-    *) echo 'expected standard, compact, font-groups, shared-text or filter-leaves tree' >&2; exit 2 ;;
+    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves or filter-records tree' >&2; exit 2 ;;
 esac
 export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
 python3 - "$base" "$recipes" <<'PY'
@@ -43,7 +47,7 @@ targets=[out/'configmgr/source'/p.name for p in objects]
 def compile_unit(obj):
     subprocess.run(['bash','-ec',"""
 source <(head -8 "$1/native-ui251.sh")
-sparc-sun-solaris2.7-g++ -I"$t/boost" "${flags[@]}" -UVCL_DLLIMPLEMENTATION \
+sparc-sun-solaris2.7-g++ -I"$(dirname "$2")" -I"$t/boost" "${flags[@]}" -UVCL_DLLIMPLEMENTATION \
     -I/src/configmgr/inc -I/src/configmgr/source -c "${2%.o}.cxx" -o "$2"
 """,'compile-config',recipes,obj],check=True)
 with ThreadPoolExecutor(4) as pool:
