@@ -498,9 +498,10 @@ def assemble(args):
                     with (out/rel).open('xb') as f:
                         f.write(body)
                 paths[rel] = digest(out/rel)
-        if b'sst-schema251' in config_image:
+        if b'sst-branch251' in config_image or b'sst-schema251' in config_image:
             schema = runpy.run_path(str(here/'schema-groups251.py'))
-            for target, data in schema['stage'](out/'libreoffice/share/registry').items():
+            branches = b'sst-branch251' in config_image
+            for target, data in schema['stage'](out/'libreoffice/share/registry', branches).items():
                 rel = target.relative_to(out)
                 require(digest(target) == paths[rel], rel)
                 target.write_bytes(data)

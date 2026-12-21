@@ -32,8 +32,9 @@ def eligible(group):
     return True
 
 
-def index(raw):
-    if marker.encode() in raw:
+def index(raw, branches=False):
+    key = 'sst-branch251' if branches else marker
+    if marker.encode() in raw or b'sst-branch251' in raw:
         raise ValueError('schema already indexed')
     root = ET.fromstring(raw)
     if root.tag != oor+'data':
@@ -57,33 +58,44 @@ def index(raw):
     for schema in root.findall(oor+'component-schema'):
         if b'xmlns' in raw[positions[schema]:ends[positions[schema]]]:
             raise ValueError('review schema namespace override')
-        for group in schema.findall('component/group'):
+        groups = schema.findall('component/group')
+        if branches:
+            # Only walk real groups. Reject paths through a set, node-ref or
+            # arbitrary extension. Process children first so the length of a
+            # parent includes every inserted marker in its own body.
+            def visit(element):
+                for child in element.findall('group'):
+                    yield from visit(child)
+                    yield child
+            groups = [group for child in schema if child.tag in ('component','templates')
+                      for group in visit(child)]
+        for group in groups:
             if not eligible(group):
                 continue
             start = positions[group]
             pos = raw.index(b'>', start)
             stop = ends[start]
-            size = stop-pos-1
+            size = stop-pos-1 + sum(len(data) for where,data in edits if pos < where < stop)
             segment = raw[start:stop+8]
             if (not segment.startswith(b'<group ') or not segment.endswith(b'</group>')
                     or b'<!' in segment or b'<?' in segment
                     or re.search(rb'<group [^>]+/>', segment)
                     or not 0 < size <= 65535 or pos-start >= 65535):
                 raise ValueError(('unexpected schema fragment', group.get(name)))
-            edits.append((pos, (' '+marker+'="'+str(size)+'"').encode()))
+            edits.append((pos, (' '+key+'="'+str(size)+'"').encode()))
     chunks = []
     offset = 0
-    for pos, data in edits:
+    for pos, data in sorted(edits):
         chunks.extend((raw[offset:pos], data))
         offset = pos
     return b''.join(chunks+[raw[offset:]])
 
 
-def stage(root):
+def stage(root, branches=False):
     result = {}
     for path in [root/'main.xcd', *sorted(root.glob('*.tree251'))]:
         raw = path.read_bytes()
-        updated = index(raw)
+        updated = index(raw, branches)
         if updated != raw:
             result[path] = updated
     if root/'main.xcd' not in result:

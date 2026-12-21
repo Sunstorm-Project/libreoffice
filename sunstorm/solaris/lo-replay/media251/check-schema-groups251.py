@@ -47,7 +47,7 @@ def rejects(fn):
     raise AssertionError('bad schema accepted')
 
 
-def reader(records):
+def reader(records, branches=False):
     # Exercise the exact packaged reader method with a bounded in-memory
     # buffer. XML parsing and namespace registration require the office run.
     unit = r'''
@@ -112,6 +112,35 @@ int main(int argc, char** argv) {
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         src = root/'check.cxx'
+        if branches:
+            # Apply the same reader transformation as the cross-build.
+            header = root/'xmlreader/xmlreader.hxx'
+            header.parent.mkdir()
+            header.write_bytes((here/'schema-reader251.inc').read_bytes())
+            runpy.run_path(str(here/'schema-branches251.py'))['reader'](root)
+            unit = unit.replace('#include "schema-reader251.inc"', """
+    void* fileAddress_ = nullptr;
+    int fileUrl_ = 1;
+    using XmlReader = Reader;
+    #include "xmlreader/xmlreader.hxx"
+    Span schema251(int size) { return schema251(size,*this); }
+""").replace('        auto bad =', """        reader.fileAddress_ = base;
+        auto bad =""").replace('        auto result =', """        Reader view(reader);
+        assert(!view.schema251(size,reader).begin);
+        view.fileHandle_ = false;
+        ++view.fileUrl_;
+        assert(!view.schema251(size,reader).begin);
+        --view.fileUrl_;
+        --reader.end_;
+        assert(!view.schema251(size,reader).begin);
+        ++reader.end_;
+        reader.fileAddress_ = base+1;
+        assert(!view.schema251(size,reader).begin);
+        reader.fileAddress_ = base;
+        assert(view.pos_ == pos);
+        auto borrowed = view.schema251(size,reader);
+        assert(borrowed.begin == base && borrowed.length == n && view.pos_ == view.end_-8);
+        auto result =""")
         src.write_text(unit)
         with (root/'cases').open('wb') as out:
             for part, offset, size, _ in records:
@@ -123,6 +152,12 @@ int main(int argc, char** argv) {
 
 
 def check(before, after):
+    if b'sst-branch251' in (after/'main.xcd').read_bytes():
+        with TemporaryDirectory() as tmp:
+            audit = runpy.run_path(str(here/'check-schema-branches251.py'))['audit']
+            audit(before, after, Path(tmp)/'groups')
+        return
+
     def files(root):
         return {p.relative_to(root) for p in root.rglob('*') if p.is_file()}
     assert files(before) == files(after)

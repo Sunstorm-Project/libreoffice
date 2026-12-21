@@ -10586,3 +10586,72 @@ Check first use, repeated activation, keyboard navigation, menu updates
 and never-opened panes with SST251_UI_TRACE and the actual Motif panel.
 Compare edit, save and reopen with 350. CPU, memory, first-use latency,
 display output and paging at 16 MiB remain unmeasured for this package.
+
+### Nested registry groups and on-demand template defaults (353)
+
+In the six 350 launch traces the common Filter schema was expanded six
+times. The schema reader loaded the entire subtree when a caller needed
+any member. Extend the 337 group index across nested groups and eligible
+templates. Keep the complete original XML in place. Compute lengths
+inside out, including nested marker bytes. The new reader retains the
+mapped source for each pending branch, even when its immediate parent
+was parsed from a temporary slice. It checks the owner, URL, bounds,
+nesting and group end before skipping the body. Cloning a template
+still uses its qualified name and the existing clone rules.
+
+Use the 350 configuration trial as the input to config-node-build251.sh.
+Stage as for the final 352 pass with this candidate in the program inputs.
+The integrated stager selects the nested index only for the library with
+the matching marker. Use the 336 registry before the group and filter
+field passes, and the installed 352 and 353 registries for comparison.
+
+    bash config-node-build251.sh "$trial350" "$trial" branches
+    python3 check-schema-groups251.py "$registry336" "$registry352"
+    python3 check-schema-branches251.py "$registry336" "$registry353" "$paths"
+    mkdir "$native"
+    bash check-filter-discovery251.sh "$trial" "$native" "$registry353" fields
+    bash check-schema-branches251.sh "$trial" "$native" "$registry352" "$registry353" "$paths"
+
+Use absolute paths. Run the two Python checks on the host. Run the build
+and native checks in the replay container. The native checks share the
+31 sanitized objects generated from the same configmgr sources. The
+host comparison used the byte-identical 350 registry inputs for 352.
+The tests compare both configurations in one process, using a counting
+service manager that reports optional external providers unavailable.
+
+The original schemas have 91 eligible component roots, 131 additional
+eligible component descendants and 39 template paths. The new 261
+records include 126 inside another indexed group. They cover 1916
+distinct schema properties in 22 files, with 5309 bytes of annotations
+against 1870 previously. The unmarked XML was restored byte for byte.
+The mapped and borrowed reader checks passed under ASan and UBSan.
+The independent discovery audit matched 1519 values, 563 defaults and
+238 localized updates and rejected 30 invalid inputs.
+
+| Native Linux configuration check | Previous | Nested |
+| --- | ---: | ---: |
+| Live ordinary properties before first request | 1416 | 1200 |
+| Additional properties on immediate access to Common/Filter | 104 | 1 |
+| Live ASan bytes before the filter discovery scan | 646612 | 610816 |
+| Live ASan bytes after the scan | 830960 | 795164 |
+
+These are counts from the provider test and separate discovery runs.
+The second row is incremental. The counts are not additive. The discovery
+scan made 6583 allocation requests in both versions. This does not measure
+the complete desktop or Solaris RAM. Walking all 261 paths twice matched
+types, values, child order and metadata. The second traversal added zero
+property nodes. Cloning and editing template members left the originals
+intact. The malformed nested length failed on two attempts with stable
+live property counts. Sibling access, later overrides, missing providers,
+all 428 filter and type projections, edits and full reads passed.
+
+The SPARC control reproduced the 539440-byte library. The candidate
+was 539464 bytes with the same ABI and dependency contract. Only that
+library and the 22 registry files changed from 352. The launcher, font,
+registry, type and package checks passed for 3225 files, 228 office images
+and 16 SDK dependencies. Manifest SHA256 is
+dee312fe42b57ea802211411ace3bca5133357e75573b68c9a013f7e9338230d.
+
+Measure actual demand, first-use cost, repeat access, edit, save, reopen,
+memory and disk traffic in the next combined guest run. No new QEMU
+or physical hardware measurements are credited here.

@@ -1,0 +1,61 @@
+#!/bin/bash
+# Link the actual generated configmgr objects against the native build libraries.
+set -euo pipefail
+# Usage: bash check-filter-discovery251.sh trial sanitized-objects previous current paths
+here=$(cd "$(dirname "$0")" && pwd)
+tree=$(cd "$1" && pwd)
+out=$(cd "$2" && pwd)
+w=/tmp/check/workdir_for_build
+lib=/tmp/check/instdir_for_build/program
+export LD_LIBRARY_PATH="$lib"
+export LC_ALL=C
+test "$3" = "$(cd "$3" && pwd)"
+cd "$out"
+flags=(-std=c++20 -O1 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie
+       -DOSL_DEBUG_LEVEL=0 -DUNX -DLINUX -DCPPU_ENV=gcc3 -DLIBO_INTERNAL_ONLY
+       -I"$tree/configmgr/source" -I/src/configmgr/inc -I/src/configmgr/source
+       -I/src/include -I/tmp/check/config_build -I"$w/UnoApiHeadersTarget/udkapi/normal"
+       -I"$w/UnoApiHeadersTarget/offapi/normal" -I"$w/UnpackedTarball/boost"
+       -I"$w/UnpackedTarball/icu/source/common" -I"$w/UnpackedTarball/icu/source/i18n")
+read -ra objects < "$tree/objects.list"
+test "${#objects[@]}" = 31
+for obj in "${objects[@]}";do
+    test "$(dirname "$obj")" = "$tree/configmgr/source"
+done
+for file in "${objects[@]}"; do test -f "$(basename "$file")"; done
+c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o \
+    -L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so \
+    -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3 \
+    -l:libuno_sal.so.3 -o test-branches
+fixture=$(mktemp -d "$out/test.XXXXXXXX")
+cp -R "$4" "$fixture/bad"
+python3 - "$fixture/bad/main.xcd" <<'PY'
+from pathlib import Path
+import re
+import sys
+path = Path(sys.argv[1])
+s = path.read_bytes()
+pat = rb'(<group oor:name="FontSize" sst-branch251=")([0-9]+)(">)'
+def truncate(m):
+    n = int(m[2])
+    assert len(str(n-1)) == len(m[2])
+    return m[1] + str(n-1).encode() + m[3]
+bad,n = re.subn(pat, truncate, s)
+assert n == 1 and len(bad) == len(s)
+path.write_bytes(bad)
+PY
+mkdir -p "$fixture/override/res"
+cat >"$fixture/override/res/test.xcd" <<'XML'
+<oor:data xmlns:oor="http://openoffice.org/2001/registry">
+<oor:component-data oor:package="org.openoffice.Office" oor:name="Common">
+<node oor:name="Filter"><node oor:name="HTML"><node oor:name="Import">
+<prop oor:name="NumbersEnglishUS"><value>true</value></prop>
+</node></node></node>
+</oor:component-data></oor:data>
+XML
+SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-branches "$3" "$4" "$5" \
+    "$fixture/bad" "$fixture/override" 2>branches.log || {
+    tail -14 branches.log
+    exit 1
+}
+grep -F "schema251 file://$4/main.xcd Filter " branches.log

@@ -8,7 +8,7 @@ out=$(cd "$2" && pwd)
 cd "$out"
 mkdir -p configmgr/source control candidate
 cp "$base"/configmgr/source/*.{cxx,hxx} configmgr/source/
-if [[ ${3:-standard} != filter-records && ${3:-standard} != native-panels && ${3:-standard} != demand-trees && ${3:-standard} != registry-text && ${3:-standard} != member-directory && ${3:-standard} != schema-groups && ${3:-standard} != discovery && ${3:-standard} != fields ]]; then
+if [[ ${3:-standard} != filter-records && ${3:-standard} != native-panels && ${3:-standard} != demand-trees && ${3:-standard} != registry-text && ${3:-standard} != member-directory && ${3:-standard} != schema-groups && ${3:-standard} != discovery && ${3:-standard} != fields && ${3:-standard} != branches ]]; then
     python3 "$recipes/config-node-flags251.py" configmgr/source
 fi
 case ${3:-standard} in
@@ -21,13 +21,15 @@ case ${3:-standard} in
                 python3 "$recipes/demand-trees251.py" configmgr/source
             fi
         fi ;;
-    registry-text|member-directory|schema-groups|discovery|fields)
+    registry-text|member-directory|schema-groups|discovery|fields|branches)
         mkdir configmgr/source/xmlreader
         cp "$base/configmgr/source/xmlreader/xmlreader.hxx" configmgr/source/xmlreader/
         if [[ $3 == registry-text ]]; then
             python3 "$recipes/registry-text251.py" configmgr/source
         elif [[ $3 == member-directory ]]; then
             python3 "$recipes/member-directory251.py" configmgr/source
+        elif [[ $3 == branches ]]; then
+            python3 "$recipes/schema-branches251.py" configmgr/source
         elif [[ $3 == fields ]]; then
             python3 "$recipes/filter-fields-build251.py" configmgr/source
         elif [[ $3 == discovery ]]; then
@@ -46,7 +48,7 @@ case ${3:-standard} in
         if [[ $3 == filter-leaves ]]; then
             python3 "$recipes/filter-leaves251.py" configmgr/source
         fi ;;
-    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels demand-trees registry-text member-directory schema-groups discovery or fields tree' >&2; exit 2 ;;
+    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels demand-trees registry-text member-directory schema-groups discovery, fields or branches tree' >&2; exit 2 ;;
 esac
 export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
 python3 - "$base" "$recipes" <<'PY'
