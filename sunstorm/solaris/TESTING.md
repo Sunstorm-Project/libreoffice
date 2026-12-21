@@ -7768,3 +7768,43 @@ Pending integrated Solaris checks include actual provider mappings on
 unused and repeated paths, prompt parenting and changes of parent,
 request exceptions and cancellation, missing provider, document operations,
 RAM, first-use latency, paging and CPU. No guest or hardware gain claimed.
+
+### Batch 290, XML security backend on first operation
+
+In an empty cross-build directory run python3 "$media/xml-operations251.py"
+with the absolute 219 laboratory directory (commands, desktop251.py,
+readonly-frames251.ld and second/candidate) and the absolute shared
+198 libstdc++.so.6. The stock xsecctl object and 219 service both
+reproduced byte for byte. Keep 219's signed, supplied stream, PDF and
+OOXML handling. Move the XML wrapper allocation itself to the provider.
+Use the original C++ declarations for the other five operations and
+keep the client dispatch symbols local. The new 4632-byte provider
+imports all six functions from libxsec_xmlsec.so. Only the versioned
+entry is exported. A missing module or incomplete table raises a UNO
+runtime exception at first use. Keep the module through shutdown for
+wrapper lifetimes and the existing deInitXmlSec call.
+
+Stage 289 with --xml-operations pointing at that build directory.
+The installed libxmlsecurity.so and libsstxmlops.so were the only
+manifest changes. Following DT_NEEDED from libxmlsecurity.so dropped
+libxsec_xmlsec.so, libnss3.so, libsmime3.so, libnspr4.so, libplc4.so,
+libplds4.so and libnssutil3.so. Including the 2992-byte service growth,
+the sum of reachable suite file sizes decreased by 2551764 bytes.
+This describes one loader path. Other users can still require those
+libraries. The package itself grew. Do not count this as resident memory.
+
+Run python3 check-xml-operations251.py from media251. Host doubles
+checked nine unavailable or incomplete provider cases, retry, all
+operations and exception propagation. Repeat 219's check-verify-context251.py
+on the upstream documentdigitalsignatures.cxx (64 control and 64
+candidate cases passed). The staged audit rejected both removal of
+libsstxmlops.so and substitution of libsstinteraction.so in a private
+copy. The full 227 office and 16 SDK image audit, all 3203 hashes,
+transfer, launcher and source checks passed. Manifest SHA256
+37376c199b22696c67d053f2d20ebf8ca9ab66e184ab28a88d3ac06f2fbbb0a8.
+
+Pending integrated checks include actual mappings and cost before use,
+first and repeated certificate and signature requests, missing provider,
+signed and unsigned ODF, invalid signatures, scripts, encrypted packages,
+OOXML and PDF, exception presentation and teardown. No signature validity,
+guest performance or physical hardware result follows from these host tests.

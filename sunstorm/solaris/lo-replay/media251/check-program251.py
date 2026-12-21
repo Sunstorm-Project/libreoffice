@@ -179,6 +179,18 @@ def check(stage, sdk):
                 'Formula constructor ownership changed')
     security = 'libxmlsecurity.so'
     signature_libs = {security, 'libxsec_xmlsec.so'}
+    operations = 'libsstxmlops.so'
+    if operations in suite or b'sst_xml_operations_v1\0' in paths[security].read_bytes():
+        ops = runpy.run_path(str(Path(__file__).with_name('xml-operations251.py')))
+        require({operations, ops['backend']} <= suite and
+                images[operations].defs == {'sst_xml_operations_v1'} and
+                ops['backend'] in images[operations].needed and
+                ops['calls'] <= images[operations].refs & images[ops['backend']].defs,
+                'Incomplete XML operations provider')
+        require(not any(operations in image.needed for image in images.values()) and
+                not closure([security]) & (stack | ops['omit'] | {operations}) and
+                not ops['calls'] & (images[security].refs | images[security].defs),
+                'XML operations loaded eagerly or interposed')
     require(signature_libs <= suite and signature_libs.isdisjoint(initial | closure(['libsdlo.so'])),
             'Missing or eager signature service')
     services = ET.parse(program/'services/services.rdb').getroot()

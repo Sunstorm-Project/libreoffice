@@ -260,6 +260,28 @@ def assemble(args):
                     'Verification service interface changed')
             prior.write_bytes(candidate.read_bytes())
             paths[rel] = digest(prior)
+        if args.xml_operations:
+            require(args.verify_context, 'XML operations require the verified context control')
+            ops = runpy.run_path(str(here/'xml-operations251.py'))
+            rel = program/ops['name']
+            prior = out/rel
+            require((args.xml_operations/'control.so').read_bytes() == prior.read_bytes(),
+                    'XML operations control differs')
+            old = audit['Image'](prior)
+            candidate = args.xml_operations/rel.name
+            new = audit['Image'](candidate)
+            require(old.defs == new.defs and old.weak_refs == new.weak_refs and
+                    old.needed-new.needed == ops['omit'] and not new.needed-old.needed and
+                    old.refs-new.refs == ops['calls'] and new.refs-old.refs ==
+                    {'osl_loadModuleRelative','osl_unloadModule','osl_getAsciiFunctionSymbol'},
+                    'Unexpected XML operations boundary')
+            prior.write_bytes(candidate.read_bytes())
+            paths[rel] = digest(prior)
+            rel = program/ops['provider']
+            require(rel not in paths and not (out/rel).exists(), 'Duplicate XML operations provider')
+            shutil.copyfile(args.xml_operations/rel.name, out/rel)
+            (out/rel).chmod(0o755)
+            paths[rel] = digest(out/rel)
         if args.motif_metrics:
             require(args.font_unwind, 'Motif metrics require integrated font client')
             rel = program/'libvclplug_genlo.so'
@@ -404,6 +426,7 @@ if __name__ == '__main__':
     parser.add_argument('--graphics-calls', type=Path)
     parser.add_argument('--interaction-handler', type=Path)
     parser.add_argument('--verify-context', type=Path)
+    parser.add_argument('--xml-operations', type=Path)
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)
     parser.add_argument('--motif-metrics', type=Path)
