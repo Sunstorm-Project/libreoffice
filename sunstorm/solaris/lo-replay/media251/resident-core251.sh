@@ -10,11 +10,20 @@ if [[ -n ${5:-} ]]; then
     previous=$(cd "$5" && pwd)
 fi
 layout=
-if [[ $# == 7 ]]; then
+tables=
+pool=()
+if [[ $# == 10 ]]; then
+    pool=("$(cd "$(dirname "${10}")" && pwd)/$(basename "${10}")")
+fi
+if [[ $# == 9 || $# == 10 ]]; then
+    tables=$(cd "$8" && pwd)
+    grouping=$(cd "$(dirname "$9")" && pwd)/$(basename "$9")
+fi
+if [[ $# == 7 || -n $tables ]]; then
     layout=$(cd "$6" && pwd)
     placement=$(cd "$(dirname "$7")" && pwd)/$(basename "$7")
 elif [[ $# != 4 && $# != 5 ]]; then
-    echo 'expected link inputs, optional relocation control and optional layout control with order' >&2
+    echo 'expected link inputs, optional relocation control and optional layout and data controls with orders' >&2
     exit 2
 fi
 mkdir "$4"
@@ -33,6 +42,10 @@ if [[ -n $previous ]]; then
 fi
 if [[ -n $layout ]]; then
     python3 "$recipe/window-place251.py" prepare "$layout" "$out" "$placement"
+fi
+if [[ -n $tables ]]; then
+    python3 "$recipe/window-place251.py" verify "$layout" "$tables"
+    python3 "$recipe/data-place251.py" prepare "$tables" "$out" "$grouping"
 fi
 common=(-mcpu=v7 -Os -fPIC -Wall -Wextra -Werror)
 "$cc" "${common[@]}" -DSST251_RESIDENT_CORE -nostdinc -isystem "$("$cc" -print-file-name=include)" \
@@ -54,13 +67,27 @@ if (items[:1] != [a] or Path(items[1]).name != 'runs.o' or items[2] != b
     raise ValueError('unexpected merged link')
 (out/'body').write_text('\n'.join(items[3:-2])+'\n')
 PY
-"$cc" "${shared[@]}" -no-pie -Wl,-E,--gc-sections,--wrap=main,--wrap=soffice_main,--wrap=_Unwind_Resume \
-    -Wl,-T,"$frames",--section-ordering-file="$out/order.ld",--version-script="$control/maps/libsofficeapp.so.map" \
-    -L"$u/lib" -L"$u/openwin/lib" -Wl,-rpath-link,"$u/lib:$u/openwin/lib:$o" \
-    $(cat /out/media251/mutex/wrap.flags) -Wl,--wrap=sem_trywait \
-    "$(crt crt1)" "$(crt crti)" "$(crt crtbegin)" "$out/entry.o" "$out/bind.o" \
-    @workdir/LinkTarget/Executable/soffice.bin.objectlist "@$out/body" "$out/libsofficeapp.so" \
-    "$(crt crtend)" "$(crt crtn)" -Wl,-Map="$out/exec.map" -o "$out/exec"
+if (( ${#pool[@]} )); then
+    cp "${pool[0]}" "$out/pool.bin"
+    (cd "$out" && sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings \
+        -o pool.o "$recipe/data-pool251.s")
+fi
+link_desktop() {
+    local extra=()
+    if (( ${#pool[@]} )) && [[ $1 == "$out" ]]; then
+        extra=(-Wl,-u,sst_pool_anchor "$out/pool.o")
+    fi
+    local out=$1
+    shift
+    "$cc" "${shared[@]}" -no-pie -Wl,-E,--gc-sections,--wrap=main,--wrap=soffice_main,--wrap=_Unwind_Resume \
+        -Wl,-T,"$frames",--section-ordering-file="$out/order.ld",--version-script="$control/maps/libsofficeapp.so.map" \
+        -L"$u/lib" -L"$u/openwin/lib" -Wl,-rpath-link,"$u/lib:$u/openwin/lib:$o" \
+        $(cat /out/media251/mutex/wrap.flags) -Wl,--wrap=sem_trywait \
+        "$(crt crt1)" "$(crt crti)" "$(crt crtbegin)" "${extra[@]}" "$out/entry.o" "$out/bind.o" \
+        @workdir/LinkTarget/Executable/soffice.bin.objectlist "@$out/body" "$out/libsofficeapp.so" \
+        "$(crt crtend)" "$(crt crtn)" "$@"
+}
+link_desktop "$out" -Wl,-Map="$out/exec.map" -o "$out/exec"
 sparc-sun-solaris2.7-strip --strip-unneeded -o "$out/soffice.bin" "$out/exec"
 sparc-sun-solaris2.7-strip --strip-unneeded "$out/libsofficeapp.so"
 sha256sum "$out/soffice.bin" "$out/libsofficeapp.so"
@@ -70,6 +97,11 @@ if [[ -n $previous ]]; then
     cmp "$previous/libsofficeapp.so" "$out/libsofficeapp.so"
     python3 "$recipe/cluster-writes251.py" verify "$previous" "$out"
 fi
-if [[ -n $layout ]]; then
+if [[ -n $tables ]]; then
+    # The audit copy retains the relocation sites for the old layout.
+    # Only the ordinary stripped link goes into the installed package.
+    link_desktop "$tables" -Wl,--emit-relocs -o "$out/reference"
+    python3 "$recipe/data-place251.py" verify "$tables" "$out" "$out/reference" "${pool[@]}"
+elif [[ -n $layout ]]; then
     python3 "$recipe/window-place251.py" verify "$layout" "$out"
 fi

@@ -9274,3 +9274,79 @@ All 17 content probes passed. All eight Calc and seven Draw frames
 matched 324 exactly. Four of ten Writer frames matched exactly. Each
 remaining difference fit a 2 by 16 pixel rectangle consistent with the
 caret. Interactive usability and physical SPARC performance remain open.
+
+### SPARC desktop data layout (329 to 331)
+
+329 ran the 328 package unchanged on the single-CPU 64 MiB SS2 emulator.
+The host diagnostic requires text from that exact package and loader.
+Use matching block addresses from the earlier execution trace. From
+lo-replay on the macOS host, build and configure the QEMU plugin with
+
+    clang -Wall -Wextra -Werror -O2 -bundle -undefined dynamic_lookup \
+        -I"$qemu/include/plugins" $(pkg-config --cflags glib-2.0) \
+        ss2-16/desktop-read251.c -o "$scratch/read.dylib"
+    python3 ss2-16/desktop-images251.py "$program" "$sdk/lib/ld.so.1" \
+        "$trace327/blocks52" >"$scratch/images"
+
+With a fresh working directory for the existing six-launch phase driver,
+add the following QEMU argument and keep the phase log tags52
+
+    -plugin "$scratch/read.dylib,out=$run/reads329,phase=$run/phase52,images=$scratch/images"
+
+The plugin records the first reader of each four-byte word in intervals
+of at most 32768 matching loads, split at phase boundaries. It excludes
+stores, unmatched code and single-instruction blocks. A matching virtual
+address and instruction sequence cannot prove process identity.
+The 31 phases yielded 2327405 first reads in 907 intervals. Validate the
+stream, layout constraints and negative cases before regenerating the order
+
+    python3 ss2-16/desktop-words251.py "$program/soffice.bin" "$run"
+    python3 media251/check-data-words251.py "$program/soffice.bin" \
+        "$link328/exec.map" "$link328/order.ld"
+    python3 media251/data-words251.py "$program/soffice.bin" \
+        "$link328/soffice.bin" "$link328/exec.map" "$link328/order.ld" \
+        "$run" "$scratch/placed.ld" "$scratch/actual.bin"
+
+Keep the original link paths when transferring inputs to the cross build.
+Repeat the 328 recipe with three additional arguments
+
+    bash media251/resident-core251.sh "$merged" "$registry" "$frames" \
+        "$trial" "$unclustered" "$link323" "$textOrder328" \
+        "$link328" "$scratch/placed.ld" "$scratch/actual.bin"
+
+The optional final argument seeds the merged string pool. Only complete
+aligned groups move. The linker retains the original text order and
+relocation write cluster. The audit link retains the old layout with
+relocations. The verifier reconstructs the expected new file from
+the original bytes, the permutations and the SPARC reference sites.
+The 330 control reversed the table groups. A separate control reversed
+the movable strings. Neither control was packaged.
+
+The following counts are distinct 4 KiB pages per application over both
+launches in each modeled region. The model checks 4 and 8 KiB pages,
+initial launch and reopen, totals by phase, totals by interval and
+distinct counts. Regions are scored separately and may share pages.
+
+| Region | Calc | Writer | Draw |
+| --- | ---: | ---: | ---: |
+| Movable constants | 58 to 47 | 56 to 46 | 59 to 46 |
+| Relocatable read-only tables | 76 to 35 | 79 to 35 | 85 to 35 |
+| Merged strings | 79 to 9 | 77 to 9 | 83 to 8 |
+
+All three saved documents passed content checks in 329. Of 25 full
+frames, 18 matched the 16 MiB 328 reference exactly. Seven differences
+fit within rectangles two pixels wide and 16 or 17 pixels high.
+All 17 document probes passed. This diagnostic run supplies no speed,
+RAM or disk comparison.
+
+331 moved 23667 of 23714 groups. The audit verified 204603 instruction
+references, 16847 read-only table references, 916 writable data references
+and 694 symbol values. The 7090 external writes still target 62 pages.
+Only libreoffice/program/soffice.bin changed in the staged manifest.
+All 3225 files, 228 office images, 16 SDK dependencies, launcher,
+registry, font cache, 7136 fixed references and 14373 call slots
+passed host checks. The 7111 distinct destinations matched both the
+SPARC assembler and the previous package. Manifest SHA256 is
+4f2ede56890e0ab64df0da4eaf87e25bb68767d196bdcbdd9b751fe124898dc3.
+These are in-sample projections and host checks. The new layout still
+requires 16 MiB runtime measurement and separate hardware validation.
