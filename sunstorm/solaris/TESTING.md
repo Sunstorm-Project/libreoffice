@@ -9490,3 +9490,116 @@ The integrated diagnostic replaces one object. A clean replay of all
 header consumers and a guest comparison of drawing, invalidation,
 scrolling, save, reopen, heap and disk activity remain pending.
 The 332 guest does not include this change.
+
+### SS2 full desktop comparison for 331 and 332
+
+The package at bd3ccf2ba5e58d088cca7ce02828eea60ed6683d includes the
+331 constant layout and 332 name layout. It excludes 333 through 335.
+The guest reported 16 MiB, 8 planes at the root window, and a 4194304
+byte/s storage cap in the run settings. This is one QEMU SS2 comparison
+with 328 using Solaris 2.5.1 and CDE. It is not a physical benchmark.
+Run report-suite251.sh with both run directories and their UFS maps,
+compare-suite251.py with --check-render, check-service-startup251.py
+and the 16 MiB verification and measurement functions in pressure-curve251.py.
+
+| Six launches and exits | 328 | 332 |
+| --- | ---: | ---: |
+| Guest reads MiB | 1558.542 | 1538.112 |
+| Swap reads MiB included above | 366.672 | 365.422 |
+| Guest writes MiB | 270.213 | 269.985 |
+| Sampled office CPU seconds | 128.918 | 128.080 |
+| Sampled major faults | 196243 | 192595 |
+| Sampled peak RSS KiB | 9688 | 9604 |
+| Sampled peak brk KiB | 6056 | 6056 |
+| Launch installation reads MiB | 632.707 | 620.468 |
+| Repeated launch installation reads MiB | 478.965 | 469.515 |
+
+| Application | Read MiB | Swap read MiB | CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 528.357 | 121.176 | 42.131 | 65480 | 9348 | 5064 |
+| Writer | 492.810 | 113.547 | 39.718 | 61746 | 9604 | 4672 |
+| Draw | 516.945 | 130.699 | 46.231 | 65369 | 9508 | 6056 |
+
+The per-application figures combine each first launch with its reopen.
+The total also includes time between processes. Summing the RSS maxima
+would misrepresent concurrent use. In the startup phases reads dropped
+from 1030.124 to 1019.783 MiB. Interactive reads rose from 189.478 to
+191.760 MiB. Writer read 4.706 MiB more and used 2.256 s more CPU.
+The layout change has not solved paging. There is no repeatability or
+isolated attribution claim for differences this small.
+
+All 17 content probes and the Writer navigation checks passed. Calc
+retained 21 and 42 and the doubling formula, Writer retained the two
+paragraphs and Draw retained 24 page labels including the edit.
+All 8 Calc and 7 Draw captures matched 328. The four changed Writer
+frames each differed in exactly a 2 by 16 pixel caret rectangle.
+The initial all-black versus all-white comparison was too restrictive.
+Some carets intersected antialiased glyphs. The evidence records both
+pixel values and absolute positions for all 32 changed pixels per frame.
+
+The first visible downward movement fell in the host observation
+interval 1.017–1.540 s for Calc, 0–0.526 s for Writer and 1.016–1.538 s
+for Draw. Return movement was 1.012–1.538 s, 0–0.521 s and 0–0.534 s
+respectively. These are visual polling bounds, separate from CPU time.
+The service catalog opened 93 to 105 of 871 records per process.
+Each launch read 67584 bytes of font cache, and still read between
+928768 and 1665024 bytes of input font files. Both stopped overlays
+were retired after preserving the logs, comparison tables, screenshots
+and hashes.
+
+### Indexed live Draw thumbnails (335)
+
+The 321 allocation sample at Draw open contained seven live requests
+for 46740 bytes each. The matched 303 libsdlo.so text identified the
+three frames at offsets 0x17e934, 0x199894 and 0x199ccc as RenderPage,
+BitmapFactory::CreateBitmap and QueueProcessor::ProcessOneRequest.
+The same counts and sizes appeared at navigation, save and reopen.
+
+The sliding window retains the current visible pages and a neighbor
+on either side. Keep writing the original bitmap to the private DIB
+store. Only after that write succeeds, index native top-down 32-bit
+ARGB and XRGB thumbnails with 1025 to 262144 pixels and at most 256
+different four-byte words. Higher color counts keep full precision.
+This uses neither dithering nor PNG. Unpacking on demand reconstructs
+a fresh bitmap, preserving all four bytes, scanline format, preferred
+size and map mode. The index is shared during cache recycling and is
+released on hiding or replacement. Paint-time allocation and expansion
+can cost CPU. A count of seven source buffers is insufficient to
+predict how many are eligible or how much memory Solaris can reclaim.
+
+Use the 125 pages list and original SlsBitmapCache251.cxx with the
+media251 preview sources, the 303 module link directory and its
+desktop251 module path. Compile both the control and generated cache
+under their original basename with the flags in preview-demand251.sh.
+Use a control subdirectory and a separate diagnostic working directory.
+
+    python3 preview-demand251.py
+    python3 check-preview-index251.py SlsBitmapCache251.cxx
+    python3 check-preview-storage251.py
+    python3 preview-index-link251.py "$tables303"
+
+The sanitizer test extracts the generated cache methods and uses
+stand-ins for the bitmap and disk codec. It covered 16 color and
+format combinations, four size cases and five exclusion or failure
+paths. It exercises unaligned rows, collisions, reuse, invalidation,
+marked bitmaps, disk eviction, restoration and failed reads. The
+separate private-file check requires write access to /var/tmp.
+Both passed. The original SPARC cache object matched byte for byte.
+The two control links reproduced the 319 Draw binaries before and
+after localizing support tables. Both candidate links retained their
+respective dependencies and symbol contracts.
+
+Repeat the 319 layout and nonresident control stages with the new
+Draw library, then use the 334 core, configuration and name layout.
+The three lookup models were unchanged. The 3225 file package passed
+the 228 office and 16 SDK image checks, registry, font, launcher and
+fixed-call validation. The 14373 slots still reference the same 7111
+destinations. The assembly and expected bytes matched 334, including
+its independently assembled result. Only libsdlo.so changed from 334.
+Manifest SHA256 is
+1fcb667e8337c2601d87f988b653e238bdf13e08cfb0b4f370cf4c45808b331b.
+
+Check visible thumbnail pixels and measurements under the guest limit.
+A separate traced 24-page outward and return pass is still required
+to measure indexing eligibility and disk restoration. Do not compare
+the combined 333–335 package to 332 as a test of indexing alone.

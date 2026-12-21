@@ -110,7 +110,11 @@ for unit in ('SlsRequestFactory','SlsQueueProcessor','SlsBitmapCache','SlideSort
                         int(mbDoSuperSampling), static_cast<unsigned long long>(aPreview.GetSizeBytes()));
 '''
     assert src.count(marker)==1
-    Path(unit+'251.cxx').write_text('#include <cstdlib>\n#include <cstdio>\n'+src.replace(marker,changes+marker))
+    src=src.replace(marker,changes+marker)
+    if unit=='SlsBitmapCache':
+        import runpy
+        src=runpy.run_path(str(Path(__file__).with_name('preview-index251.py')))['adapt'](src)
+    Path(unit+'251.cxx').write_text('#include <cstdlib>\n#include <cstdio>\n'+src)
     old='/tmp/check/workdir/CxxObject/sd/source/ui/slidesorter/'+folder+'/'+unit+'.o'
     assert objects.split().count(old)==1
     objects=objects.replace(old,'/out/media251/'+unit+'251.o')
