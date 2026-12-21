@@ -3,7 +3,7 @@
 set -eu
 mkdir -p /tmp/shape39
 cp /out/media251/short251.{py,hxx} /tmp/shape39/
-source <(head -8 /out/media251/native-ui251.sh); cd /tmp/shape39; python3 short251.py; sparc-sun-solaris2.7-g++ "${flags[@]}" -I/src/vcl/source/gdi -I"$t/graphite/include" -c CommonSalLayout.cxx -o short251.o; ls -lh short251.o
+source /out/media251/ui-flags251.sh; cd /tmp/shape39; python3 short251.py; sparc-sun-solaris2.7-g++ "${flags[@]}" -I/src/vcl/source/gdi -I"$t/graphite/include" -c CommonSalLayout.cxx -o short251.o; ls -lh short251.o
 cd /out/media251
 dir=/tmp/shape39
 python3 - <<'PY'

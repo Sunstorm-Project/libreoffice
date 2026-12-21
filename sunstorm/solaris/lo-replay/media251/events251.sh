@@ -4,7 +4,7 @@ set -eu
 mkdir -p /tmp/events39
 cp /out/media251/events251.py /tmp/events39/
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 dir=/tmp/events39
 python3 "$dir/events251.py" "$dir"
 sparc-sun-solaris2.7-g++ "${flags[@]}" -I/src/vcl/source/app -c "$dir/scheduler.cxx" -o "$dir/scheduler.o"

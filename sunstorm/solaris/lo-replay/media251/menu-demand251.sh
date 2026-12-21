@@ -5,7 +5,7 @@ base=$1
 dest=$PWD
 media=$(cd "$(dirname "$0")" && pwd)
 test "$base" != "$dest"
-source <(head -8 /out/media251/native-ui251.sh)
+source /out/media251/ui-flags251.sh
 src=/out/media251/menubarmanager251.cxx
 unit=menubarmanager251.o
 python3 "$media/defer-menu251.py" "$src" "$dest/menubarmanager251.cxx"

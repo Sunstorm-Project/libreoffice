@@ -4,7 +4,7 @@ set -euo pipefail
 base=$1
 dest=$PWD
 [[ $base == /* && $dest != "$base" ]]
-source <(head -8 /out/media251/native-ui251.sh)
+source /out/media251/ui-flags251.sh
 cc=sparc-sun-solaris2.7-g++
 build_one(){
     local name=$1 old

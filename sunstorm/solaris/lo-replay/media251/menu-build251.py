@@ -39,7 +39,7 @@ def run(out, manager, shared):
         jobs.append((source/unit, shared/unit.with_suffix('.o'), args))
     # Reuse the exact flags of the measured 182 manager.
     flags = subprocess.check_output(['bash','-ec',
-        'source <(head -8 /out/media251/native-ui251.sh); printf "%s\\0" "${flags[@]}"'])
+        'source /out/media251/ui-flags251.sh; printf "%s\\0" "${flags[@]}"'])
     flags = flags.decode().split('\0')[:-1]
     unit = manager/'menubarmanager251.cxx'
     jobs.append((unit, unit.with_suffix('.o'),

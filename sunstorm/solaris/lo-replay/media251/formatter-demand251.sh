@@ -2,7 +2,7 @@
 # Private paired builds against the existing header251 Calc object list.
 set -euo pipefail
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 dir=$(mktemp -d /tmp/formatter251.XXXXXXXX)
 echo "$dir"
 export dir

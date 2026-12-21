@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 dir=/tmp/desktop251-local/config-pool
 mkdir -p "$dir"
 cp /src/configmgr/source/*.{hxx,cxx} "$dir/"

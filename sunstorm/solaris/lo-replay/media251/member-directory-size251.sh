@@ -3,7 +3,7 @@
 set -euo pipefail
 recipes=$(cd "$(dirname "$0")" && pwd)
 test "$#" == 2
-source <(head -8 "$recipes/native-ui251.sh")
+source "$recipes/ui-flags251.sh"
 probe=$(mktemp -d)
 trap 'rm -f "$probe"/{control,trial}.o; rmdir "$probe"' EXIT
 for mode in control trial;do

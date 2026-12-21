@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 python3 - <<'PY'
 from pathlib import Path
 p=Path('/src/vcl/unx/generic/gdi/cairotextrender.cxx')

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 python3 direct251.py
 sparc-sun-solaris2.7-g++ -I/src/framework/inc "${flags[@]}" -UVCL_DLLIMPLEMENTATION -DFWK_DLLIMPLEMENTATION -I/src/framework/source/uielement -c direct251.cxx -o direct251.o
 SST251_NATIVE=1 SST251_HIDE=1 SST251_ORDER=1 TEXT_READ251=1 COMMAND_CACHE251=1 DIRECT251=1 python3 merge251.py

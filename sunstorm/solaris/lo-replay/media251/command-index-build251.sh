@@ -13,9 +13,8 @@ python3 "$recipe/command-table251.py" "$registry" >command-table251.inc
 cmp /out/media251/command-table251.inc command-table251.inc
 python3 "$recipe/command-index251.py" "$work"
 cp "$recipe/command-index251.hxx" .
-test "$(sed -n '4p' "$recipe/native-ui251.sh")" = 'w=/tmp/check/workdir'
-test "$(sed -n '8p' "$recipe/native-ui251.sh" | tail -c 2)" = ')'
-source <(sed -n '4,8p' "$recipe/native-ui251.sh")
+source "$recipe/ui-flags251.sh"
+cd "$work"
 for unit in command-cache251 command-index251; do
     sparc-sun-solaris2.7-g++ -I/src/framework/inc "${flags[@]}" \
         -UVCL_DLLIMPLEMENTATION -DFWK_DLLIMPLEMENTATION -I/src/framework/source/uielement \

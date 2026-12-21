@@ -1,21 +1,66 @@
-import os
+# SPDX-License-Identifier: MPL-2.0
+"""Generate the dedicated Motif overlay from the upstream UI sources."""
 from pathlib import Path as P
+import sys
+
+src,work=map(P,sys.argv[1:])
 m=P.cwd()
+
 def replace(s,a,b):
-    assert s.count(a)==1,(a,s.count(a))
+    if s.count(a)!=1:
+        raise ValueError(('review native overlay',a,s.count(a)))
     return s.replace(a,b)
+
+
+def cut(s,start,end,body=''):
+    if s.count(start)!=1:
+        raise ValueError(('review native span',start))
+    i=s.index(start)
+    return s[:i]+body+s[s.index(end,i+len(start)):]
+
+
+def method(s,signature,body):
+    if s.count(signature)!=1:
+        raise ValueError(('review native method',signature))
+    i=s.index('\n{',s.index(signature))
+    return s[:i]+'\n{ '+body+s[s.index('\n}',i):]
+
+
+def menubar(s):
+    s=cut(s,'    Window( pParent, 0 ),','\n{','    Window( pParent, 0 )')
+    s=cut(s,'    m_aCloseBtn->maImage =','    ImplInitStyleSettings();')
+    s=cut(s,'    m_aCloseBtn->RemoveEventListener','    RemoveEventListener')
+    s=cut(s,'    return m_aCloseBtn->getMinSize();','\n}', '    static const Size empty(0,0); return empty;')
+    s=cut(s,'IMPL_LINK_NOARG(MenuBarWindow, CloseHdl','IMPL_LINK( MenuBarWindow, ShowHideListener')
+    s=cut(s,'    m_aCloseBtn->InsertItem(ToolBoxItemId(nId)', '    LayoutChanged();')
+    s=cut(s,'        if( aRect.IsEmpty() )\n        {\n            aRect = m_aCloseBtn', '\n    }')
+    s=cut(s,'    ToolBox::ImplToolItems::size_type nPos = m_aCloseBtn','    LayoutChanged();','    m_aAddButtons.erase(nId);\n')
+    for fn,body in (
+        ('HighlightItem',''),('HandleKeyEvent','return false;'),
+        ('MouseButtonDown',''),('MouseMove',''),('LayoutChanged','Invalidate();'),
+        ('Paint','native251(this,m_pMenu.get());'),('Resize','Invalidate();'),('ShowButtons',''),
+        ('SetMenu','native251(this,nullptr); m_pMenu=pMen; Invalidate();')):
+        s=method(s,'MenuBarWindow::'+fn+'(',body)
+    if any(n+'->' in s for n in ('m_aCloseBtn','m_aFloatBtn','m_aHideBtn')):
+        raise ValueError('legacy menubar controls still referenced')
+    return replace(s,'void MenuBarWindow::dispose()\n{',
+                   'void MenuBarWindow::dispose()\n{\n    native251(this,nullptr);')
+
+
 def overlay(lib, directory, files):
-    obj=P('/tmp/check/workdir/CxxObject')/directory
-    body=P('/tmp/check/workdir/LinkTarget/Library/'+lib+'.so.objectlist').read_text()
+    obj=work/'CxxObject'/directory
     if directory in ('vcl/source/control','framework/source/uielement','framework/source/dispatch'):
         body=(m/(lib+'.native')).read_text()
+    else:
+        body=(work/'LinkTarget/Library'/(lib+'.so.objectlist')).read_text()
     for name in files:
-        s=(P('/src')/directory/(name+'.cxx')).read_text()
+        s=(src/directory/(name+'.cxx')).read_text()
         if name=='toolbarlayoutmanager':
-            for fn in ['createStaticToolbars','requestToolbar','createToolbar','showToolbar']:
-                pos=s.index('ToolbarLayoutManager::'+fn+'(')
-                pos=s.index('{',pos)+1
-                s=s[:pos]+'\n    if (getenv("SST251_MOTIF")) return'+(';' if fn=='createStaticToolbars' else ' false;')+s[pos:]
+            for fn in ('createStaticToolbars','requestToolbar','createToolbar','showToolbar'):
+                s=method(s,'ToolbarLayoutManager::'+fn+'(',
+                         '' if fn=='createStaticToolbars' else 'return false;')
+            s=cut(s,'void ToolbarLayoutManager::implts_createAddonsToolBars()',
+                  'void ToolbarLayoutManager::implts_createCustomToolBar( ')
         elif name=='menubarmanager':
             # Both the menu bar and standalone popup use Motif controls.
             s=replace(s,'m_sIconTheme( SvtMiscOptions::GetIconTheme() )',
@@ -99,9 +144,14 @@ def overlay(lib, directory, files):
             marker='        rTopBorder += mpMenuBarWindow->GetSizePixel().Height();'
             s=replace(s,marker,'    {\n'+marker+'\n        rLeftBorder += dock251(mpMenuBarWindow.get());\n    }')
         elif name=='menu':
-            s=replace(s,'tools::Long nHeight = ImplCalcSize(*pMenuBarWindow).Height();','tools::Long nHeight = getenv("SST251_MOTIF") ? 64 : ImplCalcSize(*pMenuBarWindow).Height();')
-            s=replace(s,'bool MenuBar::ImplHandleKeyEvent( const KeyEvent& rKEvent )\n{','bool MenuBar::ImplHandleKeyEvent( const KeyEvent& rKEvent )\n{\n    if (getenv("SST251_MOTIF")) return false;')
-        else:
+            # Keep the VCL command model. Motif owns presentation and key handling.
+            s=replace(s,'tools::Long nHeight = ImplCalcSize(*pMenuBarWindow).Height();',
+                      'tools::Long nHeight = 64;')
+            s=method(s,'bool MenuBar::ImplHandleKeyEvent( const KeyEvent& rKEvent )','return false;')
+            s=cut(s,'sal_uInt16 PopupMenu::ImplExecute(', 'sal_uInt16 PopupMenu::ImplCalcVisEntries(',
+                  '#include "motif-context251.inc"\n')
+            s='#include <dlfcn.h>\n#include <cstdio>\n#include <vcl/sysdata.hxx>\n'+s
+        elif name=='menubarwindow':
             s=replace(s,'// document closing button','''#include <dlfcn.h>
 #include <vcl/sysdata.hxx>
 #include <brdwin.hxx>
@@ -131,13 +181,9 @@ static void native251(MenuBarWindow *w, MenuBar *bar) {
     }
 }
 // document closing button''')
-            for sig,code in [
-             ('void MenuBarWindow::dispose()', 'native251(this,nullptr);'),
-             ('void MenuBarWindow::SetMenu( MenuBar* pMen )','native251(this,nullptr); m_pMenu=pMen; Invalidate(); return;'),
-             ('void MenuBarWindow::Paint(vcl::RenderContext& rRenderContext, const tools::Rectangle&)','native251(this,m_pMenu.get()); return;'),
-             ('void MenuBarWindow::Resize()','Invalidate(); return;'),
-             ('void MenuBarWindow::ShowButtons( bool bClose, bool bFloat, bool bHide )','return;')]:
-                s=replace(s,sig+'\n{',sig+'\n{\n    if (getenv("SST251_MOTIF")) { '+code+' }')
+            s=menubar(s)
+        else:
+            raise ValueError(('unhandled native overlay',name))
         (m/(name+'251.cxx')).write_text('#include <cstdlib>\n'+s)
         body=replace(body,str(obj/(name+'.o')),str(m/(name+'251.o')))
     (m/(lib+'.native')).write_text(body)

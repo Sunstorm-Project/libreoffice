@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 python3 lingu-demand251.py
 for unit in lngsvcmgr spelldsp hyphdsp; do
  sparc-sun-solaris2.7-g++ "${flags[@]}" -UVCL_DLLIMPLEMENTATION -DLNG_DLLIMPLEMENTATION -I/src/linguistic/inc -I/src/linguistic/source -c "lingu-demand/$unit.cxx" -o "lingu-demand/$unit.o"

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 python3 dialog251.py
 python3 deferred-message251.py
 python3 async-form251.py

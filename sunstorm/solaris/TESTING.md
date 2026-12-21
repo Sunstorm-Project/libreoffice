@@ -11056,3 +11056,38 @@ Only this helper changed in the 3226-file package. Host launcher and
 program checks passed. Manifest SHA256 is
 22ba0959a7ccb5a7c0c83d2891629245098b0e11e7b8d5fd9e6b3a67e435d6e6.
 Integrated Solaris execution and physical qualification remain pending.
+
+### One native UI generation pass and shared compiler settings (363)
+
+Use ui-flags251.sh for the SPARC V7 compiler arguments. The native UI
+build and 29 consumers now source that file directly. The settings no
+longer depend on the line numbers in the UI build script. The flags and
+the values of w and t compared identically against the former header.
+
+In the build container native-ui251.sh now generates the Motif menu,
+menubar and toolbar sources directly. It retains the VCL menu model and
+the native popup, docking and selection interfaces. It removes the
+intermediate runtime choice and the second script that used to override
+that choice. The independent sidebar palette policy is unchanged.
+
+To check the overlay against a clean upstream checkout, use an empty
+working directory. The work directory argument must match the absolute
+object paths in its three LinkTarget/Library lists. Compare the generated
+sources and the lists before the later CDE and icon passes.
+
+    python3 "$media/native-ui251.py" "$source" "$workdir"
+
+The nine input files from the checkout matched the configured sources.
+The host and container generated identical C++ outputs and identical
+libvcllo, libfwklo and libsfxlo object lists after substituting the two
+absolute directory prefixes. Six generated C++ files were unchanged
+from the two-pass implementation.
+
+Using the ui-sections251.sh compile options, the menu and menubar
+objects reproduced their original SPARC binaries. The intermediate
+toolbar manager changed section order. Comparing objdump -dr by section
+name matched all 279 disassembled sections. Both nm symbol inventories
+matched. The final motif-layout251.py pass already removes this toolbar
+object after checking for remaining manager references. The generated
+menu and toolbar source files together lost 214 lines. This is a build
+simplification. It has no measured RAM or guest performance result.

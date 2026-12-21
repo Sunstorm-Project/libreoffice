@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 python3 pages251.py
 python3 drawtrace251.py
 for n in sdwindow viewshe2; do

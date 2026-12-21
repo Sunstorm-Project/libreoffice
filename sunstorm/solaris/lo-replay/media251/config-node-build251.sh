@@ -71,7 +71,7 @@ if len(objects)!=31 or len(set(objects))!=31 or any(
 targets=[out/'configmgr/source'/p.name for p in objects]
 def compile_unit(obj):
     subprocess.run(['bash','-ec',"""
-source <(head -8 "$1/native-ui251.sh")
+source "$1/ui-flags251.sh"
 sparc-sun-solaris2.7-g++ -I"$(dirname "$2")" -I"$t/boost" "${flags[@]}" -UVCL_DLLIMPLEMENTATION \
     -I/src/configmgr/inc -I/src/configmgr/source -c "${2%.o}.cxx" -o "$2"
 """,'compile-config',recipes,obj],check=True)

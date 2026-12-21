@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd /out/media251
-source <(head -8 native-ui251.sh)
+source ./ui-flags251.sh
 stem=optional
 if test "${OPTIONAL_PROBE251:-0}" = 1; then stem=optional-probe; fi
 if test "${COMPACT251:-0}" = 1; then test "$stem" = optional; stem=compact; fi
