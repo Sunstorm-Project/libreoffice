@@ -72,7 +72,10 @@ struct XcuParser {
 tests = r'''
 int main() {
     for (auto name : {u"org.openoffice.TypeDetection.Filter:Filter",
-                      u"org.openoffice.TypeDetection.Types:Type"}) {
+                      u"org.openoffice.TypeDetection.Types:Type",
+                      u"org.openoffice.Office.UI.WindowState:WindowStateType",
+                      u"org.openoffice.Office.UI.Commands:LabelType",
+                      u"org.openoffice.Setup:Factory"}) {
         Ref t(new Node);
         t->name = name;
         t->children.reset(new NodeMap);
@@ -117,15 +120,27 @@ int main() {
         }
         assert(count == 4);
         XcuParser p;
+        // A second schema with the same qualified name must not inherit
+        // the old snapshot. Revisit the first after switching schemas.
+        Ref replacement = t->clone(true);
+        replacement->getMembers()[u"A"]->value = 42;
+        Ref one = p.instantiate251(t);
+        Ref two = p.instantiate251(replacement);
+        Ref three = p.instantiate251(t);
+        assert(two->getMembers()[u"A"]->value == 42);
+        assert(one->getMembers()[u"A"]->value == 0);
+        assert(three->getMembers()[u"A"]->value == 0);
         permanent = true;
         copies = 0;
         p.instantiate251(t);
         p.instantiate251(t);
         assert(copies == 8);
         permanent = false;
-        t->name = u"unrelated";
-        p.instantiate251(t);
-        p.instantiate251(t);
+        // GroupNode sets its template name at construction. Use another
+        // object for the unrelated schema while the parser retains t.
+        replacement->name = u"unrelated";
+        p.instantiate251(replacement);
+        p.instantiate251(replacement);
         assert(copies == 16);
     }
 }
@@ -145,4 +160,4 @@ with tempfile.TemporaryDirectory() as directory:
                     '-fno-sanitize-recover=all', '-x', 'c++', '-', '-o', exe],
                    input=code, text=True, check=True)
     subprocess.run([exe], check=True)
-print('Both template families passed snapshot and mutation checks')
+print('Five template families passed snapshot and mutation checks')

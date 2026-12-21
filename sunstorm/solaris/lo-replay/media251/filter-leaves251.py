@@ -43,7 +43,7 @@ iterator = r'''    template<bool ReadOnly> class Cursor251 {
 
 seed = r'''rtl::Reference<Node> XcuParser::instantiate251(rtl::Reference<Node> const& tmpl)
 {
-    // Registry types and filters have many default properties. Snapshot only
+    // Sparse registry and UI entries omit many properties. Snapshot only
     // the active schema for this parser. No shared state across input files.
     if (Node::staticized251())
         return tmpl->clone(true);
@@ -51,7 +51,10 @@ seed = r'''rtl::Reference<Node> XcuParser::instantiate251(rtl::Reference<Node> c
     {
         auto name = tmpl->getTemplateName();
         if (name != u"org.openoffice.TypeDetection.Filter:Filter"
-            && name != u"org.openoffice.TypeDetection.Types:Type")
+            && name != u"org.openoffice.TypeDetection.Types:Type"
+            && name != u"org.openoffice.Office.UI.WindowState:WindowStateType"
+            && name != u"org.openoffice.Office.UI.Commands:LabelType"
+            && name != u"org.openoffice.Setup:Factory")
             return tmpl->clone(true);
         auto snapshot = tmpl->clone(true);
         for (auto const& entry : snapshot->getMembers())

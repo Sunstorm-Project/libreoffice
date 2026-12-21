@@ -7894,3 +7894,33 @@ row includes optional files regardless of application. These synthetic
 streams count avoided conversions, not retained heap bytes. Additional
 probes and reference moves have a CPU cost. Compare startup, overrides,
 first and repeat filter access, paging and CPU in combined qualification.
+
+### Sparse window state, UI labels and application factories
+
+The filter-leaves build from 128 now includes the parser cache and
+shares untouched ordinary defaults for three more template families.
+Use check-filter-leaves251.py on generated configmgr/source with and
+without --boost. Both host ASan and UBSan runs passed for all five
+families including switches between distinct schemas with the same
+qualified name. The initial extended test renamed a cached stand-in in
+place and failed its unrelated-template copy count. GroupNode sets its
+name at construction or copy. The test now supplies a distinct unrelated
+object and retains the original expected copy count.
+
+The 31-unit SPARC build reproduced the 498968-byte control and passed
+the dynamic contract check. The combined library is 506640 bytes before
+staging (+400 from parser-only), SHA256
+4ee85a8e9b2d655299eb776fe2aafb23fa8d453a08699d2d95a5f1c176e94a27.
+
+Count direct ordinary template properties absent from each replacement
+entry in the run 290 registry. WindowStateType has 17 such properties.
+Writer omits 1019 across 70 entries, Calc 828 across 56 and Draw 1075
+across 72. Setup Factories omit 100 across 21 entries. GenericCommands,
+WriterCommands, CalcCommands and DrawImpressCommands together omit 4932
+LabelType properties across 2231 entries. These optional command files
+had no attributed reads in run 290. Do not count them as startup savings.
+
+Property access still detaches shared defaults. Snapshot construction
+and small sets may cost more than eager copies. Check toolbar visibility,
+window state persistence, first and repeat command access, factory
+overrides, heap and paging during integrated guest qualification.
