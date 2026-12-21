@@ -37,6 +37,8 @@ def digest(path):
 def assemble(args):
     require(not args.glyph_slots or args.graphics_calls,
             'private Pixman slots require --graphics-calls')
+    require(not args.bound_layout or args.desktop_addresses,
+            'bound layout requires --desktop-addresses')
     require(not args.desktop_addresses or args.resident_core,
             'desktop addresses need the matched fixed executable')
     require(not args.desktop_probe_reference or args.desktop_name_order,
@@ -542,6 +544,14 @@ def assemble(args):
                     (out/rel).write_bytes(data)
                     paths[rel] = digest(out/rel)
                 resident['verify'](out/program)
+                if args.bound_layout:
+                    layout = runpy.run_path(str(here/'bound-layout251.py'))
+                    for name, data in layout['prepare'](out/program):
+                        rel = program/name
+                        require(digest(out/rel) == paths[rel], rel)
+                        (out/rel).write_bytes(data)
+                        paths[rel] = digest(out/rel)
+                    resident['verify'](out/program)
         if args.tag_demand:
             for client in (out/program).iterdir():
                 if client.is_file() and ('.so' in client.name or client.name == 'soffice.bin'):
@@ -595,6 +605,7 @@ if __name__ == '__main__':
     parser.add_argument('--desktop-name-order', type=Path)
     parser.add_argument('--desktop-probe-reference', type=Path)
     parser.add_argument('--desktop-addresses', action='store_true')
+    parser.add_argument('--bound-layout', action='store_true')
     parser.add_argument('--registry-layout', action='store_true')
     parser.add_argument('--refresh-shared', action='store_true')
     parser.add_argument('--provider-index', action='store_true')

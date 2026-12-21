@@ -10183,3 +10183,46 @@ Host swapping varied substantially. In the Calc interval host swap
 in/out went from 4648/6489 MiB to 494/839 MiB. Treat CPU changes
 as observations from individual runs. The 16 MiB guest still spends
 substantial time paging. Physical validation remains outstanding.
+
+### Repack the remaining desktop client lookups (347)
+
+The fixed desktop addresses and calls leave fewer requests for the
+loader. Place eager symbol records and their local probes together,
+followed by records probed by the desktop. Cluster unresolved call
+names before the prebound ones. Keep the remaining function imports
+in PLT request order when packing the symbol records separately.
+All exports remain available, including names reached only by dlsym.
+No code, prebound call, loader directive or target address changes.
+
+Stage as for 345 adding --bound-layout after --desktop-addresses.
+Keep the original checks at the pre-address and address boundaries.
+Then run the following from media251 with the matched program directories.
+
+    python3 check-bound-layout251.py "$control345" "$candidate347"
+
+Only the 12 desktop clients changed. The comparison decodes every
+symbol, version, bucket chain, relocation, addend and destination
+in both files, validates the instructions and checks all bytes outside
+the six metadata sections. Seven corruption cases per client were
+rejected. Source, launcher, font, configuration, 14373 fixed call,
+7081 address, 228 image, 16 SDK dependency and 3225 file checks passed.
+Manifest SHA256
+85707a9bade65775473c0a1b2c2ac6e35d29f86a52522e5ff123733fd69cdce7.
+
+The host model counts 4 KiB file pages containing dynamic symbols,
+names, versions and hash entries. Include both search orders when
+the client and executable compete for the same simulated cache.
+The first layout grouped only local requests. It increased some
+combined miss counts and was discarded. Compare startup, startup with
+remaining calls and full binding at 8, 16, 32, 64, 128, 256 and 4096
+pages. No modeled case increased in the selected layout.
+
+| Module | Local eager pages 345 → 347 | Local with remaining calls 345 → 347 | Desktop-first eager misses at 32 pages 345 → 347 |
+| --- | ---: | ---: | ---: |
+| Writer | 49 → 30 | 139 → 61 | 2232 → 1820 |
+| Calc | 54 → 26 | 139 → 59 | 2031 → 1617 |
+| Draw | 38 → 20 | 95 → 41 | 1479 → 1256 |
+
+The streams are relocation inventories. They do not identify calls
+actually executed, Solaris resolution scope, fault counts, read-ahead
+or RAM saved. QEMU and physical measurements remain pending.
