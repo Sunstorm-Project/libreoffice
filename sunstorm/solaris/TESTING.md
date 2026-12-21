@@ -7731,3 +7731,40 @@ xml-stream.py (e553f5d47). The original verifier stopped at the drawing
 digest. Run python3 verify-source.py from sunstorm/solaris on the source
 snapshot with the updated inputs. This verifies recipe integrity and
 syntax only.
+
+### Batch 289, separate creation of interaction handlers from dialog loading
+
+Use bash interaction-demand251.sh OUT CORE with a fresh absolute output
+directory and the 283 SPARC libsofficeapp.so. The generated class uses
+the upstream UUI interface, service information, argument parsing and
+property names. It retains the parent and context locally. On first
+request it loads the adjacent libuuilo.so and constructs the actual
+handler. It delegates both request methods and subsequent initialization
+and property updates. A missing module or entry raises a runtime error
+at first request. The module stays loaded on success. Other UUI services
+retain their original registrations and can independently load libuuilo.so.
+
+For the integrated tree repeat 284 with 288's helper in the libraries
+directory and --interaction-handler OUT/libsstinteraction.so. Only that
+new library, the helper and services/services.rdb changed. The 64532-byte
+entry exports sst_interaction_handler_v1 and has no link dependency on
+the 277960-byte dialog provider. Read traffic in 284 included 2572 KiB
+for libuuilo.so across the three initial open phases. This does not show
+whether each caller requested a prompt or another UUI service.
+
+Run python3 check-interaction-demand251.py /src/uui/source/interactionhandler.cxx
+with the 284 and 289 program/services/services.rdb paths as the next
+two arguments. One implementation moved, preserving all three aliases
+and registration order. Three malformed inputs were rejected. The host
+test uses doubles for UNO and module loading with the generated dispatch
+code. It covered absent module and symbol, initialization failure and
+retry, two request methods, separate handlers and repeated use.
+The SPARC link, 226 office and 16 SDK image audit, transfer bridge,
+3202 installed file hashes, six host launcher cases and source checks
+passed. Manifest SHA256
+36a9394b8419ee7b0eae95e23a0fb8be0cd8acc487680d70f77e3ff359546f58.
+
+Pending integrated Solaris checks include actual provider mappings on
+unused and repeated paths, prompt parenting and changes of parent,
+request exceptions and cancellation, missing provider, document operations,
+RAM, first-use latency, paging and CPU. No guest or hardware gain claimed.

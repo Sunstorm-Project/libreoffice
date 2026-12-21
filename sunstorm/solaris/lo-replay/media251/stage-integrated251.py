@@ -44,6 +44,9 @@ def assemble(args):
     require(not dest.resolve().is_relative_to(base), 'Destination inside base')
     selected = {program/n: args.placed/n for n in modules}
     selected.update({program/n: args.libraries/n for n in libraries})
+    if args.interaction_handler:
+        handler = runpy.run_path(str(here/'interaction-demand251.py'))
+        selected[program/handler['library']] = args.interaction_handler
     for name in ('exercise251.sh', 'pipewake/libuno_sal.so.3',
                  'libreoffice/share/registry/main.xcd'):
         selected[Path(name)] = args.support/Path(name).name
@@ -210,6 +213,10 @@ def assemble(args):
                 target.write_text(text)
                 subprocess.run(['bash', '-n', target], check=True)
                 expected = sha256(text.encode()).hexdigest()
+            elif args.interaction_handler and rel == program/'services/services.rdb':
+                data = handler['registry'](src.read_text(encoding='utf-8')).encode('utf-8')
+                target.write_bytes(data)
+                expected = sha256(data).hexdigest()
             elif rel == Path('libreoffice/share/registry/main.xcd'):
                 drawing = runpy.run_path(str(here.parent/'drawing-buffers.py'))
                 embedded = runpy.run_path(str(here.parent/'embedded-cache.py'))
@@ -395,6 +402,7 @@ if __name__ == '__main__':
     parser.add_argument('--extension-config', type=Path, required=True,
                         help='target config_host/config_extensions.h from this build')
     parser.add_argument('--graphics-calls', type=Path)
+    parser.add_argument('--interaction-handler', type=Path)
     parser.add_argument('--verify-context', type=Path)
     parser.add_argument('--phase-watch',type=Path)
     parser.add_argument('--query-demand', type=Path)

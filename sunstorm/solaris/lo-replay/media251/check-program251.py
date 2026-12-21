@@ -182,6 +182,20 @@ def check(stage, sdk):
     require(signature_libs <= suite and signature_libs.isdisjoint(initial | closure(['libsdlo.so'])),
             'Missing or eager signature service')
     services = ET.parse(program/'services/services.rdb').getroot()
+    handler = 'libsstinteraction.so'
+    registered = [(component.get('uri', '').split('/')[-1], impl.get('constructor'))
+                  for component in services for impl in component
+                  if impl.get('name') == 'com.sun.star.comp.uui.UUIInteractionHandler']
+    if handler in suite or any(name == handler for name, _ in registered):
+        entry = 'sst_interaction_handler_v1'
+        provider = 'libuuilo.so'
+        require({handler, provider} <= suite and registered == [(handler, entry)],
+                'Incomplete UUI registration')
+        require(images[handler].defs == {entry} and
+                'com_sun_star_comp_uui_UUIInteractionHandler_get_implementation' in images[provider].defs,
+                'UUI constructor unavailable')
+        require(provider not in closure([handler]) and not {handler, provider} & ordinary,
+                'Eager UUI dialog dependency')
     math_services = {impl.get('constructor') for component in services
                      if component.get('uri', '').endswith('/'+math) for impl in component}
     require({'Math_FormulaDocument_get_implementation', 'Math_XMLImporter_get_implementation',
