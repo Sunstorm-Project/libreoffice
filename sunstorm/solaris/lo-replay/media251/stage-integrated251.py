@@ -53,6 +53,8 @@ def type_layout251(program_dir, prepared):
 def assemble(args):
     require(not args.glyph_slots or args.graphics_calls,
             'private Pixman slots require --graphics-calls')
+    require(not args.support_index or args.bound_layout,
+            'shared runtime indexes require --bound-layout')
     require(not args.bound_layout or args.desktop_addresses,
             'bound layout requires --desktop-addresses')
     require(not args.desktop_addresses or args.resident_core,
@@ -250,6 +252,9 @@ def assemble(args):
                 if b'discovery251 filters=' in selected[program/'libconfigmgrlo.so'].read_bytes():
                     require(text.count('|schema251)') == 1, 'Missing discovery trace group')
                     text = text.replace('|schema251)', '|schema251|discovery251)')
+                if args.resident_core and b'menurows251 %s ' in (args.resident_core/'soffice.bin').read_bytes():
+                    require(text.count('|schema251') == 1, 'Missing menu trace group')
+                    text = text.replace('|schema251', '|schema251|menurows251')
                 target.write_text(text)
                 subprocess.run(['bash', '-n', target], check=True)
                 expected = sha256(text.encode()).hexdigest()
@@ -592,6 +597,14 @@ def assemble(args):
                     image = audit['Image'](client)
                     require(not retired.intersection(image.refs | image.weak_refs),
                             ('Removed language hash consumer',client.name))
+        if args.support_index:
+            support = runpy.run_path(str(here/'support-index251.py'))
+            for rel, data in support['prepare'](out):
+                target = out/rel
+                require(digest(target) == paths[rel], rel)
+                target.write_bytes(data)
+                paths[rel] = digest(target)
+            resident['verify'](out/program)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.
@@ -639,6 +652,7 @@ if __name__ == '__main__':
     parser.add_argument('--desktop-name-order', type=Path)
     parser.add_argument('--desktop-probe-reference', type=Path)
     parser.add_argument('--desktop-addresses', action='store_true')
+    parser.add_argument('--support-index', action='store_true')
     parser.add_argument('--bound-layout', action='store_true')
     registries = parser.add_mutually_exclusive_group()
     registries.add_argument('--registry-layout', action='store_true')

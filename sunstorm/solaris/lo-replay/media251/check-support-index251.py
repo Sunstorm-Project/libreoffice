@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Check the entire paired installation, then count lookup steps in fixed streams."""
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+import runpy
+import struct
+import sys
+
+here = Path(__file__).resolve().parent
+support = runpy.run_path(str(here/'support-index251.py'))
+probes = runpy.run_path(str(here/'resident-probes251.py'))
+idx, check = support['idx'], support['check']
+program = support['program']
+Elf = idx['Elf']
+
+
+def manifest(root):
+    files = {}
+    for line in (root/'SHA256SUMS').read_text().splitlines():
+        digest, name = line.split('  ', 1)
+        rel = Path(name)
+        check(not rel.is_absolute() and '..' not in rel.parts and rel not in files, name)
+        f = root/'tree'/rel
+        check(f.is_file() and not f.is_symlink() and sha256(f.read_bytes()).hexdigest() == digest, rel)
+        files[rel] = (digest, f.stat().st_mode & 0o111)
+    check(set(files) == {p.relative_to(root/'tree') for p in (root/'tree').rglob('*')
+                         if p.is_file() or p.is_symlink()}, 'package inventory')
+    return files
+
+
+def verify(a, b):
+    # Construct the expected table from the old traversal, independently of
+    # the writer. Even unused hash links, padding and load addresses matter.
+    pos, count, chains = idx['index'](a)
+    expected = bytearray(a.b)
+    removed = []
+    for key, seq in chains.items():
+        kept = []
+        for i in seq:
+            _, value, size, info, visibility, section = a.sy[i]
+            if (value == size == visibility == section == 0 and
+                    info >> 4 == 1 and info & 15 in (1, 2)):
+                removed.append(i)
+                struct.pack_into('>I', expected, pos+8+4*(count+i), 0)
+            else:
+                kept.append(i)
+        for at, value in zip([key]+[count+i for i in kept], kept+[0], strict=True):
+            struct.pack_into('>I', expected, pos+8+4*at, value)
+    check(removed and expected == b.b, 'unexpected support image')
+    idx['index'](b)
+    return removed
+
+
+def negative(a, b, removed):
+    pos = b.sec['.hash'][4]
+    head = next(iter(dict(a.chains())))
+    for at in (pos+8+4*head, pos+8+4*(b.word(pos)+removed[0]),
+               b.ds[4]+16*removed[0]+4, b.ss[4]+b.sy[removed[0]][0],
+               b.sec['.text'][4]):
+        data = bytearray(b.b)
+        data[at] ^= 1
+        try:
+            verify(a, Elf(bytes(data)))
+        except ValueError as exc:
+            check(str(exc) == 'unexpected support image', exc)
+        else:
+            raise ValueError(('accepted changed byte', at))
+
+
+def measure(pair, streams):
+    # Each stream is presented to this provider in isolation. Actual scope
+    # can stop earlier. A matching name may also need a version check.
+    counts = Counter()
+    for name, names in streams.items():
+        old, new = [list(probes['lookup']['walk'](e, names)) for e in pair]
+        check(len(new) <= len(old), name)
+        counts[name, 0] += len(old)
+        counts[name, 1] += len(new)
+    return counts
+
+
+def audit(control, trial):
+    x, y = map(manifest, (control, trial))
+    check(x.keys() == y.keys() and all(x[k][1] == y[k][1] for k in x), 'package changed')
+    check({k for k in x if x[k] != y[k]} == set(support['paths']), 'unexpected file changes')
+    p = control/'tree'/program
+    desktop = probes['stage']['Executable']((p/'soffice.bin').read_bytes())
+    streams = probes['streams'](p, desktop)
+    totals = Counter()
+    deleted = 0
+    for rel in support['paths']:
+        a, b = [Elf((root/'tree'/rel).read_bytes()) for root in (control, trial)]
+        removed = verify(a,b)
+        negative(a,b,removed)
+        deleted += len(removed)
+        print(rel, len(removed), 'bypassed out of', sum(len(seq) for _,seq in a.chains()))
+        # These two copies of SAL are never active together in a launch.
+        if rel != program/'libuno_sal.so.3':
+            totals.update(measure((a,b), streams))
+    print('checked files', len(x), 'different', len(support['paths']), 'bypassed', deleted)
+    for name in streams:
+        before, after = totals[name,0], totals[name,1]
+        check(0 < after < before, name)
+        print(name, 'isolated provider comparisons', before, after)
+
+
+if __name__ == '__main__':
+    audit(*map(Path, sys.argv[1:]))

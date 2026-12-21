@@ -10,6 +10,31 @@ here = Path(__file__).resolve().parent
 cost = runpy.run_path(str(here/'compare-cost251.py'))
 
 
+def inventory(program):
+    registry = program.parent/'share/registry'
+    branches = b'sst-branch251' in (program/'libconfigmgrlo.so').read_bytes()
+    key,expected = ('sst-branch251',261) if branches else ('sst-schema251',91)
+    events = Counter()
+    # Count the full record spans, including any indexed descendants.
+    # They overlap and must not be interpreted as bytes read from disk.
+    for f in [registry/'main.xcd', *registry.glob('*.tree251')]:
+        raw = f.read_bytes()
+        hits = re.finditer(rb' '+key.encode()+rb'="([1-9][0-9]{0,4})">',raw)
+        groups = [g for g in ET.fromstring(raw).iter('group') if key in g.attrib]
+        for group,hit in zip(groups,hits,strict=True):
+            start = raw.rfind(b'<group ',0,hit.start())
+            size = int(hit[1])
+            end = hit.end()+size
+            if (int(group.attrib[key]) != size or size > 65535 or start < 0
+                    or raw[end:end+8] != b'</group>'):
+                raise ValueError(('schema range',f))
+            name = group.attrib['{http://openoffice.org/2001/registry}name']
+            events[f.name,name,end+8-start] += 1
+    if sum(events.values()) != expected:
+        raise ValueError(('installed groups',sum(events.values()),expected))
+    return events
+
+
 def check(tree, install, vm, ufs):
     program = tree/'libreoffice/program'
     implementations = set()
@@ -33,25 +58,8 @@ def check(tree, install, vm, ufs):
         raise ValueError('review installed names')
     size = sum(len(n) for n in names)
     packed = b'storage251 %s' in (program/'libuno_cppuhelpergcc3.so.3').read_bytes()
-    available = Counter()
     if packed:
-        # Match each observed first use to an installed, bounded XML fragment.
-        # No per-application ordering assumption. A group can be demanded by an override.
-        registry = program.parent/'share/registry'
-        for f in [registry/'main.xcd', *registry.glob('*.tree251')]:
-            raw = f.read_bytes()
-            groups = [g for g in ET.fromstring(raw).findall('.//component/group')
-                      if 'sst-schema251' in g.attrib]
-            hits = list(re.finditer(rb' sst-schema251="([1-9][0-9]{0,4})">', raw))
-            for g, hit in zip(groups,hits,strict=True):
-                start = raw.rfind(b'<group ',0,hit.start())
-                end = hit.end()+int(hit[1])
-                if start < 0 or raw[end:end+8] != b'</group>':
-                    raise ValueError(('schema range',f))
-                group_name = g.attrib['{http://openoffice.org/2001/registry}name']
-                available[f.name,group_name,end+8-start] += 1
-        if sum(available.values()) != 91:
-            raise ValueError(('expected installed groups',available))
+        available = inventory(program)
     lines = (install/'serial.log').read_bytes().decode('ascii',errors='replace').splitlines()
     setup = [s.split()[2:] for s in lines if s.startswith(('cache251 build ','cache251 verify '))]
     files = [s for s in lines if s.startswith('dir251 ')]
@@ -95,7 +103,7 @@ def check(tree, install, vm, ufs):
                 if not observed or observed - available:
                     raise ValueError((key,'missing or unexpected schema loads',observed-available))
                 print(key,'schema groups',sum(observed.values()),'of',sum(available.values()),
-                      'bytes',sum(k[2]*n for k,n in observed.items()))
+                      'span-bytes',sum(k[2]*n for k,n in observed.items()))
             reads = run[key][0]
             seen.update(caches.intersection(reads))
             print(key,total,init[1],opened,hits,used,added,retired,sum(reads[f] for f in caches),

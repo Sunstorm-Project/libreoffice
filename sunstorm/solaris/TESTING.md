@@ -10655,3 +10655,79 @@ dee312fe42b57ea802211411ace3bca5133357e75573b68c9a013f7e9338230d.
 Measure actual demand, first-use cost, repeat access, edit, save, reopen,
 memory and disk traffic in the next combined guest run. No new QEMU
 or physical hardware measurements are credited here.
+
+### Shared runtime lookup and first-use instrumentation (354–355)
+
+Use the same fixed desktop inputs as 353. Stage the control with
+stage-integrated251.py as in 353. Only the exercise script differs.
+It forwards the menu reservation and activation records emitted by
+the 352 desktop. For 355 add --support-index after --bound-layout.
+The new pass applies to a fixed list of bundled libraries. It never
+edits a Solaris or SDK installation.
+
+The loader can still resolve imported references in each object.
+When searching that object for definitions it now skips undefined,
+zero-value, zero-size, default-visible global functions and objects.
+The existing definition-index rules keep weak symbols and nonzero PLT
+values. Neither the dynamic symbols nor their references are removed.
+
+From lo-replay run these checks with the two staged directories.
+
+    python3 media251/check-support-index251.py "$control" "$trial"
+    python3 media251/check-launch251.py "$trial/tree"
+    python3 ss2-16/check-menu-use251.py
+
+Host checks covered all 3225 file hashes and executable bits in each
+tree. Only 17 private copies changed, including both SAL paths.
+The independent reconstruction matched each byte and rejected five
+corruptions per image. Across these copies 2320 import-only entries
+were bypassed. The resident-core and dependency checks passed for
+228 office images and 16 SDK dependencies. Launcher tests passed.
+
+The model presents each request stream to every selected provider
+independently, counting the active SAL only. Counts include failed
+searches. The real loader can stop earlier, skip a library or require
+a version check. These are comparisons in a model, not faults or
+observed Solaris requests.
+
+| Request stream | Control | Trial |
+| --- | ---: | ---: |
+| Shared eager | 18924 | 11587 |
+| Writer and desktop eager | 45608 | 30596 |
+| Calc and desktop eager | 38949 | 26128 |
+| Draw and desktop eager | 34233 | 22966 |
+| Shared calls | 135256 | 81715 |
+
+Manifest SHA256 for 354 is
+c9168be52f918e8e51542e82f8d377c499a92ca13f47a1409c9f6b6d50c33ef2.
+For 355 it is
+a883f54fc045fa082e14faf68bb7ba0bf797d62674cea33b3bc4a5256719ef14.
+
+Use the complete marked six-launch UFS workload for ordinary use.
+The schema check now counts nested groups, including templates.
+Nested byte spans overlap and cannot be summed as disk reads.
+
+    python3 ss2-16/check-service-startup251.py "$control/tree" "$setup" "$vm" "$map"
+    python3 ss2-16/menu-use251.py "$control/tree" "$vm"
+
+For Edit use a fresh private SS2 overlay with the same install mounted
+read-only at /mnt, CDE terminal focused in /var/tmp and the fixed
+1152 by 900 display. Check focus before each application. Run once
+per editor, then check all three traces together.
+
+    SST251_MENU_MEASURE=1 bash ss2-16/menu-cycle251.sh "$editvm" "$app"
+    python3 ss2-16/menu-use251.py "$control/tree" "$editvm" --edit
+
+This profile requires 16 MiB, 8 planes and the 4194304 byte/s cap.
+The separate development mode still requires the UI development guest.
+The measurement samples the Edit region at approximately 250 ms intervals
+and records guest block counters. The first observation must persist
+for a second. The close check allows a 64 pixel caret difference.
+Timing includes screen capture and scheduling. The existing native
+callback, exact first and repeat menu, save and Writer entry checks
+remain required. The trace must show one Edit materialization across
+the two openings and no other activations. Four host trace tests passed.
+Replaying previously recorded frames exercised the timing driver for
+all three editors. That replay does not measure menu latency.
+Complete QEMU results for 354, runtime checks for 355 and physical
+hardware qualification are pending.
