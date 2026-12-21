@@ -10286,3 +10286,67 @@ The 347 guest uses the old registries. Compare the new files at first
 use, repeat use, edit and save in the next combined guest run. Separate
 registry reads from swap and whole-system traffic. Actual paging, CPU,
 working set and physical SPARC results for the new layout remain open.
+
+### Keep only standard filter and file type values during discovery (349)
+
+Build from the private schema-groups tree used for 337. Use the same
+registry and package inputs as 348. The build must relink the control
+exactly, recompile all 31 objects and preserve the ELF interface.
+
+    bash config-node-build251.sh "$schema" "$work/trial" discovery
+
+Use the candidate libconfigmgrlo.so as the library input to staging.
+The phase watch collects one discovery251 summary from the registry
+at teardown when SST251_UI_TRACE is set. Counts distinguish initial
+filter and type projections, reused sequences, expansions to full
+records and direct full reads.
+
+The first standard XMultiPropertySet read still parses the original
+layered XML on a detached group. It keeps four ordered fields for
+filters and six for types. Repeated requests share the UNO sequence.
+The next full read or edit materializes the group from the original
+layers and releases the projection. This can add parsing work at first
+full use. An overlay invalidates any saved sequence. Descriptors need
+live resolution and pending changes keep normal child lookup semantics.
+
+Run the native tests in separate empty output directories in the build
+container. Use the absolute installed share/registry path.
+
+    bash check-filter-discovery251.sh "$schema" "$prior" "$registry" prior
+    bash check-filter-discovery251.sh "$work/trial" "$current" "$registry" current
+
+Both runs compiled the generated sources against the native build
+libraries with address, leak and undefined behavior checks. The test
+uses the configuration manager through RootAccess and XMultiPropertySet.
+It keeps copies for comparison, exercises copy-on-write, checks pending
+and committed writes, then requests every record in a different order
+and compares the standard values again. The additional layer checks an
+override, a missing service, repeated descriptor errors and unaffected
+reads. No service is requested for an unused optional property.
+
+| Native host measurement | Prior | Current |
+| --- | ---: | ---: |
+| Live property nodes before discovery | 1416 | 1416 |
+| After 243 filters | 2904 | 1416 |
+| After 185 additional types and repeat reads | 4099 | 1416 |
+| After forcing all records open | 4099 | 4099 |
+| Allocator bytes before discovery | 644188 | 647812 |
+| Allocator bytes after discovery and again after repeat | 1040414 | 839254 |
+
+The allocator figures include the test's retained results. The 201160
+byte difference applies only to this native workload. The production
+filter cache also converts flag names to an integer. The test keeps
+them for comparison. All 428 repeat reads reused their values and all
+428 subsequent full accesses expanded the corresponding groups.
+
+The stripped SPARC library grew from 530840 to 531464 bytes before
+staging. Only libconfigmgrlo.so and exercise251.sh changed in the 3225
+file package. Dependency, launcher, image, registry, font, 14373 call,
+7081 address and 12 client checks passed. SHA256SUMS digest
+320488a7bd0d8d14a1700ec578819560ea5517c6e433caeca349e4b19f74c6a4.
+
+The next combined SS2 run must count projections and expansions through
+editing, saving and reopening. Check total CPU, first use, repeated
+reads and paging against the same workload. The host test cannot
+establish how many records remain compact in a live editor. No guest
+or physical memory saving is attributed to this build yet.

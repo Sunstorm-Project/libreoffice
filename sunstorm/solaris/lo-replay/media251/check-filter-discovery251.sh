@@ -1,0 +1,67 @@
+#!/bin/bash
+# Link the actual generated configmgr objects against the native build libraries.
+set -euo pipefail
+# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current
+here=$(cd "$(dirname "$0")" && pwd)
+tree=$(cd "$1" && pwd)
+out=$(cd "$2" && pwd)
+w=/tmp/check/workdir_for_build
+lib=/tmp/check/instdir_for_build/program
+export LD_LIBRARY_PATH="$lib"
+export LC_ALL=C
+test -z "$(find "$out" -mindepth 1 -print -quit)"
+test "$3" = "$(cd "$3" && pwd)"
+cd "$out"
+flags=(-std=c++20 -O1 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie
+       -DOSL_DEBUG_LEVEL=0 -DUNX -DLINUX -DCPPU_ENV=gcc3 -DLIBO_INTERNAL_ONLY
+       -I"$tree/configmgr/source" -I/src/configmgr/inc -I/src/configmgr/source
+       -I/src/include -I/tmp/check/config_build -I"$w/UnoApiHeadersTarget/udkapi/normal"
+       -I"$w/UnoApiHeadersTarget/offapi/normal" -I"$w/UnpackedTarball/boost"
+       -I"$w/UnpackedTarball/icu/source/common" -I"$w/UnpackedTarball/icu/source/i18n")
+read -ra objects < "$tree/objects.list"
+test "${#objects[@]}" = 31
+for obj in "${objects[@]}";do
+    test "$(dirname "$obj")" = "$tree/configmgr/source"
+done
+printf '%s\n' "${objects[@]/%.o/.cxx}" | xargs -P4 -n1 c++ "${flags[@]}" -c
+c++ "${flags[@]}" -no-pie "$here/check-filter-discovery251.cxx" ./*.o \
+    -L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so \
+    -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3 \
+    -l:libuno_sal.so.3 -o test-discovery
+test -d "$3/res"
+export CONFIGURATION_LAYERS="xcsxcu:file://$3 res:file://$3"
+SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-discovery >counts.log 2>trace.log || { tail -32 trace.log;exit 1; }
+cat counts.log
+case "$4" in
+    prior) grep -Ex 'live properties ([0-9]+) [0-9]+ ([0-9]+) \2' counts.log
+           test "$(grep -c '^record251 ' trace.log)" = 428
+           if grep -q '^discovery251 ' trace.log; then exit 1; fi ;;
+    current) grep -Ex 'live properties ([0-9]+) \1 \1 [0-9]+' counts.log
+             grep -Fx 'discovery251 filters=243 types=185 reuse=428 expanded=428 direct=0' trace.log ;;
+    *) exit 2 ;;
+esac
+mkdir -p overlay/res
+python3 - "$here/filter-records251.py" <<'PY'
+import runpy
+import sys
+from pathlib import Path
+xml = b"""<oor:data xmlns:oor="http://openoffice.org/2001/registry">
+<oor:component-data oor:package="org.openoffice.TypeDetection" oor:name="Filter">
+<node oor:name="Filters">
+<node oor:name="writer8">
+<prop oor:name="Type"><value>layer-value</value></prop>
+<prop oor:name="TemplateName"><value oor:external="test.missing optional"/></prop>
+</node>
+<node oor:name="calc8">
+<prop oor:name="FilterService"><value oor:external="test.missing service"/></prop>
+</node>
+<node oor:name="draw8">
+<prop oor:name="DocumentService"><value oor:external="invalid"/></prop>
+</node>
+</node></oor:component-data></oor:data>"""
+indexed, edits = runpy.run_path(sys.argv[1])['index'](xml)
+assert len(edits) == 3
+Path('overlay/res/test.xcd').write_bytes(indexed)
+PY
+CONFIGURATION_LAYERS="$CONFIGURATION_LAYERS res:file://$out/overlay" \
+    UBSAN_OPTIONS=halt_on_error=1 ./test-discovery overlay

@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "components.hxx"
+#include "propertynode.hxx"
+#include "rootaccess.hxx"
+#include <com/sun/star/beans/XMultiPropertySet.hpp>
+#include <com/sun/star/container/XNameAccess.hpp>
+#include <com/sun/star/uno/XComponentContext.hpp>
+#include <cppuhelper/component_context.hxx>
+#include <cassert>
+#include <cppuhelper/implbase.hxx>
+#include <com/sun/star/lang/XMultiComponentFactory.hpp>
+#include <cstdio>
+#include <map>
+
+extern "C" std::size_t __sanitizer_get_current_allocated_bytes();
+using namespace configmgr;
+using css::uno::Any;
+using css::uno::Reference;
+using css::uno::Sequence;
+using css::uno::UNO_QUERY_THROW;
+using css::beans::XMultiPropertySet;
+
+static std::size_t properties()
+{
+    std::size_t live = 0;
+    for (auto page : Pages251<PropertyNode>::pool().index) live += page->used;
+    return live;
+}
+
+struct Collection {
+    rtl::Reference<RootAccess> root;
+    Sequence<OUString> names;
+    std::map<OUString, Sequence<Any>> saved;
+
+    Reference<XMultiPropertySet> open(OUString const& key) {
+        Reference<css::container::XNameAccess> child;
+        assert(root->getByName(key) >>= child);
+        return Reference<XMultiPropertySet>(child, UNO_QUERY_THROW);
+    }
+    void scan(int expected) {
+        auto keys = root->getElementNames();
+        assert(keys.getLength() == expected);
+        for (auto const& key : keys) {
+            auto values = open(key)->getPropertyValues(names);
+            assert(values.getLength() == names.getLength());
+            // Keep an independent copy for four-field rows. In production
+            // flag conversion also detaches this sequence from the registry.
+            if (names.getLength() == 4)
+                assert(saved.emplace(key, Sequence<Any>(values.getConstArray(), 4)).second);
+            else
+                assert(saved.emplace(key, values).second);
+            // FilterCache writes its integer flag mask into a private copy.
+            values.getArray()[names.getLength()-1] <<= sal_Int32(-1);
+        }
+    }
+    void repeat() {
+        for (auto const& [key, values] : saved)
+            assert(open(key)->getPropertyValues(names) == values);
+    }
+    void expand() {
+        auto reversed = names;
+        std::swap(reversed.getArray()[0], reversed.getArray()[1]);
+        for (auto const& [key, values] : saved) {
+            auto item = open(key);
+            auto other = item->getPropertyValues(reversed);
+            assert(other[0] == values[1] && other[1] == values[0]);
+            assert(item->getPropertyValues(names) == values);
+            auto ui = item->getPropertyValues({u"UIName"_ustr});
+            assert(ui.getLength() == 1);
+            assert(ui == item->getPropertyValues({u"UIName"_ustr}));
+        }
+    }
+};
+
+class MissingProvider final : public cppu::WeakImplHelper<css::lang::XMultiComponentFactory> {
+public:
+    unsigned calls = 0;
+    Reference<css::uno::XInterface> SAL_CALL createInstanceWithContext(
+        OUString const& name, Reference<css::uno::XComponentContext> const&) override {
+        assert(name == u"test.missing");
+        ++calls;
+        return {};
+    }
+    Reference<css::uno::XInterface> SAL_CALL createInstanceWithArgumentsAndContext(
+        OUString const&, Sequence<Any> const&, Reference<css::uno::XComponentContext> const&) override {
+        std::abort();
+    }
+    Sequence<OUString> SAL_CALL getAvailableServiceNames() override { std::abort(); }
+};
+
+int main(int argc, char**)
+try {
+    rtl::Reference<MissingProvider> missing(new MissingProvider);
+    cppu::ContextEntry_Init entry(u"/singletons/com.sun.star.lang.theServiceManager"_ustr,
+        Any(Reference<css::lang::XMultiComponentFactory>(missing.get())));
+    auto context = cppu::createComponentContext(&entry, 1);
+    assert(context.is());
+    Components components(context);
+    Collection filters{new RootAccess(components,
+        u"/org.openoffice.TypeDetection.Filter/Filters"_ustr, u"en-US"_ustr, true),
+        {u"Type"_ustr, u"FilterService"_ustr, u"DocumentService"_ustr, u"Flags"_ustr}, {}};
+    Collection types{new RootAccess(components,
+        u"/org.openoffice.TypeDetection.Types/Types"_ustr, u"en-US"_ustr, false),
+        {u"PreferredFilter"_ustr, u"DetectService"_ustr, u"URLPattern"_ustr,
+         u"Extensions"_ustr, u"Preferred"_ustr, u"ClipboardFormat"_ustr}, {}};
+    if (argc == 2) {
+        assert(context->getServiceManager().get() == missing.get());
+        auto writer = filters.open(u"writer8"_ustr);
+        auto projected = writer->getPropertyValues(filters.names);
+        assert(projected[0] == Any(u"layer-value"_ustr));
+        assert(writer->getPropertyValues(filters.names) == projected);
+        assert(missing->calls == 0);
+        // Writer's optional property and Calc's required property use
+        // the same unavailable service. Components must cache the miss.
+        auto calc = filters.open(u"calc8"_ustr);
+        auto standard = calc->getPropertyValues(filters.names);
+        assert(missing->calls == 1);
+        assert(calc->getPropertyValues(filters.names) == standard);
+        writer->getPropertyValues({u"TemplateName"_ustr});
+        assert(missing->calls == 1);
+        auto draw = filters.open(u"draw8"_ustr);
+        for (unsigned i = 0; i < 2; ++i) {
+            try {
+                draw->getPropertyValues(filters.names);
+                return 3;
+            } catch (css::uno::RuntimeException const& e) {
+                assert(e.Message.startsWith("bad external value descriptor"));
+            }
+        }
+        assert(writer->getPropertyValues(filters.names) == projected);
+        std::puts("override, missing provider, repeated error and unrelated reads passed");
+        return 0;
+    }
+    auto base = properties();
+    auto heap = __sanitizer_get_current_allocated_bytes();
+    filters.scan(243);
+    auto afterFilters = properties();
+    types.scan(185);
+    auto afterTypes = properties();
+    auto loaded = __sanitizer_get_current_allocated_bytes();
+    filters.repeat();
+    types.repeat();
+    assert(properties() == afterTypes);
+    auto repeated = __sanitizer_get_current_allocated_bytes();
+    std::printf("native allocated bytes %zu %zu %zu\n", heap, loaded, repeated);
+    std::printf("live properties %zu %zu %zu ", base, afterFilters, afterTypes);
+    auto changed = filters.open(u"writer8"_ustr);
+    changed->setPropertyValues({u"Type"_ustr}, {Any(u"private-test-type"_ustr)});
+    assert(changed->getPropertyValues(filters.names)[0] == Any(u"private-test-type"_ustr));
+    assert(filters.root->hasPendingChanges());
+    filters.root->commitChanges();
+    assert(!filters.root->hasPendingChanges());
+    assert(filters.open(u"writer8"_ustr)->getPropertyValues(filters.names)[0]
+           == Any(u"private-test-type"_ustr));
+    filters.saved.at(u"writer8"_ustr).getArray()[0] <<= u"private-test-type"_ustr;
+    assert(filters.saved.size() == 243 && types.saved.size() == 185);
+    filters.expand();
+    types.expand();
+    filters.repeat();
+    types.repeat();
+    std::printf("%zu\n", properties());
+    try {
+        changed->getPropertyValues({u"NotAProperty"_ustr});
+        return 2;
+    } catch (css::uno::RuntimeException const&) {}
+    return 0;
+} catch (css::uno::Exception const& e) {
+    std::fprintf(stderr, "UNO error %s\n", e.Message.toUtf8().getStr());
+    return 1;
+}
