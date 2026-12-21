@@ -25,13 +25,11 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
         const auto c = slots[i];
         return c.links == 3 ? extended[c.key] : Slot{c.key, c.links & 65535, c.links >> 16};
     }
-    void link(Name key, Index owner, Index next) {
-        if (owner <= 65535 && next <= 65535) {
-            slots.push_back({key, owner | (next << 16)});
-        } else {
-            extended.push_back({key, owner, next});
-            slots.push_back({extended.size()-1, 3});
-        }
+    Cell cell(Name key, Index owner, Index next) {
+        if (owner <= 65535 && next <= 65535)
+            return {key, owner | (next << 16)};
+        extended.push_back({key, owner, next});
+        return {extended.size()-1, 3};
     }
     // Until first use, detail locates the constructor. Afterwards it is an
     // index into the active entries. No pointer into either vector escapes.
@@ -168,16 +166,52 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
     static unsigned bucket(OUString const& name) {
         return static_cast<unsigned>(name.hashCode()) & 2047;
     }
-    void append(OUString const& name, Kind kind) {
+    // Prepend during XML registration so a succession of providers for
+    // one service can immediately reuse the latest spelling. Reverse each
+    // chain once for lookup. Later dynamic additions use the mutable maps.
+    bool ordered = false;
+    void order(bool forward) {
+        if (ordered == forward)
+            return;
+        // Each large next-index occurs at most once. Allocate before
+        // changing any chain so an allocation failure leaves it intact.
+        if (slots.size() > 65535)
+            extended.reserve(extended.size() + slots.size() - 65535);
+        for (auto& head : heads) {
+            Index previous = 0;
+            while (head) {
+                auto& item = slots[head-1];
+                auto next = slot(head-1).next;
+                if (item.links == 3)
+                    extended[item.key].next = previous;
+                else
+                    item = cell(item.key, item.links & 65535, previous);
+                previous = head;
+                head = next;
+            }
+            head = previous;
+        }
+        ordered = forward;
+    }
+    bool append(OUString const& name, Kind kind) {
+        order(false);
         Index& head = heads[bucket(name)];
-        // Reuse spelling only. Distinct providers, aliases and duplicate
-        // registrations still have separate slots in their original order.
-        Index same = head;
-        while (same && !equal(slot(same-1).name, name))
-            same = slot(same-1).next;
-        const Name key = same ? slot(same-1).name : save(name);
-        link(key, ((rows.size()-1) << 2) | Index(kind), head);
+        Name key = Index(-1);
+        for (Index i = head; i;) {
+            auto s = slot(i-1);
+            if (equal(s.name, name)) {
+                if (kind == Named && s.kind() == Named && !rows[s.row()].retired)
+                    return false;
+                key = s.name;
+                if (kind != Named)
+                    break;
+            }
+            i = s.next;
+        }
+        slots.push_back(cell(key == Index(-1) ? save(name) : key,
+                             ((rows.size()-1) << 2) | Index(kind), head));
         head = slots.size();
+        return true;
     }
     Row* named(OUString const& name) {
         for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
@@ -258,13 +292,15 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
     }
     bool insert(OUString const& name, Implementation::Origin const& origin,
                 std::string_view symbol, bool single) {
-        if (named(name))
+        rows.push_back({slots.size(), origin, 0, Implementation::Form::Explicit, single, false, false});
+        if (!append(name, Named)) {
+            rows.pop_back();
             return false;
-        const auto form = Implementation::classify(name, symbol);
-        const Index detail = form == Implementation::Form::Explicit
-            ? remember(name, symbol) : 0;
-        rows.push_back({slots.size(), origin, detail, form, single, false, false});
-        append(name, Named);
+        }
+        auto& row = rows.back();
+        row.form = Implementation::classify(name, symbol);
+        if (row.form == Implementation::Form::Explicit)
+            row.detail = remember(name, symbol);
         return true;
     }
     Entry open(Data& data, Index index) {
@@ -302,39 +338,40 @@ struct cppuhelper::ServiceManager::Data::Catalog251 {
         return active[row.detail];
     }
     Entry first(Data& data, OUString const& name) {
-        // Chains are newest first. Preserve the earliest registration, with
-        // a service always taking precedence over a matching implementation.
-        Index best = 0;
-        for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
-            const Slot& s = slot(i-1);
-            if (!rows[s.row()].retired && (s.kind() == Service || (!best && s.kind() == Named))
-                && equal(s.name, name))
-                best = i;
+        order(true);
+        // A service outranks an implementation of the same name, including
+        // a service added through the mutable registration API.
+        Index implementation = 0;
+        for (Index i = heads[bucket(name)]; i;) {
+            auto s = slot(i-1);
+            if (!rows[s.row()].retired && equal(s.name, name)) {
+                if (s.kind() == Service)
+                    return open(data, s.row());
+                if (s.kind() == Named)
+                    implementation = s.row()+1;
+            }
+            i = s.next;
         }
-        if (best && slot(best-1).kind() == Service)
-            return open(data, slot(best-1).row());
         if (auto it = data.services.find(name); it != data.services.end())
             return it->second[0];
-        if (best)
-            return open(data, slot(best-1).row());
+        if (implementation)
+            return open(data, implementation-1);
         auto it = data.namedImplementations.find(name);
         return it == data.namedImplementations.end() ? Entry() : it->second;
     }
     void enumerate(Data& data, OUString const& name, Providers& result) {
-        std::vector<Index> selected;
-        for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
-            const Slot& s = slot(i-1);
+        order(true);
+        for (Index i = heads[bucket(name)]; i;) {
+            auto s = slot(i-1);
             if (s.kind() == Service && !rows[s.row()].retired && equal(s.name, name))
-                selected.push_back(s.row());
-        }
-        while (!selected.empty()) {
-            result.push_back(open(data, selected.back()));
-            selected.pop_back();
+                result.push_back(open(data, s.row()));
+            i = s.next;
         }
         if (auto it = data.services.find(name); it != data.services.end())
             result.append(it->second.begin(), it->second.end());
     }
     void singletons(Data& data) {
+        order(true);
         ImplementationMap values;
         for (Index i = 0; i < slots.size(); ++i)
             if (auto s = slot(i); s.kind() == Singleton && !rows[s.row()].retired)

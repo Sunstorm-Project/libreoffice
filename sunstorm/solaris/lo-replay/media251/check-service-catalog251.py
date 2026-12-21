@@ -144,11 +144,32 @@ int main(){
         for(size_t link:{0u,65534u,65535u,65536u,100000u})
             for(size_t row:{0u,16383u,16384u,65535u,65536u})
                 for (auto kind:{C::Named,C::Service,C::Singleton}){
-                    extra.link(17,(row<<2)|kind,link);
+                    extra.slots.push_back(extra.cell(17,(row<<2)|kind,link));
                     auto s=extra.slot(extra.slots.size()-1);
                     assert(s.name==17 && s.row()==row && s.kind()==kind && s.next==link);
                 }
         assert(extra.extended.size()==57);
+    }
+    {
+        // The first bucket has two real entries on opposite sides of
+        // the compact link boundary. Avoid a quadratic collision fixture.
+        D boundary;
+        C ix;
+        ix.slots.resize(65534);
+        assert(ix.insert(u"one", 1, {}, false));
+        ix.append(u"alias", C::Service);
+        ix.order(true);
+        assert(ix.slot(65534).next==65536 && ix.slot(65535).next==0);
+        assert(ix.first(boundary,u"alias")->name==u"one");
+        assert(!ix.insert(u"one",2,{},false));
+        assert(ix.rows.size()==1 && ix.slots.size()==65536);
+        assert(ix.insert(u"two",2,{},false));
+        ix.append(u"alias", C::Service);
+        D::Providers result;
+        ix.enumerate(boundary,u"alias",result);
+        assert(result.size()==2 && result[0]->name==u"one" && result[1]->name==u"two");
+        assert(ix.retire(u"one"));
+        assert(ix.first(boundary,u"alias")->name==u"two");
     }
     {
         D bad;

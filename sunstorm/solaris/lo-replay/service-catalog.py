@@ -28,11 +28,7 @@ def local_symbols(s):
                 attrConstructor = OString(symbol.begin, symbol.length);''')
     s = once(s, 'if (attrConstructor.isEmpty()) {',
              'if (!localLength251 && attrConstructor.isEmpty()) {')
-    return once(s, '''        if (data_->catalog251->insert(attrName, origin_, std::move(attrConstructor),
-                                      attrSingleInstance))''',
-                '''        const auto symbol = localLength251
-            ? std::string_view(localSymbol251, localLength251) : std::string_view(attrConstructor);
-        if (data_->catalog251->insert(attrName, origin_, symbol, attrSingleInstance))''')
+    return s
 
 
 def adapt(folder):
@@ -57,8 +53,9 @@ def adapt(folder):
         raise ValueError('review registration')
     s = s[:start]+'''    currentName251_ = attrName;
     if (data_->catalog251) {
-        if (data_->catalog251->insert(attrName, origin_, std::move(attrConstructor),
-                                      attrSingleInstance))
+        const auto symbol = localLength251
+            ? std::string_view(localSymbol251, localLength251) : std::string_view(attrConstructor);
+        if (data_->catalog251->insert(attrName, origin_, symbol, attrSingleInstance))
             return;
     } else {
         implementation_ =

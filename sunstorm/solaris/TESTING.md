@@ -11006,3 +11006,53 @@ environment. The resulting 3226 files, modes and manifest again matched
 lookup comparison and host launcher checks passed. This is package
 reproduction from compiled inputs. A fresh toolchain build and target
 execution are separate checks. No new runtime savings are claimed.
+
+### Service catalog order and provider enumeration (362)
+
+Apply service-storage.py, service-names.py and service-catalog.py in
+replay order to clean cppuhelper sources. Keep the ordinary XML reader.
+Combine the implementation uniqueness check with the registration spelling
+search. During bootstrap the most recent provider is first, allowing
+consecutive providers to reuse the same spelling immediately. Reverse the
+links for the read phase so first resolution stops at the earliest matching
+service and enumeration appends directly to the result. Mutable providers
+keep their existing precedence. No extra per-name cache is required.
+
+Run the following checks from lo-replay.
+
+    python3 media251/check-service-catalog251.py "$program"
+    python3 media251/check-constructor-names251.py "$program"
+    python3 media251/check-providers251.py
+
+The sanitizer fixture includes 871 implementations and 1963 registrations.
+It forces collisions, verifies aliases and precedence against ordinary
+maps, checks retirement, duplicate and exception paths, and exercises the
+transition through 65535 links in both traversal directions.
+
+A separate instrumented native replay used the installed XML order and
+the length-seeded RTL hash with multiplier 37. It counted calls to the
+slot accessor, including link reversal in registration. It looked up each
+distinct service and implementation once per pass, then enumerated each
+service. Duplicate rejection and artificial collisions were excluded
+from the counts. These source-level counts do not measure machine calls,
+Solaris timings or the frequency of use in any editor.
+
+| Operation | Control | Ordered catalog |
+| --- | ---: | ---: |
+| Register, including ordering | 3302 | 3216 |
+| First lookup pass | 13443 | 5876 |
+| Repeat lookup pass | 10610 | 3043 |
+| Enumerate providers | 3810 | 1905 |
+
+Appending at the end of every bucket during registration had required
+10231 slot visits and was discarded. The chosen implementation also
+reduced registration hashes from 2834 to 1963.
+
+The matched SPARC control reproduced the existing raw helper exactly.
+The new stripped file grew from 1078368 to 1078392 bytes, with the same
+638 definitions, 218 strong imports, eight weak imports and 16 dependencies.
+Replace libraries/libuno_cppuhelpergcc3.so.3 in the SS2 input root.
+Only this helper changed in the 3226-file package. Host launcher and
+program checks passed. Manifest SHA256 is
+22ba0959a7ccb5a7c0c83d2891629245098b0e11e7b8d5fd9e6b3a67e435d6e6.
+Integrated Solaris execution and physical qualification remain pending.
