@@ -37,6 +37,18 @@ def generate(unit, source):
                     out_pixel = flat;''')
 
 
+def packed_read(source):
+    anchor = 'static const int8_t dither_pattern'
+    source = replace(source, anchor, (here/'flat-read251.inc').read_text()+'\n'+anchor)
+    start = source.index('\n_get_image_surface (')
+    stop = source.index('cairo_surface_mark_dirty (&image->base);', start)
+    body = source[start:stop]
+    anchor = 'x0 = extents->x + surface->base.device_transform.x0;'
+    body = replace(body, anchor, '''if (!flat_read251 (ximage, visual_info, row, rowstride)) {
+        '''+anchor)
+    return source[:start] + body + '}\n        ' + source[stop:]
+
+
 def bounded_upload(source):
     start = source.index('\n_cairo_xlib_surface_draw_image (')
     stop = source.index('\nstatic cairo_surface_t *', start)
@@ -73,7 +85,7 @@ if __name__ == '__main__':
         path = out/name
         text = generate(unit, (Path('../src')/name).read_text())
         if unit == 'surface':
-            text = bounded_upload(text)
+            text = bounded_upload(packed_read(text))
             anchor = '\ncairo_status_t\n_cairo_xlib_surface_draw_image ('
             text = replace(text, anchor, '\n'+(here/'flat-rect251.inc').read_text()+anchor)
         path.write_text(text)

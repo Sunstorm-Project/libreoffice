@@ -8147,3 +8147,27 @@ duplicates, negative strides, unaligned data and zero row padding.
 The full strip still requires its complete index buffer. Only partial
 uploads reduce that allocation. Actual Xlib traffic, visual equivalence,
 CPU and paging remain for combined guest measurement.
+
+### Packed 8-bit Xlib palette readback
+
+Repeat the rectangle upload build with flat-read251.inc alongside
+flat-upload251.py. In the visual conversion branch read zero-offset
+8-bit ZPixmap indices directly using the actual padded row pitch.
+Use the current visual colors without a second table or per-pixel
+XGetPixel calls. Other layouts retain the original conversion.
+
+Run check-flat-read251.py using native libX11. ASan and UBSan passed
+72 XInitImage cases with XPutPixel inputs and XGetPixel references.
+Both byte orders, three padding sizes, unaligned data and independent
+output strides matched. Unsupported layouts, short strides and absent
+visual data were rejected. The rectangle and palette probes also passed.
+
+Control links, Fontconfig bytes, dynamic symbols, dependencies and size
+matched. Raw shared Cairo SHA256
+61268e4c7555a43a2dc079952ca0a145ab7d8392fecc1c1f31dfc4607df66671.
+Repeat 297 staging with this shared Cairo. Only libcairo-lo.so.2 changed
+in the 3203-file installation. Manifest SHA256
+9eabd9ac59fcd07e6e16f5412b3cffb7dcc96466047e0e82d5e237ae80b24cae.
+Source digests, script syntax, package hashes, launch controls and
+mixed-client checks passed. The XImage probe uses host Xlib without a
+display. Solaris frame equivalence, CPU and paging remain unmeasured.
