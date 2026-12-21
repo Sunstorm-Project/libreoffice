@@ -7851,3 +7851,22 @@ save. The sampled brk peak rose 64 to 96 KiB on every open and reopen,
 and the suite peak rose from 7304 to 7384 KiB. Investigate the common
 heap increase before attributing these changes to any individual patch.
 Sustained usability at 16 MiB and physical performance remain unproven.
+
+### Repeated text reads by object for QEMU SS2 run 290
+
+Use the run 244 map extraction with the glyph283 core.map and matching
+libsofficeapp.so, text offset 0x60eb8c and size 0x2546ff8. The text SHA256
+is a47841289a7176d4a80b01103a01edc7b6e2d88129ff1a260c87bd8e045c3625.
+
+    python3 lo-replay/ss2-16/core-traffic251.py ufs290.tsv "$vm" "$install/tree/libreoffice/program/libsofficeapp.so" full290.txt --repeat-objects >objects290.tsv
+
+Exclude [outside] when summing code. First reads count each sector once
+per application and phase. The tool checks first and total object bytes
+against .text independently. The previous --repeat report matched byte
+for byte. Of 388911104 repeated core bytes, 189754560 overlapped text.
+Open and reopen accounted for 152512316 repeated text bytes across 1584
+object paths. The largest ten together accounted for 16010348 bytes,
+led by sfxbasemodel.o (2627368), motif-builder251.o (2367668) and
+window.o (1795720). Includes read-ahead. These are file overlaps and
+cannot establish which functions executed or predict savings from
+moving any one object. No new guest run or runtime changes.

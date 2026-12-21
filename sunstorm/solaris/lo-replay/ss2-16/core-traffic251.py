@@ -95,7 +95,7 @@ def concentration(spans, counts):
                                     for n in (16, 32, 64, 128)), sep='\t')
 
 
-def measure(path, vm, data, link, *, repeat=False, heat=False):
+def measure(path, vm, data, link, *, repeat=False, heat=False, repeat_objects=False):
     spans, objects = layout(data, link)
     offsets = {}
     for line in path.read_text().splitlines():
@@ -129,12 +129,17 @@ def measure(path, vm, data, link, *, repeat=False, heat=False):
         if heat:
             combined.update(counts)
             continue
-        if repeat:
+        if repeat or repeat_objects:
             # Count each sector once within the application/phase pair.
             # A split request for two halves of a page is not a reread.
             first = {key: key[1] for key in counts}
-            once = attribute(spans, first)
-            total = attribute(spans, counts)
+            rows = objects if repeat_objects else spans
+            once = attribute(rows, first)
+            total = attribute(rows, counts)
+            if repeat_objects:
+                for sectors, costs in ((first, once), (counts, total)):
+                    if sum(costs.values()) - costs['[outside]'] != attribute(spans, sectors)['.text']:
+                        raise ValueError('object reads differ from text bytes')
             if sum(total.values()) != expected or sum(once.values()) != sum(first.values()):
                 raise ValueError('sector accounting mismatch')
             for name, size in total.most_common():
@@ -163,8 +168,11 @@ if __name__ == '__main__':
     for arg in ('ufs', 'vm', 'core', 'link'):
         parser.add_argument(arg, type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--repeat-objects', action='store_true',
+                      help='split text object traffic into first and repeated reads per app and phase')
     mode.add_argument('--heat', action='store_true', help='rank reads per section across file-aligned 8 KiB ranges')
     mode.add_argument('--repeat', action='store_true',
                         help='split section traffic into first and repeated sector reads per app and phase')
     args = parser.parse_args()
-    measure(args.ufs, args.vm, args.core.read_bytes(), args.link, repeat=args.repeat, heat=args.heat)
+    measure(args.ufs, args.vm, args.core.read_bytes(), args.link, repeat=args.repeat, heat=args.heat,
+            repeat_objects=args.repeat_objects)
