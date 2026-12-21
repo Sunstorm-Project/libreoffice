@@ -214,7 +214,7 @@ def assemble(args):
                 require(text.count('set -eu\n') == 1 and 'failed251 ' in text,
                         'Missing failure reporting in marked exercise')
                 text = text.replace('set -eu\n', 'set -eu\nexport SST251_UI_TRACE=1\n')
-                text = text.replace('^(pending251|ui251|tree251)', '^(pending251|strings251|ui251|tree251|catalog251)')
+                text = text.replace('^(pending251|ui251|tree251)', '^(pending251|strings251|ui251|tree251|catalog251|storage251|schema251)')
                 target.write_text(text)
                 subprocess.run(['bash', '-n', target], check=True)
                 expected = sha256(text.encode()).hexdigest()

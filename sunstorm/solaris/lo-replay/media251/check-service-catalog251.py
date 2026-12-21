@@ -112,7 +112,42 @@ int main(){
     }
     assert(!origins.empty() && !services.empty() && !singletons.empty());
     std::cout<<origins.size()<<" implementations, "<<cat.slots.size()
-             <<" entries, "<<cat.bytes.size()<<" unique ASCII bytes\n";
+             <<" entries, "<<cat.asciiBytes<<" unique ASCII bytes, "
+             <<cat.bytes.size()<<" encoded bytes, "<<cat.prefixCount<<" prefixes\n";
+    assert(cat.bytes.size() <= 36864 && cat.bytes.capacity()==36864);
+    assert(cat.asciiBytes==59271 && cat.wide.empty() && cat.slots.size()==1963);
+    assert(cat.slots.capacity()==2048 && cat.rows.capacity()==896);
+    // Verify literal and split names, byte boundaries, embedded NUL,
+    // Unicode and oversized inputs, then grow both stores and read again.
+    {
+        C extra;
+        std::vector<std::pair<OUString,C::Name>> ids;
+        auto put=[&](OUString const& value){
+            auto key=extra.save(value);
+            assert(extra.equal(key,value) && extra.text(key)==value);
+            ids.emplace_back(value,key);
+        };
+        put(u"");put(u".");put(u"first.");put(OUString(u"ab\0c.d\0e",8));
+        put(u"com.sun.star.Åβ");put(u"com.sun.star.abc");
+        for(int n : {127,128,254,255,256,1000}) {
+            OUString value(n,u'x');
+            put(value);
+            value.back()=u'.';put(value);
+            value.front()=0;put(value);
+        }
+        for (unsigned i=0;i<2000;++i) {
+            auto str=std::string("interface.")+std::to_string(i)+".method"+std::string(48,'A');
+            put(OUString(str.data(),str.size(),0));
+        }
+        assert(extra.bytes.size()>36864 && extra.prefixCount==255);
+        for(auto& [v,key] : ids){
+            assert(extra.text(key)==v && extra.equal(key,v));
+            if (!v.empty()) {
+                v.front()^=1;assert(!extra.equal(key,v));v.front()^=1;
+                v.back()^=1;assert(!extra.equal(key,v));
+            }
+        }
+    }
     add(u"test.one",std::string("explicit"),true);
     bind(u"test.two");bind(u"test.two");bind(u"méthode");bind(u"shared",true);
     add(u"test.two",{},false);bind(u"test.two");bind(u"shared",true);

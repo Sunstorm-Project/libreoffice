@@ -1,5 +1,7 @@
 """Verify per-launch registration coverage and setup-only cache traffic."""
 from pathlib import Path
+from collections import Counter
+import re
 import runpy
 import sys
 import xml.etree.ElementTree as ET
@@ -30,6 +32,26 @@ def check(tree, install, vm, ufs):
     if not names or not all(s.isascii() for s in names):
         raise ValueError('review installed names')
     size = sum(len(n) for n in names)
+    packed = b'storage251 %s' in (program/'libuno_cppuhelpergcc3.so.3').read_bytes()
+    available = Counter()
+    if packed:
+        # Match each observed first use to an installed, bounded XML fragment.
+        # No per-application ordering assumption. A group can be demanded by an override.
+        registry = program.parent/'share/registry'
+        for f in [registry/'main.xcd', *registry.glob('*.tree251')]:
+            raw = f.read_bytes()
+            groups = [g for g in ET.fromstring(raw).findall('.//component/group')
+                      if 'sst-schema251' in g.attrib]
+            hits = list(re.finditer(rb' sst-schema251="([1-9][0-9]{0,4})">', raw))
+            for g, hit in zip(groups,hits,strict=True):
+                start = raw.rfind(b'<group ',0,hit.start())
+                end = hit.end()+int(hit[1])
+                if start < 0 or raw[end:end+8] != b'</group>':
+                    raise ValueError(('schema range',f))
+                group_name = g.attrib['{http://openoffice.org/2001/registry}name']
+                available[f.name,group_name,end+8-start] += 1
+        if sum(available.values()) != 91:
+            raise ValueError(('expected installed groups',available))
     lines = (install/'serial.log').read_bytes().decode('ascii',errors='replace').splitlines()
     setup = [s.split()[2:] for s in lines if s.startswith(('cache251 build ','cache251 verify '))]
     files = [s for s in lines if s.startswith('dir251 ')]
@@ -55,6 +77,25 @@ def check(tree, install, vm, ufs):
                     init != (total,len(singleton_owners),singleton_entries-len(singleton_owners),size,0,0) or
                     not init[1] < opened < total or hits <= init[2]):
                 raise ValueError((key,init,end))
+            if packed:
+                storage = [line.split() for line in raw.splitlines() if line.startswith('storage251 ')]
+                if [row[1] for row in storage] != ['init','dispose'] or storage[0][2:] != storage[1][2:]:
+                    raise ValueError((key, 'changed catalog storage', storage))
+                packed_size,prefixes,wide,byte_capacity,slots,rows = map(int,storage[0][2:])
+                if (not 0 < prefixes <= 255 or wide or not 0 < packed_size <= byte_capacity < size
+                        or (byte_capacity,slots,rows) != (36864,24576,21504)):
+                    raise ValueError((key, 'invalid service storage', storage))
+                print(key,'catalog storage',packed_size,prefixes,byte_capacity,slots,rows)
+                observed = Counter()
+                for line in raw.splitlines():
+                    if line.startswith('schema251 '):
+                        _, url, tail = line.split(' ',2)
+                        group_name, length = tail.rsplit(' ',1)
+                        observed[url.rsplit('/',1)[-1],group_name,int(length)] += 1
+                if not observed or observed - available:
+                    raise ValueError((key,'missing or unexpected schema loads',observed-available))
+                print(key,'schema groups',sum(observed.values()),'of',sum(available.values()),
+                      'bytes',sum(k[2]*n for k,n in observed.items()))
             reads = run[key][0]
             seen.update(caches.intersection(reads))
             print(key,total,init[1],opened,hits,used,added,retired,sum(reads[f] for f in caches),

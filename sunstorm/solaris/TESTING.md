@@ -9695,3 +9695,42 @@ font setup and all 14373 fixed slots passed. Package manifest SHA256
 The current 335 guest excludes 336 and 337. The next integrated run needs
 actual parser first and repeat access, overrides, failure and retry,
 all three applications and paging. No host check proves a guest saving.
+
+### UNO service name storage and per-process settings coverage (338)
+
+The 321 allocation report at Calc open attributed 61440, 40960 and
+21504 bytes to three reservations by the service catalog. In the
+ordinary registration parser, store a common dotted ASCII prefix once,
+a suffix per unique name and the kind in the low two bits of each
+slot's row index. Use exact comparisons on both parts. Long and Unicode
+names retain the entire original string. A bounded dictionary search
+can choose a literal suffix without changing provider resolution.
+
+Run check-service-catalog251.py on the 337 and 338 sources with the
+staged program directory. Both host sanitizer checks covered all 871
+implementations and 1963 registrations, collisions, aliases, ordering,
+singleton identity, additions, removals, missing and repeated resolution,
+and full expansion. The candidate also checked byte boundaries through
+255, Unicode, embedded NUL, long names, dictionary saturation and growth.
+The decoded 59271 unique ASCII bytes used 35508 bytes and 220 prefixes.
+
+Rebuild servicemanager.cxx with the 310 flags and -Os, replacing only its
+object and order-file path in the 320 link. Rebuild the unmodified
+control first. Its object and stripped library matched. Both SPARC
+libraries were 1078168 bytes and the dynamic contracts matched. The
+three SPARC reservations should now total 82944 bytes plus a 1024-byte
+prefix directory, two counters and ordinary allocator overhead.
+Verify actual capacity and total memory in the guest.
+
+Use the 337 staging arguments plus the new helper. Forward storage251 and
+schema251 in the marked exercise and run check-service-startup251.py on
+the complete capture. The latter checks storage at initialization and
+disposal and matches first uses against installed group spans. The first
+staging attempt retained the old diagnostic selector and could not
+supply these events. The final 3225-file tree changed only the helper and
+exercise251.sh. Host package, 228 office images, 16 SDK libraries, launcher,
+schema, font and 14373 direct call checks passed. Manifest SHA256
+d9c0d01dbe1e4636de959bd9cf08976753a2378eed5a703967dcf416ed6ade48.
+
+The 335 comparison excludes this change and both previous configuration
+changes. Guest and physical results for this package remain outstanding.
