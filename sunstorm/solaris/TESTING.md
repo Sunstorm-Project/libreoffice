@@ -10411,3 +10411,85 @@ The extra application code and file reads can cost pages on a 16 MiB
 system. Check discovery251 indexed counts, actual full reads and
 whole-launch CPU and paging in the combined SS2 test. The native
 comparison gives no SPARC timing, RSS or swap result.
+
+### Indexed discovery and repeated disk requests in the combined SS2 run (351)
+
+The package under test is 350, including 348 and 349. Compare 347 as a
+group. These measurements cannot isolate the three changes. This checkpoint
+adds host reports only. The tested package contained 3225 verified files.
+Solaris 2.5.1 reported 16 MiB of physical memory and X reported 8 planes
+in the emulated SPARCstation 2. The one guest system disk was capped at
+4194304 bytes/s. This is a bandwidth limit. It does not reproduce the
+latency of a particular SCSI device.
+
+Run these commands from lo-replay/ss2-16 using complete marked runs and
+their corresponding UFS maps. Use the installed tree from 350.
+
+    python3 check-usage-reports251.py
+    bash report-suite251.sh "$old" "$oldmap" "$new" "$newmap" "$out"
+    python3 compare-suite251.py "$old" "$new" --check-render
+    python3 check-preview-pixels251.py "$old" "$new"
+    python3 shared-reads251.py "$newmap" "$new" "$tree"
+    python3 request-width251.py "$oldmap" "$old"
+    python3 request-width251.py "$newmap" "$new"
+    python3 discovery-use251.py "$tree" "$new" "$newmap"
+
+**Workload.** Open, edit, scroll, return, save, exit and reopen, one
+editor at a time. Calc retained 21 and 42 with the doubling formula.
+Writer retained both paragraphs across the page break. Draw retained
+the edited first label and 24 paragraphs. All 17 content probes matched
+the reference. Twenty of 25 frames matched 347 exactly. The four Writer
+differences were 2 by 16 pixels at the caret, the Draw difference 2 by 17.
+All seven Draw preview columns matched, including five visible thumbnails.
+
+| 350 open through final exit | Guest read MiB | Swap read MiB | Guest write MiB | Process CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 515.690 | 113.223 | 85.033 | 44.841 | 63140 | 9516 | 4376 |
+| Writer | 457.984 | 100.273 | 72.712 | 42.126 | 56093 | 9272 | 3968 |
+| Draw | 485.253 | 115.906 | 88.649 | 43.837 | 57785 | 9376 | 4712 |
+| 350 combined | 1458.928 | 329.402 | 246.395 | 130.804 | 177018 | 9516 | 4712 |
+| 347 combined | 1470.553 | 333.016 | 248.000 | 165.010 | 181600 | 9712 | 4816 |
+
+Swap reads are included in guest reads. RSS and brk are separate maxima
+across process samples, not additive. Phase boundaries include driver
+waits. The guest CPU totals retain all sample gaps. In 347 a single
+interval during Writer save accounted for 9505 ms of user CPU and one
+during Draw save for 9999 ms. In 350 some samples were 16 guest seconds
+apart. The five-second vmstat nominal user estimates include other
+processes, can miss time and exclude the since-boot row. The host also
+experienced variable swapping. Do not credit a repeatable CPU saving or
+infer physical SPARC speed from these runs.
+
+| Six open and reopen phases | 347 | 350 |
+| --- | ---: | ---: |
+| Whole guest reads MiB | 969.874 | 968.903 |
+| Swap reads MiB | 193.180 | 193.578 |
+| Office installation reads MiB | 593.751 | 591.097 |
+| Repeated installation reads MiB | 444.376 | 442.872 |
+| Repeated bytes in entirely repeated requests MiB | 429.073 | 427.981 |
+| Repeats from sectors repeated on all six launches MiB | 360.627 | 360.687 |
+
+The request report resets each file offset at each launch and excludes
+the Writer End navigation. Each launch matched the independent 512-byte
+sector tally. A fully repeated request contains only installation sectors
+previously fetched in that launch. Partial requests cross the installation
+boundary. Mixed requests contain both first and repeat sectors within
+the installation. Distance bins count all guest bytes read between
+successive reads of each sector. They do not measure time or residency.
+The 96.64% fully repeated share in 350 includes read-ahead. The trace
+cannot identify a triggering fault or prove that avoiding read-ahead
+would save those bytes.
+
+**Discovery.** All six processes reported 243 filter and 185 type queries
+using the index. Each expanded two records, with zero direct full reads
+and zero repeat projection hits. These are lifetime totals and cannot
+attribute an individual query to a command. Six report tests passed.
+The old run correctly failed the discovery check because it lacks the
+counters. The registry inventory matched 428 records plus 238 updates.
+The new index is exercised. Startup paging is still substantial.
+
+The first recurring exact viewport after Page Down and return was
+observed at 2.035 and 2.035 seconds for Calc, 1.026 and 0.523 for Writer
+and 1.035 and 0.526 for Draw. Observations sample at approximately half
+second intervals and include the caret. They cannot establish input
+readiness. This run does not qualify usability or physical hardware.
