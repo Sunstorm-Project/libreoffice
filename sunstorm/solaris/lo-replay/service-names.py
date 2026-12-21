@@ -96,6 +96,68 @@ def compact(h, s):
     return h, s
 
 
+providers = '''        class Providers {
+            using Entry = std::shared_ptr<Implementation>;
+            using Many = boost::container::vector<Entry>;
+            Entry first_;
+            std::unique_ptr<Many> many_;
+        public:
+            Providers() = default;
+            Providers(Providers const& other): first_(other.first_) {
+                if (other.many_)
+                    many_ = std::make_unique<Many>(*other.many_);
+            }
+            Providers& operator=(Providers other) noexcept {
+                first_.swap(other.first_);
+                many_.swap(other.many_);
+                return *this;
+            }
+            std::size_t size() const noexcept {
+                return many_ ? many_->size() : (first_ ? 1 : 0);
+            }
+            bool empty() const noexcept { return size() == 0; }
+            Entry const* begin() const noexcept {
+                return many_ ? many_->data() : &first_;
+            }
+            Entry const* end() const noexcept { return begin() + size(); }
+            Entry const& operator[](std::size_t i) const noexcept { return begin()[i]; }
+            void append(Entry const* start, Entry const* finish) {
+                if (start == finish)
+                    return;
+                if (many_) {
+                    many_->insert(many_->end(), start, finish);
+                } else if (!first_ && finish - start == 1) {
+                    first_ = *start;
+                } else {
+                    auto entries = std::make_unique<Many>();
+                    entries->reserve(size() + (finish - start));
+                    if (first_)
+                        entries->push_back(first_);
+                    entries->insert(entries->end(), start, finish);
+                    many_ = std::move(entries);
+                    first_.reset();
+                }
+            }
+            void push_back(Entry const& item) {
+                assert(item);
+                append(&item, &item + 1);
+            }
+            void erase(Entry const* pos) {
+                if (!many_) {
+                    first_.reset();
+                    return;
+                }
+                many_->erase(many_->begin() + (pos - begin()));
+                if (many_->size() == 1) {
+                    first_ = std::move(many_->front());
+                    many_.reset();
+                }
+            }
+        };
+
+'''
+
+
 def adapt(folder):
     header = folder/'servicemanager.hxx'
     source = folder/'servicemanager.cxx'
@@ -108,11 +170,37 @@ def adapt(folder):
     s = replace(s, 'std::vector< OUString > * strings', 'Data::Names * strings')
     s = replace(s, 'std::vector< OUString > const & elements',
                 'cppuhelper::ServiceManager::Data::Names const & elements')
-    h = replace(h, 'small_vector< std::shared_ptr< Implementation >, 2 >',
-                'small_vector< std::shared_ptr< Implementation >, 1 >')
+    anchor = '        typedef std::unordered_map< OUString, std::shared_ptr< Implementation > >'
+    h = replace(h, anchor, providers+anchor)
+    h = replace(h, 'boost::container::small_vector< std::shared_ptr< Implementation >, 2 >',
+                'Providers')
+    h = replace(h, '#include <boost/container/small_vector.hpp>',
+                '#include <boost/container/vector.hpp>\n#include <cassert>')
+    s = replace(s, 'impls.insert(impls.end(), rImpls.begin(), rImpls.end());',
+                'impls.append(rImpls.begin(), rImpls.end());')
     s = replace(s, 'boost::container::small_vector< std::shared_ptr< Data::Implementation >, 2 > impls;',
                 'Data::ImplementationMap::mapped_type impls;')
-    h, s = compact(h, s)
+    # A name equal to the current implementation already has owned storage.
+    # Keep the original decoder for every other case, including non-ASCII.
+    start = s.index('OUString Parser::getNameAttribute() {')
+    pre, body = s[:start], s[start:]
+    repeated = '''    if (name == implementation_->name)
+        name = implementation_->name;
+'''
+    if pre.count(repeated) != 2:
+        raise ValueError('review service and singleton reuse')
+    pre = pre.replace(repeated, '')
+    body = replace(body, '        attrName = reader_.getAttributeValue(false).convertFromUtf8();',
+                   '''        auto const bytes = reader_.getAttributeValue(false);
+        auto const& id = implementation_->name;
+        sal_Int32 i = 0;
+        if (bytes.length == id.getLength()) {
+            while (i < bytes.length && static_cast<unsigned char>(bytes.begin[i]) < 128
+                   && bytes.begin[i] == id[i])
+                ++i;
+        }
+        attrName = i > 0 && i == bytes.length ? id : bytes.convertFromUtf8();''')
+    h, s = compact(h, pre + body)
     header.write_text(h)
     source.write_text(s)
 

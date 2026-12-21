@@ -7949,3 +7949,28 @@ The payload count excludes headers and allocation rounding. Parsing
 still creates temporary strings and first lookup reconstructs compact
 symbols. Measure startup, first and repeat provider use, missing providers,
 CPU, heap and paging together with the configuration changes.
+
+### Single-provider storage and parser reuse
+
+Rebuild the three cppuhelper units and link as for 288 after applying
+service-storage.py then service-names.py. The candidate SHA256 is
+9991ba7f96aa60a37d8b3b45735afc8bc1426d9d1a80871a39cc4f6465b3ac34
+(1052816 bytes, +792 over the compact constructor build). Using a
+standard vector for multiple providers removed four Boost exception
+symbols. Using boost::container::vector preserved all defined exports
+and introduced no new imports.
+
+SPARC class dumps give 12 bytes per Providers value versus 20 for
+small_vector with one inline entry. Across both staged run 290 RDBs,
+706 of 738 distinct (element kind, name) pairs have one provider.
+The 5904-byte difference in map value sizes excludes allocator rounding
+and separate vectors for the 32 multiple-provider names. For 138 child
+names identical to the implementation name the ASCII span comparison
+also avoids temporary decoding. Other names use the existing decoder.
+
+Run check-providers251.py with Boost on the host include path. ASan and
+UBSan passed for 35 combinations of ordered append, duplicates, copied
+snapshots, removal down to empty and final reference release. The
+service-name and loader checks, recipe digests and syntax passed.
+Exercise dynamic registration, enumeration and disposal in the combined
+guest campaign. Net RAM, paging and CPU effects remain unmeasured.
