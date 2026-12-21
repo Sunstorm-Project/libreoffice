@@ -12,7 +12,11 @@ fi
 w=/tmp/check/workdir
 t=$w/UnpackedTarball
 python3 "$recipe/tag251.py"
-if [[ $# != 0 ]]; then python3 "$recipe/tag-demand251.py"; fi
+if [[ $# != 0 ]]; then
+    python3 "$recipe/tag-demand251.py"
+    bash "$recipe/known-tags251.sh"
+    python3 "$recipe/known-tags251.py"
+fi
 obj=$w/CxxObject/i18nlangtag/source/languagetag/languagetag.o
 sparc-sun-solaris2.7-g++ -mcpu=v7 -mtune=cypress -Os -std=c++20 -fPIC -fvisibility=hidden -fvisibility-inlines-hidden -fno-strict-aliasing \
 -DNDEBUG -DOPTIMIZE -DOSL_DEBUG_LEVEL=0 -DCPPU_ENV=gcc3 -DSPARC -DSST_SOLARIS7 -DSUN -DSUN4 -DSYSV -DUNIX -DUNX -D_FILE_OFFSET_BITS=64 -D_POSIX_PTHREAD_SEMANTICS -D_PTHREADS -D_REENTRANT -D__EXTENSIONS__ -DLIBO_INTERNAL_ONLY -DI18NLANGTAG_DLLIMPLEMENTATION -D_GLIBCXX_HAS_GTHREADS \

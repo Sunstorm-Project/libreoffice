@@ -105,10 +105,18 @@ def assemble(args):
         added = {'osl_loadModuleRelativeAscii','osl_getAsciiFunctionSymbol','osl_unloadModule',
                  '_ZTISt13runtime_error','_ZNSt13runtime_errorC1EPKc','_ZNSt13runtime_errorD1Ev',
                  '__cxa_free_exception','__wrap__Unwind_Resume'}
-        require(old.defs==new.defs and old.weak_refs==new.weak_refs and
+        # Removing getKnowns drops precisely two template destructors.
+        table = ('_ZNSt10_HashtableIN3rtl8OUStringES1_SaIS1_ENSt8__detail9_IdentityESt8equal_'
+                 'toIS1_ESt4hashIS1_ENS3_18_Mod_range_hashingENS3_20_Default_ranged_hashENS3_'
+                 '20_Prime_rehash_policyENS3_17_Hashtable_traitsILb1ELb1ELb1EEEE')
+        retired = {table+'D1Ev', table+'D2Ev'}
+        no_hash = {'.urem', 'rtl_ustr_hashCode_WithLength',
+                   '_ZNKSt8__detail20_Prime_rehash_policy14_M_need_rehashEjjj'}
+        require(new.defs < old.defs and old.defs-new.defs==retired and
+                old.weak_refs==new.weak_refs and
                 old.needed-new.needed=={tags,'libxml2.so.16'} and new.needed<=old.needed and
                 old.refs & parser.defs == calls and new.refs-old.refs==added and
-                old.refs-new.refs==calls|{'dl_iterate_phdr','.div','.umul'}, 'Language tag interface')
+                old.refs-new.refs==calls|no_hash|{'dl_iterate_phdr','.div','.umul'}, 'Language tag interface')
         data = args.tag_demand.read_bytes()
         require(all(n.encode()+bytes(1) in data for n in calls|{tags}), 'Missing tag binding')
         selected[rel] = args.tag_demand
@@ -507,6 +515,12 @@ def assemble(args):
             (out/rel).write_bytes(placed.b)
             paths[rel] = digest(out/rel)
             resident['verify'](out/program)
+        if args.tag_demand:
+            for client in (out/program).iterdir():
+                if client.is_file() and ('.so' in client.name or client.name == 'soffice.bin'):
+                    image = audit['Image'](client)
+                    require(not retired.intersection(image.refs | image.weak_refs),
+                            ('Removed language hash consumer',client.name))
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         # Publish both the tree and its evidence together.

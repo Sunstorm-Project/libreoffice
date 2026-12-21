@@ -9781,3 +9781,50 @@ Peak retained bitmap accounting reached 315495 bytes. This is a restore
 cost still to address. The 64 MiB diagnostic sampled peak RSS of 30532 KiB
 and brk of 5472 KiB. Keep this separate from 16 MiB comparisons and
 pending hardware checks.
+
+### Built-in language lookup on demand (340)
+
+The earlier 321 allocation sample showed 579 live allocations of
+112 bytes apiece at one language implementation site. Checking whether
+a spelling was a recognized fallback enumerated the entire language
+registry, populating two persistent lookup maps in the process.
+
+Generate the sorted spellings with the build machine's objects and
+the same upstream implementation. Preserve case-sensitive membership,
+case-insensitive name lookup, the identities of built-in IDs and the
+original first-use point. Dynamic registrations still use the ordinary
+maps. Host enumeration found 643 input mappings, 858 spellings, 526
+canonical names and 556 reserved IDs. SPARC code and constant data
+together grew by 7878 bytes. No new library is required on Solaris.
+
+In a fresh build directory with the matching workdir_for_build run
+
+    bash "$media/check-known-tags251.sh"
+    bash "$media/tag251.sh" --demand "$out" "$shared/libstdc++.so.6"
+
+The native test links upstream language objects and compares BCP 47
+text, locale fields, numeric IDs and complete fallback lists. A first
+candidate omitted cross-registration. It changed 97 forward results
+and 129 in reverse, including es-419. A second candidate registered
+names on demand but missed suggested ID collisions including no.
+It changed 45 forward results. Exclude both builds.
+
+The final comparison matched 2591 results in each of three orders and
+ten sparse queries. Both binaries emitted the same eight liblangtag
+diagnostics in each large sequence. The sparse run emitted none. Its
+final ID and name map sizes changed from 559 and 528 to eight and
+eight. The last two repeated requests added no entries. These are
+host map counts, with no inference about target RAM or latency.
+
+Use the resulting library as --tag-demand in the 338 integrated stage.
+The unchanged 208 control reproduced its installed digest. The new
+library dropped exactly two hash-table destructor symbols and three
+imports. Staging rejects an unexpected contract or any office client
+referencing either removed symbol. All other package files matched 338.
+All 3225 files, 228 office images, 16 SDK libraries, launch scripts,
+registry checks, font cache tests and 14373 fixed calls passed.
+Manifest SHA256 is
+975470b183c05edf0ae7d1be5d63c314a8c41defd5a1f1559494fa81a5540008.
+
+The 338 guest run excludes this change. Verify the new library with
+the next integrated package. Physical SPARC testing remains pending.
