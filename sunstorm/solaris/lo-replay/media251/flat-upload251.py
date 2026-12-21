@@ -37,12 +37,46 @@ def generate(unit, source):
                     out_pixel = flat;''')
 
 
+def bounded_upload(source):
+    start = source.index('\n_cairo_xlib_surface_draw_image (')
+    stop = source.index('\nstatic cairo_surface_t *', start)
+    body = source[start:stop]
+    anchor = 'ximage.bits_per_pixel = bits_per_pixel(surface);'
+    body = replace(body, anchor, anchor + '''
+        cairo_bool_t packed251 =
+            surface->depth == 8 && ximage.bits_per_pixel == 8 &&
+            surface->visual && surface->visual->class == PseudoColor &&
+            (image->format == CAIRO_FORMAT_RGB24 || image->format == CAIRO_FORMAT_ARGB32) &&
+            src_x >= 0 && src_y >= 0 && width > 0 && height > 0 &&
+            width <= image->width - src_x && height <= image->height - src_y;
+        if (packed251) {
+            ximage.width = width;
+            ximage.height = height;
+        }''')
+    anchor = 'rowstride = image->stride >> 2;'
+    body = replace(body, anchor, '''if (packed251) {
+            flat_rect251 (visual_info, image->data, image->stride, src_x, src_y,
+                          width, height, (unsigned char *) ximage.data, stride);
+            src_x = src_y = 0;
+        } else {
+        ''' + anchor)
+    anchor = 'row += rowstride;'
+    body = replace(body, anchor, anchor + '\n        }')
+    body = replace(body, 'return CAIRO_STATUS_SUCCESS;', 'return status;')
+    return source[:start] + body + source[stop:]
+
+
 if __name__ == '__main__':
     out = Path(sys.argv[1]).resolve(strict=True)
     for unit in ('visual', 'surface'):
         name = 'cairo-xlib-'+unit+'.c'
         path = out/name
-        path.write_text(generate(unit, (Path('../src')/name).read_text()))
+        text = generate(unit, (Path('../src')/name).read_text())
+        if unit == 'surface':
+            text = bounded_upload(text)
+            anchor = '\ncairo_status_t\n_cairo_xlib_surface_draw_image ('
+            text = replace(text, anchor, '\n'+(here/'flat-rect251.inc').read_text()+anchor)
+        path.write_text(text)
         obj = 'src/libcairo-lo.so.2.11804.4.p/'+name+'.o'
         line = subprocess.check_output(['ninja','-t','commands',obj], text=True).splitlines()[-1]
         cmd = shlex.split(line)

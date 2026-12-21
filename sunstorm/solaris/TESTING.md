@@ -8120,3 +8120,30 @@ errors stopped on the first strip. The 13 native image comparisons
 also passed. These checks do not measure X server traffic or verify
 Solaris pixels. Check partial redraws, source retention, CPU and paging
 with the next combined SS2 workload.
+
+### Convert only the requested Xlib upload rectangle
+
+Run flat-upload251.sh in fresh scratch with the original /tmp/bands251.o
+from the 635d09ef6 recipe. Use this scratch directory as the flat input
+to one-font.sh with the original compositor control, --bounded-glyphs
+and the opaque strip candidate object from 520dc461f. Both controls
+passed. The shared SPARC Cairo file has SHA256
+d3e329d749fc55839777bf3e3c48f67b3b82944b8ab06907d519f9a542e730d2.
+Fontconfig bytes, dynamic symbols, dependencies and stripped Cairo size
+(1086592 bytes) matched the previous combined link.
+
+For in-bounds native RGB24 and ARGB32 to 8-bit PseudoColor, convert
+the requested rectangle into a padded ZPixmap and reset XPutImage's
+source origin. Keep destination placement and flat palette lookup.
+The shared cleanup now returns the existing status on allocation,
+visual and GC failures. An earlier version emitted a SPARC memcpy per
+pixel. The final object has none in draw_image, and preprocessing under
+the real Ninja flags selected big-endian RGB offsets 1, 2 and 3.
+
+Run check-flat251.py, check-flat-rect251.py, check-paint-bands251.py and
+check-paint-upload251.py. The host palette probe compared 522 clipped
+rectangles per byte order with an independent linear scan including
+duplicates, negative strides, unaligned data and zero row padding.
+The full strip still requires its complete index buffer. Only partial
+uploads reduce that allocation. Actual Xlib traffic, visual equivalence,
+CPU and paging remain for combined guest measurement.
