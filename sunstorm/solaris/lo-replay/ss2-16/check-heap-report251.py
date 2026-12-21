@@ -48,4 +48,20 @@ with TemporaryDirectory() as folder:
         except ValueError:
             continue
         raise AssertionError('invalid map accepted')
+filters = api['frame_filters'](['libsc.so', 'libsc.so=Breaks', 'never.o'], {'libsc.so'})
+frames = StringIO()
+stack = {1: ('libsc.so', 'libsc.so+1 UpdatePageBreaks'),
+         2: ('libsc.so', 'libsc.so+2 Other'), 3: ('other.so', 'other.so+3 Breaks')}
+sample = ['phase 1 2 144 3 150 6 200 0 0', '1 80 3 1 1', '2 40 2', '2 24 3']
+with redirect_stdout(StringIO()):
+    api['summarize'](iter(sample), 1, 2, stack.__getitem__, 'test', StringIO(),
+                     frames=(filters, frames))
+assert frames.getvalue().splitlines() == [
+    'test\tlibsc.so\t120\t2', 'test\tlibsc.so=Breaks\t80\t1', 'test\tnever.o\t0\t0']
+for queries in (['libsc.so='], ['=foo'], ['a', 'a'], ['missing=foo'], ['a\tb']):
+    try:
+        api['frame_filters'](queries, {'libsc.so'})
+    except ValueError:
+        continue
+    raise AssertionError(queries)
 print('heap trace reader checked 6 launches, 25 checkpoints, cohorts, call chains and malformed inputs')

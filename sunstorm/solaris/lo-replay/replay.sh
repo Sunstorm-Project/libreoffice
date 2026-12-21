@@ -42,6 +42,8 @@ python3 /out/package-buffers.py /src
 python3 /out/config-names.py /src
 python3 /out/config-storage.py /src
 python3 /out/writer-web.py /src
+python3 /out/writer-table-demand.py /src
+python3 /out/media251/calc-breaks251.py --apply /src/sc
 python3 /out/cache-budget.py /src
 python3 /out/font-demand.py /src
 python3 /out/document-release.py /src

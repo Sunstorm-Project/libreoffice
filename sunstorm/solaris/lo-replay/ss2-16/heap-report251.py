@@ -145,7 +145,18 @@ def subsystem(caller, direct, size):
     return caller
 
 
-def summarize(trace, start, phase, resolve, tag, details, totals=None):
+def frame_filters(queries, symbols):
+    result = {}
+    for query in queries:
+        module, sep, needle = query.partition('=')
+        if (not module or query in result or any(c.isspace() for c in query)
+                or (sep and (not needle or module not in symbols))):
+            raise ValueError(f'invalid, duplicate or unsymbolized frame: {query}')
+        result.setdefault(module, []).append((query, needle))
+    return result
+
+
+def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=None):
     tokens = next(trace).split()
     if len(tokens) != 10 or tokens[0] != 'phase':
         raise ValueError(f'{tag}: {tokens}')
@@ -160,6 +171,10 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None):
     small = Counter()
     count = Counter()
     groups = {}
+    hits = Counter()
+    sizes_by_frame = Counter()
+    if frames:
+        filters, stream = frames
     for _ in range(blocks):
         row = next(trace).split()
         if not 2 <= len(row) <= 12:
@@ -168,6 +183,15 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None):
         if not start <= born <= phase or size < 0:
             raise ValueError('invalid allocation cohort')
         stack = [resolve(int(p, 16)) for p in row[2:]]
+        if frames:
+            # Recursive frames count once per allocation per filter.
+            # Different filters can overlap. Do not add their totals.
+            selected = {query for module, site in stack
+                        for query, needle in filters.get(module, ())
+                        if not needle or needle in site.partition(' ')[2]}
+            for query in selected:
+                hits[query] += 1
+                sizes_by_frame[query] += size
         caller = owner(stack)
         direct, site = stack[0] if stack else ('[empty]', 'none')
         group = 'startup' if born == start else 'later'
@@ -191,6 +215,10 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None):
         sites[' > '.join(dict.fromkeys(k for k, _ in stack))] += size
     if sum(owners.values()) != live or sum(birth.values()) != live or sum(count.values()) != blocks:
         raise ValueError(f'{tag}: live totals differ')
+    if frames:
+        for queries in filters.values():
+            for query, _ in queries:
+                print(tag, query, sizes_by_frame[query], hits[query], sep='\t', file=stream)
     if totals is not None:
         for label,stats in sorted(groups.items(), key=lambda r: (-r[1][0],r[0])):
             print(tag, label, *stats, sep='\t', file=totals)
@@ -201,7 +229,7 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None):
     return launch, owners, sites, small
 
 
-def analyze(vm, program, link, details, paths, totals, tracefile, symbols):
+def analyze(vm, program, link, details, paths, totals, tracefile, symbols, frames=None):
     _, objects = core['layout']((program/'soffice.bin').read_bytes(), link)
     groups, tags = phases()
     if (vm/'tags52').read_text().splitlines() != [f'{i} {tag}' for i,tag in enumerate(tags, 1)]:
@@ -211,6 +239,8 @@ def analyze(vm, program, link, details, paths, totals, tracefile, symbols):
     print('tag', 'cohort', 'caller', 'direct', 'site', 'caller_site', 'live_B', 'blocks', sep='\t', file=details)
     print('tag','group','live_B','blocks','startup_B','small_blocks','small_B','large_B',
           'roundup8_B',sep='\t',file=totals)
+    if frames:
+        print('tag', 'frame', 'live_B', 'blocks', sep='\t', file=frames[1])
     with tracefile.open() as trace:
         for seq,(app, mode, first, checkpoints) in enumerate(groups, 1):
             folder = vm / ('results' if app == 'calc' else 'warm-'+app)
@@ -219,7 +249,7 @@ def analyze(vm, program, link, details, paths, totals, tracefile, symbols):
             if begin != ['begin', str(seq), str(first), '0']:
                 raise ValueError(f'failed allocator check {begin}')
             for phase,tag in enumerate(checkpoints,first):
-                number, owners, sites, small = summarize(trace, first, phase, resolve, tag, details, totals)
+                number, owners, sites, small = summarize(trace, first, phase, resolve, tag, details, totals, frames)
                 if number != seq:
                     raise ValueError(f'unexpected process {number}')
                 for label,table in [('caller_bytes',owners),('stack_bytes',sites),('small_count',small)]:
@@ -240,10 +270,21 @@ if __name__ == '__main__':
     for name in ('vm', 'program', 'link', 'trace', 'report'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--symbols', type=Path, nargs='+', default=[])
+    parser.add_argument('--frame', action='append', default=[], metavar='OBJECT[=SYMBOL_FRAGMENT]',
+                        help='Match an exact reported object at any stack depth. Optional symbol '
+                             'substring needs --symbols for that library. Totals may overlap.')
     args = parser.parse_args()
     symbols = {p.name: functions(args.program, p) for p in args.symbols}
+    filters = frame_filters(args.frame, symbols)
     args.report.mkdir()
     with ((args.report/'sites.tsv').open('x') as details,
           (args.report/'paths.tsv').open('x') as paths,
           (args.report/'groups.tsv').open('x') as totals):
-        analyze(args.vm, args.program, args.link, details, paths, totals, args.trace, symbols)
+        def report(frames=None):
+            analyze(args.vm, args.program, args.link, details, paths, totals, args.trace, symbols, frames)
+
+        if filters:
+            with (args.report/'frames.tsv').open('x') as stream:
+                report((filters, stream))
+        else:
+            report()

@@ -60,5 +60,23 @@ def generate(sc, out):
     shutil.copyfile(Path(__file__).with_name('calc-breaks251.hxx'), out/'calc-breaks251.hxx')
 
 
+def apply(sc):
+    # A fresh replay builds every consumer with the new headers.
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory() as scratch:
+        out = Path(scratch)/'overlay'
+        generate(sc, out)
+        for f in out.iterdir():
+            folder = sc/('inc' if f.suffix == '.hxx' else 'source/core/data')
+            if f.name == 'calc-breaks251.hxx' and (folder/f.name).exists():
+                raise FileExistsError(folder/f.name)
+        for f in out.iterdir():
+            folder = sc/('inc' if f.suffix == '.hxx' else 'source/core/data')
+            shutil.copyfile(f, folder/f.name)
+
+
 if __name__ == '__main__':
-    generate(*map(Path, sys.argv[1:]))
+    if len(sys.argv) == 3 and sys.argv[1] == '--apply':
+        apply(Path(sys.argv[2]))
+    else:
+        generate(*map(Path, sys.argv[1:]))

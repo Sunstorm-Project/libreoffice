@@ -8793,3 +8793,135 @@ manual breaks, print ranges, repeated rows, hidden rows, print preview,
 page data export, the two-cell sheet and mixed-size sheets in the
 next integrated guest run. Keep the matched 16 MiB workload separate
 from instrumented allocation diagnostics and physical qualification.
+
+### Writer export and shared command lookup (316–319)
+
+Use the 313 allocation diagnostic on the 316 tree for comparison 317.
+Keep the identical tracing library, launcher, scripts, 64 MiB SS2, Solaris
+2.5.1, 8-bit GX and 4194304 byte/s disk limit. The only package differences
+between 313 and 317 are private SAL, Calc and Writer. The private 317
+manifest SHA256 is
+15a7828c372f40d6ac11d226c0234c2846863c4dc24ee5e80379342da54eee52.
+The 316 application manifest SHA256 is
+40ab8e8fe87159600291127d110fd476f52841557e783b321e91f40f331bfc68.
+
+Run heap-report251.py for both captures with the executable map from
+307 and the unstripped symbols matching each module. Add these arguments
+to the 313 procedure to report inclusive stack matches in frames.tsv.
+
+    --frame libsclo.so=UpdatePageBreaks \
+    --frame svx/source/table/tablestylesparser.o \
+    --frame svx/source/items/autoformathelper.o \
+    --frame command-cache251.o --frame libconfigmgrlo.so --frame libuno_cppu.so.3
+
+Count each allocation once per selector across the recorded stack.
+Selectors can overlap. Object names match exactly. Symbol fragments
+require a matching library in --symbols. A zero counts only the observed
+frames. The reader test covers repeated frames, nested matches, zero
+matches, invalid selectors and symbol qualification. Reprocessing 313
+reproduced summary.tsv, groups.tsv and paths.tsv byte for byte.
+
+#### Why the first Writer change missed
+
+The diagnostic 316 guarded XMLTableExport::exportTableStyles only.
+At Writer save both traces still included 20405 blocks and 1014844
+bytes through tablestylesparser.o. One shorter call chain exposed
+SwDoc::GetTableStyles through SwXStyleFamily::getCount, xmlexp.o and
+SwXMLExport::ExportStyles_. The earlier collectDataStyles(true) also
+enumerates CellStyles. It populated the catalog before the guard.
+Credit no reduction to the first Writer change.
+
+The corrected 319 checks for a prior catalog, standalone cell styles
+or registered table formats before either enumeration. Keep the normal
+path if getDoc() is null. Always call exportDataStyles for number
+formats registered elsewhere. In a clean replay apply writer-table-demand.py
+and media251/calc-breaks251.py before compiling dependent units.
+For an existing tree use the original 57 command listing and 303
+module list. Require a byte-identical original control before relinking.
+
+    python3 "$m/check-writer-table251.py" /src/sw/source/filter/xml/xmlfmte.cxx
+    python3 "$m/writer-table-build251.py" "$commands57" "$base303" "$fixed"
+
+The host test compiles both export bodies with a counting substitute
+that materializes the catalog when collecting number formats. It checks
+all eight combinations, repeat calls, an added and removed table,
+independent styles, null document and error propagation with retry.
+The SPARC control matched at 18648 bytes. The changed object was 18932
+bytes. Repeat both 297 and 303 links with the private Writer list and
+order file. Original controls matched. Dependencies and exports stayed
+identical. Regenerate the 303 private name lists and all three 304
+placement passes. All lists and layout results matched 315.
+
+#### Indexed command catalogs (318)
+
+Generate the original and indexed catalogs from the four installed
+en-US Commands.lazy inputs. The build helper validates the prior table
+and original framework object. Supply a new work directory.
+
+    bash "$m/command-index-build251.sh" "$base303" "$registry" "$work"
+    clang++ -std=c++20 -O1 -fsanitize=address,undefined -Wall -Wextra -Werror \
+        -I"$work" "$m/check-command-index251.cxx" -o "$work/check"
+    "$work/check"
+
+Compare all five strings, flags, properties, lookups and ordered lists
+with the sequential catalog. The 997 generic, 543 Writer, 380 Calc and
+311 Draw records passed. The repeated Draw key retains its first value.
+Normal lookups now materialize only requested records. Image enumeration
+reads keys and flags separately from labels. Preserve the existing
+non-indexed configuration provider path. Oversized catalogs fail generation.
+
+Use the generated inputs, order.ld and export map in the 307 fixed
+desktop link. Verify an unchanged control first. The indexed SPARC
+object and generated inputs reproduced. The stripped executable grew
+from 52642248 to 52650536 bytes. The 75337 nonempty mapped contributions
+cover all 39087488 text bytes. Recompute the text digest and object map
+before attributing further traces. Rebind all three module clients
+when changing the executable. Relative to 316 only soffice.bin and
+the three rebound modules changed. The 318 manifest SHA256 is
+6dba843e6baf86262e7f1942d39078e0b0c4a6678727158ce806cb29149713db.
+
+#### QEMU diagnostic results for 317
+
+All six launches completed. The three saved files retained the Calc
+values 21 and 42 and the doubling formula, both Writer paragraphs and
+all 24 Draw labels. All 17 render probes and Writer navigation passed.
+Of the 25 RGB frames compared against 313, 23 were identical. Writer
+open and save differed in a 2 by 16 caret rectangle. All 25 samples
+showed lower tracked live requests. Values are bytes at the marker.
+Do not sum separate checkpoints or interpret them as RSS.
+
+| Point | 313 | 317 | Reduction |
+| --- | ---: | ---: | ---: |
+| Calc open | 4343122 | 4143398 | 199724 |
+| Calc save | 5235807 | 5015999 | 219808 |
+| Calc reopen | 5449039 | 4746479 | 702560 |
+| Writer open | 4165840 | 3982232 | 183608 |
+| Writer save | 6134707 | 5952131 | 182576 |
+| Writer reopen | 4548094 | 4363986 | 184108 |
+| Draw open | 5523158 | 5316342 | 206816 |
+| Draw save | 6076227 | 5869163 | 207064 |
+| Draw reopen | 5571143 | 5359871 | 211272 |
+
+Calc reopen lost 23739 live blocks totalling 474780 bytes with
+UpdatePageBreaks in the stack. Total blocks went from 65534 to 41666.
+The remainder of the change is shared across the batch. Recheck the
+print range and break cases from 315 separately. The command-cache251.o
+startup stack covered 251604 bytes in Calc, 272026 in Writer and 215502
+in Draw before indexing. These are overlapping attribution counts,
+not predictions of the saving.
+
+#### Integrated host verification for 319
+
+Stage with the 318 executable and corrected Writer twice, with and
+without --resident-core. The resident-core check verified all 7136
+references. File checks, launcher, font cache and filter checks passed.
+Only libswlo.so changed from 318. All 3205 files verified against the
+manifest with SHA256
+cab873d2bb9b6a7a1791282a82a55d2eaae9f6a13b14082a761c2a07e293e898.
+
+The 317 diagnostic excludes the indexed command catalog and the
+corrected Writer guard. Check both in the next integrated run. Include
+first and repeated menu access, command lists, plain text with number
+formats, tables with custom cell formats and save after deleting the
+last table. A full clean rebuild across consumers, uninstrumented
+16 MiB paging measurements and physical SPARC checks remain pending.
