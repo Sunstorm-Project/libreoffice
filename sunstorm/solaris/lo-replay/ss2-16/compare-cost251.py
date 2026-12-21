@@ -12,7 +12,7 @@ apps = tuple(suite['apps'])
 MiB = 1048576
 
 
-def measure(vm, blockmap):
+def measure(vm, blockmap, *, exit_samples=None):
     counters = suite['counters'](vm)
     extents = traffic['extents'](blockmap, False)
     names = {}
@@ -32,7 +32,7 @@ def measure(vm, blockmap):
 
     for app in apps:
         for mode in ('open', 'reopen'):
-            cost['report'](vm, app, mode, marked=True, emit=add)
+            cost['report'](vm, app, mode, marked=True, emit=add, exit_samples=exit_samples)
         start = counters[app+'-open-exit']
         tag = app+'-reopen-start'
         delta = [b-a for a,b in zip(start,counters[tag])]
@@ -104,8 +104,13 @@ def main():
     suite['compare'](args.reference, args.candidate)
     for vm in (args.reference, args.candidate):
         suite['check_render'](vm)
-    a = measure(args.reference, args.reference_map)
-    b = measure(args.candidate, args.candidate_map)
+    coverage = []
+    for role, vm, blockmap in (('reference', args.reference, args.reference_map),
+                               ('candidate', args.candidate, args.candidate_map)):
+        samples = []
+        result = measure(vm, blockmap, exit_samples=lambda *row: samples.append(row))
+        coverage.append((role, result, samples))
+    a, b = (entry[1] for entry in coverage)
     if list(a) != list(b):
         raise ValueError('different operation sequences')
     print('candidate minus reference. Reads and writes cover the guest. CPU and peaks cover the application.')
@@ -131,6 +136,11 @@ def main():
     for key in sorted(a, key=lambda k:metrics(b[k])[0]-metrics(a[k])[0], reverse=True)[:3]:
         if metrics(b[key])[0] > metrics(a[key])[0]:
             rank(key,delta(a[key],b[key]))
+    print('Exit process counters end at last poll. Host intervals include automation waits.')
+    print('run\texit\tsamples\thost_interval_s\tguest_span_s\tvirt_delta_KiB\tlast_interval_major')
+    for role, _, samples in coverage:
+        for tag, count, host, guest, virt, faults in samples:
+            print(role, tag, count, f'{host:.3f}', guest, virt, faults, sep='\t')
 
 
 if __name__ == '__main__':

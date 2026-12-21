@@ -63,7 +63,7 @@ def marked_points(base, tags, count):
     return points
 
 
-def report(vm, app, mode, marked=False, folder=None, *, emit=print):
+def report(vm, app, mode, marked=False, folder=None, *, emit=print, exit_samples=None):
     if folder is None:
         folder = vm / ('results' if app == 'calc' else 'warm-' + app)
     rows = counts((folder / f'{app}-{mode}.txt').read_text())
@@ -98,6 +98,12 @@ def report(vm, app, mode, marked=False, folder=None, *, emit=print):
         peak = max(row[1] for row in rows[start:settled+1])
         if marked:
             sample = rows[start:settled+1]
+            if exit_samples is not None and tag == tags[-1]:
+                # Host disk checkpoints bracket shutdown. /proc counters
+                # stop at the last successful poll before the PID vanishes.
+                # Keep clocks separate and expose how far teardown got.
+                exit_samples(tag, len(sample), disk[0]-before[0], end[0]-prev[0],
+                             end[2]-prev[2], end[-1]-rows[stop-1][-1])
             emit(tag, start+1, settled+1, peak, max(r[3] for r in sample),
                   cpu, end[-2]-prev[-2], end[-1]-prev[-1],
                   disk[1]-before[1],disk[2]-before[2])

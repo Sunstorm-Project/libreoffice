@@ -8042,3 +8042,27 @@ reads increased 7.318 MiB. Shutdown major faults rose by 3362, offsetting
 most of the active reduction of 3555. This single comparison does not
 isolate any patch. Sustained 16 MiB usability remains unproven. Both
 private disks checked clean and were removed along with the ISO.
+
+### Shutdown sample coverage for 290 and 297
+
+Run check-phase-cost251.py with the 297 guest results and repeat
+report-suite251.sh with 290 and 297. All six process streams passed
+synthetic checkpoint and rejection checks. File, phase, traffic and
+original comparison rows reproduced byte for byte. The comparison now
+appends coverage for each exit. Host intervals include automation waits.
+Guest spans use the sample preceding shutdown and the last successful
+poll. Neither clock is used to estimate missing process counters.
+
+Draw reopen exit accounts for 3203 of the 3362 additional sampled major
+faults. The 290 reference has 12 exit samples over 12 guest seconds,
+zero virtual size change, and 571 faults in the final sampled interval.
+297 has 20 over 20 seconds, -3712 KiB and 274 faults in the last interval.
+All other exits in both runs recorded virtual size reductions of 3476
+to 3716 KiB. Host checkpoint intervals for these two Draw exits were
+23.56 and 23.64 seconds. Guest reads fell from 49524736 to 49492992
+bytes. The earlier process sample may have missed late teardown. Do
+not infer a shutdown regression or extrapolate the absent tail.
+
+Against 284, 297 active guest reads increased 15.479 MiB including
+11.309 MiB of swap, while sampled active CPU fell 10.384 seconds.
+The improvement versus 290 does not establish a sustained paging gain.

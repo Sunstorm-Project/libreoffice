@@ -30,8 +30,9 @@ def check(vm, app, mode, folder):
     path = base.with_suffix('.offsets')
     path.write_text(offsets)
     out = StringIO()
+    coverage = []
     with redirect_stdout(out):
-        m['report'](vm,app,mode,True,folder)
+        m['report'](vm,app,mode,True,folder,exit_samples=lambda *args: coverage.append(args))
     report = [list(map(int,line.split()[1:])) for line in out.getvalue().splitlines()]
     assert [r[1] for r in report] == stops+[len(rows)]
     assert [r[0] for r in report] == [1]+[j+1 for j in stops]
@@ -40,6 +41,10 @@ def check(vm, app, mode, folder):
     assert [sum(r[i] for r in report) for i in (4,5,6)] == [sum(rows[-1][4:6]),*rows[-1][6:]]
     disk = dict(m['read_samples'](folder/(app+'-io.tsv')))
     start,end = (disk[base.name+'-'+n] for n in ('start','exit'))
+    prior = rows[stops[-1]-1]
+    assert coverage == [(base.name+'-exit', len(rows)-stops[-1],
+                         end[0]-disk[tags[-1]][0], rows[-1][0]-prior[0],
+                         rows[-1][2]-prior[2], rows[-1][-1]-rows[-2][-1])]
     assert [sum(r[i] for r in report) for i in (7,8)] == [end[i]-start[i] for i in (1,2)]
     for data,text in ((stream[ends[0]:],offsets),(stream+stream,offsets),
                       (stream,offsets.replace(tags[0],'wrong')),
