@@ -9167,3 +9167,61 @@ those locations. It cannot count avoided symbol lookups or prove the
 source of each instruction in a system-wide trace. The fixed executable
 matched 211032 blocks in 7277 intervals. The 16 MiB effect of this change
 and physical SPARC behavior remain unmeasured.
+
+### SPARC desktop text placement (328)
+
+Use only with a matching executable, linker map, order file and complete
+327 execution trace. Keep the original link directory. From lo-replay run
+
+    python3 media251/check-window-order251.py
+    python3 media251/window-order251.py "$installed/soffice.bin" \
+        "$link/exec.map" "$link/order.ld" "$run" "$scratch/order.ld"
+    bash media251/resident-core251.sh "$merged" "$registry" "$frames" \
+        "$trial" "$unclustered" "$link" "$scratch/order.ld"
+
+The first five link arguments are unchanged from 324. The sixth is the
+matched original resident link directory with clustered relocation targets.
+The seventh supplies the generated section order. Rebuild all clients
+through the same integrated staging pass as 327. For the independent
+call check, make the control using resident-stage251.py prepare and verify
+with the new link, before the fixed-call and symbol passes.
+
+The host test compares all page counters with explicit sets, including
+unaligned page boundaries and instructions within large inputs. The trace
+covered 21525 of 75337 linker inputs with 12737850 matching first entries
+across 7277 intervals. The model counts each code page once per interval
+using the address of each entered block. Keep the total interval count,
+total per-phase count and individual launch and reopen counts from
+increasing for each app at both 4 and 8 KiB. Choose the lowest combined
+interval byte count among the qualifying orders. The selected shared
+order groups inputs by matching phase sets, orders neighboring groups
+by the number of differing phases and splits large groups by interval
+co-occurrence. Cold inputs retain their relative order.
+
+| Application | Page KiB | Interval sum before and after | Launch | Reopen |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 4 | 123475 to 97378 | 942 to 852 | 1077 to 990 |
+| Writer | 4 | 77994 to 61873 | 899 to 805 | 1027 to 931 |
+| Draw | 4 | 252234 to 198383 | 1089 to 1014 | 1152 to 1077 |
+| Calc | 8 | 92166 to 73059 | 523 to 449 | 589 to 513 |
+| Writer | 8 | 57759 to 45828 | 496 to 427 | 565 to 483 |
+| Draw | 8 | 186737 to 148118 | 582 to 522 | 614 to 556 |
+
+The control with every original selector listed in address order
+reproduced both binaries byte for byte. The trial moved all 75337
+contributions and preserved the 39087488-byte code extent. The initial
+byte comparison of the dynamic table rejected the trial. GNU nm and
+readelf located the only difference at DT_INIT. The startup function
+_init moved from 0x3f5f4c to 0x31fcb8. The verifier requires that tag
+to follow its original input and offset, with all other dynamic bytes
+unchanged. Both links passed 12963 function destination checks and
+retained the same 7090 external writes on 62 target pages.
+
+The staged manifest SHA256 is
+86946d55fc32c3c17decd62dc4e3b8f56962ea95067e778a0e561310097fd1cc.
+Only soffice.bin and 12 clients changed from 327. All 3225 files,
+228 office images, 16 SDK dependencies, launcher, registry, font cache
+and fixed-call checks passed on the host. The assembler reproduced
+all 7111 distinct destinations. These are in-sample layout estimates
+and cross-build checks. Runtime behavior, physical page residency,
+CPU, swap and disk traffic for 328 still require measurement.

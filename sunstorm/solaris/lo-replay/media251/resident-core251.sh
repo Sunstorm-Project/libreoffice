@@ -9,6 +9,14 @@ previous=
 if [[ -n ${5:-} ]]; then
     previous=$(cd "$5" && pwd)
 fi
+layout=
+if [[ $# == 7 ]]; then
+    layout=$(cd "$6" && pwd)
+    placement=$(cd "$(dirname "$7")" && pwd)/$(basename "$7")
+elif [[ $# != 4 && $# != 5 ]]; then
+    echo 'expected link inputs, optional relocation control and optional layout control with order' >&2
+    exit 2
+fi
 mkdir "$4"
 out=$(cd "$4" && pwd)
 cd /tmp/check
@@ -22,6 +30,9 @@ if [[ -n $previous ]]; then
     cmp "$previous/order.ld" "$out/order.ld"
     mv "$out/order.ld" "$out/unclustered.ld"
     python3 "$recipe/cluster-writes251.py" arrange "$previous" "$out/order.ld"
+fi
+if [[ -n $layout ]]; then
+    python3 "$recipe/window-place251.py" prepare "$layout" "$out" "$placement"
 fi
 common=(-mcpu=v7 -Os -fPIC -Wall -Wextra -Werror)
 "$cc" "${common[@]}" -DSST251_RESIDENT_CORE -nostdinc -isystem "$("$cc" -print-file-name=include)" \
@@ -58,4 +69,7 @@ if [[ -n $previous ]]; then
     cmp "$previous/body" "$out/body"
     cmp "$previous/libsofficeapp.so" "$out/libsofficeapp.so"
     python3 "$recipe/cluster-writes251.py" verify "$previous" "$out"
+fi
+if [[ -n $layout ]]; then
+    python3 "$recipe/window-place251.py" verify "$layout" "$out"
 fi
