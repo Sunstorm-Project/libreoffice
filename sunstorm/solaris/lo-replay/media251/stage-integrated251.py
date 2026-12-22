@@ -56,7 +56,7 @@ def arguments(argv):
         'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
         'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
         'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
-        'support-index', 'provider-index', 'definition-index', 'relative-runs',
+        'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
     )
     inputs = (
         ('extension-config', 'config_extensions.h'), ('type-layout', 'registry'),
@@ -165,9 +165,14 @@ def link_desktop(args, out, paths):
         for rel, data in support['prepare'](out):
             replace(out, paths, rel, data)
         resident['verify'](root)
+    if args.service_bindings:
+        services = runpy.run_path(str(here/'service-bindings251.py'))
+        apply(services['prepare'](out, args.sdk))
 
 
 def assemble(args):
+    require(not args.service_bindings or args.support_index,
+            'service bindings require final desktop and provider indexes')
     require(not args.drawing_order or (args.glyph_slots and args.installed_fonts),
             'SS2 drawing layout requires matched glyph slots and fonts')
     require(not args.glyph_slots or args.graphics_calls,

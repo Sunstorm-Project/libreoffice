@@ -11970,3 +11970,72 @@ optional XML rules provider. Dedicated damaged-file recovery, locale
 first use and exception propagation checks remain open. Both guests
 stopped. The two private disks and ISO were removed after verification.
 Physical SPARC qualification remains pending.
+
+### SPARC service bindings and launch CPU windows (378)
+
+Use the 377 inputs and matching SDK directories in their original order.
+Keep the 377 installation as the control. The ss2 profile now resolves
+eligible service references after desktop and provider layout.
+
+    python3 "$media/stage-integrated251.py" ss2 "$inputs" "$out" "$dt" "$ow" "$sdk"
+    python3 "$media/check-launch251.py" "$out/tree"
+    python3 "$media/check-service-bindings251.py" "$control" "$out" "$asm" "$dt" "$ow" "$sdk"
+    cd "$asm"
+    sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings -o calls.o calls.s
+    sparc-sun-solaris2.7-objcopy -O binary -j .text calls.o actual
+    cmp expected actual
+
+Leave the original 12 editor clients and the dependency closure of
+standalone tools alone. Each additional client must already require
+the fixed desktop through a strong non-PLT import. Retain all eager
+relocations for one such name in each client. Keep symbol names, the
+entire PLT relocation table and provider load policy unchanged. This
+is specific to the matching packaged executable and libraries.
+
+Two stages produced identical trees of 3,226 files. SHA256SUMS digest
+fbbb973507116d4c081e738600076a04805089146ca3b65a6c4759d19c2b10da.
+The dependency check covered 229 office images and 16 SDK dependencies.
+Host launcher checks passed for six invocations, standalone diagnostics
+and failure propagation. Exactly 48 libraries changed. The audit checked
+7,893 fixed call slots and 12,027 precomputed address writes. GNU as
+matched 37,996 bytes covering 4,749 distinct destinations and the final
+delay instruction. All 48 rejected a damaged mandatory reference and
+eight invalid call cases each. All 41 with address changes rejected an
+altered destination. Rechecking the existing 12 clients found 14,373
+fixed calls as before.
+
+Compare the modified basenames to the program paths in the 377
+read-reuse251.py report. Twelve appeared during the six launches.
+They contain 601 changed calls and 199 precomputed address writes.
+In these twelve, summing distinct named .rela.dyn requests per file
+with lookup-layout251.py requests gives 1,909 before and 1,829 after.
+The corresponding reduction across all 48 is 3,047 of 9,843. File
+traffic does not prove execution of a particular call. No change in
+installed size or measured runtime benefit is claimed.
+
+Run cpu-windows251.py on each retained 16 MiB run directory. Use the
+last disk checkpoint of each start and launch group. Require a host
+sample entirely to each side of each marker, allowing for timestamp
+precision and collection duration. Take guest process CPU from marked
+phase-cost251.py samples. Reject incomplete coverage, clock discontinuity
+and decreasing CPU. The inner and outer QEMU intervals include guest OS
+activity. Host wall times include scripted waits. Neither measures time
+to first edit. Results in seconds from archived QEMU traces follow.
+
+| Launch | Wall 371 | Wall 377 | App CPU 371 | App CPU 377 | QEMU CPU 371 | QEMU CPU 377 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc open | 139.37 | 115.29 | 16.761 | 19.479 | 131.77–139.74 | 105.18–112.83 |
+| Calc reopen | 160.74 | 135.95 | 13.271 | 29.014 | 156.61–164.65 | 122.82–130.59 |
+| Writer open | 124.14 | 119.52 | 12.950 | 19.708 | 115.53–123.53 | 108.39–115.38 |
+| Writer reopen | 140.61 | 120.12 | 14.889 | 21.957 | 134.33–142.30 | 112.14–119.95 |
+| Draw open | 144.47 | 167.95 | 16.109 | 29.501 | 138.61–146.61 | 154.60–162.17 |
+| Draw reopen | 160.85 | 143.87 | 14.841 | 20.594 | 156.48–164.49 | 138.20–146.14 |
+
+Repeat the 373 distance checks on the 377 UFS map and guest traces.
+All six sector counts and 9,841 fixture sequences matched. Of 397.891
+MiB reread, 285.153 MiB (71.7%) followed at least 4 and less than
+12 MiB of distinct installation reads. The mean interval held 8,801.81
+KiB, including 3,631.30 KiB in soffice.bin. These intervals omit memory
+hits and include read-ahead. They cannot establish the amount of RAM
+needed to prevent eviction. Build 378 awaits combined guest testing.
+Physical SPARC validation remains pending.
