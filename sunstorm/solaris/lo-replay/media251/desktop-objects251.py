@@ -210,6 +210,7 @@ def check_changed(rewritten, units):
                 'framework/source/loadenv/loadenv', 'framework/source/services/pathsettings',
                 'svx/source/svdraw/svdmodel', 'svx/source/unodraw/unoshtxt',
                 'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',
+                'unotools/source/misc/fontdefs', 'xmloff/source/core/xmlimp',
                 'vcl/source/helper/commandinfoprovider'}
     usable = {s for s, f, _ in units.values() if not f}
     if rewritten != expected or not rewritten <= usable:
@@ -217,6 +218,7 @@ def check_changed(rewritten, units):
 
 
 def changed_sources(src, changed):
+    runpy.run_path(str(here.parent/'startup-tables.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'source-messages.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'shape-hyphenation.py'))['apply'](src, changed)
     commands251 = runpy.run_path(str(here/'command-index251.py'))

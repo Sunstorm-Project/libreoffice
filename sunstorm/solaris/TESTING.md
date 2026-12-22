@@ -15314,3 +15314,63 @@ Older guests lack this sample. Do not infer pre-launch free memory from
 the first vmstat row, which includes statistics since boot. Guest
 compatibility, provider activity, performance and physical hardware
 remain unverified for this build.
+
+### Shared font alias lookup and XML import tables (423)
+
+In the 416 execution trace, GetEnglishSearchFontName and
+SvXMLImport::initializeNamespaceMaps appeared in every launch.
+The former had entries in 650 execution intervals across the full
+workload. That count includes the initial ASCII normalization. It
+does not establish how often non-ASCII translation was needed.
+
+Run apply-source.sh on a fresh source export. Use the 422 profile,
+including its updated order.ld, for incremental desktop replay.
+Regenerate desktop-objects251.py changed_sources. All eleven paths
+matched the exact compiler inputs. Recompile unotools/source/misc/fontdefs
+with utl and xmloff/source/core/xmlimp with xo as in 422. The source
+export lacked Git metadata. Both original objects reproduced byte
+for byte at 120636 and 475800 bytes.
+
+    python3 -IB media251/check-startup-tables251.py "$source" "$changed"
+
+Generate a sorted table of UTF-16 names with 16-bit offsets from
+the existing initializer. Keep the surrounding font normalization
+code and search only on the non-ASCII path. Replace the allocated
+dictionary with two immutable arrays. The pinned GCC 15.3.0 library
+inserts unique keys in initializer order, retaining the first match.
+The host sanitizer fixture compiled the generated search with
+std::u16string in place of OUString. It checked 155 original entries,
+153 distinct keys, the two conflicting aliases, prefixes, mutations,
+embedded zero and absent supplementary characters. It also compared
+all 78 XML token triples in source order and the original registration
+lambda. The XML maps still have their original ownership and lifetime.
+
+The initial loop lost a weak operator export. Keep its template
+instantiation and verify the linker discarded the unused anchor with
+the target nm on trial/exec. Repeat the 422 independent links and
+stage. Both variants preserved symbol versions and contracts at
+17842 and 17851 entries. All 6602 class pointers verified. The two
+lookup tables occupy 5652 and 612 bytes. XML registration uses
+936 bytes of constant triples.
+
+| SPARC link measurement in bytes | 422 | 423 |
+| --- | ---: | ---: |
+| Font name function | 12824 | 916 |
+| Namespace initializer | 11792 | 708 |
+| Desktop .text | 35835920 | 35810960 |
+| Desktop .rodata | 4496176 | 4499904 |
+| Desktop .got | 90156 | 89544 |
+
+These function sizes exclude separate helper bodies. Neither linked
+section sizes nor execution interval counts measure resident memory.
+
+After the 3435 name offset refresh, run stage-integrated251.py ss2,
+check-launch251.py and package-ufs251.py with --iso. All 61 changed
+ELF files preserved dependencies, SONAME, exports, strong and weak
+imports and modes. Only soffice.bin changed size, from 49229616 to
+49209800 bytes. The host checks verified 230 office images, 16 SDK
+libraries, six simulated launches, error propagation and 3227 ISO
+files including execute bits. Installation manifest SHA256
+ca64884b4499cadf9bbd0d517cc406ba099baf119331dd2172b5916f1fa8a9d3.
+Use the 422 launch context check with the next integrated workload.
+Guest rendering, CPU, RAM, paging and physical hardware remain open.
