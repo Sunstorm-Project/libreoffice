@@ -6,13 +6,15 @@ class StoredItem251
     std::unique_ptr<CacheItem> m_item;
     css::uno::Sequence<OUString> m_keys;
     css::uno::Sequence<css::uno::Any> m_values;
-    css::uno::Any m_name;
+    // Types add Name (string). Filters substitute Flags (long) for
+    // the provider's list of names, or omit the field when it is void.
+    css::uno::Any m_extra;
 
 public:
     StoredItem251() = default;
     StoredItem251(const StoredItem251& other)
         : m_item(other.m_item ? std::make_unique<CacheItem>(*other.m_item) : nullptr)
-        , m_keys(other.m_keys), m_values(other.m_values), m_name(other.m_name) {}
+        , m_keys(other.m_keys), m_values(other.m_values), m_extra(other.m_extra) {}
     StoredItem251(StoredItem251&&) = default;
     StoredItem251& operator=(StoredItem251&&) = default;
     StoredItem251& operator=(const StoredItem251& other)
@@ -28,12 +30,12 @@ public:
         return *this = std::move(next);
     }
     StoredItem251(const css::uno::Sequence<OUString>& keys,
-                  css::uno::Sequence<css::uno::Any> values, const OUString* name)
-        : m_keys(keys), m_values(std::move(values))
+                  css::uno::Sequence<css::uno::Any> values, css::uno::Any extra)
+        : m_keys(keys), m_values(std::move(values)), m_extra(std::move(extra))
     {
-        assert(m_values.getLength() <= m_keys.getLength());
-        if (name)
-            m_name <<= *name;
+        assert(m_values.getLength() == m_keys.getLength());
+        assert(!m_extra.hasValue() || m_extra.getValueTypeClass() == css::uno::TypeClass_STRING
+               || m_extra.getValueTypeClass() == css::uno::TypeClass_LONG);
     }
 
     const css::uno::Any* lookup(const OUString& key) const;

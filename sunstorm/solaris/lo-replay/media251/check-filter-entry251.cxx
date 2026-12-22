@@ -46,7 +46,7 @@ int main()
         PROPNAME_URLPATTERN, PROPNAME_EXTENSIONS, PROPNAME_PREFERRED, PROPNAME_CLIPBOARDFORMAT };
     const Sequence<OUString> filterKeys{ PROPNAME_TYPE, PROPNAME_FILTERSERVICE,
         PROPNAME_DOCUMENTSERVICE, PROPNAME_FLAGS };
-    for (int kind = 0; kind != 3; ++kind)
+    for (int kind = 0; kind != 4; ++kind)
     {
         bool type = kind == 0;
         auto fields = type ? typeKeys : filterKeys;
@@ -56,16 +56,37 @@ int main()
             : Sequence<Any>{Any(key),Any(u"filter"_ustr),Any(u"service"_ustr),Any(sal_Int32(12))};
         if (kind==2)
             values.realloc(3);
+        if (kind==3)
+            values.getArray()[3] <<= sal_Int32(0);
         CacheItem original;
         if (type)
             original[PROPNAME_NAME] <<= key;
         for (sal_Int32 i = 0; i != values.getLength(); ++i)
             original[fields[i]] = values[i];
-        StoredItem251 entry(fields,values,type?&key:nullptr);
+        Any extra;
+        if (type)
+            extra <<= key;
+        else
+        {
+            if (kind == 1 || kind == 3)
+            {
+                extra = values.getConstArray()[3];
+                values.getArray()[3] <<= kind == 3 ? Sequence<OUString>{}
+                    : Sequence<OUString>{u"IMPORT"_ustr, u"ALIEN"_ustr};
+            }
+            else
+                values.realloc(4); // A void provider field is absent from the descriptor.
+        }
+        StoredItem251 entry(fields, values, extra);
+        assert(entry.lookup(fields.getConstArray()[0]) == &values.getConstArray()[0]);
+        if (kind == 1) {
+            Sequence<OUString> raw;
+            assert((values.getConstArray()[3] >>= raw) && raw.getLength() == 2);
+        }
         fields.getArray()[0]=u"changed"_ustr;
         values.getArray()[0].clear();
         compare(entry,original);
-        assert(entry.getUnpackedValueOrDefault(PROPNAME_FLAGS,sal_Int32(-1)) == (kind==1 ? 12 : -1));
+        assert(entry.getUnpackedValueOrDefault(PROPNAME_FLAGS,sal_Int32(-1)) == (kind==1 ? 12 : kind==3 ? 0 : -1));
         CacheItemList left;
         left[key] = entry;
         CacheItemList right = left;

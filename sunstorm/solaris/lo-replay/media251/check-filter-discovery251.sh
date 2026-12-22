@@ -1,7 +1,7 @@
 #!/bin/bash
 # Link the actual generated configmgr objects against the native build libraries.
 set -euo pipefail
-# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields
+# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields|sharing [original shared]
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$(cd "$1" && pwd)
 out=$(cd "$2" && pwd)
@@ -23,13 +23,26 @@ test "${#objects[@]}" = 31
 for obj in "${objects[@]}";do
     test "$(dirname "$obj")" = "$tree/configmgr/source"
 done
-printf '%s\n' "${objects[@]/%.o/.cxx}" | xargs -P4 -n1 c++ "${flags[@]}" -c
-c++ "${flags[@]}" -no-pie "$here/check-filter-discovery251.cxx" ./*.o \
-    -L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so \
-    -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3 \
-    -l:libuno_sal.so.3 -o test-discovery
+libraries=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
+           -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3
+           -l:libuno_sal.so.3)
 test -d "$3/res"
 export CONFIGURATION_LAYERS="xcsxcu:file://$3 res:file://$3"
+printf '%s\n' "${objects[@]/%.o/.cxx}" | xargs -P4 -n1 c++ "${flags[@]}" -c
+if [[ $4 == sharing ]]; then
+    for f in "${objects[@]}"; do test -f "${f##*/}"; done
+    for pair in "original:$5" "shared:$6"; do
+        name=${pair%%:*}
+        cache=${pair#*:}/filter/source/config/cache
+        python3 "$here/check-filter-sharing251.py" "$cache" "$name.cxx"
+        c++ "${flags[@]}" -I"$cache" -no-pie "$name.cxx" "$cache/cacheitem.cxx" \
+            ./*.o "${libraries[@]}" -o "test-$name"
+    done
+    python3 "$here/check-filter-sharing251.py" --compare
+    exit 0
+fi
+c++ "${flags[@]}" -no-pie "$here/check-filter-discovery251.cxx" ./*.o \
+    "${libraries[@]}" -o test-discovery
 SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-discovery >counts.log 2>trace.log || { tail -32 trace.log;exit 1; }
 cat counts.log
 case "$4" in

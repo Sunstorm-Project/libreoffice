@@ -11331,3 +11331,64 @@ passed. The manifest SHA256 is
 22ba0959a7ccb5a7c0c83d2891629245098b0e11e7b8d5fd9e6b3a67e435d6e6.
 These tests measure build reproducibility. Evaluating memory usage,
 paging and responsiveness still requires a target run.
+
+### Sharing discovery rows with the filter cache (368–369)
+
+The first experiment transferred values out of the configuration manager.
+A native prototype that used a proxy for flag conversion retained 87,730
+bytes against 123,058 on the first scan. On the second scan it rebuilt
+values, retained 141,048 bytes against 127,154 and took 3.331 ms against
+1.748 ms. Discarded that approach. Its numbers apply only to the proxy.
+
+The integrated change leaves the provider alone. Standard filter entries
+share the four original UNO values and put the converted flag mask in the
+slot used for Name on type entries. Editing still materializes a private
+descriptor. A missing mask and a zero mask remain distinct.
+
+Use the named lookup control library from the entry build in 342 and a
+fresh directory in the cross-build container. Here original is the
+candidate source tree from 342, cfg is the configuration manager trial
+from 359 and registry is the indexed registry from 353. Use absolute
+paths. The sharing test links each version of the generated row reader,
+flag table and cache item to the same native provider. It keeps rows in
+a test map, checks their fields against the provider, and alternates the
+order of ten pairs of processes under ASan and UBSan.
+
+```sh
+unset SST251_SHARED_UNWIND
+cp "$named/libfilterconfiglo.so" .
+python3 "$media/filter-named-build251.py" --entries "$series123" "$PWD/build" "$media"
+python3 "$media/check-filter-named251.py" "$PWD/build/candidate"
+bash "$media/check-filter-entry251.sh" "$PWD/build/candidate"
+mkdir fields sharing
+bash "$media/check-filter-discovery251.sh" "$cfg" "$PWD/fields" "$registry" fields
+bash "$media/check-filter-discovery251.sh" "$cfg" "$PWD/sharing" "$registry" sharing \
+    "$original" "$PWD/build/candidate"
+```
+
+Medians for the 243 filters on the 64-bit Linux host follow. Live bytes
+measure allocations retained since the beginning of the filter case.
+CPU time covers each scan in the instrumented harness.
+
+| Scan | Allocations before / after | Live bytes before / after | CPU ms before / after |
+| --- | ---: | ---: | ---: |
+| First | 3388 / 3145 | 132392 / 107120 | 3.391 / 3.499 |
+| Second | 729 / 486 | 136488 / 111216 | 1.407 / 1.355 |
+| Third | 729 / 486 | 136488 / 111216 | 1.353 / 1.271 |
+
+The 185 type entries retained 68,310 bytes in both cases, with 1,881
+allocations on first use and 370 on each repeat. The filter difference
+of 25,272 bytes persists across scans. It does not accumulate per scan.
+No overall CPU improvement is established.
+
+The ELF32 SPARC compiler confirmed an 8-byte sequence header and 12-byte
+UNO Any. At full discovery the estimate is 243 × (8 + 4 × 12) = 13,608
+bytes of avoided payload, excluding allocator overhead. Guest RSS, page
+traffic, latency and physical hardware behavior remain unmeasured here.
+
+Both raw SPARC filter libraries were 403,240 bytes. All 276 dynamic
+symbol names and kinds, the SONAME and the ordered dependencies matched.
+Only libreoffice/program/libfilterconfiglo.so changed in the 3,226-file
+SS2 package from 367. The 229-image audit, 16 SDK dependencies and host
+launcher checks passed. The new package manifest SHA256 is
+7dc36ee39afa8ca9b5d85bdb7b31c5c716638cd6cc338416f202e8272299a88c.

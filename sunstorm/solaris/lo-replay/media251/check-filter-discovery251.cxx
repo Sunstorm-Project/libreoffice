@@ -53,13 +53,13 @@ struct Collection {
         for (auto const& key : keys) {
             auto values = open(key)->getPropertyValues(names);
             assert(values.getLength() == names.getLength());
-            // Keep an independent copy for four-field rows. In production
-            // flag conversion also detaches this sequence from the registry.
+            // Retain an independent snapshot for the mutation test.
+            // Sharing mode compares the actual cache implementations.
             if (names.getLength() == 4)
                 assert(saved.emplace(key, Sequence<Any>(values.getConstArray(), 4)).second);
             else
                 assert(saved.emplace(key, values).second);
-            // FilterCache writes its integer flag mask into a private copy.
+            // A caller may still write into the returned UNO sequence.
             values.getArray()[names.getLength()-1] <<= sal_Int32(-1);
         }
     }

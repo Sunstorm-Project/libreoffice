@@ -88,17 +88,18 @@ fc = replace(fc, anchor, '''StoredItem251 FilterCache::impl_standard251(
     auto values = props->getPropertyValues(keys);
     if (values.getLength() != keys.getLength())
         throw css::uno::RuntimeException(u"Unexpected filter property count for "_ustr + sItem);
+    css::uno::Any extra;
     if (filter)
     {
         const sal_Int32 last = keys.getLength() - 1;
         assert(keys[last] == PROPNAME_FLAGS);
         css::uno::Sequence<OUString> flags;
         if (values.getConstArray()[last] >>= flags)
-            values.getArray()[last] <<= static_cast<sal_Int32>(impl_convertFlagNames2FlagField(flags));
-        else
-            values.realloc(last); // Missing flags must remain absent, even for a void query.
+            extra <<= static_cast<sal_Int32>(impl_convertFlagNames2FlagField(flags));
     }
-    return StoredItem251(keys, std::move(values), filter ? nullptr : &sItem);
+    else
+        extra <<= sItem;
+    return StoredItem251(keys, std::move(values), std::move(extra));
 }
 
 ''' + anchor)

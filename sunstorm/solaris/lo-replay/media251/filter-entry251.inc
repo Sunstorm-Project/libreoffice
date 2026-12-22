@@ -6,7 +6,9 @@ const css::uno::Any* StoredItem251::lookup(const OUString& key) const
         return it == m_item->end() ? nullptr : &it->second;
     }
     if (key == PROPNAME_NAME)
-        return m_name.hasValue() ? &m_name : nullptr;
+        return m_extra.getValueTypeClass() == css::uno::TypeClass_STRING ? &m_extra : nullptr;
+    if (key == PROPNAME_FLAGS)
+        return m_extra.getValueTypeClass() == css::uno::TypeClass_LONG ? &m_extra : nullptr;
     for (sal_Int32 i = 0; i != m_values.getLength(); ++i)
         if (key == m_keys[i])
             return &m_values[i];
@@ -30,9 +32,14 @@ CacheItem StoredItem251::snapshot() const
         return *m_item;
     CacheItem item;
     // Preserve insertion order for the original hash and packed UNO sequences.
-    if (m_name.hasValue())
-        item[PROPNAME_NAME] = m_name;
+    if (const auto* name = lookup(PROPNAME_NAME))
+        item[PROPNAME_NAME] = *name;
     for (sal_Int32 i = 0; i != m_values.getLength(); ++i)
-        item[m_keys[i]] = m_values[i];
+    {
+        if (m_keys[i] != PROPNAME_FLAGS)
+            item[m_keys[i]] = m_values[i];
+        else if (m_extra.hasValue())
+            item[PROPNAME_FLAGS] = m_extra;
+    }
     return item;
 }
