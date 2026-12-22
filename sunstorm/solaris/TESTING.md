@@ -15795,3 +15795,84 @@ ba5868b25799c9b0be07f69430ab9f6d4bdd4b32df22195e3f8fdae9ac6b6917.
 The following guest workload must cover the integrated 425 through
 429 changes including launch context, rendering, save and reopen.
 These host checks do not establish guest or physical savings.
+
+### Integrated SS2 workload for 425 through 429 and trace collection (430)
+
+Repeat 425 with the 429 manifest and 424 control. The installation
+step used 64 MiB. The measured QEMU SPARCstation 2 reported 16 MiB
+total and eight X planes at 1152 by 900 under Solaris 2.5.1 CDE.
+Run the editors separately at 4194304 disk bytes/s. Physical SCSI
+latency and hardware operation remain unverified.
+
+The reports agreed on 31 phases and 268 file records. All 17
+compare-suite251.py --check-render probes passed. Calc kept 21,
+the formula and 42. Writer retained both paragraphs and repainted
+the first on return. Draw kept the edit and 24 pages. All seven
+preview strips matched with check-preview-pixels251.py. Against
+424, eight of eight Calc frames, seven of ten Writer frames and
+six of seven Draw frames matched exactly. Differences occupied
+2 by 16 pixels in each affected Writer frame and 2 by 17 pixels
+in Draw Select, consistent with caret timing.
+
+Use compare-cost251.py with the interval before reopen. Guest
+traffic includes swap and read-ahead. CPU, major faults, sampled
+peak resident memory and heap extent cover LibreOffice. The
+last three rows are the individual sessions in 429.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 409 | 1222.164 | 265.547 | 203.593 | 99.506 | 145088 | 9496 | 4112 |
+| 424 | 1209.954 | 263.855 | 199.498 | 98.931 | 142880 | 9784 | 3912 |
+| 429 | 1175.613 | 253.570 | 191.458 | 94.642 | 139337 | 9640 | 3872 |
+| Calc | 396.953 | 81.578 | 64.409 | 29.748 | 46725 | 9380 | 3120 |
+| Writer | 380.288 | 80.617 | 57.436 | 29.798 | 44902 | 9116 | 3128 |
+| Draw | 398.372 | 91.375 | 69.613 | 35.096 | 47710 | 9640 | 3872 |
+
+Each heap peak fell 40 KiB from 424. Draw's peak RSS rose 156 KiB.
+The six launches read 780.124 MiB, down 42.421 MiB. Interaction
+fell 2.194 MiB while saves rose 4.126 MiB and shutdown rose
+6.898 MiB. Of 476.407 MiB from installed files in launch windows,
+343.980 MiB repeated within launches, down from 362.079 MiB.
+Repeated text accounted for 171.93 MiB, dynamic lookup tables
+66.91 MiB and read-only data 55.83 MiB. shared-reads251.py
+attributed 276.778 MiB of repeats to 10550 KiB of sectors that
+repeated in every launch. This includes read-ahead.
+
+All six launch windows passed check-cpu-windows251.py. They
+totaled 719.22 wall seconds versus 807.63, including harness
+polling and settling. No host swap-out was recorded in either
+set of windows. With roughly half-second screen sampling the
+first matching down and return frames occurred at 1.54 and 2.05
+seconds for Calc, 0.53 and 0.51 for Writer and 1.54 and 0.52 for
+Draw. Calc return took 1.03 seconds and Draw down 1.03 in 424.
+Solaris reported 960 and 164 KiB available before Calc, 220 and
+584 before Writer and 456 and 1072 before Draw. Starting memory
+varied. Single runs cannot isolate the contribution of each change.
+
+Ordinary add-in and deferred-service checks passed. The combined
+--check-deferred --check-launch-context check **failed**. The
+marked exercise251.sh omitted editdefaults251 from its serial
+selector. After the final measured phase, collect parents251 and
+editdefaults251 with grep across /var/tmp/lo251.*/log. Match each
+unique parents251 line to the corresponding launch. Verify against
+the six logs read directly from the stopped UFS image. Keep the
+original serial records and failed result intact.
+
+Calc constructed 56 and 57 of 60 text defaults, Draw 51 and 36.
+Drawing counts matched 424 at 88 and 14 for Calc and 118 and 48
+for Draw. Both Writer files lacked both diagnostics, including
+the explicit unregistered markers. Writer counts remain unknown.
+Both private guest disks were retired after evidence verification.
+
+Add editdefaults251 to the marked selector. Run check-launch251.py
+with no argument, then with the installed tree. The marked fixture
+checks exact forward counts for unregistered, zero and full
+construction and excludes a similar tag. The 429 tree failed the
+new test as expected. Restage the same inputs with
+stage-integrated251.py ss2. Both host launcher modes passed,
+including error propagation. Verify all 3227 hashes and modes.
+Only the exercise251.sh selector changed. No office binary changed.
+The 430 manifest SHA256 is
+e24c071ba04ea3c089f9987015eebf922721c708d3fc1b93f0551f010a40e236.
+Verify the corrected selector and investigate missing Writer
+diagnostics in the next integrated guest workload.

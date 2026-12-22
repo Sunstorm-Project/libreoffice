@@ -402,7 +402,7 @@ def assemble(args):
                 groups = ['pending251', 'strings251', 'ui251', 'tree251', 'catalog251']
                 if args.installed_fonts:
                     groups.extend(('fontdirs251', 'fontmap251'))
-                groups.extend(('storage251', 'messages251', 'drawing251'))
+                groups.extend(('storage251', 'messages251', 'drawing251', 'editdefaults251'))
                 if b'factory251 %s' in selected[program/'libuno_cppuhelpergcc3.so.3'].read_bytes():
                     groups.append('factory251')
                 groups.append('schema251')

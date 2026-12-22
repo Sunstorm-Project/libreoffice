@@ -28,6 +28,13 @@ with TemporaryDirectory() as folder:
     for name in ('exercise251.sh','office-run.sh'):
         text = (recipes/name).read_text().replace('/var/tmp',str(tmp)).replace('/mnt/',str(media)+'/')
         text = text.replace('/dev/cua/a',str(root/'serial')).replace('/bin/ksh','/bin/bash')
+        # Keep the trace stream separate from the regular file that
+        # stands in for the serial device. Other writes truncate that file.
+        if name=='exercise251.sh':
+            marked = 'export SST251_UI_TRACE=1' in text
+            text = ''.join(line.replace('>'+str(root/'serial'), '>>'+str(root/'trace'))
+                           if line.lstrip().startswith("egrep '^(pending251|") else line
+                           for line in text.splitlines(keepends=True))
         script(media/name,text)
     script(root/'swap','echo swap')
     script(root/'uuencode','test -s "$1" || exit 8; echo "$2" >> "$ROOT/reports"')
@@ -48,6 +55,13 @@ echo "$$ 0" >watch.done''')
     script(base/'soffice.bin','''target="${!#}"
 test -s "$target" || exit 7
 echo run >> "$ROOT/events"
+echo "drawing251 created=88 possible=249"
+case "$target" in
+    *.odt) echo "editdefaults251 unregistered possible=60" ;;
+    *.ods) echo "editdefaults251 created=0 possible=60" ;;
+    *.odg) echo "editdefaults251 created=60 possible=60" ;;
+esac
+echo "editdefaults251other ignored"
 echo "$PWD $target" >> "$ROOT/targets"
 /bin/sleep 0.1
 test "$FAIL" != office || exit 5''')
@@ -64,6 +78,12 @@ test "$FAIL" != office || exit 5''')
             assert list(cwd.glob('blank.*'))==([] if mode else [target])
             assert (root/'samples').read_text().splitlines()==['5']*expected
             assert not (cwd/'startup.vmstat').exists()
+    if marked:
+        for_count = ['unregistered', 'created=0', 'created=60']
+        trace = (root/'trace').read_text().splitlines()
+        assert trace == [line for state in for_count for _ in range(2)
+                         for line in ('drawing251 created=88 possible=249',
+                                      f'editdefaults251 {state} possible=60')], trace
     assert len((root/'reports').read_text().splitlines())==15
     subprocess.run([media/'office-run.sh','writer'],env=env,check=True,stdout=subprocess.PIPE,timeout=8)
     assert (root/'samples').read_text().splitlines()[-1]=='5 6'
