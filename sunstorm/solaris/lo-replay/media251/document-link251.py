@@ -86,6 +86,9 @@ def build(dest, provider, config, filters, package, locale):
             link(mode, name)
     weights = profiles()
     for name in ordered:
+        if name == 'libucpfile1.so':
+            # Compare ordered code against the same active source overlay.
+            desk.liblists[name] = dest/'objects/plain.list'
         current = dest/'shared'/(name+'.full') if name in docs else link('baseline', name)
         desk.liblists[name] = dest/'objects'/(name+'.list')
         sectioned = link('sectioned', name)

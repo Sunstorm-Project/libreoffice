@@ -13837,3 +13837,130 @@ The package checks covered 230 office images, 16 SDK dependencies,
 six simulated launches, diagnostics, failure propagation and all 3227
 ISO files. Manifest SHA256 is
 98d5a11e523921c96a2a2e04cfd9f3c27507a05647fef3e263d1eb5934273bc5.
+
+### Allocation lifetimes after builds 382 through 404 (405)
+
+Repeat the 381 observation with the unchanged 404 package and the same
+private heap251.so and heap-events251.dylib. Keep the instrumented
+installation separate. Its 3228-file manifest has SHA256
+28a3828b639dd91b6a82427669c925a12c836087739675aff10cb93ecfb94ea7.
+After verifying the halted installation use a fresh QEMU SS2 overlay
+with Solaris 2.5.1, 64 MiB, eight-plane X, CDE and a 4194304 byte/s
+virtual disk limit. The measurement covers one editor at a time.
+
+Use the 400 trial map with the matching 404 executable. All 75418 text
+spans matched digest
+3e97bc1c978dbea84db1e47697ac1211031a8f4a5bbc49db140ea5ad996a0685.
+Repeat the 381 checks, adding --check-deferred to check-service-startup251.py
+with --curve-ram 64. For heap-report251.py use the corresponding full
+symbols after confirming matching .text addresses and bytes. The 14
+libraries include the 393 Calc link, the 402 ordered configuration
+library and the 383 SAL, 396 helper and 397 type library rebuilt from
+their final objects without stripping. Stripping those three relinks
+reproduced the package inputs before placement. Use the 362 trial order
+for the helper and the final 397 type directory.
+For the following comparison sum live_B by tag in groups.tsv and check
+against the trace totals. At save separately sum startup_B. The 381 and
+405 traces report requested live allocation bytes. They exclude
+allocator overhead, mapped images and allocations the probe missed.
+
+| Editor and phase | 381 live B | 405 live B | Reduction B | 405 live B from launch |
+| --- | ---: | ---: | ---: | ---: |
+| Calc open | 2638487 | 2205605 | 432882 | 2205605 |
+| Calc save | 3397050 | 2709593 | 687457 | 2157666 |
+| Calc reopen | 3174890 | 2489351 | 685539 | 2489351 |
+| Writer open | 2371775 | 2084685 | 287090 | 2084685 |
+| Writer save | 3149402 | 2845504 | 303898 | 2047860 |
+| Writer reopen | 2740649 | 2460233 | 280416 | 2460233 |
+| Draw open | 3176017 | 2944971 | 231046 | 2944971 |
+| Draw save | 3692314 | 3428432 | 263882 | 2870329 |
+| Draw reopen | 3237232 | 3000434 | 236798 | 3000434 |
+
+All 25 sampled phases showed fewer live bytes. Reopen starts a new
+process. At save, 97.8 percent of Calc opening bytes, 98.2 percent of
+Writer and 97.5 percent of Draw remained live. SAL 4080-byte chunks
+accounted for 469200 to 477360 of these bytes per editor and the
+configuration manager for 315526 to 347698. This measures retention
+across one edit session. The groups can contain required state.
+Maximum unmatched and replacement counts by editor were 2 and 65
+for Calc, 2 and 72 for Writer and 5 and 157 for Draw. Keep these
+probe limitations with the comparison.
+
+The 31 phases completed. Saved data, all 17 content probes and seven
+preview checks passed. Of 25 full frames compared with 400, 20 matched
+exactly. Four Writer differences were confined to two by sixteen pixels
+each, and one Draw selection difference to two by seventeen pixels.
+All six launches expanded two of 428 indexed entries and accessed
+zero of 14 deferred component defaults. The deferred provider checks
+reported zero reads for the monitored Calc add-ins and reflection,
+document metadata, registry providers, database and signing files.
+Do not use the allocation probe to infer production CPU, disk, RSS or
+16 MiB results. This comparison spans builds 382 through 404.
+
+### Shared local file property definitions (406)
+
+Use the 404 inputs. The 405 diagnostic uses the old file provider.
+In 405, sum the live requests with insertDefaultProperties in the
+resolved origin from heap-report251.py by cohort at save. Calc held
+12420 bytes in 15 requests, Writer 38880 in 64, and Draw 38340 in
+63 including 25920 bytes in 48 requests after startup. These are
+observed allocations at that call site before changing the provider.
+
+Rebuild the active document group as in 402 with the current
+document-link251.py. Use the unmodified file sources in
+ucb/source/ucp/file. The generator copies that directory's C++ sources
+and headers to the private object tree. Compile every provider unit
+twice from the same overlay, once normally and once with individual
+function sections. The arrangement check compares the ordered and
+sectioned versions with the matching new unplaced build. The stage
+still checks the original service binary and the ordered replacement
+against the pinned pair, all exported objects, symbol bindings,
+imports and dependencies.
+
+From a host with Clang and the corresponding source checkout run
+
+    python3 -IB "$media/check-file-properties251.py" "$src/ucb/source/ucp/file" "$src/include"
+
+Both implementations use the actual property constructors, accessors,
+default insertion code and o3tl sorted vector with host adapters for
+strings, UNO values, the registry and type declarations. The new one
+uses the checkout's rtl::Reference with host atomic operations. ASan
+and UBSan passed for 1000 paths, repeated insertion, load failure and
+retry, custom handles, declared types, existing ContentType, independent
+values and states, copying, moving and destruction of the original.
+The test checks the shared definition address and stable property
+storage on repeat. It does not exercise a live persistent provider.
+
+The SPARC compiler measured 36 and 20 bytes per MyProperty. To verify,
+use the corresponding filtask.cxx command from the generated commands
+file for each tree. Compile a unit including that source and defining
+a byte array of sizeof(fileaccess::TaskManager::MyProperty). Read its
+symbol size in decimal with sparc-sun-solaris2.7-nm -S -t d. Shared
+definitions require a separate allocation per distinct definition.
+File values and state remain independently owned. Use the name directly
+for queries, insert missing paths once and reserve only for missing
+properties after loading persistent values. The sorted vector keeps
+the existing entry when a key is already present.
+
+The std::shared_ptr prototype added eight exported symbols and three
+imports. Reject it. The rtl::Reference version and direct copy retained
+169 definitions, 153 strong and 11 weak imports and 18 dependencies.
+The file provider text fell from 306672 to 306024 bytes and the installed
+library from 417116 to 416856 bytes. The ordered image contained 293
+matched functions, covering 43 pages compared with 64 in the unplaced
+build. The 31 phase page counts summed to 567 versus 928. The previous
+ordered image covered 42 pages and summed to 571 with 295 matches.
+These profiles have different function sets and cannot establish a
+paging improvement.
+
+The source export's gbuild revision probe again reported absent Git
+metadata. All 109 units compiled and the unchanged document libraries
+matched in every mode. Replace only runtime/documents/ordered/libucpfile1.so
+in the 404 inputs. Use the 404 ss2 stage, launcher, source and ISO checks.
+The check rejected the stale 404 provider supplied as the replacement.
+Only libreoffice/program/libucpfile1.so changed after packaging. The
+230 office images, 16 SDK dependencies, six launcher simulations,
+diagnostics, error propagation and 3227 ISO files passed. Manifest
+SHA256 is 52e72f87cb77e56c83d0f74b62f587e62bb10aa88464a96c39a98af2df051568.
+Verify edits, save, reopen, file properties, notifications and paging
+with this new provider on Solaris before assigning runtime savings.

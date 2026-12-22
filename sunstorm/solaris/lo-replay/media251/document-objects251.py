@@ -23,6 +23,10 @@ def split(dest, config, filters, package):
     changes = {'libpackage2.so': package/'package.list', 'libxstor.so': package/'xstor.list',
                'libfilterconfiglo.so': filters/'objects.list'}
     sources = {}
+    directory = Path('ucb/source/ucp/file')
+    overlay = runpy.run_path(str(media/'file-properties251.py'))['overlay']
+    overlay(src/directory,dest/directory)
+    plain = {}
     for name in targets:
         base = desk.liblists[name]
         order = [Path(o).relative_to(root) for o in base.read_text().split()]
@@ -36,9 +40,16 @@ def split(dest, config, filters, package):
             source = ((src/unit) if obj == root/unit else obj).with_suffix('.cxx')
             if stem in sources or not source.is_file():
                 raise ValueError(source)
+            if name == 'libucpfile1.so':
+                if unit.parent != directory or source != (src/unit).with_suffix('.cxx'):
+                    raise ValueError(('review file provider unit',unit))
+                source = (dest/unit).with_suffix('.cxx')
+                plain[stem] = dest/'plain'/unit.name
             sources[stem] = source
         (dest/(name+'.list')).write_text(''.join(str(dest/unit)+'\n' for unit in order))
 
+    (dest/'plain').mkdir()
+    (dest/'plain.list').write_text(''.join(str(p)+'\n' for p in plain.values()))
     tools = runpy.run_path(str(media/'desktop-objects251.py'))
     commands = tools['recipes'](set(sources), src, build, dest/'commands', targets.values())
     for stem, path in sources.items():
@@ -66,6 +77,10 @@ def split(dest, config, filters, package):
         obj = dest/(stem+'.o')
         obj.parent.mkdir(parents=True, exist_ok=True)
         with obj.with_suffix('.log').open('w') as log:
+            if stem in plain:
+                cmd = list(commands[stem])
+                cmd[cmd.index('-o')+1] = plain[stem]
+                subprocess.run(cmd,cwd=src,stdout=log,stderr=subprocess.STDOUT,check=True)
             subprocess.run([*commands[stem], '-ffunction-sections'], cwd=src,
                            stdout=log, stderr=subprocess.STDOUT, check=True)
     with ThreadPoolExecutor(4) as pool:

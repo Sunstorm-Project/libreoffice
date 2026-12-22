@@ -118,7 +118,7 @@ def stage_order(folder, program, ordered, image, elf, require):
         'libpackage2.so': 'c9a6fd612f594c7e2ef1c7f0a4535e55704174002733d3bfd0f65ab2bea321ef',
         'libstocserviceslo.so': 'c11ebc55f2679409f79db7aa55dd5bb33cdfb8f1959417a6ea36c91c93608834',
         'libucb1.so': '0d4882ac0f3ddd7c15f5a0d795fcf5f5c9a365ea8ded04528b7325b77cd6d13d',
-        'libucpfile1.so': 'e3065a340034d771e76d32b1b7af6e802eb749fd91a60747a0de2d28a09a499c',
+        'libucpfile1.so': 'b4e0a57513a36be7f503ac1687e44dd1c1dfe4cc63f850405af0110ca2031911',
         'libxstor.so': '2a3a083fc03ab1cbdd72a6917a348ba57c224d9103eb71ffbfc0dd3223532674',
     }
     require(set(ordered) == digests.keys(), 'document coverage')
