@@ -22,13 +22,15 @@ case ${3:-standard} in
                 python3 "$recipes/demand-trees251.py" configmgr/source
             fi
         fi ;;
-    registry-text|member-directory|schema-groups|discovery|fields|branches|defaults|group-storage)
+    registry-text|member-directory|schema-groups|discovery|fields|branches|defaults|group-storage|sequences)
         mkdir configmgr/source/xmlreader
         cp "$base/configmgr/source/xmlreader/xmlreader.hxx" configmgr/source/xmlreader/
         if [[ $3 == registry-text ]]; then
             python3 "$recipes/registry-text251.py" configmgr/source
         elif [[ $3 == member-directory ]]; then
             python3 "$recipes/member-directory251.py" configmgr/source
+        elif [[ $3 == sequences ]]; then
+            python3 "$recipes/config-sequences251.py" configmgr/source
         elif [[ $3 == group-storage ]]; then
             python3 "$recipes/group-storage251.py" configmgr/source
         elif [[ $3 == defaults ]]; then
@@ -53,7 +55,7 @@ case ${3:-standard} in
         if [[ $3 == filter-leaves ]]; then
             python3 "$recipes/filter-leaves251.py" configmgr/source
         fi ;;
-    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels demand-trees registry-text member-directory schema-groups discovery, fields, branches, defaults or group-storage tree' >&2; exit 2 ;;
+    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels demand-trees registry-text member-directory schema-groups discovery, fields, branches, defaults, group-storage or sequences tree' >&2; exit 2 ;;
 esac
 export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
 python3 - "$base" "$recipes" <<'PY'

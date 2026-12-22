@@ -23,10 +23,19 @@ for obj in "${objects[@]}";do
     test "$(dirname "$obj")" = "$tree/configmgr/source"
 done
 for file in "${objects[@]}"; do test -f "$(basename "$file")"; done
-c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o \
-    -L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so \
-    -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3 \
-    -l:libuno_sal.so.3 -o test-branches
+libs=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
+      -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3
+      -l:libuno_sal.so.3)
+c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches
+if [[ ${SST251_CHECK_SEQUENCES:-0} == 1 ]]; then
+    others=()
+    for obj in "${objects[@]}"; do
+        if [[ ${obj##*/} != valueparser.o ]]; then others+=("./${obj##*/}"); fi
+    done
+    test "${#others[@]}" = 30
+    c++ "${flags[@]}" -no-pie "$here/check-config-sequences251.cxx" "${others[@]}" "${libs[@]}" -o test-sequences
+    UBSAN_OPTIONS=halt_on_error=1 ./test-sequences
+fi
 fixture=$(mktemp -d "$out/test.XXXXXXXX")
 cp -R "$4" "$fixture/bad"
 python3 - "$fixture/bad/main.xcd" <<'PY'

@@ -12660,3 +12660,76 @@ diagnostics, failure propagation and ISO inventory passed.
 The 386 guest replay uses the 384 manifest. Compare this new package
 in the next integrated guest batch. Neither target RAM savings nor a
 paging improvement have been established. Physical tests are pending.
+
+### Decode registry lists directly into UNO sequences (388)
+
+The 381 traces show that each launch requests the standard metadata
+for 243 filters and 185 types, expanding two records. On the installed
+registry the 243 flag lists alone contain 974 names. Preserve the
+selection order, provider rules and the existing demand boundary.
+The parser now counts non-overlapping separators and allocates the
+final sequence once. Parsing still uses the existing typed converters
+and string sharing. Binary values allocate half the text length after
+checking parity. A failed decode never installs the partial result.
+
+Use the 380 packed source and object tree in the configured cross
+builder. Set work to a new directory and media to lo-replay/media251.
+The registry directories and group path list come from 353.
+
+    bash "$media/config-node-build251.sh" "$packed" "$work/lists" sequences
+    mkdir "$work/native"
+    bash "$media/check-filter-discovery251.sh" "$work/lists" "$work/native" "$registry353" fields
+    SST251_CHECK_DEFAULTS=1 SST251_CHECK_SEQUENCES=1 bash "$media/check-schema-branches251.sh" \
+        "$work/lists" "$work/native" "$registry352" "$registry353" "$paths"
+    python3 -B "$media/bench-filter-fields251.py" "$packed_native/test-discovery" "$registry353" \
+        "$work/native/test-discovery" "$registry353"
+
+Run the same branch and sequence checks against packed with its own
+native objects. The sanitizer checks include the actual valueparser.cxx
+in place of valueparser.o for direct access to multibyte separators.
+The two branch reports matched exactly. Each ran 16384 separator cases,
+all seven list types, scalar binary values and six invalid values. Both
+traversals visited 261 paths. The second created no new properties.
+The discovery test reused all 428 standard records, expanded all for
+comparison and checked bad field indexes, overrides, missing providers,
+retries and unrelated reads. Regenerating valueparser.cxx matched the
+compiled source. Reapplication and four altered source inputs failed.
+
+Ten alternating pairs on the native Linux build measured the following
+discovery costs. The binaries used the same registry and sanitizers.
+
+| Metric | Packed | Direct sequences |
+| --- | ---: | ---: |
+| Allocation requests | 6583 | 5563 |
+| Growth in live bytes | 184348 | 184348 |
+| Median CPU ms | 12.955 | 12.063 |
+| CPU range ms | 10.733–15.030 | 10.460–14.246 |
+
+This removes 1020 temporary requests. The CPU ranges overlap. The
+results do not establish an improvement in SPARC CPU, RSS or paging.
+
+The 31-unit SPARC control reproduced the packed library. Its size was
+539704 bytes, compared with 539920 for the candidate. SPARC size on
+valueparser.o reported 24112 to 22509 bytes of text and 2756 to 2948
+bytes of data. BSS stayed at 136 bytes. As in 380, the gbuild source
+identification probe reported missing Git metadata. The 109-unit
+document-link251.py build completed. Use the procedure in 377 with
+lists as the configuration input, the 371 verified filters, 141
+buffers and 157 locale services. Compare all other document libraries
+byte for byte. The rebuilt configuration control matched the independent
+candidate. Only libconfigmgrlo.so changed across the four link variants.
+Pin the verified shared and ordered concatenation in shared-unwind251.py
+and replace the configuration library in inputs/libraries and all four
+runtime/documents sets before staging the integrated SS2 tree.
+
+Run the SS2 stage, launcher and ISO checks from 387. The 3226-file
+manifest SHA256 is
+1ea116d8d93424fd0b09108611b6c77953efe164b29c0084eeacf75164f96d28.
+The checks covered 229 office images, 16 SDK dependencies, six host
+launcher paths, diagnostics, failure propagation and the ISO inventory.
+Compared with 387 only the configuration library changed. Its 170
+definitions, 212 strong and eight weak imports and 18 dependencies
+matched. The file went from 513652 to 507088 bytes. The text section
+shrank by 1536 bytes. The gap between load segments went from 5379
+to three bytes. Both images still span 125 pages at 4 KiB and 63
+pages at 8 KiB. Guest and physical validation are pending.
