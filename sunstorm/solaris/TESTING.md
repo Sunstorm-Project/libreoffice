@@ -11903,3 +11903,70 @@ save and reopen. Include configuration overrides, deferred filter and
 locale use, failed opens, UNO exceptions and ZIP recovery. Compare
 rendering, first and repeated operation latency, CPU, paging and reads
 at the same disk limit. Hardware validation remains pending.
+
+### Combined SS2 measurement of 377
+
+Use the same SS2 ROM, workload, saved-file checks and comparison commands
+as 371. With the 377 manifest above, package-ufs251.py verified all
+3,226 files on the private ISO and after installation. The 64 MiB setup
+guest built and verified the five font caches. Only the separate 16 MiB
+measurement guest ran the applications. Solaris 2.5.1 reported 16 MiB
+and eight planes. The virtual disk was limited to 4 MiB/s. Run one
+editor at a time in Calc, Writer, Draw order in a single CDE session.
+
+The 31 phases and 280 file records agreed across the reports.
+Use compare-cost251.py metrics from the pressure-curve251.py groups.
+Reads and writes include guest activity during the marked phases.
+CPU, major faults, peak sampled RSS and peak break are process measures.
+Swap reads are included in total reads. The peak columns use KiB.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major | RSS | Break |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 371 | 1490.773 | 332.594 | 245.231 | 132.825 | 180382 | 9872 | 4480 |
+| 377 | 1333.202 | 297.105 | 223.501 | 207.216 | 161580 | 9540 | 4480 |
+| Calc | 451.488 | 96.477 | 75.828 | 71.377 | 55271 | 9540 | 4112 |
+| Writer | 421.610 | 90.766 | 65.820 | 66.269 | 50955 | 9440 | 3688 |
+| Draw | 460.104 | 109.863 | 81.853 | 69.570 | 55354 | 9420 | 4480 |
+
+Within /export/home/lo37/libreoffice/ alone, sum the three editor
+columns in suite-files251.py, excluding between-run traffic. The total
+fell from 876.644 to 774.815 MiB. Cairo, Fontconfig, Pixman and the font
+rules provider accounted for 65.166 to 37.711 MiB. The seven ordered
+document libraries went from 99.107 to 76.537 MiB. The executable
+went from 341.570 to 319.004 MiB. These are combined observations
+with read-ahead. They cannot isolate the effect of individual changes.
+
+Across six launch phases the installation accounted for 538.398 MiB
+including 397.891 MiB of repeated data, down from 607.757 and 458.499.
+Regions reread in all six accounted for 317.886 MiB including 167.238
+from soffice.bin. Interaction read 170.604 MiB, including 41.723 MiB
+from swap. There is still substantial disk pressure at 16 MiB.
+
+The CPU increase needs investigation. User and system seconds went
+from 83.208 and 49.617 to 132.830 and 74.386. Open and reopen alone
+accounted for 51.432 of the 74.391 additional seconds. The largest
+increases were Calc reopen at 15.743 seconds and Draw open at 13.392.
+Host QEMU process CPU went from 1991.480 to 1900.600 seconds over
+the monitored sessions. Host swap-out counters advanced by 598,916
+and 402,028 pages respectively. Keep guest and host accounting separate.
+Check repeated matched runs under controlled host load before attributing
+the difference. Neither a net speedup nor hardware usability is established.
+
+All 17 content probes and seven Draw preview strips passed. Sixteen of
+25 frames matched exactly. Eight Writer caret regions of 2 by 16 pixels
+and one Draw caret region of 2 by 17 pixels differed. Calc kept 21,
+the doubling formula and 42. Writer retained its page break and both
+paragraphs. Draw retained the label edit and all 24 pages. First exact
+Page Down and return observations were 2.021 and 2.023 seconds for
+Calc, 1.020 and 1.022 for Writer, 1.522 and 1.025 for Draw. Sampling
+at approximately half-second intervals limits precision.
+
+The six standard menu-use checks observed reservations without activation.
+The separate Edit menu activation test needs its own capture. All six
+launches indexed 428 filter and type records and expanded two. The service
+startup check that failed in 371 passed. Each launch used the installed
+and local font paths, with zero observed disk reads attributed to the
+optional XML rules provider. Dedicated damaged-file recovery, locale
+first use and exception propagation checks remain open. Both guests
+stopped. The two private disks and ISO were removed after verification.
+Physical SPARC qualification remains pending.
