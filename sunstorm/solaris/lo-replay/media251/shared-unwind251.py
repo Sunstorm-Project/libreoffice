@@ -134,20 +134,22 @@ def stage_order(folder, program, ordered, image, elf, require):
         path.write_bytes(data)
 
 
-def helper_baseline(source, name, image, elf, require):
-    # Verify the stock ordered build and all three links. The private overlay
-    # changes bootstrap type generation and some local SPARC relocations.
+def overlay_baseline(source, name, image, elf, require):
+    # Reproduce the unmodified link before checking the three private links.
+    reviewed = {
+        'libuno_cppuhelpergcc3.so.3': 'c0f8f01b0110d9657ff7c5cd2bce064cc7fd644df914e5be80ddbfac70d302fb',
+        'libxmlreaderlo.so': '0d26428161cad1c5ddb716819ae9e5b8c28a3b9a9608835a9e57c23cdf86e425',
+    }
     base, control, unwind, shared = (source/mode/name for mode in
                                     ('baseline', 'control', 'unwind', 'shared'))
     data = base.read_bytes()
     expected = control.read_bytes()
     digest = sha256(data + expected + unwind.read_bytes() + shared.read_bytes()).hexdigest()
-    require(digest == 'ce5382a7b9efb130a838b07debb8178d42dfd1d6b67f76c8badd2eebaf26350a',
-            'review helper literal links')
+    require(digest == reviewed[name], ('review private registry links', name))
     original, current = image(base), image(control)
     require(all(getattr(original, k) == getattr(current, k)
                 for k in ('needed', 'defs', 'refs', 'weak_refs'))
-            and contract(elf(data)) == contract(elf(expected)), 'helper literal interface')
+            and contract(elf(data)) == contract(elf(expected)), ('private registry interface', name))
     return data
 
 
@@ -206,8 +208,8 @@ def stage(root, program, image, require, fonts=None, service_links=None,
                         contract(elf(baseline.read_bytes())) == contract(elf(expected)),
                         'type directory interface changed')
                 expected = baseline.read_bytes()
-            elif name == 'libuno_cppuhelpergcc3.so.3':
-                expected = helper_baseline(source, name, image, elf, require)
+            elif name in ('libuno_cppuhelpergcc3.so.3', 'libxmlreaderlo.so'):
+                expected = overlay_baseline(source, name, image, elf, require)
             elif name in services:
                 expected += bytes(padding.get(name, 0))
             require(target.read_bytes() == expected, ('custom client', name))

@@ -104,27 +104,37 @@ def catalog(program):
     static constexpr Index prefixCount = sizeof(prefixes)/sizeof(prefixes[0])-1;
 ''')
     replace('        bytes.reserve(36864);\n', '')
-    section('    unsigned prefix(', '    OUString text(Name key)', '''    Name save(OUString const& value) {
-        const auto length = value.getLength();
-        unsigned h = static_cast<unsigned>(length);
-        for (sal_Int32 i = 0; i < length; ++i) {
-            if (value[i] >= 128) return saveOwned(value);
-            h = 31*h + value[i];
-        }
-        asciiBytes += length;
-        if (length <= 255) {
-            auto b = (h ^ (h >> 16)) & 1023;
-            for (Index k = starts[b]; k < starts[b+1]; k += 2 + bytes[k+1])
-                if (equal(k, value)) return k;
-        }
-        return saveOwned(value);
+    section('    unsigned prefix(', '    OUString text(Name key)', '''    // The immutable dictionary and the mutable registry use one hash.
+    // Only a full comparison can identify an entry in either table.
+    static unsigned bucket(std::u16string_view value) {
+        unsigned h = static_cast<unsigned>(value.size());
+        for (char16_t c : value) h = 31*h + c;
+        return (h ^ (h >> 16)) & 1023;
     }
-    Name saveOwned(OUString const& value) {
-        // Runtime registration, including arbitrarily long or Unicode names.
-        wide.push_back(value);
+    Name save(std::u16string_view value, unsigned b) {
+        if (value.size() <= 255) {
+            for (Index k = starts[b]; k < starts[b+1]; k += 2 + bytes[k+1]) {
+                if (equal(k, value)) {
+                    asciiBytes += value.size();
+                    return k;
+                }
+            }
+        }
+        if (std::all_of(value.begin(), value.end(), [](char16_t c) { return c < 128; }))
+            asciiBytes += value.size();
+        // Own arbitrary XML overrides before the parser advances.
+        wide.emplace_back(value.data(), static_cast<sal_Int32>(value.size()));
         return sizeof(bytes) + wide.size()-1;
     }
 ''')
+    replace('    Index heads[2048] = {};', '    Index heads[1024] = {};')
+    section('    static unsigned bucket(OUString', '    // Prepend during', '')
+    for method in ('bool equal(Name key, ', 'bool append(', 'bool insert('):
+        replace(method+'OUString const& name', method+'std::u16string_view name')
+    replace('n+m != name.getLength()', 'static_cast<std::size_t>(n+m) != name.size()')
+    replace('Index& head = heads[bucket(name)];',
+            'const auto b = bucket(name);\n        Index& head = heads[b];')
+    replace('save(name) : key', 'save(name, b) : key')
     for suffix in (';', ' == name;'):
         replace('if (key & 1)\n            return wide[key >> 1]'+suffix+'\n        Index at = key >> 1;',
                 'if (key >= sizeof(bytes))\n            return wide[key-sizeof(bytes)]'+suffix+
@@ -138,12 +148,55 @@ def catalog(program):
     return text
 
 
+def parser(text):
+    def replace(a, b):
+        nonlocal text
+        if text.count(a) != 1:
+            raise ValueError('review service parser '+a[:72])
+        text = text.replace(a, b)
+
+    name = (here/'service-attribute251.inc').read_text()
+    replace('class Parser {', name+'\nclass Parser {')
+    replace('    OUString currentName251_;\n', '')
+    replace('    OUString getNameAttribute();', '    void getNameAttribute(RegistrationName251& attribute);')
+    replace('    OUString attrName;\n    OString attrConstructor;',
+            '    RegistrationName251 attribute;\n    OString attrConstructor;')
+    replace('attrName = reader_.getAttributeValue(false).convertFromUtf8();',
+            'attribute.read(reader_.getAttributeValue(false), bool(data_->catalog251));')
+    replace('    currentName251_ = attrName;\n', '')
+    replace('catalog251->insert(attrName,', 'catalog251->insert(attribute.view(),')
+    replace('    } else {\n        implementation_ =\n',
+            '    } else {\n        auto const& attrName = attribute.owned;\n        implementation_ =\n')
+    replace('+ attrName\n', '+ OUString(attribute.view())\n')
+    for kind in ('Service', 'Singleton'):
+        replace(f'''    OUString name(getNameAttribute());
+    if (data_->catalog251) {{
+        data_->catalog251->append(name, cppuhelper::ServiceManager::Data::Catalog251::{kind});
+        return;
+    }}''', f'''    RegistrationName251 attribute;
+    getNameAttribute(attribute);
+    if (data_->catalog251) {{
+        data_->catalog251->append(attribute.view(), cppuhelper::ServiceManager::Data::Catalog251::{kind});
+        return;
+    }}
+    auto const& name = attribute.owned;''')
+    replace('OUString Parser::getNameAttribute() {\n    OUString attrName;',
+            'void Parser::getNameAttribute(RegistrationName251& attribute) {')
+    start = text.index('        auto const& id = currentName251_;')
+    end = text.index('        if (attrName.isEmpty())', start)
+    replace(text[start:end], '        attribute.read(bytes, bool(data_->catalog251));\n')
+    replace('    return attrName;\n}', '}')
+    if text.count('attrName.isEmpty()') != 6:
+        raise ValueError('review parser name validation')
+    return text.replace('attrName.isEmpty()', 'attribute.empty()')
+
+
 def generate(program, source, target):
     text = source.read_text()
     original = (here.parent/'service-catalog.inc').read_text()
     if text.count(original) != 1:
         raise ValueError('review original service manager')
-    target.write_text(text.replace(original, catalog(program)))
+    target.write_text(parser(text.replace(original, catalog(program))))
 
 
 def verify(program):

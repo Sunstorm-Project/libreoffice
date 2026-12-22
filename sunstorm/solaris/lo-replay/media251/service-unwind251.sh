@@ -19,6 +19,10 @@ python3 -IB "$recipes/type-directory251.py" "$dest/types"
 cppu=libuno_cppu.so.3
 link_uno251 "$cppu" "workdir/LinkTarget/Library/$cppu.objectlist" "$dest/baseline/$cppu" "${deps[0]}"
 sparc-sun-solaris2.7-strip --strip-unneeded "$dest/baseline/$cppu"
+xml=libxmlreaderlo.so
+python3 -IB "$recipes/xml-reader251.py" "$dest/xml"
+link_uno251 "$xml" "workdir/LinkTarget/Library/$xml.objectlist" "$dest/baseline/$xml" "${deps[0]}"
+sparc-sun-solaris2.7-strip --strip-unneeded "$dest/baseline/$xml"
 for mode in control unwind shared;do
     runtime=${deps[0]}
     flags=()
@@ -33,6 +37,7 @@ for mode in control unwind shared;do
         if [[ $name == libucpfile1.so || $name == libicu*.so.78 ]];then continue;fi
         list=workdir/LinkTarget/Library/$name.objectlist
         if [[ $name == "$cppu" ]]; then list=$dest/types/objects; fi
+        if [[ $name == "$xml" ]]; then list=$dest/xml/objects; fi
         link_uno251 "$name" "$list" \
             "$dest/$mode/$name" "$runtime" "${flags[@]}"
     done <"$recipes/service-unwind251.list"

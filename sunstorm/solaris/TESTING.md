@@ -16454,3 +16454,102 @@ manifest SHA256 is
 No new guest or hardware results. Repeat the integrated 16 MiB
 workload including the outstanding Writer counters. The host replay
 does not measure Solaris memory, editor CPU time or paging.
+
+### Service registration and shared XML decoding (440)
+
+During the 435 blank Calc launch 99 of 871 implementations opened.
+Keep XML in charge of every registration and retain lookup precedence
+and extension behavior. Copy indexed ASCII attributes up to 96 bytes
+into a parser-local UTF-16 array. The packaged maximum is 92. Compare
+full names and own any unrecognized spelling before advancing. The
+dictionary and the live registration chains now use the same hash.
+Reducing 2048 live heads to 1024 removes 4096 bytes from each catalog
+on 32-bit SPARC. Longer names, non-ASCII and mutable registrations use
+the XML span converter. No new provider starts with the catalog.
+
+#### Cross build and native comparison
+
+Repeat the 413 registry-unwind251.sh build, including type-accessors251.py
+and service-attribute251.inc beside service-bank251.py. All 26 original
+objects matched, and only servicemanager.o changed among the trial
+objects. The baseline and other registry libraries matched. Repeat
+check-helper-literals251.sh with the new include directory. All 337
+types and 592 direct members matched on first and repeat access.
+
+    export CPLUS_INCLUDE_PATH=/tmp/check/workdir_for_build/UnpackedTarball/boost
+    python3 -IB "$media/check-service-catalog251.py" "$program" --bench
+    bash "$media/check-service-xml251.sh" "$helper" "$program" \
+        "$previous/servicemanager.cxx" "$work/servicemanager.cxx" "$out"
+
+The XML comparison compiles the actual generated parser, catalog and
+data structures with the corrected native reader for both variants.
+Use the 413 generated manager as previous and the original ordered
+helper source tree as helper. Include both registries in program.
+Run with AddressSanitizer and UndefinedBehaviorSanitizer. The 1363722
+byte dumps agreed with each other and the original reader. They include
+service order, names, constructors, origins and singleton declarations.
+No implementation opened while parsing. Resolving singletons opened 29.
+All 1963 records, 871 implementations, repeated access and full expansion
+passed. Both mutable and indexed paths agreed on long, escaped and Unicode
+names, duplicate attributes, duplicate registrations and missing files.
+
+Medians of 20 native Linux runs after one warmup. Count allocator calls
+from catalog creation to the end of parsing. The counters exclude first
+use, launch overhead, and cleanup. The host uses 64-bit indices.
+
+| Registration metric | Previous | Revised |
+| --- | ---: | ---: |
+| Allocation calls | 2255 | 430 |
+| Cumulative requested bytes | 338545 | 167869 |
+| Additional live bytes | 142802 | 134610 |
+| CPU microseconds | 2994.5 | 2311.0 |
+
+The separate collision fixture deliberately forces every live name
+onto one chain while retaining dictionary checks. Retirement, missing
+services, late registrations and large indices passed. For a matched
+timing control use bench-service-catalog251.py compare with the 413
+service-bank251.py catalog(program) as its third argument. The default
+--bench control predates the dictionary. On identical decoded inputs,
+each opened 114 implementations including singletons. Median host CPU
+microseconds over ten alternating batches of 100 runs were 320 to 263
+for registration, 38 to 38 for singletons, 73 to 74 on first use,
+116 to 119 for ten repeats and 53 to 70 for 1000 probes of the same
+missing name. Shorter chains in the previous table can help misses.
+
+#### XML reader correction
+
+A valid hexadecimal reference for U+1F600 exposed a defect in the
+original XmlReader. Its hexadecimal loop replaced the whole scalar
+with each digit, including the sentinel at the semicolon. Accumulate
+digits and retain the existing Unicode range and XML character checks.
+Span::convertFromUtf8 now releases a partial string before throwing.
+With the original native libxmlreaderlo.so, both `test.&#x1F600;` and
+test. followed by byte FF produced a 28-byte LeakSanitizer report.
+The revised reader accepts the first and rejects the second without a
+leak. Verify decimal, upper and lower hexadecimal and literal equality
+for U+0041, U+00E9, U+03B2, U+1F600 and U+10FFFF. Empty, malformed,
+surrogate, forbidden and out-of-range references were rejected.
+
+Run the XML portion of service-unwind251.sh, including the stock
+baseline and the three links using xml-reader251.py. The two original
+objects reproduced byte for byte. Keep baseline/libxmlreaderlo.so
+with the control, unwind and shared inputs. The helper baseline
+matches the ordered libraries input. The XML baseline matches base.
+Both four-link checks rejected damage to any one input and substitution
+of the previous shared library. The definitions, dependencies and
+strong and weak imports matched in every corresponding link.
+
+Stage the ss2 profile and run check-launch251.py and verify-source.py.
+The audit covered 230 office images and 16 SDK dependencies. Six host
+launcher cases, diagnostics and failure propagation passed. Verified
+3227 hashes and modes against 439. Only the helper and reader changed,
+growing by 840 and 208 installed bytes respectively. Manifest SHA256
+d7afa0267ecda2e414f08523a02bf1e56e71697a94876a300aee8c9f2b791af4.
+
+package-ufs251.py --iso checked the archive contents, hashes and owner
+execute bits for all 3227 files. SHA256 of the local ISO is
+ce9421e4e084e0b7badab00a733befe8f35cfca6b9878fd0b0529ed5d6b91c1e.
+
+No guest or physical results from this change. Include the 437 through
+440 package in the next integrated 16 MiB run. Recheck both Writer
+shutdown counters, service and configuration use and interaction costs.

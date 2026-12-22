@@ -38,7 +38,7 @@ struct OUString : std::u16string {
     using std::u16string::u16string;
     OUString(const char* p, int n, int) { while (n--) push_back(*p++); }
     int getLength() const { return int(size()); }
-    // Force collisions even for completely unrelated names.
+    // Used only by the older benchmark control.
     int hashCode() const { return 0; }
 };
 OUString operator""_ustr(const char16_t* p, size_t n) {return OUString(p,n);}
@@ -206,7 +206,7 @@ int main(){
         C extra;
         std::vector<std::pair<OUString,C::Name>> ids;
         auto put=[&](OUString const& value){
-            auto key=extra.save(value);
+            auto key=extra.save(value, C::bucket(value));
             assert(extra.equal(key,value) && extra.text(key)==value);
             ids.emplace_back(value,key);
         };
@@ -330,11 +330,16 @@ int main(){
     assert(!mix.services.count(u"gone") && !mix.services.count(u"spareAlias"));
 }
 '''
+# Force every live entry into the same chain without changing the
+# immutable dictionary lookup. The XML tests exercise the real distribution.
+if source.count('heads[bucket(name)]') != 3 or source.count('heads[b]') != 1:
+    raise ValueError('review collision fixture')
+collision = source.replace('heads[bucket(name)]','heads[0]').replace('heads[b]', 'heads[0]')
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp)/'catalog'
     subprocess.run(['c++','-std=c++20','-O1','-fsanitize=address,undefined',
                     '-fno-sanitize-recover=all','-x','c++','-','-o',exe],
-                   input=program, text=True, check=True)
+                   input=program.replace(source,collision), text=True, check=True)
     subprocess.run([exe],input=''.join('\n'.join(row)+'\n' for row in records),
                    text=True,check=True)
 print('Registry lookup, service order, collisions, missing names, repeat use and expansion passed')

@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Compare two real XML readers and their complete provider dumps."""
+from pathlib import Path
+from statistics import median
+import subprocess
+
+for version in ('old', 'new'):
+    rows = [list(map(float, line.split())) for line in Path(version+'.stats').read_text().splitlines()]
+    assert len(rows) == 20 and all(len(row) == 4 and min(row) > 0 for row in rows)
+    print(version, 'allocations requested live CPU_us', *map(median,zip(*rows)))
+
+
+def check(mode, args, expected):
+    output = []
+    for version in ('old', 'new'):
+        result = subprocess.run(['./'+version, mode, *args], stdout=subprocess.PIPE)
+        if result.returncode != expected or not result.stdout:
+            raise ValueError((version,mode,result.returncode,args,result.stdout[:160]))
+        output.append(result.stdout)
+    if output[0] != output[1]:
+        raise ValueError((mode,args,output[0][:160],output[1][:160]))
+    return output[0]
+
+
+xml = Path('fixture.rdb').resolve()
+
+
+def document(records):
+    xml.write_text('<components xmlns="http://openoffice.org/2010/uno-components">'
+                   '<component loader="example" environment="gcc3" uri="file:///example.so">'
+                   + records + '</component></components>',encoding='utf-8')
+
+records = []
+for i, text in enumerate(['X'*95, 'Y'*96, 'Z'*97, 'a'*513, 'Béta.β', 'abc&amp;xyz',
+                          'test.\U0001f600', 'Sun', 'com.sun.star.comp.io.Pump']):
+    records.append(f'<implementation constructor="create{i}" name="{text}" single-instance="true">'
+                   f'<service name="{text}"/><service name="shared"/><singleton name="entry{i}"/>'
+                   '</implementation>')
+document(''.join(records))
+for mode in ('indexed', 'mutable'):
+    check(mode, [xml.as_uri()], 0)
+    check(mode, [xml.as_uri(),xml.as_uri()], 3)
+    check(mode, [xml.with_suffix('.absent').as_uri()], 4)
+for mode in ('indexed', 'mutable'):
+    for char in ('A', 'é', 'β', '\U0001f600', '\U0010ffff'):
+        results = []
+        for name in [char, f'&#x{ord(char):X};', f'&#x{ord(char):x};', f'&#{ord(char)};']:
+            document(f'<implementation name="test.{name}"/>')
+            results.append(check(mode, [xml.as_uri()], 0))
+        assert len(set(results)) == 1 and char.encode() in results[0]
+    for bad in ('&#x;', '&#xB;', '&#xD800;', '&#x110000;', '&#xFFFFFFFF;', '&#xzz;', '&#x41'):
+        document(f'<implementation name="prefix.{bad}"/>')
+        check(mode, [xml.as_uri()], 5)
+    document('<implementation name="prefix.bad"/>')
+    xml.write_bytes(xml.read_bytes().replace(b'prefix.bad', b'prefix.\xff'))
+    check(mode, [xml.as_uri()], 5)
+for bad in ['<implementation/>', '<implementation name=""/>', '<implementation name="a" name="b"/>',
+            '<implementation name="a"><service/></implementation>',
+            '<implementation name="a"><service name=""/></implementation>',
+            '<implementation name="a"><singleton name="one" name="two"/></implementation>',
+            records[1]*2,records[4]*2]:
+    document(bad)
+    for mode in ('indexed', 'mutable'):
+        check(mode, [xml.as_uri()], 3)
+print('Indexed and mutable XML, overrides, provider order, duplicates, invalid and missing files matched')
