@@ -14453,3 +14453,58 @@ The verified ISO manifest SHA256 is
 63ba82d355fc690fa126102825da5bbdba1ec1c78b218c5323b2c76a5753db34.
 Measure the trade between immutable pages and heap in the next
 integrated guest workload. SPARC runtime savings remain unverified.
+
+### Read-only configuration access across all editors (412)
+
+Apply config-node-build251.sh to the complete 411 lists with mode
+config-access. The overlay changes the shared configuration provider.
+Enumerate the member directory in its existing order, then include
+valid pending entries in transaction order. Size the result once.
+Name and property existence tests use the directory and the transaction
+without acquiring a child. Keep wildcard locale selection on getChild.
+Plain value reads may share frozen defaults. Writes and descriptor
+resolution still detach. For object reads use the resolved node when
+acquiring the child so a second search is unnecessary.
+
+Use the 411 sanitizer recipe, including the configuration overlays,
+invalid field, missing provider, sequence, registry word and branch
+tests. For a paired access check run check-schema-branches251.sh with
+the matching lists and a directory of its 31 sanitized objects. Pass
+the absolute 411 installed registry for arguments three and four and
+use unused access prior as the final three arguments for 411. Repeat
+with unused access current for 412. Use separate object directories
+and compare access-order.log byte for byte. The driver uses temporary
+in-process contexts. It removes the existing PresenterScreen job
+before testing the empty set and commits the test transactions.
+Leaving the job removal pending in the initial control fixture caused
+a sanitizer leak report. Both completed transactions passed. Abandoning
+pending updates remains a separate lifecycle question.
+
+The 1724 ordered lines matched across initial and repeated queries,
+empty, inserted, renamed and removed entries, changes before and after
+commit, localized labels and drawing settings. Ten rounds listing
+and checking all 243 filters and 185 types required 9820 and 7500
+allocations respectively on 411. Both required 10 on 412, one result
+sequence per round. Querying the drawing settings detached 11 default
+properties on 411 and zero on 412. Changing the Calc overlay flag left
+the Writer default unchanged.
+
+Run bench-filter-fields251.py with the two native test-discovery
+binaries, each followed by the same 411 registry path. Across ten
+alternating pairs requests fell from 4667 to 3793. Median process
+CPU time went from 6.549 to 5.0895 ms. Both retained 144598 additional
+allocated bytes in this test. Run bench-branch-data251.py in the same
+argument order with test-branches and the native program directory
+on LD_LIBRARY_PATH. The Writer, Calc and Impress configuration cases
+retained the same node counts and showed no additional live bytes
+on repeat. These measurements are from native sanitizer fixtures.
+
+Repeat the 411 document link, pair review and package procedure with
+the 411 inputs and the four rebuilt configuration links. Exports,
+strong and weak imports, and dependencies matched. Only libconfigmgrlo.so
+changed among the 3227 files. Its code grew by 1596 bytes, and the
+packaged file went from 562876 to 562868 bytes. The 230 images,
+16 SDK dependencies, six launcher checks, diagnostics, failure
+propagation and ISO verification passed. Manifest SHA256 is
+8fe1da1ca5beaf6b90d5e7f78f58514c9bf19e9c646e07c4d53884db28ff375e.
+Guest CPU, paging and physical performance remain unverified.

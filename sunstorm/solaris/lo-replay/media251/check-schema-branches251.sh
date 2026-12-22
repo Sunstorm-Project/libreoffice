@@ -26,6 +26,15 @@ for file in "${objects[@]}"; do test -f "$(basename "$file")"; done
 libs=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
       -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3
       -l:libuno_sal.so.3)
+if [[ ${6:-} == access ]]; then
+    [[ $7 == prior || $7 == current ]] || exit 2
+    c++ "${flags[@]}" -DSST251_CHECK_ACCESS -no-pie "$here/check-filter-discovery251.cxx" ./*.o "${libs[@]}" -o test-access
+    unset SST251_READ_ONLY_CHECK
+    if [[ $7 == current ]]; then export SST251_READ_ONLY_CHECK=1; fi
+    CONFIGURATION_LAYERS="xcsxcu:file://$4 res:file://$4" UBSAN_OPTIONS=halt_on_error=1 \
+        ./test-access check read access >access-order.log
+    exit 0
+fi
 c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches
 if [[ -f $tree/configmgr/source/registry-words251.hxx ]]; then
     c++ "${flags[@]}" -no-pie "$here/check-registry-words251.cxx" ./*.o "${libs[@]}" -o test-words

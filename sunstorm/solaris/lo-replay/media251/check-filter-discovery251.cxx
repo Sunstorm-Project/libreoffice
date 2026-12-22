@@ -99,6 +99,10 @@ public:
     Sequence<OUString> SAL_CALL getAvailableServiceNames() override { std::abort(); }
 };
 
+#ifdef SST251_CHECK_ACCESS
+#include "check-config-access251.inc"
+#endif
+
 int main(int argc, char**)
 try {
     rtl::Reference<MissingProvider> missing(new MissingProvider);
@@ -156,6 +160,9 @@ try {
         std::puts("override, missing provider, repeated error and unrelated reads passed");
         return 0;
     }
+#ifdef SST251_CHECK_ACCESS
+    if (argc == 4) return checkAccess251(components, filters, types, *missing);
+#endif
     auto base = properties();
     auto initialRequests = requests;
     auto heap = __sanitizer_get_current_allocated_bytes();
