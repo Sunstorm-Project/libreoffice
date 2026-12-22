@@ -65,8 +65,9 @@ def arguments(argv):
         ('runtime-exports', 'runtime/exports'), ('shared-unwind', 'runtime/standard'),
         ('font-unwind', 'runtime/fonts'), ('shared-fonts', 'graphics/shared-fonts'),
         ('installed-fonts', 'graphics/fonts'), ('graphics-calls', 'graphics/calls'),
-        ('glyph-slots', 'graphics/glyphs'), ('verify-context', 'verification/context'),
-        ('xml-operations', 'verification/operations'), ('phase-watch', 'native/watch251'),
+        ('drawing-order', 'graphics/ordered'), ('glyph-slots', 'graphics/glyphs'),
+        ('verify-context', 'verification/context'), ('xml-operations', 'verification/operations'),
+        ('phase-watch', 'native/watch251'),
         ('interaction-handler', 'native/libsstinteraction.so'), ('font-cache', 'native/font-cache251'),
         ('query-demand', 'native/librdf-lo.so.0'), ('compact-sal', 'native/libuno_sal.so.3'),
         ('calc-dialogs', 'native/libsstscdialogs.so'), ('tag-demand', 'native/libi18nlangtag.so'),
@@ -166,6 +167,8 @@ def link_desktop(args, out, paths):
 
 
 def assemble(args):
+    require(not args.drawing_order or (args.glyph_slots and args.installed_fonts),
+            'SS2 drawing layout requires matched glyph slots and fonts')
     require(not args.glyph_slots or args.graphics_calls,
             'private Pixman slots require --graphics-calls')
     require(not args.support_index or args.bound_layout,
@@ -468,8 +471,25 @@ def assemble(args):
             rel = program/'libpixman-1.so.0'
             control, trial = (args.glyph_slots/k/rel.name for k in ('control', 'trial'))
             require(control.read_bytes() == (out/rel).read_bytes(), 'wrong Pixman control')
-            graphics['verify_slots'](control, trial)
+            graphics['verify_graphics'](control, trial)
             replace(out, paths, rel, trial.read_bytes())
+        if args.drawing_order:
+            # The linker checked each function against the exact input
+            # library before stripping. Verify both sides again at staging.
+            for name, old, new in (
+                ('libcairo-lo.so.2',
+                 '61268e4c7555a43a2dc079952ca0a145ab7d8392fecc1c1f31dfc4607df66671',
+                 '6585290c96ac771722705f091ed06a8b06617cf1c815cc0460be6e929ea5f140'),
+                ('libpixman-1.so.0',
+                 '6bbd5a627bef124ef156ceebf8c57daedee1975ecd5c78fae342f7083d6747e3',
+                 '1169af08d6203f9812a99f78ad06e4f24aa578649233c9098dcd99c3103e4ed7'),
+            ):
+                rel = program/name
+                candidate = args.drawing_order/name
+                require(digest(out/rel) == old and digest(candidate) == new,
+                        'review SS2 drawing link for '+name)
+                graphics['verify_graphics'](out/rel, candidate)
+                replace(out, paths, rel, candidate.read_bytes())
         if args.verify_context:
             require(args.shared_unwind, 'Verification service requires shared exception runtime')
             rel = program/'libxmlsecurity.so'
@@ -681,6 +701,11 @@ def assemble(args):
                     image = audit['Image'](client)
                     require(not retired.intersection(image.refs | image.weak_refs),
                             ('Removed language hash consumer',client.name))
+        if args.drawing_order:
+            for name in ('libcairo-lo.so.2', 'libpixman-1.so.0'):
+                graphics['verify_placement'](args.drawing_order/name, out/program/name)
+            name = 'libfontconfig-lo.so.1.16.1'
+            graphics['verify_placement'](args.installed_fonts/'ordered'/name, out/program/name)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         audit['manifest'](package)

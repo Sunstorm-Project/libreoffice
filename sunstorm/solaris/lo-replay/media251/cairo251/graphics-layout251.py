@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Place separately compiled font functions using the matching SS2 control."""
+"""Place separately compiled graphics functions using the matching SS2 control."""
+from collections import Counter
 from pathlib import Path
 import re
 import runpy
@@ -10,11 +11,22 @@ root = Path(__file__).resolve().parent.parent
 blocks = runpy.run_path(str(root/'block-order251.py'))
 
 
+profiles = {'font': (692, 602), 'cairo': (680, 680), 'pixman': (101, 101)}
+
+
 def functions(path):
-    rows = list(blocks['functions'](path))
-    result = {name: (pos, size) for name, pos, size in rows}
-    if len(rows) != len(result) or not rows:
-        raise ValueError('ambiguous font symbols')
+    rows = sorted(blocks['functions'](path))
+    # Only unique symbols are eligible for ordering. Local names shared
+    # across units stay in input order and are checked by occurrence.
+    counts = Counter(name for name, _, _ in rows)
+    seen = Counter()
+    result = {}
+    for name, pos, size in rows:
+        seen[name] += 1
+        key = name if counts[name] == 1 else (name, seen[name])
+        result[key] = pos, size
+    if not result:
+        raise ValueError('missing graphics symbols')
     return result
 
 
@@ -30,8 +42,8 @@ def train(control, trace):
         print(name, hex(mask))
 
 
-def profile(work):
-    path = Path(__file__).with_name('font-phases251.list')
+def profile(work, lib):
+    path = Path(__file__).with_name(lib+'-phases251.list')
     header, *rows = path.read_text().splitlines()
     reference = {name for name, _, _ in blocks['functions'](work/'control/linked', header.split())}
     weights = {}
@@ -44,13 +56,13 @@ def profile(work):
         weights[name] = mask
     trial = functions(work/'trial/linked')
     selected = {name: mask for name, mask in weights.items() if name in trial}
-    if len(weights) != 692 or len(selected) != 602:
-        raise ValueError(('review font profile', len(weights), len(selected)))
+    if (len(weights), len(selected)) != profiles[lib]:
+        raise ValueError(('review graphics profile', len(weights), len(selected)))
     return trial, selected
 
 
-def order(work):
-    trial, weights = profile(work)
+def order(work, lib='font'):
+    trial, weights = profile(work, lib)
     # Give widely shared functions the first pages. Keep adjacent functions
     # from the same object together within each group of identical masks.
     selected = sorted(weights, key=lambda k: (-weights[k].bit_count(), weights[k], trial[k][0]))
@@ -138,22 +150,25 @@ def verify_code(old, new, before, after):
         code(name, pos, pos, size)
 
 
-def compare(work):
-    before, selected = profile(work)
+def compare(work, lib='font'):
+    before, selected = profile(work, lib)
     split, after = [functions(work/d/'linked') for d in ('sectioned', 'ordered')]
     for candidate in (split, after):
         if {k:v[1] for k,v in before.items()} != {k:v[1] for k,v in candidate.items()}:
-            raise ValueError('changed font function inventory')
+            raise ValueError('changed graphics function inventory')
     verify_code(work/'trial/linked', work/'ordered/linked', before, after)
     counts = []
     for bit in [1<<i for i in range(1, 32)] + [0xfffffffe]:
         counts.append([pages(s, selected, bit) for s in (before, split, after)])
     if any(z > x for x, _, z in counts) or counts[-1][-1] >= counts[-1][0]:
-        raise ValueError(('review font coverage', counts))
+        raise ValueError(('review graphics coverage', counts))
     print('phase pages', counts)
     print('sum of phases', *map(sum, zip(*counts[:-1])))
     print('all phases', *counts[-1])
 
 
 if __name__ == '__main__':
-    {'train': train, 'order': order, 'compare': compare}[sys.argv[1]](*map(Path, sys.argv[2:]))
+    if sys.argv[1] == 'train':
+        train(*map(Path, sys.argv[2:]))
+    else:
+        {'order': order, 'compare': compare}[sys.argv[1]](Path(sys.argv[2]), *sys.argv[3:])

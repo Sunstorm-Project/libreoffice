@@ -11652,7 +11652,7 @@ parser and has the same text digest. Use the following host commands.
     fc=libfontconfig-lo.so.1.16.1
     cmp "$program327/$fc" "$fontbuild/control/$fc"
     python3 "$ss2/executed251.py" "$vm327/blocks52" "$program327/$fc" >"$work/font.trace"
-    python3 "$media/cairo251/font-layout251.py" train \
+    python3 "$media/cairo251/graphics-layout251.py" train \
         "$fontbuild/control/linked" "$work/font.trace" >"$work/font-phases251.list"
     cmp "$work/font-phases251.list" "$media/cairo251/font-phases251.list"
 
@@ -11700,3 +11700,70 @@ Repeat the 371 workload and the 372 service checks in the next combined
 guest run. Verify font selection, rendered content, first-use paths,
 paging and CPU. The page counts describe placement only. Guest savings
 and physical operation remain unverified.
+
+### Shared layout for Cairo, Pixman and the font library (375)
+
+The graphics-layout251.py helper used in 374 now checks all three
+libraries. In the cross-build container, use fresh output directories
+and the graphics inputs from 374. Keep the original shared-fonts and
+glyphs pairs for control checks. The full SS2 assembly also requires
+graphics/ordered containing just the two new stripped libraries.
+
+    (cd "$drawbuild" && bash "$media/cairo251/drawing-link251.sh" "$inputs/graphics")
+    cp -R "$drawbuild/ordered" "$inputs/graphics/ordered"
+
+For profile review repeat the section 374 trace extraction with the
+Cairo and Pixman program images from 327. Run graphics-layout251.py train
+against the corresponding cairo/control/linked and pixman/control/linked
+images. Compare with cairo-phases251.list and pixman-phases251.list.
+The trace extractor found one base per image with 85 and 18 supporting
+pages respectively. The profiles include 680 Cairo and 101 Pixman
+functions. The Pixman control precedes the change in 345. The trial
+and ordered builds both include the on-demand glyph vector.
+
+The builder replays 137 Cairo and 32 Pixman units from the same Ninja
+commands and the existing source generators for palette reads, partial
+uploads, paint bands and bounded glyph caches. Only the historical
+Cairo control maps the temporary source directory to the original
+spelling in __FILE__. The current link uses the relative source path.
+The two original stripped controls and the 345 glyph library matched
+their raw build inputs byte for byte. Repeating the combined build
+reproduced both unstripped ordered libraries and the 374 font library.
+
+The helper selects only unambiguous names for placement. It compares
+duplicate local functions by occurrence in address order. The new links
+preserved 3,333 Cairo and 985 Pixman named functions with positive sizes.
+Separate altered copies of each library were rejected for changes in
+an initialization call, a dynamic symbol, a relative address, a constant
+and a code instruction. The complete assembly checks the paired inputs,
+the output hashes, dynamic contracts and final installed code, symbol
+values and allocated data after lookup table processing.
+
+Use the same 4 KiB whole-function coverage calculation as in 374. The
+three libraries occupy separate files. Each cell gives the original
+and ordered page counts for the selected function names.
+
+| Editor | Cairo | Pixman | Fontconfig and FreeType | Sum |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 99 to 41 | 25 to 8 | 128 to 66 | 252 to 115 |
+| Writer | 105 to 43 | 25 to 7 | 119 to 56 | 249 to 106 |
+| Draw | 104 to 45 | 29 to 9 | 119 to 56 | 252 to 110 |
+| Union | 107 to 45 | 29 to 9 | 128 to 66 | 264 to 120 |
+
+None of the 31 individual phase counts grew. The union covers 144 fewer
+pages across the three files. The stripped sizes were unchanged. The
+difference cannot establish resident memory or disk savings.
+
+Run check-flat251.py, check-flat-read251.py, check-flat-rect251.py and
+check-paint-bands251.py in media251 and the native Pixman test from 345.
+The host runs passed 256 palette indices, 72 XImage cases, 522 rectangles
+per byte order, 32,767 widths, 13 clipped pairs, 32,768 handles and seven
+allocation failures with retries. The upstream glyph test checksum was
+FA478A79. These host probes exercise the source algorithms. The SPARC
+links still require the combined 16 MiB guest workload and render checks.
+
+Both complete package runs passed the image and launcher checks and
+produced the same 3,226-file manifest. Only libcairo-lo.so.2 and
+libpixman-1.so.0 changed relative to 374. Manifest SHA256
+
+    9e82207a24b6e32cad9efcef45f92cc674e1b06c3e255a78c58884e2b493fa7c

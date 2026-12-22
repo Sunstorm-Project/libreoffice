@@ -46,7 +46,7 @@ for mode in original sectioned ordered;do
     if [[ $mode == ordered ]];then
         mkdir "$folder"
         input=$dest/sectioned
-        python3 -B "$recipes/font-layout251.py" order "$dest"
+        python3 -B "$recipes/graphics-layout251.py" order "$dest"
         order=(-Wl,--section-ordering-file="$dest/order.ld")
     fi
     (
@@ -60,5 +60,5 @@ for mode in original sectioned ordered;do
     )
     if [[ $mode == original ]];then cmp "$dest/trial/$fc" "$folder/$fc";fi
 done
-python3 -B "$recipes/font-layout251.py" compare "$dest"
+python3 -B "$recipes/graphics-layout251.py" compare "$dest"
 cmp "$dest/original/linked" "$dest/trial/linked"

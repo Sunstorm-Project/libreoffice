@@ -20,23 +20,41 @@ def slots(image):
     return result
 
 
-def verify_slots(control, trial):
+def verify_graphics(control, trial):
+    name = control.name
+    require(name == trial.name and name in ('libpixman-1.so.0', 'libcairo-lo.so.2'),
+            'wrong graphics pair')
     images = [Elf(f.read_bytes()) for f in (control, trial)]
-    require(images[0].bytes('.text') != images[1].bytes('.text'), 'unchanged glyph code')
+    require(images[0].bytes('.text') != images[1].bytes('.text'), 'unchanged graphics code')
     for image in images:
         tags = list(struct.iter_unpack('>II', image.bytes('.dynamic')))
         sonames = [image.t[i:image.t.index(0, i)] for t, i in tags if t == 14]
-        require(sonames == [b'libpixman-1.so.0'] and not any(t in (15, 22, 29) for t, _ in tags),
-                'unexpected Pixman SONAME, search path or text relocations')
+        require(sonames == [name.encode()] and not any(t in (15, 22, 29) for t, _ in tags),
+                'unexpected graphics SONAME, search path or text relocations')
 
     def contract(image):
         return Counter((image.names[i], s[3], s[4], bool(s[5]), s[2] if s[3] & 15 == 1 else 0)
                        for i,s in enumerate(image.sy) if s[3] >> 4)
 
-    require(contract(images[0]) == contract(images[1]), 'changed Pixman symbols')
-    require(Image(control).needed == Image(trial).needed, 'changed Pixman dependencies')
+    require(contract(images[0]) == contract(images[1]), 'changed graphics symbols')
+    require(Image(control).needed == Image(trial).needed, 'changed graphics dependencies')
     require(Counter(slots(images[0]).values()) == Counter(slots(images[1]).values()),
-            'changed Pixman PLT dependencies')
+            'changed graphics PLT dependencies')
+
+
+def verify_placement(original, installed):
+    # Package preparation reorders lookup strings and rebuilds the hash.
+    # The code locations and all symbol values must survive that step.
+    left, right = (Elf(p.read_bytes()) for p in (original, installed))
+    for name, header in left.sec.items():
+        if header[2] & 2:
+            require(right.sec[name] == header, ('graphics section changed', installed, name))
+            if header[1] != 8 and name not in ('.hash', '.dynsym', '.dynstr'):
+                require(left.bytes(name) == right.bytes(name),
+                        ('graphics content changed', installed, name))
+    require([(n, *s[1:]) for n, s in zip(left.names, left.sy)]
+            == [(n, *s[1:]) for n, s in zip(right.names, right.sy)],
+            ('graphics symbol changed', installed))
 
 
 def compare(before, after, providers):
