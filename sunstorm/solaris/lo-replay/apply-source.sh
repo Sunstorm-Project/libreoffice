@@ -16,6 +16,7 @@ apply() {
 # Solaris desktop and local service policy
 apply local-only
 apply desktop-port
+apply source-messages
 python3 -E extension-policy.py listeners "$src/linguistic/source/lngsvcmgr.cxx" \
     "$src/svx/source/smarttags/SmartTagMgr.cxx"
 

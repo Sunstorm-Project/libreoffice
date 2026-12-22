@@ -11,6 +11,25 @@ use = runpy.run_path(str(here/'discovery-use251.py'))
 width = runpy.run_path(str(here/'request-width251.py'))
 
 
+class LaunchContext(unittest.TestCase):
+    def test_prelaunch(self):
+        read = runpy.run_path(str(here/'check-service-startup251.py'))['launch_context']
+        pages = 'available251 4096 4096 177'
+        first = 'watch251 1'
+        msg = 'messages251 source=1'
+        def parse(*rows):
+            return read('\r\n'.join(rows), 16)
+
+        self.assertEqual(parse(pages, first, msg, msg), (16384, 708, 2))
+        for changes in ('4096 4100 0', '8192 2048 2049', '4096 4096 -1',
+                        '3072 100 2', '0 100 0', '4096 x 1', '8192 2048 1 extra'):
+            self.assertRaises(ValueError, parse, 'available251 '+changes, first, msg)
+        for rows in ((first, msg), (first, pages, msg), (pages, pages, first, msg),
+                     (pages, first), (pages, first, msg, 'messages251 source=0'),
+                     (pages, first, 'messages251 junk'), (pages, msg)):
+            self.assertRaises(ValueError, parse, *rows)
+
+
 class Discovery(unittest.TestCase):
     inventory = dict(Filter=243, Types=185)
     row = b'discovery251 filters=243 types=185 reuse=3 expanded=2 direct=0\r\n'

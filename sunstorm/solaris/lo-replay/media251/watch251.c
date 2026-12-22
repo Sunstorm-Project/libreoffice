@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <time.h>
 #include <errno.h>
+#include <string.h>
 #define MS(x) ((unsigned long)(x).tv_sec*1000UL+(x).tv_nsec/1000000UL)
 static int sample(int argc,char **argv){
     char name[64];
@@ -48,6 +49,18 @@ static int sample(int argc,char **argv){
 
 int main(int argc,char **argv){
     const char *phase=getenv("SST251_PHASE_MARKS");
+    if(argc==2 && !strcmp(argv[1],"--available")){
+        long size=sysconf(_SC_PAGESIZE);
+        long total=sysconf(_SC_PHYS_PAGES);
+        long available=sysconf(_SC_AVPHYS_PAGES);
+        if(size<=0 || size%1024 || total<=0 || available<0 || available>total){
+            fprintf(stderr,"watch251 invalid page counts %ld %ld %ld\n",size,total,available);
+            return 7;
+        }
+        if(printf("\navailable251 %ld %ld %ld\n",size,total,available)<0 ||
+           fflush(stdout)!=0)return 8;
+        return 0;
+    }
     int status=sample(argc,argv);
     if(phase && phase[0]=='1' && !phase[1]){
         /* The launcher creates a private working directory for every run.

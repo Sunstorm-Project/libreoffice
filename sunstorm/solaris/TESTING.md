@@ -15238,3 +15238,79 @@ no QEMU process page-ins or host swap-out. The host swapped out
 during 416. These single runs establish neither a causal explanation
 for the regression nor a speedup. Both guests exited and their private
 overlays were removed. Physical SPARC qualification remains pending.
+
+### English resource startup and pre-launch memory measurements (422)
+
+The 416 execution trace included Boost.Locale generator, backend and
+message loading code. The 420 package contains no .mo files. On an
+ordinary Translate::Create cache miss for en_US.UTF-8, check the
+requested domain in both en_US/LC_MESSAGES and en/LC_MESSAGES below
+the configured resource root. Only two ENOENT results permit a source
+domain. Keep the existing locale generator for catalog files, errors,
+encoding suffixes, other locales and unsupported paths. Preserve the
+textdomain binding, locale information and the original cache. Boost
+can discard non-ASCII source bytes without a message facet. Install
+a UTF-8 identity facet and let Boost select singular and plural forms.
+
+Use apply-source.sh for a fresh export. For a desktop replay, rerun
+desktop-objects251.py changed_sources on the 420 input before
+type-desktop251.py. Compare the complete set of generated paths with
+the desktop inventory. The earlier count of seven was stale after
+the 420 shape change. All nine matched the source replay. Removing,
+substituting and adding one path per contributor failed in 27 cases.
+
+For the incremental build, compile unotools/source/i18n/resmgr.cxx
+with the original utl recipe and desktop flags. The source export
+lacks Git metadata. Its 39308-byte control matched the 420 object
+exactly. Substitute the 50204-byte object in a copy of that profile.
+Before the independent control and class-runtime251.sh links, from
+lo-replay run the following with an unused output path.
+
+    python3 -IB source-messages.py --order "$old/order.ld" "$fresh"
+    cp "$fresh" "$profile/order.ld"
+    python3 -IB media251/check-source-messages251.py "$source" "$changed" "$hostBoost"
+
+The host test compiles the generated branch with a fixture for the
+resource path and cache key, Boost.Locale, ASan and UBSan. Five empty
+domains, Unicode, plurals, locale fields and repeat access passed.
+Two real msgfmt catalogs in the respective search directories returned
+custom text on first use and retained it on a cache hit after removal.
+The test checks error and override routing and rejects changed source
+anchors and invalid link selectors. The in-place edit and desktop
+overlay generated identical resource sources.
+
+An initial emplace edit lost a weak hash lookup export. Retain the
+original assignment in both paths. The first unplaced link failed
+check-class-runtime251.py at offset 1582880. The two new local
+read-only data sections must precede the trial-only class descriptors.
+After ordering, all 6602 fixed pointers passed. The control and trial
+retained their 17842 and 17851 dynamic symbol contracts. Trial text
+grew by 1068 bytes. Repeat the 420 plain stage, name refresh and
+integrated SS2 stage using the new trial, control and rebuilt watcher.
+
+    bash media251/watch251.sh "$watchBuild"
+    python3 -IB media251/check-launch251.py
+    python3 -IB ss2-16/check-usage-reports251.py
+
+Build the watcher in a copy of media251 and supply watch251 as the
+native phase watcher before staging. All six launcher cases, unmarked
+launch, error propagation and seven reporting tests passed. The 3435
+name offsets passed static checks. All 61 changed office images kept
+dependencies, SONAME, definitions and strong and weak imports. Only
+soffice.bin grew, by 1544 bytes. The separate watcher gained fprintf
+and strcmp from libc and grew by 480 bytes. The integrated stage
+checked 230 office images, 16 SDK dependencies and 3227 files.
+Staged manifest SHA256
+f51aa0481c61f052db498450103b8ce20d513c5bcea6c1070d8dc0c9f41b3d16.
+
+For the next integrated English workload, include --check-launch-context
+alongside --check-deferred in check-service-startup251.py. Require a
+single available251 before the first watch251 sample and source-only
+messages251 events for each open and reopen. The short-lived watcher
+reads the Solaris physical and available page counters after document
+staging and before executing LibreOffice. The counters include that
+watcher's own presence. Treat its I/O as part of the launch window.
+Older guests lack this sample. Do not infer pre-launch free memory from
+the first vmstat row, which includes statistics since boot. Guest
+compatibility, provider activity, performance and physical hardware
+remain unverified for this build.

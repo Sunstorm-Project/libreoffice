@@ -134,7 +134,24 @@ def check_deferred(program, ufs, run):
         raise ValueError(('optional reads in ordinary workload', errors))
 
 
-def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False):
+def launch_context(raw, curve_ram):
+    rows = raw.splitlines()
+    pages = [i for i,s in enumerate(rows) if s.startswith('available251')]
+    first = [i for i,s in enumerate(rows) if s == 'watch251 1']
+    if len(pages) != 1 or len(first) != 1 or pages[0] >= first[0]:
+        raise ValueError('missing, late or duplicate pre-launch memory sample')
+    marker, size, total, free = rows[pages[0]].split()
+    size, total, free = int(size), int(total), int(free)
+    if (marker != 'available251' or size <= 0 or size % 1024 or size & (size-1)
+            or not 0 <= free <= total or not 0 < size*total <= curve_ram*1024**2):
+        raise ValueError('invalid physical page counts')
+    messages = [s for s in rows if s.startswith('messages251')]
+    if not messages or any(s != 'messages251 source=1' for s in messages):
+        raise ValueError(('expected source messages in the English workload', messages))
+    return size*total//1024, size*free//1024, len(messages)
+
+
+def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False):
     program = tree/'libreoffice/program'
     implementations = set()
     names = set()
@@ -185,6 +202,10 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False):
         for mode in ('open','reopen'):
             key = app+'-'+mode
             raw = (vm/folder/(key+'.log')).read_bytes().decode('ascii',errors='replace')
+            if context:
+                total, free, domains = launch_context(raw, curve_ram)
+                print(key, 'physical_KiB', total, 'available_before_exec_KiB', free,
+                      'source_domains', domains)
             if installed_fonts:
                 dirs = [s for s in raw.splitlines() if s.startswith('fontdirs251 ')]
                 cache_events = [s.split() for s in raw.splitlines() if s.startswith('fontmap251 ')]
@@ -249,5 +270,8 @@ if __name__ == '__main__':
     parser.add_argument('--curve-ram', type=int, choices=(16, 32, 48, 64), default=16)
     parser.add_argument('--check-deferred', action='store_true',
                         help='verify unused providers in the standard three-editor workload')
+    parser.add_argument('--check-launch-context', action='store_true',
+                        help='require pre-launch physical memory and source-only message domains')
     args = parser.parse_args()
-    check(args.tree, args.install, args.vm, args.ufs, curve_ram=args.curve_ram, deferred=args.check_deferred)
+    check(args.tree, args.install, args.vm, args.ufs, curve_ram=args.curve_ram, deferred=args.check_deferred,
+          context=args.check_launch_context)

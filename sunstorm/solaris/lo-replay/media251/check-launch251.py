@@ -37,10 +37,17 @@ echo sample
 if test "$#" = 1; then exec /bin/sleep 20; fi''')
     script(root/'sleep','exit 0')
     (base/'start-prng.sh').write_text('echo ready >> "$ROOT/events"\n')
-    script(media/'watch251','''echo row
+    script(media/'watch251','''if test "$1" = --available; then
+    test "$FAIL" != available || exit 7
+    echo available >> "$ROOT/events"
+    echo available251 4096 4096 1024
+    exit 0
+fi
+echo row
 echo "$$ 0" >watch.done''')
     script(base/'soffice.bin','''target="${!#}"
 test -s "$target" || exit 7
+echo run >> "$ROOT/events"
 echo "$PWD $target" >> "$ROOT/targets"
 /bin/sleep 0.1
 test "$FAIL" != office || exit 5''')
@@ -60,8 +67,15 @@ test "$FAIL" != office || exit 5''')
     assert len((root/'reports').read_text().splitlines())==15
     subprocess.run([media/'office-run.sh','writer'],env=env,check=True,stdout=subprocess.PIPE,timeout=8)
     assert (root/'samples').read_text().splitlines()[-1]=='5 6'
-    for failure in ('vmstat','office'):
+    assert (root/'events').read_text().splitlines()==['ready','available','run']*7
+    unmarked = dict(env, SST251_PHASE_MARKS='0')
+    subprocess.run([media/'office-run.sh','writer'],env=unmarked,check=True,stdout=subprocess.PIPE,timeout=8)
+    assert (root/'events').read_text().splitlines()[21:]==['ready','run']
+    for failure in ('available','vmstat','office'):
+        before = (root/'targets').read_bytes()
         result = subprocess.run([media/'exercise251.sh','calc'],env=dict(env,FAIL=failure),
                                 capture_output=True,timeout=8)
         assert result.returncode and 'failed251 calc-test' in (root/'serial').read_text()
+        if failure=='available':
+            assert before == (root/'targets').read_bytes()
     print('Six launches, standalone diagnostics and failure propagation passed')

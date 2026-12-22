@@ -205,7 +205,19 @@ def gbuild_unit(table, src, generated, changed, unit, target):
     return args
 
 
+def check_changed(rewritten, units):
+    expected = {'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
+                'framework/source/loadenv/loadenv', 'framework/source/services/pathsettings',
+                'svx/source/svdraw/svdmodel', 'svx/source/unodraw/unoshtxt',
+                'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',
+                'vcl/source/helper/commandinfoprovider'}
+    usable = {s for s, f, _ in units.values() if not f}
+    if rewritten != expected or not rewritten <= usable:
+        raise ValueError(('wrong source overlay', expected ^ rewritten, rewritten - usable))
+
+
 def changed_sources(src, changed):
+    runpy.run_path(str(here.parent/'source-messages.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'shape-hyphenation.py'))['apply'](src, changed)
     commands251 = runpy.run_path(str(here/'command-index251.py'))
     for recipe in ('path-storage251.py', 'access-cache251.py', 'drawing-demand251.py'):
@@ -266,8 +278,7 @@ def rebuild(pack, src, build, out, jobs):
     changed = out/'changed'
     changed_sources(src, changed)
     rewritten = {str(p.with_suffix('')) for p in files(changed) if p.suffix == '.cxx'}
-    if len(rewritten) != 7 or not rewritten <= {s for s, f, _ in units.values() if not f}:
-        raise ValueError(('wrong source overlay', rewritten))
+    check_changed(rewritten, units)
 
     def compile_unit(name):
         stem, file, options = units[name]
