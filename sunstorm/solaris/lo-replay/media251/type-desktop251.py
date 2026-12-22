@@ -71,7 +71,9 @@ def units(profile, names):
 
 
 def command(table, src, build, sources, unit, target, overlay):
-    args = desktop['gbuild_unit'](table, src, sources/'sources', sources/'changed', unit, target)
+    generated = sources/'sources' if sources else None
+    changed = sources/'changed' if sources else None
+    args = desktop['gbuild_unit'](table, src, generated, changed, unit, target)
     if 'split' in unit[2].split('+'):
         args.append('-ffunction-sections')
     if overlay:
@@ -82,13 +84,13 @@ def command(table, src, build, sources, unit, target, overlay):
     return args
 
 
-def rebuild(src, build, sources, profile, link, out, jobs):
-    plan = units(profile, contributors(link))
+def compile_pairs(src, build, sources, plan, originals, out, jobs, libraries=None):
     out.mkdir()
     overlay = out/'normal'
     runpy.run_path(str(here/'type-accessors251.py'))['overlay'](
         build/'workdir/UnoApiHeadersTarget/udkapi/normal', overlay)
-    table = desktop['recipes']({unit[0] for unit in plan.values()}, src, build, out/'commands')
+    table = desktop['recipes']({unit[0] for unit in plan.values()}, src, build, out/'commands',
+                               libraries or desktop['libraries'])
 
     def compile_pair(name):
         for mode in ('control', 'trial'):
@@ -98,11 +100,17 @@ def rebuild(src, build, sources, profile, link, out, jobs):
                            overlay if mode == 'trial' else None)
             with target.with_suffix('.log').open('x') as log:
                 subprocess.run(args, cwd=src, stdout=log, stderr=subprocess.STDOUT, check=True)
-            if mode == 'control' and target.read_bytes() != (profile/name).read_bytes():
-                raise ValueError(('different desktop object', name))
+            if mode == 'control' and target.read_bytes() != originals[name].read_bytes():
+                raise ValueError(('different control object', name))
 
     with ThreadPoolExecutor(jobs) as pool:
         list(pool.map(compile_pair, plan))
+
+
+def rebuild(src, build, sources, profile, link, out, jobs):
+    plan = units(profile, contributors(link))
+    originals = {name: profile/name for name in plan}
+    compile_pairs(src, build, sources, plan, originals, out, jobs)
     shutil.copytree(profile, out/'profile')
     for name in plan:
         shutil.copyfile(out/'trial'/name, out/'profile'/name)

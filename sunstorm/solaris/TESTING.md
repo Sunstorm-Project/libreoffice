@@ -14137,3 +14137,130 @@ ISO file checks passed. The manifest SHA256 is
 39f8d129e326eab3f6a512deb06d85a2b2141b9e3ea49dbe1eaa492f7662063f.
 Measure the new executable and libraries together before assigning
 any change to RAM, guest reads or latency.
+
+### Integrated SS2 measurement of 401 through 407
+
+This run measures 407 before the 408 compiler changes. Repeat the 403
+procedure with the 407 package manifest and 400 as the reference.
+Use the 395 run as the prior lower-traffic comparison. The 64 MiB
+installation was shut down before measuring a separate 16 MiB SS2
+overlay in QEMU with Solaris 2.5.1, CDE, eight-plane X, 43 fonts and
+a 4194304 byte/s disk ceiling. The ceiling limits throughput only.
+No physical machine was tested.
+
+The 31 phases and 269 attributed file rows agreed with the trace.
+The 400 run had 271 rows. The two absent paths were the Solaris
+automountd executable and librpcsvc.so.1, totaling 76 KiB in 400.
+Count reads and writes over the guest, including swap in total reads.
+The CPU, fault and peak columns cover LibreOffice. Runs include both
+launches per editor, editing, scrolling, saving and exits, one editor
+at a time. The peaks are sampled.
+
+| Build or editor | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 395 | 1256.744 | 273.734 | 210.329 | 102.064 | 149555 | 9640 | 4224 |
+| 400 | 1318.305 | 290.773 | 216.195 | 112.142 | 156227 | 9440 | 4160 |
+| 407 | 1241.919 | 269.301 | 204.276 | 141.058 | 146397 | 9784 | 4112 |
+| Calc 407 | 396.490 | 79.781 | 63.368 | 31.021 | 46755 | 9784 | 3288 |
+| Writer 407 | 399.911 | 86.848 | 62.184 | 52.693 | 46838 | 9352 | 3304 |
+| Draw 407 | 445.518 | 102.672 | 78.725 | 57.344 | 52804 | 9416 | 4112 |
+
+Against 400, the six launch intervals saved 67.200 MiB of reads.
+Interaction saved 12.362 MiB. Save and exit traffic rose by 1.285
+and 2.524 MiB respectively. Against 395 only Calc reduced overall
+reads. The difference across the whole suite was 14.825 MiB.
+The six launch intervals read 505.467 MiB from the installation with
+368.173 MiB repeated during the same launch. Of that, 292.361 MiB
+came from ranges repeated during every launch, including 151.914 MiB
+in soffice.bin. Counts include filesystem read-ahead.
+
+Keep the CPU regression open. Writer save alone rose from 2.695 s
+to 14.036 s with 3895 and 3784 major faults respectively. In the 407
+writer-open.txt sample stream, subtract sample 289 from 290. One
+12-second guest interval contributed 11.729 s user and 0.340 s system
+CPU with 1251 major faults. Independently, run cpu-windows251.py
+host_context between the last writer-back and writer-save markers.
+The 407 host recorded 246.188 MiB of swap-out in this window, versus
+zero in 400. The QEMU process had zero page-ins in both. The counters
+have different clocks and do not identify the cause of the burst.
+
+Draw open
+and reopen rose by 6.426 s and 5.796 s. A low-priority cross-build
+overlapped part of the run. In the six host launch windows QEMU page-ins
+were zero, while the host recorded 890.5 MiB of swap-out across Calc
+reopen, Writer reopen and Draw open. The windows spanned 104.58 to
+136.44 host seconds including automation and settling. Recheck CPU
+under quiet host conditions before attributing the increase.
+
+All 17 content probes and seven preview checks passed. Calc retained
+the doubling formula, 21 and 42. Writer retained both paragraphs and
+two pages. Draw retained the edit and all 24 pages. Twenty of the 25
+full frames matched 400 exactly. Four Writer differences occupied two
+by sixteen pixels and Draw selection differed by two by seventeen at
+the carets. All six launches expanded two of 428 indexed records and
+opened zero of 14 deferred defaults. The ordinary provider checks
+reported no attributed reads for the monitored Calc add-ins and
+reflection, metadata, registry providers, database and signing files.
+These workloads do not exercise optional operations on first use.
+
+### Shared bootstrap types in the three editor links (409)
+
+Use the 408 input set. Keep editor code in each loadable library. For
+each editor supply its original private full link, stripped private
+link, response list and section order as NAME, NAME.stripped, NAME.list
+and NAME.ld in one directory. Use the 319 Writer, 393 Calc and 341 Draw
+inputs. The split directory holds the original module-split251.sh
+objects under sw, sc and sd. Preserve all application-specific generated
+objects and private source overlays.
+
+    python3 -IB "$media/type-editors251.py" "$src" "$build" "$split" "$links" "$out" 3
+
+As in 408, match the full symbol image against the stripped text before
+using local functions. Select stock and split C++ objects contributing
+candidate types. The recipe leaves the other objects in the original
+link lists, including 25 customized units with matching type symbols.
+Require all original objects to match before regenerating the lists
+and section selectors. Keep both application visibility maps, the
+relative relocation helper, the ordered exception cleanup and the
+per-editor prelink inputs. Reproduce the visible and raw links once
+with the original lists and once with the new lists and orders.
+The visible variant uses the map before private symbol localization.
+
+All six control links matched. The three new visible and three raw
+links preserved dependencies and dynamic symbol contracts. The source
+export lacked Git revision metadata. The shared compiler recipe produced
+all 1022 desktop commands and 566 editor commands after translating
+paths. The editor lists and section orders matched after substituting
+the new object paths. Each editor rejected unrelated full symbols.
+
+| Editor | Control objects | Raw .text before | Raw .text after | Duplicate groups before | Groups after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writer | 117 | 14516260 | 14065200 | 20 | 2 |
+| Calc | 83 | 12982152 | 12636540 | 18 | 3 |
+| Draw | 83 | 5404632 | 5046760 | 20 | 2 |
+
+Repeat lookup-layout251.py, lookup-demand251.py and lookup-reuse251.py
+in sequence on all four raw libraries. First reproduce the 408 placed
+images byte for byte. Check the fixed service image is unchanged in
+the candidate. Replace the three editor images in each of raw, visible
+and placed under engine. Keep the 408 desktop and names.order. Repeat
+the ss2 stage and package checks.
+
+    d59b1efd002dd209bdbb7a41f40a06a876ba8937dd3f34f4a11cca4d9f89d963  raw/libswlo.so
+    795c8ada98cae11f3979aae1fba5e43e1f796c060cd5986de84cf0d70046cce9  raw/libsclo.so
+    c06ba87259317c11d3244a4cd30f377cbcb9907c04b5f93ddc6676b0775aac68  raw/libsdlo.so
+
+Only the three installed editor libraries changed relative to 408.
+Their combined installed size fell by 1173920 bytes. Against 407 the
+five images together lost 3785500 bytes of executable text and 3854632
+bytes of installed storage. All 62 changed images retained SONAME,
+dependencies, definitions, strong and weak imports, and permissions.
+The desktop map matched all 74896 contributions. Source checks,
+230 office images, 16 SDK libraries, six launcher cases, diagnostics,
+failure propagation and 3227 ISO files passed. The manifest SHA256 is
+b53cef59b52c8f273bd790c7ee34d87e863980f42fda24059492114553b195a9.
+
+These are cross-build and packaging results. The combined changes
+need a 16 MiB guest comparison including CPU, scrolling, save, reopen,
+rendering, repeated reads and swap. Separate physical tests remain
+outstanding.

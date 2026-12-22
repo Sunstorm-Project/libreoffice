@@ -184,6 +184,8 @@ def gbuild_unit(table, src, generated, changed, unit, target):
         raise ValueError(options)
     args = table[stem].copy()
     args[args.index('-o')+1] = str(target)
+    if group == 'stock':
+        return args
     source = src/(stem+'.cxx')
     if file:
         args[args.index('-c')+1] = str(generated/file)
