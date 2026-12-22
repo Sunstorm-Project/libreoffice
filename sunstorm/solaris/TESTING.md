@@ -15181,3 +15181,60 @@ Installation manifest SHA256
 02c52084feb5adbafbfc730b21f51923b71a7f9445780d28ea89060c3b6b3763.
 Guest rendering, first and repeated provider use, paging and physical
 hardware require separate validation.
+
+### Integrated SS2 comparison after Writer and Draw changes (421)
+
+Install the 420 manifest from the preceding section in a private
+64 MiB setup guest. All 3227 files verified. Shut down and run the
+419 workload on a fresh overlay with 16 MiB total RAM, Solaris 2.5.1,
+CDE and eight-plane GX at 1152 by 900. QEMU limited disk throughput
+to 4194304 bytes/s. Physical SCSI latency remains untested.
+Use 416 as the passing control because 419 lost visible Writer text.
+Run report-suite251.sh --host-context, the 419 margin and scrollbar
+comparisons and check-service-startup251.py --check-deferred.
+
+All 31 phases and 268 file records matched. The 17 original content
+checks and seven Draw preview strips passed. Writer showed the first
+paragraph again at Home, on return and at Save. All margin and scroll
+checks passed. Against 416, all eight Calc and seven Draw frames and
+five of ten Writer frames matched exactly. Each remaining difference
+occupied a 2 by 16 pixel rectangle consistent with the caret. One
+successful cycle cannot exclude a recurrence of the intermittent
+repaint failure. Reopening preserved both Writer paragraphs, Calc's
+21 and formula result 42, and the Draw edit in the 24-page file.
+
+The installed hyphenation library recorded zero attributed reads in
+all three editors, down from 817152 bytes in the failed 419 run.
+Spelling remained active. The monitored Calc add-ins, reflection,
+metadata, registry providers, database and signing groups also had
+zero attributed reads. Real first and repeated hyphenation and a
+missing provider still need guest coverage. The 420 manager tests
+used host fixtures.
+
+Guest disk counters include swap and read-ahead. CPU, major faults,
+peak sampled RSS and heap extent cover LibreOffice. Per-editor rows
+cover the 420 workload, one editor at a time.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 416 | 1245.530 | 267.340 | 202.882 | 100.450 | 148211 | 9448 | 3928 |
+| 420 | 1319.211 | 295.973 | 217.232 | 103.119 | 158037 | 9724 | 3928 |
+| Calc | 429.911 | 92.551 | 69.629 | 32.515 | 51227 | 9724 | 3184 |
+| Writer | 425.111 | 92.176 | 66.453 | 32.522 | 51039 | 8640 | 3176 |
+| Draw | 464.188 | 111.246 | 81.150 | 38.082 | 55771 | 8888 | 3928 |
+
+Each editor's peak heap extent matched 416. Total reads rose 5.9%
+and swap reads rose 10.7%. The six opens and reopens accounted for
+47.555 of the 73.681 MiB increase, rising from 849.791 to 897.346 MiB.
+Of 536.598 MiB read inside the installation during these windows,
+403.599 MiB repeated within a launch. Ranges repeated across all six
+accounted for 329.395 MiB, up from 307.426 MiB. Calc's scroll down
+and return read 8817 KiB compared with 4741 KiB. Writer's return
+read 32 KiB with zero major faults.
+
+The six launch windows lasted 116.61 to 132.78 host seconds each,
+including automation and settling. During those windows 420 recorded
+no QEMU process page-ins or host swap-out. The host swapped out
+during 416. These single runs establish neither a causal explanation
+for the regression nor a speedup. Both guests exited and their private
+overlays were removed. Physical SPARC qualification remains pending.
