@@ -184,6 +184,8 @@ def rebuild(pack, src, build, out, jobs):
         raise ValueError('saved object in source pack')
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
+    # Use the packaged command data with the current framework implementation.
+    runpy.run_path(str(here/'command-index251.py'))['generate'](generated, src)
     subprocess.run([sys.executable, here/'rdf-demand251.py',
                     src/'sfx2/source/doc/DocumentMetadataAccess.cxx',
                     generated/'DocumentMetadataAccess.cxx'], check=True)

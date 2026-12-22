@@ -13475,3 +13475,55 @@ and 1.027 and 0.517 in Draw with roughly half-second polling.
 Both QEMU guests stopped. The two test disks and ISO were removed.
 Missing-provider behavior in the guest, specialized documents and
 physical SPARC performance still need verification.
+
+### Bound the indexed command cache and list storage (399)
+
+In the 381 allocation trace the 44-byte command map site retained 487,
+556 and 407 nodes at Calc, Writer and Draw open, respectively. Counts
+were unchanged at the save and reopen samples. This excludes the map
+buckets and referenced strings. Treat this as historical evidence.
+
+Rebuild the 318 catalogs using command-index-build251.sh or generate
+the overlay with the 367 desktop procedure. command-index251.py now
+reads uicommanddescription.cxx from the configured source directly.
+The packaged command-table251.inc must match the output of
+command-table251.py on the installed registry. The generated index
+matched the 318 data byte for byte.
+
+Under the command access mutex, indexed name tests can use keys alone.
+Each immutable catalog keeps 16 recent property sequences. A miss
+constructs the sequence before replacing the previous slot. Callers
+hold their own UNO references. An image request builds the requested
+sequence in final storage. Only rotation and mirroring include generic
+URLs. The mutable configuration path still uses its provider, listeners
+and map. The indexed path no longer asks for that provider.
+
+Repeat the 318 sanitizer command with the updated check-command-index251.cxx
+and header. All 2231 entries, eight selection masks with and without
+generic entries, repeated lookups, collisions, caller retention,
+exception and retry passed. The Draw duplicate retains its first value.
+
+For migration from 393 compile command-index251.cxx with the native
+command-index flags from desktop-objects251.py. Check the archived
+source against objects/overlay/2157/command-index251.new.o before
+replacing that object. Repeat the independent desktop link from 390.
+Refresh the desktop name order as in 387 using the 397 inputs. When
+preparing both plain programs also set shared_classes to false. The
+actual integrated stage uses all normal ss2 options, including the
+final class address pass. Always keep the rebound clients together.
+
+    fc161149faa4836197eb6cd8cb03abe911a4b6f7e6fe97a7cfa4c4623d191608  control/command-index251.new.o
+    c061527e0db7ab743a482fc159c8905b8f905afcbc6f7a61dfff29f790b39fb3  trial/command-index251.new.o
+    bccfbcc9fa92654047381c7c4976c078f514713fe7e1d3d087a2438ffd1316d1  trial/soffice.bin
+
+The raw stripped desktop grew by eight bytes. Both name checks moved
+3435 offsets. The final executable matched 75418 text contributions in
+class.link. The 230-image audit, 16 SDK dependencies, six host launcher
+cases, diagnostics, failure propagation and 3227-file ISO checks passed.
+Manifest SHA256 is
+b51f3708346c49321b89a8934bc738ff4301ebdbd0a18a2b60192974ff82d360.
+
+This build still requests complete descriptions when reserving
+experimental menu rows. Measure command traffic, menu behavior,
+first and repeat use, RAM and paging with the combined changes before
+crediting runtime savings. Physical SPARC qualification is pending.

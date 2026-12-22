@@ -12,7 +12,6 @@ python3 "$recipe/command-cache251.py"
 python3 "$recipe/command-table251.py" "$registry" >command-table251.inc
 cmp /out/media251/command-table251.inc command-table251.inc
 python3 "$recipe/command-index251.py" "$work"
-cp "$recipe/command-index251.hxx" .
 source "$recipe/ui-flags251.sh"
 cd "$work"
 for unit in command-cache251 command-index251; do

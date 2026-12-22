@@ -2,6 +2,7 @@
 #pragma once
 #include <cstddef>
 #include <string_view>
+#include <utility>
 
 // Keys and flags are hot during menu and image enumeration. Keep the
 // UTF-8 labels and URLs separate until a command actually needs them.
@@ -46,12 +47,57 @@ struct SstCommandCatalog
         return nullptr;
     }
 
+    // Each instance belongs to one immutable catalog. The owner holds
+    // its mutex. A hit copies a shared UNO sequence, never a mutable slot.
+    template<class Value> class Recent
+    {
+        struct Slot
+        {
+            const Entry* entry = nullptr;
+            Value value{};
+        };
+        Slot slots[16];
+    public:
+        template<class Create> Value get(const Entry& entry, Create create)
+        {
+            auto& slot = slots[(entry.key ^ (entry.key >> 4)) & 15];
+            if (slot.entry != &entry)
+            {
+                auto result = create();
+                slot.value = std::move(result);
+                slot.entry = &entry;
+            }
+            return slot.value;
+        }
+    };
+
+    // Count in the compact metadata before touching any URL. Fill one
+    // final sequence, preserving the local and generic enumeration order.
+    template<class Sequence, class Convert>
+    Sequence names(unsigned mask, const Sequence& extra, Convert convert) const
+    {
+        unsigned n = 0;
+        for (unsigned i = 0; i < count; ++i)
+            n += matches(entries[i], mask);
+        Sequence result(n + extra.getLength());
+        auto* output = result.getArray();
+        visit(mask, [&](auto key, unsigned) { *output++ = convert(key); });
+        for (const auto& name : extra)
+            *output++ = name;
+        return result;
+    }
+
+    static bool matches(const Entry& e, unsigned mask)
+    {
+        return mask ? (mask & e.properties) != 0 : !e.popup();
+    }
+
     template<class F> void visit(unsigned mask, F callback) const
     {
         for (unsigned i = 0; i < count; ++i)
         {
             const auto& e = entries[i];
-            if (mask ? (mask & e.properties) != 0 : !e.popup())
+            if (matches(e, mask))
                 callback(std::string_view(keys + e.key), e.properties);
         }
     }
