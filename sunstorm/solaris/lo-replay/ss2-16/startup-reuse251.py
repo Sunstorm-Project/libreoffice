@@ -9,7 +9,7 @@ apps = ('calc', 'writer', 'draw')
 sector = 512
 
 
-def measure(path, vm, *, launch_only=False):
+def sector_ranges(path):
     ranges = traffic['extents'](path, False)
     files = {}
     for row in path.read_text().splitlines():
@@ -22,9 +22,14 @@ def measure(path, vm, *, launch_only=False):
             blocks.append((start, end, kind))
             continue
         name, offset = files[start]
-        if start % sector or end % sector or offset % sector:
+        if min(start, offset) < 0 or start % sector or end % sector or offset % sector:
             raise ValueError(('unaligned extent', name))
         blocks.extend((i, i+sector, (name, offset+i-start)) for i in range(start, end, sector))
+    return blocks
+
+
+def measure(path, vm, *, launch_only=False):
+    blocks = sector_ranges(path)
     starts = {}
 
     def checkpoint(tag, values):

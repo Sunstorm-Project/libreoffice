@@ -11584,3 +11584,46 @@ both installed inputs, mapped caches and no general parser invocation
 or provider reads for ordinary documents. Check custom rules on first
 and repeated use and with the provider unavailable separately. Physical
 SPARC validation remains pending.
+
+### Disk requests between launch rereads (373)
+
+Use the retained traces and matching UFS extent maps from 305, 354 and
+371. Run these commands for each complete SS2 workload on the host.
+
+    python3 "$ss2/check-launch-distance251.py" "$map" "$vm"
+    python3 "$ss2/launch-distance251.py" "$map" "$vm"
+
+Each open and reopen starts a separate history. Exclude End navigation.
+For each repeat of a 512-byte sector, count the distinct installation
+sectors fetched since its previous request, using file path and offset.
+Count each intervening sector once per interval, even when it appears
+multiple times. Preserve trace order and process each request in ascending
+disk offset order. Include read-ahead. Restrict both the endpoints and
+intervening data to the LibreOffice installation used in the pressure
+curve. The below columns are cumulative and use strict upper bounds.
+
+The second pass credits each file once per distinct intervening sector
+in each interval. Check the sum against the distance histogram. Intervals
+can overlap. The file means describe the contents of a typical gap and
+cannot be added to guest traffic. The fixture compares both passes to
+direct enumeration of 9,841 short sequences with shared file offsets and
+different files. Compare the six launch counters with startup-reuse251.py
+and the launch totals with the pressure curve.
+
+| SS2 build | RAM MiB | Reread MiB | Below 2 MiB | Below 4 MiB | Below 8 MiB | Below 12 MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 305 | 16 | 602.777 | 1.055 | 61.214 | 275.803 | 467.479 |
+| 305 | 32 | 41.665 | 0.000 | 0.086 | 7.199 | 25.460 |
+| 305 | 48 | 0.530 | 0.000 | 0.034 | 0.097 | 0.179 |
+| 305 | 64 | 1.520 | 0.000 | 0.004 | 0.371 | 0.609 |
+| 354 | 16 | 452.150 | 1.133 | 41.018 | 201.330 | 353.043 |
+| 371 | 16 | 458.499 | 1.063 | 40.452 | 204.671 | 356.215 |
+
+On 371, 68.9% of reread bytes followed at least 4 MiB and less than
+12 MiB of distinct intervening reads. The average interval covered
+9,330.54 KiB including 3,620.80 KiB in soffice.bin. On 354 those figures
+were 9,297.02 and 3,578.76 KiB. Only build 305 in this table varies
+guest RAM with the same binaries. The trace omits successful memory
+accesses and this analysis excludes swap and OS traffic. It cannot give
+a RAM requirement or predict a saving from an equivalent heap reduction.
+These are archived QEMU results. No new guest or physical run was used.

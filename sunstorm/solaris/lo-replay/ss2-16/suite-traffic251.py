@@ -65,7 +65,8 @@ def read(stream):
     return int(row[6]), int(row[8])
 
 
-def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=False, on_checkpoint=None):
+def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=False, on_checkpoint=None,
+           on_span=None):
     groups = stages
     if split_navigation:
         groups = {}
@@ -101,6 +102,8 @@ def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=Fa
                     else:
                         kind = 'other'
                         stop = min(end, starts[i+1]) if i+1 < len(starts) else end
+                    if on_span is not None:
+                        on_span(tag, kind, off, stop-off)
                     values[kind] += stop-off
                     off = stop
             if count != size:
