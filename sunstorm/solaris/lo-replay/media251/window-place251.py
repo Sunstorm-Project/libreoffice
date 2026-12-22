@@ -55,38 +55,42 @@ def verify(control, trial):
           'linker did not honor placement')
     for unit in ('entry.o','bind.o','body','libsofficeapp.so'):
         check((control/unit).read_bytes() == (trial/unit).read_bytes(), unit)
+    old,new = [ops['Executable']((d/'soffice.bin').read_bytes()) for d in (control,trial)]
+    verify_text(old,new,a,b,lambda key:key.replace(str(control)+'/',str(trial)+'/'))
+
+
+def verify_text(old,new,a,b,rename):
     moved = 0
     for item,(before,length) in a.items():
-        name = item.replace(str(control)+'/', str(trial)+'/')
-        after,n = b[name]
-        check(n == length, 'changed contribution size')
-        moved += before != after
+        name = rename(item)
+        check(name in b and b[name][1] == length, 'changed contribution size')
+        moved += before != b[name][0]
     check(len(a)==len(b), 'text inventory mismatch')
     if not moved:
-        check((control/'soffice.bin').read_bytes() == (trial/'soffice.bin').read_bytes(),
-              'identity order did not reproduce the original executable')
-    old,new = [ops['Executable']((d/'soffice.bin').read_bytes()) for d in (control,trial)]
+        check(old.b == new.b, 'identity order did not reproduce the original executable')
     check(old.sec == new.sec, 'changed ELF section extents')
-    def abi(image):
-        return Counter((image.names[i],size,info,other,sh,ops['version'](image,i),
-                        None if sh == list(image.sec).index('.text') else value)
-                       for i,(_,value,size,info,other,sh) in enumerate(image.sy))
-    check(abi(old)==abi(new), 'changed dynamic symbol contract')
-    # Every ordinary exported function must move with its original input.
-    expected = ops['targets'](old)
-    actual = ops['targets'](new)
     from bisect import bisect_right
     starts = [pos for pos,_ in a.values()]
     keys = list(a)
-    check(actual.keys()==expected.keys(), 'changed core API')
     def relocated(pos):
         i = bisect_right(starts,pos)-1
         check(i >= 0 and pos < starts[i]+a[keys[i]][1], 'address outside text')
-        key = keys[i].replace(str(control)+'/',str(trial)+'/')
+        key = rename(keys[i])
         return b[key][0]+pos-starts[i]
 
-    for name,pos in expected.items():
-        check(actual[name] == relocated(pos), 'wrong function placement')
+    # Include weak functions, aliases, the size-zero entry and versions.
+    # _START_ is a linker-defined object at the section start, not code.
+    def abi(image,move):
+        text = list(image.sec).index('.text')
+        symbols = Counter()
+        for i,(_,value,size,info,other,sh) in enumerate(image.sy):
+            if sh == text and info & 15 == 2:
+                value = move(value)
+            symbols[image.names[i],size,info,other,sh,ops['version'](image,i),value] += 1
+        return symbols
+    check(abi(old,relocated)==abi(new,lambda pos:pos), 'changed dynamic symbol or function address')
+    check(new.word(24) == (relocated(old.word(24)) if old.word(24) else 0),
+          'changed program entry')
     # The Solaris startup object defines _init in .text. DT_INIT (12)
     # must follow its original instruction. All other tags, addresses,
     # order and padding must remain byte-identical, including DT_FINI.
@@ -95,7 +99,7 @@ def verify(control, trial):
     dynamic[index] = (12, relocated(dynamic[index][1]))
     check(b''.join(struct.pack('>II',*pair) for pair in dynamic)
           == new.bytes('.dynamic'), 'changed loader contract')
-    print(len(a),'contributions,',moved,'moved,',len(actual),'fixed destinations checked')
+    print(len(a),'contributions,',moved,'moved,',len(ops['targets'](new)),'strong destinations plus weak symbols checked')
 
 
 if __name__ == '__main__':

@@ -14946,3 +14946,110 @@ one 2 by 17 rectangle in Draw, consistent with the caret. The ordinary
 deferred-provider checks passed. Optional first use and physical
 hardware remain unverified. All three guests were closed and their
 private disk overlays retired after validation.
+
+### Refresh executable and editor code placement together (418)
+
+The 416 guest trace contained 194.46 MiB of repeated .text reads
+within the six launches. Of that, 85.78 MiB came from soffice.bin.
+Only 1365764 repeated bytes overlapped the 118 remaining stock
+CxxObject inputs seen by the launch trace. Keep the existing compiler
+settings. In the 2817 ordinary C++ inputs reviewed, 2586 referenced
+the shared stack guard. Fixed desktop addresses do not imply that
+external data can be bound statically.
+
+#### Diagnostic build and trace
+
+Use the unchanged 416 ISO. Recheck all 3227 files on a fresh private
+UFS overlay and follow 327 for a 64 MiB, eight-plane SS2 guest, CDE,
+Solaris 2.5.1 and a disk limit of 4194304 bytes per second. The QEMU
+plugin is the 327 build of the unchanged executed251.c. Derive the
+bounds from the installed .text. For this image the arguments after
+phase=phase52 were windows=visits327,low=187120,high=23b3dc0.
+
+The trace ended with 987941 block records and zero drops. All 31
+operation labels matched. Use counters(vm,curve_ram=64) on the
+diagnostic and counters(vm,curve_ram=16) on 416 in compare-suite251.py.
+Its default comparison correctly refused to compare the different
+memory sizes. Run saved, samples, check_render and check-preview-pixels251.py
+separately. All 17 content probes and seven preview columns matched.
+Of 25 frames, 23 matched exactly. The two differences in Writer fit
+2 by 16 pixel rectangles. The instrumented run supplies no timing,
+paging or resident memory comparison.
+
+#### Regeneration and integrity
+
+Use the matching 415 class-runtime251.sh profile and linked directory,
+the 416 editor response and ordering files, the raw module maps before
+lookup placement and the installed program. Preserve the raw control
+and trial directories and their maps. From media251 run
+
+    python3 -IB check-window-order251.py
+    python3 -IB ../ss2-16/check-windows251.py "$program/soffice.bin"
+    python3 -IB desktop-windows251.py arrange "$program/soffice.bin" \
+        "$prior/linked" "$prior/desktop/profile" "$vm" "$out/order.ld"
+    for lib in libsclo.so libswlo.so libsdlo.so; do
+        python3 -IB editor-windows251.py arrange "$program/$lib" \
+            "$raw/$lib.layout" "$scripts/$lib.ld" "$vm" "$out/$lib.ld"
+    done
+
+The desktop used 208719 verified block locations and 12555977
+entries across 7056 intervals. A repeated block contributes its first
+entry within each interval of 32768 block entries. Exchange equal-sized
+inputs with identical operation sets only when wholly contained in
+4 KiB pages. Count split inputs at their original entry offsets and
+include neighboring pages in the 8 KiB score. Leave the four private
+class runtime objects to their own link. Keep the data order intact.
+
+The module model uses operation masks because the fixed interval range
+excludes dynamically loaded code. Require matching fingerprints of
+at least 16 bytes at a unique text offset and evidence from both
+launches. Two load addresses matched Calc and one each matched Writer
+and Draw. A system-wide trace does not establish process identity or
+execution of every instruction in a block.
+
+| Image and metric | Calc 4 KiB | Writer 4 KiB | Draw 4 KiB |
+| --- | ---: | ---: | ---: |
+| Desktop interval sum | 96070 to 92479 | 62054 to 58983 | 201314 to 193436 |
+| Desktop first launch | 818 to 792 | 766 to 745 | 963 to 941 |
+| Desktop reopen | 938 to 908 | 877 to 856 | 1015 to 994 |
+| Editor phase sum | 2337 to 2112 | 3695 to 3471 | 1273 to 1186 |
+| Editor first launch | 375 to 335 | 543 to 519 | 286 to 266 |
+| Editor reopen | 508 to 468 | 712 to 679 | 305 to 286 |
+
+Both page sizes passed the interval, distinct, phase, launch and
+reopen checks. These are page counts for the same recorded entries.
+They do not account for other processes, data access, read-ahead
+or the Solaris replacement policy.
+
+Repeat the 415 independent control link and class-runtime251.sh under
+a new root with the new desktop/profile/order.ld as the only input
+change. Refresh control.sha256 from the independent link before running
+class-runtime251.sh. Reuse the exact editor response files and substitute
+only their ordering files in both visibility variants from 415 and 416.
+Run the module verifier once per editor and variant on stripped images
+and their matching GNU maps.
+
+    python3 -IB desktop-windows251.py verify "$prior" "$new"
+    python3 -IB check-window-order251.py "$prior" "$new"
+    python3 -IB editor-windows251.py verify "$oldImage" "$oldMap" \
+        "$oldOrder" "$newImage" "$newMap" "$newOrder"
+
+Both desktop and six editor control links reproduced byte for byte.
+The new orders moved 73979 of 73980 desktop contributions, 13600 of
+13638 in Writer, all 14741 in Calc and all 6577 in Draw. Section
+extents, dependencies and dynamic symbol contracts matched. Checks
+covered every exported function including weak symbols, the ELF entry
+and DT_INIT. The verifier rejected changes to a strong and a weak
+function address, program entry, DT_INIT and contribution size.
+The 415 and 418 trial links have identical text, data and BSS sizes.
+The refreshed trial soffice.bin SHA256 before staging is
+3f7e55639b5325ea4553574349a512a070c68bee92c921f5a73cd6f740e58a88.
+
+Repeat the three lookup passes, plain stages, name refresh and full
+SS2 stage from 415. The 61 changed files matched all sizes, modes,
+SONAMEs, dependencies, definitions and strong and weak imports. The
+audit covered 230 office images, 16 SDK dependencies, six launcher
+cases, diagnostics, failure propagation and all 3227 ISO files. The
+installation manifest SHA256 is
+b7acce6cbc5cb88084b7f944b5acadc126909685aed7ed3a3962703c7960911e.
+Run the 16 MiB workload against 416 to measure actual paging.
