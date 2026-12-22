@@ -26,7 +26,7 @@ def generate(image, demand, frequency=None):
             struct.pack_into('>I', data, off + 8 + 4*prev, i)
             prev = count + i
         struct.pack_into('>I', data, off + 8 + 4*prev, 0)
-    return Elf(bytes(data))
+    return type(image)(bytes(data))
 
 
 def verify(before, after, demand, frequency=None):

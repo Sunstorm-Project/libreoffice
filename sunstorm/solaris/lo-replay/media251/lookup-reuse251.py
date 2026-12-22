@@ -35,10 +35,10 @@ def arrange(images):
     return lib['place'](shared,list(first_seen))
 
 
-def symbol_pages(name, image, i):
-    yield name,(image.ds[4]+16*i)//4096
+def symbol_pages(name, image, i, size=4096):
+    yield name,(image.ds[4]+16*i)//size
     start = image.ss[4]+image.sy[i][0]
-    for page in range(start//4096,(start+len(image.names[i]))//4096+1):
+    for page in range(start//size,(start+len(image.names[i]))//size+1):
         yield name,page
 
 

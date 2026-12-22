@@ -75,14 +75,14 @@ def place(image, requests, desktop):
     return result
 
 
-def symbol_pages(image, index):
-    for _, page in reuse['symbol_pages']('', image, index):
+def symbol_pages(image, index, size=4096):
+    for _, page in reuse['symbol_pages']('', image, index, size):
         yield page
     if '.gnu.version' in image.sec:
-        yield (image.sec['.gnu.version'][4]+2*index)//4096
+        yield (image.sec['.gnu.version'][4]+2*index)//size
 
 
-def combined(desktop, image, requests, module_first):
+def combined(desktop, image, requests, module_first, size=4096):
     # Simulate both search orders. Count source records even if the
     # provider supplies the definition immediately. Do not give each
     # object a separate cache.
@@ -97,18 +97,18 @@ def combined(desktop, image, requests, module_first):
         pages = []
         for client, indices in ((desktop, own), (image, ids)):
             for i in indices:
-                pages.extend((client, p) for p in symbol_pages(client, i))
+                pages.extend((client, p) for p in symbol_pages(client, i, size))
                 name = client.names[i]
                 for obj in scope:
                     start = bases[obj]
                     count = obj.word(start)
                     key = lookup['bucket'](name, count)
-                    pages.append((obj, (start+8+4*key)//4096))
+                    pages.append((obj, (start+8+4*key)//size))
                     for j in chains[obj].get(key, ()):
-                        pages.extend((obj, p) for p in symbol_pages(obj, j))
+                        pages.extend((obj, p) for p in symbol_pages(obj, j, size))
                         if obj.names[j] == name and obj.sy[j][-1]:
                             break
-                        pages.append((obj, (start+8+4*(count+j))//4096))
+                        pages.append((obj, (start+8+4*(count+j))//size))
                     else:
                         continue
                     break

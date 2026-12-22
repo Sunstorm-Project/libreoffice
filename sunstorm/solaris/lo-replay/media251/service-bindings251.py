@@ -12,7 +12,7 @@ main = stage['main']
 image = stage['Image']
 
 
-def utilities(tree, program):
+def utilities(tree, program, *, include_refs=False):
     # Include the alternate SAL path and every standalone tool. Do not use
     # the editor's addresses in a library required by another executable.
     skip, definitions = set(), set()
@@ -27,7 +27,8 @@ def utilities(tree, program):
         check(header[4:6] == b'\1\2' and header[16:] in (b'\0\2', b'\0\3'), path)
         if header[17] == 2 or path.parent != program:
             obj = image(path)
-            definitions.update(n.encode('ascii') for n in obj.defs)
+            symbols = obj.defs | obj.refs | obj.weak_refs if include_refs else obj.defs
+            definitions.update(n.encode('ascii') for n in symbols)
             todo.extend(obj.needed)
     while todo:
         name = todo.pop()

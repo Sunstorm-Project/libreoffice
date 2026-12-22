@@ -12039,3 +12039,66 @@ KiB, including 3,631.30 KiB in soffice.bin. These intervals omit memory
 hits and include read-ahead. They cannot establish the amount of RAM
 needed to prevent eviction. Build 378 awaits combined guest testing.
 Physical SPARC validation remains pending.
+
+### Desktop storage and SysV lookups (379)
+
+Use the complete 378 stage as control with its exact inputs and SDK
+search order. Repeat the 378 staging and host launcher commands. The
+SS2 profile applies --desktop-lookups after the final service bindings.
+
+    python3 "$media/check-desktop-lookups251.py" "$control" "$out" "$dt" "$ow" "$sdk"
+
+The executable resolves its own unversioned R_SPARC_GLOB_DAT references
+to private weak C++ objects in .bss, .data.rel.ro and .rodata. Require
+one default-visible, nonempty definition, zero addend and a writable,
+zero-initialized GOT slot. Exclude exports and strong or weak references
+from the packaged providers, both SAL variants, utilities and transitive
+SDK dependencies. Keep the original weak definitions and their storage
+addresses. The existing service and editor binding rules are unchanged.
+
+Keep all symbol and string offsets. In each SysV bucket, give names
+requested by the packaged relocation streams precedence in a stable
+partition. Preserve buckets containing UNO implementation entry points
+and all buckets searched by the three editors' remaining dynamic calls.
+All spellings retain their original symbol indices and precedence among
+matches. Reject unrelated edits and check that a second partition
+produces identical bytes.
+
+An earlier prototype reordered both symbol and name tables. The static
+model improved, but replaying matching name reads from the 329 diagnostic
+increased estimated name pages per interval. That older profile uses
+different binaries. It served only to discard the prototype. The shipped
+layout leaves both tables byte-identical.
+
+The two host stages contain 3,226 files each. Manifest SHA256
+6e23dc700d931d473995bcf7e1c0a9d5c94512ee7678bcde10fd59e39530b9ae.
+Only soffice.bin differs from 378. The audit reverses the hash changes,
+then checks all relocation and data changes against the original image.
+It rejected a damaged GOT pointer, changed instruction, conflicting
+definition, unrelated edit in the hash pass and missing chain updates.
+The package audit checked 229 office images and 16 SDK dependencies.
+The host launcher simulated six launches, diagnostics and error returns.
+
+Non-PLT writes fell from 1,213 to 1,056. Both sets occupy 57 target
+pages of 4 KiB. The new order changes 1,257 chains. Count symbols
+visited by the executable lookup model including unsuccessful searches.
+The editor rows combine the executable and editor non-PLT requests.
+
+| Probe stream | 378 | 379 |
+| --- | ---: | ---: |
+| Writer | 2600 | 2198 |
+| Calc | 2214 | 1831 |
+| Draw | 2038 | 1669 |
+| Shared eager | 853 | 838 |
+| Shared calls | 8648 | 8597 |
+| Optional eager | 6059 | 5926 |
+| Optional calls | 49767 | 48598 |
+
+The three pending editor call sequences matched index for index.
+For each editor compare both lookup orders, eager, remaining and full
+binding, 4 and 8 KiB pages and seven capacities from 8 to 4,096 pages.
+Of 252 combined model comparisons, 160 had fewer misses and 92 were
+unchanged. No increase occurred in the 50 executable-only comparisons.
+The model excludes read-ahead, other active providers and kernel paging.
+The combined guest run and physical validation are pending. No RAM, CPU
+or disk savings are credited to these changes yet.

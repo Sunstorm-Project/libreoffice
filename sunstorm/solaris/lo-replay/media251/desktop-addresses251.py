@@ -12,12 +12,15 @@ Elf, Executable, check, main = (stage[k] for k in ('Elf', 'Executable', 'check',
 audit = stage['resident']['audit']
 
 
-def scope(tree, sdk):
+def scope(tree, sdk, *, include_refs=False):
     # Include optional modules, the alternate SAL path, native helper and
     # transitive Solaris providers. No target-side discovery or preloading.
     program = tree/'libreoffice/program'
     paths = {p.name:p for p in program.iterdir() if p.is_file() and '.so' in p.name}
     paths[main] = program/main
+    if include_refs:
+        # Inspect both SAL variants for private executable storage.
+        paths['program-sal'] = paths['libuno_sal.so.3']
     paths['libuno_sal.so.3'] = tree/'pipewake/libuno_sal.so.3'
     if (tree/'font-cache251').is_file():
         paths['font-cache251'] = tree/'font-cache251'
@@ -35,6 +38,8 @@ def scope(tree, sdk):
         obj = audit['Image'](paths[name])
         if name != main:
             elsewhere.update(s.encode('ascii') for s in obj.defs)
+            if include_refs:
+                elsewhere.update(s.encode('ascii') for s in obj.refs | obj.weak_refs)
         pending.extend(obj.needed)
     return elsewhere
 
@@ -44,7 +49,7 @@ def loads(e):
     return [e.unpack('8I',e.word(28)+32*i) for i in range(e.unpack('H',44)[0])]
 
 
-def definitions(e, elsewhere):
+def definitions(e, elsewhere, *, private_storage=False):
     names = Counter(e.names)
     headers = loads(e)
     sections = list(e.sec)
@@ -55,7 +60,13 @@ def definitions(e, elsewhere):
                 or not address or not 0 < idx < len(sections) or stage['version'](e,i) != 1):
             continue
         section = sections[idx]
-        if info == 18 and section == '.text':
+        if private_storage:
+            # Only the executable's own GOT can use this pass. The object
+            # may be byte-aligned, but its GOT pointer must be word-aligned.
+            if (e.image_type != 2 or info != 33 or not name.startswith(b'_Z')
+                    or section not in ('.rodata', '.data.rel.ro', '.bss')):
+                continue
+        elif info == 18 and section == '.text':
             check(address % 4 == 0, 'unaligned function')
         elif info == 17 and section in ('.rodata','.data.rel.ro','.data','.bss'):
             pass
