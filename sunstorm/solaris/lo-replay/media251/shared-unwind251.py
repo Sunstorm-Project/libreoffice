@@ -1,5 +1,6 @@
 """Relink standard desktop clients without replacing specialized object lists."""
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 import os
 from pathlib import Path
 import runpy
@@ -73,20 +74,21 @@ def build(root, provider, *font_inputs):
                 desk.deps = original
 
 
-def verify_services(folder, image, require):
-    def contract(obj):
-        # Retain data sizes, binding, type, visibility, SONAME and the
-        # dependency search order, including the versioned UNO libraries.
-        exports = sorted((name, info, other, size if info & 15 == 1 else 0)
-                         for name, (_, _, size, info, other, idx) in zip(obj.names, obj.sy)
-                         if idx and info >> 4)
-        libs = [(tag, obj.t[i:obj.t.index(0, i)]) for tag, i in
-                struct.iter_unpack('>II', obj.bytes('.dynamic')) if tag in (1, 14)]
-        return exports, libs
+def contract(obj):
+    # Retain data sizes, binding, type, visibility, SONAME and the
+    # dependency search order, including the versioned UNO libraries.
+    exports = sorted((name, info, other, size if info & 15 == 1 else 0)
+                     for name, (_, _, size, info, other, idx) in zip(obj.names, obj.sy)
+                     if idx and info >> 4)
+    libs = [(tag, obj.t[i:obj.t.index(0, i)]) for tag, i in
+            struct.iter_unpack('>II', obj.bytes('.dynamic')) if tag in (1, 14)]
+    return exports, libs
 
+
+def verify_services(folder, image, require, names):
     frames = runpy.run_path(str(here/'check-readonly-frames251.py'))
     totals = [0, 0, 0]
-    for name in services:
+    for name in names:
         base, unwind, shared = (folder/mode/name for mode in ('control', 'unwind', 'shared'))
         a, b = map(image, (unwind, shared))
         require(all(getattr(a, k) == getattr(b, k) for k in ('needed', 'defs', 'refs', 'weak_refs')),
@@ -105,7 +107,32 @@ def verify_services(folder, image, require):
     print('shared service text removed, frame records checked, writable bytes removed', *totals)
 
 
-def stage(root, program, image, require, fonts=None, service_links=None):
+def stage_order(folder, program, ordered, image, elf, require):
+    # Pin each pair of input and ordered links whose code, call and frame mappings
+    # were checked against the corresponding unplaced links.
+    digests = {
+        'libconfigmgrlo.so': '2209b83c8f749975879ee804e63ea18bd3a3ecdf3aadc5b1e61bd2e0cabefe60',
+        'libfilterconfiglo.so': '272e82a2cbad5271ff72de1336eef266dd75972de8c11b5148fe717c965d5671',
+        'libpackage2.so': 'c9a6fd612f594c7e2ef1c7f0a4535e55704174002733d3bfd0f65ab2bea321ef',
+        'libstocserviceslo.so': 'c11ebc55f2679409f79db7aa55dd5bb33cdfb8f1959417a6ea36c91c93608834',
+        'libucb1.so': '0d4882ac0f3ddd7c15f5a0d795fcf5f5c9a365ea8ded04528b7325b77cd6d13d',
+        'libucpfile1.so': 'e3065a340034d771e76d32b1b7af6e802eb749fd91a60747a0de2d28a09a499c',
+        'libxstor.so': '2a3a083fc03ab1cbdd72a6917a348ba57c224d9103eb71ffbfc0dd3223532674',
+    }
+    require(set(ordered) == digests.keys(), 'document coverage')
+    for name in ordered:
+        path = program/name
+        candidate = folder/'ordered'/name
+        data = candidate.read_bytes()
+        prior = path.read_bytes()
+        require(sha256(prior + data).hexdigest() == digests[name], ('review document pair', name))
+        old, new = image(path), image(candidate)
+        require(all(getattr(old, k) == getattr(new, k) for k in ('needed', 'defs', 'refs', 'weak_refs'))
+                and contract(elf(prior)) == contract(elf(data)), ('document interface', name))
+        path.write_bytes(data)
+
+
+def stage(root, program, image, require, fonts=None, service_links=None, documents=None):
     layout = runpy.run_path(str(here/'lookup-layout251.py'))
     elf = layout['Elf']
     streams = []
@@ -120,8 +147,15 @@ def stage(root, program, image, require, fonts=None, service_links=None):
     if service_links:
         require(len(services) == len(set(services)) == 11 and not set(services).intersection(sources),
                 'overlapping runtime clients')
-        verify_services(service_links, image, require)
+        verify_services(service_links, image, require, services)
         sources.update(dict.fromkeys(services, service_links))
+    if documents:
+        recipe = runpy.run_path(str(here/'document-link251.py'))
+        names = recipe['docs']
+        require(len(names) == len(set(names)) == 5 and not set(names).intersection(sources),
+                'overlapping document clients')
+        verify_services(documents, image, require, names)
+        sources.update(dict.fromkeys(names, documents))
     for name, source in sources.items():
         target = program/name
         control, candidate = (source/mode/name for mode in ('control', 'shared'))
@@ -150,6 +184,8 @@ def stage(root, program, image, require, fonts=None, service_links=None):
                     'dl_iterate_phdr' in old.refs - new.refs and
                     len(data) < control.stat().st_size, name)
         target.write_bytes(data)
+    if documents:
+        stage_order(documents, program, recipe['ordered'], image, elf, require)
     return tuple(sources)
 
 

@@ -63,7 +63,7 @@ def arguments(argv):
         ('engine-controls', 'engine/original'), ('resident-core', 'desktop/trial'),
         ('class-runtime', 'desktop/control'), ('desktop-name-order', 'desktop/names.order'),
         ('runtime-exports', 'runtime/exports'), ('shared-unwind', 'runtime/standard'),
-        ('service-unwind', 'runtime/services'),
+        ('service-unwind', 'runtime/services'), ('document-links', 'runtime/documents'),
         ('font-unwind', 'runtime/fonts'), ('shared-fonts', 'graphics/shared-fonts'),
         ('installed-fonts', 'graphics/fonts'), ('graphics-calls', 'graphics/calls'),
         ('drawing-order', 'graphics/ordered'), ('glyph-slots', 'graphics/glyphs'),
@@ -434,6 +434,8 @@ def assemble(args):
         require(digest(out/rel) == paths[rel], rel)
         policy['configure'](args.extension_config, out/rel)
         paths[rel] = digest(out/rel)
+        if args.document_links:
+            require(args.service_unwind, 'Document layout requires the shared file provider')
         if args.service_unwind:
             require(args.shared_unwind, 'Service clients require shared exception runtime')
         if args.font_unwind:
@@ -441,7 +443,8 @@ def assemble(args):
         if args.shared_unwind:
             unwind = runpy.run_path(str(here/'shared-unwind251.py'))
             for name in unwind['stage'](args.shared_unwind, out/program, audit['Image'],
-                                        require, args.font_unwind, args.service_unwind):
+                                        require, args.font_unwind, args.service_unwind,
+                                        args.document_links):
                 paths[program/name] = digest(out/program/name)
         if args.graphics_calls:
             require(args.shared_fonts, 'Shared FreeType required for graphics calls')

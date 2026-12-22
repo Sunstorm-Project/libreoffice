@@ -11821,3 +11821,85 @@ No resident memory or paging improvement has been measured for 376.
 Include unwind-test251, exceptions crossing UNO and file access, failure
 and recovery opening missing or damaged documents, locale handling and
 rendering in the combined guest run. Physical hardware checks remain open.
+
+### Document services and code placement (377)
+
+Start with the 376 SS2 inputs. In the configured cross-builder supply
+the 359 defaults trial, 371 filter-named build, package buffer tree
+with package.list and xstor.list, and locale-services251.sh directory
+with main.list. Retain all their source overlays next to the SPARC
+objects. Use absolute paths. The output directory must be new.
+
+    python3 -B "$media/document-link251.py" "$work" "$inputs/runtime/standard/shared" \
+        "$defaults" "$filters" "$package" "$locale"
+    for mode in control unwind shared ordered; do
+        mkdir -p "$inputs/runtime/documents/$mode"
+        cp "$work/$mode"/*.so "$inputs/runtime/documents/$mode/"
+    done
+    python3 -IB "$media/stage-integrated251.py" ss2 "$inputs" install "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+    python3 -IB "$media/check-launch251.py" install/tree
+
+The configuration, filter, ZIP, storage and locale controls reproduced
+the installed inputs exactly. Keep the locale pool independent of
+libicui18n and its optional service provider. Sharing the unwinder removed
+130,140 bytes of duplicated code. The frame-only comparison verified
+5,957 frame entries and 146,048 fewer writable segment bytes. The
+separate code layout pass also covered the local file provider, UCB
+and stoc services. It left the locale pool in its shared layout.
+
+The dry run of Makefile.gbuild reported the missing Git metadata in
+the source export when querying BUILDID. Make succeeded with the required
+78 commands. The configuration recipe supplied another 31 units.
+The build checks the active lists against gbuild before switching to
+the private objects. It compares the function inventories with the
+current unplaced links and verifies calls, dynamic symbols, relocations,
+exception records and frame lookups between the sectioned and ordered
+links. The stage checks both sides of each ordered pair. Changing a
+call destination, lookup address, exception table, input or output
+in five scratch cases triggered rejection. All 15 unwind comparison
+files and seven ordered libraries reproduced across builds.
+
+For profile regeneration, run executed251.py as in 374 on each of
+the seven 327 images with blocks52. Name the output files by SONAME.
+Use matching unstripped reference links with the same names. Training
+checks the text digest, offset and size before extracting masks.
+
+    python3 -IB "$media/document-link251.py" train "$reference" "$traces" > profile
+    cmp profile "$media/document-phases251.list"
+
+Of 2,424 distinct profiled function names across libraries, 2,340
+matched unique functions in the current links. The projection counts
+4 KiB file pages intersecting full ranges of those functions. The
+controls here already use the shared unwinder. The sectioned column
+uses function sections without the placement script.
+
+| Library or group | Control | Sectioned | Ordered |
+| --- | ---: | ---: | ---: |
+| Configuration | 77 | 76 | 56 |
+| Filter configuration | 60 | 57 | 38 |
+| ZIP package | 91 | 93 | 69 |
+| Storage | 77 | 73 | 40 |
+| Local files | 64 | 64 | 44 |
+| UCB | 42 | 44 | 24 |
+| stoc services | 12 | 13 | 10 |
+| Union | 423 | 420 | 281 |
+| Sum of individual phases | 5132 | 5017 | 2940 |
+
+No ordered count exceeded its control in any of the 31 phases.
+Using the same tags52 groups as 374, Calc went from 419 pages to
+279, Writer from 421 to 280 and Draw from 420 to 278. The shared
+checker reproduced the 375 graphics counts. Profile projections do
+not establish changes in resident memory, faults, CPU or disk reads.
+
+The two SS2 assemblies passed the 229-image and 16-dependency audit,
+launcher simulations and failure checks. Only these eight libraries
+changed from 376. Installed size fell by 138,156 bytes. Both 3,226-file
+manifests had SHA256
+
+    30ef4aa9e15388cd1f9ac2ba974f66dbc96177e6ab32b5e821db16fea0194aff
+
+Repeat the combined 16 MiB workload for real startup, edits, scrolling,
+save and reopen. Include configuration overrides, deferred filter and
+locale use, failed opens, UNO exceptions and ZIP recovery. Compare
+rendering, first and repeated operation latency, CPU, paging and reads
+at the same disk limit. Hardware validation remains pending.

@@ -7,7 +7,7 @@ ops = runpy.run_path(str(Path(__file__).with_name('lookup-layout251.py')))
 Elf, check = ops['Elf'], ops['check']
 
 
-def normalized(e, readonly):
+def normalized(e, readonly, original_pc=None):
     base, offset, size = e.sec['.eh_frame'][3:6]
     check(e.sec['.eh_frame'][2] == (2 if readonly else 3), 'frame flags')
     loads = [e.unpack('8I', e.word(28)+32*i) for i in range(e.unpack('H',44)[0])]
@@ -44,6 +44,11 @@ def normalized(e, readonly):
         else:
             pc = relative(pos+8,'.text')
             entries.append((pc,pos))
+            if original_pc is not None:
+                # Validate the linker's lookup using the real address. Only
+                # compare the records after undoing code placement.
+                old = original_pc[pc]
+                struct.pack_into('>I',data,pos+8,old-e.sec['.text'][3])
             check(data[pos+16] in (0,4),'FDE augmentation')
             if data[pos+16]:
                 relative(pos+17,'.gcc_except_table')

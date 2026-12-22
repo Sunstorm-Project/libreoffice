@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Compile the active file and UNO sources into individual SPARC code sections."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import os
+import runpy
+import subprocess
+import sys
+
+media = Path(__file__).resolve().parent
+targets = {'libucb1.so': 'ucb1', 'libucpfile1.so': 'ucpfile1',
+           'libstocserviceslo.so': 'stocservices', 'libpackage2.so': 'package2',
+           'libxstor.so': 'xstor', 'libfilterconfiglo.so': 'filterconfig'}
+
+
+def split(dest, config, filters, package):
+    os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
+    import desktop251 as desk
+    dest.mkdir()
+    src = Path('/src')
+    build = Path.cwd()
+    root = build/'workdir/CxxObject'
+    changes = {'libpackage2.so': package/'package.list', 'libxstor.so': package/'xstor.list',
+               'libfilterconfiglo.so': filters/'objects.list'}
+    sources = {}
+    for name in targets:
+        base = desk.liblists[name]
+        order = [Path(o).relative_to(root) for o in base.read_text().split()]
+        active = [Path(o) for o in changes.get(name, base).read_text().split()]
+        for unit, obj in zip(order, active, strict=True):
+            if not obj.is_relative_to(root) and not str(obj).endswith('/'+str(unit)):
+                raise ValueError((unit, obj))
+            if obj.is_relative_to(root) and obj != root/unit:
+                raise ValueError((unit, obj))
+            stem = str(unit.with_suffix(''))
+            source = ((src/unit) if obj == root/unit else obj).with_suffix('.cxx')
+            if stem in sources or not source.is_file():
+                raise ValueError(source)
+            sources[stem] = source
+        (dest/(name+'.list')).write_text(''.join(str(dest/unit)+'\n' for unit in order))
+
+    tools = runpy.run_path(str(media/'desktop-objects251.py'))
+    commands = tools['recipes'](set(sources), src, build, dest/'commands', targets.values())
+    for stem, path in sources.items():
+        cmd = commands[stem]
+        cmd[cmd.index('-c')+1] = path
+        cmd[cmd.index('-o')+1] = dest/(stem+'.o')
+        if path != src/(stem+'.cxx'):
+            cmd.append('-I'+str((src/stem).parent))
+
+    directory = config/'configmgr/source'
+    local = [Path(p) for p in (config/'objects.list').read_text().split()]
+    if len(set(local)) != len(local) or len(local) != 31:
+        raise ValueError('review configuration list')
+    flags = tools['native_flags'](src, build)
+    for obj in local:
+        if obj.parent != directory or obj.suffix != '.o':
+            raise ValueError(obj)
+        stem = 'configmgr/source/'+obj.stem
+        commands[stem] = [tools['compiler'], '-I'+str(directory), *flags, '-UVCL_DLLIMPLEMENTATION',
+                          '-I/src/configmgr/inc', '-I/src/configmgr/source', '-c', obj.with_suffix('.cxx'),
+                          '-o', dest/(stem+'.o')]
+    (dest/'libconfigmgrlo.so.list').write_text(''.join(str(dest/'configmgr/source'/p.name)+'\n' for p in local))
+
+    def compile_unit(stem):
+        obj = dest/(stem+'.o')
+        obj.parent.mkdir(parents=True, exist_ok=True)
+        with obj.with_suffix('.log').open('w') as log:
+            subprocess.run([*commands[stem], '-ffunction-sections'], cwd=src,
+                           stdout=log, stderr=subprocess.STDOUT, check=True)
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(compile_unit, commands))
+    print(len(commands), 'file, UNO and configuration units')
+
+
+if __name__ == '__main__':
+    split(*(Path(p).resolve() for p in sys.argv[1:]))
