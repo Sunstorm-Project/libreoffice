@@ -12953,3 +12953,69 @@ checks passed. The next combined guest run needs arithmetic, add-in
 calculation, first and repeat help, recent entries, the function dialog,
 save, reopen and resource measurements. No target savings or physical
 qualification are established here.
+
+### Combined SS2 measurement of 387 through 391 (392)
+
+Repeat 385 and 389 with the 391 manifest. The private ISO and the
+halted UFS installation matched all 3227 files. The 64 MiB setup
+verified five font directories and 43 fonts, including 13 bundled fonts.
+The separate QEMU SPARCstation 2 ran Solaris 2.5.1 with 16 MiB,
+eight X planes, CDE and a 4194304 byte/s virtual disk limit. Use the
+unchanged order of Calc, Writer and Draw, one process at a time.
+
+Run report-suite251.sh --host-context with 386 as the reference, then
+compare-suite251.py --check-render, check-preview-pixels251.py,
+check-launch-distance251.py, launch-distance251.py, check-cpu-windows251.py,
+shared-reads251.py, check-service-startup251.py, menu-use251.py and
+discovery-use251.py. The 31 phases and 281 file records agreed.
+The six launch sector totals matched the separate distance check.
+The six processes each indexed 428 filter and type entries and expanded two.
+
+Use compare-cost251.py combine and metrics for all marked operations,
+including the interval before reopen. Disk counts cover the guest and
+include swap reads. CPU, major faults and peak samples cover the office
+process. RSS and heap extent use KiB. The editor rows describe run 392.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS | Heap extent |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 386 | 1355.002 | 301.113 | 231.122 | 182.307 | 158815 | 9360 | 4360 |
+| 392 | 1301.141 | 284.781 | 216.066 | 106.392 | 156255 | 9756 | 4248 |
+| Calc | 440.833 | 94.203 | 73.169 | 33.327 | 52901 | 9460 | 3632 |
+| Writer | 414.790 | 88.312 | 64.452 | 33.512 | 49816 | 9756 | 3480 |
+| Draw | 445.518 | 102.266 | 78.445 | 39.553 | 53538 | 9152 | 4248 |
+
+The active phases had 4276 fewer major faults and shutdown had 1716
+more. Draw had 1844 more across its entire workload. Writer reopen
+set the high RSS mark. The six host launch windows ranged from 116.62
+to 176.85 seconds, including automation and settling. Host median
+polls ranged from 7.048 to 7.366 ms. The earlier 386 range was 8.504
+to 21.176 ms. Host conditions and the variation seen in 389 prevent
+attributing the CPU difference to these changes.
+
+Startup and reopen still read 880.062 MiB. Interaction read 165.226 MiB
+and saving read 89.677 MiB. The six launches read 536.473 MiB within
+the installation, including 397.523 MiB of repeats. Ranges repeatedly
+read in all six contributed 319.087 MiB, including 166.457 MiB from
+soffice.bin. All figures include filesystem read-ahead.
+
+For the marked operations sum the editor columns of files.tsv for
+libunordflo.so, librdf-lo.so.0, libraptor2-lo.so.0, librasqal-lo.so.3
+and libxslt.so.1. Calc went from 4.209 MiB to zero and read 0.219 MiB
+from libsstnodes.so. Writer went from 3.932 to 2.721 MiB and read
+0.484 MiB from libsstnodes.so. Writer already touched the repository
+libraries during open. Draw had zero reads attributed to these files.
+These are disk observations. Cached mappings and actual service
+creation require separate evidence. The simple Calc session still
+read 1.027 MiB from the Analysis, Date and Pricing libraries and
+1.016 MiB from the introspection and reflection libraries.
+
+All 17 document probes and seven Draw preview strips passed. Twenty
+of 25 frames matched exactly. Five Writer differences occupied 2 by
+16 caret rectangles. Calc preserved 21, the doubling formula and 42.
+Writer kept both paragraphs across the page break. Draw kept the edited
+label and 24 pages. The first matching Page Down and return captures
+in seconds were 2.035 and 1.526 in Calc, 0.516 and 0.517 in Writer,
+1.019 and 0.517 in Draw. The polling interval was about half a second.
+Both guests stopped and the two private disks and ISO were removed.
+Specialized first use, missing providers and physical SPARC qualification
+remain open. Paging remains substantial at 16 MiB.
