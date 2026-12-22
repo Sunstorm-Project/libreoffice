@@ -2,6 +2,8 @@
 """Validate SS2 launch boundaries and counter handling against an archived run."""
 from pathlib import Path
 import runpy
+import contextlib
+import io
 import sys
 import tempfile
 
@@ -44,6 +46,29 @@ with tempfile.TemporaryDirectory() as folder:
         b[column] = str(value)
         log.write_text('\n'.join([header, ' '.join(a), ' '.join(b)]))
         reject(w['host_samples'], log, context=True)
+
+    # A zeroed process can only occur after a valid post-exit reading.
+    a, b = first.split(), following.split()
+    a[3:6] = ['100', '4096', '1']
+    b[3:6] = ['0', '0', '0']
+    def write(rows):
+        log.write_text('\n'.join([header] + [' '.join(row) for row in rows]))
+
+    read = w['host_samples']
+    write([a, b])
+    end = int(a[0])-second
+    reject(read, log, context=True)
+    reject(read, log, context=True, suite_end=int(a[0]))
+    with contextlib.redirect_stderr(io.StringIO()) as warning:
+        if len(read(log, context=True, suite_end=end)) != 1 or 'Excluded' not in warning.getvalue():
+            raise ValueError('zeroed post-exit observation used')
+    for column, value in [(3,'2'), (4,'1'), (5,'1'), (6,'0'), (10,'-1'), (1,a[1])]:
+        bad = b.copy()
+        bad[column] = value
+        write([a, bad])
+        reject(read, log, context=True, suite_end=end)
+    write([a, b, b])
+    reject(read, log, context=True, suite_end=end)
 
 plain = list(w['windows'](vm))
 detail = list(w['windows'](vm, blockmap))

@@ -12733,3 +12733,75 @@ matched. The file went from 513652 to 507088 bytes. The text section
 shrank by 1536 bytes. The gap between load segments went from 5379
 to three bytes. Both images still span 125 pages at 4 KiB and 63
 pages at 8 KiB. Guest and physical validation are pending.
+
+### Same-package SS2 replay and host teardown (389)
+
+Repeat 385 using the unchanged 384 manifest
+8b80654768636763e43a5fe7d439fd1bddd77beb0009a299d0fc5aa7d31cb888.
+Keep Calc, Writer, Draw order and separate overlays for 64 MiB setup
+and 16 MiB measurement. The 386 replay used a fresh installation.
+The ISO and halted UFS inventories matched all 3226 files. Solaris
+2.5.1 reported 16 MiB and eight X planes for measurement with a
+4194304 byte/s disk limit. This run predates the 387 and 388 builds.
+Neither those changes nor physical hardware were measured.
+
+Use the 386 report procedure with 377 and 384 as separate references.
+The first host timing report rejected a decreasing QEMU CPU counter.
+The last ps observation had zero CPU, RSS and page-ins 19.324 seconds
+after draw-reopen-exit. The preceding live observation, 15.319 seconds
+after exit, had 1981210 CPU ms and 121616 KiB RSS. Keep the raw log.
+The reader reports and excludes one final zeroed process row only
+when the previous live sample already started after the last exit
+marker and its precision margin. Preserve clock, page size and host
+swap counter checks. In-window resets, partial resets, repeated dead
+rows and insufficient coverage fail. The cause of that last zero
+observation cannot be determined from these fields alone.
+
+Run check-cpu-windows251.py against all three archives. The original
+377 and 384 report outputs matched byte for byte. Both operation
+comparisons for 386 matched the files generated before the host
+report rejected the last sample. All six CPU brackets used live rows.
+The host counter advanced by 1980.300 seconds to the final live sample.
+Do not include that figure in Solaris application CPU totals.
+
+| Build or editor | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 377 | 1333.202 | 297.105 | 223.501 | 207.216 | 161580 | 9540 | 4480 |
+| 384 | 1377.915 | 305.598 | 231.234 | 319.059 | 163759 | 9492 | 4360 |
+| 386 replay of 384 | 1355.002 | 301.113 | 231.122 | 182.307 | 158815 | 9360 | 4360 |
+| Calc | 471.526 | 102.535 | 78.918 | 64.158 | 56829 | 9360 | 3800 |
+| Writer | 418.814 | 89.492 | 67.366 | 49.688 | 50292 | 9216 | 3576 |
+| Draw | 464.661 | 109.086 | 84.838 | 68.461 | 51694 | 9284 | 4360 |
+
+The three editor rows describe 386. Use the group definitions from
+385. Disk counts cover the whole guest and include swap. Process
+counters cover the office applications through the last sample.
+A major fault reduction of 2765 relative to 377 includes 4035 fewer
+shutdown faults. There were 1270 more active faults. Interaction reads
+were 172.140 MiB versus 149.380 on 384 and 170.604 on 377. The apparent
+interaction saving did not repeat. Startup and reopen read 901.238 MiB.
+
+Calc open and reopen took 15.928 and 26.423 application CPU seconds
+with median host polls of 14.388 and 15.251 ms. The prior CPU spike
+did not repeat. First open still read 19.688 MiB more than 377, with
+6.703 MiB from extra swap reads and 3.230 MiB from extra executable
+reads. Calc reopen read 2.667 MiB less. The variation between identical
+packages precludes a causal speedup claim. No change of launch order
+was tested here.
+
+The 31 phases and 280 file records agreed. The six launch sector
+counts matched check-launch-distance251.py and 9841 synthetic sequences
+matched enumeration. On shared-reads251.py the six launch phases read
+544.354 MiB from the installation. Repeats totaled 403.933 MiB, of
+which 323.365 MiB came from ranges repeated in all six, including
+170.039 MiB in soffice.bin. Repeated code, lookup tables, read-only
+constants and other bytes respectively accounted for 205.722, 85.500,
+56.903 and 55.807 MiB. These counts include read-ahead.
+
+All 17 settled document probes and seven preview checks passed.
+Twenty of 25 frames matched exactly. Four Writer differences occupied
+2 by 16 rectangles and one Draw selection difference occupied a
+2 by 17 rectangle. Calc retained 21, the doubling formula and 42.
+Writer retained both paragraphs and the page break. Draw retained
+the edit and all 24 pages. The guest was halted and both temporary
+overlays and the ISO were removed after verification.

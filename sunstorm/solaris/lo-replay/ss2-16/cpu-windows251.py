@@ -4,6 +4,7 @@ import argparse
 from decimal import Decimal
 from pathlib import Path
 import runpy
+import sys
 from statistics import median
 
 here = Path(__file__).resolve().parent
@@ -12,7 +13,7 @@ suite, cost = compare['suite'], compare['cost']
 second = 1_000_000_000
 
 
-def host_samples(path, *, context=False):
+def host_samples(path, *, context=False, suite_end=None):
     header, *lines = path.read_text().splitlines()
     if header.split()[:4] != ['wall_ns', 'mono_ns', 'cost_ns', 'qemu_cpu_ms']:
         raise ValueError('unexpected host clock columns')
@@ -22,16 +23,34 @@ def host_samples(path, *, context=False):
             'host_decompressions']:
         raise ValueError('unexpected host counter columns')
     samples = []
-    for line in lines:
+    for i, line in enumerate(lines):
         wall, mono, duration, cpu = map(int, line.split()[:4])
         if duration <= 0 or cpu < 0:
             raise ValueError(line)
         if samples:
-            if (wall <= samples[-1][1] or mono <= last_mono or cpu < samples[-1][2]
+            if (wall <= samples[-1][1] or mono <= last_mono
                     or abs(wall-mono-offset) > second//10):
-                raise ValueError('host clock discontinuity or decreasing CPU')
+                raise ValueError('host clock discontinuity')
         else:
             offset = wall-mono
+        # macOS ps can report a zeroed process at teardown. Accept only
+        # a single final observation after a live post-exit observation.
+        # It cannot provide either side of a launch CPU bracket.
+        if samples and cpu < samples[-1][2]:
+            cells = line.split()
+            if (suite_end is None or i != len(lines)-1
+                    or samples[-1][0] <= suite_end+second//100
+                    or header.split()[4:7] != ['qemu_rss_KiB', 'qemu_pageins', 'host_page_B']
+                    or len(cells) != 13 or cells[3:6] != ['0', '0', '0']
+                    or int(lines[i-1].split()[4]) <= 0):
+                raise ValueError('decreasing QEMU CPU')
+            prior = list(map(int, lines[i-1].split()[6:]))
+            current = list(map(int, cells[6:]))
+            if (current[0] <= 0 or current[0] != prior[0] or
+                    any(b < a for a, b in zip(prior[1:], current[1:], strict=True))):
+                raise ValueError('inconsistent host counters at teardown')
+            print('Excluded final zeroed QEMU sample after suite exit:', wall, file=sys.stderr)
+            break
         sample = (wall, wall+duration, cpu)
         if context:
             rss, pageins, page_size, *counts = map(int, line.split()[4:])
@@ -74,7 +93,6 @@ def host_context(samples, start, end):
 
 def windows(vm, blockmap=None):
     counters = suite['counters'](vm, curve_ram=16)
-    samples = host_samples(vm/'host-vm.tsv', context=blockmap is not None)
     phases = compare['measure'](vm, blockmap) if blockmap is not None else None
     times = {}
     previous = 0
@@ -84,6 +102,9 @@ def windows(vm, blockmap=None):
         if stamp < previous:
             raise ValueError('decreasing checkpoint time')
         times[key] = previous = stamp
+    if not key.endswith('-reopen-exit'):
+        raise ValueError('missing final exit marker')
+    samples = host_samples(vm/'host-vm.tsv', context=blockmap is not None, suite_end=previous)
     guest = {}
 
     def add(tag, first, last, rss, brk, cpu, minor, major, read, written):
