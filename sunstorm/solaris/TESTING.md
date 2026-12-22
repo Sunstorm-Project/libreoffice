@@ -12261,3 +12261,60 @@ rectangles and one 2 by 17 Draw selection rectangle at caret locations.
 Calc kept 21, the formula and 42. Both Writer paragraphs and all 24 Draw
 pages including the edit survived. Low-memory CPU, paging, optional
 feature activation and physical checks remain separate.
+
+### Defer Calc default table styles (382)
+
+The 381 blank Calc exercise reached ScTableStyleGenerator during opening.
+The document now snapshots the original theme palette when the drawing
+layer would generate the defaults. Availability checks still enable the
+menu. Lookup, insertion and JSON enumeration materialize the defaults
+once. Imported replacements and explicit theme changes use the existing
+generator. Clearing the defaults discards a pending request. A failed
+generation propagates the error and leaves the request available for
+retry. The next generation clears any partial default entries.
+
+Run apply-source.sh on the extracted source and rebuild consumers of
+sc/inc/tablestyle.hxx together. ScTableStyles has a new private pointer.
+Do not mix objects that allocate the collection using different layouts.
+For an isolated comparison use the same unmodified source extract for
+both trees, then run the following commands in lo-replay.
+
+    python3 -EB calc-defaults.py "$candidate"
+    python3 -IB check-calc-defaults.py "$candidate"
+
+The host test compiles the generated collection code under ASan and
+UBSan with a two-style generator, mock bindings and the JSON entry
+path. It passed unused checks, first and repeated lookup, original
+palette capture, conflicting custom insertion, explicit replacement,
+clear, exception propagation and retry. Changing an anchor in each of
+the three files separately stopped source preparation before writing.
+
+Repeat the 315 SPARC replay with its page break headers. Compile
+documen2, documen9, tablestyle and TableStyleGenerator together, using
+function sections for the first two. In a separate include overlay
+also copy the unchanged defaulttablestyledata.hxx beside tablestyle.hxx
+because it uses a quoted relative include. The controls matched all
+four original objects and both stripped links byte for byte. The
+candidate changed the first three objects. Reuse the object order and
+change the corresponding paths in both the response list and the
+section order. Both links retained their dynamic symbol contracts
+and dependencies. The new raw and visible SHA256 digests are
+
+    5d8bd454c26c9d71b7412fbdfb0ff65c01ec7b28ff00a2fbb1b3861f54c5af72  raw/libsclo.so
+    86c5f25d6b74b449c64eb40cb30b504141c403bafc9ba2f4b5e938c163cc312e  visible/libsclo.so
+
+Repeat lookup-layout251.py, lookup-demand251.py and lookup-reuse251.py
+on the four raw libraries. The 380 control reproduced the placed files.
+Stage the new visible, raw and placed Calc inputs with stage-integrated251.py
+ss2. The 3,226-file SHA256SUMS digest is
+7cb569eecfabaeca5f344beae7452fffffac2d490b80f6ae88a7d8a9bf9a97d6.
+Only libsclo.so changed, from 16958012 to 16961356 bytes. The package
+inventory, 229 office images, 16 SDK dependencies and host launcher
+checks passed.
+
+The guest in 381 predates this change. In the next combined run compare
+blank edit, save and reopen, first and repeated table use, styled imports,
+custom names and theme undo. Check that unused documents never enter the
+generator. Verify styles, rendering, user-visible errors, CPU, paging and
+allocation lifetimes. No target memory reduction has been measured for
+this change. Physical hardware validation remains pending.

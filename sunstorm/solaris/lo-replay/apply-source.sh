@@ -39,6 +39,7 @@ apply payload-storage
 # Writer, Calc and Draw data
 apply csv-demand
 apply calc-styles
+apply calc-defaults
 apply draw-layout
 apply draw-geometry
 apply sorter-prefs
