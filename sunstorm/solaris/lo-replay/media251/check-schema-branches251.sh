@@ -28,11 +28,20 @@ libs=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
       -l:libuno_sal.so.3)
 if [[ ${6:-} == access ]]; then
     [[ $7 == prior || $7 == current ]] || exit 2
-    c++ "${flags[@]}" -DSST251_CHECK_ACCESS -no-pie "$here/check-filter-discovery251.cxx" ./*.o "${libs[@]}" -o test-access
-    unset SST251_READ_ONLY_CHECK
+    # Root change notifications copy ElementChange values by their UNO type.
+    # Only the standalone access harness needs the self-registering definition.
+    c++ -I"$w/UnoApiHeadersTarget/offapi/comprehensive" "${flags[@]}" -DSST251_CHECK_ACCESS -no-pie "$here/check-filter-discovery251.cxx" ./*.o "${libs[@]}" -o test-access
+    unset SST251_READ_ONLY_CHECK SST251_CHECK_OBSERVERS SST251_RELEASE_OBSERVERS
     if [[ $7 == current ]]; then export SST251_READ_ONLY_CHECK=1; fi
     CONFIGURATION_LAYERS="xcsxcu:file://$4 res:file://$4" UBSAN_OPTIONS=halt_on_error=1 \
         ./test-access check read access >access-order.log
+    # A write in the listener fixture detaches the same frozen defaults
+    # measured above. Give it a separate provider and process lifetime.
+    if grep -q 'struct Listeners251' "$tree/configmgr/source/access.hxx"; then
+        export SST251_RELEASE_OBSERVERS=1
+    fi
+    CONFIGURATION_LAYERS="xcsxcu:file://$4 res:file://$4" UBSAN_OPTIONS=halt_on_error=1 \
+        SST251_CHECK_OBSERVERS=1 ./test-access check read access
     exit 0
 fi
 c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches

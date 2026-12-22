@@ -16062,3 +16062,73 @@ Manifest SHA256
 7b4156a4ff0f6c30e1d279ecc53d77c861deb2839b6411f146e1e819381c441a.
 Measure the combined effects on paging and document output in the
 next SS2 workload.
+
+### Configuration listeners on first registration (435)
+
+Use config-node-build251.sh in config-listeners mode with the 431
+schema-scalars tree. The private provider collects five observer
+containers on demand under the original mutex. Validate arguments
+and disposal state first. Release storage after the last listener
+is removed. Preserve recursive delivery, root change aggregation,
+the unmodified transaction and commit paths and disposal order.
+Base Access retains the strong shared reference to the same mutex
+through the derived destructors. RootAccess keeps its separate
+changes listener list.
+
+In 405 complete/sites.tsv, group requests from libconfigmgrlo.so
+at Access::createUnmodifiedChild with 284 bytes per block and
+createInstanceWithArguments with 308 bytes per block. At open these
+accounted for 102, 106 and 102 live objects in Calc, Writer and Draw
+and at save 113, 112 and 109. The SPARC compiler now measures 196 and
+220 bytes respectively. Check by compiling arrays sized with sizeof
+on ChildAccess and RootAccess using the config-node-build251.sh flags
+and inspecting nm -S -t d. The old trace does not count registrations.
+
+Repeat check-filter-discovery251.sh fields and check-schema-branches251.sh
+with the 431 registry, prior word checks and SST251_CHECK_SCALARS=1.
+Exclude AppleDouble files from the build transport. The first native
+run rejected an extra ._draw.xcd. Verified all 155 original files
+against 431 and used its clean registry. Overrides, missing services,
+malformed input, lists, keys and field checks passed.
+
+Run check-schema-branches251.sh in access current mode on both native
+ASan/UBSan providers. The standalone test needs the comprehensive
+offapi ElementChange definition to deliver a ChangesSet without the
+office type manager. Without it the original provider aborted during
+sequence construction. Use separate processes for read-only checks
+and mutations. The latter detach the frozen defaults. All 1724 access
+lines matched. The original fixture left two transactions outstanding
+and LeakSanitizer reported 3994 bytes on the original provider. Verify
+explicit commit and the survival of pending edits across disposal
+before committing the second transaction. Both providers passed with
+leak detection on. This does not establish reclamation of abandoned
+transactions.
+
+The tests cover invalid properties, null observers, five listener
+collections, wildcard and specific listeners, removal from inside a
+callback, a child under an unobserved parent, root changes, repeated
+disposal and registration after disposal. Both produced four individual
+callbacks, two batches, two replacements, one aggregate change and five
+disposal callbacks.
+
+Alternate ten native runs per provider using SST251_CHECK_OBSERVERS=1
+and test-access check read access with the same CONFIGURATION_LAYERS.
+The 100 new roots requested 61600 versus 44000 bytes. After resolving
+the paths, one event listener per root added 800 versus 17600 live
+bytes. After removal the increments were 800 and zero. Median CPU
+clock ticks per 100 first registrations were 30.5 and 44.5, and 17
+and 44 after removal and re-registration. The 431 schema benchmark
+showed identical node counts, eight more live bytes per process and
+no additional live storage on repeat. These are host measurements.
+
+Repeat the paired 431 document links with identical runtime and filter
+inputs. The exported source tree still lacked Git metadata. All four
+configuration controls reproduced. All unrelated libraries matched.
+Update the reviewed shared and ordered pair in shared-unwind251.py.
+The ordered SPARC size tool reported 304 more text bytes and identical
+data and BSS. The installed provider size remained 554680 bytes.
+Stage the four links and control with the 434 inputs. Only
+libconfigmgrlo.so changed. All 3227 hashes and modes, 230 office images,
+16 SDK dependencies, host launches and error paths passed. Manifest
+SHA256 cc24f561d413ce40450b8b28b6fa17b314be5d01422264be40716471c2c97846.
+Measure guest CPU and paging with 430 through 435 together.

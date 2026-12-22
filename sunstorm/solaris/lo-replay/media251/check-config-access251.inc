@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
+#include "check-config-listeners251.inc"
+
 // Run against both complete providers and compare the ordered UTF-8 keys.
 static int checkAccess251(Components& components, Collection& filters, Collection& types,
                           MissingProvider& missing)
 {
+    if (std::getenv("SST251_CHECK_OBSERVERS")) {
+        checkObservers251(components);
+        assert(!missing.calls);
+        return 0;
+    }
     auto enumerate = [](RootAccess& root, sal_Int32 count) {
         auto keys = root.getElementNames();
         assert(keys.getLength() == count && root.hasElements() == (count != 0));
