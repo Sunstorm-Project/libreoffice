@@ -15610,3 +15610,61 @@ efb918ec44ae58db2bab9725da5333cb37a38ffb5b325e090c82f47c383f97de.
 
 Include the 425 launch context check in the next combined guest
 workload. No guest or physical runtime saving is established here.
+
+### Reuse inherited UNO members in the SPARC runtime (427)
+
+The 405 heap samples attributed long strings to
+typelib_typedescription_newMIInterface in all three editors. In
+the 407 analysis of these stacks, 29 direct UDK callers in generated
+getUnoType or static_type frames supplied the list in
+inherited-types251.list. Exclude XExceptionThrower outside that API.
+Use the comprehensive headers from this build and XInterface from
+static_types.cxx. Including ancestors gives 34 derived interfaces.
+
+A single completed parent supplies a deduplicated member array.
+Walk it directly instead of allocating sets and a vector to walk
+the ancestor graph again. Multiple direct parents still require
+the existing graph traversal. For one parent, use the generated
+read-only name only when owner, member count and full parent member
+text match. The position determines the remaining suffix. Dynamic
+descriptions keep their actual names. No interface is registered or
+instantiated by the table.
+
+Run type-directory251.py from /tmp/check with an absolute output
+directory. Run bash check-inherited-names251.sh with that directory
+and a fresh results directory. Both native builds used the original
+comprehensive headers. GCC rejected the constant OUString array
+with sanitizer instrumentation in the unchanged static_types.cxx.
+Compile that unit once without instrumentation. Keep address and
+undefined behavior checks on both versions of typelib.cxx and the
+test driver.
+
+All 337 types and 592 direct members matched on first and repeat
+use. Nine interfaces emitted members from additional bases. Extra
+cases covered a child of XPipe and alternate parents with equal
+and unequal counts for XNameContainer. All 144 generated inherited
+names appeared in the original output. Static string counts rose
+from 17 to 161, representing 510 versus 34258 bytes of string data
+including headers and terminators. This measures storage class in
+the host fixture. It does not measure live guest heap or RSS.
+
+Repeat the baseline, control, unwind and shared libuno_cppu.so.3
+links in service-unwind251.sh with the 426 runtime. Compare the
+independently generated header and source against compiler inputs.
+Both matched. The original object and stripped baseline reproduced
+byte for byte. The three links retained their respective imports,
+exports and dependencies. In the shared link .rodata grew from
+2702 to 41366 bytes and .rela.dyn remained at 1692 bytes.
+
+Stage ss2 and run check-launch251.py. Host checks passed for 230
+images, 16 SDK dependencies, six simulated launches, diagnostics
+and error propagation. The 3227 paths and modes matched 426.
+Only libuno_cppu.so.3 changed, from 196084 to 235340 bytes including
+596 more bytes of text. Its 13 dependencies, 121 definitions, 132
+strong imports, 11 weak imports and version contract matched.
+The installation manifest SHA256 is
+5e555c14e80c5d4a92345104a1f0af745abe261c39647306e0e09ac366e2b2aa.
+
+The read-only table increases the potential file working set.
+Compare library rereads and swap in the next combined 16 MiB run.
+No new guest or physical measurements are attributed to this build.

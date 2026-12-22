@@ -69,7 +69,7 @@ if( aIt != rInit.maWeakMap.end() && {match} )
     text = replace(text, '(*aIt).second', 'entry', 3)
     if text.count('maWeakMap.') != 8 or text.count('maCache.') != 7:
         raise ValueError('review type library call sites')
-    return text
+    return runpy.run_path(str(Path(__file__).with_name('inherited-names251.py')))['apply'](text, replace)
 
 
 def build(dest):
@@ -85,6 +85,9 @@ def build(dest):
     inputs = baseline.read_text().split()
     if inputs.count(str(original)) != 1:
         raise ValueError('review cppu source list')
+    api = root/'workdir/UnoApiHeadersTarget/udkapi/comprehensive'
+    generator = runpy.run_path(str(media/'inherited-names251.py'))['generate']
+    (dest/'inherited-names251.hxx').write_text(generator(api, source.with_name('static_types.cxx')))
     trial = dest/source.name
     trial.write_text(transform(source.read_text()))
     for path in (source, trial):
@@ -93,7 +96,7 @@ def build(dest):
         args[cmd.index('-c') + 1] = path
         args[cmd.index('-o') + 1] = obj
         if path == trial:
-            args += ['-iquote', str(media), '-iquote', str(source.parent)]
+            args += ['-iquote', str(dest), '-iquote', str(media), '-iquote', str(source.parent)]
         subprocess.run(args, cwd=src, check=True)
         if path == source and obj.read_bytes() != original.read_bytes():
             raise ValueError('unmatched type library object')
