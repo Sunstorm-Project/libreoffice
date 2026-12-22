@@ -134,14 +134,19 @@ def check_deferred(program, ufs, run):
         raise ValueError(('optional reads in ordinary workload', errors))
 
 
-def drawing_values(raw):
-    events = [row for row in raw.splitlines() if row.startswith('drawing251')]
-    if events == ['drawing251 unregistered possible=249']:
+def package_values(raw, tag, maximum):
+    events = [row for row in raw.splitlines() if row.startswith(tag)]
+    if events == [f'{tag} unregistered possible={maximum}']:
         return None
-    event = re.fullmatch(r'drawing251 created=(\d+) possible=249', events[0]) if len(events)==1 else None
-    if event is None or int(event[1]) > 249:
-        raise ValueError(('missing or invalid drawing defaults count', events))
+    pattern = re.escape(tag) + r' created=(\d+) possible=' + str(maximum)
+    event = re.fullmatch(pattern, events[0]) if len(events)==1 else None
+    if event is None or int(event[1]) > maximum:
+        raise ValueError(('missing or invalid defaults count', tag, events))
     return int(event[1])
+
+
+def drawing_values(raw):
+    return package_values(raw, 'drawing251', 249)
 
 
 def launch_context(raw, curve_ram):
@@ -165,10 +170,17 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False
     program = tree/'libreoffice/program'
     if context:
         image = (program/'soffice.bin').read_bytes()
-        count_defaults = b'drawing251 created=' in image
-        tracks_registration = b'drawing251 unregistered possible=249' in image
+        packages = []
+        for tag, name, maximum in [('drawing251', 'drawing', 249),
+                                   ('editdefaults251', 'EditEngine', 60)]:
+            counts = (tag+' created=').encode() in image
+            registration = f'{tag} unregistered possible={maximum}'.encode() in image
+            if registration and not counts:
+                raise ValueError(('missing default instrumentation', tag))
+            if counts:
+                packages.append((tag, name, maximum, registration))
         del image
-    drawing_errors = []
+    default_errors = []
     implementations = set()
     names = set()
     singleton_owners = set()
@@ -222,17 +234,17 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False
                 total, free, domains = launch_context(raw, curve_ram)
                 print(key, 'physical_KiB', total, 'available_before_exec_KiB', free,
                       'source_domains', domains)
-                if count_defaults:
+                for tag, name, maximum, registration in packages:
                     try:
-                        n = drawing_values(raw)
+                        n = package_values(raw, tag, maximum)
                         if n is None:
-                            if not tracks_registration:
+                            if not registration:
                                 raise ValueError('package does not report registration')
-                            print(key, 'drawing defaults package unregistered')
+                            print(key, name, 'defaults package unregistered')
                         else:
-                            print(key, 'drawing defaults constructed', n, 'unrequested', 249-n)
+                            print(key, name, 'defaults constructed', n, 'unrequested', maximum-n)
                     except ValueError as err:
-                        drawing_errors.append((key, str(err)))
+                        default_errors.append((key, tag, str(err)))
             if installed_fonts:
                 dirs = [s for s in raw.splitlines() if s.startswith('fontdirs251 ')]
                 cache_events = [s.split() for s in raw.splitlines() if s.startswith('fontmap251 ')]
@@ -288,8 +300,8 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False
         check_deferred(program, ufs, run)
     if seen != caches:
         raise ValueError(('no guest cache read for', caches-seen))
-    if drawing_errors:
-        raise ValueError(('drawing defaults evidence incomplete', drawing_errors))
+    if default_errors:
+        raise ValueError(('defaults evidence incomplete', default_errors))
 
 
 if __name__ == '__main__':

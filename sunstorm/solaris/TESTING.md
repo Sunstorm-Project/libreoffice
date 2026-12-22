@@ -15733,3 +15733,65 @@ fef988142bb146881f5e227cee53e46ccfb422de0378160e98da815228278b35.
 Check real open, save and reopen behavior across all editors in the
 next integrated workload. No guest CPU, paging, heap or physical
 hardware improvements are inferred from the host checks.
+
+### Per-attribute EditEngine defaults and independent script fonts (429)
+
+The 416 launch trace attributed 266640 repeated bytes to
+getItemInfoPackageEditEngine across six launches. In 405 the eerdll
+object had 57 and 56 small allocations at Calc and Writer open.
+These counts do not tell us which values the documents required.
+
+Use drawing-defaults.py in the existing apply-source.sh pass or
+regenerate desktop-objects251.py changed_sources. Share the directory
+and constructor generator between drawing and text. Register the two
+stable item arrays independently, checking record identity as well
+as ID. The text pool keeps all 61 slot and flag records available.
+Preserve the original per-pool numbering rule for its shutdown
+lifetime. Delay the other 60 values until a pool reader requests
+them. The first text construction uses the recursive Solar mutex
+because default fonts and bullets can enter VCL. Each of the three
+font factories uses the original device request at its own index.
+Keep the public three-font helper and its original call order.
+
+    python3 -IB media251/check-drawing-defaults251.py "$src" "$changed"
+    python3 -IB ss2-16/check-usage-reports251.py
+
+Check the two metadata arrays, expanded constructors, numbering and
+border special cases and the original font type, language and
+property assignments. The host ASan and UBSan fixture uses the item
+info classes, generated lookup and pool methods with counted values,
+a simulated recursive UI mutex and a font selector recording each
+requested index. Registering and cloning both pools constructed zero
+of 309 deferred items. First Latin lookup failed once and retried.
+Concurrent first complex-script requests reused one result and the
+CJK override kept its underlying value dormant until explicit access.
+Full traversal constructed 249 drawing and 60 text values. Tests
+included unregistered packages, diagnostics off and cleanup.
+All nine reporting tests passed. The updated launch checker still
+rejects both missing Writer counters from 424. A missing report
+cannot establish that a package was unused.
+
+Repeat the 428 desktop recipe with editeng, svl, svxcore and svx.
+Build the 428 drawing and pool overlay as the control. Replace those
+two units and editeng/source/editeng/eerdll and
+editeng/source/items/textitem together. The source export lacked Git
+metadata. All four control objects reproduced byte for byte. The 16
+changed units passed the overlay check, the four changed sources
+matched the compiler inputs and the source pass agreed apart from
+the expected visibility of the registration helper. Missing and extra
+units and five source drift cases were rejected.
+
+Both link contracts matched at 17842 and 17851 symbols. All 6602
+fixed class pointers verified. The linked desktop .text fell from
+35801972 to 35799760 bytes. Read-only data grew 456 bytes and BSS
+grew 120. Repeat the 3435 name offset refresh, stage-integrated251.py
+ss2 and check-launch251.py. Check the ISO with package-ufs251.py
+--iso. The 61 changed images preserved the checked symbol contracts
+and no installed file changed size. Host checks passed for 230 images,
+16 SDK dependencies, six simulated launches, diagnostics and failure
+propagation. All 3227 file hashes and modes verified. Manifest SHA256
+ba5868b25799c9b0be07f69430ab9f6d4bdd4b32df22195e3f8fdae9ac6b6917.
+
+The following guest workload must cover the integrated 425 through
+429 changes including launch context, rendering, save and reopen.
+These host checks do not establish guest or physical savings.

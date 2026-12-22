@@ -209,6 +209,7 @@ def check_changed(rewritten, units):
     expected = {'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
                 'framework/source/loadenv/loadenv', 'framework/source/services/pathsettings',
                 'sfx2/source/appl/appuno',
+                'editeng/source/editeng/eerdll', 'editeng/source/items/textitem',
                 'svl/source/items/itempool', 'svx/source/svdraw/svdattr',
                 'svx/source/svdraw/svdmodel', 'svx/source/unodraw/unoshtxt',
                 'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',

@@ -27,6 +27,22 @@ class LaunchContext(unittest.TestCase):
                     'drawing251 created=1 possible=248', 'drawing251 created=1 possible=249 junk'):
             self.assertRaises(ValueError, read, bad)
 
+    def test_edit_defaults(self):
+        read = runpy.run_path(str(here/'check-service-startup251.py'))['package_values']
+        tag = 'editdefaults251'
+        drawing = 'drawing251 created=141 possible=249\n'
+        absent = tag+' unregistered possible=60'
+        self.assertIsNone(read(drawing+absent, tag, 60))
+        for n in (0, 3, 59, 60):
+            event = f'{tag} created={n} possible=60'
+            self.assertEqual(read(drawing+event+'\r\n', tag, 60), n)
+            for bad in (event, absent):
+                self.assertRaises(ValueError, read, event+'\n'+bad, tag, 60)
+        for bad in ('', 'created=-1 possible=60', 'created=61 possible=60',
+                    'created=1 possible=61', 'unregistered possible=249', 'created=1 possible=60x'):
+            self.assertRaises(ValueError, read, drawing+tag+' '+bad, tag, 60)
+        self.assertRaises(ValueError, read, drawing, tag, 60)
+
     def test_prelaunch(self):
         read = runpy.run_path(str(here/'check-service-startup251.py'))['launch_context']
         pages = 'available251 4096 4096 177'
