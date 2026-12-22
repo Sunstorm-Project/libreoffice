@@ -12486,3 +12486,62 @@ since 377 at 16 MiB, with one application at a time. The normal suite
 workload does not qualify user dictionaries, all transliteration
 providers, repeated live correction or low-memory failure behavior.
 Physical hardware remains untested.
+
+### Integrated SS2 measurement after the AutoCorrect change (385)
+
+Run the 377 procedure with 4384363fc and the 384 manifest. This was
+one Solaris 2.5.1 QEMU SS2 session at 16 MiB, 8 planes and a 4194304
+byte/s disk limit. Use separate setup and measurement overlays. The
+initial emulator launch ended with a macOS signature error. On disk
+verification and --version subsequently passed, although the extra
+strict check objected to file metadata. The emulator was unchanged.
+A five-minute setup timeout interrupted extraction after 2330 files.
+Discard that overlay. The fresh 64 MiB setup allowed up to 1200 s for
+extraction and 720 s for font preparation. Both the ISO and the halted
+UFS disk passed the 3226-file inventory check. The font cache verified
+5 directories and 43 fonts, including 13 bundled fonts. Exclude installation from the measurements.
+
+Run report-suite251.sh against 377, compare-suite251.py --check-render,
+check-preview-pixels251.py, check-launch-distance251.py,
+launch-distance251.py and cpu-windows251.py. Both images had the same
+16 MiB and disk settings. Use compare-cost251.py combine and metrics
+over the per-editor groups including the gap before reopen. Reads and
+writes cover the guest, swap reads are included, and the remaining
+columns describe the office process. Peak RSS and peak heap extent
+are in KiB. Each editor ran separately.
+
+| Build or editor | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | RSS | Heap extent |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 377 | 1333.202 | 297.105 | 223.501 | 207.216 | 161580 | 9540 | 4480 |
+| 384 | 1377.915 | 305.598 | 231.234 | 319.059 | 163759 | 9492 | 4360 |
+| Calc | 497.615 | 104.738 | 81.604 | 230.409 | 59699 | 9428 | 3800 |
+| Writer | 421.114 | 90.633 | 65.995 | 43.514 | 50526 | 9492 | 3568 |
+| Draw | 459.186 | 110.227 | 83.635 | 45.136 | 53534 | 9400 | 4360 |
+
+Interaction reads fell from 170.604 to 149.380 MiB, including a fall
+from 41.723 to 33.758 MiB for swap. Startup added 52.841 MiB. Calc
+open and reopen alone added 42.514 and 15.955 MiB. The six launches
+reread 421.771 MiB from the installation versus 397.891 MiB
+previously. This includes read-ahead. The distance check matched all
+six sector counts and 9841 synthetic sequences. Peak heap extent fell
+by 312 KiB for Calc and 120 KiB each for Writer and Draw. The peak RSS
+changes were -112, +52 and -20 KiB respectively.
+
+Calc accounted for 159.032 additional application CPU seconds. Writer
+and Draw used 22.755 and 24.434 fewer seconds. The wall interval from
+the Calc open-start marker to the last open sample rose from 115.29 to
+325.76 seconds including harness waits. Host process CPU brackets for
+that interval rose from 105.18–112.83 to 301.06–308.45 seconds. Across
+the sessions the host QEMU CPU counters advanced by 1900.60 and
+2350.65 seconds. Host swap-out counters advanced by 402028 and 461812
+pages. Compare the same Calc workload in a different application
+order under comparable host load before assigning the regression to
+a particular change. Current measurements do not establish a speedup.
+
+All 17 settled content probes and seven Draw preview comparisons
+passed. Of 25 full frames, 17 matched exactly. Seven Writer differences
+were 2 by 16 pixels and one Draw difference was 2 by 17 pixels.
+Calc retained 21, its doubling formula and 42. Writer retained two
+paragraphs and a page break. Draw retained the edit and all 24 pages.
+The observed launch and paging costs remain excessive. Physical
+hardware tests are pending.
