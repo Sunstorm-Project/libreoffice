@@ -15876,3 +15876,67 @@ The 430 manifest SHA256 is
 e24c071ba04ea3c089f9987015eebf922721c708d3fc1b93f0551f010a40e236.
 Verify the corrected selector and investigate missing Writer
 diagnostics in the next integrated guest workload.
+
+### Packed scalar declarations in deferred schemas (431)
+
+Use the 426 configuration source and config-node-build251.sh with
+schema-scalars. Stage the config library and registry together. An old
+provider rejected the new main.xcd with a missing property name.
+The private marker applies to empty elements in mapped schema replays.
+Only adjacent canonical nonlocalized boolean, short, integer, empty
+string and void declarations are eligible. Recompute nested byte spans
+from the inside out. Other declarations retain their original XML.
+Component data, overrides, user and extension layers stay unchanged.
+Share frozen defaults of the same kind, value, layer and nillability
+across successful groups of one Data instance. Writes still detach.
+
+The first SPARC link introduced .udiv. Checking the last decimal digit
+at the 32-bit bound removed that import. The new FontSize span is 100
+bytes. Subtracting one would change the width of the length field.
+Damage that length by one in the direction that preserves its width.
+
+Repeat the 426 native sanitizer tests with SST251_CHECK_SCALARS=1
+and the 431 registry as the candidate. Keep the 352 reference and
+353 path list. check-schema-branches251.sh calls check-schema-scalars251.py
+for marked registries. Compare its audit(candidate, reference) with
+the installed 430 registry. Expanding the runs and restoring the length
+markers reproduced all original files. Coverage was 22 changed files,
+261 groups, 242 runs and 1363 declarations, saving 92687 file bytes.
+The first traversal compared 3756 properties, including clones, and
+the second created no additional properties. Cross-group writes,
+sibling access, independent clones and layer overrides passed.
+Each of 14 malformed runs failed twice without publishing a partial
+group. Other checks covered missing providers, individual filter
+fields, registry words and sequences. All 1724 access lines matched.
+Repeat check-branch-data251.py against the same compact files without
+and with default markers. All 14 branches loaded only when requested.
+
+Run bench-branch-data251.py --schema with the 426 native test-branches
+binary, 430 registry, 431 binary and 431 registry. Use the same command
+without --schema for the optional configuration fixtures. These ten
+alternating native pairs measure configuration calls under sanitizers.
+The parent phase includes global setup. First use requests the member
+directories selected by the script. No case added live bytes or nodes
+on repeat.
+
+| Settings | First CPU ms before | After | First live bytes before | After | Live properties before | After |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Common | 0.3195 | 0.1970 | 530113 | 530097 | 954 | 924 |
+| Writer | 0.2025 | 0.1800 | 554117 | 554101 | 971 | 928 |
+| Calc | 0.1855 | 0.1550 | 535935 | 535919 | 950 | 918 |
+| Draw | 0.1350 | 0.1225 | 528957 | 524893 | 936 | 912 |
+
+Repeat the two 426 document links at the same absolute output path.
+The source export lacked Git metadata. Both sets covered 109 units
+and matched for every unrelated library. The four configuration links
+kept their interface. Pin the reviewed shared and ordered pair in
+shared-unwind251.py and stage the control plus all four links as in
+426. Text grew by 2120 bytes and the packaged library by four bytes.
+Its 18 dependencies, 170 definitions, 212 strong and eight weak
+imports matched. The 3227 file modes and hashes verified. The only
+changes were the configuration provider and 22 registry files. The
+six host launches, diagnostic and error cases passed. Manifest SHA256
+8816ee7861b65f75f92a483e2617c158738cc9cd677be239f790a25b03a59b66.
+
+Check the application workloads in the next combined SS2 run.
+There is no guest or physical saving established by these tests.

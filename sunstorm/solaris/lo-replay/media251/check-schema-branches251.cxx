@@ -187,6 +187,26 @@ try
         return branchCosts251(argv);
     if (argc == 7 && std::string_view(argv[1]) == "--defaults")
         return checkBranches251(argv);
+    if (argc == 3 && std::string_view(argv[1]) == "--invalid-scalars")
+    {
+        rtl::Reference<MissingProvider> isolated(new MissingProvider);
+        layers(argv[2]);
+        Components edited(context(isolated.get()));
+        auto html = lookup(edited,"component org.openoffice.Office.Common Filter HTML Import");
+        auto count = live();
+        for (int retry = 0; retry != 2; ++retry)
+        {
+            try { html->getMembers(); assert(false); }
+            catch (css::uno::RuntimeException const& ex)
+            {
+                assert(ex.Message == u"invalid scalar declarations");
+            }
+            assert(live() == count);
+        }
+        auto sibling = lookup(edited,"component org.openoffice.Office.Common Filter Microsoft Import");
+        assert(sibling->getMember(u"MathTypeToMath"_ustr).is());
+        return 0;
+    }
     assert(argc == 6);
     mandatoryLayers251();
     rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);
@@ -208,6 +228,20 @@ try
         rtl::Reference<MissingProvider> isolated(new MissingProvider);
         Components edited(context(isolated.get()));
         auto group = lookup(edited,"component org.openoffice.Office.Common Drawinglayer");
+        if (std::getenv("SST251_CHECK_SCALARS"))
+        {
+            auto html = lookup(edited,"component org.openoffice.Office.Common Filter HTML Import");
+            auto other = lookup(edited,"component org.openoffice.Office.Common Filter Microsoft Import");
+            auto a = html->getMembers().defaultField251(u"UnknownTag"_ustr);
+            auto b = other->getMembers().defaultField251(u"SmartArtToShapes"_ustr);
+            assert(a && a == b && a->frozen251());
+            auto node = html->getMember(u"UnknownTag"_ustr);
+            assert(node.get() != b);
+            static_cast<PropertyNode*>(node.get())->setValue(INT_MAX,Any(true),true);
+            assert(other->getMembers().defaultField251(u"SmartArtToShapes"_ustr) == b);
+            auto copy = other->getMember(u"SmartArtToShapes"_ustr);
+            assert(static_cast<PropertyNode*>(copy.get())->getValue(edited) == Any(false));
+        }
         auto x = u"OverlayBuffer_Calc"_ustr;
         auto y = u"OverlayBuffer_Writer"_ustr;
         auto no = u"OverlayBuffer"_ustr;

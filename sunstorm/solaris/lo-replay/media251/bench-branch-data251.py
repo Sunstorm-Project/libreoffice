@@ -6,9 +6,17 @@ import os
 import subprocess
 import sys
 
-prior, old, trial, new = (Path(p).resolve() for p in sys.argv[1:])
-for module, targets in [('Writer', ('Wizards','MailMergeWizard','Insert')),
-                        ('Calc', ('UnitConversion',)), ('Impress', ('MultiPaneGUI',))]:
+schema = sys.argv[1:2] == ['--schema']
+prior, old, trial, new = (Path(p).resolve() for p in sys.argv[2 if schema else 1:])
+cases_by_module = [('Writer', ('Wizards','MailMergeWizard','Insert')),
+                   ('Calc', ('UnitConversion',)), ('Impress', ('MultiPaneGUI',))]
+if schema:
+    cases_by_module = [
+        ('Common', ('Drawinglayer','AutoCorrect','Filter','Save','View','SearchOptions','Accessibility','I18N')),
+        ('Writer', ('Content','Layout','Print','Table','Cursor','Comparison','AutoFunction','ObjectBar')),
+        ('Calc', ('Content','Layout','Input','Formula','Revision','Compatibility')),
+        ('Draw', ('Layout','Misc','Snap','Grid'))]
+for module, targets in cases_by_module:
     samples = {'prior': [], 'trial': []}
     cases = [('prior',prior,old), ('trial',trial,new)]
     for i in range(10):

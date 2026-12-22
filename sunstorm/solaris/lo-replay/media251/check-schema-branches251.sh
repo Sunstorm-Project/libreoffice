@@ -72,11 +72,12 @@ import sys
 path = Path(sys.argv[1])
 s = path.read_bytes()
 pat = rb'(<group oor:name="FontSize" sst-branch251=")([0-9]+)(">)'
-def truncate(m):
+def damage(m):
     n = int(m[2])
-    assert len(str(n-1)) == len(m[2])
-    return m[1] + str(n-1).encode() + m[3]
-bad,n = re.subn(pat, truncate, s)
+    invalid = n-1 if len(str(n-1)) == len(m[2]) else n+1
+    assert invalid != n and len(str(invalid)) == len(m[2])
+    return m[1] + str(invalid).encode() + m[3]
+bad,n = re.subn(pat, damage, s)
 assert n == 1 and len(bad) == len(s)
 path.write_bytes(bad)
 PY
@@ -95,3 +96,6 @@ SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-branches "$3" "$4" "$5" \
     exit 1
 }
 grep -F "schema251 file://$4/main.xcd Filter " branches.log
+if grep -q 'sst-scalars251' "$4/main.xcd"; then
+    python3 -IB "$here/check-schema-scalars251.py" "$4" "$out/test-branches"
+fi

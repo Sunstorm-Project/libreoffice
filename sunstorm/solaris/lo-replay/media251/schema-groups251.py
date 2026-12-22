@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Index whole schema groups in final packaged XML. Leave every value in place."""
+"""Index whole schema groups in final packaged XML. Preserve the original group boundaries."""
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from xml.parsers import expat
@@ -32,7 +32,12 @@ def eligible(group):
     return True
 
 
-def index(raw, branches=False):
+def index(raw, branches=False, scalars=False):
+    if scalars:
+        import runpy
+        packed = runpy.run_path(str(Path(__file__).with_name('schema-scalars251.py')))
+        if not branches or packed['marker'] in raw:
+            raise ValueError('scalar runs require plain nested schema input')
     key = 'sst-branch251' if branches else marker
     if marker.encode() in raw or b'sst-branch251' in raw:
         raise ValueError('schema already indexed')
@@ -75,27 +80,32 @@ def index(raw, branches=False):
             start = positions[group]
             pos = raw.index(b'>', start)
             stop = ends[start]
-            size = stop-pos-1 + sum(len(data) for where,data in edits if pos < where < stop)
+            if scalars:
+                edits.extend(packed['runs'](raw, group, positions))
+            size = stop-pos-1 + sum(len(data)-(end-where) for where,end,data in edits
+                                      if pos < where < stop)
             segment = raw[start:stop+8]
             if (not segment.startswith(b'<group ') or not segment.endswith(b'</group>')
                     or b'<!' in segment or b'<?' in segment
                     or re.search(rb'<group [^>]+/>', segment)
                     or not 0 < size <= 65535 or pos-start >= 65535):
                 raise ValueError(('unexpected schema fragment', group.get(name)))
-            edits.append((pos, (' '+key+'="'+str(size)+'"').encode()))
+            edits.append((pos, pos, (' '+key+'="'+str(size)+'"').encode()))
     chunks = []
     offset = 0
-    for pos, data in sorted(edits):
+    for pos, end, data in sorted(edits):
+        if offset > pos:
+            raise ValueError('overlapping schema edits')
         chunks.extend((raw[offset:pos], data))
-        offset = pos
+        offset = end
     return b''.join(chunks+[raw[offset:]])
 
 
-def stage(root, branches=False):
+def stage(root, branches=False, scalars=False):
     result = {}
     for path in [root/'main.xcd', *sorted(root.glob('*.tree251'))]:
         raw = path.read_bytes()
-        updated = index(raw, branches)
+        updated = index(raw, branches, scalars)
         if updated != raw:
             result[path] = updated
     if root/'main.xcd' not in result:
