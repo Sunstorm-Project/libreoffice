@@ -90,6 +90,9 @@ def check(tree, install, vm, ufs):
     if len(caches) != int(setup[0][0]) or not all(n.startswith('/var/lo37-fc/') for n in caches):
         raise ValueError('unexpected native cache paths')
     installed_fonts = (program/'libsstfontrules.so').is_file()
+    expected_dirs = {'fontdirs251 installed'}
+    if installed_fonts and b'fontdirs251 local' in (program/'libfontconfig-lo.so.1.16.1').read_bytes():
+        expected_dirs.add('fontdirs251 local')
     run = cost['measure'](vm, ufs)
     print('launch registrations singleton_records opened reused names_B added_services retired cache_read_B input_fonts_B')
     seen = set()
@@ -100,7 +103,7 @@ def check(tree, install, vm, ufs):
             if installed_fonts:
                 dirs = [s for s in raw.splitlines() if s.startswith('fontdirs251 ')]
                 cache_events = [s.split() for s in raw.splitlines() if s.startswith('fontmap251 ')]
-                if not dirs or set(dirs) != {'fontdirs251 installed'} or not cache_events:
+                if not dirs or set(dirs) != expected_dirs or not cache_events:
                     raise ValueError((key,'missing or unexpected font initialization',dirs))
                 mapped = 0
                 for _, method, length in cache_events:

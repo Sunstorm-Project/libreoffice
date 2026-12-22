@@ -11491,3 +11491,96 @@ launch checks, error propagation and verification of the 3,226 files
 on the ISO passed. The manifest SHA256 is
 c03d141b326debef48cb74c4d3c8bf8a58de92029afbb79d4adc612b5f9472e7.
 These measurements establish no end-to-end SPARC performance gain.
+
+### SS2 workload on 371 and installed font rules in 372
+
+**SS2 measurement of 371.** The private 64 MiB install overlay passed the
+UFS inventory check for 3,226 files and the setup cache verification. On a
+second overlay Solaris 2.5.1 reported 16 MiB and the GX root window reported
+8 planes. QEMU used a 4 MiB/s cap for the disk, one CDE session and one
+editor at a time. The same marked open, edit, scroll, return, save, exit
+and reopen workload as 354 ran to completion. Writer also used End.
+
+Use the verify_run and measure functions of pressure-curve251.py with
+16 MiB, the package manifest, extent map and verified backing image.
+Compare the complete sessions with report-suite251.sh, compare-suite251.py
+--check-render, check-preview-pixels251.py and shared-reads251.py. Run
+discovery-use251.py, menu-use251.py and check-service-startup251.py
+independently. The last check failed as detailed below.
+
+| Workload | Guest read MiB | Swap read MiB | Guest write MiB | Office CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 354 total | 1463.400 | 328.367 | 239.153 | 128.601 | 174359 | 9716 | 4608 |
+| 371 total | 1490.773 | 332.594 | 245.231 | 132.825 | 180382 | 9872 | 4480 |
+| Calc | 507.417 | 109.164 | 83.588 | 45.902 | 61174 | 9708 | 4112 |
+| Writer | 477.530 | 103.574 | 71.173 | 42.637 | 57913 | 9468 | 3688 |
+| Draw | 505.826 | 119.855 | 90.471 | 44.286 | 61295 | 9872 | 4480 |
+
+All 17 content probes and all seven Draw preview strips matched. Twenty
+of 25 frames matched exactly. The differences were four 2 by 16 Writer
+caret regions and one 2 by 17 Draw caret region. The Calc sheet retained
+21, its doubling formula and 42. Writer retained both paragraphs across
+the page break. Draw retained the first label edit and the other 23 pages.
+The first exact Page Down and return samples in seconds were 2.022 and
+1.016 for Calc, 1.010 and 1.017 for Writer and 1.020 and 1.518 for Draw.
+These are host observation bounds with polling at half-second intervals.
+
+Across six open and reopen phases the guest read 995.249 MiB. Within
+the installation, 607.757 MiB were read and 458.499 MiB were repeats,
+up from 601.177 and 452.150 MiB on 354. Regions repeatedly fetched on
+all six launches accounted for 372.366 MiB including 182.902 MiB from
+soffice.bin. These counts include read-ahead. Interaction, including
+editing and navigation, read 183.789 MiB, of which 44.371 MiB was swap.
+All six launches still queried the 428 indexed records and expanded two.
+The format change reduces work during selection while retaining discovery.
+
+The measurements combine the changes since 354. Host swap-out counters
+advanced by 598,916 host pages during 371 versus 50,792 during 354.
+Host work overlapped with the guest, including compilation during Draw.
+The observations do not establish a repeatable speedup or regression.
+The 16 MiB performance target remains open. Both test guests stopped
+and their private disks and ISO were removed after verification.
+
+**Font finding.** check-service-startup251.py rejected Calc open.
+Each process logged fontdirs251 installed followed by fontdirs251 xml.
+The mapped cache spans summed to 64,488 bytes on Calc open and 66,880
+on each subsequent launch. The UFS trace attributed 706,560 bytes to
+libsstfontrules.so across six launches. The 359 test covered fonts.conf.
+VCL also reads libreoffice/share/fonts/truetype/fc_local.conf. The native
+probe reproduced the second parse with that exact 921-byte file.
+
+**372 build.** Run the commands in 359 with the complete tree from 371.
+Keep both original XML files in their relative locations. Use an empty
+fontbuild directory. In a separate empty directory put a private copy
+of the configured native Fontconfig build in hostfont.
+
+```sh
+(cd "$fontbuild" && bash "$media/cairo251/installed-fonts251.sh" "$tree371/fonts.conf")
+bash "$media/cairo251/check-installed-fonts251.sh" "$PWD/hostfont" "$fontbuild"
+python3 "$media/check-font-cache251.py" "$tree371" "$PWD"
+```
+
+The generator packs both event lists with source line numbers and
+relative string offsets. Only exact input bytes select those events.
+The package builder checks both files against the compiler inputs and
+the library. Add fc_local.conf alongside fonts.conf under graphics/fonts
+in the SS2 inputs and update trial/libfontconfig-lo.so.1.16.1.
+
+The same probe on the prior native library used the general XML parser
+nine times. The revision used it six times, keeping the three loads of
+the exact local file independent of the optional provider. A one-byte
+edit to either file still invoked the parser. Tests checked the Symbol
+alias, disabled embedded bitmaps for Calibri, Cambria and Monaco,
+unchanged Liberation Sans, directory precedence, provider unload, errors
+without the provider, malformed XML, stale and missing caches, two warm
+checks and adding a new font. Both raw SPARC builds agreed. Fontconfig
+grew from 1,085,116 to 1,085,496 bytes. Only that library changed in the
+3,226-file package. The 229-image, 16 SDK dependency and host launcher
+checks passed. The manifest SHA256 is
+7e02028fdbf352608200457c6a54432b8b335e1bd75ae1b5096427551c2a893c.
+
+372 has not run in Solaris. The next integrated guest check must see
+both installed inputs, mapped caches and no general parser invocation
+or provider reads for ordinary documents. Check custom rules on first
+and repeated use and with the provider unavailable separately. Physical
+SPARC validation remains pending.

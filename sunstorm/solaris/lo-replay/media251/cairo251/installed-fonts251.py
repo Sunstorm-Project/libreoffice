@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Compile only the installed font directory list to Fontconfig SAX calls.
+"""Compile the installed directory list and bundled font rules to Fontconfig SAX calls.
 
 Leave filename, file I/O, ruleset registration, diagnostics, directory
 expansion and cache validation in Fontconfig. Any different input uses
@@ -19,56 +19,71 @@ def once(s, before, after):
     return s.replace(before, after)
 
 
-def compiled(data):
+def compiled(data, local):
     text = data.decode('ascii')
     if any(ord(c) < 32 and c != '\n' for c in text) or '??' in text:
-        raise ValueError('review fonts.conf encoding')
+        raise ValueError('review font XML encoding')
     xml = expat.ParserCreate()
-    events, stack, values = [], [], []
-    quote = json.dumps
+    xml.ordered_attributes = True
+    events, pool, offsets, stack, values = [], '', {}, [], []
 
-    def emit(call):
-        events.append(f'        parse.line251 = {xml.CurrentLineNumber}; {call};')
-        events.append('        if (parse.error) goto bail3;')
+    def emit(action, *parts):
+        nonlocal pool
+        value = '\0'.join(parts) + '\0'
+        if value not in offsets:
+            offsets[value] = len(pool)
+            pool += value
+        events.append(f'{{ {action}, {xml.CurrentLineNumber}, {offsets[value]} }}')
+        if len(pool) > 65535 or xml.CurrentLineNumber > 255:
+            raise ValueError('font XML event table overflow')
 
     def doctype(name, system, public, internal):
-        if (name, system, public, internal) != ('fontconfig', 'urn:fontconfig:fonts.dtd', None, 0):
+        dtd = '/etc/fonts/conf.d/fonts.dtd' if local else 'urn:fontconfig:fonts.dtd'
+        if (name, system, public, internal) != ('fontconfig', dtd, None, 0):
             raise ValueError('review font doctype')
-        emit('FcStartDoctypeDecl (&parse, "fontconfig", "urn:fontconfig:fonts.dtd", NULL, 0)')
+        emit('StartDTD251', system)
 
     def start(name, attrs):
-        if attrs or (not stack and name != 'fontconfig') or (
-                stack and (stack != ['fontconfig'] or name not in ('dir', 'cachedir'))):
-            raise ValueError('review font rules')
+        if not stack:
+            valid = name == 'fontconfig' and not attrs
+        elif local:
+            valid = name in ('match', 'test', 'string', 'edit', 'bool') and len(attrs) <= 6
+        else:
+            valid = stack == ['fontconfig'] and name in ('dir', 'cachedir') and not attrs
+        if not valid or any(not value for value in attrs):
+            raise ValueError('review installed font rules')
         stack.append(name)
-        emit(f'FcStartElement (&parse, {quote(name)}, empty251)')
+        emit('Start251', name, *attrs, '')
 
     def end(name):
         if stack.pop() != name:
             raise ValueError(name)
-        emit(f'FcEndElement (&parse, {quote(name)})')
+        emit('End251', name)
 
     def chars(value):
-        if len(stack) == 2:
-            values.append((stack[-1], value))
-        elif value.strip():
-            raise ValueError('unexpected text')
-        emit(f'FcCharacterData (&parse, {quote(value)}, {len(value)})')
+        if not local:
+            if len(stack) == 2:
+                values.append((stack[-1], value))
+            elif value.strip():
+                raise ValueError('unexpected text')
+        emit('Text251', value)
 
     xml.StartDoctypeDeclHandler = doctype
-    xml.EndDoctypeDeclHandler = lambda: emit('FcEndDoctypeDecl (&parse)')
+    xml.EndDoctypeDeclHandler = lambda: emit('EndDTD251')
     xml.StartElementHandler, xml.EndElementHandler, xml.CharacterDataHandler = start, end, chars
     xml.Parse(data, True)
-    if stack or values != [('dir', '/usr/openwin/lib/X11/fonts/Type1'),
-                           ('dir', '/usr/openwin/lib/X11/fonts/TrueType'),
-                           ('dir', '/mnt/libreoffice/share/fonts/truetype'),
-                           ('cachedir', '/var/lo37-fc'), ('cachedir', '~/.cache/fontconfig')]:
+    if stack or (not local and values != [('dir', '/usr/openwin/lib/X11/fonts/Type1'),
+                                         ('dir', '/usr/openwin/lib/X11/fonts/TrueType'),
+                                         ('dir', '/mnt/libreoffice/share/fonts/truetype'),
+                                         ('cachedir', '/var/lo37-fc'), ('cachedir', '~/.cache/fontconfig')]):
         raise ValueError('review installed directory order')
-    return quote(text), '\n'.join(events)
+    return (json.dumps(text), json.dumps(pool).replace(r'\u0000', r'\000'),
+            ',\n        '.join(events + ['{ Stop251, 0, 0 }']))
 
 
-def xml_source(s, data):
-    exact, events = compiled(data)
+def xml_source(s, data, local):
+    dirs, pool, events = compiled(data, False)
+    rules, extra, matches = compiled(local, True)
     # Error messages need a line number even when Expat is not running.
     if s.count('parse->parser') != 3 or s.count('XML_GetCurrentLineNumber (parse->parser)') != 2:
         raise ValueError('review parser users')
@@ -79,15 +94,51 @@ def xml_source(s, data):
     field, = re.findall(r'^    XML_Parser\s+parser;', s, re.M)
     s = once(s, field, field+'\n    int line251;')
     anchor = '    p = XML_ParserCreate ("UTF-8");'
-    s = once(s, anchor, '''    static const char installed251[] = '''+exact+''';
-    if (len == sizeof installed251 - 1 && !memcmp (buffer, installed251, len)) {
-        const XML_Char *empty251[] = { NULL };
+    s = once(s, anchor, '''    enum { Stop251, StartDTD251, EndDTD251, Start251, End251, Text251 };
+    static const struct Event251 { unsigned char action, line; unsigned short offset; }
+        dirs251[] = { '''+events+''' }, local251[] = { '''+matches+''' };
+    static const char directories251[] = '''+dirs+''';
+    static const char rules251[] = '''+rules+''';
+    const struct Event251 *event251 = NULL;
+    const char *pool251 = NULL;
+    if (len == sizeof directories251 - 1 && !memcmp (buffer, directories251, len)) {
+        pool251 = '''+pool+''';
+        event251 = dirs251;
+    } else if (len == sizeof rules251 - 1 && !memcmp (buffer, rules251, len)) {
+        pool251 = '''+extra+''';
+        event251 = local251;
+    }
+    if (event251) {
         p = NULL;
         if (!FcConfigParseInit (&parse, filename, config, p, load))
             goto bail1;
         if (getenv ("SST251_UI_TRACE"))
-            fprintf (stderr, "fontdirs251 installed\\n");
-'''+events+'''
+            fprintf (stderr, event251 == dirs251 ? "fontdirs251 installed\\n" : "fontdirs251 local\\n");
+        for (; event251->action != Stop251; ++event251) {
+            const char *part = pool251 + event251->offset;
+            parse.line251 = event251->line;
+            switch (event251->action) {
+                case StartDTD251:
+                    FcStartDoctypeDecl (&parse, "fontconfig", part, NULL, 0);
+                    break;
+                case EndDTD251: FcEndDoctypeDecl (&parse); break;
+                case Start251: {
+                    const XML_Char *attrs[7];
+                    const char *next = part + strlen (part) + 1;
+                    int n = 0;
+                    while (*next) {
+                        attrs[n++] = next;
+                        next += strlen (next) + 1;
+                    }
+                    attrs[n] = NULL;
+                    FcStartElement (&parse, part, attrs);
+                    break;
+                }
+                case End251: FcEndElement (&parse, part); break;
+                case Text251: FcCharacterData (&parse, part, (int) strlen (part)); break;
+            }
+            if (parse.error) goto bail3;
+        }
         goto parsed251;
     }
     if (getenv ("SST251_UI_TRACE"))
@@ -157,8 +208,10 @@ def cache_source(s):
 
 def build(root, out, config):
     data = config.read_bytes()
+    local = (config.parent/'libreoffice/share/fonts/truetype/fc_local.conf').read_bytes()
     (out/'fonts.conf').write_bytes(data)
-    for name, fn in [('fccache', cache_source), ('fcxml', lambda s: defer(xml_source(s, data)))]:
+    (out/'fc_local.conf').write_bytes(local)
+    for name, fn in [('fccache', cache_source), ('fcxml', lambda s: defer(xml_source(s, data, local)))]:
         old = (root/(name+'.c')).read_text()
         new = fn(old)
         raw = subprocess.check_output(['make', '-n', '-W', name+'.c', name+'.lo'], cwd=root, text=True)

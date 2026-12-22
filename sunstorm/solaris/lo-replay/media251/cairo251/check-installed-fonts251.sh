@@ -20,16 +20,17 @@ make -j3 -C "$host/src" libfontconfig.la EXPAT_LIBS= >host.log 2>&1 || { tail -2
 cp "$host/src/.libs/$name" candidate/$name
 if nm -D candidate/"$name" | grep -E ' U XML_';then exit 1;fi
 export SST251_UI_TRACE=1 HOME="$out"
-LD_LIBRARY_PATH="$out/pristine" ./probe "$inputs/fonts.conf" normal >old.txt 2>old.log
-LD_LIBRARY_PATH="$out/candidate:$out/rules" ./probe "$inputs/fonts.conf" normal >new.txt 2>new.log
+LD_LIBRARY_PATH="$out/pristine" ./probe "$inputs/fonts.conf" normal "$inputs/fc_local.conf" >old.txt 2>old.log
+LD_LIBRARY_PATH="$out/candidate:$out/rules" ./probe "$inputs/fonts.conf" normal "$inputs/fc_local.conf" >new.txt 2>new.log
 cmp old.txt new.txt
-LD_LIBRARY_PATH="$out/candidate" ./probe "$inputs/fonts.conf" missing >missing.txt 2>missing.log
+LD_LIBRARY_PATH="$out/candidate" ./probe "$inputs/fonts.conf" missing "$inputs/fc_local.conf" >missing.txt 2>missing.log
 for f in new.log missing.log;do
     test "$(grep -cx 'fontdirs251 installed' "$f")" = 3
-    test "$(grep -cx 'fontdirs251 xml' "$f")" = 4
+    test "$(grep -cx 'fontdirs251 local' "$f")" = 3
+    test "$(grep -cx 'fontdirs251 xml' "$f")" = 6
 done
-test "$(grep -c 'font rules provider:' missing.log)" = 4
+test "$(grep -c 'font rules provider:' missing.log)" = 6
 grep -Fx /tmp/a new.txt
 grep -Fx /tmp/c new.txt
 grep -F 'line 1:' new.log
-echo 'exact, edited, override, broken XML, missing provider and unload passed'
+echo 'directory list, local alias and bitmap rules, edited, override, broken XML, missing provider and unload passed'

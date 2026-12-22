@@ -450,6 +450,10 @@ def assemble(args):
             require((out/'fonts.conf').read_bytes() == (args.installed_fonts/'fonts.conf').read_bytes()
                     and (out/'fonts.conf').read_bytes()+b'\0' in trial.read_bytes(),
                     'compiled font configuration mismatch')
+            local = (out/'libreoffice/share/fonts/truetype/fc_local.conf').read_bytes()
+            require(local == (args.installed_fonts/'fc_local.conf').read_bytes()
+                    and local+b'\0' in trial.read_bytes() and b'fontdirs251 local' in trial.read_bytes(),
+                    'compiled local font rules mismatch')
             before, after = map(audit['Image'], (control, trial))
             removed = {'getentropy', 'gettimeofday'}
             added = {'dlclose', 'dlerror', 'dlopen', 'dlsym', 'mmap64', 'munmap'}
