@@ -13328,3 +13328,77 @@ No guest memory or latency saving is inferred. Repeat the integrated
 workload and check UNO exceptions, invalid registry types, first and
 repeat use of optional readers and missing-provider errors separately.
 Physical hardware qualification remains pending.
+
+### Compact the UNO type directory and FIFO cache (397)
+
+Use the full libuno_cppu.so.3 link from the 387 attribution procedure
+with the 381 heap report. Match its text against the instrumented
+installation before using symbols. Sum live requests in sites.tsv across
+cohorts for caller_site libuno_cppu.so.3+100c4 and +10174. The matched
+SPARC instructions are in the name-to-reference hash table insertion
+path. The first site allocates 16-byte nodes and the second allocates
+the bucket vector. These observations predate 395 and 396.
+
+| Editor | Open nodes | Open bytes | Save nodes | Save bytes | Reopen nodes | Reopen bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 1101 | 22052 | 1533 | 33956 | 1516 | 33684 |
+| Writer | 1151 | 27844 | 1227 | 29060 | 1197 | 28580 |
+| Draw | 1201 | 28644 | 1265 | 29668 | 1229 | 29092 |
+
+Use the same type names, locking and atomic acquisition rules. Store
+a pointer and cached hash in each slot and close gaps on removal.
+Only the currently published pointer may remove its entry. This allows
+replacement of a reference awaiting final destruction under the same
+name. Snapshot the remaining references before releasing static types.
+The cache keeps the same 256 acquired descriptions in FIFO order.
+
+A fresh table with any of these node counts would occupy 2048 slots
+or 16384 bytes on SPARC. The next growth is at 1537 entries. A prior
+higher population could leave that larger table allocated. The figures
+exclude transient overlap during growth, allocator overhead, cache nodes
+and the type descriptions. Do not book this projection as a RAM saving.
+
+In the configured gbuild tree collect the C++ type names. On the host
+use the resulting names file with the test in media251.
+
+    cd /tmp/check/workdir/UnoApiHeadersTarget
+    find udkapi/normal offapi/normal -name '*.hdl' -print |
+        sed -e 's@^[^/]*/normal/@@' -e 's@/@.@g' -e 's/\.hdl$//' | LC_ALL=C sort -u > "$names"
+    clang++ -std=c++17 -O1 -fsanitize=address,undefined -fno-sanitize-recover=all \
+        "$media/check-type-directory251.cxx" -o "$work/check"
+    "$work/check" < "$names"
+
+The host adapter uses the length-seeded RTL hash and zero-terminated
+UTF-16 comparisons. All 2962 names were found. The first pointer-only
+version made 6985 string comparisons on hits and 18811 on the paired
+misses. Mixing the hash before indexing and retaining it in the slot
+reduced those counts to 2962 and zero. A separate test compared 120000
+changes against a standard map and repeated 10000 changes with forced
+hash collisions. Draining and refilling the index, replacement with
+late removal, 5000 FIFO additions and reentrant release passed under
+both sanitizers. This fixture does not exercise concurrent UNO calls.
+
+Repeat the 376 service-unwind251.sh build. In addition to the three
+usual directories, copy baseline/libuno_cppu.so.3 to the matching
+runtime/services/baseline directory. Keep the original base tree.
+The stage checks the original gbuild link against it before accepting
+the new directory in the three service variants. The dry-run build
+identification probe reported absent Git metadata in the exported
+source. The requested command was recovered and the control matched
+the original object. The existing ICU warning about icudt78_dat was
+unchanged. Both builds reproduced all 33 service binaries.
+
+    6645e709581add4a218c220093b3282c6e5d20358cbcc8459a4855652ddc25ef  types/control.o
+    1b60a474be4453df9c9ac245f20ec31bd6dce0dfa0466f28e87e33578c2b3e13  types/directory.o
+
+Only libuno_cppu.so.3 changed from 396. It retained 121 definitions
+and 13 dependencies and removed the list unlink import. The shared
+library went from 196976 to 196084 bytes, text fell by 540 bytes and
+BSS grew by 1008 bytes with the inline FIFO. The 3227-file inventory,
+230-image and 16-dependency checks, six launcher cases, diagnostics,
+failure propagation and ISO checks passed. Manifest SHA256 is
+e650129a3fcdce1d6dc47d0eeb4de3b86d64984936cfb8a7e4723b3678b9540d.
+
+Compare type registration, editing, saving, reopening and process
+shutdown on the next integrated guest. Target CPU, heap, paging and
+physical SPARC behavior remain unmeasured for this change.

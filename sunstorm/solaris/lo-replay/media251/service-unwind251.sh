@@ -14,7 +14,11 @@ provider=$(cd "$1" && pwd)/libstdc++.so.6
 test -s "$provider"
 cd /tmp/check
 source "$recipes/uno-link251.inc"
-mkdir "$dest"/{control,unwind,shared}
+mkdir "$dest"/{control,unwind,shared,baseline}
+python3 -IB "$recipes/type-directory251.py" "$dest/types"
+cppu=libuno_cppu.so.3
+link_uno251 "$cppu" "workdir/LinkTarget/Library/$cppu.objectlist" "$dest/baseline/$cppu" "${deps[0]}"
+sparc-sun-solaris2.7-strip --strip-unneeded "$dest/baseline/$cppu"
 for mode in control unwind shared;do
     runtime=${deps[0]}
     flags=()
@@ -27,7 +31,9 @@ for mode in control unwind shared;do
     fi
     while read -r name;do
         if [[ $name == libucpfile1.so || $name == libicu*.so.78 ]];then continue;fi
-        link_uno251 "$name" "workdir/LinkTarget/Library/$name.objectlist" \
+        list=workdir/LinkTarget/Library/$name.objectlist
+        if [[ $name == "$cppu" ]]; then list=$dest/types/objects; fi
+        link_uno251 "$name" "$list" \
             "$dest/$mode/$name" "$runtime" "${flags[@]}"
     done <"$recipes/service-unwind251.list"
 done

@@ -177,7 +177,19 @@ def stage(root, program, image, require, fonts=None, service_links=None,
             data = layout['arrange'](provider, streams + layout['requests'](provider)).b
         else:
             expected = control.read_bytes()
-            if name in services:
+            if name == 'libuno_cppu.so.3':
+                # Check the unmodified gbuild link against the base tree
+                # before accepting the compact directory in all three links.
+                baseline = source/'baseline'/name
+                original = image(baseline)
+                require(original.needed == old.needed and original.defs == old.defs and
+                        original.weak_refs == old.weak_refs and
+                        original.refs - old.refs == {'_ZNSt8__detail15_List_node_base9_M_unhookEv'} and
+                        not old.refs - original.refs and
+                        contract(elf(baseline.read_bytes())) == contract(elf(expected)),
+                        'type directory interface changed')
+                expected = baseline.read_bytes()
+            elif name in services:
                 expected += bytes(padding.get(name, 0))
             require(target.read_bytes() == expected, ('custom client', name))
             require(runtime in new.needed and old.defs == new.defs and
