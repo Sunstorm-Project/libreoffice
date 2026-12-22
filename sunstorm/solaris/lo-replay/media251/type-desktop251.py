@@ -5,6 +5,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import runpy
 import shutil
 import subprocess
@@ -32,11 +33,20 @@ def duplicates(binary, symbols):
         if len(entries) != 1:
             continue
         (name, binding), = entries
-        if (binding == 0 and '.isra.' in name
-                and name.startswith(('_ZN3com3sun4star', '_ZNK3com3sun4star'))
-                and any(part in name for part in ('cppu_detail_getUnoType', 'TypeclEv', 'static_typeEPv'))):
-            groups[name, length].append(start)
-    return {key: spans for key, spans in groups.items() if len(spans) > 1}
+        # Scalar replacement may specialize the very same inline definition
+        # to different lengths in different translation units. Match the
+        # overload by name to select compiler inputs only. Keep individual
+        # extents for the link map. Never merge objects by symbol spelling.
+        if binding == 0 and '.isra.' in name and name.startswith((
+                '_ZN3com3sun4star', '_ZNK3com3sun4star', '_ZN4cppu',
+                '_ZN3rtl14StaticWithInit', '_ZN10comphelper26OInterfaceContainerHelper4')):
+            groups[name].append((start, length))
+    result = defaultdict(list)
+    for name, variants in groups.items():
+        if len(variants) > 1:
+            for start, length in variants:
+                result[name, length].append(start)
+    return dict(result)
 
 
 def contributors(link):
@@ -50,10 +60,14 @@ def contributors(link):
             if not start <= pos < pos+size <= start+length or name.count('/objects/') != 1:
                 raise ValueError(('unknown type owner', name, pos))
             objects.add('objects/'+name.split('/objects/')[1])
-    names = sorted(objects)
+    # Native and dedicated data objects have different header and
+    # compiler contracts. Retain their reviewed recipes.
+    dedicated = {line.split()[0] for line in (here/'desktop-overlay251.list').read_text().splitlines()
+                if line.split()[3].split('+')[0] in ('native','data','nss')}
+    names = sorted(objects - dedicated)
     signature = sha256(''.join(n+'\n' for n in names).encode()).hexdigest()
-    print(len(groups), 'groups in', len(names), 'objects', signature)
-    if signature != 'dd3eda2aab0eaa6363c4ea861d172768839f54913111ee16473933eccfd60802':
+    print(len({key for key, _ in groups}), 'names in', len(names), 'objects', signature)
+    if signature != 'df10fa94ff62a79fe9e736cfa66e738db849fdbfb774ac03985b1808962c8226':
         raise ValueError('review bootstrap type contributors')
     return names
 
@@ -70,6 +84,35 @@ def units(profile, names):
     return result
 
 
+def shared_headers(src, dest):
+    # Restrict clone suppression to the LO methods observed in these links.
+    # Turning off IPA-SRA on a whole source file also changes which libstdc++
+    # weak definitions are emitted. Keep installed SDK headers untouched.
+    uno = 'com/sun/star/uno/'
+    for path, signatures in (
+        (uno+'Sequence.hxx', ('inline ::com::sun::star::uno::Type const &\ngetTypeFavourUnsigned(',)),
+        (uno+'Reference.hxx', ('inline bool BaseReference::operator == ( XInterface * pInterface )',
+                               'inline bool BaseReference::operator < (')),
+        ('comphelper/interfacecontainer4.hxx', ('sal_Int32 OInterfaceContainerHelper4<ListenerT>::removeInterface(',)),
+        ('rtl/instance.hxx', ('    static T & get() {',)),
+    ):
+        text = (src/path).read_text()
+        first = 0
+        count = 1
+        if path == 'rtl/instance.hxx':
+            first = text.index('class StaticWithInit {')
+            count = 2
+        body = text[first:]
+        for signature in signatures:
+            if body.count(signature) != count:
+                raise ValueError(('review shared SPARC inline method', path, signature))
+            body = body.replace(signature, '[[gnu::noclone]] ' + signature)
+        out = dest/path
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open('x') as header:
+            header.write(text[:first]+body)
+
+
 def command(table, src, build, sources, unit, target, overlay):
     generated = sources/'sources' if sources else None
     changed = sources/'changed' if sources else None
@@ -77,6 +120,10 @@ def command(table, src, build, sources, unit, target, overlay):
     if 'split' in unit[2].split('+'):
         args.append('-ffunction-sections')
     if overlay:
+        private = '-I'+str(src/'include')
+        if args.count(private) != 1:
+            raise ValueError(('review private header order', unit))
+        args.insert(args.index(private), '-I'+str(overlay.parent/'inline'))
         normal = '-I'+str(build/'workdir/UnoApiHeadersTarget/udkapi/normal')
         if args.count(normal) != 1:
             raise ValueError(('review header order', unit))
@@ -89,6 +136,7 @@ def compile_pairs(src, build, sources, plan, originals, out, jobs, libraries=Non
     overlay = out/'normal'
     runpy.run_path(str(here/'type-accessors251.py'))['overlay'](
         build/'workdir/UnoApiHeadersTarget/udkapi/normal', overlay)
+    shared_headers(src/'include', out/'inline')
     table = desktop['recipes']({unit[0] for unit in plan.values()}, src, build, out/'commands',
                                libraries or desktop['libraries'])
 
@@ -107,7 +155,26 @@ def compile_pairs(src, build, sources, plan, originals, out, jobs, libraries=Non
         list(pool.map(compile_pair, plan))
 
 
+def check_sources(src, sources):
+    # The original narrow contributor set never compiled compbase.cxx or
+    # used the configuration cache header. Detect stale partial trees before
+    # submitting hundreds of compilations. Keep the object checks as well.
+    changed = sources/'changed'
+    with TemporaryDirectory() as directory:
+        expected = Path(directory)
+        desktop['changed_sources'](src, expected)
+        metadata = Path('DocumentMetadataAccess.cxx')
+        subprocess.run([sys.executable, here/'rdf-demand251.py',
+                        src/'sfx2/source/doc'/metadata, expected/metadata], check=True)
+        for rel in desktop['files'](expected):
+            candidate = (sources/'sources' if rel == metadata else changed)/rel
+            if (candidate.is_symlink() or not candidate.is_file()
+                    or candidate.read_bytes() != (expected/rel).read_bytes()):
+                raise ValueError(('stale desktop source', rel))
+
+
 def rebuild(src, build, sources, profile, link, out, jobs):
+    check_sources(src, sources)
     plan = units(profile, contributors(link))
     originals = {name: profile/name for name in plan}
     compile_pairs(src, build, sources, plan, originals, out, jobs)

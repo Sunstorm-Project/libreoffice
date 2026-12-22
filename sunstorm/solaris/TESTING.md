@@ -14668,3 +14668,144 @@ rectangles consistent with the caret. Each launch expanded two of
 428 indexed entries and touched zero of 14 deferred defaults.
 Ordinary use passed the deferred provider checks. This run covers
 neither first use of optional providers nor physical hardware.
+
+### Share variable-sized UNO methods across desktop and editor objects (415)
+
+Run the 408 and 409 procedures from their original full symbol links.
+The profiled desktop input must include changes through 400. Use the
+complete generated sources from the desktop-objects251.py build.
+For the three editors use the original lists and section orders from
+409 before type substitution. The comparison package is 413.
+
+On SPARC, GCC can specialize one inline method into many local
+functions with the same name and different lengths. The old selection
+by name and length missed all 23 local XPropertySet getters remaining
+in the 413 desktop. Their code totaled 86940 bytes. Matching the
+413 launch trace against the executable text digest and function
+intervals placed 722372 repeated read bytes in those intervals,
+including read-ahead. This does not establish execution counts.
+
+Match local scalar clones by name for source selection and retain
+each individual length for mapping to the contributing object.
+Exclude ambiguous aliases and preserve the dedicated native and
+data compilation recipes. Never substitute code or relocations from
+a different function. Use the original C++ definitions and let the
+linker choose shared inline definitions.
+
+#### Build controls and ABI checks
+
+An initial private experiment used -fno-ipa-sra on the selected
+translation units. It changed the dynamic symbol contract. The
+desktop gained 244 entries and lost five. Writer, Calc and Draw
+gained 66, 54 and 22 respectively. Calc lost three and Draw lost
+one. Discard these links.
+
+The selected build retains the 84 private bootstrap headers and
+applies the GCC noclone attribute at six definition sites in the
+private copies of Sequence.hxx, Reference.hxx, interfacecontainer4.hxx
+and instance.hxx. Only the selected compilations see these files.
+Removing the attributes reproduced each original header byte for
+byte. The staged SDK and upstream headers are unchanged.
+
+Use the 408 and 409 commands for type-desktop251.py and
+type-editors251.py. The desktop recipe now regenerates the seven
+changed source files and configuration header for comparison and
+checks DocumentMetadataAccess.cxx before compiling. Check against
+the 393 version that supports non-seekable streams. The full build
+and selected builds use the same menu wrapper include paths.
+
+Two older scratch snapshots failed to reproduce compbase.o and
+DocumentMetadataAccess.o. Restore the source overlays using the
+367 procedure updated through 400, including the command table.
+Check the regenerated metadata and command definitions against 393
+and 400 respectively. Tests rejected a changed configuration cache
+header, component lookup source, metadata source and static helper
+definition. The source export lacks Git revision metadata.
+
+For this comparison reuse controls only after comparing all 834
+desktop and 332 editor objects byte for byte with the originals.
+The compiler command pairs differed only by the two private include
+paths after normalizing output names. Replay each original and new
+editor link under both visibility maps. The six original links
+reproduced exactly. The six new links kept dependencies, imports,
+exports and dynamic symbol contracts.
+
+| Editor | Objects | 413 text bytes | 415 text bytes | Repeated local bodies before | After |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writer | 140 | 14065200 | 14031172 | 114 | 22 |
+| Calc | 94 | 12636540 | 12607160 | 100 | 34 |
+| Draw | 98 | 5046760 | 5005840 | 68 | 9 |
+
+Counts use the expanded selector for both sides. They include all
+members of each family with at least two eligible local definitions.
+
+#### Combined link
+
+Repeat the independent desktop control and class-runtime251.sh
+procedure in 408. Verify control.sha256 contains these digests.
+
+    14fa72ed77e9dbaced2aa25d93841e3da7f296078dc627b351a94606ae95c440  control/soffice.bin
+    2784706b83fcc5f568b4cf1bcdd10b7c8a5f3df7ebbf2f346790953ce021d6e9  control/libsofficeapp.so
+
+The stripped trial executable has SHA256
+265695cc55624d8bc24cc68826b2ea755db2c57c7ce8942427cb6f8e55efcea9.
+The desktop links retained all 17842 and 17851 dynamic symbol
+entries respectively, checked by name, binding, type, visibility,
+definition status and version. The desktop text section fell from
+36544836 to 35835040 bytes. Total text in the desktop and the three
+raw editor libraries fell from 68293336 to 67479212 bytes. Read-only
+data size was unchanged. The eleven nonempty desktop compiler logs
+matched the original diagnostics after normalizing source paths.
+
+From media251 run the following check using each desktop's matching
+full exec symbol image. The old selector fails the mixed-length
+control. Passing the old build twice also fails.
+
+    python3 -IB check-type-desktop251.py "$program413/soffice.bin" "$full413" \
+        "$program415/soffice.bin" "$full415"
+
+The expanded selector counted 131 families and 1312 local bodies
+occupying 470368 bytes in 413, and 76 families and 424 bodies
+occupying 45876 bytes in 415. The 23 different local sizes for
+XPropertySet no longer formed a repeated family. The test rejected
+both swapped symbol images. These sizes are included in the total
+text figure and cannot be added again as separate savings.
+
+Repeat the three lookup passes from 409, checking the existing
+placed libraries first. Use the 413 control inputs to generate the
+plain package with the 408 switches. Replace the desktop pair and
+all three editor variants, reproduce the plain package, refresh the
+exact name order and run the normal ss2 stage.
+
+The name refresh moved 3435 offsets. The desktop map verified
+73980 contributions against the installed executable. All 61 changed
+images retained dependencies, SONAME, definitions, strong and weak
+imports and file modes. Only the desktop and three editor files
+changed length. The total installed reduction was 866168 bytes.
+The 230-image audit, 16 SDK dependencies, six launcher cases,
+diagnostics, failure propagation and 3227 ISO file checks passed.
+The manifest SHA256 is
+9684abc92296389c6ee6dff110b62a4362f8cf75f221b54d77700a0d85a57ea2.
+
+#### Navigation comparison for the next guest run
+
+Use compare-cost251.py with the corresponding UFS map and
+visual-nav251.py --settled for the first recurring exact viewport.
+The six earlier 16 MiB SS2 captures show substantial variation on
+return from Page Down in Calc. The readings below include read-ahead.
+Wall observations are sampled about every half second.
+
+| Build | Return major faults | Return read KiB | First recurring sample in seconds |
+| --- | ---: | ---: | ---: |
+| 392 | 94 | 788 | 1.526 |
+| 395 | 229 | 2009 | 1.532 |
+| 400 | 84 | 760 | 1.027 |
+| 407 | 502 | 5003 | 2.044 |
+| 409 | 76 | 2386 | 1.027 |
+| 413 | 565 | 5061 | 2.046 |
+
+The two slower returns include a run predating the registry tables.
+Only 1584 read bytes on the 413 return overlapped the selected
+desktop clone families. Recheck navigation separately from startup.
+Build 415 has no new guest or physical measurements yet. Do not
+infer runtime memory, latency or paging savings from link sizes.

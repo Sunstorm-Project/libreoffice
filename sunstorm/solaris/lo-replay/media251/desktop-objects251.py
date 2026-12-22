@@ -195,12 +195,29 @@ def gbuild_unit(table, src, generated, changed, unit, target):
         args.extend(['-iquote', str(source.parent)])
         if stem == 'vcl/source/helper/commandinfoprovider':
             args.extend(['-iquote', str(generated)])
+    if file == 'menubarwrapper.cxx':
+        args[1:1] = ['-I'+str(generated), '-I'+str(here)]
     if group == 'gbuild':
         args.append('-Os')
     if 'headers' in modes:
         root = generated/'config' if file.startswith('config/') else generated
         args.insert(1, '-I'+str(root/'include'))
     return args
+
+
+def changed_sources(src, changed):
+    commands251 = runpy.run_path(str(here/'command-index251.py'))
+    for recipe in ('path-storage251.py', 'access-cache251.py', 'drawing-demand251.py'):
+        subprocess.run([sys.executable, here/recipe, src, changed], check=True)
+    unit = Path('comphelper/source/misc/compbase.cxx')
+    render = runpy.run_path(str(here.parent/'query-bases.py'))['desktop']
+    (changed/unit).parent.mkdir(parents=True, exist_ok=True)
+    with (changed/unit).open('x') as target:
+        target.write(render((src/unit).read_text()))
+    provider = Path('vcl/source/helper/commandinfoprovider.cxx')
+    (changed/provider).parent.mkdir(parents=True, exist_ok=True)
+    with (changed/provider).open('x') as target:
+        target.write(commands251['provider']((src/provider).read_text()))
 
 
 def rebuild(pack, src, build, out, jobs):
@@ -211,8 +228,7 @@ def rebuild(pack, src, build, out, jobs):
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
     # Use the packaged command data with the current framework implementation.
-    commands251 = runpy.run_path(str(here/'command-index251.py'))
-    commands251['generate'](generated, src)
+    runpy.run_path(str(here/'command-index251.py'))['generate'](generated, src)
     subprocess.run([sys.executable, here/'rdf-demand251.py',
                     src/'sfx2/source/doc/DocumentMetadataAccess.cxx',
                     generated/'DocumentMetadataAccess.cxx'], check=True)
@@ -247,17 +263,7 @@ def rebuild(pack, src, build, out, jobs):
     table = recipes(stems, src, build, out/'commands')
     flags = native_flags(src, build)
     changed = out/'changed'
-    for recipe in ('path-storage251.py', 'access-cache251.py', 'drawing-demand251.py'):
-        subprocess.run([sys.executable, here/recipe, src, changed], check=True)
-    unit = Path('comphelper/source/misc/compbase.cxx')
-    render = runpy.run_path(str(here.parent/'query-bases.py'))['desktop']
-    (changed/unit).parent.mkdir(parents=True, exist_ok=True)
-    with (changed/unit).open('x') as target:
-        target.write(render((src/unit).read_text()))
-    provider = Path('vcl/source/helper/commandinfoprovider.cxx')
-    (changed/provider).parent.mkdir(parents=True, exist_ok=True)
-    with (changed/provider).open('x') as target:
-        target.write(commands251['provider']((src/provider).read_text()))
+    changed_sources(src, changed)
     rewritten = {str(p.with_suffix('')) for p in files(changed) if p.suffix == '.cxx'}
     if len(rewritten) != 7 or not rewritten <= {s for s, f, _ in units.values() if not f}:
         raise ValueError(('wrong source overlay', rewritten))
@@ -277,7 +283,7 @@ def rebuild(pack, src, build, out, jobs):
             args.extend(['-c', unit.name, '-o', str(target)])
         else:
             raise ValueError(options)
-        if file in ('menubarmanager251.cxx', 'menubarwrapper.cxx'):
+        if file == 'menubarmanager251.cxx':
             args[1:1] = ['-I'+str(generated), '-I'+str(here)]
         if 'split' in modes:
             args.append('-ffunction-sections')

@@ -53,7 +53,7 @@ def collect(build, split, links):
             units[rel] = (str(rel.with_suffix('')), None, options)
             count += 1
         counts[module] = count
-    if counts != {'sw': 117, 'sc': 83, 'sd': 83}:
+    if counts != {'sw': 140, 'sc': 94, 'sd': 98}:
         raise ValueError(('review editor type contributors', counts))
     print(counts, flush=True)
     return units, objects
