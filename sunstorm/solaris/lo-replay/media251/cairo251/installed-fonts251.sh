@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuild the exact 229 private provider with the two new font inputs.
+# Build the traced control, installed font rules and the SS2 layout together.
 set -euo pipefail
 recipes=$(cd "$(dirname "$0")" && pwd)
 dest=$PWD
@@ -33,7 +33,32 @@ for mode in control trial; do
         rel251 "$fc" -Wl,-u,FT_Get_Glyph,-u,FT_GlyphSlot_Embolden \
             "${objects[@]}" "$t/freetype/instdir/lib/libfreetype.a" \
             "${xml[@]}" "$w/LinkTarget/StaticLibrary/libzlib.a"
+        cp "$fc" linked
         sparc-sun-solaris2.7-strip --strip-unneeded "$fc"
         sha256sum "$fc"
     )
 done
+python3 -B "$recipes/font-objects251.py" "$t" "$dest"
+for mode in original sectioned ordered;do
+    folder=$dest/$mode
+    input=$folder
+    order=()
+    if [[ $mode == ordered ]];then
+        mkdir "$folder"
+        input=$dest/sectioned
+        python3 -B "$recipes/font-layout251.py" order "$dest"
+        order=(-Wl,--section-ordering-file="$dest/order.ld")
+    fi
+    (
+        cd "$folder"
+        rel251 "$fc" -Wl,-u,FT_Get_Glyph,-u,FT_GlyphSlot_Embolden \
+            "${order[@]}" "@$input/fc.objects" "$input/libfreetype.a" \
+            -ldl "$w/LinkTarget/StaticLibrary/libzlib.a"
+        cp "$fc" linked
+        sparc-sun-solaris2.7-strip --strip-unneeded "$fc"
+        sha256sum "$fc"
+    )
+    if [[ $mode == original ]];then cmp "$dest/trial/$fc" "$folder/$fc";fi
+done
+python3 -B "$recipes/font-layout251.py" compare "$dest"
+cmp "$dest/original/linked" "$dest/trial/linked"

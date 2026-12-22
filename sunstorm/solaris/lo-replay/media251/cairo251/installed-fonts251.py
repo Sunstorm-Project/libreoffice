@@ -206,6 +206,21 @@ def cache_source(s):
     /* Mark allocated caches so they're freed rather than unmapped */''')
 
 
+def font_command(root, name, generated=None):
+    raw = subprocess.check_output(['make', '-n', '-W', name+'.c', name+'.lo'], cwd=root, text=True)
+    line, = [line for line in raw.splitlines() if line.endswith(' '+name+'.c')]
+    args = shlex.split(line)
+    compiler = 'sparc-sun-solaris2.7-gcc'
+    flags = args[args.index(compiler):args.index('-MT')]
+    source = name+'.c'
+    if generated is not None:
+        if (generated.name, name) == ('trial', 'fccache'):
+            flags.append('-DHAVE_MMAP=1')
+        flags.extend(['-I'+str(Path(__file__).parent), '-ffile-prefix-map='+str(generated)+'/='])
+        source = generated/source
+    return [*flags, '-fPIC', '-DPIC', '-c', source]
+
+
 def build(root, out, config):
     data = config.read_bytes()
     local = (config.parent/'libreoffice/share/fonts/truetype/fc_local.conf').read_bytes()
@@ -214,19 +229,13 @@ def build(root, out, config):
     for name, fn in [('fccache', cache_source), ('fcxml', lambda s: defer(xml_source(s, data, local)))]:
         old = (root/(name+'.c')).read_text()
         new = fn(old)
-        raw = subprocess.check_output(['make', '-n', '-W', name+'.c', name+'.lo'], cwd=root, text=True)
-        line, = [line for line in raw.splitlines() if line.endswith(' '+name+'.c')]
-        args = shlex.split(line)
-        compiler = 'sparc-sun-solaris2.7-gcc'
-        prefix = args[args.index(compiler):args.index('-MT')]
         for variant, text in [('control', old), ('trial', new)]:
             dest = out/variant
             dest.mkdir(exist_ok=True)
             source = dest/(name+'.c')
             source.write_text(text)
-            flags = ['-DHAVE_MMAP=1'] if (variant,name) == ('trial','fccache') else []
-            subprocess.run([*prefix, *flags, '-I'+str(Path(__file__).parent), '-fPIC', '-DPIC', '-c', '-o', str(dest/(name+'.o')),
-                            '-ffile-prefix-map='+str(dest)+'/=', str(source)], cwd=root, check=True)
+            subprocess.run([*font_command(root, name, dest), '-o', dest/(name+'.o')],
+                           cwd=root, check=True)
 
 
 if __name__ == '__main__':

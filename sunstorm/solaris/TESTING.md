@@ -11627,3 +11627,76 @@ guest RAM with the same binaries. The trace omits successful memory
 accesses and this analysis excludes swap and OS traffic. It cannot give
 a RAM requirement or predict a saving from an equivalent heap reduction.
 These are archived QEMU results. No new guest or physical run was used.
+
+### Place the shared SPARC font code by phase (374)
+
+The 371 disk trace in section 373 identified the shared Fontconfig and
+FreeType library among the largest contributors to intervening reads.
+Use the normal installed-fonts251.sh command from 372 in a fresh directory.
+Run from the configured cross-build with the existing gbuild archives and
+the complete media251 recipes. The checked profile is a build input only.
+The source and flags still come from the pinned gbuild tree. The host
+probe in 372 uses trial for the two generated C sources as before.
+
+In the SS2 inputs keep control, fonts.conf, fc_local.conf and the rules
+provider. Use ordered/libfontconfig-lo.so.1.16.1 in graphics/fonts for
+the target. The package builder checks the ordered image digest before
+its configuration and dependency checks. Retain trial as the pre-placement
+comparison in the build directory. Do not install an unordered library
+when a profile check fails.
+
+For a profile refresh, match blocks52 and tags52 from section 327 to that
+run's exact program image. The unstripped control link includes the same
+parser and has the same text digest. Use the following host commands.
+
+    fc=libfontconfig-lo.so.1.16.1
+    cmp "$program327/$fc" "$fontbuild/control/$fc"
+    python3 "$ss2/executed251.py" "$vm327/blocks52" "$program327/$fc" >"$work/font.trace"
+    python3 "$media/cairo251/font-layout251.py" train \
+        "$fontbuild/control/linked" "$work/font.trace" >"$work/font-phases251.list"
+    cmp "$work/font-phases251.list" "$media/cairo251/font-phases251.list"
+
+After upstream changes, obtain a matching trace and review the profile,
+coverage, configuration and ABI before updating the checked inputs and
+package digest. A change in executable text invalidates the old profile.
+The original trace matched one load base with 113 supporting pages and
+9,845 block records. Its 692 unique function names and phase masks yielded
+602 names in the installed-rules library. Unmatched functions retain their
+normal availability. The recipe uses no target-side profile reader.
+
+The build reproduced all 29 Fontconfig and 44 FreeType objects and the
+unstripped pre-placement library byte for byte. It kept the optimization
+settings, split functions into separate sections and linked the same
+sectioned objects both ways. All 1,878 named functions with positive
+sizes matched in name and size. The verifier checks direct calls within
+these functions and the initialization and termination sections. It also
+checks exported addresses, relative slots and unchanged allocated data.
+It allows address immediates to change. This check cannot establish
+execution equivalence. Separate negative checks rejected a changed init
+call, symbol value, relative slot, constant and instruction.
+
+The table counts distinct 4 KiB file pages intersecting entire named
+functions selected by the original trace. It includes unused parts of
+large functions and excludes newly introduced or unmatched names. The
+editor rows are unions over phases 1–10, 11–22 and 23–31 of tags52.
+
+| Training coverage | 372 | 374 |
+| --- | ---: | ---: |
+| Calc | 128 | 66 |
+| Writer | 119 | 56 |
+| Draw | 119 | 56 |
+| Union | 128 | 66 |
+| Sum across 31 separate phases | 1418 | 656 |
+
+No individual phase grew. Splitting alone covered 129 pages in union.
+The stripped library remained 1,085,496 bytes. The clean build with the
+checked profile reproduced the ordered library. The assembly, 229 office
+image audit, 16 SDK dependencies and launcher checks passed. Only that
+library changed among 3,226 files relative to 372. Manifest SHA256
+
+    ffa88967d371829bbf92162277a81959d82eeaaa0ad44d26c9d229762c9d1c1d
+
+Repeat the 371 workload and the 372 service checks in the next combined
+guest run. Verify font selection, rendered content, first-use paths,
+paging and CPU. The page counts describe placement only. Guest savings
+and physical operation remain unverified.

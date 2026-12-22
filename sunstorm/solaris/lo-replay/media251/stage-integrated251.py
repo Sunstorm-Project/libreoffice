@@ -445,7 +445,9 @@ def assemble(args):
                 replace(out, paths, rel, (args.graphics_calls/'local'/name).read_bytes())
         if args.installed_fonts:
             rel = program/'libfontconfig-lo.so.1.16.1'
-            control, trial = (args.installed_fonts/k/rel.name for k in ('control', 'trial'))
+            control, trial = (args.installed_fonts/k/rel.name for k in ('control', 'ordered'))
+            require(digest(trial) == 'e10c918f893e525d66e17e0e1aebf205f4370875e449fcfbf0a5fd71975d2120',
+                    'review SS2 font layout before replacing the checked link')
             require(control.read_bytes() == (out/rel).read_bytes(), 'wrong font control')
             require((out/'fonts.conf').read_bytes() == (args.installed_fonts/'fonts.conf').read_bytes()
                     and (out/'fonts.conf').read_bytes()+b'\0' in trial.read_bytes(),
