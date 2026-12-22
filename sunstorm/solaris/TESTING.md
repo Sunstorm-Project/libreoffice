@@ -14809,3 +14809,63 @@ Only 1584 read bytes on the 413 return overlapped the selected
 desktop clone families. Recheck navigation separately from startup.
 Build 415 has no new guest or physical measurements yet. Do not
 infer runtime memory, latency or paging savings from link sizes.
+
+### Lossless runs for disk-backed Draw thumbnails (416)
+
+The 342 navigation log showed eight to eleven colors for all 24
+writes and 17 reads. Each 95 by 123 preview occupied 12741 bytes
+of indexed cache storage, including 1024 bytes for a full palette.
+Peak retention was 114669 bytes. The 405 allocation trace separately
+showed seven live 11685-byte pixel buffers. Neither measurement
+includes every cost of rendering or keeping a document open.
+
+Keep the original native words for the colors actually used. Store
+each run as a length minus one and a literal palette index. Runs can
+span rows. They stop at 256 pixels and the next run starts immediately.
+Keep at most 512 pairs in scratch storage. On the next run expand
+the prefix once into literal indices and finish in that representation.
+The existing eligibility check requires more than 1024 pixels, so the
+two lengths are unambiguous. Validate the length, decoded pixel count
+and palette references before exposing a restored index. Offscreen
+entries still release their live pixels. The disk block allocator,
+high-color storage, document export and visible range are unchanged.
+
+#### Reproduction
+
+Use the 341 source as the control in a control subdirectory. In each
+directory regenerate the source with preview-demand251.py and the
+same pages251.list. Compile SlsBitmapCache251.cxx under its original
+basename using the command in preview-demand251.sh and the matching
+ui-flags251.sh. Use the desktop251 Python module path from 415 for
+the linker. Supply the 415 editor directory with its exact response
+and order files, the 341 map directory and the directory containing
+the 415 raw and visible trial links.
+
+    python3 -IB check-preview-index251.py SlsBitmapCache251.cxx
+    python3 -IB check-preview-storage251.py
+    python3 -B preview-index-link251.py "$tables303" "$editors415" "$preview341" "$links415"
+
+The control matched both the 341 source and object byte for byte.
+The two stripped control links matched 415. The trial retained the
+dependency and symbol contracts under both visibility maps. The
+sanitized host tests passed for 16 color and format combinations,
+four sizes, five exclusion or error cases, and 511, 512 and 513 runs.
+The solid 95 by 123 example required 96 bytes of disk payload. Wrong
+run totals in either direction, invalid colors, odd and oversized run
+lengths, truncated records and missing blocks were rejected. These
+are host tests with stand-ins for the native bitmap and DIB codec.
+
+Repeat the three lookup passes and integrated ss2 stage from 415.
+Only libsdlo.so changed in the installation. It grew by 600 bytes
+and retained the previous SONAME, dependencies, definitions, strong
+and weak imports and file mode. The audit covered 230 office images,
+16 SDK dependencies, six launcher cases, diagnostics and error
+propagation. All 3227 files verified on the ISO. Manifest SHA256 is
+f82edaaece25e2f78a1115dcced98b9dd1abc9f65f71623fae354bdf7e99f267.
+
+For the separate 64 MiB development run use preview-trip251.sh as
+in 342. The --runs check accounts for individual variable-sized
+additions and retirements and requires at most nine live previews
+for this screen and fixture. The 342 trace passed --indexed and
+failed --runs as expected. Compare the 16 MiB workload separately
+against 413. Cache payloads do not measure filesystem traffic or RSS.

@@ -15,7 +15,13 @@ omit = {'libxmlsecurity.so', 'libicglo.so', 'libtextconversiondlgslo.so',
 ns['d'].start = [*ns['start'], ns['d'].root/'preview-demand/hint.o']
 os.environ['SST251_RELATIVE_OBJECT'] = str(base/'runs.o')
 contract = runpy.run_path(str(base/'module-private251.py'))['contract']
-slides = ns['slides']
+if len(sys.argv) == 2:
+    slides, order_dir, visible, reference = ns['slides'], base, work, None
+elif len(sys.argv) == 5:
+    slides, visible, reference = [Path(arg).resolve(strict=True) for arg in sys.argv[2:]]
+    order_dir = slides
+else:
+    raise SystemExit('Expected TABLES [EDITOR_INPUTS VISIBLE_SCOPE CONTROL_LINKS]')
 items = (slides/(name+'.list')).read_text().split()
 index, = [i for i,s in enumerate(items) if s.endswith('/SlsBitmapCache251.o')]
 old = Path(items[index])
@@ -24,20 +30,25 @@ if old.read_bytes() != (work/'control'/old.name).read_bytes():
 new = work/old.name
 items[index] = str(new)
 (work/(name+'.list')).write_text(' '.join(items)+'\n')
-order = (base/(name+'.ld')).read_text()
+order = (order_dir/(name+'.ld')).read_text()
 if not order.count(str(old)+'('):
     raise ValueError('missing preview order')
 (work/(name+'.ld')).write_text(order.replace(str(old)+'(',str(new)+'('))
 (work/'maps').mkdir(exist_ok=True)
-if not (work/'maps/libsdlo.so.map').exists():
+if reference is None and not (work/'maps/libsdlo.so.map').exists():
     (work/'maps/libsdlo.so.map').symlink_to(slides/'draw.map')
-for prefix, scope in [('pre',work), ('private',base)]:
+for prefix, scope in [('pre',visible), ('private',base)]:
     ns['work'] = scope
-    for label, src, script in [('ctrl',slides,base), ('trial',work,work)]:
+    for label, src, script in [('ctrl',slides,order_dir), ('trial',work,work)]:
         target = work/(prefix+label)
         target.mkdir(exist_ok=True)
         ns['link'](name,src,None,script/(name+'.ld'),omit,target)
         print(prefix,label,(target/name).stat().st_size,flush=True)
+    if reference is not None:
+        tag = 'visible' if prefix == 'pre' else 'raw'
+        expected = reference/tag/'sd'/(name+'.stripped')
+        if (work/(prefix+'ctrl')/expected.name).read_bytes() != expected.read_bytes():
+            raise ValueError('Draw control link differs from '+str(expected))
     a,x = contract(work/(prefix+'ctrl')/name)
     b,y = contract(work/(prefix+'trial')/name)
     print('needed',a==b,'removed',(x-y).most_common(6),'added',(y-x).most_common(6),flush=True)

@@ -82,5 +82,5 @@ data=b''.join(decode(s) for s in lines[i+1:lines.index(b'end',i)] if s)
 (out/'preview.log').write_bytes(data)
 PY
 python3 "$m/preview-report251.py" "$out/preview.log"
-python3 "$m/check-preview-roundtrip251.py" "$out/preview.log" --indexed
+python3 "$m/check-preview-roundtrip251.py" "$out/preview.log" --runs
 python3 "$m/../ss2-16/check-preview-pixels251.py" --roundtrip "$out"

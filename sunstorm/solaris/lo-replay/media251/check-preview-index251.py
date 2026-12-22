@@ -177,6 +177,45 @@ int main() {
         eq(e.GetPreview(),b);
     }
     disk->store->used.reset();
+    // Exactly 512 runs fit. With a 513th, the whole prefix must survive
+    // conversion to literal indices, including the first and last pixel.
+    for (int runs : {511,512,513}) {
+        auto b=make(1,{runs*3,1});
+        for (int i=0; i<runs*3; ++i)
+            b.obj->buffer.mpBits[4*i] = (i/3)%2;
+        PreviewIndex251 index(b);
+        assert(index.index(b) && index.count==2);
+        assert(index.payload==unsigned(runs*(runs>512 ? 3 : 2)));
+        auto rec=index.save(disk->store);
+        assert(rec && rec->bytes==8+index.payload);
+        assert(index.bytes()==int(sizeof(index)+rec->bytes));
+        eq(index.expand(),b);
+        auto restored=PreviewIndex251::load(*rec);
+        assert(restored);
+        eq(restored->expand(),b);
+    }
+    {
+        // A solid 95 by 123 image crosses rows and the 256-pixel limit.
+        auto b=make(1);
+        PreviewIndex251 index(b);
+        assert(index.index(b) && index.count==1 && index.payload==92);
+        auto rec=index.save(disk->store);
+        assert(rec && rec->bytes==96);
+        for (uint8_t len : {163,165}) {
+            assert(rec->writeAt(94,&len,1));
+            assert(!PreviewIndex251::load(*rec));
+        }
+        const uint8_t last[2]={164,1};
+        assert(rec->writeAt(94,last,2));
+        assert(!PreviewIndex251::load(*rec));
+        auto meta=std::make_shared<PreviewMeta251>(index);
+        rec->indexed=meta;
+        for (unsigned bad : {0u,91u,1026u,11686u}) {
+            meta->payload=bad;
+            rec->bytes=4+bad;
+            assert(!PreviewIndex251::load(*rec));
+        }
+    }
     {
         auto b=make(10);
         PreviewIndex251 index(b);
@@ -194,7 +233,7 @@ int main() {
         assert(!outstanding);
     }
     assert(disk->store->used.none());
-    std::puts("16 exact format/color cases, 4 sizes, 5 exclusions/errors, corrupt indices and short records rejected");
+    std::puts("16 exact format/color cases, 4 sizes, 5 exclusions/errors, 3 run boundaries, corrupt indices, runs and short records rejected");
 }
 '''
 
