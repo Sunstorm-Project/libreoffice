@@ -7,10 +7,7 @@ commands=$(realpath "$2")
 root=$(realpath "$3")
 mkdir "$root"
 cd /tmp/check
-w=$PWD/workdir
-o=/out/media251/combined
-u=/tmp/lo-sdk251/usr
-src=/src/unoidl/source
+source "$m/registry-link251.inc"
 for variant in control trial; do
     out="$root/$variant"
     mkdir -p "$out/cppuhelper/source"
@@ -20,9 +17,9 @@ for variant in control trial; do
     if [[ $variant == trial ]]; then
         python3 "$m/interface-bases251.py" "$out" /src
     fi
-    # Take the pinned compile and link flags directly from the provider build.
-    source <(sed -n '/^flags=(/,/^compile reader /p' "$m/registry-providers251.sh")
-    source <(sed -n '/^cc=/,/^build libunoidllo.so /p' "$m/registry-providers251.sh")
+    registry_flags251
+    registry_readers251
+    build libunoidllo.so "$out"/{manager,reader}.o
     cp "$control/api.o" "$out/api.o"
     helper=$out
     python3 - "$commands" "$control" "$out" "$variant" <<'PY'
@@ -57,7 +54,7 @@ inputs[inputs.index(prior)]=str(new)
 (out/'order.ld').write_text(order.replace(prior+'(',str(new)+'('))
 (out/'split').write_text(' '.join(inputs)+'\n')
 PY
-    source <(sed -n '/^wrap=(/,/^    workdir\/LinkTarget\/StaticLibrary\/libfindsofficepath.a/p' "$m/registry-providers251.sh")
+    registry_helper251
     for lib in libunoidllo.so libuno_cppuhelpergcc3.so.3;do
         if [[ $variant == control ]];then cmp "$out/$lib" "$control/$lib";fi
         sha256sum "$out/$lib"

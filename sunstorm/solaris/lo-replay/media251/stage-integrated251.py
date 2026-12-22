@@ -64,6 +64,7 @@ def arguments(argv):
         ('class-runtime', 'desktop/control'), ('desktop-name-order', 'desktop/names.order'),
         ('runtime-exports', 'runtime/exports'), ('shared-unwind', 'runtime/standard'),
         ('service-unwind', 'runtime/services'), ('document-links', 'runtime/documents'),
+        ('registry-unwind', 'runtime/registry'),
         ('font-unwind', 'runtime/fonts'), ('shared-fonts', 'graphics/shared-fonts'),
         ('installed-fonts', 'graphics/fonts'), ('graphics-calls', 'graphics/calls'),
         ('drawing-order', 'graphics/ordered'), ('glyph-slots', 'graphics/glyphs'),
@@ -452,6 +453,8 @@ def assemble(args):
         paths[rel] = digest(out/rel)
         if args.document_links:
             require(args.service_unwind, 'Document layout requires the shared file provider')
+        if args.registry_unwind:
+            require(args.shared_unwind, 'Registry clients require shared exception runtime')
         if args.service_unwind:
             require(args.shared_unwind, 'Service clients require shared exception runtime')
         if args.font_unwind:
@@ -460,7 +463,7 @@ def assemble(args):
             unwind = runpy.run_path(str(here/'shared-unwind251.py'))
             for name in unwind['stage'](args.shared_unwind, out/program, audit['Image'],
                                         require, args.font_unwind, args.service_unwind,
-                                        args.document_links):
+                                        args.document_links, args.registry_unwind):
                 paths[program/name] = digest(out/program/name)
         if args.rdf_nodes:
             require(args.query_demand and args.shared_unwind and args.direct_registrations,

@@ -11,6 +11,8 @@ import sys
 here = Path(__file__).resolve().parent
 clients = (here/'unwind-clients251.list').read_text().splitlines()
 services = (here/'service-unwind251.list').read_text().splitlines()
+registry = ('libunoidllo.so', 'libuno_cppuhelpergcc3.so.3', 'libbootstraplo.so',
+            'libsstlegacy.so', 'libsstidl.so')
 # Historical media reserved the size of the untrimmed ICU files.
 padding = {'libicuuc.so.78': 202000, 'libicui18n.so.78': 1083184}
 runtime = 'libstdc++.so.6'
@@ -132,7 +134,8 @@ def stage_order(folder, program, ordered, image, elf, require):
         path.write_bytes(data)
 
 
-def stage(root, program, image, require, fonts=None, service_links=None, documents=None):
+def stage(root, program, image, require, fonts=None, service_links=None,
+          documents=None, registry_links=None):
     layout = runpy.run_path(str(here/'lookup-layout251.py'))
     elf = layout['Elf']
     streams = []
@@ -144,18 +147,16 @@ def stage(root, program, image, require, fonts=None, service_links=None, documen
             require((fonts/mode/runtime).read_bytes() == (root/mode/runtime).read_bytes(),
                     'Mismatched font client runtime')
         sources.update(dict.fromkeys(font_recipe()['clients'], fonts))
-    if service_links:
-        require(len(services) == len(set(services)) == 11 and not set(services).intersection(sources),
-                'overlapping runtime clients')
-        verify_services(service_links, image, require, services)
-        sources.update(dict.fromkeys(services, service_links))
     if documents:
         recipe = runpy.run_path(str(here/'document-link251.py'))
-        names = recipe['docs']
-        require(len(names) == len(set(names)) == 5 and not set(names).intersection(sources),
-                'overlapping document clients')
-        verify_services(documents, image, require, names)
-        sources.update(dict.fromkeys(names, documents))
+    groups = ((service_links, services, 11), (registry_links, registry, 5),
+              (documents, recipe['docs'] if documents else (), 5))
+    for folder, names, count in groups:
+        if folder:
+            require(len(names) == len(set(names)) == count and not set(names).intersection(sources),
+                    ('overlapping or missing runtime clients', folder))
+            verify_services(folder, image, require, names)
+            sources.update(dict.fromkeys(names, folder))
     for name, source in sources.items():
         target = program/name
         control, candidate = (source/mode/name for mode in ('control', 'shared'))

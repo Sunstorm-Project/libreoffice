@@ -13269,3 +13269,62 @@ searched first, distinct pages in the eager lookup stream fell from
 This model covers lookup tables only. It does not measure guest disk
 traffic, RSS, CPU or physical SPARC performance. Repeat 392 with
 the combined 393 through 395 package for a guest comparison.
+
+### Consolidate exception handling across the registry readers and UNO helper (396)
+
+The ordinary 392 UFS workload recorded 31692 KiB for the component
+helper and 5628 KiB for the IDL reader. It attributed no reads to
+the bootstrap library, legacy reader or source reader. Retain all
+features and their existing load boundaries. Use the same shared
+exception runtime as the desktop, service and document clients.
+
+In the configured cross-builder, use the 344 trial directory for the
+reader and the 362 ordered helper directory containing split, order.ld
+and api.o. Use the matching standard shared runtime from the SS2 inputs.
+Keep the same overlay header when compiling optional readers so provider
+destructors remain visible across library boundaries.
+
+    bash "$media/registry-unwind251.sh" "$standard/shared" "$reader" "$helper" "$work"
+    for mode in control unwind shared; do
+        mkdir -p "$inputs/runtime/registry/$mode"
+        cp "$work/$mode"/lib*.so* "$inputs/runtime/registry/$mode/"
+    done
+
+Use these inputs with the full ss2 stage and run the 395 launcher,
+ISO and source checks. The registry group uses the same integrity
+checks as service-unwind251.sh. Compare the control to the exact
+staged input, compare the unwinder variant to the control's interface,
+then compare normalized frame tables before and after moving them to
+read-only storage. The installed helper must retain its 638 definitions
+and 16 dependencies. The ordinary dependency graph must exclude the
+source and legacy providers, including the old store and registry.
+
+The provider and interface-bases recipes now source registry-link251.inc
+directly. Rerunning registry-providers251.sh with the 344 control object
+list matched both original reader and helper, and the three other
+controls. Rerunning interface-bases-build251.sh matched the 344 control
+and trial pairs. All 15 registry links reproduced with regenerated
+reader objects. Changing symbol visibility, frame count, lookup address
+or frame contents in each of the five shared libraries caused rejection.
+
+| Installed library | Bytes removed |
+| --- | ---: |
+| libuno_cppuhelpergcc3.so.3 | 28112 |
+| libunoidllo.so | 29068 |
+| libbootstraplo.so | 30128 |
+| libsstlegacy.so | 28632 |
+| libsstidl.so | 32892 |
+
+The five libraries lost 130140 bytes of duplicate text. The frame
+comparison covered 3739 records and reduced writable segment sizes
+by 91836 bytes. Installed files shrank by 148832 bytes in total.
+These counts overlap. The 3227-file package changed only these five
+libraries relative to 395. The 230-image and 16-dependency audit,
+six launcher cases, diagnostics, failure propagation, source and
+ISO checks passed. Manifest SHA256 is
+e048bd711b0bd9292c33199a47226871a884dc4ef4cda0e100c6bbacafc063d7.
+
+No guest memory or latency saving is inferred. Repeat the integrated
+workload and check UNO exceptions, invalid registry types, first and
+repeat use of optional readers and missing-provider errors separately.
+Physical hardware qualification remains pending.
