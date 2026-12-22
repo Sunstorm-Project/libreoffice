@@ -3,11 +3,15 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import runpy
+import struct
 import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
 clients = (here/'unwind-clients251.list').read_text().splitlines()
+services = (here/'service-unwind251.list').read_text().splitlines()
+# Historical media reserved the size of the untrimmed ICU files.
+padding = {'libicuuc.so.78': 202000, 'libicui18n.so.78': 1083184}
 runtime = 'libstdc++.so.6'
 alias = '__wrap__Unwind_Resume'
 
@@ -69,7 +73,39 @@ def build(root, provider, *font_inputs):
                 desk.deps = original
 
 
-def stage(root, program, image, require, fonts=None):
+def verify_services(folder, image, require):
+    def contract(obj):
+        # Retain data sizes, binding, type, visibility, SONAME and the
+        # dependency search order, including the versioned UNO libraries.
+        exports = sorted((name, info, other, size if info & 15 == 1 else 0)
+                         for name, (_, _, size, info, other, idx) in zip(obj.names, obj.sy)
+                         if idx and info >> 4)
+        libs = [(tag, obj.t[i:obj.t.index(0, i)]) for tag, i in
+                struct.iter_unpack('>II', obj.bytes('.dynamic')) if tag in (1, 14)]
+        return exports, libs
+
+    frames = runpy.run_path(str(here/'check-readonly-frames251.py'))
+    totals = [0, 0, 0]
+    for name in services:
+        base, unwind, shared = (folder/mode/name for mode in ('control', 'unwind', 'shared'))
+        a, b = map(image, (unwind, shared))
+        require(all(getattr(a, k) == getattr(b, k) for k in ('needed', 'defs', 'refs', 'weak_refs')),
+                ('frame link interface', name))
+        old, middle, new = (frames['Elf'](f.read_bytes()) for f in (base, unwind, shared))
+        require(contract(old) == contract(middle) == contract(new), ('service interface', name))
+        left, count, writable = frames['normalized'](middle, False)
+        right, other, remaining = frames['normalized'](new, True)
+        require(left == right and count == other and remaining < writable,
+                ('service frame change', name))
+        saved = old.sec['.text'][5] - new.sec['.text'][5]
+        require(saved == 26028, ('review unwinder code change', name, saved))
+        totals[0] += saved
+        totals[1] += count
+        totals[2] += writable - remaining
+    print('shared service text removed, frame records checked, writable bytes removed', *totals)
+
+
+def stage(root, program, image, require, fonts=None, service_links=None):
     layout = runpy.run_path(str(here/'lookup-layout251.py'))
     elf = layout['Elf']
     streams = []
@@ -81,6 +117,11 @@ def stage(root, program, image, require, fonts=None):
             require((fonts/mode/runtime).read_bytes() == (root/mode/runtime).read_bytes(),
                     'Mismatched font client runtime')
         sources.update(dict.fromkeys(font_recipe()['clients'], fonts))
+    if service_links:
+        require(len(services) == len(set(services)) == 11 and not set(services).intersection(sources),
+                'overlapping runtime clients')
+        verify_services(service_links, image, require)
+        sources.update(dict.fromkeys(services, service_links))
     for name, source in sources.items():
         target = program/name
         control, candidate = (source/mode/name for mode in ('control', 'shared'))
@@ -100,7 +141,10 @@ def stage(root, program, image, require, fonts=None):
             provider = elf(data)
             data = layout['arrange'](provider, streams + layout['requests'](provider)).b
         else:
-            require(target.read_bytes() == control.read_bytes(), ('custom client', name))
+            expected = control.read_bytes()
+            if name in services:
+                expected += bytes(padding.get(name, 0))
+            require(target.read_bytes() == expected, ('custom client', name))
             require(runtime in new.needed and old.defs == new.defs and
                     new.refs - old.refs == {alias} and new.weak_refs <= old.weak_refs and
                     'dl_iterate_phdr' in old.refs - new.refs and

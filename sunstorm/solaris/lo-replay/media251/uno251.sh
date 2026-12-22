@@ -2,26 +2,10 @@
 set -eu
 cd /tmp/check
 python3 /out/media251/trace251.py
-cc=sparc-sun-solaris2.7-gcc
-u=/tmp/lo-sdk251/usr
-m=/out/media251
-o=$m/combined
-crt() { "$cc" -print-file-name="$1.o"; }
-link=(-mcpu=v7 -nostdlib -L"$u/lib" -Wl,--eh-frame-hdr,-rpath-link,"$u/lib:$o" $(cat "$m/mutex/wrap.flags") -Wl,--wrap=sem_trywait)
-deps=("$o/libstdc++.so.6" "$o/libsolcompat.so.1" -lposix4 -lpthread -lthread -ldl -lnsl -lsocket -lm -lc -lw -lgcc_eh -lgcc)
+source /out/media251/uno-link251.inc
 for name in libuno_salhelpergcc3.so.3 libuno_cppu.so.3 libuno_purpenvhelpergcc3.so.3 libstorelo.so libreglo.so libunoidllo.so libxmlreaderlo.so libuno_cppuhelpergcc3.so.3 libgcc3_uno.so libbootstraplo.so libiolo.so; do
  echo "$name"
- opts=()
- case $name in
- libuno_salhelper*) opts+=(-Wl,--version-script=/src/salhelper/source/gcc3.map);;
- libuno_cppu.so*) opts+=(-Wl,--version-script=/src/cppu/util/cppu.map);;
- libuno_purp*) opts+=(-Wl,--version-script=/src/cppu/util/uno_purpenvhelpergcc3.map);;
- libuno_cppuhelper*) opts+=(-Wl,--version-script=/src/cppuhelper/source/gcc3.map workdir/LinkTarget/StaticLibrary/libfindsofficepath.a);;
- esac
- for f in $(sparc-sun-solaris2.7-readelf -d instdir/program/"$name"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p'); do
-   if [[ -e $o/$f && $f != libstdc++.so.6 && $f != libsolcompat.so.1 ]]; then opts+=("$o/$f");fi
- done
- $cc "${link[@]}" -shared -Wl,-soname,"$name",-z,defs,-z,text "$(crt crti)" "$(crt crtbeginS)" @workdir/LinkTarget/Library/"$name".objectlist "${opts[@]}" "${deps[@]}" "$(crt crtendS)" "$(crt crtn)" -o "$o/$name"
+ link_uno251 "$name" "workdir/LinkTarget/Library/$name.objectlist" "$o/$name" "${deps[0]}"
 done
 sed '/ sample("/d' /out/bridge-test.cxx >/tmp/lo-sdk251/bridge.cxx
 sed -i '1i#include <sal/main.h>\nextern "C" int sst251_invocation(const char *);' /tmp/lo-sdk251/bridge.cxx

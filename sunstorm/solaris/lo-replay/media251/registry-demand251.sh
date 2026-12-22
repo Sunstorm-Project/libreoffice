@@ -20,10 +20,7 @@ src=/src/unoidl/source/unoidlprovider.cxx
 test "$(grep -c 'osl_File_MapFlag_RandomAccess' "$src")" = 1
 grep -Fq 'handle, &address, size, 0, osl_File_MapFlag_RandomAccess);' "$src"
 grep -Fq "$original" "$list"
-sed -n '/^cc=/,/^done$/p' "$m/uno251.sh" |
- sed 's/^for name in .*/for name in libunoidllo.so; do/;s|@workdir/LinkTarget/Library/"$name".objectlist|@"$trial/list"|;s|-o "$o/$name"|-o "$trial/$name"|' > "$dir/link.sh"
-grep -Fq '@"$trial/list"' "$dir/link.sh"
-grep -Fq ' -o "$trial/$name"' "$dir/link.sh"
+source "$m/uno-link251.inc"
 for v in staged control demand; do
  trial=$dir/$v
  mkdir "$trial"
@@ -36,7 +33,7 @@ for v in staged control demand; do
    sparc-sun-solaris2.7-g++ "${flags[@]}" -c "$trial/unoidlprovider.cxx" -o "$trial/provider.o"
    sed -i "s|$original|$trial/provider.o|" "$trial/list"
  fi
- (source "$dir/link.sh")
+ link_uno251 "$name" "$trial/list" "$trial/$name" "${deps[0]}"
  sparc-sun-solaris2.7-strip --strip-unneeded "$trial/$name"
  readelf -W --dyn-syms "$trial/$name" | awk '$1 ~ /^[0-9]+:/ && $5!="LOCAL" { print $4,$5,$6,($7=="UND"?"U":"D"),$8,($4=="OBJECT"?$3:"-") }' | LC_ALL=C sort > "$trial/symbols"
  readelf -d "$trial/$name" | grep -E 'SONAME|NEEDED' > "$trial/deps"

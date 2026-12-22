@@ -17,9 +17,9 @@ name=libuno_cppuhelpergcc3.so.3
 obj=/tmp/check/workdir/LinkTarget/Library/$name.objectlist
 sed 's@/tmp/check/workdir/CxxObject/cppuhelper/source/servicemanager.o@/tmp/events39/servicemanager.o@' "$obj" >"$dir/helper.list"
 grep -q /tmp/events39/servicemanager.o "$dir/helper.list"
-sed -n '/^cc=/,/^done$/p' uno251.sh | sed 's/^for name in .*/for name in libuno_cppuhelpergcc3.so.3; do/; s|@workdir/LinkTarget/Library/"$name".objectlist|@/tmp/events39/helper.list|;s|-o "$o/$name"|-o "/tmp/events39/$name"|' >"$dir/link.sh"
-grep -q '"/tmp/events39/$name"' "$dir/link.sh"
-(cd /tmp/check && bash -eu "$dir/link.sh")
+(cd /tmp/check
+ source /out/media251/uno-link251.inc
+ link_uno251 "$name" "$dir/helper.list" "$dir/$name" "${deps[0]}")
 python3 - <<'PY'
 from pathlib import Path
 s=Path('merge251.py').read_text()

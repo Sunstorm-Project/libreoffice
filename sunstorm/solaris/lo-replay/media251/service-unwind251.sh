@@ -1,0 +1,61 @@
+#!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# In a fresh directory, build the early UNO clients and the local file
+# provider with the package's existing private unwinder.
+set -euo pipefail
+if [[ $# != 2 ]];then
+    echo "Usage: $0 SHARED_RUNTIME_DIR BASE_PROGRAM_DIR" >&2
+    exit 2
+fi
+base=$(cd "$2" && pwd)
+recipes=$(cd "$(dirname "$0")" && pwd)
+dest=$PWD
+provider=$(cd "$1" && pwd)/libstdc++.so.6
+test -s "$provider"
+cd /tmp/check
+source "$recipes/uno-link251.inc"
+mkdir "$dest"/{control,unwind,shared}
+for mode in control unwind shared;do
+    runtime=${deps[0]}
+    flags=()
+    if [[ $mode != control ]];then
+        runtime=$provider
+        flags+=(-Wl,--wrap=_Unwind_Resume)
+    fi
+    if [[ $mode == shared ]];then
+        flags+=(-Wl,-T,"$recipes/readonly-frames251.ld")
+    fi
+    while read -r name;do
+        if [[ $name == libucpfile1.so || $name == libicu*.so.78 ]];then continue;fi
+        link_uno251 "$name" "workdir/LinkTarget/Library/$name.objectlist" \
+            "$dest/$mode/$name" "$runtime" "${flags[@]}"
+    done <"$recipes/service-unwind251.list"
+done
+python3 -B - "$recipes" "$dest" "$provider" <<'PY'
+import os
+from pathlib import Path
+import sys
+recipes, dest, provider = map(Path, sys.argv[1:])
+os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
+sys.path.insert(0, str(recipes))
+import desktop251 as desk
+desk.logs = dest
+desk.start = [*desk.start, desk.module_hint(dest, recipes)]
+name = 'libucpfile1.so'
+for mode in ('control', 'unwind', 'shared'):
+    if mode == 'control':
+        os.environ.pop('SST251_SHARED_UNWIND', None)
+    else:
+        os.environ['SST251_SHARED_UNWIND'] = str(provider)
+    if mode == 'shared':
+        desk.flags = [*desk.flags, '-Wl,-T,'+str(recipes/'readonly-frames251.ld')]
+    if desk.link(name, dest/mode):
+        raise RuntimeError((desk.logs/name).read_text()[-1500:])
+PY
+(cd "$dest" && bash "$recipes/service-icu251.sh" "$(dirname "$provider")" "$base")
+while read -r name;do
+    if [[ $name == libicu*.so.78 ]];then continue;fi
+    for mode in control unwind shared;do
+        sparc-sun-solaris2.7-strip --strip-unneeded "$dest/$mode/$name"
+    done
+done <"$recipes/service-unwind251.list"

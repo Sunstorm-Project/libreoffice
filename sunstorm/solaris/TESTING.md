@@ -11767,3 +11767,57 @@ produced the same 3,226-file manifest. Only libcairo-lo.so.2 and
 libpixman-1.so.0 changed relative to 374. Manifest SHA256
 
     9e82207a24b6e32cad9efcef45f92cc674e1b06c3e255a78c58884e2b493fa7c
+
+### Share exception cleanup across UNO, file access and ICU (376)
+
+Use the configured cross-builder, the 375 SS2 inputs and the packaged
+shared C++ runtime. Set media to the absolute media251 directory and
+inputs to a private copy of the inputs. Work in a fresh directory with
+the SPARC compiler and binutils on PATH.
+
+    work=$PWD
+    bash "$media/service-unwind251.sh" "$inputs/runtime/standard/shared" "$inputs/base/libreoffice/program"
+    for mode in control unwind shared; do
+        mkdir -p "$inputs/runtime/services/$mode"
+        while read -r name; do
+            cp "$work/$mode/$name" "$inputs/runtime/services/$mode/"
+        done < "$media/service-unwind251.list"
+    done
+
+Keep all three variants for the stage checks. Run the usual host package
+and simulated launcher checks with a fresh output directory.
+
+    python3 -IB "$media/stage-integrated251.py" ss2 "$inputs" install "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+    python3 -IB "$media/check-launch251.py" install/tree
+
+The control retains the original private exception code. The unwind
+variant uses the existing shared runtime. The shared variant also puts
+exception frames in read-only storage. The UNO build and diagnostics now
+source uno-link251.inc. Unstripped unoidl, cppuhelper and bootstrap links
+matched their originals. All 33 stripped links reproduced on a second
+build. Nine controls matched the original files exactly. The ICU common
+and i18n originals matched their controls followed by 202,000 and
+1,083,184 zero bytes respectively. GNU ld still warns that the type and
+size of icudt78_dat are undefined in all three variants. The data
+provider is unchanged.
+
+Check exported interfaces, dependencies, imports, code size and the
+normalized frame tables. Altering symbol visibility, an exception header
+count, a lookup address or a common information entry encoding in scratch
+files caused rejection. The 11 clients removed 286,308 bytes of duplicate
+text. Moving the 13,544 checked frame entries to read-only storage reduced
+writable segment sizes by 337,176 bytes relative to the unwind variant.
+That measurement is independent of the installed file sizes.
+
+Only the 11 listed files changed from 375. Installed bytes fell by
+1,601,592 including 1,285,184 bytes of zero padding. Both assemblies
+passed the 229-image and 16-dependency checks and the launcher checks.
+The two 3,226-file manifests had identical SHA256
+
+    2f3fb417219372fc3dccb5167786557391d0335e7a6541d77e63f38de0d7d375
+
+Seven of the 11 files had reads in the archived 371 guest workload.
+No resident memory or paging improvement has been measured for 376.
+Include unwind-test251, exceptions crossing UNO and file access, failure
+and recovery opening missing or damaged documents, locale handling and
+rendering in the combined guest run. Physical hardware checks remain open.
