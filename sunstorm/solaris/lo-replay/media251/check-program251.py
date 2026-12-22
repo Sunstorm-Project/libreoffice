@@ -228,6 +228,10 @@ def check(stage, sdk):
     require(signature_libs <= suite and signature_libs.isdisjoint(initial | closure(['libsdlo.so'])),
             'Missing or eager signature service')
     services = ET.parse(program/'services/services.rdb').getroot()
+    if ('libsstnodes.so' in suite or
+            any(c.get('uri', '').endswith('/libsstnodes.so') for c in services)):
+        rdf = runpy.run_path(str(Path(__file__).with_name('rdf-nodes251.py')))
+        rdf['verify'](paths, images, closure, services, require)
     handler = 'libsstinteraction.so'
     registered = [(component.get('uri', '').split('/')[-1], impl.get('constructor'))
                   for component in services for impl in component

@@ -184,6 +184,9 @@ def rebuild(pack, src, build, out, jobs):
         raise ValueError('saved object in source pack')
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
+    subprocess.run([sys.executable, here/'rdf-demand251.py',
+                    src/'sfx2/source/doc/DocumentMetadataAccess.cxx',
+                    generated/'DocumentMetadataAccess.cxx'], check=True)
     # Recreate the AutoCorrect overlay from the current upstream source.
     # Older profile archives contain the pre-compaction implementation.
     ac = runpy.run_path(str(here/'input-demand251.py'))['autocorrect']

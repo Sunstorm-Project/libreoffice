@@ -12805,3 +12805,79 @@ Twenty of 25 frames matched exactly. Four Writer differences occupied
 Writer retained both paragraphs and the page break. Draw retained
 the edit and all 24 pages. The guest was halted and both temporary
 overlays and the ISO were removed after verification.
+
+### Separate RDF values and defer default graphs through save and reopen (390)
+
+On the 386 run, libunordflo.so, librdf-lo.so.0, libraptor2-lo.so.0 and
+libxslt.so.1 accounted for 8.141 MiB of reads in the marked workflows.
+Opening and reopening accounted for 4.930 MiB and saving for 1.055 MiB.
+These include read-ahead. The figures describe earlier traffic. They
+do not predict net savings.
+
+The upstream UNO component links the three ordinary node constructors
+with the repository. Use the original object list for two SPARC links.
+Keep the constructor and service names in the same order. Resolve the
+node factories in libsstnodes.so without a dependency on the repository,
+Redland, Raptor, Rasqal or XSLT. Preserve the existing query-demand pass
+for the repository. Neither provider is an initial dependency.
+
+From the configured cross environment, use an empty output location.
+
+    python3 -B "$media/rdf-nodes251.py" "$inputs/runtime/nodes" "$inputs/runtime/standard/shared/libstdc++.so.6"
+    python3 -IB "$media/rdf-demand251.py" /src/sfx2/source/doc/DocumentMetadataAccess.cxx DocumentMetadataAccess.cxx
+    python3 -IB "$media/check-rdf-demand251.py" DocumentMetadataAccess.cxx
+    python3 -IB "$media/check-rdf-default251.py" DocumentMetadataAccess.cxx "$inputs/base/libreoffice/program/services/services.rdb" "$reference/calc.ods" "$reference/writer.odt" "$inputs/base/strip-calc.ods" "$inputs/base/strip-writer.odt"
+
+The 230864-byte control matched the prior shared link. The two stripped
+images are 57452 and 188984 bytes. Their combined export and import sets
+match the control. There is a disk footprint cost for separating them.
+
+A manifest without custom statements can remain a document type and two
+membership flags. For a pending graph, use the existing storage stream,
+media type and exception handling to emit the standard RDF/XML statements.
+On load, OInputCompStream exposes Size through XPropertySet. An earlier
+diagnostic requiring XSeekable would miss normal package reads. Use only
+sizes of the four default graphs and read one extra byte to require EOF.
+An inconsistent length raises an I/O error. A same-length mismatch goes
+to the repository via a complete SequenceInputStream. Other sizes and
+unknown sizes go directly to the existing importer. Preserve membership
+from the graph and add any missing content.xml or styles.xml found in
+storage. Repository access and mutations materialize the pending graph.
+
+On the host, ASan and UBSan covered 16 lifetime and failure cases. The
+four graph encodings parsed to the expected statements. The content-only
+encoding matched the two 386 saves and both installed reference documents.
+All 2318 one-byte changes reached the simulated consumer unchanged. Short
+and overlong streams failed. Non-candidate sizes and missing properties
+left the input unread. Three invalid registry changes were rejected.
+
+Use the 367 desktop procedure with the updated desktop-objects251.py.
+For profile migration from 387 compile the overlay for
+sfx2/source/doc/DocumentMetadataAccess with the captured gbuild command,
+generated and source include directories, -Os and -ffunction-sections.
+Replace objects/overlay/1546/DocumentMetadataAccess.o after comparing
+the old overlay against the prior object. Follow 387 for the independent
+desktop link and name order refresh. Use the prior stage recipe for the
+unchanged 388 reference and the new recipe with runtime/nodes for the
+candidate. The executable retained 17851 dynamic name entries and gained
+3444 bytes of text. Data and BSS sizes stayed unchanged.
+
+    89737188a58ffb0fda6057f575a7286d73ef1fb9073fa71320680a9eceed88ab  control/DocumentMetadataAccess.o
+    e2e63a3116162a5b76833fa980cdd6b093a62b207495197bf5b80ed0fb6fe442  trial/DocumentMetadataAccess.o
+    baa8ef2586e1c78d012065619ba349d131311c2aeafa13235eb0493c9b192458  control/soffice.bin
+    df44fc7a2ea4f2fb3f204dfca4d96180ac21166f7fe8d4064a3547e70d3a5f6e  trial/soffice.bin
+
+Run the complete SS2 stage, check-launch251.py and package-ufs251.py
+as in 387. The manifest SHA256 is
+5d28840140464e634f825feca23f17e48108fa96f97b251ca6c3d3df67ca144f.
+The audit checked 230 office images and 16 SDK dependencies. In private
+copies, remove each provider separately and redirect the nodes registry
+entry to the repository. Each change failed the program audit. Restoring
+all three passed. The six host launcher cases, diagnostics and failure
+propagation passed. The ISO inventory matched all 3227 files.
+
+Target checks remain pending. Compare the unused and first and repeat
+repository paths, including RDFa, nonstandard graphs, changed stream
+membership, provider failure, malformed input and interaction handling.
+Record first-use latency, service and library activity, CPU, RSS and
+paging separately from the host tests and physical hardware.

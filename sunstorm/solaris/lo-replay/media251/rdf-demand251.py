@@ -74,7 +74,6 @@ for method, before in {
     'removeMetadataFile': 'try {',
     'addContentOrStylesFile': 'if (!addContentOrStylesFileImpl',
     'removeContentOrStylesFile': 'try {',
-    'storeMetadataToStorage': '// export manifest',
 }.items():
     start = src.index('DocumentMetadataAccess::' + method + '(')
     body = src[start:src.index('\n}', start)]
@@ -82,4 +81,86 @@ for method, before in {
     if body.count(marker) != 1:
         raise SystemExit('unexpected upstream body for ' + method)
     replace(body, body.replace(marker, '    m_pImpl->ensure251();\n' + marker))
+
+replace('#include <string_view>', '''#include <string_view>
+#include <cstring>
+#include <comphelper/seqstream.hxx>
+#include <com/sun/star/beans/UnknownPropertyException.hpp>''')
+pos = src.index('/** import a metadata file into repository */')
+src = src[:pos] + Path(__file__).with_name('rdf-default251.inc').read_text() + '\n' + src[pos:]
+
+# Open once through the normal storage and interaction path. If the stream
+# isn't a default graph, feed that same input to the repository.
+replace('''    OUString const & i_rBaseURI)
+{
+    try {
+        OUString dir;''', '''    OUString const & i_rBaseURI,
+    bool *creating251 = nullptr)
+{
+    try {
+        OUString dir;''')
+replace('            const uno::Reference<io::XInputStream> xInStream(',
+        '            uno::Reference<io::XInputStream> xInStream(')
+anchor = '            const uno::Reference<rdf::XURI> xBaseURI(\n                rdf::URI::create(i_rImpl.m_xContext, i_rBaseURI));'
+replace(anchor, '''            if (creating251) {
+                const unsigned mask = readDefault251(xInStream);
+                if (mask) {
+                    i_rImpl.pending251 = mask;
+                    return;
+                }
+                *creating251 = true;
+                i_rImpl.m_xRepository.set(rdf::Repository::create(i_rImpl.m_xContext),
+                        uno::UNO_SET_THROW);
+                *creating251 = false;
+            }
+''' + anchor)
+replace('''    // create repository
+    i_rImpl.m_xRepository.clear();
+    i_rImpl.m_xRepository.set(rdf::Repository::create(i_rImpl.m_xContext),
+            uno::UNO_SET_THROW);''', '''    i_rImpl.m_xRepository.clear();
+    bool creating251 = false;''')
+replace('''        readStream(i_rImpl, i_xStorage, s_manifest, i_xBaseURI->getStringValue());''',
+        '''        readStream(i_rImpl, i_xStorage, s_manifest, i_xBaseURI->getStringValue(), &creating251);
+        if (i_rImpl.pending251)
+            return;''')
+replace('''        // no manifest.rdf: this is not an error in ODF < 1.2''',
+        '''        if (creating251) throw;
+        // no manifest.rdf: this is not an error in ODF < 1.2''')
+replace('''        rterr <<= e;
+    }
+
+    // init manifest graph''', '''        if (creating251) throw;
+        rterr <<= e;
+    }
+
+    // Storage errors still require the initialized graph before reporting
+    // the exception or asking the interaction handler to retry.
+    if (!i_rImpl.m_xRepository.is())
+        i_rImpl.m_xRepository.set(rdf::Repository::create(i_rImpl.m_xContext),
+                uno::UNO_SET_THROW);
+    // init manifest graph''')
+anchor = '    collectFilesFromStorage(i_xStorage, StgFiles);'
+replace(anchor, anchor + '''
+    if (m_pImpl->pending251) {
+        // The normal loader retains existing statements and adds the
+        // standard content files present in storage but absent in RDF.
+        if (StgFiles.count(s_content)) m_pImpl->pending251 |= DocumentMetadataAccess_Impl::Content;
+        if (StgFiles.count(s_styles)) m_pImpl->pending251 |= DocumentMetadataAccess_Impl::Styles;
+        return;
+    }''')
+anchor = '        xStream->getOutputStream(), uno::UNO_SET_THROW );'
+replace(anchor, anchor + '''
+    if (i_rImpl.pending251) {
+        xOutStream->writeBytes(encode251(i_rImpl.pending251));
+        return;
+    }''')
+replace('    // export manifest\n', '''    if (m_pImpl->pending251 & DocumentMetadataAccess_Impl::Building)
+        throw uno::RuntimeException();
+    // export manifest
+''')
+replace('        writeStream(*m_pImpl, i_xStorage, xManifest, s_manifest, baseURI);',
+        '''        writeStream(*m_pImpl, i_xStorage, xManifest, s_manifest, baseURI);
+        if (m_pImpl->pending251)
+            return;''')
+
 Path(sys.argv[2]).write_text(src)

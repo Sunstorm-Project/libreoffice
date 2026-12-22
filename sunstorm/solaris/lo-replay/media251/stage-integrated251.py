@@ -68,6 +68,7 @@ def arguments(argv):
         ('installed-fonts', 'graphics/fonts'), ('graphics-calls', 'graphics/calls'),
         ('drawing-order', 'graphics/ordered'), ('glyph-slots', 'graphics/glyphs'),
         ('verify-context', 'verification/context'), ('xml-operations', 'verification/operations'),
+        ('rdf-nodes', 'runtime/nodes'),
         ('phase-watch', 'native/watch251'),
         ('interaction-handler', 'native/libsstinteraction.so'), ('font-cache', 'native/font-cache251'),
         ('query-demand', 'native/librdf-lo.so.0'), ('compact-sal', 'native/libuno_sal.so.3'),
@@ -456,6 +457,19 @@ def assemble(args):
                                         require, args.font_unwind, args.service_unwind,
                                         args.document_links):
                 paths[program/name] = digest(out/program/name)
+        if args.rdf_nodes:
+            require(args.query_demand and args.shared_unwind and args.direct_registrations,
+                    'RDF split requires the integrated service and runtime checks')
+            rdf = runpy.run_path(str(here/'rdf-nodes251.py'))
+            rel = program/rdf['store']
+            rdf['validate'](args.rdf_nodes, out/rel, audit['Image'], require)
+            replace(out, paths, rel, (args.rdf_nodes/rel.name).read_bytes())
+            rel = program/rdf['nodes']
+            require(rel not in paths and not (out/rel).exists(), 'Duplicate RDF nodes')
+            shutil.copyfile(args.rdf_nodes/rel.name, out/rel)
+            paths[rel] = digest(out/rel)
+            rel = program/'services/services.rdb'
+            replace(out, paths, rel, rdf['registry']((out/rel).read_bytes()))
         if args.graphics_calls:
             require(args.shared_fonts, 'Shared FreeType required for graphics calls')
             graphics = runpy.run_path(str(here/'cairo251/local-calls.py'))
