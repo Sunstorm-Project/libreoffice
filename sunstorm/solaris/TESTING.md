@@ -14598,3 +14598,73 @@ The 41984 bytes of avoided private storage are a layout calculation.
 Reading the packed names can fault in the entire dictionary. Verify
 actual capacity, live services, first use, CPU and paging in the next
 integrated SS2 run. No hardware measurement has been made.
+
+### Integrated SS2 measurement of builds 410 through 413 (414)
+
+Repeat the 409 procedure with the 413 package and 409 control. All
+3227 files verified before shutting down the 64 MiB installer. Run the
+three editors separately on a 16 MiB QEMU SPARCstation 2 with Solaris
+2.5.1, CDE, eight-plane X and a disk throughput limit of 4194304 B/s.
+The disk cap does not reproduce physical SCSI latency. Keep the build
+idle. Use report-suite251.sh --host-context with the two matching UFS
+maps and captures. The trace matched 31 phases and 271 file records.
+
+Reads and writes cover the guest and include swap and read-ahead.
+CPU, major faults, peak sampled resident memory and peak sampled heap
+extent refer to LibreOffice. The editor rows describe build 413.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 392 | 1301.141 | 284.781 | 216.066 | 106.392 | 156255 | 9756 | 4248 |
+| 409 | 1222.164 | 265.547 | 203.593 | 99.506 | 145088 | 9496 | 4112 |
+| 413 | 1226.608 | 261.281 | 200.692 | 98.241 | 145740 | 9516 | 4008 |
+| Calc | 415.392 | 85.945 | 66.838 | 30.459 | 49242 | 9516 | 3168 |
+| Writer | 390.129 | 81.211 | 61.318 | 31.375 | 45884 | 9448 | 3176 |
+| Draw | 421.088 | 94.125 | 72.536 | 36.407 | 50614 | 9460 | 4008 |
+
+Against 409, heap extent fell by 120, 128 and 104 KiB respectively.
+Peak RSS increased in all three. Launch and reopen together read
+824.285 MiB, up 0.256 MiB. Interaction read 156.710 MiB and saving
+read 86.524 MiB. Each launch window took 116.22 to 152.81 host
+seconds including automation and settling. No QEMU page-ins or host
+swap-out were observed during these windows.
+
+Compare the calc-down and calc-back rows from compare-cost251.py.
+Together they read 12232 KiB versus 6887 KiB. Additional reads
+included 1788 KiB of swap, 880 KiB of soffice.bin, 832 KiB of
+libXm.so.3 and 620 KiB of libsclo.so. Major faults on return
+increased from 76 to 565. With visual-nav251.py --settled, the first
+recurring exact viewport samples for Page Down and return appeared
+at 2.039 and 2.046 seconds in Calc, 1.028 and 0.513 in Writer and
+1.016 and 0.517 in Draw. Calc previously took 1.534 and 1.027 seconds.
+Samples are about half a second apart. Recheck the regression before
+assigning it to a particular code change.
+
+#### Cost of moving names out of private storage
+
+From lo-replay/ss2-16, run check-table-reads251.py and then
+table-reads251.py TREE MAP VM using the 413 installation tree, UFS
+map and guest capture. The tool reconstructs the five big-endian
+tables and requires a unique match within each library's read-only
+data. It splits sectors at the actual table boundaries and checks
+each library against compare-cost251.py and startup-reuse251.py.
+The fixture checked 1536 byte positions and rejected four invalid
+maps, including a duplicate sector masking an equal-sized gap.
+The 409 tree failed the table match as expected.
+
+Across the six launches the 81627 bytes of tables accounted for
+3.593 MiB of reads, including 3.126 MiB repeated within a launch.
+All six launches used zero private bytes for packaged service names.
+The installation as a whole read 507.356 MiB, including 371.605 MiB
+repeated versus 367.503 in 409. Repeated read-only data rose from
+54.736 to 58.305 MiB. Table overlap includes read-ahead. It does
+not establish the net cost of the change or measure live memory.
+
+All 17 content probes passed. Calc retained 21, the doubling formula
+and 42. Writer retained two paragraphs on two pages and Draw retained
+its 24 pages. Preview checks passed. Of 25 captures, 21 matched 409
+exactly. The remaining four Writer differences fit 2 by 16 pixel
+rectangles consistent with the caret. Each launch expanded two of
+428 indexed entries and touched zero of 14 deferred defaults.
+Ordinary use passed the deferred provider checks. This run covers
+neither first use of optional providers nor physical hardware.
