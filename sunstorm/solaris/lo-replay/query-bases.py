@@ -1,4 +1,5 @@
 """Keep component queries independent of the reflection member tables."""
+from hashlib import sha256
 from pathlib import Path
 import sys
 
@@ -31,6 +32,35 @@ def once(text, old, new):
     if text.count(old) != 1:
         raise ValueError('review query path: ' + old)
     return text.replace(old, new)
+
+
+def desktop(text):
+    """Share cppuhelper's existing base walk for both comphelper wrappers."""
+    start = text.index('static void checkInterface(')
+    end = text.index('css::uno::Any WeakComponentImplHelper_query(')
+    if sha256(text[start:end].encode()).hexdigest() != (
+            '059c99b8e8576750e641cc98daa335a8a49b89b4949b5d20577b6e3afc2691a7'):
+        raise ValueError('review upstream comphelper interface lookup')
+    text = text[:start] + text[end:]
+    include = '#include <cppuhelper/queryinterface.hxx>'
+    text = once(text, include, include+'\n#include <cppuhelper/implbase_ex.hxx>')
+    for base in ('WeakComponentImplHelperBase', 'WeakImplHelperBase'):
+        old = f'''    checkInterface(rType);
+    typelib_TypeDescriptionReference* pTDR = rType.getTypeLibType();
+
+    // shortcut XInterface to {base}
+    if (void* p = queryDeepNoXInterface(pTDR, cd, pBase))
+        return css::uno::Any(&p, pTDR);'''
+        # XInterface belongs to the weak base. All other requests, including
+        # invalid types, go through cppuhelper's validation and lookup.
+        text = once(text, old, '''    if (rType.getTypeClass() != css::uno::TypeClass_INTERFACE
+        || OUString::unacquired(&rType.getTypeLibType()->pTypeName) != "com.sun.star.uno.XInterface")
+    {
+        auto result = cppu::ImplHelper_queryNoXInterface(rType, cd, pBase);
+        if (result.hasValue())
+            return result;
+    }''')
+    return text
 
 
 def apply(root):

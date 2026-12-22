@@ -1,6 +1,7 @@
-"""Compare deep queries with both upstream walks using the built UNO C++ headers."""
+"""Compare deep queries with all three upstream walks using the built UNO C++ headers."""
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,7 @@ bool td_equals(typelib_TypeDescriptionReference const* a, typelib_TypeDescriptio
 { return a->key == b->key; }
 namespace original1 { WALK1 }
 namespace original2 { WALK2 }
+namespace desktop { WALK3 }
 using Parents = std::vector<std::vector<int>>;
 struct Provider {
     Parents const* parents;
@@ -37,7 +39,65 @@ struct Provider {
     }
 };
 using Graph = sst_query251::Bases<int, sal_IntPtr, Provider>;
+// Insert the actual desktop wrappers below. These adapters observe the
+// boundary with the weak base and cppuhelper independently of graph tests.
+namespace css::uno {
+enum TypeClass { TypeClass_INTERFACE, Invalid };
+struct Type {
+    TypeClass cls;
+    std::string pTypeName;
+    TypeClass getTypeClass() const { return cls; }
+    Type const* getTypeLibType() const { return this; }
+};
+struct Any {
+    void* value;
+    bool hasValue() const { return value != nullptr; }
+};
+}
+struct OUString {
+    static std::string const& unacquired(std::string const* p) { return *p; }
+};
+namespace cppu {
+struct class_data { unsigned calls = 0; };
+css::uno::Any ImplHelper_queryNoXInterface(css::uno::Type const& type, class_data* cd, void* self)
+{
+    ++cd->calls;
+    if (type.cls != css::uno::TypeClass_INTERFACE)
+        throw std::invalid_argument("interface required");
+    if (type.pTypeName == "bad")
+        throw std::runtime_error("provider");
+    return {type.pTypeName == "match" ? self : nullptr};
+}
+}
+namespace comphelper {
+struct WeakComponentImplHelperBase {
+    int identity;
+    int result;
+    unsigned calls = 0;
+    css::uno::Any queryInterface(css::uno::Type const&) { ++calls; return {&result}; }
+};
+struct WeakImplHelperBase : WeakComponentImplHelperBase { ~WeakImplHelperBase(); };
+WRAPPERS
+template<typename Base, typename Query> void exercise(Query query) {
+    using namespace css::uno;
+    cppu::class_data data;
+    Base base;
+    std::string root = "com.sun.star.uno.XInterface";
+    assert(query(Type{TypeClass_INTERFACE, root}, &data, &base).value == &base.result);
+    assert(data.calls == 0);
+    assert(query(Type{TypeClass_INTERFACE, "match"}, &data, &base).value == &base);
+    assert(query(Type{TypeClass_INTERFACE, "absent"}, &data, &base).value == &base.result);
+    try { query(Type{Invalid, root}, &data, &base); assert(false); }
+    catch (std::invalid_argument const&) {}
+    try { query(Type{TypeClass_INTERFACE, "bad"}, &data, &base); assert(false); }
+    catch (std::runtime_error const&) {}
+    assert(data.calls == 4 && base.calls == 2);
+}
+}
 int main() {
+    using namespace comphelper;
+    exercise<WeakImplHelperBase>(WeakImplHelper_query);
+    exercise<WeakComponentImplHelperBase>(WeakComponentImplHelper_query);
     int n;
     assert(std::cin >> n);
     Parents parents(n);
@@ -65,6 +125,9 @@ int main() {
             sal_IntPtr a = 8, b = 8, c = 8;
             bool x = original1::recursivelyFindType(&types[j], &types[i], &a);
             bool y = original2::recursivelyFindType(&types[j], &types[i], &b);
+            sal_IntPtr d = 8;
+            bool w = desktop::recursivelyFindType(&types[j], &types[i], &d);
+            assert(w == x && (!w || d == a));
             bool z = graph.lookup(i, j, c);
             assert(x == y && x == z);
             if (x) { assert(a == b && b == c); ++hits; }
@@ -128,11 +191,17 @@ def run(headers, source):
     for key in keys:
         data.append(' '.join(map(str, [len(names[key]), *(index[k] for k in names[key])])))
     code = harness
-    for n, unit in enumerate(('compbase', 'implbase_ex'), 1):
-        text = (source/(unit+'.cxx')).read_text()
+    paths = (source/'compbase.cxx', source/'implbase_ex.cxx',
+             source.parents[1]/'comphelper/source/misc/compbase.cxx')
+    for n, path in enumerate(paths, 1):
+        text = path.read_text()
         start = text.index('bool recursivelyFindType(')
         end = text.index('\n}', start)+2
         code = code.replace('WALK'+str(n), text[start:end])
+    transform = runpy.run_path(str(here.parent/'query-bases.py'))['desktop']
+    adapted = transform(paths[2].read_text())
+    start = adapted.index('css::uno::Any WeakComponentImplHelper_query(')
+    code = code.replace('WRAPPERS', adapted[start:adapted.index('} // namespace comphelper', start)])
     with tempfile.TemporaryDirectory() as folder:
         exe = Path(folder)/'walk'
         subprocess.run(['c++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror',

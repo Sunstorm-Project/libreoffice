@@ -217,8 +217,13 @@ def rebuild(pack, src, build, out, jobs):
     changed = out/'changed'
     for recipe in ('path-storage251.py', 'access-cache251.py', 'drawing-demand251.py'):
         subprocess.run([sys.executable, here/recipe, src, changed], check=True)
+    unit = Path('comphelper/source/misc/compbase.cxx')
+    render = runpy.run_path(str(here.parent/'query-bases.py'))['desktop']
+    (changed/unit).parent.mkdir(parents=True, exist_ok=True)
+    with (changed/unit).open('x') as target:
+        target.write(render((src/unit).read_text()))
     rewritten = {str(p.with_suffix('')) for p in files(changed) if p.suffix == '.cxx'}
-    if len(rewritten) != 5 or not rewritten <= {s for s, f, _ in units.values() if not f}:
+    if len(rewritten) != 6 or not rewritten <= {s for s, f, _ in units.values() if not f}:
         raise ValueError(('wrong source overlay', rewritten))
 
     def compile_unit(name):

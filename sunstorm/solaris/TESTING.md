@@ -12591,3 +12591,72 @@ swap-out bytes. The second saw 2363031552. Both had high poll costs.
 Timing varied within the session. Repeat the same package and order
 before attributing the CPU increase to an application change. These
 are Solaris 2.5.1 QEMU results. Physical checks remain pending.
+
+### Share the local UNO base lookup with desktop components (387)
+
+The 381 heap trace still showed calls to typelib_typedescription_newMIInterface
+through comphelper/source/misc/compbase.o. Relink libuno_cppu.so.3 with
+uno-link251.inc and the shared 376 flags. Check the stripped file against
+runtime/services/shared and the text against the 381 program before using
+the full symbols. In heap-report251.py use the 365 trial.link, filter on
+compbase.o and intersect each allocation stack with the newMIInterface
+selector. Count each allocation once. The opening requests with both
+frames still live at save were 48926 bytes each for Calc and Writer
+and 67426 for Draw. These are inclusive historical observations at
+64 MiB. A later caller may still need those types.
+
+Both comphelper wrappers now call the existing exported
+cppu::ImplHelper_queryNoXInterface for non-root requests. This shares
+type entry initialization, direct matching and the registry base graph
+with cppuhelper. XInterface identity and unanswered requests still
+belong to the corresponding weak base. Invalid requests and provider
+errors propagate. The source recipe checks the removed walk and both
+call sites before writing the private desktop overlay.
+
+Run the 320 test from the configured cross-builder.
+
+    python3 -IB media251/check-query-bases251.py /tmp/check/workdir/UnoApiHeadersTarget /src/cppuhelper/source
+
+The sanitizer run matched the three original walks on 2973900 pairs
+of 1725 types, including 103 with multiple bases and 1229 inherited
+hits. The registry adapter recorded 1724 reads. The test also covers
+diamond inheritance, missing and cyclic bases, retries and concurrent
+lookups. Separate adapters exercise both generated desktop wrappers
+for root identity, a direct match, an absent interface, invalid type
+and a throwing provider. They do not measure target memory or latency.
+
+Follow 367 with the updated desktop-objects251.py and query-bases.py.
+For profile migration compile comphelper/source/misc/compbase.cxx
+using the captured gbuild command with -Os and -ffunction-sections.
+The changed source uses -iquote for the original source directory.
+Verify the old object first, then replace just that unit and update
+its profile hash and the independent control link as in 384.
+
+    8d425b859ff2b6ad919d5a3f0cfa9db2608abcbbb0bf370716e0d2e306641cd8  original/compbase.o
+    bb2faa1587bbdb0bb6cbae4ebacd9669abf427c7ab63175f64887f5e04636852  changed/compbase.o
+    43c11a62763f02311ec303550613e3c4ed7046f2303b2d9098989730a44c9a65  control/soffice.bin
+    131122cc8acb3f7afe75bf4edc4af561cc2eed9dddf07751e62f3311f0759470  trial/soffice.bin
+
+The two independent control links matched, including the adapter.
+The linked trial text reported by SPARC size decreased by 1888 bytes
+and BSS by 24 bytes relative to 384. Both raw pairs retained their
+dynamic symbol names and multiplicities. Prepare the two plain program
+directories as in 384, then use the exact-symbol refresh mode.
+
+    python3 -IB desktop-names251.py refresh "$oldprogram" "$oldorder" "$newprogram" "$work/refreshed.order"
+
+The prior and new orders each moved 3435 offsets. The original rebind
+mode rejected this pair since the four AutoCorrect removals did not
+occur again. Refresh rejected the new order used as the old control.
+Use refreshed.order as desktop/names.order and run the full SS2 stage.
+The 3226-file manifest SHA256 is
+de94885a97a3438f2b462d196a2b077eefe7535fd9d4d3ce1d73b8821cb189a2.
+Link addresses changed in the executable and 60 libraries. All 61
+retained their dependency, definition, strong and weak reference sets.
+The final executable matched all 75412 text spans in class.link.
+The 229-image check, 16 SDK dependencies, six host launcher checks,
+diagnostics, failure propagation and ISO inventory passed.
+
+The 386 guest replay uses the 384 manifest. Compare this new package
+in the next integrated guest batch. Neither target RAM savings nor a
+paging improvement have been established. Physical tests are pending.

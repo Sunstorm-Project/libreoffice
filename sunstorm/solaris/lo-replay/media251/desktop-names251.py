@@ -160,7 +160,7 @@ def generate(program,source,guest,path):
     check(place(elf,runs,path).b==after.b, 'name replay differs')
 
 
-def rebind(prior, order, current, output):
+def rebind(prior, order, current, output, *, same_symbols=False):
     # Retain the relative order of surviving spellings outside the new
     # lookup prefix. Check the old profile and both executable digests.
     def load(program):
@@ -170,7 +170,9 @@ def rebind(prior, order, current, output):
     before, original = load(prior)
     place(before, original, order)
     after, runs = load(current)
-    removed = {name.encode() for name in probes['stage']['word_exports']()}
+    # Refresh a relink without permitting the AutoCorrect ABI migration.
+    removed = set() if same_symbols else {
+        name.encode() for name in probes['stage']['word_exports']()}
     check(Counter(before.names) == Counter(after.names) + Counter(removed) and
           removed.isdisjoint(after.names), 'unexpected desktop spelling change')
     limit = prefix(after, runs)
@@ -190,7 +192,7 @@ def rebind(prior, order, current, output):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['rebind']:
-        rebind(*map(Path, sys.argv[2:]))
+    if sys.argv[1:2] in (['rebind'], ['refresh']):
+        rebind(*map(Path, sys.argv[2:]), same_symbols=sys.argv[1] == 'refresh')
     else:
         generate(*map(Path,sys.argv[1:]))
