@@ -13527,3 +13527,55 @@ This build still requests complete descriptions when reserving
 experimental menu rows. Measure command traffic, menu behavior,
 first and repeat use, RAM and paging with the combined changes before
 crediting runtime savings. Physical SPARC qualification is pending.
+
+### Query experimental and image flags without constructing commands (400)
+
+MenuPlan251 reserves the IDs for an unopened menu with includeRow251.
+Previously IsExperimental looked up all eight UNO properties of each
+command. Rotation and mirroring tested membership by obtaining the entire
+URL list. In the merged desktop these queries use the immutable command
+index under its existing mutex. Resolve the module through the current
+XNameAccess first. A local experimental flag shadows generic status.
+For image transforms take the union. Non-indexed providers keep the
+UNO calls and their exception behavior. The helper has no public UNO
+entry point or separate service.
+
+Run the 399 checks. The host test compared all three flags for 5196
+module and name pairs with the sequential catalogs, including absent
+names. No label storage was accessible to the indexed lookup. It also
+checked explicit false, no generic query on a resolved result, generic
+exceptions and unknown provider results. Change only the second
+.uno:PageMenu entry in a copy of command-table251.inc to properties
+2 or 4. Both inconsistent duplicates were rejected during generation.
+
+Generate command-table251.inc from the staged share/registry as in 318.
+It matched the original data. For a static estimate, count distinct
+nonempty menu:id attributes on descendants of the menubar menus before
+WindowList and HelpMenu in share/config/soffice.cfg/modules. Exclude
+the top level itself. All 531 Writer, 462 Calc and 384 Draw names
+appeared in the applicable catalogs. Each menu tree included one
+experimental command. These counts do not measure actual calls.
+
+For the 367 rebuild desktop-objects251.py regenerates the command provider
+from vcl/source/helper/commandinfoprovider.cxx. For migration from 399
+rebuild both this unit and the 399 command object. Use the captured VCL
+gbuild command with -Os and -ffunction-sections and the original source
+and generated directories as -iquote paths. The two prior objects must
+match before replacement. Repeat the 399 independent link, refresh
+the exact desktop names, and run the integrated ss2 stage and ISO checks.
+
+    9d796fce4bcb7a15418ca95561db4b04f0c54e1afc3902345e8f133b92ad130c  trial/command-index251.new.o
+    716ecf62c3122cb3f714c010e9f2be8caa9f7bb194fb9f14ab402a75fe091c91  trial/commandinfoprovider.o
+    3ac46a3555dc11052ad6fe77111d99184655927f84b52935522bd714ddf7a978  trial/soffice.bin
+
+The raw stripped desktop size stayed at 52593656 bytes. Mapped text
+increased by 500 bytes. The 75418 text contributions matched the final
+executable. Both name checks moved 3435 offsets. The stage audited
+230 images and 16 SDK dependencies. Six host launcher cases, diagnostics,
+failure propagation and all 3227 files on the ISO passed. Manifest SHA256
+is a697dd96d37ea8c2b1c1f5f265cb570988784687e86cac39c2fae745f3ec9b93.
+
+Compare the combined 396 through 400 changes with 395 using the 398
+procedure. Check actual navigation, menu activation, command labels,
+RAM, paging and first-use cost on the guest before assigning runtime
+benefits. Physical tests remain separate.

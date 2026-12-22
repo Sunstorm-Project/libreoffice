@@ -2,6 +2,7 @@
 #pragma once
 #include <cstddef>
 #include <string_view>
+#include <optional>
 #include <utility>
 
 // Keys and flags are hot during menu and image enumeration. Keep the
@@ -45,6 +46,23 @@ struct SstCommandCatalog
                 lo = mid + 1;
         }
         return nullptr;
+    }
+
+    enum class Flag : unsigned { Experimental, Rotate = 2, Mirror = 4 };
+
+    // The first definition owns experimental status, even when false.
+    // Rotation and mirroring use the union of local and generic lists.
+    template<class Generic>
+    std::optional<bool> flag(std::u16string_view name, Flag which, Generic generic) const
+    {
+        if (const auto* item = find(name))
+        {
+            if (which == Flag::Experimental)
+                return item->experimental();
+            if (item->properties & static_cast<unsigned>(which))
+                return true;
+        }
+        return generic();
     }
 
     // Each instance belongs to one immutable catalog. The owner holds

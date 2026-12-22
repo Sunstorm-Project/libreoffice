@@ -20,6 +20,7 @@ def catalog(source):
             raise ValueError(start)
         modules.append(module[1])
         keys, values, entries, first = [], [], [], {}
+        transforms = {}
         keypos = valpos = 0
         for row in lines:
             if row == '; return rows; }':
@@ -32,6 +33,10 @@ def catalog(source):
                 raise ValueError(row)
             flags = int(popup) + 2*int(experimental)
             payload = b'\0'.join(fields)+b'\0'
+            # List membership must agree across duplicate command keys.
+            mask = int(props) & 6
+            if transforms.setdefault(key, mask) != mask:
+                raise ValueError(('ambiguous command image flags', key))
             first.setdefault(key, len(entries))
             entries.append(f'    {{{valpos}, {keypos}, {int(props)}, {flags}}},')
             keys.append(literal(key+b'\0'))
@@ -60,6 +65,8 @@ def patch(text):
             raise ValueError(old)
         text = text.replace(old, new)
 
+    public = '        virtual                   ~ConfigurationAccess_UICommand() override;'
+    once(public, public+'\n        std::optional<bool> flag251(const OUString&, SstCommandCatalog::Flag);')
     once('        void initializeConfigAccess();', '''        void initializeConfigAccess();
         void ensureLoaded251();
         SstCommandCatalog defaults251() const;
@@ -103,6 +110,38 @@ void ConfigurationAccess_UICommand::ensureLoaded251()
 
 ''' + key + '''
     const auto m_xConfigProvider = theDefaultProvider::get(context251);''')
+
+    key = 'void UICommandDescription::ensureGenericUICommandsForLanguage('
+    once(key, '''// Only a local indexed provider can answer from immutable metadata.
+// Keep configured and external XNameAccess implementations on their UNO contract.
+std::optional<bool> commandFlag251(XNameAccess* source, const OUString& url,
+                                   SstCommandCatalog::Flag which)
+{
+    auto* access = dynamic_cast<ConfigurationAccess_UICommand*>(source);
+    if (!access)
+        return std::nullopt;
+    return access->flag251(url, which);
+}
+
+std::optional<bool> ConfigurationAccess_UICommand::flag251(
+    const OUString& url, SstCommandCatalog::Flag which)
+{
+    static_assert(unsigned(SstCommandCatalog::Flag::Rotate) == COMMAND_PROPERTY_ROTATE);
+    static_assert(unsigned(SstCommandCatalog::Flag::Mirror) == COMMAND_PROPERTY_MIRROR);
+    std::unique_lock guard(m_aMutex);
+    ensureLoaded251();
+    if (!catalog251.entries)
+        return std::nullopt;
+    if (url.startsWith(PRIVATE_RESOURCE_URL))
+        return false;
+    return catalog251.flag(url, which, [&]() -> std::optional<bool> {
+        if (!m_xGenericUICommands.is())
+            return false;
+        return commandFlag251(m_xGenericUICommands.get(), url, which);
+    });
+}
+
+''' + key)
 
     # Keep the upstream property builder, including product names and mnemonics.
     i = text.index('    CommandToInfoCache::iterator pIter = m_aCmdInfoCache.find( aCommandURL );')
@@ -193,6 +232,43 @@ Any ConfigurationAccess_UICommand::getByNameImpl( const OUString& rCommandURL )
     }
 ''' + text[i:]
     return '#include "command-index251.hxx"\n#include <cstdlib>\n'+text
+
+
+def provider(text):
+    """Only the merged SPARC desktop links these private helpers together."""
+    def once(old, new):
+        nonlocal text
+        if text.count(old) != 1:
+            raise ValueError(old)
+        text = text.replace(old, new)
+
+    key = 'namespace vcl::CommandInfoProvider {'
+    once(key, '''#include "command-index251.hxx"
+namespace framework {
+std::optional<bool> commandFlag251(css::container::XNameAccess*, const OUString&,
+                                   SstCommandCatalog::Flag);
+}
+
+''' + key)
+    key = 'static bool ResourceHasKey('
+    once(key, key+'SstCommandCatalog::Flag which, ')
+    for name in ('Rotate', 'Mirror'):
+        original = 'u"private:resource/image/command'+name.lower()+'imagelist"_ustr'
+        once('ResourceHasKey('+original, 'ResourceHasKey(SstCommandCatalog::Flag::'+name+', '+original)
+    key = '                xUICommandLabels->getByName(rsResourceName) >>= aSequence;'
+    once(key, '''                if (auto bit = framework::commandFlag251(xUICommandLabels.get(), rsCommandName, which))
+                    return *bit;
+''' + key)
+    key = '''            if (xNameAccess->getByName( rModuleName ) >>= xUICommandLabels )
+                xUICommandLabels->getByName(rsCommandName) >>= aProperties;'''
+    once(key, '''            if (xNameAccess->getByName( rModuleName ) >>= xUICommandLabels )
+            {
+                if (auto bit = framework::commandFlag251(xUICommandLabels.get(), rsCommandName,
+                                                         SstCommandCatalog::Flag::Experimental))
+                    return *bit;
+                xUICommandLabels->getByName(rsCommandName) >>= aProperties;
+            }''')
+    return text
 
 
 def generate(root, src):

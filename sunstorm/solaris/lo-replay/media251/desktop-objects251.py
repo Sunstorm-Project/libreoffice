@@ -185,7 +185,8 @@ def rebuild(pack, src, build, out, jobs):
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
     # Use the packaged command data with the current framework implementation.
-    runpy.run_path(str(here/'command-index251.py'))['generate'](generated, src)
+    commands251 = runpy.run_path(str(here/'command-index251.py'))
+    commands251['generate'](generated, src)
     subprocess.run([sys.executable, here/'rdf-demand251.py',
                     src/'sfx2/source/doc/DocumentMetadataAccess.cxx',
                     generated/'DocumentMetadataAccess.cxx'], check=True)
@@ -227,8 +228,12 @@ def rebuild(pack, src, build, out, jobs):
     (changed/unit).parent.mkdir(parents=True, exist_ok=True)
     with (changed/unit).open('x') as target:
         target.write(render((src/unit).read_text()))
+    provider = Path('vcl/source/helper/commandinfoprovider.cxx')
+    (changed/provider).parent.mkdir(parents=True, exist_ok=True)
+    with (changed/provider).open('x') as target:
+        target.write(commands251['provider']((src/provider).read_text()))
     rewritten = {str(p.with_suffix('')) for p in files(changed) if p.suffix == '.cxx'}
-    if len(rewritten) != 6 or not rewritten <= {s for s, f, _ in units.values() if not f}:
+    if len(rewritten) != 7 or not rewritten <= {s for s, f, _ in units.values() if not f}:
         raise ValueError(('wrong source overlay', rewritten))
 
     def compile_unit(name):
@@ -247,6 +252,8 @@ def rebuild(pack, src, build, out, jobs):
             elif stem in rewritten:
                 args[args.index('-c')+1] = str(changed/(stem+'.cxx'))
                 args.extend(['-iquote', str(source.parent)])
+                if stem == str(provider.with_suffix('')):
+                    args.extend(['-iquote', str(generated)])
             if group == 'gbuild':
                 args.append('-Os')
             if 'headers' in modes:

@@ -84,8 +84,94 @@ static void checkSlots()
     assert(again->id == 256 && retained[255].expired());
 }
 
+// Derive the reference from the original sequential catalogs. An explicit
+// module entry shadows generic experimental status. The transform lists
+// are concatenated, so either catalog can supply the matching URL.
+struct Flags
+{
+    std::optional<bool> experimental;
+    unsigned transforms = 0;
+};
+using FlagMap = std::map<std::u16string, Flags>;
+static FlagMap sequentialFlags(Module module)
+{
+    FlagMap flags;
+    const char* p = sequential(module);
+    while (*p)
+    {
+        auto next = [&] {
+            std::string_view field(p);
+            p += field.size() + 1;
+            return field;
+        };
+        auto key = next();
+        auto& flag = flags[std::u16string(key.begin(), key.end())];
+        for (unsigned i = 0; i < 6; ++i)
+            next(); // five strings and popup
+        auto experimental = next();
+        if (!flag.experimental.has_value())
+            flag.experimental = experimental == "1";
+        flag.transforms |= std::stoul(std::string(next())) & 6;
+    }
+    return flags;
+}
+
+static void verifyFlags(Module module)
+{
+    using Flag = SstCommandCatalog::Flag;
+    Module generic{u".GenericCommands/UserInterface/Commands"};
+    auto local = indexed(module);
+    auto base = indexed(generic);
+    local.values = base.values = nullptr;
+    auto expected = sequentialFlags(module);
+    auto defaults = sequentialFlags(generic);
+    for (const auto& [name, flags] : defaults)
+    {
+        auto& row = expected[name];
+        if (!row.experimental.has_value())
+            row.experimental = flags.experimental;
+        row.transforms |= flags.transforms;
+    }
+    expected[u".uno:UnknownCommand400"] = {};
+    for (const auto& [name, row] : expected)
+    {
+        for (auto flag : {Flag::Experimental, Flag::Rotate, Flag::Mirror})
+        {
+            const bool want = flag == Flag::Experimental ? row.experimental.value_or(false)
+                                                        : (row.transforms & unsigned(flag)) != 0;
+            auto answer = local.flag(name, flag, [&] {
+                return base.flag(name, flag, [] { return false; });
+            });
+            assert(answer && *answer == want);
+        }
+    }
+    std::cout << expected.size() << " merged command flag triples\n";
+}
+
+static void verifyFlagPrecedence()
+{
+    using Flag = SstCommandCatalog::Flag;
+    const SstCommandCatalog::Entry entry{0, 0, 2, 0};
+    const unsigned short order = 0;
+    const SstCommandCatalog local{"key", nullptr, &entry, &order, 1, 1};
+    auto unused = []() -> bool { std::abort(); };
+    auto configured = [] { return std::optional<bool>{}; };
+    assert(local.flag(u"key", Flag::Experimental, unused) == false);
+    assert(local.flag(u"key", Flag::Rotate, unused) == true);
+    assert(local.flag(u"key", Flag::Mirror, [] { return true; }) == true);
+    assert(!local.flag(u"key", Flag::Mirror, configured).has_value());
+    assert(!local.flag(u"other", Flag::Experimental, configured).has_value());
+    try
+    {
+        local.flag(u"other", Flag::Rotate, []() -> bool { throw 1; });
+        std::abort();
+    }
+    catch (int) {}
+}
+
 static void verify(Module module)
 {
+    verifyFlags(module);
     const char* source = sequential(module);
     auto catalog = indexed(module);
     assert(source && catalog.entries);
@@ -157,6 +243,7 @@ static void verify(Module module)
 int main()
 {
     checkSlots();
+    verifyFlagPrecedence();
     verify({u".GenericCommands/UserInterface/Commands"});
     verify({u".WriterCommands/UserInterface/Commands"});
     verify({u".CalcCommands/UserInterface/Commands"});
