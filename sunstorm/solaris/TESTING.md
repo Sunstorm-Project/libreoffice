@@ -15441,3 +15441,98 @@ package with drawing counters require one valid line for each editor
 process. Report the constructed count including any values first
 used during save or shutdown. Avoid assigning heap or paging savings
 to these counts. Guest and hardware results require separate checks.
+
+### Integrated SS2 workload for 422 through 424 and counter correction (425)
+
+Use the 424 manifest, the 421 procedure and build 420 as control.
+Verify all 3227 files and five font caches in a separate installation
+step. The measured QEMU SPARCstation 2 reported 16 MiB, Solaris
+2.5.1 and eight X planes under CDE at 1152 by 900. Run each editor
+separately with a disk limit of 4194304 bytes/s. This limit does
+not reproduce physical SCSI latency. Hardware checks remain pending.
+
+The two reports agreed on 31 phases and 270 file records.
+compare-suite251.py --check-render passed all 17 content probes.
+Calc preserved 21, the formula and 42. Writer retained both paragraphs
+and showed the first paragraph on return. Draw retained the edit and
+all 24 pages. check-preview-pixels251.py matched all seven preview
+strips. All eight Calc and seven Draw frames matched 420 exactly.
+Five of ten Writer frames matched exactly, including Home, Back and
+Save. Each remaining difference fit a 2 by 16 pixel rectangle
+consistent with the caret.
+
+Use compare-cost251.py including the interval before reopen.
+Guest reads include swap and read-ahead. CPU, major faults, peak
+sampled RSS and heap extent refer to LibreOffice. The last three
+rows cover the individual editors in 424.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 395 | 1256.744 | 273.734 | 210.329 | 102.064 | 149555 | 9640 | 4224 |
+| 409 | 1222.164 | 265.547 | 203.593 | 99.506 | 145088 | 9496 | 4112 |
+| 413 | 1226.608 | 261.281 | 200.692 | 98.241 | 145740 | 9516 | 4008 |
+| 420 | 1319.211 | 295.973 | 217.232 | 103.119 | 158037 | 9724 | 3928 |
+| 424 | 1209.954 | 263.855 | 199.498 | 98.931 | 142880 | 9784 | 3912 |
+| Calc | 404.323 | 85.531 | 66.312 | 30.550 | 47600 | 9784 | 3160 |
+| Writer | 391.062 | 82.570 | 60.132 | 31.615 | 45752 | 9324 | 3168 |
+| Draw | 414.568 | 95.754 | 73.054 | 36.766 | 49528 | 9484 | 3912 |
+
+The six launches read 822.545 MiB versus 897.346 in 420. Within the
+installation, shared-reads251.py attributed 495.277 MiB and 362.079
+MiB repeated within a launch, down from 536.598 and 403.599.
+Repeated executable text accounted for 182.51 MiB, dynamic names,
+symbols, hashes and versions for 71.22 MiB and read-only constants
+for 57.76 MiB. The repeated total in 409 was already 367.503 MiB.
+The smaller heap has not produced a clear reduction in peak RSS.
+Swap reads still exceeded 413 by 2.574 MiB.
+
+report-suite251.sh --host-context recorded 807.63 host seconds
+combined for open and reopen versus 743.27 in 420. Draw reopen grew
+from 116.61 to 176.85 seconds. The windows include automation and
+settling. Neither run recorded host swap-out or QEMU page-ins during
+launch. First recurring viewport samples on page down and return
+were at 1.527 and 1.026 seconds for Calc, 0.515 and 0.508 for Writer
+and 1.028 and 0.509 for Draw, sampled about twice a second.
+These single runs cannot isolate the effects of individual changes.
+
+check-addins251.py --ordinary and check-service-startup251.py
+--check-deferred passed. The six monitored groups recorded zero
+attributed reads. Each launch expanded two of 428 indexed definitions.
+Optional first use and missing-provider handling need separate checks.
+
+The combined --check-deferred --check-launch-context check **failed**.
+Both Writer logs lacked drawing251. Preserve the failure with both
+the original checker and the updated one. The updated checker reports
+all affected launches before failing. The available memory samples
+before open and reopen were 1068 and 588 KiB for Calc, 568 and 872
+for Writer and 884 and 752 for Draw. These are Solaris snapshots.
+Calc constructed 88 and 14 of the 249 values, Draw 118 and 48.
+Writer's counts are unknown. No memory saving is inferred from them.
+
+The 424 counter lived in the drawing package destructor. An editor
+that never registers that package cannot emit its count. In 425 the
+first item pool registration arms an exit check for marked runs
+without invoking drawing code. Only a process that never registered
+the package can report it as unregistered. A registered package
+still has to emit its actual count. Missing or conflicting events
+remain errors. Repeat both host tests from 424. The sanitizer
+fixture exercises two unrelated pools without a drawing package,
+a registered package with zero requests and all 249 values, with
+marks both enabled and disabled. All cases and eight reporting
+tests passed.
+
+Repeat the two 424 object recipes, links and class pointer checks
+against the 424 package. The source export lacked Git metadata.
+The original objects reproduced byte for byte. Both changed sources
+matched the compiler inputs. The 17842 and 17851 symbol contracts
+matched and all 6602 pointers verified. The trial executable grew
+296 bytes including 224 bytes of text. The guest results above
+predate the counter change. Verify it in the next integrated run.
+
+Run the plain and integrated stages, refresh all 3435 name offsets
+and run check-launch251.py as in 423. Both stages materialized
+3227 files. Checks covered 230 office images, 16 SDK dependencies,
+six simulated launches, diagnostics and error propagation.
+The 425 installation manifest SHA256 is
+0290bb8ddfb2837fd043896d18d4b2b93cc009f96cb1bfe119beb5851b7057ce.
+Both 424 guests were closed and their private disk overlays retired.

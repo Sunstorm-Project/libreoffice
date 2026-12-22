@@ -150,12 +150,15 @@ def draw(text, api):
 def svl(text, api):
     key = 'const SlotIDToWhichIDMap& ItemInfoPackage::getSlotIDToWhichIDMap() const'
     code = '''#include <atomic>
+#include <cstdlib>
+#include <cstdio>
 
 // One immutable static array for the process. Match the address as well
 // as the ID so dynamic, overridden and other packages' items stay distinct.
 namespace {
 std::atomic<const ItemInfoStatic*> drawingEntries251{};
 ItemInfoPackage* drawingOwner251 = nullptr;
+std::atomic<bool> drawingRegistered251{};
 size_t drawingCount251 = 0;
 bool drawingStatic251(const ItemInfo* info)
 {
@@ -176,6 +179,8 @@ const SfxPoolItem* poolValue251(const ItemInfo* info, size_t index)
 
 '''+api+''' void sstDrawingDefaults251(ItemInfoPackage* owner, const ItemInfoStatic* entries)
 {
+    if (owner)
+        drawingRegistered251.store(true, std::memory_order_relaxed);
     drawingCount251 = owner ? owner->size() : 0;
     drawingOwner251 = owner;
     drawingEntries251.store(entries, std::memory_order_release);
@@ -183,6 +188,20 @@ const SfxPoolItem* poolValue251(const ItemInfo* info, size_t index)
 
 '''
     text = change(text, key, code+key)
+    # The drawing package itself is optional. Arm the negative observation
+    # on the first item pool without touching the package or its factory.
+    assertion = '    assert(maItemInfos.empty() && "ITEM: registering more than one ItemInfoPackage per Pool is not allowed (!)");'
+    text = change(text, assertion, r'''    static const bool marked = [] {
+        const char* marks = std::getenv("SST251_PHASE_MARKS");
+        if (marks && marks[0] == '1' && !marks[1])
+            return std::atexit([] {
+                if (!drawingRegistered251.load(std::memory_order_relaxed))
+                    std::fputs("drawing251 unregistered possible=249\n", stderr);
+            }) == 0;
+        return false;
+    }();
+    (void)marked;
+''' + assertion)
     text = change(text, '        if (nullptr != rItemInfo.getItem())',
                   '        if (drawingStatic251(&rItemInfo) || nullptr != rItemInfo.getItem())')
     text = change(text, '''    const SfxPoolItem* pItem(pInfo->getItem());

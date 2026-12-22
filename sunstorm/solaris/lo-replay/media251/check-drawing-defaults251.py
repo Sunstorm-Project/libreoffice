@@ -156,6 +156,15 @@ class OtherPackage final : public ItemInfoPackage {
     size_t size() const override {return 1;}
 };
 int main(int argc,char**){
+    if (argc==3) {
+        OtherPackage other;
+        SfxItemPool first, second;
+        auto cb=[](sal_uInt16 id){return new SfxPoolItem(id);};
+        first.registerItemInfoPackage(other,cb);
+        second.registerItemInfoPackage(other,cb);
+        assert(!calls && live==2);
+        return 0;
+    }
     auto& owner=getItemInfoPackageSdr();
     {
         // Same ID in an unrelated package must still use its own callback.
@@ -226,9 +235,11 @@ with TemporaryDirectory() as work:
                     '-pthread', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                     '-x','c++','-','-o',exe],check=True,text=True,
                    input='\n'.join([pre, *ids, types, model, methods, package, cases]))
-    for args,count in [(['unused'],0),([],249)]:
-        result=subprocess.run([exe,*args],env=dict(os.environ,SST251_PHASE_MARKS='1'),
-                              check=True,stderr=subprocess.PIPE,text=True)
-        if result.stderr != f'drawing251 created={count} possible=249\n':
-            raise ValueError(result.stderr)
+    for args,event in [(['other','only'],'unregistered'),(['unused'],'created=0'),([],'created=249')]:
+        for marks in ('1','0'):
+            result=subprocess.run([exe,*args],env=dict(os.environ,SST251_PHASE_MARKS=marks),
+                                  check=True,stderr=subprocess.PIPE,text=True)
+            expected=f'drawing251 {event} possible=249\n' if marks=='1' else ''
+            if result.stderr != expected:
+                raise ValueError((args,marks,result.stderr))
 print('254 descriptors, 249 factories, overrides, clones, retry, concurrent use and cleanup passed')
