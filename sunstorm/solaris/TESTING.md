@@ -13579,3 +13579,54 @@ Compare the combined 396 through 400 changes with 395 using the 398
 procedure. Check actual navigation, menu activation, command labels,
 RAM, paging and first-use cost on the guest before assigning runtime
 benefits. Physical tests remain separate.
+
+### Fixed UNO sequence type slots and editor lookup order (401)
+
+Repeat the full ss2 stage from 400 with unchanged inputs. For a control
+with only the final shared class pass disabled, run the following from
+lo-replay/media251. Use the matching revision for earlier audits.
+
+    python3 -IB - "$inputs400" "$control" "$dt" "$openwin" "$sdk" <<'PY'
+    import runpy, sys
+    recipe = runpy.run_path('stage-integrated251.py')
+    args = recipe['arguments'](['ss2', *sys.argv[1:]])
+    args.shared_classes = False
+    recipe['assemble'](args)
+    PY
+    python3 -IB stage-integrated251.py ss2 "$inputs400" "$candidate" "$dt" "$openwin" "$sdk"
+    python3 -IB check-shared-classes251.py "$control" "$candidate" "$dt" "$openwin" "$sdk"
+    python3 -IB - "$stage400" "$candidate" <<'PY'
+    from pathlib import Path
+    import runpy, sys
+    compare = runpy.run_path('check-shared-classes251.py')['compare']
+    compare(*(Path(x)/'tree/libreoffice/program' for x in sys.argv[1:]))
+    PY
+
+Keep the executable-first scope and the private client restrictions
+from 395. Only bind zero-addend R_SPARC_GLOB_DAT references to the
+shared Sequence<T>::s_pType pointer. Require an aligned four-byte weak
+definition in zero-filled writable storage. The type itself is still
+created on demand. Check storage, segment coverage and executable
+resolution for every changed slot. Reject wrong sizes, misalignment,
+initialized storage, absolute relocations and nonzero addends in
+copies of the desktop and all three editors.
+
+Compute the desktop's surviving requests before grouping editor names.
+Group names by first use, including negative probes, preserving prior
+string order within each group. Place desktop names last. Comparing
+against 400 caught a regression in one of 252 cases when the editor
+layout still used the original desktop requests. Keep both comparisons.
+
+Across 54 images the final pass removed 4235 loader writes and 3181
+per-image eager names. The 287 additional sequence slots include 61
+in the desktop, 25 in Writer, 15 in Calc and six in Draw. The total
+includes optional clients. The number of writable relocation pages
+in these four images was unchanged. The model measures lookup misses
+only. Runtime CPU, paging and memory savings remain unverified.
+
+The 230 office images, 16 SDK dependencies, six launcher cases,
+diagnostics, failure propagation, source checks and 3227 files in
+the ISO passed. Both comparisons showed fewer modeled misses in all
+252 cases. The new audit rejected the 400 package as missing required
+bindings. Manifest SHA256 is
+810bc207834200cd093845c1ad5cd348d5929b14bfe7fb70405598c27771b3a6.

@@ -9,6 +9,7 @@ here = Path(__file__).resolve().parent
 services = runpy.run_path(str(here/'service-bindings251.py'))
 audit, addr, calls, stage, main, check = (services[k] for k in
     ('audit', 'addr', 'calls', 'stage', 'main', 'check'))
+bound = runpy.run_path(str(here/'bound-layout251.py'))
 classes = runpy.run_path(str(here/'check-class-runtime251.py'))['objects']
 
 
@@ -44,10 +45,11 @@ def inventory(image):
     blocked = set()
     for i, (_, value, size, info, other, idx) in enumerate(image.sy):
         name = image.names[i]
-        if not idx or not name.startswith((b'_ZTI', b'_ZTS', b'_ZTV')):
+        sequence = addr['sequence_type'](name)
+        if not idx or not (sequence or name.startswith((b'_ZTI', b'_ZTS', b'_ZTV'))):
             continue
         label = name.startswith(b'_ZTS')
-        section = '.rodata' if label else '.data.rel.ro'
+        section = '.bss' if sequence else '.rodata' if label else '.data.rel.ro'
         if (name in classes or names[name] != 1 or i not in exported or other
                 or info != 33 or not size or not value or stage['version'](image,i) != 1
                 or idx >= len(sections) or sections[idx] != section
@@ -55,6 +57,16 @@ def inventory(image):
             blocked.add(name)
             continue
         h = image.sec[section]
+        if sequence:
+            # Only fix the GOT address. The pointer itself must still start
+            # in zero-fill and be initialized on demand by the UNO runtime.
+            if (size != 4 or h[1:3] != (8,3) or not h[3] <= value <= h[3]+h[5]-4
+                    or not any(t == 1 and flags&6 == 6 and va+length <= value <= va+mem-4
+                               for t,_,va,_,length,mem,flags,_ in headers)):
+                blocked.add(name)
+            else:
+                eligible[name] = (value, size)
+            continue
         off = h[4]+value-h[3]
         check(h[1] == 1 and h[2]&2 and h[3] <= value and value+size <= h[3]+h[5]
               and any(t == 1 and flags&4 and pos <= off and off+size <= pos+length
@@ -117,12 +129,27 @@ def select(tree, sdk):
     return program, cohort, exe, excluded, targets
 
 
-def desktop_names(program, desktop):
+def editor_names(image, desktop, funcs):
+    # Address binding removes probes from the earlier client layout.
+    # Preserve the existing order within each remaining use group, and
+    # keep negative desktop probes into this editor with the same group.
+    order = dict.fromkeys(range(image.ds[7]))
+    def offset(i):
+        return image.sy[i][0]
+    for mode, ids in bound['streams'](image, funcs).items():
+        seen = {i for i,_ in bound['probes'](image, ids) if i is not None}
+        section = '.rela.dyn' if mode == 'eager' else '.rela.plt'
+        names = (desktop.names[i] for i in bound['reuse']['requests'](desktop, section))
+        seen.update(bound['lookup']['walk'](image, names))
+        order.update(dict.fromkeys(sorted(seen, key=offset)))
+    order.update(dict.fromkeys(sorted(range(len(image.sy)), key=offset)))
+    return image.pack({i:-j for j,i in enumerate(order)})
+
+
+def desktop_names(program, desktop, funcs):
     # Read the staged editors only after their class relocations have
     # been removed. Group surviving probes by when they can first occur.
     # Preserve prior string order within each editor group and cold tail.
-    bound = runpy.run_path(str(here/'bound-layout251.py'))
-    _, funcs = calls['inventory'](program)
     editors = [stage['Elf']((program/n).read_bytes()) for n in stage['apps']]
     refs = {obj:bound['streams'](obj,funcs) for obj in editors}
     order = dict.fromkeys(range(desktop.ds[7]))
@@ -144,13 +171,18 @@ def desktop_names(program, desktop):
 
 def prepare(tree, sdk):
     program, cohort, exe, excluded, targets = select(tree,sdk)
+    _, funcs = calls['inventory'](program)
     totals = Counter()
-    for name in [*sorted(cohort),main]:
+    # Compute the surviving desktop requests before grouping the editor
+    # names. The desktop string order then uses the finished editors.
+    desktop = None
+    for name in [main,*sorted(cohort)]:
         image = exe if name == main else stage['rel']['read_image'](program,name)
-        # Imports of any strength stay with the loader. This pass never
-        # binds private writable state, method bodies or offset references.
+        # Keep all imports, method bodies and offset references dynamic.
+        # For a sequence only bind pointers to its shared type slot.
         rows = list(addr['slots'](image,targets,shared_classes=True))
         if not rows:
+            check(name != main, "missing desktop bindings")
             continue
         trial, fixed = addr['place'](image,targets,shared_classes=True)
         n, _, _ = audit['verify'](image,trial,exe,excluded,shared_classes=True)
@@ -158,7 +190,11 @@ def prepare(tree, sdk):
         print(name, 'class slots', n, 'fewer eager names', len(image.now)-len(trial.now))
         totals.update(files=1,slots=n,names=len(image.now)-len(trial.now))
         if name == main:
-            trial = desktop_names(program,trial)
+            desktop = trial
+            continue
+        if name in stage['apps']:
+            trial = editor_names(trial,desktop,funcs)
         yield name,trial.b
     check(totals['files'] and totals['names'], 'no shared class bindings')
+    yield main,desktop_names(program,desktop,funcs).b
     print('shared class totals', dict(totals))

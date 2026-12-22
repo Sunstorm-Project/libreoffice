@@ -110,6 +110,12 @@ def layout(e):
     return tags
 
 
+def sequence_type(name):
+    # The template's type-reference pointer only. Excludes function-local
+    # caches, initialization guards, explicit specializations and TLS.
+    return name.startswith(b'_ZN3com3sun4star3uno8SequenceI') and name.endswith(b'E7s_pTypeE')
+
+
 def slots(e, targets, *, shared_classes=False):
     seen = set()
     headers = loads(e)
@@ -119,6 +125,8 @@ def slots(e, targets, *, shared_classes=False):
         seen.add(v)
         name = e.names[index]
         if not index or addend or name not in targets or stage['version'](e,index) != 1:
+            continue
+        if shared_classes and sequence_type(name) and kind != 20:
             continue
         address, typ = targets[name]
         if e.image_type == 2:

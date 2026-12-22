@@ -49,8 +49,49 @@ def targets(image, other, exe, allowed):
         check(len(sections)==1, 'missing writable segment')
         _, off, addr, *_ = sections[0]
         check(other.word(off+v-addr) == resolve(exe,symbol), 'executable search mismatch')
-        counts[symbol[:4].decode()] += 1
+        if ops['addr']['sequence_type'](symbol):
+            check(info&255 == 20, 'sequence cache reference outside GOT')
+            for obj in (image, exe):
+                _,value,size,_,_,index = obj.sy[obj.names.index(symbol)]
+                section = obj.sec['.bss']
+                check(list(obj.sec)[index] == '.bss' and section[1:3] == (8,3)
+                      and size == 4 and value%4 == 0 and section[3] <= value <= section[3]+section[5]-4,
+                      'sequence cache storage')
+                check(sum(t == 1 and flags&6 == 6 and va+filelen <= value <= va+memlen-4
+                          for t,_,va,_,filelen,memlen,flags,_ in ops['addr']['loads'](obj)) == 1,
+                      'sequence cache outside zero fill')
+            counts['sequence'] += 1
+        else:
+            counts[symbol[:4].decode()] += 1
     return counts
+
+
+def check_sequence(image, allowed):
+    # Exercise a real relocation after the class inventory has selected it.
+    # Ordinary class data can also have absolute references. A writable
+    # sequence cache is deliberately narrower and allows GOT entries only.
+    for j,(_,info,_) in enumerate(struct.iter_unpack('>III', image.bytes('.rela.dyn'))):
+        index = info >> 8
+        name = image.names[index]
+        if name not in allowed or not ops['addr']['sequence_type'](name) or info&255 != 20:
+            continue
+        def changed(pos, value):
+            content = bytearray(image.b)
+            struct.pack_into('>I', content, pos, value)
+            return type(image)(bytes(content))
+
+        pos = image.ds[4] + index*16
+        for obj in (changed(pos+8, 8), changed(pos+4, image.sy[index][1]+1),
+                    changed(pos+4, image.sec['.got'][3])):
+            eligible, blocked = ops['inventory'](obj)
+            check(name in blocked and name not in eligible, 'invalid sequence type storage')
+
+        rela = image.sec['.rela.dyn'][4]+12*j
+        for obj in (changed(rela+4, (index << 8) | 3), changed(rela+8, 4)):
+            check(not list(ops['addr']['slots'](obj, {name:allowed[name]}, shared_classes=True)),
+                  'accepted non-GOT or offset sequence address')
+        return
+    raise ValueError('missing sequence type test')
 
 
 def invalid(old, new, exe, offset, i, excluded):
@@ -125,6 +166,8 @@ def verify(control, candidate, *sdk):
     for program in (old,new):
         stage['verify'](program)
     _, clients, exe, excluded, allowed = ops['select'](control/'tree',sdk)
+    _, funcs = ops['calls']['inventory'](old)
+    desktop = ops['addr']['Executable']((new/main).read_bytes())
     changes = {k for k in a if a[k] != b[k]}
     check(changes <= {root/n for n in clients | {main}} and
           all(root/n in changes for n in (main,*stage['apps'])), 'wrong class clients')
@@ -137,17 +180,22 @@ def verify(control, candidate, *sdk):
         if not rows:
             continue
         y = cls((new/name).read_bytes())
-        if name == main:
+        if name in (main, *stage['apps']):
             placed = restore_names(x,y)
-            check(ops['desktop_names'](new,placed).b == y.b, 'desktop placement drift')
+            expected = (ops['desktop_names'](new,placed,funcs) if name == main else
+                        ops['editor_names'](placed,desktop,funcs))
+            check(expected.b == y.b, 'desktop or editor lookup placement drift')
             y = placed
         count,offset,i = audit['verify'](x,y,exe,excluded,shared_classes=True)
         details = targets(x,y,exe,allowed)
         check(count == len(rows) == sum(details.values()), 'class count mismatch')
         invalid(x,y,exe,offset,i,excluded)
+        if name in (*stage['apps'], main):
+            check_sequence(x,allowed)
         totals.update(details)
         writes = audit['core']['writes']
         print(name,len(x.now),len(y.now),writes(x),writes(y),dict(details))
+    check(totals['sequence'] > 0, 'untested sequence type references')
     print('verified',len(changes),'images',dict(totals))
     compare(old,new)
 

@@ -48,7 +48,9 @@ def verify(before, after, exe, excluded, *, private_storage=False, shared_classe
                   symbol.startswith((b'_ZTV',b'_ZTI'))))
         if shared_classes:
             valid = (binding == 33 and
-                     ((symbol.startswith(b'_ZTS') and section == '.rodata') or
+                     ((ops['sequence_type'](symbol) and section == '.bss' and size == 4
+                       and info&255 == 20 and not value%4) or
+                      (symbol.startswith(b'_ZTS') and section == '.rodata') or
                       (symbol.startswith((b'_ZTI',b'_ZTV')) and section == '.data.rel.ro'
                        and not value%4 and not size%4)))
         if private_storage:
