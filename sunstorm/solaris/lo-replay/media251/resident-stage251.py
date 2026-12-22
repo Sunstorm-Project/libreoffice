@@ -141,9 +141,36 @@ def verify(program):
           struct.iter_unpack('>III',exe.bytes('.rela.dyn'))}))
 
 
+# These four weak template instantiations existed only for the private
+# shortcut-to-word map. No client may rely on their disappearance.
+def word_exports():
+    prefix = ('_ZNSt10_HashtableIN3rtl8OUStringESt4pairIKS1_15SvxAutocorrWordESaIS5_'
+              'ENSt8__detail10_Select1stESt8equal_toIS1_ESt4hashIS1_ENS7_18_Mod_range_hashing'
+              'ENS7_20_Default_ranged_hashENS7_20_Prime_rehash_policyENS7_17_Hashtable_traitsILb1ELb0ELb1EEEE')
+    return {prefix + name for name in (
+        '15_M_emplace_uniqIJS1_S4_EEES2_INS7_14_Node_iteratorIS5_Lb0ELb1EEEbEDpOT_',
+        '5eraseENS7_20_Node_const_iteratorIS5_Lb0ELb1EEE',
+        '5clearEv', '21_M_insert_unique_nodeEjjPNS7_10_Hash_nodeIS5_Lb1EEEj')}
+
+
+def check_word_exports(program, missing):
+    check(missing == word_exports(), 'unexpected removed desktop definition')
+    old = Elf((program/core).read_bytes())
+    weak = [n.decode() for n, row in zip(old.names, old.sy, strict=True)
+            if row[3] == 0x22 and row[5] != 0 and n.decode() in missing]
+    check(Counter(weak) == Counter(missing), 'expected four weak AutoCorrect functions')
+    for path in program.iterdir():
+        if path.is_file() and ('.so' in path.name or path.name == main):
+            image = Image(path)
+            check(missing.isdisjoint(image.refs | image.weak_refs),
+                  ('removed AutoCorrect consumer', path.name))
+
+
 def prepare(program, source, prior=None):
     old, new = Image(program/core), Image((prior or source)/main)
-    check(old.defs <= new.defs and new.needed == old.needed | {core}
+    if old.defs - new.defs:
+        check_word_exports(program, old.defs - new.defs)
+    check(new.needed == old.needed | {core}
           and old.refs <= new.refs, 'core ABI changed')
     check(new.defs-old.defs == {'__wrap_main','__wrap_soffice_main','_start','main',
                                 'sst_register_core251','__bss_start'}, 'unexpected export')

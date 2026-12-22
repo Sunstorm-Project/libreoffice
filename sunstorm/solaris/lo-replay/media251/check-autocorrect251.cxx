@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: MPL-2.0
+// The word, iterator, list and matching code come from EditEngine.
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+using sal_Int32 = std::int32_t;
+using sal_Unicode = char16_t;
+constexpr char16_t cNonBreakingSpace = 0xa0;
+static size_t slices, comparisons, collators;
+#define EDITENG_DLLPUBLIC
+
+struct OUString : std::u16string {
+    using std::u16string::u16string;
+    OUString(std::u16string s) : std::u16string(std::move(s)) {}
+    explicit OUString(std::u16string_view v) : std::u16string(v) { ++slices; }
+    int getLength() const { return int(size()); }
+    int indexOf(char16_t ch) const { return int(find(ch)); }
+    bool startsWith(const char* s) const { return starts_with(OUString(s,s+std::char_traits<char>::length(s))); }
+    bool endsWith(const char* s) const { return ends_with(OUString(s,s+std::char_traits<char>::length(s))); }
+    OUString copy(size_t i, size_t n=npos) const { return substr(i,n); }
+    OUString subView(size_t i) const { return substr(i); }
+};
+static OUString operator+(std::u16string_view a, const OUString& b) {
+    return OUString(a).append(b);
+}
+static OUString operator+(const OUString& a, std::u16string_view b) {
+    return OUString(a).append(b);
+}
+struct OUStringBuffer : std::u16string {
+    OUString makeStringAndClear() { return std::move(*this); }
+};
+template<> struct std::hash<OUString> {
+    size_t operator()(const OUString& s) const {
+        uint32_t h=s.size();
+        for (auto c:s) h=h*31+c;
+        return h;
+    }
+};
+struct TransliterationWrapper {
+    static char16_t fold(char16_t c) {
+        if (c>=0xff01 && c<=0xff5e) return c-0xfee0;
+        if (c>=0x30a1 && c<=0x30f6) return c-0x60;
+        return c;
+    }
+    bool isEqual(const OUString& a,const OUString& b) {
+        ++comparisons;
+        return std::equal(a.begin(),a.end(),b.begin(),b.end(),
+                          [](auto x,auto y){return fold(x)==fold(y);});
+    }
+};
+static TransliterationWrapper& GetIgnoreTranslWrapper() {
+    static TransliterationWrapper t;
+    return t;
+}
+struct CollatorWrapper {
+    int compareString(const OUString& a,const OUString& b) { return a.compare(b); }
+};
+static CollatorWrapper& GetCollatorWrapper() {
+    ++collators;
+    static CollatorWrapper c;
+    return c;
+}
+#include "words.inc"
+
+using List=SvxAutocorrWordList;
+using Word=SvxAutocorrWord;
+static void write(const OUString& s) {
+    std::cout << s.size() << '|';
+    std::cout.write(reinterpret_cast<const char*>(s.data()),s.size()*2);
+}
+static void record(const Word& w) {
+    write(w.GetShort());
+    write(w.GetLong());
+    std::cout << w.IsTextOnly() << '\n';
+}
+static size_t query(const List& list, const OUString& text, int start, int end) {
+    auto status=list.SearchWordsInList(text,start,end);
+    size_t hits=0;
+    if (status) {
+        auto copy=*status;
+        do {
+            ++hits;
+            std::cout << start << ' ';
+            record(*status->GetAutocorrWord());
+        } while (list.SearchWordsNext(text,start,end,*status));
+        record(*copy.GetWordAtIter());
+    }
+    std::cout << "#" << hits << ":" << start << '\n';
+    return hits;
+}
+static void cases() {
+    List list;
+    assert(list.empty());
+    assert(!list.ContainsPattern(u"unused"));
+    for (auto key:{u"plain",u"1/2",u":smile:",u"かな",u"wide",u"two words",u"red.*",
+                   u".*fox",u".*abc.*",u"redfox",u":x:",u":x",u"mix",u"foo mix"})
+        assert(list.Insert(Word(key,u"new",false)));
+    assert(!list.Insert(Word(u"plain",u"ignored")));
+    assert(list.ContainsPattern(u"plain"));
+    assert(!list.ContainsPattern(u"other"));
+    for (int sorted=0;sorted<2;++sorted) {
+        if (sorted) for (auto& w:list.getSortedContent()) record(w);
+        assert(query(list,u"plain",0,5)==1);
+        assert(query(list,u"1/2/14",0,3)==0);
+        assert(query(list,u":smile:",0,6)==1);
+        assert(query(list,u"カナ",0,2)==1);
+        assert(query(list,u"ｗｉｄｅ",0,4)==1);
+        assert(query(list,u"two words",4,9)==1);
+        assert(query(list,u"foxfox",0,6)>=1);
+        assert(query(list,u"redfox",0,6)==1);
+        assert(query(list,u"xxabcabc ",0,8)>=1);
+        assert(query(list,u"redbird ",0,7)==1);
+        for (auto text:{u"foo mix",u"abcabc",u":x:",u"foo :x:",u"plain plain",u"foo\u00a0mix",
+                        u"foo\tmix",u"foo\x0001mix",u"foo\u2011mix",u"",u"plain other"}) {
+            int n=std::char_traits<char16_t>::length(text);
+            for(int i=0;i<=n;++i) for(int j=0;j<=i;++j) query(list,text,j,i);
+        }
+        Word plain(u"plain",u"");
+        auto removed=list.FindAndRemove(&plain);
+        assert(removed && removed->GetLong()==u"new" && !removed->IsTextOnly());
+        assert(!list.ContainsPattern(u"plain") && !list.FindAndRemove(&plain));
+        assert(list.Insert(*removed));
+    }
+    list.DeleteAndDestroyAll();
+    assert(list.empty());
+    list.LoadEntry(u"new",u"entry",true);
+    assert(query(list,u"new",0,3)==1);
+}
+static OUString readString(std::istream& in) {
+    uint32_t n=0;
+    in.read(reinterpret_cast<char*>(&n),4);
+    assert(in && n<1000000);
+    OUString s(n,u'\0');
+    in.read(reinterpret_cast<char*>(s.data()),n*2);
+    assert(in);
+    return s;
+}
+int main(int argc,char** argv) {
+    cases();
+    for(int a=1;a<argc;++a) {
+        std::ifstream in(argv[a],std::ios::binary);
+        List list;
+        std::vector<OUString> keys;
+        size_t inserted=0;
+        while(in.peek()!=EOF) {
+            auto key=readString(in);
+            auto value=readString(in);
+            keys.push_back(key);
+            inserted+=list.Insert(Word(key,value))!=nullptr;
+        }
+        assert(inserted>500);
+        for (auto& key:keys) assert(list.ContainsPattern(key));
+        slices=comparisons=collators=0;
+        for(int sorted=0;sorted<2;++sorted) {
+            if (sorted) for (auto& w:list.getSortedContent()) record(w);
+            for (auto text:{u"example",u"nothing",u"the",u"no",u":smile:",u"1/2/",u"x",u"two words"})
+                for (int repeat=0;repeat<2;++repeat)
+                    query(list,text,0,std::char_traits<char16_t>::length(text));
+            for(size_t j=0;j<keys.size();j+=31) {
+                const auto& s=keys[j];
+                query(list,s,0,s.getLength());
+                query(list,s,0,std::max(0,s.getLength()-1));
+            }
+        }
+        std::cerr << a << ' ' << inserted << ' ' << comparisons << ' ' << slices << ' ' << collators << '\n';
+    }
+}

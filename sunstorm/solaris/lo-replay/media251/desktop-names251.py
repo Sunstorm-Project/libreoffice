@@ -1,6 +1,6 @@
 """Cluster desktop name reads outside all modeled lookup prefixes."""
 from bisect import bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from hashlib import sha256
 import runpy
@@ -160,5 +160,37 @@ def generate(program,source,guest,path):
     check(place(elf,runs,path).b==after.b, 'name replay differs')
 
 
+def rebind(prior, order, current, output):
+    # Retain the relative order of surviving spellings outside the new
+    # lookup prefix. Check the old profile and both executable digests.
+    def load(program):
+        image = probes['stage']['Executable']((program/'soffice.bin').read_bytes())
+        return image, probes['streams'](program, image)
+
+    before, original = load(prior)
+    place(before, original, order)
+    after, runs = load(current)
+    removed = {name.encode() for name in probes['stage']['word_exports']()}
+    check(Counter(before.names) == Counter(after.names) + Counter(removed) and
+          removed.isdisjoint(after.names), 'unexpected desktop spelling change')
+    limit = prefix(after, runs)
+    tail = {after.names[i]: i for i in range(limit, len(after.names))}
+    check(len(tail) == len(after.names)-limit, 'ambiguous desktop spelling')
+    indices = list(range(limit))
+    for old in order.read_text().splitlines()[2:]:
+        name = before.names[int(old)]
+        if name in tail:
+            indices.append(tail.pop(name))
+    check(not tail, 'missing desktop names')
+    result = apply(after, indices, limit)
+    validate(probes['measure'](after, runs), probes['measure'](result, runs))
+    with output.open('x') as out:
+        print(sha256(after.b).hexdigest(), sha256(result.b).hexdigest(), *indices, sep='\n', file=out)
+    check(place(after, runs, output).b == result.b, 'desktop replay differs')
+
+
 if __name__ == '__main__':
-    generate(*map(Path,sys.argv[1:]))
+    if sys.argv[1:2] == ['rebind']:
+        rebind(*map(Path, sys.argv[2:]))
+    else:
+        generate(*map(Path,sys.argv[1:]))

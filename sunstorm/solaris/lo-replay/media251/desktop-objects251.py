@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 import os
 import re
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -183,6 +184,10 @@ def rebuild(pack, src, build, out, jobs):
         raise ValueError('saved object in source pack')
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
+    # Recreate the AutoCorrect overlay from the current upstream source.
+    # Older profile archives contain the pre-compaction implementation.
+    ac = runpy.run_path(str(here/'input-demand251.py'))['autocorrect']
+    (generated/'svxacorr.cxx').write_text(ac((src/'editeng/source/misc/svxacorr.cxx').read_text()))
     subprocess.run([sys.executable, here/'config-demand251.py', '--sources', src,
                     generated/'config'], check=True)
     subprocess.run([sys.executable, here/'lingu-demand251.py', '--sources', src, generated/'language'],

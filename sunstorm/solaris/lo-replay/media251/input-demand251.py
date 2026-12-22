@@ -1,6 +1,7 @@
 """Avoid service activation for input that cannot need it."""
 from pathlib import Path
 import sys
+import runpy
 
 ordinal = '''
         // The suffix must be nonempty and entirely letters. ASCII digits
@@ -66,7 +67,8 @@ def autocorrect(s):
     end = s.index('bool SvxAutoCorrect::FnChgToEnEmDash(', start)
     part = once(s[start:end], '        CharClass& rCC = GetCharClass(eLang);\n', '')
     part = once(part, '        // Get the last number in the string to check', ordinal)
-    return s[:start] + part + s[end:]
+    adapt = runpy.run_path(str(Path(__file__).with_name("autocorrect251.py")))["adapt"]
+    return adapt(s[:start] + part + s[end:])
 
 
 def scanner(s):

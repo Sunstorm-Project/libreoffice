@@ -3966,7 +3966,7 @@ record first ICU load, memory, CPU and paging before claiming savings.
 ### 158 Avoid unnecessary locale work for ordinary input
 
 Run bash input-demand251.sh with the absolute 156 core link directory
-in fresh scratch with month251.py and input-demand251.py. Repeat the
+in fresh scratch with month251.py, input-demand251.py and autocorrect251.py. Repeat the
 language-link251.py link and stage with the 157 locale libraries.
 The scanner preserves the 251 month name overlay. It defers month count
 until a positive month with at most two characters needs checking,
@@ -12368,3 +12368,121 @@ interface and host launcher checks passed. In the next combined guest
 run compare file allocations, save and reopen fidelity, RAM, CPU and
 paging. This host test measures allocation requests only. Guest savings
 and physical performance remain unverified.
+
+### Shared EditEngine AutoCorrect storage and repeated input comparisons (384)
+
+The 377 file trace attributed 22528 bytes of acor_en-US.dat reads to
+Writer and the same to Draw, with none in Calc. In 381, stack samples
+through svxacorr.o first grew from 176 to 85390 live requested bytes
+at Writer edit and from zero to 84726 at Draw home. These are inclusive
+stacks. Calc showed zero in the recorded workload.
+
+Use this check in lo-replay/media251. SRC is the configured source root,
+and TREE is the staged installation tree.
+
+    python3 -IB check-autocorrect251.py "$SRC/editeng/source/misc/svxacorr.cxx" \
+        "$SRC/include/editeng/svxacorr.hxx" "$TREE/libreoffice/share/autocorr"
+    python3 -IB check-input-demand251.py
+
+The list now indexes the shortcut inside each word. It still uses
+OUString hashing and exact key equality. Erasure and conversion to
+sorted form extract nodes before moving their values. Initial search
+reuses up to 16 ranges of the same input, checking both start and
+length. No text survives the call. Wildcards, multiword matches,
+transliteration, date exceptions, colon forms and continuation still
+use EditEngine matching rules. No list is loaded in advance.
+
+Compare the actual upstream and adapted list, iterator and matcher
+methods using the same string, collator and transliteration adapters.
+The Clang and GCC 14 host runs with address and undefined behavior
+sanitizers matched every recorded result, position and ordering within
+each compiler. The checks covered insertion, duplicate rejection,
+removal, reload, hash and sorted modes, continuation and copied
+iterators, mixed-width input, kana, competing wildcards and date and
+delimiter cases. The packaged lists were imported in full. Search
+probes sampled every 31st entry, shortened forms and repeated queries.
+The adapters count input slice constructions. These are host workload
+counts, independent of target CPU, memory use or locale provider cost.
+
+| List | Unique keys | Original slices | Clang revised | GCC revised |
+| --- | ---: | ---: | ---: | ---: |
+| en-AU | 2398 | 154954 | 69429 | 69680 |
+| en-GB | 2515 | 170042 | 76903 | 72660 |
+| en-US | 2473 | 154846 | 67636 | 67737 |
+| en-ZA | 978 | 17666 | 4969 | 4977 |
+
+Both host runs made the same number of transliteration comparisons as
+their controls. A one-range cache produced 96294 en-US slices with
+Clang. Splitting 16 slots into two groups by range end reduced en-US
+slices slightly but increased the four-list total. Keep a single
+16-slot table. The input scanner test passed 262144 ordinal cases.
+
+For the 367 profile migration, regenerate svxacorr.cxx through the
+autocorrect function in input-demand251.py. desktop-objects251.py now
+does this from the configured EditEngine source when unpacking the
+archive. The original source overlay and object reproduced exactly.
+Review the new object before updating its profile.sha256 entry. The
+object is objects/overlay/1061/svxacorr.o, built with the captured
+gbuild flags, -Os and -ffunction-sections. The linked control and
+trial use the same object.
+
+    90ccc5148f0d6f4d9f27921ce43a79cfba995a5a29a94307aa4b8e01ea0da629  prior/svxacorr.o
+    fa14b00f21fc0dbcfdbe498a4e88cae8d4252be9477cc7e22f3ba5b53553c138  svxacorr.o
+
+SPARC object text grew by 748 bytes, data fell by 52 and BSS was
+unchanged. In sparc-sun-solaris2.7-objdump -dr, inspect the allocation
+in the old hash insertion and the new list Insert. The delay slot of
+the call to _Znwj requests 24 and 16 bytes respectively. The difference
+for 2473 live entries would be 19784 requested bytes, excluding allocator
+rounding, bucket storage and string storage. Verify actual costs in the
+guest, including possible extra hashing when inserting entries.
+
+For an independent control, prepare the new profile with
+desktop-inputs251.py, keep the original adapter, entry, binding, pool
+and visibility inputs and link with desktop_binary without class
+members. Strip as in class-runtime251.sh. Check the adapter byte for
+byte and use the resulting pair to refresh control.sha256. The regular
+class-runtime251.sh rebuild passed both control checks and the code
+attribution check. The two raw executables have SHA256
+
+    4cf66574c82fb443a12cc0b521d14c671379860c3cc551788e05b1eeed0cd702  control/soffice.bin
+    1647173d1adbb08201b019005f8025b0bd84a51b47e8861fabd38cd071b6b44b  trial/soffice.bin
+
+The removed definitions are exactly four weak functions instantiated
+for the old shortcut map. Check both regular and weak users in the
+package before replacing the desktop. A partial removal, an extra
+removal, a strong definition and injected strong and weak references
+were each rejected. The original package had no references to them.
+
+Prepare both plain program directories using the SS2 stage arguments
+with desktop_name_order set to None and desktop_addresses, bound_layout,
+support_index, service_bindings and desktop_lookups disabled for this
+intermediate comparison. Use the prior names.order as the reference.
+
+    python3 -IB desktop-names251.py rebind "$oldprogram" "$oldorder" \
+        "$newprogram" "$work/rebound.order"
+
+The replay verified the original hashes, checked the four missing
+names, retained the new lookup prefix and ordered the remaining names
+by the recorded sequence. The original and revised outputs changed
+3437 and 3435 offsets respectively. Both passed the modeled lookup
+checks. Use rebound.order as desktop/names.order for the complete
+SS2 stage with every standard pass enabled.
+
+The final 3226-file manifest SHA256 is
+8b80654768636763e43a5fe7d439fd1bddd77beb0009a299d0fc5aa7d31cb888.
+The source checks, UFS package inventory, 229 office images, 16 SDK
+dependencies, six launcher paths, diagnostics and error returns passed.
+The new addresses affected the executable and 60 shared objects.
+There are 7893 service calls and 12027 writes in 48 clients. The
+executable still has 157 private addresses and 1257 reordered chains.
+Relocation targets touch 58 pages instead of 57. Raw executable text
+grew by 976 bytes, the dynamic string table shrank by 1150 and the
+overall executable shrank by 304. The class.link text digest matched
+315ccaeab854aec6cf9138f0e76abd3ee9bfca01233fd0b5901d07e7534d41a3.
+
+These are cross-build and host results. Compare the combined changes
+since 377 at 16 MiB, with one application at a time. The normal suite
+workload does not qualify user dictionaries, all transliteration
+providers, repeated live correction or low-memory failure behavior.
+Physical hardware remains untested.
