@@ -15374,3 +15374,70 @@ files including execute bits. Installation manifest SHA256
 ca64884b4499cadf9bbd0d517cc406ba099baf119331dd2172b5916f1fa8a9d3.
 Use the 422 launch context check with the next integrated workload.
 Guest rendering, CPU, RAM, paging and physical hardware remain open.
+
+### Construct shared drawing attributes on demand (424)
+
+The 416 execution trace reached the 24004-byte drawing package
+constructor during all six launches. The original array constructed
+249 default values, plus two border items initialized separately.
+Three more entries require per-pool values. Preserve the latter five
+paths and defer only the 249 constructor expressions. The 254 IDs,
+slots and flags stay available to every pool from registration.
+
+Run apply-source.sh on an extracted source tree or regenerate
+desktop-objects251.py changed_sources before the desktop build.
+The separate-library source pass uses SVL_DLLPUBLIC for the new
+registration function. The merged SPARC executable hides the same
+function. The two generated pairs matched apart from visibility.
+Only the merged configuration was linked. The package publishes
+the stable item array once. The item pool checks the record address
+and ID together. Cloning, overrides and teardown can then preserve a
+static record without forcing its value. Actual reads use the existing
+virtual getExistingItemInfo method, with synchronized construction,
+publication after success and ownership in the original ItemInfoStatic.
+Slot IDs and surrogate flags do not force values. Preserve the user
+override when a caller explicitly asks for the underlying pool default.
+
+    python3 -IB media251/check-drawing-defaults251.py "$src" "$changed"
+    python3 -IB ss2-16/check-usage-reports251.py
+
+The host fixture compares the generated triples and expanded factory
+cases against the original source and checks the separate constructor
+paths. It compiles the generated lookup, registration, user override,
+copy helpers and cleanup with the actual item information classes,
+counted stand-ins for drawing values and a single target pool per
+lookup. With ASan and UBSan, the unused case constructed zero of 249
+deferred items. Requesting all entries constructed 249, including
+a failure and retry, concurrent first requests for one value, and
+lookup of an overridden default. A different package with a coincident
+ID kept its callback. All counted items were released. These checks
+cover lifetime and dispatch. Rendering needs the actual editors.
+
+For the 423 incremental profile, repeat the original recipes for
+svx/source/svdraw/svdattr.cxx and svl/source/items/itempool.cxx
+with the svxcore, svx and svl command lists. The source export lacked
+Git metadata. Both controls reproduced byte for byte at 485504 and
+75308 bytes. All thirteen desktop source overlays matched the inputs
+used by the compiler. Substitute the two changed objects, keep the 423
+order and run the independent links and class-runtime251.sh as in 422.
+The trial with separate cases grew .text by 3372 bytes. Grouping
+constructors differing only in their typed ID retained compile-time
+ID type checks and reduced .text by 3156 bytes against 423. Read-only
+data grew by 1560 bytes, BSS by 344 bytes and exception tables shrank
+by 1212 bytes. Both symbol contracts matched and all 6602 class
+pointers verified.
+
+Repeat the plain and integrated stages, launcher check and ISO
+verification from 423. All 3435 name offsets passed the refresh.
+All 61 changed ELF files retained dependencies, SONAME, definitions,
+imports and modes. Only soffice.bin changed size, decreasing by 5672
+bytes. The marked exercise also collects drawing251 at shutdown.
+All 230 office images, 16 SDK dependencies, launcher simulations,
+eight reporting tests and 3227 ISO files passed. Manifest SHA256
+bf5e6f6db3eac7154d20250a8c64fbfcf10361d46664dd2f8f4d6589a06314c5.
+
+Use --check-launch-context and --check-deferred as in 422. For a
+package with drawing counters require one valid line for each editor
+process. Report the constructed count including any values first
+used during save or shutdown. Avoid assigning heap or paging savings
+to these counts. Guest and hardware results require separate checks.

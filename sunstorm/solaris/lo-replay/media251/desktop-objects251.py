@@ -208,6 +208,7 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 def check_changed(rewritten, units):
     expected = {'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
                 'framework/source/loadenv/loadenv', 'framework/source/services/pathsettings',
+                'svl/source/items/itempool', 'svx/source/svdraw/svdattr',
                 'svx/source/svdraw/svdmodel', 'svx/source/unodraw/unoshtxt',
                 'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',
                 'unotools/source/misc/fontdefs', 'xmloff/source/core/xmlimp',
@@ -218,6 +219,7 @@ def check_changed(rewritten, units):
 
 
 def changed_sources(src, changed):
+    runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'startup-tables.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'source-messages.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'shape-hyphenation.py'))['apply'](src, changed)

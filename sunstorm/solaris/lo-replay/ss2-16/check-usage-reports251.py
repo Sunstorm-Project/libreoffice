@@ -12,6 +12,16 @@ width = runpy.run_path(str(here/'request-width251.py'))
 
 
 class LaunchContext(unittest.TestCase):
+    def test_drawing_values(self):
+        read = runpy.run_path(str(here/'check-service-startup251.py'))['drawing_values']
+        for n in (0, 1, 141, 249):
+            event = f'drawing251 created={n} possible=249'
+            self.assertEqual(read(event+'\r\n'), n)
+            self.assertRaises(ValueError, read, event+'\n'+event)
+        for bad in ('', 'drawing251 created=-1 possible=249', 'drawing251 created=250 possible=249',
+                    'drawing251 created=1 possible=248', 'drawing251 created=1 possible=249 junk'):
+            self.assertRaises(ValueError, read, bad)
+
     def test_prelaunch(self):
         read = runpy.run_path(str(here/'check-service-startup251.py'))['launch_context']
         pages = 'available251 4096 4096 177'

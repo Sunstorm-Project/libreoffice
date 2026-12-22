@@ -134,6 +134,14 @@ def check_deferred(program, ufs, run):
         raise ValueError(('optional reads in ordinary workload', errors))
 
 
+def drawing_values(raw):
+    events = [row for row in raw.splitlines() if row.startswith('drawing251')]
+    event = re.fullmatch(r'drawing251 created=(\d+) possible=249', events[0]) if len(events)==1 else None
+    if event is None or int(event[1]) > 249:
+        raise ValueError(('missing or invalid drawing defaults count', events))
+    return int(event[1])
+
+
 def launch_context(raw, curve_ram):
     rows = raw.splitlines()
     pages = [i for i,s in enumerate(rows) if s.startswith('available251')]
@@ -153,6 +161,7 @@ def launch_context(raw, curve_ram):
 
 def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False):
     program = tree/'libreoffice/program'
+    count_defaults = context and b'drawing251 created=' in (program/'soffice.bin').read_bytes()
     implementations = set()
     names = set()
     singleton_owners = set()
@@ -206,6 +215,9 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False
                 total, free, domains = launch_context(raw, curve_ram)
                 print(key, 'physical_KiB', total, 'available_before_exec_KiB', free,
                       'source_domains', domains)
+                if count_defaults:
+                    n = drawing_values(raw)
+                    print(key, 'drawing defaults constructed', n, 'unrequested', 249-n)
             if installed_fonts:
                 dirs = [s for s in raw.splitlines() if s.startswith('fontdirs251 ')]
                 cache_events = [s.split() for s in raw.splitlines() if s.startswith('fontmap251 ')]
