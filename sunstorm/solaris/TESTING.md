@@ -15053,3 +15053,57 @@ cases, diagnostics, failure propagation and all 3227 ISO files. The
 installation manifest SHA256 is
 b7acce6cbc5cb88084b7f944b5acadc126909685aed7ed3a3962703c7960911e.
 Run the 16 MiB workload against 416 to measure actual paging.
+
+### SS2 comparison after desktop and editor placement (419)
+
+**Failed Writer rendering. Keep 416 as the last passing reference.**
+
+Repeat the 417 application workload with the 418 manifest. Verify the
+3227 files on the ISO and installed UFS tree, then run the Solaris 2.5.1
+SS2 guest with 16 MiB, 8-bit GX, CDE and 4194304 bytes/s disk limit.
+Use the 416 and 419 captures and their respective UFS maps. Both
+compare-suite251.py --check-render and the report-suite251.sh comparison
+rejected 419. Keep both failures. The underlying phase and file checks
+matched 31 phases and 271 file records.
+
+Calc preserved 21, the formula and 42. All eight frames matched 416.
+Draw preserved the edit and all 24 pages. Its seven frames and seven
+preview strips matched. Writer saved both paragraphs and both reopened
+views matched 416 pixel for pixel. Five of the 17 content probes failed,
+all in Writer. Verify the failure with these comparisons at 1152 by 900.
+
+* Compare the RGB crop (181,154,946,650) of Writer Second with Home,
+  Back and Save in each run. In 419 the whole crop stayed identical to
+  Second on all three frames. In 416 it changed each time. The scrollbar
+  returned to the top in 419 while the first paragraph disappeared.
+  All three independent page margin checks failed.
+* Compare the Writer Second and Down frames against 416. Of 79 and 78
+  changed pixels respectively, 78 and 77 went from white to shades of
+  red below the second paragraph. Check navigation separately from the
+  underline and caret.
+
+This reproduces the symptoms of 239 with the 240 viewsh.o still in the
+Writer link. Neither a causal link to code placement nor the cause of
+the missed repaint has been established. Retain the original probes
+and require a correct return to page one before accepting the build.
+
+For diagnosis only, use the raw measure, combine and metrics functions
+in compare-cost251.py with each map and capture. Guest I/O includes
+swap and read-ahead. CPU, major faults, peak sampled RSS and heap
+extent are for LibreOffice. Editor rows describe 419.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 416 | 1245.530 | 267.340 | 202.882 | 100.450 | 148211 | 9448 | 3928 |
+| 419 failed | 1221.569 | 262.562 | 203.036 | 97.228 | 146319 | 9604 | 3920 |
+| Calc | 416.354 | 87.535 | 67.401 | 30.590 | 49813 | 9296 | 3168 |
+| Writer | 386.674 | 80.941 | 62.424 | 30.668 | 45898 | 9496 | 3376 |
+| Draw | 418.541 | 94.086 | 73.211 | 35.970 | 50608 | 9604 | 3920 |
+
+The six launch windows read 831.210 MiB. shared-reads251.py attributed
+506.636 MiB to the installation, including 373.498 MiB repeated within
+a launch. The ordinary deferred provider checks passed. cpu-windows251.py
+--host-context recorded no QEMU page-ins or host swap-out in these
+launches. The host did swap out during 416. The runs cannot establish
+a speedup. Both test guests exited and their private overlays were
+removed. Physical hardware remains untested.
