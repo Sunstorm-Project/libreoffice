@@ -13630,3 +13630,93 @@ the ISO passed. Both comparisons showed fewer modeled misses in all
 252 cases. The new audit rejected the 400 package as missing required
 bindings. Manifest SHA256 is
 810bc207834200cd093845c1ad5cd348d5929b14bfe7fb70405598c27771b3a6.
+
+### On-demand component defaults (402)
+
+Use the combined 394 configuration sources, including sharedKey251 and
+flagList251. Start with the 401 package as the control. This change only
+marks 14 direct children in eight separately mapped component trees.
+The staging pass checks the component and schema, registration count,
+single-layer ownership, operation, grammar and span. It rejects external
+providers, duplicate indexing and changes to the expected branches.
+Removing the new attributes recovers all the original bytes.
+
+The parent owns the request and the mapped source stays alive. Reading
+or cloning the members, including during an override, replays the
+original XCU fragment on a detached copy at the saved layer. The
+configuration lock protects publication. A failed parse retains the
+request without exposing partial results. Keep the ordinary node size
+and four-word SPARC metadata. Only a wide layer or a pending branch
+allocates auxiliary storage.
+
+Repeat the 394 build, substituting branch-data for discovery-keys and
+using the completed 394 lists as the input. Run these checks with the
+current media251 scripts and a configured cross and native build.
+Use separate empty native directories for both object sets.
+
+    bash "$media/config-node-build251.sh" "$lists394" "$lists402" branch-data
+    bash "$media/check-filter-discovery251.sh" "$lists402" "$native402" "$registry353" fields
+    SST251_CHECK_KEYS=1 SST251_CHECK_DEFAULTS=1 SST251_CHECK_SEQUENCES=1 \
+        bash "$media/check-schema-branches251.sh" "$lists402" "$native402" "$registry352" "$registry353" "$paths"
+
+Repeat both native commands with the combined 394 sources and its own
+native directory to get the same test driver for the control. Repeat
+the 109-unit document link and stage as in 394. Use the two complete
+installed share/registry directories and set LD_LIBRARY_PATH to the
+native instdir_for_build/program.
+
+    python3 -IB "$media/check-branch-data251.py" "$native402/test-branches" "$registry401" "$registry402"
+    python3 -IB "$media/bench-branch-data251.py" "$native394/test-branches" "$registry401" \
+        "$native402/test-branches" "$registry402"
+
+The original 428 projections, expansions, missing-provider checks,
+261 schema paths, shared keys, flag lists, separators and sequences
+passed. The new ASan and UBSan comparison traversed all 14 branches
+twice, including sets, clones, localized values and template names.
+Parent access created 1832 versus 93 live plain property nodes across
+the eight components. First access replayed 122770 bytes of XML once,
+with zero replays on parent access or repeat. An invalid second Calc
+operation failed twice without retaining the first entry. Its sibling
+remained usable. A later override changed the first conversion factor
+and preserved the second. The test also exercised wide layers and
+clearing descriptions while data was pending.
+
+Ten alternating pairs per component in fresh native Linux processes
+gave the following medians. Parent bytes include the shared settings
+provider. First access opens every listed branch of that component.
+Counts are live allocation bytes under ASan, excluding mapped XML.
+The parent CPU measurements include creating the provider.
+
+| Component | Parent bytes before / after | Parent CPU ms before / after | First use CPU ms after | Live bytes after first use before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 624040 / 597255 | 20.272 / 17.904 | 1.796 | 628136 / 628311 |
+| Calc | 587858 / 574749 | 15.532 / 15.513 | 0.266 | 591954 / 592205 |
+| Impress | 581247 / 581030 | 15.471 / 15.524 | 0.239 | 585343 / 589596 |
+
+The prior first use took 0.001 ms in each case. Repeat took at most
+0.001 ms in the medians with no additional live bytes. The first
+prototype grew ordinary metadata and increased the unused Impress
+measurement by 1759 bytes. Sparse storage eliminated that increase.
+After full expansion Impress retained one more property and 4253
+more bytes. The native timing samples do not establish a CPU gain.
+
+All 70 rebuilt source files matched independent generation. The
+539696-byte SPARC control reproduced the 394 input. The new link
+measured 544616 bytes. The source export still lacks Git metadata
+for the gbuild revision probe. All 109 units linked. Other document
+libraries matched in every mode. The shared and ordered pair SHA256 is
+5286fc2713a2c94a210aede008f558e4d29d6b236093ec85a0d47bd5e1d83bfc.
+Only the eight trees and libconfigmgrlo.so changed in the 3227-file
+package. The library grew from 513656 to 515104 bytes, preserving
+170 definitions, 212 strong imports, eight weak imports and 18
+dependencies. The 230 office images, 16 SDK dependencies, six launcher
+checks, diagnostics, failure propagation and ISO passed. Manifest SHA256
+is de07c89b67372ea223668589b5493f848a88af39adfcac0b3af4fc574a36987c.
+
+Repeat check-service-startup251.py --check-deferred as in 398. The
+395 report reproduced byte for byte. For this package the check also
+matches defaults251 to the installed files and unique span lengths.
+It rejects duplicate, wrong-length and premature activation events.
+The span checks passed 14 synthetic activations and rejected all 42
+negative cases. Measure actual first use and repeated access on
+Solaris before attributing changes in RAM, CPU or paging.

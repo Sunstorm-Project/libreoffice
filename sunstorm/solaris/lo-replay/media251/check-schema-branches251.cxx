@@ -3,6 +3,7 @@
 // Customer values, child enumeration order, types and template identities
 // must all survive delayed loading, edits to clones and a second traversal.
 #include "components.hxx"
+#include "setnode.hxx"
 #include <cppuhelper/implbase.hxx>
 #include <com/sun/star/lang/XMultiComponentFactory.hpp>
 #include "data.hxx"
@@ -15,6 +16,7 @@
 #include <com/sun/star/uno/XComponentContext.hpp>
 #include <cassert>
 #include <cstdio>
+#include <ctime>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -55,6 +57,12 @@ static void compare(Components& before, Components& after, const Ref& a, const R
             ++props;
             break;
         }
+        case Node::KIND_SET:
+            assert(static_cast<SetNode*>(a.get())->getDefaultTemplateName()
+                   == static_cast<SetNode*>(b.get())->getDefaultTemplateName());
+            assert(static_cast<SetNode*>(a.get())->getAdditionalTemplateNames()
+                   == static_cast<SetNode*>(b.get())->getAdditionalTemplateNames());
+            break;
         case Node::KIND_GROUP:
             assert(static_cast<GroupNode*>(a.get())->isExtensible()
                    == static_cast<GroupNode*>(b.get())->isExtensible());
@@ -140,9 +148,15 @@ static css::uno::Reference<css::uno::XComponentContext> context(MissingProvider*
     return cppu::createComponentContext(&entry, 1);
 }
 
+#include "check-branch-data251.inc"
+
 int main(int argc, char** argv)
 try
 {
+    if (argc >= 5 && std::string_view(argv[1]) == "--cost")
+        return branchCosts251(argv);
+    if (argc == 7 && std::string_view(argv[1]) == "--defaults")
+        return checkBranches251(argv);
     assert(argc == 6);
     rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);
     std::ifstream list(argv[3]);

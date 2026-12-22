@@ -711,6 +711,10 @@ def assemble(args):
             branches = b'sst-branch251' in config_image
             for target, data in schema['stage'](out/'libreoffice/share/registry', branches).items():
                 replace(out, paths, target.relative_to(out), data)
+        if b'sst-default251' in config_image:
+            defaults = runpy.run_path(str(here/'branch-index251.py'))
+            for target, data in defaults['stage'](out/'libreoffice/share/registry'):
+                replace(out, paths, target.relative_to(out), data)
         if b'sst-fields251' in config_image:
             fields = runpy.run_path(str(here/'filter-fields251.py'))
             for target, data in fields['stage'](out/'libreoffice/share/registry').items():

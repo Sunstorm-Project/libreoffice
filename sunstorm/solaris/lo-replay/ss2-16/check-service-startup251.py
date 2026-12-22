@@ -35,6 +35,45 @@ def inventory(program):
     return events
 
 
+def default_spans(program):
+    # Only the component file and the full node length are logged. Reject
+    # ambiguous lengths instead of attributing them to the wrong branch.
+    if b'sst-default251' not in (program/'libconfigmgrlo.so').read_bytes():
+        return {}
+    registry = program.parent/'share/registry'
+    result = {}
+    for path in sorted(registry.glob('*.tree251')):
+        data = path.read_bytes()
+        nodes = [n for n in ET.fromstring(data).iter('node') if 'sst-default251' in n.attrib]
+        tags = re.finditer(rb' sst-default251="([1-9][0-9]{0,4})">', data)
+        for node, hit in zip(nodes, tags, strict=True):
+            start = data.rfind(b'<node ', 0, hit.start())
+            end = hit.end()+int(hit[1])
+            key = path.name, end+7-start
+            if (start < 0 or end-hit.end() > 65535 or data[end:end+7] != b'</node>'
+                    or int(node.attrib['sst-default251']) != int(hit[1]) or key in result):
+                raise ValueError(('component default span', key))
+            result[key] = node.attrib['{http://openoffice.org/2001/registry}name']
+    if len(result) != 14:
+        raise ValueError(('installed component defaults', len(result)))
+    return result
+
+
+def default_uses(spans, raw):
+    parents = set()
+    uses = []
+    for line in raw.splitlines():
+        if line.startswith('ui251 '):
+            parents.add(line[6:]+'.tree251')
+        if line.startswith('defaults251 '):
+            _, url, size = line.split()
+            key = Path(url).name, int(size)
+            if key not in spans or key[0] not in parents or key in uses:
+                raise ValueError(('unexpected component defaults', line))
+            uses.append(key)
+    return [f.removesuffix('.tree251')+'/'+spans[f,n] for f,n in uses]
+
+
 def verify_factories(key, raw, initial, opened):
     rows = [ln.split() for ln in raw.splitlines() if ln.startswith('factory251 ')]
     if len(rows) != 2 or any(len(r) != 8 for r in rows):
@@ -106,6 +145,7 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False):
     if indexed and not packed:
         raise ValueError('missing name index')
     capacities = (36864,16384,14336) if indexed else (36864,24576,21504)
+    spans = default_spans(program)
     if packed:
         available = inventory(program)
     lines = (install/'serial.log').read_bytes().decode('ascii',errors='replace').splitlines()
@@ -173,6 +213,9 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False):
                     raise ValueError((key,'missing or unexpected schema loads',observed-available))
                 print(key,'schema groups',sum(observed.values()),'of',sum(available.values()),
                       'span-bytes',sum(k[2]*n for k,n in observed.items()))
+            if spans:
+                used = default_uses(spans, raw)
+                print(key, 'component defaults', len(used), 'of', len(spans), *used)
             reads = run[key][0]
             seen.update(caches.intersection(reads))
             print(key,total,init[1],opened,hits,used,added,retired,sum(reads[f] for f in caches),
