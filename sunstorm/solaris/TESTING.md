@@ -13402,3 +13402,76 @@ e650129a3fcdce1d6dc47d0eeb4de3b86d64984936cfb8a7e4723b3678b9540d.
 Compare type registration, editing, saving, reopening and process
 shutdown on the next integrated guest. Target CPU, heap, paging and
 physical SPARC behavior remain unmeasured for this change.
+
+### Combined SS2 measurement of 393 through 395 (398)
+
+Repeat the 392 workload with the 395 manifest. The 396 and 397 changes
+are outside this comparison. Verify the 3227 files in the ISO and the
+halted installation and the five font caches with 43 fonts. Use a
+separate 16 MiB QEMU SPARCstation 2 for all measurements, Solaris 2.5.1,
+CDE, eight X planes and a disk limit of 4194304 bytes/s. Run Calc,
+Writer and Draw one at a time.
+
+Run the 392 comparison and rendering commands against 392. Use these
+additional checks with the standard unsigned documents. Supply the
+installation directory containing libreoffice, the installer logs,
+the measured guest directory and the corresponding UFS sector map.
+
+    python3 -IB check-addins251.py --ordinary "$vm" "$ufs"
+    python3 -IB check-service-startup251.py --check-deferred "$tree" "$setup" "$vm" "$ufs"
+
+The first check verifies the Calc profile, saved values and formula,
+the save and reopen cell images and the absence of provider reads.
+Without --ordinary the separate 64 MiB first-use workload from 393
+still gives the same report. The second check requires all 18 optional
+libraries in both the package and the installed map. It rejects reads
+during any measured phase, including the interval before reopening.
+The default report for 392 remains byte-identical. Both new checks
+reject 392. Its Calc add-ins, introspection and reflection accounted
+for 2142208 bytes and the Writer metadata group for 2852864 bytes.
+In 395 all five groups recorded zero bytes, including the legacy
+registry providers, database and signing libraries. These are reads
+attributed by sector, not evidence of service or mapping lifetimes.
+
+The reports agreed on 31 phases and 271 file records. All six launch
+sector counts matched the distance check. Each launch indexed 428
+filters and types and expanded two. Use compare-cost251.py as in 392,
+including the interval before reopen. The guest read total includes
+swap. CPU, major faults and sampled peaks describe the office process.
+Peak RSS and heap extent use KiB. The editor rows are from 395.
+The 377 row gives an earlier reference before 378 and 379.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS | Heap extent |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 377 | 1333.202 | 297.105 | 223.501 | 207.216 | 161580 | 9540 | 4480 |
+| 392 | 1301.141 | 284.781 | 216.066 | 106.392 | 156255 | 9756 | 4248 |
+| 395 | 1256.744 | 273.734 | 210.329 | 102.064 | 149555 | 9640 | 4224 |
+| Calc | 422.473 | 88.340 | 69.566 | 32.470 | 50009 | 9416 | 3392 |
+| Writer | 397.260 | 84.082 | 61.851 | 32.358 | 47174 | 9324 | 3424 |
+| Draw | 437.012 | 101.312 | 78.912 | 37.236 | 52372 | 9640 | 4224 |
+
+Compared with 392, launch reads fell from 880.062 to 851.455 MiB.
+Interaction used 158.818 MiB and saving used 85.292 MiB. Draw used
+488 KiB more peak RSS and wrote 0.467 MiB more than in 392. The host
+launch windows included waits and ranged from 120.67 to 165.03 s.
+Host timing varied across runs. Avoid attributing speed changes to
+individual patches or predicting hardware times from these intervals.
+
+The six launches read 518.061 MiB within the installation. Repeats
+within each launch fell from 397.523 to 380.884 MiB in aggregate.
+Repeated code reads accounted for 195.675 MiB and lookup tables
+77.614 MiB. Sectors reread in every launch contributed 305.713 MiB,
+including 159.133 MiB from soffice.bin. This includes read-ahead.
+Heavy paging remains at 16 MiB.
+
+All 17 content probes and seven Draw preview strips matched both
+392 and 377. Against 392, 21 of 25 frames matched exactly. The three
+Writer differences were 2 by 16 pixels and the Draw selection difference
+was 2 by 17 pixels, at the text carets. The saved files retained the
+doubling formula and 42, two paragraphs over two pages and the edited
+label in a 24-page drawing. First observed Page Down and return frames
+in seconds were 2.041 and 1.532 in Calc, 0.510 and 0.518 in Writer
+and 1.027 and 0.517 in Draw with roughly half-second polling.
+Both QEMU guests stopped. The two test disks and ISO were removed.
+Missing-provider behavior in the guest, specialized documents and
+physical SPARC performance still need verification.

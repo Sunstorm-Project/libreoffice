@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Verify saved results after first and repeated requests to all three Calc add-ins."""
+"""Check ordinary Calc activity and the separate first and repeat add-in workload."""
 from pathlib import Path
-import sys
+import argparse
 import runpy
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -56,20 +56,31 @@ def check_display(results):
     print('matched all eight cell results')
 
 
-def costs(vm, blockmap):
-    """Use the same marked CPU, RSS and UFS accounting for the extended run."""
+providers = ['analysis', 'date', 'pricing']
+libraries = ['lib'+p+'lo.so' for p in providers+['introspection','reflection']]
+
+
+def costs(vm, blockmap, *, ordinary=False):
+    """Use the same marked CPU, RSS and UFS accounting for both runs."""
     here = Path(__file__).resolve().parent
     phase = runpy.run_path(str(here/'phase-cost251.py'))
     traffic = runpy.run_path(str(here/'suite-traffic251.py'))
-    providers = ['analysis', 'date', 'pricing']
     extra = [name+'-'+step for name in providers for step in ('hint','first','repeat')]
     # These are private instances of the readers. Keep their normal workload strict.
-    phase['edits']['calc'].extend(extra)
-    traffic['stages']['edit'].extend(extra)
+    if ordinary:
+        ram, role = 16, 'qualification'
+    else:
+        ram, role = 64, 'ui-development'
+        phase['edits']['calc'].extend(extra)
+        traffic['stages']['edit'].extend(extra)
     settings = (vm/'test-mode.txt').read_text().splitlines()
-    for field in ('ram_MiB=64', 'role=ui-development', 'disk_bytes_per_second=4194304'):
-        if field not in settings:
-            raise ValueError(field)
+    for key, value in [('ram_MiB', ram), ('role', role), ('disk_bytes_per_second', 4194304)]:
+        if [s for s in settings if s.startswith(key+'=')] != [f'{key}={value}']:
+            raise ValueError(('unexpected test profile', key))
+    display = (vm/'results/calc-depth.txt').read_text().splitlines()
+    for key, value in [('Memory size:', f'{ram} Megabytes'), ('depth of root window:', '8 planes')]:
+        if [s.split(':',1)[1].strip() for s in display if s.strip().startswith(key)] != [value]:
+            raise ValueError(('unexpected guest setting', key))
     samples = {}
     for mode in ('open','reopen'):
         phase['report'](vm, 'calc', mode, marked=True,
@@ -79,13 +90,13 @@ def costs(vm, blockmap):
     for line in blockmap.read_text().splitlines():
         start,_,_,name = line.split('\t',3)
         names[int(start)] = name
-    paths = [traffic['prefix']+'libreoffice/program/lib'+p+'lo.so'
-             for p in providers+['introspection','reflection']]
+    paths = [traffic['prefix']+'libreoffice/program/'+name for name in libraries]
     if set(paths)-set(names.values()):
         raise ValueError('missing providers in installation map')
     reads = {}
-    traffic['report'](vm, [(a,b,names[a]) for a,b,_ in ranges], ['calc'], False,
-                      emit=False, on_checkpoint=lambda k,c:reads.update({k:c}))
+    spans = [(a,b,names[a]) for a,b,_ in ranges]
+    groups = traffic['report'](vm, spans, ['calc'], False, emit=False,
+                               on_checkpoint=reads.__setitem__)
     print('phase rss_KiB brk_KiB cpu_ms major read_B swap_B', *(Path(p).name for p in paths))
     for tag, (_,_,rss,brk,cpu,_,major,total,_) in samples.items():
         counts = reads[tag]
@@ -93,6 +104,14 @@ def costs(vm, blockmap):
             raise ValueError((tag,'inconsistent reads'))
         print(tag,rss,brk,cpu,major,total,counts['[swap]'],*(counts[p] for p in paths))
 
+    if ordinary:
+        # Include shutdown and the gap between processes. The open-start
+        # marker is the baseline and may include unrelated CDE startup.
+        totals = {Path(p).name:sum(group[p] for group in groups.values()) for p in paths}
+        if any(totals.values()):
+            raise ValueError(('unexpected ordinary Calc reads', totals))
+        print('no provider, introspection or reflection reads during ordinary Calc workload')
+        return
 
     # For this cold, capped, traced run expect reads on demand. UFS reads
     # alone do not identify service creation or prove memory residency.
@@ -112,9 +131,20 @@ def costs(vm, blockmap):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        raise SystemExit('usage: check-addins251.py vm ufs-map')
-    vm, ufs = map(Path,sys.argv[1:])
-    check(vm/'results/calc.ods')
-    check_display(vm/'results')
-    costs(vm,ufs)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ordinary', action='store_true',
+                        help='check the standard 16 MiB run without add-in requests')
+    parser.add_argument('vm', type=Path)
+    parser.add_argument('ufs', type=Path)
+    args = parser.parse_args()
+    results = args.vm/'results'
+    if args.ordinary:
+        here = Path(__file__).resolve().parent
+        saved = runpy.run_path(str(here.parent/'media251/verify-saved.py'))
+        saved['verify']((results/'calc.ods').read_bytes(), '.ods')
+        cells = runpy.run_path(str(here/'check-cells251.py'))
+        cells['verify'](results/'calc-save.png', results/'calc-reopen.png')
+    else:
+        check(results/'calc.ods')
+        check_display(results)
+    costs(args.vm, args.ufs, ordinary=args.ordinary)

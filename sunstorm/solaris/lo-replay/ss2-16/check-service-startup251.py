@@ -50,7 +50,35 @@ def verify_factories(key, raw, initial, opened):
     print(key,'constructor storage',size,capacity,'active cache bytes',allocated)
 
 
-def check(tree, install, vm, ufs, *, curve_ram=16):
+def check_deferred(program, ufs, run):
+    # Specific to the standard unsigned documents in paired-ufs251.sh.
+    # Require the files to exist on disk. Removing features cannot pass.
+    calc = runpy.run_path(str(here/'check-addins251.py'))['libraries']
+    aggregate = {
+        'Calc add-ins and reflection': calc,
+        'document metadata': ['libunordflo.so', 'librdf-lo.so.0', 'librasqal-lo.so.3',
+                              'libraptor2-lo.so.0', 'libxslt.so.1'],
+        'registry providers': ['libsstlegacy.so', 'libsstidl.so', 'libstorelo.so',
+                               'libreglo.so', 'libbootstraplo.so'],
+        'database': ['libdbalo.so', 'libdbahsqllo.so'],
+        'signing': ['libsstsign.so'],
+    }
+    prefix = cost['traffic']['prefix'] + 'libreoffice/program/'
+    installed = {row.split('\t', 3)[3] for row in ufs.read_text().splitlines()}
+    errors = []
+    for label, names in aggregate.items():
+        for name in names:
+            if prefix+name not in installed or not (program/name).is_file():
+                raise ValueError(('missing optional library', name))
+        hits = [(phase, name, reads[prefix+name]) for phase,(reads,*_) in run.items()
+                for name in names if reads[prefix+name]]
+        print(label, 'read bytes', sum(n for _,_,n in hits))
+        errors.extend(hits)
+    if errors:
+        raise ValueError(('optional reads in ordinary workload', errors))
+
+
+def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False):
     program = tree/'libreoffice/program'
     implementations = set()
     names = set()
@@ -154,6 +182,8 @@ def check(tree, install, vm, ufs, *, curve_ram=16):
             raise ValueError((phase,'unexpected font rules provider traffic'))
         if any(k.endswith('/font-cache251') and n for k,n in reads.items()):
             raise ValueError((phase,'unexpected setup utility traffic'))
+    if deferred:
+        check_deferred(program, ufs, run)
     if seen != caches:
         raise ValueError(('no guest cache read for', caches-seen))
 
@@ -163,5 +193,7 @@ if __name__ == '__main__':
     for name in ('tree', 'install', 'vm', 'ufs'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--curve-ram', type=int, choices=(16, 32, 48, 64), default=16)
+    parser.add_argument('--check-deferred', action='store_true',
+                        help='verify unused providers in the standard three-editor workload')
     args = parser.parse_args()
-    check(args.tree, args.install, args.vm, args.ufs, curve_ram=args.curve_ram)
+    check(args.tree, args.install, args.vm, args.ufs, curve_ram=args.curve_ram, deferred=args.check_deferred)
