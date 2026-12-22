@@ -10,7 +10,8 @@ services = runpy.run_path(str(here/'service-bindings251.py'))
 audit, addr, calls, stage, main, check = (services[k] for k in
     ('audit', 'addr', 'calls', 'stage', 'main', 'check'))
 bound = runpy.run_path(str(here/'bound-layout251.py'))
-classes = runpy.run_path(str(here/'check-class-runtime251.py'))['objects']
+abi = addr['abi']
+classes, tables = abi['objects'], abi['tables']
 
 
 def ordinary(image):
@@ -96,6 +97,8 @@ def select(tree, sdk):
     program, cohort, excluded = clients(tree,sdk)
     exe = addr['Executable']((program/main).read_bytes())
     desktop, blocked = inventory(exe)
+    check(tables.isdisjoint(excluded), 'standalone class provider')
+    runtime = None
     excluded.update(blocked)
     shared = set()
     compared = set()
@@ -106,9 +109,14 @@ def select(tree, sdk):
         if not path.is_file() or path.name == 'libuno_sal.so.3':
             continue
         exports = {key.encode('ascii') for key in services['image'](path).defs}
-        if path.name not in cohort and not desktop.keys() & exports:
-            continue
+        runtime_file = path.name == 'libstdc++.so.6'
+        if not runtime_file:
+            check(tables.isdisjoint(exports), ('additional class provider',path))
+            if path.name not in cohort and not desktop.keys() & exports:
+                continue
         image = stage['Elf'](path.read_bytes())
+        if runtime_file:
+            runtime = image
         entries, blocked = inventory(image)
         check(desktop.keys() & exports <= entries.keys() | blocked,
               ('missing class definition', path.name))
@@ -123,27 +131,30 @@ def select(tree, sdk):
     # A strong, hidden, versioned or differently sized definition in
     # any participating image disqualifies the spelling everywhere.
     check(cohort <= compared, 'unexamined class client')
-    excluded.update(addr['scope'](tree,sdk,compared=compared))
+    external = addr['scope'](tree,sdk,compared=compared)
+    excluded.update(external)
     targets = {key:(desktop[key][0],1) for key in shared-excluded}
     check(targets, 'no compatible desktop classes')
+
+    # These are the same fixed dispatch tables used by the desktop's own
+    # RTTI. Require an executable-first lookup and a matching GCC runtime.
+    check(runtime and tables.isdisjoint(external), 'ambiguous class runtime')
+    fixed = abi['verify_tables'](exe,runtime)
+    _, _, chains = stage['index']['index'](exe)
+    visible = {exe.names[i] for chain in chains.values() for i in chain if i >= exe.ds[7]}
+    check(tables <= visible, 'unreachable desktop class table')
+    for key in tables:
+        base, data = fixed[key]
+        check(not base%4 and base+len(data) <= 1<<32, 'invalid class table address')
+        targets[key] = (base,1)
+    excluded.difference_update(tables)
     return program, cohort, exe, excluded, targets
 
 
 def editor_names(image, desktop, funcs):
-    # Address binding removes probes from the earlier client layout.
-    # Preserve the existing order within each remaining use group, and
-    # keep negative desktop probes into this editor with the same group.
-    order = dict.fromkeys(range(image.ds[7]))
-    def offset(i):
-        return image.sy[i][0]
-    for mode, ids in bound['streams'](image, funcs).items():
-        seen = {i for i,_ in bound['probes'](image, ids) if i is not None}
-        section = '.rela.dyn' if mode == 'eager' else '.rela.plt'
-        names = (desktop.names[i] for i in bound['reuse']['requests'](desktop, section))
-        seen.update(bound['lookup']['walk'](image, names))
-        order.update(dict.fromkeys(sorted(seen, key=offset)))
-    order.update(dict.fromkeys(sorted(range(len(image.sy)), key=offset)))
-    return image.pack({i:-j for j,i in enumerate(order)})
+    # Repeat the binding layout after removing the last class lookups.
+    # Keep the surviving loader records and their strings together.
+    return bound['place'](image, bound['streams'](image,funcs), desktop, final=True)
 
 
 def desktop_names(program, desktop, funcs, service_reads=None):
@@ -183,7 +194,7 @@ def prepare(tree, sdk, service_reads=None):
     desktop = None
     for name in [main,*sorted(cohort)]:
         image = exe if name == main else stage['rel']['read_image'](program,name)
-        # Keep all imports, method bodies and offset references dynamic.
+        # The three ABI address points are the only imported class slots.
         # For a sequence only bind pointers to its shared type slot.
         rows = list(addr['slots'](image,targets,shared_classes=True))
         if not rows:

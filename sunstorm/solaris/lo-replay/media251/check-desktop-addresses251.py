@@ -34,7 +34,10 @@ def verify(before, after, exe, excluded, *, private_storage=False, shared_classe
         i = info >> 8
         symbol = before.names[i]
         j = ids.get(symbol)
-        check(j and symbol not in excluded and not addend and info&255 in (3,20)
+        pointer = shared_classes and symbol in ops['abi']['tables']
+        check(j and symbol not in excluded
+              and ((pointer and addend == 8 and info&255 == 3) or
+                   (not pointer and not addend and info&255 in (3,20)))
               and stage['version'](before,i) == stage['version'](exe,j) == 1,
               'ineligible symbol or relocation')
         _,value,size,binding,visibility,index = exe.sy[j]
@@ -58,7 +61,10 @@ def verify(before, after, exe, excluded, *, private_storage=False, shared_classe
             valid = (binding == 33 and symbol.startswith(b'_Z') and
                      section in ('.bss', '.data.rel.ro', '.rodata'))
         check(valid and h[3] <= value and value+size <= h[3]+h[5], 'wrong definition type')
-        if before.image_type == 2:
+        if pointer:
+            check(before.image_type == 3 and size > 8 and section == '.data.rel.ro'
+                  and before.sy[i][1:] == (0,0,17,0,0), 'wrong runtime table import')
+        elif before.image_type == 2:
             check(i == j and info&255 == 20, 'wrong desktop relocation')
         elif shared_classes:
             _, source, width, info_type, visibility, idx = before.sy[i]
@@ -68,11 +74,13 @@ def verify(before, after, exe, excluded, *, private_storage=False, shared_classe
         else:
             check(before.sy[i][1:] == (0,0,16+(binding&15),0,0), 'wrong import')
         keys = ['.got'] if info&255 == 20 else ['.data','.data.rel.ro']
+        if pointer:
+            keys = ['.data.rel.ro']
         destinations = [row[4]+address-row[3] for row in (before.sec[key] for key in keys)
                         if row[3] <= address and address+4 <= row[3]+row[5]]
         check(len(destinations)==1 and not address%4, 'unmapped destination')
         pos, = destinations
-        check(pos not in changed and before.word(pos) == 0 and after.word(pos) == value,
+        check(pos not in changed and before.word(pos) == 0 and after.word(pos) == value+addend,
               'wrong desktop address')
         changed.add(pos)
         struct.pack_into('>I',restored,pos,0)

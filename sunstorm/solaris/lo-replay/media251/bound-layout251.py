@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Place lookup data in the order still needed after fixed desktop bindings."""
+from collections import Counter
 from pathlib import Path
 import runpy
 import struct
@@ -47,7 +48,7 @@ def probes(image, ids):
             yield None, start+8+4*(count+j)
 
 
-def place(image, requests, desktop):
+def place(image, requests, desktop, *, final=False):
     # The desktop also searches module exports. Insert the entries it
     # probes after each eager set, including failed searches. Put names
     # of unresolved calls before those of already bound calls. Keep
@@ -55,11 +56,18 @@ def place(image, requests, desktop):
     # in case the loader resolves everything eagerly.
     strings = dict.fromkeys(range(image.ds[7]))
     symbols = strings.copy()
+    tail = Counter()
     for mode, ids in requests.items():
         for i, _ in probes(image, ids):
             if i is None:
                 continue
-            strings[i] = None
+            if final and mode == 'all':
+                # Only names left after eager and pending requests can
+                # move. Group repeated full-binding probes first, keeping
+                # first occurrence order for equal counts.
+                tail[i] += 1
+            else:
+                strings[i] = None
             if mode != 'pending' or image.sy[i][-1]:
                 symbols[i] = None
         if mode in ('eager', 'pending'):
@@ -67,6 +75,7 @@ def place(image, requests, desktop):
             names = (desktop.names[i] for i in reuse['requests'](desktop, section))
             for i in lookup['walk'](image, names):
                 strings[i] = symbols[i] = None
+    strings.update(dict.fromkeys(i for i,_ in tail.most_common()))
     for order in (strings, symbols):
         order.update(dict.fromkeys(range(len(image.sy))))
     packed = image.pack({i:-j for j,i in enumerate(strings)})

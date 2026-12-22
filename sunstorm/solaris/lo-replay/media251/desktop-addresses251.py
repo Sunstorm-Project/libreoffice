@@ -7,6 +7,7 @@ import struct
 
 here = Path(__file__).resolve().parent
 calls = runpy.run_path(str(here/'resident-calls251.py'))
+abi = runpy.run_path(str(here/'check-class-runtime251.py'))
 stage = calls['stage']
 Elf, Executable, check, main = (stage[k] for k in ('Elf', 'Executable', 'check', 'main'))
 audit = stage['resident']['audit']
@@ -124,12 +125,23 @@ def slots(e, targets, *, shared_classes=False):
         check(v not in seen and not v%4 and index < len(e.sy), 'invalid loader slot')
         seen.add(v)
         name = e.names[index]
-        if not index or addend or name not in targets or stage['version'](e,index) != 1:
+        if not index or name not in targets or stage['version'](e,index) != 1:
             continue
         if shared_classes and sequence_type(name) and kind != 20:
             continue
         address, typ = targets[name]
-        if e.image_type == 2:
+        pointer = shared_classes and name in abi['tables']
+        if pointer:
+            # Only the three matched GCC class descriptors have an audited
+            # nonzero displacement. Keep the executable's GOT dynamic.
+            if e.image_type == 2:
+                continue
+            check(e.image_type == 3 and typ == 1 and kind == 3 and addend == 8
+                  and e.sy[index][1:] == (0,0,17,0,0), 'unexpected class pointer')
+            address += addend
+        elif addend:
+            continue
+        elif e.image_type == 2:
             if kind != 20 or not e.sy[index][-1] or e.sy[index][1] != address:
                 continue
         elif shared_classes:
@@ -142,7 +154,8 @@ def slots(e, targets, *, shared_classes=False):
         if kind not in (3,20):
             continue
         matches = []
-        for section in (('.got',) if kind == 20 else ('.data.rel.ro','.data')):
+        sections = ('.got',) if kind == 20 else ('.data.rel.ro','.data')
+        for section in (('.data.rel.ro',) if pointer else sections):
             h = e.sec[section]
             if h[3] <= v and v+4 <= h[3]+h[5]:
                 offset = h[4]+v-h[3]

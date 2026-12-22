@@ -14264,3 +14264,135 @@ These are cross-build and packaging results. The combined changes
 need a 16 MiB guest comparison including CPU, scrolling, save, reopen,
 rendering, repeated reads and swap. Separate physical tests remain
 outstanding.
+
+### Integrated SS2 measurement of 408 and 409
+
+Use the 407 measurement procedure with the complete 409 package and
+407 as reference. Shut down the 64 MiB installer before starting the
+16 MiB QEMU SPARCstation 2 with Solaris 2.5.1, CDE and eight-plane X.
+Limit disk throughput to 4194304 bytes per second. The cap does not
+reproduce physical device latency. Keep the cross-build idle during
+the run. All 3227 installation files verified, and the UFS trace
+matched 31 phases and 269 attributed file rows.
+
+Each editor ran alone through launch, editing, scrolling, save, exit,
+reopen and exit. Reads cover the guest including swap and read-ahead.
+CPU seconds, major faults and sampled peaks refer to LibreOffice.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 395 | 1256.744 | 273.734 | 210.329 | 102.064 | 149555 | 9640 | 4224 |
+| 407 | 1241.919 | 269.301 | 204.276 | 141.058 | 146397 | 9784 | 4112 |
+| 409 | 1222.164 | 265.547 | 203.593 | 99.506 | 145088 | 9496 | 4112 |
+| Calc 409 | 408.654 | 86.105 | 66.604 | 30.747 | 47809 | 9496 | 3288 |
+| Writer 409 | 388.562 | 82.699 | 60.427 | 31.823 | 45961 | 9408 | 3304 |
+| Draw 409 | 424.947 | 96.742 | 76.562 | 36.936 | 51318 | 9372 | 4112 |
+
+Guest reads fell by 19.755 MiB, including 8.932 MiB at exit. Across
+the six launches reads fell by 7.792 MiB but major faults rose from
+98336 to 98372. Interaction read 152.008 MiB and save read 85.505 MiB.
+Calc alone read 12.164 MiB more overall and had 1054 additional faults.
+The 288 KiB lower suite peak was in Calc. Writer's peak rose by 56 KiB.
+
+The six launch intervals spanned 104.19 to 144.79 host seconds each,
+including automation and settling. QEMU page-ins and host swap-out
+were zero in those windows. Writer save used 2.539 CPU seconds versus
+14.036 in 407 and 2.695 in 400. The earlier spike did not recur.
+Host activity differed across runs. Avoid assigning the entire CPU
+difference to the code change.
+
+Run shared-reads251.py on the matching map, guest and installation
+for each build. Count the first read of each sector separately in
+each launch. The sections below include only installation paths.
+
+| Six launches, MiB | 407 | 409 |
+| --- | ---: | ---: |
+| Total | 505.467 | 503.551 |
+| Repeated | 368.173 | 367.503 |
+| Repeated code | 190.167 | 187.994 |
+| Repeated lookup tables | 70.651 | 72.459 |
+| Repeated read-only data | 55.047 | 54.736 |
+| Other repeated bytes | 52.309 | 52.315 |
+| Repeats in ranges repeated on every launch | 292.361 | 294.671 |
+
+Of those common repeats, soffice.bin contributed 152.695 MiB. The
+drop in installed code size translated to a small reduction in total
+repeated traffic. Most of the reduction in repeated code reads was
+offset by additional lookup table traffic.
+
+Calc preserved 21, the doubling formula and 42. Writer retained both
+paragraphs on two pages. Draw retained the edit and 24 pages. All
+17 content and seven preview checks passed. Seventeen of 25 frames
+matched 407 exactly. The seven changed Writer frames differed in
+2 by 16 pixel rectangles, and Draw selection in a 2 by 17 rectangle,
+consistent with caret positions. Each launch expanded two of 428
+indexed records and accessed zero of 14 deferred defaults. The
+ordinary checks reported zero attributed reads for the monitored
+add-ins, reflection, metadata, registry, database and signing files.
+First use of optional features and physical checks remain separate.
+
+### Private SPARC class address points (410)
+
+Use the 409 inputs and SDK, including the same lookup profile. Repeat
+the pre-class control from 401 with both args.shared_classes = False
+and args.service_reads = None. Build the normal ss2 candidate as in
+404 and run check-shared-classes251.py with --service-reads against
+the control. Repeat the 401 compare function using the 409 and 410
+program directories. Verify the launcher and package the full ISO.
+
+Only clients already requiring the fixed desktop participate. Keep
+standalone tools, both SAL paths, and independent optional modules
+out of the change. Recheck the executable's SysV search chains, the
+three GCC class tables and their type descriptors against the matching
+libstdc++ and the scope of every other possible provider. Require an
+unversioned strong undefined object reference with a SPARC R_SPARC_32
+relocation and an addend of eight in writable .data.rel.ro. This is
+the address just past the two table header words. Leave the desktop
+GOT, dynamic imports and function calls intact. Only these three tables
+permit a nonzero addend.
+
+The first candidate repacked only the editors' string pools after
+fixing the class pointers. It improved all 252 lookup cases against
+the pre-class control but made 13 worse against 409, left 105 equal
+and improved 134. Reject that layout. In the final class pass, repeat
+the existing symbol and string placement for the remaining requests.
+Order the eager requests first, then pending calls, including failed
+desktop lookups in both groups. Only in the remaining full-binding
+tail, order the names by decreasing probe count with first occurrence
+breaking ties. Keep local symbol numbers fixed, reorder versions with
+the global symbols and translate the SysV chains and relocation
+symbol numbers. Keep PLT calls and loader search order intact.
+
+The independent check walks the executable hash chains for every
+removed entry and reconstructs the original files. Negative cases
+include altered import binding and visibility, relocation type,
+offset, destination, seed, and a table header. The check derives
+the inverse global ordering by name from the two images and restores
+the earlier table and relocation numbers before the byte comparison.
+
+All 252 modeled costs improved against the pre-class control. Against
+409, 223 improved and 29 stayed equal. In the combined desktop-first
+eager model with 4 KiB pages and capacity 64, misses fell from 128 to
+104 for Writer, 116 to 105 for Calc and 88 to 85 for Draw. At capacity
+4096 those page counts went from 82 to 79, 78 to 76 and 72 to 71.
+These are projections under the specified access patterns.
+
+Only 60 libraries changed from 409. The desktop remained byte-identical.
+For each changed image, restore_symbols and restore_names on the three
+editors before running the relocation audit against 409. Check the
+symbol definitions, strong and weak imports and dependencies, and
+sum writes from check-resident-core251.py before and after. The
+additional 9117 fixed addresses removed 178 eager name requests.
+Non-PLT writes including the private initializer fell from 433906 to
+424789. The destination count remained 712 distinct 4 KiB pages across
+those libraries. Restricting the set to the 15 changed libraries with
+positive open or reopen bytes in the 409 files.tsv gives 1980 fewer
+writes and the same 346 destination pages. Each library counts once.
+File reads alone do not establish whether every library initialized.
+
+The package passed the 230-image and 16-dependency checks, six
+launcher cases, diagnostics and failure propagation. The ISO verified
+3227 files. The manifest SHA256 is
+1f6352d6cc40c3259d4d86ec6721c4d175cd25e98f515be02b8862d917ab575c.
+Repeat the integrated guest workload after the next batch. Runtime
+savings, optional first uses and physical performance remain unverified.

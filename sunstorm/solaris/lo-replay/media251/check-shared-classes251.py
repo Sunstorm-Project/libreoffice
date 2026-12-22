@@ -42,14 +42,24 @@ def targets(image, other, exe, allowed):
         if v in kept:
             continue
         symbol = image.names[info >> 8]
-        check(symbol in allowed and not addend and symbol not in ops['classes'],
-              'unexpected prebound object')
+        check(symbol in allowed, 'unexpected prebound object')
+        pointer = symbol in ops['tables']
+        if pointer:
+            check(image.image_type == 3 and info&255 == 3 and addend == 8 and
+                  image.sy[info>>8][1:] == (0,0,17,0,0), 'wrong address point')
+            start, _, size = image.sec['.data.rel.ro'][3:6]
+            check(start <= v <= start+size-4, 'misplaced class address point')
+        else:
+            check(not addend and symbol not in ops['classes'], 'unexpected class offset')
         sections = [s for s in ops['addr']['loads'](image) if s[0] == 1 and s[6]&2
                     and s[2] <= v and v+4 <= s[2]+s[4]]
         check(len(sections)==1, 'missing writable segment')
         _, off, addr, *_ = sections[0]
-        check(other.word(off+v-addr) == resolve(exe,symbol), 'executable search mismatch')
-        if ops['addr']['sequence_type'](symbol):
+        address = resolve(exe,symbol)
+        check(other.word(off+v-addr) == address+addend, 'executable search mismatch')
+        if pointer:
+            counts['address points'] += 1
+        elif ops['addr']['sequence_type'](symbol):
             check(info&255 == 20, 'sequence cache reference outside GOT')
             for obj in (image, exe):
                 _,value,size,_,_,index = obj.sy[obj.names.index(symbol)]
@@ -94,6 +104,51 @@ def check_sequence(image, allowed):
     raise ValueError('missing sequence type test')
 
 
+def check_pointers(image, allowed):
+    # Exercise changed addends, symbol binding, destination and seed on
+    # a real editor. The desktop GOT must still go through the loader.
+    data, _, length = image.sec['.data'][3:6]
+    writes = {v for v,_,_ in struct.iter_unpack('>III', image.bytes('.rela.dyn'))}
+    outside = next(v for v in range(data,data+length,4) if v not in writes)
+    names = set()
+    for j,(v,info,_) in enumerate(struct.iter_unpack('>III', image.bytes('.rela.dyn'))):
+        index = info >> 8
+        name = image.names[index]
+        if name not in ops['tables'] or name in names:
+            continue
+        names.add(name)
+        rela = image.sec['.rela.dyn'][4] + j*12
+        start, off, _ = image.sec['.data.rel.ro'][3:6]
+        def refuse(pos, value, reason):
+            b = bytearray(image.b)
+            struct.pack_into('>I', b, pos, value)
+            bad = type(image)(bytes(b))
+            audit['reject'](lambda: list(ops['addr']['slots'](
+                bad, {name:allowed[name]}, shared_classes=True)), reason)
+        for value in (0,4,12):
+            refuse(rela+8, value, 'unexpected class pointer')
+        refuse(rela+4, index<<8 | 20, 'unexpected class pointer')
+        refuse(image.ds[4]+16*index+12, 0x21000000, 'unexpected class pointer')
+        refuse(image.ds[4]+16*index+12, 0x11030000, 'unexpected class pointer')
+        refuse(rela, outside, 'unexpected address seed')
+        refuse(off+v-start, 1, 'unexpected address seed')
+    check(names == ops['tables'], 'untested class pointer')
+
+
+def check_runtime(exe, program):
+    # Change the first offset-to-top field without changing the symbol,
+    # its size or its visibility. The matched ABI check must reject it.
+    abi = ops['abi']
+    key = abi['base']
+    table = b'_ZTV'+key
+    value = exe.sy[exe.names.index(table)][1]
+    addr, pos = exe.sec['.data.rel.ro'][3:5]
+    runtime = stage['Elf']((program/'libstdc++.so.6').read_bytes())
+    damaged = audit['flip'](exe,pos+value-addr)
+    audit['reject'](lambda: abi['verify_tables'](damaged,runtime),
+                    str(('wrong type dispatch',key)))
+
+
 def invalid(old, new, exe, offset, i, excluded):
     verify, reject, flip = (audit[k] for k in ('verify','reject','flip'))
     for label, damaged, blocked in (
@@ -106,6 +161,11 @@ def invalid(old, new, exe, offset, i, excluded):
         # STB_WEAK to STB_GLOBAL, then default to protected visibility.
         b = bytearray(old.b)
         b[old.ds[4]+16*i+field] ^= mask
+        if key in ops['tables']:
+            damaged = type(old)(bytes(b))
+            reject(lambda: verify(damaged,new,exe,excluded,shared_classes=True),
+                   'wrong runtime table import')
+            continue
         eligible, blocked = ops['inventory'](type(old)(bytes(b)))
         check(key in blocked and key not in eligible, 'accepted incompatible class')
     data = bytearray(old.b)
@@ -141,6 +201,19 @@ def compare(a,b,*,unchanged=False):
         check(not outcomes['more'] and outcomes['fewer'], 'lookup cost regression')
 
 
+def restore_symbols(before, after):
+    # Infer the inverse from the two symbol directories, independently
+    # of the order used by the placement pass. Only globals may move.
+    first = before.ds[7]
+    check(first == after.ds[7] and before.names[:first] == after.names[:first],
+          'changed local symbols')
+    indexes = {name:i for i,name in enumerate(after.names) if i >= first}
+    check(len(indexes) == len(after.names)-first and
+          set(before.names[first:]) == indexes.keys(), 'ambiguous editor symbols')
+    order = list(range(first)) + [indexes[key] for key in before.names[first:]]
+    return bound['lookup']['permute'](after,order)[0]
+
+
 def restore_names(before, after):
     # Undo only the string pool and st_name fields. Leave every other
     # byte, including symbol attributes, to the inverse relocation check.
@@ -169,6 +242,7 @@ def verify(control, candidate, *sdk, service_reads=None):
     for program in (old,new):
         stage['verify'](program)
     _, clients, exe, excluded, allowed = ops['select'](control/'tree',sdk)
+    check_runtime(exe,old)
     _, funcs = ops['calls']['inventory'](old)
     desktop = ops['addr']['Executable']((new/main).read_bytes())
     changes = {k for k in a if a[k] != b[k]}
@@ -184,7 +258,8 @@ def verify(control, candidate, *sdk, service_reads=None):
             continue
         y = cls((new/name).read_bytes())
         if name in (main, *stage['apps']):
-            placed = restore_names(x,y)
+            original = y if name == main else restore_symbols(x,y)
+            placed = restore_names(x,original)
             expected = (ops['desktop_names'](new,placed,funcs,service_reads) if name == main else
                         ops['editor_names'](placed,desktop,funcs))
             check(expected.b == y.b, 'desktop or editor lookup placement drift')
@@ -195,9 +270,12 @@ def verify(control, candidate, *sdk, service_reads=None):
         invalid(x,y,exe,offset,i,excluded)
         if name in (*stage['apps'], main):
             check_sequence(x,allowed)
+        if name in stage['apps']:
+            check_pointers(x,allowed)
         totals.update(details)
         writes = audit['core']['writes']
         print(name,len(x.now),len(y.now),writes(x),writes(y),dict(details))
+    check(totals['address points'] > 0, 'untested class dispatch')
     check(totals['sequence'] > 0, 'untested sequence type references')
     print('verified',len(changes),'images',dict(totals))
     compare(old,new)
