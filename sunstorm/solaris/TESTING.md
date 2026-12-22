@@ -12545,3 +12545,49 @@ Calc retained 21, its doubling formula and 42. Writer retained two
 paragraphs and a page break. Draw retained the edit and all 24 pages.
 The observed launch and paging costs remain excessive. Physical
 hardware tests are pending.
+
+### Host context for the six SS2 launch intervals (386)
+
+Use the existing 16 MiB measurement archives with their own UFS
+maps. The host monitor must have been active through each launch.
+This change affects offline reporting only. It adds no guest probes.
+
+    cd lo-replay/ss2-16
+    python3 -IB check-cpu-windows251.py "$candidate" "$candidate_map"
+    bash report-suite251.sh --host-context "$reference" "$reference_map" \
+        "$candidate" "$candidate_map" "$new_report_directory"
+
+Read reference-launches.log and candidate-launches.log alongside
+comparison.log. For a single session use cpu-windows251.py with the
+guest directory followed by --host-context and the UFS map. The usual
+five-column output remains available without this option.
+
+The launch interval includes automation waits up to the last marked
+sample. The CPU brackets bound the QEMU process CPU change around the
+two markers. Poll time measures the cost of collecting ps and vm_stat
+on the Mac. The sample count, time span between first and last poll
+starts, QEMU page-ins and system-wide host swap-out bytes cover only
+polls wholly inside the markers, allowing 10 ms on each boundary.
+Reject a gap exceeding ten seconds inside a launch, a change of host
+page size, decreasing counters or missing boundary coverage. Swap-out
+counters include unrelated Mac activity. Keep them separate from
+guest swap reads. Poll time cannot calibrate emulated CPU time.
+
+The 377 and 384 archives reproduced the existing launch output
+byte for byte. The operation comparison was unchanged. Check the
+boundaries, counter resets, gaps and units with the command above.
+
+| Launch | 377 median poll ms | 384 median poll ms | 377 app CPU s | 384 app CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| Calc open | 14.428 | 49.006 | 19.479 | 81.735 |
+| Calc reopen | 14.952 | 51.964 | 29.014 | 78.748 |
+| Writer open | 14.578 | 10.046 | 19.708 | 14.305 |
+| Writer reopen | 11.888 | 8.554 | 21.957 | 14.728 |
+| Draw open | 13.526 | 8.190 | 29.501 | 15.201 |
+| Draw reopen | 9.095 | 8.391 | 20.594 | 16.328 |
+
+During the first 384 Calc launch the complete polls saw zero Mac
+swap-out bytes. The second saw 2363031552. Both had high poll costs.
+Timing varied within the session. Repeat the same package and order
+before attributing the CPU increase to an application change. These
+are Solaris 2.5.1 QEMU results. Physical checks remain pending.
