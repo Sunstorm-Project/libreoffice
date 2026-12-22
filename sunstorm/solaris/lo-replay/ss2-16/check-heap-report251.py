@@ -21,7 +21,7 @@ data = ['phase 1 2 144 3 600 5 732 0 0', '1 80 30010 10100',
         '2 40 40124 10200', '2 24 30010 103fc']
 out, detail = StringIO(), StringIO()
 with redirect_stdout(out):
-    n, owners, chains, small = api['summarize'](iter(data), 1, 2, resolve, 'calc-first', detail)
+    n, owners, chains, small, _ = api['summarize'](iter(data), 1, 2, resolve, 'calc-first', detail)
 assert n == 1 and owners == {'vcl/source/app/test.o':104, 'libconfigmgrlo.so':40}
 assert sum(small.values()) == 2 and sum(chains.values()) == 144
 assert out.getvalue().split() == 'calc-first 144 3 80 600 5 732 2 0 0'.split()
@@ -64,4 +64,22 @@ for queries in (['libsc.so='], ['=foo'], ['a', 'a'], ['missing=foo'], ['a\tb']):
     except ValueError:
         continue
     raise AssertionError(queries)
+
+# A process beginning at marker 11 closes its first interval at Writer open.
+edit = ['phase 3 12 144 3 150 6 200 0 0', '11 80 3 1 1', '12 40 2', '12 24 2']
+with redirect_stdout(StringIO()):
+    *_, cohorts = api['summarize'](iter(edit), 11, 12, stack.__getitem__, 'writer-edit', StringIO())
+assert cohorts == {(0, 'other.so'): [80, 1], (1, 'libsc'): [64, 2]}
+markers = ('writer-open', 'writer-edit', 'writer-break')
+output = StringIO()
+prior = {(0, 'other.so'): [120, 2]}
+api['write_cohorts'](output, markers, 1, prior, cohorts)
+assert output.getvalue().splitlines() == [
+    'writer-edit\twriter-open\tother.so\t80\t1', 'writer-edit\twriter-edit\tlibsc\t64\t2']
+for old, new in [(cohorts, [81, 1]), (cohorts, [80, 2]), ({}, [0, 1])]:
+    try:
+        api['write_cohorts'](output, markers, 2, old, {(0, 'other.so'): new})
+    except ValueError:
+        continue
+    raise AssertionError('an earlier cohort grew')
 print('heap trace reader checked 6 launches, 25 checkpoints, cohorts, call chains and malformed inputs')

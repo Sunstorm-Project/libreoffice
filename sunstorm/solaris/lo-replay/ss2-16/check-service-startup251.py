@@ -1,9 +1,9 @@
 """Verify per-launch registration coverage and setup-only cache traffic."""
 from pathlib import Path
+import argparse
 from collections import Counter
 import re
 import runpy
-import sys
 import xml.etree.ElementTree as ET
 
 here = Path(__file__).resolve().parent
@@ -50,7 +50,7 @@ def verify_factories(key, raw, initial, opened):
     print(key,'constructor storage',size,capacity,'active cache bytes',allocated)
 
 
-def check(tree, install, vm, ufs):
+def check(tree, install, vm, ufs, *, curve_ram=16):
     program = tree/'libreoffice/program'
     implementations = set()
     names = set()
@@ -93,7 +93,7 @@ def check(tree, install, vm, ufs):
     expected_dirs = {'fontdirs251 installed'}
     if installed_fonts and b'fontdirs251 local' in (program/'libfontconfig-lo.so.1.16.1').read_bytes():
         expected_dirs.add('fontdirs251 local')
-    run = cost['measure'](vm, ufs)
+    run = cost['measure'](vm, ufs, curve_ram=curve_ram)
     print('launch registrations singleton_records opened reused names_B added_services retired cache_read_B input_fonts_B')
     seen = set()
     for app,(folder,_,_) in cost['suite']['apps'].items():
@@ -159,4 +159,9 @@ def check(tree, install, vm, ufs):
 
 
 if __name__ == '__main__':
-    check(*map(Path,sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('tree', 'install', 'vm', 'ufs'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('--curve-ram', type=int, choices=(16, 32, 48, 64), default=16)
+    args = parser.parse_args()
+    check(args.tree, args.install, args.vm, args.ufs, curve_ram=args.curve_ram)

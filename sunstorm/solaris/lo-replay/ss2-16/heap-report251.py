@@ -156,6 +156,18 @@ def frame_filters(queries, symbols):
     return result
 
 
+def write_cohorts(stream, checkpoints, index, previous, current):
+    """The snapshot at each marker closes the preceding allocation interval."""
+    for (born, bucket), (size, blocks) in sorted(current.items()):
+        # A resize starts a new lifetime, even at the same address. No closed
+        # interval can gain bytes or blocks, including after it reached zero.
+        if born < index:
+            old_size, old_blocks = previous.get((born, bucket), (0, 0))
+            if size > old_size or blocks > old_blocks:
+                raise ValueError(f'{checkpoints[index]}: growing cohort {checkpoints[born]} {bucket}')
+        print(checkpoints[index], checkpoints[born], bucket, size, blocks, sep='\t', file=stream)
+
+
 def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=None):
     tokens = next(trace).split()
     if len(tokens) != 10 or tokens[0] != 'phase':
@@ -167,7 +179,7 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
     sites = Counter()
     sizes = Counter()
     owners = Counter()
-    birth = Counter()
+    cohorts = {}
     small = Counter()
     count = Counter()
     groups = {}
@@ -198,6 +210,9 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
         caller_site = next((pos for name,pos in stack if name == caller), 'none')
         key = group, caller, direct, site, caller_site
         bucket = subsystem(caller, direct, size)
+        retained = cohorts.setdefault((born - start, bucket), [0, 0])
+        retained[0] += size
+        retained[1] += 1
         row = groups.setdefault(bucket, [0]*7)
         row[0] += size
         row[1] += 1
@@ -209,11 +224,13 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
         sizes[key] += size
         count[key] += 1
         owners[caller] += size
-        birth[born] += size
         if size <= 64:
             small[caller] += 1
         sites[' > '.join(dict.fromkeys(k for k, _ in stack))] += size
-    if sum(owners.values()) != live or sum(birth.values()) != live or sum(count.values()) != blocks:
+    startup = sum(pair[0] for (interval, _), pair in cohorts.items() if interval == 0)
+    if (sum(owners.values()) != live or sum(count.values()) != blocks
+            or sum(pair[0] for pair in cohorts.values()) != live
+            or sum(pair[1] for pair in cohorts.values()) != blocks):
         raise ValueError(f'{tag}: live totals differ')
     if frames:
         for queries in filters.values():
@@ -224,12 +241,12 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
             print(tag, label, *stats, sep='\t', file=totals)
     for key,size in sizes.most_common():
         print(tag, *key, size, count[key], sep='\t', file=details)
-    print(tag, live, blocks, birth[start], high, calls, churn, sum(small.values()),
+    print(tag, live, blocks, startup, high, calls, churn, sum(small.values()),
           missed, replaced, sep='\t')
-    return launch, owners, sites, small
+    return launch, owners, sites, small, cohorts
 
 
-def analyze(vm, program, link, details, paths, totals, tracefile, symbols, frames=None):
+def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifetimes, frames=None):
     _, objects = core['layout']((program/'soffice.bin').read_bytes(), link)
     groups, tags = phases()
     if (vm/'tags52').read_text().splitlines() != [f'{i} {tag}' for i,tag in enumerate(tags, 1)]:
@@ -241,6 +258,7 @@ def analyze(vm, program, link, details, paths, totals, tracefile, symbols, frame
           'roundup8_B',sep='\t',file=totals)
     if frames:
         print('tag', 'frame', 'live_B', 'blocks', sep='\t', file=frames[1])
+    print('tag', 'birth_interval', 'group', 'live_B', 'blocks', sep='\t', file=lifetimes)
     with tracefile.open() as trace:
         for seq,(app, mode, first, checkpoints) in enumerate(groups, 1):
             folder = vm / ('results' if app == 'calc' else 'warm-'+app)
@@ -248,10 +266,14 @@ def analyze(vm, program, link, details, paths, totals, tracefile, symbols, frame
             begin = next(trace).split()
             if begin != ['begin', str(seq), str(first), '0']:
                 raise ValueError(f'failed allocator check {begin}')
+            previous = {}
             for phase,tag in enumerate(checkpoints,first):
-                number, owners, sites, small = summarize(trace, first, phase, resolve, tag, details, totals, frames)
+                number, owners, sites, small, current = summarize(
+                    trace, first, phase, resolve, tag, details, totals, frames)
                 if number != seq:
                     raise ValueError(f'unexpected process {number}')
+                write_cohorts(lifetimes, checkpoints, phase - first, previous, current)
+                previous = current
                 for label,table in [('caller_bytes',owners),('stack_bytes',sites),('small_count',small)]:
                     for name,n in table.most_common(50):
                         print(tag, label, n, name, sep='\t', file=paths)
@@ -279,9 +301,10 @@ if __name__ == '__main__':
     args.report.mkdir()
     with ((args.report/'sites.tsv').open('x') as details,
           (args.report/'paths.tsv').open('x') as paths,
-          (args.report/'groups.tsv').open('x') as totals):
+          (args.report/'groups.tsv').open('x') as totals,
+          (args.report/'lifetimes.tsv').open('x') as lifetimes):
         def report(frames=None):
-            analyze(args.vm, args.program, args.link, details, paths, totals, args.trace, symbols, frames)
+            analyze(args.vm, args.program, args.link, details, paths, totals, args.trace, symbols, lifetimes, frames)
 
         if filters:
             with (args.report/'frames.tsv').open('x') as stream:

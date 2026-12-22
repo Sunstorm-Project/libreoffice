@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MPL-2.0
 """Check lifetime discovery counters and sampling gaps in marked SS2 runs."""
+import argparse
 from collections import Counter
 from pathlib import Path
 import re
 import runpy
-import sys
 import xml.etree.ElementTree as ET
 
 here = Path(__file__).resolve().parent
@@ -95,9 +95,9 @@ def sample(vm, app, mode, log):
           'user_ms', user, 'system_ms', kernel, 'major', faults)
 
 
-def report(tree, vm, ufs):
+def report(tree, vm, ufs, *, curve_ram=16):
     files, inventory = catalog(tree)
-    run = cost['measure'](vm, ufs)
+    run = cost['measure'](vm, ufs, curve_ram=curve_ram)
     print('launch filters types indexed repeat expanded direct projected_minus_expanded')
     for app in cost['apps']:
         for mode in ('open', 'reopen'):
@@ -113,4 +113,9 @@ def report(tree, vm, ufs):
 
 
 if __name__ == '__main__':
-    report(*map(Path, sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('tree', 'vm', 'ufs'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('--curve-ram', type=int, choices=(16, 32, 48, 64), default=16)
+    args = parser.parse_args()
+    report(args.tree, args.vm, args.ufs, curve_ram=args.curve_ram)

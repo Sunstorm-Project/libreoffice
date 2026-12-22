@@ -12178,3 +12178,86 @@ size increased by 6,536 bytes including 5,378 bytes of extra alignment
 space between load segments. Text grew by 624 bytes. Both layouts span
 125 pages at 4 KiB or 63 pages at 8 KiB. Segment spans do not measure
 residency. Combined SS2 emulation and physical checks remain pending.
+
+### Allocation lifetimes in the integrated desktop (381)
+
+Use the 380 package and repeat the private 321 diagnostic with the 377
+workload. The application package remains unchanged. Run heap-stage251.py
+to add the probe and instrument the private launcher. The resulting
+3,227-file manifest has SHA256
+afb58d451d3959d0a31e392bcbceb07bf67ce905938aa3a98cd5d48c3502a931.
+Use the same probe, host plugin, paired-ufs251.sh and phase sequence as
+321. Verify the 64 MiB development setting in Solaris and eight X planes.
+Use one fresh SS2 overlay with the 4 MiB/s disk limit. Do not compare
+instrumented timings with ordinary runs.
+
+Run check-heap-report251.py and repeat the heap-report251.py command
+from 313. Use the 365 trial map with the verified 380 desktop text
+digest 7e692ebf50ad4beaddb6a4f56207a40a80f4e7fc77b41803ea6bbe8ec3637225.
+The 75,419 spans cover all executable text. Include the unstripped Calc
+link with matching text from 315 and the following selectors.
+
+    --frame libsclo.so=ScTableStyleGenerator --frame svxacorr.o \
+    --frame libconfigmgrlo.so --frame libuno_cppu.so.3
+
+The lifetimes.tsv report groups each live allocation by the checkpoint
+that ended its allocation interval and the group from groups.tsv. For
+example, writer-edit at writer-save counts surviving requests between
+open and the first edit. A resize begins a new lifetime. Closed groups
+can lose bytes or blocks. Increases and reappearing groups fail the
+reader checks. Histories reset at launch. An interval includes unrelated
+work before the next marker. A surviving request need not be resident
+or still useful. A SAL page can serve multiple callers.
+
+The archived 321 summary, groups and stack path totals reproduced
+byte for byte. Use --curve-ram 64 with check-service-startup251.py and
+discovery-use251.py for the development run. Their default 16 MiB mode
+reproduced both original 377 reports. The explicit 64 MiB mode rejected
+the 16 MiB capture. Repeat menu-use251.py, saved document verification,
+compare-suite251.py check_render and check-preview-pixels251.py with
+the 377 frames as the reference for the preview strips.
+
+#### SS2 results for the instrumented 380 package
+
+One Solaris 2.5.1 QEMU development session completed all six launches.
+Amounts below are live requested bytes at the named checkpoint. The last
+column counts only requests from the opening interval still live at save.
+The comparison spans all changes since 321.
+
+| Editor and phase | 321 | 381 | From open at save |
+| --- | ---: | ---: | ---: |
+| Calc open | 3664896 | 2638487 | |
+| Calc save | 4421495 | 3397050 | 2594074 |
+| Calc reopen | 4212363 | 3174890 | |
+| Writer open | 3405774 | 2371775 | |
+| Writer save | 4181869 | 3149402 | 2334930 |
+| Writer reopen | 3765840 | 2740649 | |
+| Draw open | 4816008 | 3176017 | |
+| Draw save | 5301993 | 3692314 | 3101375 |
+| Draw reopen | 4863263 | 3237232 | |
+
+At save, 98.3%, 98.4% and 97.6% of the opening requests by size were
+still live. In groups.tsv the retained opening bytes for libconfigmgrlo
+fell by 313120, 313870 and 313050 respectively. The separate SAL 4080
+byte chunk group fell by 240720, 236640 and 244800. The xmlreader group
+rose by 63159, 63063 and 68264. Objects can move between groups when
+link maps change. These counts exclude allocator overhead. At save the
+three traces reported 2, 2 and 4 unmatched releases and 64, 72 and 159
+replaced addresses. Treat totals as observations from the probe.
+
+The first Calc formula interval still accounted for 465723 bytes at
+save, the first Writer edit for 592845 and Draw selection for 107718.
+Stacks through ScTableStyleGenerator held 187228 bytes in 3439 requests
+at Calc open and save, and 187176 at reopen. Stacks through svxacorr.o
+held 85446 bytes in Writer and 84726 in Draw at save. Inclusive stacks
+overlap and can include shared pools. Do not count them as savings.
+
+The menu and service checks passed. Each process indexed 428 filter and
+type records and expanded two. Of 261 schema groups, Calc loaded 58 and
+59, Writer 107 and 107, and Draw 55 and 57 on open and reopen. All 17
+content checks and seven Draw preview comparisons passed. Sixteen of 25
+full frames matched 377. Differences occupied eight 2 by 16 Writer
+rectangles and one 2 by 17 Draw selection rectangle at caret locations.
+Calc kept 21, the formula and 42. Both Writer paragraphs and all 24 Draw
+pages including the edit survived. Low-memory CPU, paging, optional
+feature activation and physical checks remain separate.
