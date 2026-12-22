@@ -23,7 +23,7 @@ def sections(path):
     return image, headers, names
 
 
-def functions(path, expected=None):
+def functions(path, expected=None, *, binding=False):
     image, headers, names = sections(path)
     idx = names.index('.text')
     text = headers[idx]
@@ -42,7 +42,10 @@ def functions(path, expected=None):
         pos = addr-text[3]+text[4]
         if not text[4] <= pos < pos+length <= text[4]+text[5]:
             raise ValueError(name)
-        yield name, pos, length
+        if binding:
+            yield name, pos, length, info >> 4
+        else:
+            yield name, pos, length
 
 
 def weights(elf, trace):

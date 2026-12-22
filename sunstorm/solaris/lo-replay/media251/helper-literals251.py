@@ -3,6 +3,7 @@
 from pathlib import Path
 from collections import Counter
 import re
+import runpy
 import sys
 
 # Preserve the bootstrap type generator's registration order, including
@@ -74,6 +75,7 @@ def rewrite(text, identity, frequency, common):
 
 def generate(source, dest):
     dest.mkdir()
+    accessors = runpy.run_path(str(Path(__file__).with_name('type-accessors251.py')))['accessors']
     files = total = 0
     headers = {f: f.read_text() for f in sorted(source.rglob('*.hpp'))}
     occurrences = Counter(value for text in headers.values()
@@ -87,6 +89,8 @@ def generate(source, dest):
         if count:
             path = dest/header.relative_to(source)
             path.parent.mkdir(exist_ok=True, parents=True)
+            if 'the_buffer.makeStringAndClear()' not in original:
+                output = accessors(output)
             path.write_text(output)
             files += 1
             total += count

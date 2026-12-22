@@ -14049,3 +14049,91 @@ Manifest SHA256 is
 76504498840bc8ea6d3378299f8b4c8b87f47c60253b61455b5355b70712fe3d.
 Measure the combined 401 through 407 package against 400 and 395
 under 16 MiB before drawing conclusions about paging.
+
+### Share generated UNO type bodies within each SPARC link (408)
+
+Use the 407 package as the control. The SPARC compiler specialized
+inline type getters by dropping a dummy overload parameter. The
+resulting local .isra functions occupied separate text in each object.
+In the full desktop link 1035 local functions shared 71 combinations
+of mangled spelling and length. They covered 1945636 text bytes.
+Relocations and machine instructions can differ between instances.
+The linker must select definitions through C++ linkage. Never merge
+code by name or length alone.
+
+type-accessors251.py puts the GCC noclone attribute on the generated
+getter and its construction operator. Keep normal optimization for
+the callers and all other code. Leave parameterized types alone.
+For the permanently linked helper, use the 407 procedure and updated
+helper-literals251.py on the comprehensive headers. The desktop uses
+only the 84 ordinary bootstrap definitions in its private include tree.
+The installed headers and upstream generator remain unchanged.
+
+#### Desktop rebuild
+
+Start with the 367 desktop sources and profile updated through 400,
+including the current command provider. The original trial directory
+must contain exec, soffice.bin and exec.map from the same link.
+Use the original source tree and configured gbuild directory.
+
+    python3 -IB "$media/type-desktop251.py" "$src" "$build" "$work/desktop" \
+        "$work/desktop/profile" "$work/linked/trial" "$work/types" 3
+
+The recipe matches the full symbol image to the stripped text digest,
+walks the GNU link map and checks the selected object list. It requests
+the original compiler commands from gbuild. Require byte-identical
+control objects before replacing any profile inputs. Review the new
+contributor set after an upstream or toolchain change. For this run
+377 stock and 134 customized units matched. The source export had no
+Git metadata. The permanent recipe selected the same contributors
+and reproduced all 1022 build and control commands after translating
+source and output directories. The command provider source and header
+were also compared byte for byte.
+
+Use the 384 independent link with the new profile and preceding
+entry, bind, pool and adapter objects. Check the adapter and both
+control hashes before running the regular class-runtime251.sh link
+in a new directory. Use the following control.sha256 for this profile.
+
+    5b151298cc198ca6772009aa37d2b03a1c2ed2c5064e00be3b995f8888bf302a  control/soffice.bin
+    2784706b83fcc5f568b4cf1bcdd10b7c8a5f3df7ebbf2f346790953ce021d6e9  control/libsofficeapp.so
+
+The stripped trial SHA256 was
+a7032f4d48216a6a04195ebbe5156447b74b25229eb52e26f7a786e336fb5bfa.
+Compare dynamic symbol multiplicities by name, binding, type,
+visibility, definition status and version. Both pairs matched,
+17842 entries for control and 17851 for trial. For the plain programs
+use the corresponding 407 and 408 stage scripts and inputs, following
+384 with shared_classes disabled and service_reads set to None as well.
+Run the exact refresh from 387. Both checks moved 3435 offsets.
+Replace the desktop pair, names.order and the 407 registry group.
+Use the normal ss2 stage with all bindings and lookup passes enabled.
+
+#### Results before runtime measurement
+
+| Image | Original .text bytes | New .text bytes | Original file bytes | New file bytes |
+| --- | ---: | ---: | ---: | ---: |
+| soffice.bin | 39104908 | 36544836 | 52593656 | 49981528 |
+| libuno_cppuhelpergcc3.so.3 | 644168 | 573284 | 946904 | 878320 |
+
+The generated type functions are only part of the change. To inspect
+it, iterate block-order251.py functions with binding=True, group by
+file offset and size and exclude spans with aliases. Count local names
+containing cppu_detail_getUnoType, TypeclEv or static_typeEPv. Their
+desktop spans went from 2267912 to 264808 bytes. Other code and
+exception tables also changed. type-desktop251.py duplicates returned
+no matching groups in the final desktop. The full 407 symbols with
+the new executable and the new attribution map with the 407 executable
+were rejected. All 74896 contributions matched the installed desktop.
+
+The helper retained its ABI. Four stale helper substitutions failed
+verification. The host ASan and UBSan comparison covered 337 types
+and 592 direct members on first and repeat access. All 62 installed
+images that changed retained dependencies, SONAME, definitions, strong
+imports and weak imports. Only the two images above changed length.
+The stage audited 230 images and 16 SDK dependencies. Six launcher
+cases, diagnostics, failure propagation, source checks and all 3227
+ISO file checks passed. The manifest SHA256 is
+39f8d129e326eab3f6a512deb06d85a2b2141b9e3ea49dbe1eaa492f7662063f.
+Measure the new executable and libraries together before assigning
+any change to RAM, guest reads or latency.

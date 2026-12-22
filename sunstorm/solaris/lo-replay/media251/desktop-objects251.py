@@ -177,6 +177,30 @@ def native(group, flags, src, build, stem, unit, recipe):
     return args
 
 
+def gbuild_unit(table, src, generated, changed, unit, target):
+    stem, file, options = unit
+    group, *modes = options.split('+')
+    if group not in ('gbuild', 'speed', 'stock'):
+        raise ValueError(options)
+    args = table[stem].copy()
+    args[args.index('-o')+1] = str(target)
+    source = src/(stem+'.cxx')
+    if file:
+        args[args.index('-c')+1] = str(generated/file)
+        args[1:1] = ['-I'+str(generated), '-I'+str(source.parent)]
+    elif (changed/(stem+'.cxx')).is_file():
+        args[args.index('-c')+1] = str(changed/(stem+'.cxx'))
+        args.extend(['-iquote', str(source.parent)])
+        if stem == 'vcl/source/helper/commandinfoprovider':
+            args.extend(['-iquote', str(generated)])
+    if group == 'gbuild':
+        args.append('-Os')
+    if 'headers' in modes:
+        root = generated/'config' if file.startswith('config/') else generated
+        args.insert(1, '-I'+str(root/'include'))
+    return args
+
+
 def rebuild(pack, src, build, out, jobs):
     fixed, generated = pack/'fixed', out/'sources'
     work, units = inventory(fixed)
@@ -243,22 +267,7 @@ def rebuild(pack, src, build, out, jobs):
         target.parent.mkdir(parents=True, exist_ok=True)
         cwd = src
         if group in ('gbuild', 'speed'):
-            args = table[stem].copy()
-            args[args.index('-o')+1] = str(target)
-            source = src/(stem+'.cxx')
-            if file:
-                args[args.index('-c')+1] = str(generated/file)
-                args[1:1] = ['-I'+str(generated), '-I'+str(source.parent)]
-            elif stem in rewritten:
-                args[args.index('-c')+1] = str(changed/(stem+'.cxx'))
-                args.extend(['-iquote', str(source.parent)])
-                if stem == str(provider.with_suffix('')):
-                    args.extend(['-iquote', str(generated)])
-            if group == 'gbuild':
-                args.append('-Os')
-            if 'headers' in modes:
-                root = generated/'config' if file.startswith('config/') else generated
-                args.insert(1, '-I'+str(root/'include'))
+            args = gbuild_unit(table, src, generated, changed, units[name], target)
         elif group in ('native', 'data', 'nss'):
             unit = generated/file
             cwd = unit.parent

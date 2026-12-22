@@ -135,14 +135,14 @@ def stage_order(folder, program, ordered, image, elf, require):
 
 
 def helper_baseline(source, name, image, elf, require):
-    # Verify the stock ordered build and all three links. The literal overlay
-    # changes only internal storage, including some local SPARC relocations.
+    # Verify the stock ordered build and all three links. The private overlay
+    # changes bootstrap type generation and some local SPARC relocations.
     base, control, unwind, shared = (source/mode/name for mode in
                                     ('baseline', 'control', 'unwind', 'shared'))
     data = base.read_bytes()
     expected = control.read_bytes()
     digest = sha256(data + expected + unwind.read_bytes() + shared.read_bytes()).hexdigest()
-    require(digest == '7d1e7bed272c7ea62f95d53b5f3d4dbdafa6c749c2fd8a75a03d5bd67d905ce5',
+    require(digest == '44f0af64f74703e179552e98d29a99bd49317b190b0d5f6efdb6f4b50b0b1ced',
             'review helper literal links')
     original, current = image(base), image(control)
     require(all(getattr(original, k) == getattr(current, k)
