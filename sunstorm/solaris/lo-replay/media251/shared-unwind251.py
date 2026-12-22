@@ -134,6 +134,23 @@ def stage_order(folder, program, ordered, image, elf, require):
         path.write_bytes(data)
 
 
+def helper_baseline(source, name, image, elf, require):
+    # Verify the stock ordered build and all three links. The literal overlay
+    # changes only internal storage, including some local SPARC relocations.
+    base, control, unwind, shared = (source/mode/name for mode in
+                                    ('baseline', 'control', 'unwind', 'shared'))
+    data = base.read_bytes()
+    expected = control.read_bytes()
+    digest = sha256(data + expected + unwind.read_bytes() + shared.read_bytes()).hexdigest()
+    require(digest == '7d1e7bed272c7ea62f95d53b5f3d4dbdafa6c749c2fd8a75a03d5bd67d905ce5',
+            'review helper literal links')
+    original, current = image(base), image(control)
+    require(all(getattr(original, k) == getattr(current, k)
+                for k in ('needed', 'defs', 'refs', 'weak_refs'))
+            and contract(elf(data)) == contract(elf(expected)), 'helper literal interface')
+    return data
+
+
 def stage(root, program, image, require, fonts=None, service_links=None,
           documents=None, registry_links=None):
     layout = runpy.run_path(str(here/'lookup-layout251.py'))
@@ -189,6 +206,8 @@ def stage(root, program, image, require, fonts=None, service_links=None,
                         contract(elf(baseline.read_bytes())) == contract(elf(expected)),
                         'type directory interface changed')
                 expected = baseline.read_bytes()
+            elif name == 'libuno_cppuhelpergcc3.so.3':
+                expected = helper_baseline(source, name, image, elf, require)
             elif name in services:
                 expected += bytes(padding.get(name, 0))
             require(target.read_bytes() == expected, ('custom client', name))

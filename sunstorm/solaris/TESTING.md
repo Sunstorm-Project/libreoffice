@@ -13964,3 +13964,88 @@ diagnostics, error propagation and 3227 ISO files passed. Manifest
 SHA256 is 52e72f87cb77e56c83d0f74b62f587e62bb10aa88464a96c39a98af2df051568.
 Verify edits, save, reopen, file properties, notifications and paging
 with this new provider on Solaris before assigning runtime savings.
+
+### Read-only metadata for the private UNO helper (407)
+
+Start with the 406 package. In the 405 diagnostic, opening Calc and
+Writer each retained 45107 bytes across 436 requests with
+typelib_typedescription_newMIInterface on the stack. Draw retained
+46893 bytes across 455 requests. The frames included generated
+cppu_detail_getUnoType functions. In the 400 launch trace the helper's
+text represented 13.832 MiB of repeated reads, including read-ahead.
+A whole SAL string chunk can serve multiple callers. Neither figure
+measures the cost of the generated names alone.
+
+Keep the comprehensive bootstrap interfaces, methods, dependency
+order, registration and provider callbacks. In the helper's private
+include tree only, replace constant ASCII name construction with
+compile-time UTF-16 SAL literals. Use one record per declaring header
+for its private names and one shared record for names used in at least
+four headers. The 70 common fields occupy about 4 KiB. Use the standard
+_ustr operator for names shared across two or three headers. Runtime
+type arguments and provider-supplied names continue to use their
+original storage. The helper must stay loaded while its type data is
+in use, as it does in the fixed desktop.
+
+#### Reproduce the helper
+
+Use the 396 registry inputs and the 362 ordered helper. In addition,
+supply the helper-order251.sh command log, the service storage source
+tree from 310 and the 320 query-bases.py source tree. The service and
+query roots each contain cppuhelper/source. The registry reader from
+344 supplies the type manager. The current registry command supersedes
+the four-argument invocation in 396. Use fresh output directories.
+
+    bash "$media/registry-unwind251.sh" "$standard/shared" "$reader" "$helper" "$work" \
+        "$commands" "$service" "$query"
+    bash "$media/check-helper-literals251.sh" "$work/include" "$native"
+    for mode in baseline control unwind shared; do
+        mkdir -p "$inputs/runtime/registry/$mode"
+        cp "$work/$mode"/lib*.so* "$inputs/runtime/registry/$mode/"
+    done
+
+Reproduce the original 26 SPARC helper objects and the ordered helper
+link before substituting the private generated headers. Preserve the
+service manager's final -Os override after gbuild's -O2. Omitting that
+override failed the control object comparison. The overlay recognized
+4321 declarations across 337 UDK headers. Build all 15 registry links.
+The other four libraries in each mode matched 406 byte for byte.
+
+The native comparison uses the real host UNO and SAL libraries and
+compiles both sets of declarations with ASan and UBSan. All 222
+interfaces, 592 direct methods and attributes, and 115 other types
+matched on first and repeated use. The comparison covers inheritance,
+member order, argument names, types and direction, return types,
+exceptions, attributes, compound layouts and enumerations. It includes
+the four parameterized structures. Of the distinct name addresses
+visited, 17 used static storage in the control versus 1323 in the
+trial. This exhaustive test exercises more types than a normal edit
+session and cannot establish an application heap reduction.
+
+#### Cross-build and package
+
+| Helper variant | Text bytes | Read-only data bytes | Dynamic relocations | Shared file bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 406 | 771100 | 43152 | 4054 | 1050280 |
+| Separate literals | 654484 | 62424 | 4526 | 961292 |
+| Per-header records | 649356 | 62424 | 4288 | 952148 |
+| Shared and per-header records | 644168 | 64032 | 4267 | 946904 |
+
+The selected image adds 213 relative relocations and 1068 writable
+bytes across .got and .data before page rounding. The relocation
+counts above are for .rela.dyn. The 1238 absolute and 45 global data
+relocations were unchanged. Check the exception frames and all three
+links as in 396. For the helper also verify the baseline against the
+original installation and the pinned four-image digest. Substituting
+a stale image at each position failed verification.
+
+Use the same ss2 stage, launch, source and ISO checks as in 406.
+The only installed change was libreoffice/program/libuno_cppuhelpergcc3.so.3.
+The 638 definitions, 217 strong and eight weak imports, and 16
+dependencies remained unchanged. The package checked 230 office
+images, 16 SDK dependencies, six launcher simulations, diagnostics,
+error propagation and 3227 files including execute permissions.
+Manifest SHA256 is
+76504498840bc8ea6d3378299f8b4c8b87f47c60253b61455b5355b70712fe3d.
+Measure the combined 401 through 407 package against 400 and 395
+under 16 MiB before drawing conclusions about paging.
