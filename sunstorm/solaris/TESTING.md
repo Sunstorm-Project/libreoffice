@@ -14869,3 +14869,80 @@ additions and retirements and requires at most nine live previews
 for this screen and fixture. The 342 trace passed --indexed and
 failed --runs as expected. Compare the 16 MiB workload separately
 against 413. Cache payloads do not measure filesystem traffic or RSS.
+
+### Integrated SS2 measurement of builds 415 and 416 (417)
+
+Verify the 416 manifest from the ISO and the private UFS installation.
+All 3227 files passed. Use the same installed base with separate fresh
+overlays. Run one guest at a time under QEMU with Solaris 2.5.1, CDE,
+eight-plane GX and a 4194304 B/s disk throughput limit for each test.
+A throughput cap does not reproduce the latency of physical SCSI.
+
+#### Draw navigation at 64 MiB
+
+Run preview-trip251.sh with the 24-page fixture. Compare the full RGB
+frames named first, out8, out16, last, back16, back8 and return with
+342. All seven matched exactly. Both runs rendered 24 thumbnails once
+each and issued 24 writes and 17 reads. Each image used eight to eleven
+colors. The normal pool retained zero bitmap bytes and the compactor
+never started.
+
+| Cache counter in bytes | 342 | 416 |
+| --- | ---: | ---: |
+| Live storage per thumbnail | 12741 | 292 to 316 |
+| Peak retained bitmap storage | 114669 | 2772 |
+| Record payload per thumbnail | 11717 to 11729 | 252 to 276 |
+| Total written | 281332 | 6360 |
+| Total read | 199281 | 4488 |
+
+The cache counters exclude temporary rendering, allocator overhead
+and disk block rounding. Initial rendering still produced 46740 bytes
+per page. Busy or high-color images can cost much more. This test
+measures the preview cache on the development guest only.
+
+#### Application workload at 16 MiB
+
+Repeat 414 with the 413 control and the 416 package, including the
+matching UFS maps and report-suite251.sh --host-context. Solaris
+confirmed 16 MiB and eight display planes. All 31 phases and 269 file
+records matched. Guest reads and writes cover the whole system and
+include swap and read-ahead. CPU, faults, peak sampled RSS and heap
+extent cover LibreOffice. The editor rows describe 416.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 386 replay | 1355.002 | 301.113 | 231.122 | 182.307 | 158815 | 9360 | 4360 |
+| 413 | 1226.608 | 261.281 | 200.692 | 98.241 | 145740 | 9516 | 4008 |
+| 416 | 1245.530 | 267.340 | 202.882 | 100.450 | 148211 | 9448 | 3928 |
+| Calc | 414.886 | 86.289 | 66.576 | 30.700 | 48589 | 9368 | 3184 |
+| Writer | 393.998 | 82.914 | 60.280 | 31.569 | 46981 | 9448 | 3176 |
+| Draw | 436.646 | 98.137 | 76.025 | 38.181 | 52641 | 9336 | 3928 |
+
+Against 413, the six launches read 849.791 MiB, up 25.506 MiB.
+Interaction dropped from 156.710 to 154.290 MiB and saves from
+86.524 to 82.121 MiB. Reads from the installation during launches
+totaled 516.737 MiB including 381.893 MiB repeated within a launch.
+Repeated text reached 194.46 MiB versus 188.61 previously. This
+comparison found no net paging improvement from the smaller build.
+
+Launch windows ranged from 116.95 to 184.97 host seconds including
+automation and settling. No QEMU page-ins were observed. The host
+swapped out 1437.81 MiB during the three initial opens combined and
+zero during the reopens. The 413 launch windows recorded no host
+swap-out. These runs cannot isolate code effects on latency or CPU.
+
+Calc Page Down and return read 4741 KiB versus 12232 in 413. Return
+faults fell from 565 to 80. The first recurring viewport samples
+appeared at 1.535 and 1.028 seconds for Calc, 0.518 and 0.510 for
+Writer, and 1.029 and 0.518 for Draw. The sampling interval was
+about half a second. The earlier 409 run also had a fast Calc return.
+
+All 17 content checks passed, including save and reopen. Calc kept
+21, the doubling formula and 42. Writer kept both paragraphs on two
+pages and Draw kept the edit and 24 pages. All seven Draw preview
+columns matched. Of 25 frames, 19 matched 413 exactly. The remaining
+differences were confined to five 2 by 16 rectangles in Writer and
+one 2 by 17 rectangle in Draw, consistent with the caret. The ordinary
+deferred-provider checks passed. Optional first use and physical
+hardware remain unverified. All three guests were closed and their
+private disk overlays retired after validation.
