@@ -11,7 +11,7 @@ check, Elf, Executable, main, stage = (ops[k] for k in ('check','Elf','Executabl
 core = runpy.run_path(str(here/'check-resident-core251.py'))
 
 
-def verify(before, after, exe, excluded, *, private_storage=False):
+def verify(before, after, exe, excluded, *, private_storage=False, shared_classes=False):
     # Infer the changed locations solely from the difference of the two
     # loader streams. Decode the symbol, version, segment and offset afresh.
     original = list(struct.iter_unpack('>III',before.bytes('.rela.dyn')))
@@ -46,6 +46,11 @@ def verify(before, after, exe, excluded, *, private_storage=False):
                  (binding == 17 and section in ('.data.rel.ro','.data','.rodata','.bss')) or
                  (binding == 33 and section == '.data.rel.ro' and not value%4 and
                   symbol.startswith((b'_ZTV',b'_ZTI'))))
+        if shared_classes:
+            valid = (binding == 33 and
+                     ((symbol.startswith(b'_ZTS') and section == '.rodata') or
+                      (symbol.startswith((b'_ZTI',b'_ZTV')) and section == '.data.rel.ro'
+                       and not value%4 and not size%4)))
         if private_storage:
             check(before.image_type == 2 and before is exe, 'not the desktop itself')
             valid = (binding == 33 and symbol.startswith(b'_Z') and
@@ -53,6 +58,11 @@ def verify(before, after, exe, excluded, *, private_storage=False):
         check(valid and h[3] <= value and value+size <= h[3]+h[5], 'wrong definition type')
         if before.image_type == 2:
             check(i == j and info&255 == 20, 'wrong desktop relocation')
+        elif shared_classes:
+            _, source, width, info_type, visibility, idx = before.sy[i]
+            check(info_type == 33 and visibility == 0 and source and width == size
+                  and 0 < idx < len(before.sec) and list(before.sec)[idx] == section,
+                  'wrong class definition')
         else:
             check(before.sy[i][1:] == (0,0,16+(binding&15),0,0), 'wrong import')
         keys = ['.got'] if info&255 == 20 else ['.data','.data.rel.ro']

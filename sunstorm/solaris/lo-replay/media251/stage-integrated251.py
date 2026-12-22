@@ -56,7 +56,7 @@ def arguments(argv):
         'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
         'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
         'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
-        'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
+        'shared-classes', 'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
     )
     inputs = (
         ('extension-config', 'config_extensions.h'), ('type-layout', 'registry'),
@@ -172,9 +172,14 @@ def link_desktop(args, out, paths):
     if args.desktop_lookups:
         lookups = runpy.run_path(str(here/'desktop-lookups251.py'))
         apply([(main, lookups['prepare'](out, args.sdk))])
+    if args.shared_classes:
+        classes = runpy.run_path(str(here/'shared-classes251.py'))
+        apply(classes['prepare'](out, args.sdk))
 
 
 def assemble(args):
+    require(not args.shared_classes or args.desktop_lookups,
+            'shared class addresses require the final desktop lookup stage')
     require(not args.desktop_lookups or args.service_bindings,
             'desktop lookups require final service bindings')
     require(not args.service_bindings or args.support_index,

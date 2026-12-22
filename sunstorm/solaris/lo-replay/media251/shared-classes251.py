@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Bind the fixed SS2 desktop's C++ class objects in its private clients."""
+from collections import Counter
+from pathlib import Path
+import runpy
+import struct
+
+here = Path(__file__).resolve().parent
+services = runpy.run_path(str(here/'service-bindings251.py'))
+audit, addr, calls, stage, main, check = (services[k] for k in
+    ('audit', 'addr', 'calls', 'stage', 'main', 'check'))
+classes = runpy.run_path(str(here/'check-class-runtime251.py'))['objects']
+
+
+def ordinary(image):
+    # Require the same executable-first SysV search used by the SS2 profile.
+    # No SYMBOLIC, direct bindings, filters, alternate index or group flags.
+    expected = {4:image.sec['.hash'][3], 5:image.ss[3], 6:image.ds[3],
+                10:image.ss[5], 11:16}
+    if '.gnu.version' in image.sec:
+        expected[0x6ffffff0] = image.sec['.gnu.version'][3]
+    matched = set()
+    for tag, value in struct.iter_unpack('>II', image.bytes('.dynamic')):
+        if not tag:
+            break
+        if tag in expected or tag == 0x6ffffff0:
+            check(tag not in matched and expected.get(tag) == value, 'class lookup mapping')
+            matched.add(tag)
+        check(tag not in (16, 0x6ffffef5, 0x6ffffeff, 0x7ffffffd, 0x7fffffff)
+              and not (tag in (30, 0x6ffffffb) and value), 'nonstandard lookup scope')
+    check(matched == expected.keys(), 'incomplete class lookup mapping')
+
+
+def inventory(image):
+    ordinary(image)
+    names = Counter(image.names)
+    # Hash order remains unchanged. Verify membership and the bucket of
+    # every retained symbol before using an executable-first resolution.
+    _, _, chains = stage['index']['index'](image)
+    exported = {i for chain in chains.values() for i in chain}
+    headers = addr['loads'](image)
+    sections = list(image.sec)
+    eligible = {}
+    blocked = set()
+    for i, (_, value, size, info, other, idx) in enumerate(image.sy):
+        name = image.names[i]
+        if not idx or not name.startswith((b'_ZTI', b'_ZTS', b'_ZTV')):
+            continue
+        label = name.startswith(b'_ZTS')
+        section = '.rodata' if label else '.data.rel.ro'
+        if (name in classes or names[name] != 1 or i not in exported or other
+                or info != 33 or not size or not value or stage['version'](image,i) != 1
+                or idx >= len(sections) or sections[idx] != section
+                or (not label and (value%4 or size%4))):
+            blocked.add(name)
+            continue
+        h = image.sec[section]
+        off = h[4]+value-h[3]
+        check(h[1] == 1 and h[2]&2 and h[3] <= value and value+size <= h[3]+h[5]
+              and any(t == 1 and flags&4 and pos <= off and off+size <= pos+length
+                      and off-pos == value-va for t,pos,va,_,length,_,flags,_ in headers),
+              ('unmapped class object',name))
+        if label and image.b[off:off+size] != name[4:]+b'\0':
+            blocked.add(name)
+            continue
+        eligible[name] = (value, size)
+    return eligible, blocked
+
+
+def clients(tree, sdk):
+    program = tree/'libreoffice/program'
+    modules, _ = calls['inventory'](program)
+    # Same eligible services as the preceding pass. Each still has the
+    # mandatory unresolved desktop import retained by service-bindings.
+    dependencies = {name for name,*_ in services['plan'](tree,sdk)}
+    tools, standalone = services['utilities'](tree,program)
+    cohort = set(modules) | dependencies
+    check(not cohort & tools and main not in cohort and not dependencies.intersection(modules),
+          'shared class client set')
+    return program, cohort, standalone
+
+
+def select(tree, sdk):
+    program, cohort, excluded = clients(tree,sdk)
+    exe = addr['Executable']((program/main).read_bytes())
+    desktop, blocked = inventory(exe)
+    excluded.update(blocked)
+    shared = set()
+    compared = set()
+    # Check definitions in optional providers too, but never modify them
+    # unless they independently require the desktop. Always exclude SAL
+    # (the program and pipewake variants), standalone tools and SDK exports.
+    for path in sorted(program.glob('*.so*')):
+        if not path.is_file() or path.name == 'libuno_sal.so.3':
+            continue
+        exports = {key.encode('ascii') for key in services['image'](path).defs}
+        if path.name not in cohort and not desktop.keys() & exports:
+            continue
+        image = stage['Elf'](path.read_bytes())
+        entries, blocked = inventory(image)
+        check(desktop.keys() & exports <= entries.keys() | blocked,
+              ('missing class definition', path.name))
+        compared.add(path.name)
+        excluded.update(blocked)
+        for key in desktop.keys() & entries.keys():
+            if desktop[key][1] == entries[key][1]:
+                if path.name in cohort:
+                    shared.add(key)
+            else:
+                excluded.add(key)
+    # A strong, hidden, versioned or differently sized definition in
+    # any participating image disqualifies the spelling everywhere.
+    check(cohort <= compared, 'unexamined class client')
+    excluded.update(addr['scope'](tree,sdk,compared=compared))
+    targets = {key:(desktop[key][0],1) for key in shared-excluded}
+    check(targets, 'no compatible desktop classes')
+    return program, cohort, exe, excluded, targets
+
+
+def desktop_names(program, desktop):
+    # Read the staged editors only after their class relocations have
+    # been removed. Group surviving probes by when they can first occur.
+    # Preserve prior string order within each editor group and cold tail.
+    bound = runpy.run_path(str(here/'bound-layout251.py'))
+    _, funcs = calls['inventory'](program)
+    editors = [stage['Elf']((program/n).read_bytes()) for n in stage['apps']]
+    refs = {obj:bound['streams'](obj,funcs) for obj in editors}
+    order = dict.fromkeys(range(desktop.ds[7]))
+    def offset(i):
+        return desktop.sy[i][0]
+    for mode in ('eager','pending','all'):
+        if mode != 'all':
+            section = '.rela.dyn' if mode == 'eager' else '.rela.plt'
+            ids = bound['reuse']['requests'](desktop,section)
+            for i,_ in bound['probes'](desktop,ids):
+                if i is not None:
+                    order[i] = None
+        names = (obj.names[i] for obj in editors for i in refs[obj][mode])
+        hits = set(bound['lookup']['walk'](desktop,names))
+        order.update(dict.fromkeys(sorted(hits,key=offset)))
+    order.update(dict.fromkeys(sorted(range(len(desktop.sy)),key=offset)))
+    return desktop.pack({i:-j for j,i in enumerate(order)})
+
+
+def prepare(tree, sdk):
+    program, cohort, exe, excluded, targets = select(tree,sdk)
+    totals = Counter()
+    for name in [*sorted(cohort),main]:
+        image = exe if name == main else stage['rel']['read_image'](program,name)
+        # Imports of any strength stay with the loader. This pass never
+        # binds private writable state, method bodies or offset references.
+        rows = list(addr['slots'](image,targets,shared_classes=True))
+        if not rows:
+            continue
+        trial, fixed = addr['place'](image,targets,shared_classes=True)
+        n, _, _ = audit['verify'](image,trial,exe,excluded,shared_classes=True)
+        check(rows == fixed and n == len(rows), 'incomplete shared class placement')
+        print(name, 'class slots', n, 'fewer eager names', len(image.now)-len(trial.now))
+        totals.update(files=1,slots=n,names=len(image.now)-len(trial.now))
+        if name == main:
+            trial = desktop_names(program,trial)
+        yield name,trial.b
+    check(totals['files'] and totals['names'], 'no shared class bindings')
+    print('shared class totals', dict(totals))

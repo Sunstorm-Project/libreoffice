@@ -12,13 +12,13 @@ Elf, Executable, check, main = (stage[k] for k in ('Elf', 'Executable', 'check',
 audit = stage['resident']['audit']
 
 
-def scope(tree, sdk, *, include_refs=False):
+def scope(tree, sdk, *, include_refs=False, compared=()):
     # Include optional modules, the alternate SAL path, native helper and
     # transitive Solaris providers. No target-side discovery or preloading.
     program = tree/'libreoffice/program'
     paths = {p.name:p for p in program.iterdir() if p.is_file() and '.so' in p.name}
     paths[main] = program/main
-    if include_refs:
+    if include_refs or compared:
         # Inspect both SAL variants for private executable storage.
         paths['program-sal'] = paths['libuno_sal.so.3']
     paths['libuno_sal.so.3'] = tree/'pipewake/libuno_sal.so.3'
@@ -36,7 +36,7 @@ def scope(tree, sdk, *, include_refs=False):
             paths[name] = next((d/name for d in sdk if (d/name).is_file()), None)
             check(paths[name], ('missing dependency', name))
         obj = audit['Image'](paths[name])
-        if name != main:
+        if name != main and name not in compared:
             elsewhere.update(s.encode('ascii') for s in obj.defs)
             if include_refs:
                 elsewhere.update(s.encode('ascii') for s in obj.refs | obj.weak_refs)
@@ -110,7 +110,7 @@ def layout(e):
     return tags
 
 
-def slots(e, targets):
+def slots(e, targets, *, shared_classes=False):
     seen = set()
     headers = loads(e)
     for v,info,addend in struct.iter_unpack('>III',e.bytes('.rela.dyn')):
@@ -123,6 +123,11 @@ def slots(e, targets):
         address, typ = targets[name]
         if e.image_type == 2:
             if kind != 20 or not e.sy[index][-1] or e.sy[index][1] != address:
+                continue
+        elif shared_classes:
+            # The matched client and desktop each define the same weak object.
+            # Only a definition validated by the class inventory can participate.
+            if typ != 1 or e.sy[index][3:5] != (33,0) or not e.sy[index][-1]:
                 continue
         elif e.sy[index][1:] != (0,0,16+typ,0,0):
             continue
@@ -141,9 +146,9 @@ def slots(e, targets):
         yield v,matches[0],address,name
 
 
-def place(e, targets):
+def place(e, targets, *, shared_classes=False):
     tags = layout(e)
-    rows = list(slots(e,targets))
+    rows = list(slots(e,targets,shared_classes=shared_classes))
     fixed = {v for v,_,_,_ in rows}
     check(fixed and len(fixed) == len({off for _,off,_,_ in rows}), 'review address slots')
     data = bytearray(e.b)
@@ -166,7 +171,7 @@ def place(e, targets):
     after = type(e)(bytes(data))
     layout(after)
     check(after.bytes('.rela.dyn') == kept and after.bytes('.rela.plt') == e.bytes('.rela.plt')
-          and not list(slots(after,targets)), 'incomplete address placement')
+          and not list(slots(after,targets,shared_classes=shared_classes)), 'incomplete address placement')
     return after,rows
 
 

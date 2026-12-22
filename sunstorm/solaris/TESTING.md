@@ -13212,3 +13212,60 @@ segments cover 126 instead of 125 pages at 4 KiB and still cover 63
 at 8 KiB. The host timing and live-byte changes are not measurements
 of SPARC RSS, CPU or paging. The next combined guest workload must
 measure that tradeoff along with the changes in 393.
+
+### Fixed SS2 class references and desktop names (395)
+
+Use the full ss2 stage with the unchanged 394 inputs and SDK paths.
+Keep the complete 394 installation as control. Run the launcher, ISO
+and source checks from 394 and compare both stages before booting.
+
+    python3 -IB "$media/stage-integrated251.py" ss2 "$inputs394" "$candidate" "$dt" "$openwin" "$sdk"
+    python3 -IB "$media/check-shared-classes251.py" "$control394" "$candidate" "$dt" "$openwin" "$sdk"
+
+The final pass applies to the fixed executable and private clients
+which already require it. It assumes the ordinary executable-first
+lookup scope. See [Solaris runtime interposition](https://docs.oracle.com/cd/E19120-01/open.solaris/819-0690/6n33n7f7v/index.html).
+This rule needs runtime verification on the target release. Never
+install these libraries separately or mix executables between builds.
+
+Require unversioned default-visible weak class definitions of the
+same size, check object sections and label bytes and exclude ambiguous
+definitions, runtime type machinery, external providers and standalone
+tools. Retain unresolved imports, calls and offset references. Bind
+only validated zero-addend pointers. Group desktop symbol names by
+the remaining startup and call probes of the three staged editors.
+Preserve symbol indexes and pinned dependency and version names.
+
+The audit walks the executable's SysV hash chains independently for
+each removed relocation. It checks all surviving relocations, restores
+string offsets and the pool, reverses pointer and header changes and
+requires the original bytes. Check corrupt pointers, strong or protected
+definitions and symbolic lookup scope in private copies.
+
+All 3227 files verified. Manifest SHA256 is
+f4e654b1538b8ab83abbde029e6b9303328e32eff66d4941faf51b47a20dfed6.
+The 230-image and 16-dependency audit, six launcher cases, diagnostics,
+failure propagation, ISO verification and source checks passed. Across
+52 images the audit verified 1174 class name pointers, 2291 type
+information pointers and 483 virtual table pointers. The sum of
+per-image eager name counts fell by 2894. These totals include
+optional clients that may never be loaded in an ordinary session.
+
+| Image | Eager names before | After | Loader writes removed | Writable target pages before and after |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 590 | 348 | 242 | 56 |
+| Writer | 1072 | 617 | 630 | 112 |
+| Calc | 797 | 483 | 407 | 94 |
+| Draw | 611 | 345 | 387 | 75 |
+
+Use the combined desktop and editor lookup model with both search
+orders, 4 and 8 KiB pages and seven cache capacities from 8 to 4096
+pages. Include eager requests alone, eager plus remaining calls and
+eager plus the full call table. Binding alone increased modeled
+misses in four comparisons. With desktop names regrouped, all 252
+comparisons had fewer misses than 394. At 4 KiB with the desktop
+searched first, distinct pages in the eager lookup stream fell from
+119 to 90 for Writer, 112 to 87 for Calc and 104 to 77 for Draw.
+This model covers lookup tables only. It does not measure guest disk
+traffic, RSS, CPU or physical SPARC performance. Repeat 392 with
+the combined 393 through 395 package for a guest comparison.
