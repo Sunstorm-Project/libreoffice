@@ -13720,3 +13720,62 @@ It rejects duplicate, wrong-length and premature activation events.
 The span checks passed 14 synthetic activations and rejected all 42
 negative cases. Measure actual first use and repeated access on
 Solaris before attributing changes in RAM, CPU or paging.
+
+### Integrated 16 MiB SS2 measurement for 396 through 400 (403)
+
+Repeat the 398 procedure using 395 as the control and the exact 400
+manifest, excluding changes in 401 and 402. After the 64 MiB setup
+and verification of the installed image, use a separate QEMU SS2
+with 16 MiB total RAM, Solaris 2.5.1, eight-plane X, CDE and the
+4194304 byte/s virtual disk limit. Launch one editor at a time.
+The image, installation manifest and UFS map hashes passed. The
+independent reports matched for 31 marked operations and 271 file
+records. Also include the three intervals between exit and reopen
+from compare-cost251.py. Reads and writes cover the guest. Swap reads
+are included in reads. The other counters cover the office process.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 395 | 1256.744 | 273.734 | 210.329 | 102.064 | 149555 | 9640 | 4224 |
+| 400 | 1318.305 | 290.773 | 216.195 | 112.142 | 156227 | 9440 | 4160 |
+| Calc 400 | 431.857 | 90.938 | 69.861 | 32.521 | 50877 | 9400 | 3320 |
+| Writer 400 | 418.092 | 90.176 | 64.393 | 38.205 | 49844 | 9324 | 3344 |
+| Draw 400 | 468.355 | 109.660 | 81.941 | 41.416 | 55506 | 9440 | 4160 |
+
+Peak heap extent fell in all three editors. Disk reads increased in
+all three. Keep 395 as the lower-traffic comparison. Of the 61.561 MiB
+increase, 47.566 MiB occurred over the six launches and reopens. The
+largest increase was 20.992 MiB at Draw opening. Compare the per-phase
+file counters for these deltas, counting swap and soffice.bin separately
+from the rest of the installation. Rounding is independent by column.
+
+| Change from 395 in MiB | Total reads | Swap | soffice.bin | Rest of installation | Other |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Launch and reopen | 47.566 | 13.855 | 13.863 | 10.627 | 9.221 |
+| Interaction | 8.523 | 2.090 | 1.785 | 1.918 | 2.730 |
+| Save | -0.556 | -0.098 | 0.160 | -0.365 | -0.253 |
+| Exit | 5.735 | 1.066 | 1.621 | 2.410 | 0.638 |
+| Between | 0.291 | 0.125 | 0 | 0 | 0.166 |
+
+Launch traffic inside the installation rose from 518.061 to 542.551 MiB.
+Within-launch repeats rose from 380.884 to 404.437 MiB, including
+207.484 MiB in code and 82.714 MiB in lookup tables. The installation
+ranges read repeatedly in all six launches accounted for 326.528 MiB,
+including 171.145 MiB in soffice.bin. Counts include read-ahead.
+
+All 17 content probes and seven preview strips passed. Twenty of 25
+full frames matched 395. Four Writer differences were 2 by 16 pixels
+and one Draw selection difference was 2 by 17 pixels at the carets.
+Calc retained the doubling formula, 21 and 42. Writer preserved both
+paragraphs across two pages. Draw retained all 24 pages and its edit.
+Each launch indexed 428 filter and type records and expanded two.
+All five deferred provider groups had zero attributed reads. Normal
+opening does not cover first menu activation or command dispatch.
+
+The launch windows including automation ranged from 116.73 to 176.80
+host seconds. The host recorded 84.188 MiB of swap-out during Writer
+reopen and 410.813 MiB at Draw opening. QEMU process page-ins were
+zero in all six windows. Keep host swap-out separate from guest disk
+traffic. The increased guest paging in this comparison warrants a
+repeat under quiet host conditions before attributing it to specific
+changes. No physical hardware result is implied.
