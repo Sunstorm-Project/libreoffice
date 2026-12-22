@@ -27,6 +27,15 @@ libs=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
       -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3
       -l:libuno_sal.so.3)
 c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches
+if [[ ${SST251_CHECK_KEYS:-0} == 1 ]]; then
+    others=()
+    for obj in "${objects[@]}"; do
+        if [[ ${obj##*/} != xcuparser.o ]]; then others+=("./${obj##*/}"); fi
+    done
+    test "${#others[@]}" = 30
+    c++ "${flags[@]}" -no-pie "$here/check-discovery-keys251.cxx" "${others[@]}" "${libs[@]}" -o test-keys
+    UBSAN_OPTIONS=halt_on_error=1 ./test-keys
+fi
 if [[ ${SST251_CHECK_SEQUENCES:-0} == 1 ]]; then
     others=()
     for obj in "${objects[@]}"; do

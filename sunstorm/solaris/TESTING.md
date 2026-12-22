@@ -13132,3 +13132,83 @@ mapping or service lifetimes, savings at 16 MiB or hardware performance.
 The Writer change still needs a guest comparison. Missing-provider
 handling in the guest, the function dialog, recent functions, signed
 documents and custom metadata still require runtime checks.
+
+### Reuse registered names and identical filter flag lists (394)
+
+All six launches in 392 requested the four filter fields and six type
+fields for discovery. The first value in each projection is a Type
+or PreferredFilter string. Search for its spelling in the opposite
+set's already published directory. Copy the OUString reference only
+when all ASCII bytes match. An absent, overlong or non-ASCII name
+uses the existing string decoder. Never invoke a loader, resolve a
+reference, clone a default or retain an iterator for this operation.
+Neither the target's presence nor its layer changes the field value.
+
+For Flags, match the complete space-separated byte sequence against
+one of 32 slots. Each slot holds a copy-on-write UNO sequence, with
+no reference to the input file. Allocate the table on the first
+eligible flag request. Borrow and return it with the record parser's
+existing exclusive text storage. Empty, non-printable, non-ASCII and
+longer than 128 byte fields still use the original list parser.
+Indexed bounds, schema, layer and finalized checks precede both paths.
+
+Use the 388 lists build as control. In the configured cross-builder
+use the two 353 registries and the same 261 paths as in 388.
+
+    bash "$media/config-node-build251.sh" "$lists" "$work/trial" discovery-keys
+    mkdir "$work/native"
+    bash "$media/check-filter-discovery251.sh" "$work/trial" "$work/native" "$registry353" fields
+    SST251_CHECK_KEYS=1 SST251_CHECK_SEQUENCES=1 SST251_CHECK_DEFAULTS=1 \
+        bash "$media/check-schema-branches251.sh" "$work/trial" "$work/native" "$registry352" "$registry353" "$paths"
+    python3 -IB "$media/bench-filter-fields251.py" "$native388/test-discovery" "$registry353" "$work/native/test-discovery" "$registry353"
+    python3 -IB "$media/bench-discovery-keys251.py" "$lists" "$work/trial" "$registry353" "$work/bench"
+    python3 -IB "$media/check-member-directory251.py" "$work/trial/configmgr/source"
+
+The sanitizer checks exercised 256 key lifetimes including removal,
+missing and pending branches, 4096 flag lists including collisions
+and caller edits, 16384 separator cases and 50000 directory operations.
+The registry tests passed both traversals, all 428 indexed projections
+and their full expansions, override and missing-provider checks, bad
+indexes, mutation and retries. All 70 headers and sources matched
+independent regeneration. The same registry was used for both sides.
+
+| Native Linux discovery metric | 388 | 394 |
+| --- | ---: | ---: |
+| Allocation requests | 5563 | 4989 |
+| Initial allocated bytes | 565336 | 565384 |
+| Live bytes after scan and repeat | 749684 | 722558 |
+| Growth during scan | 184348 | 157174 |
+| After full expansion | 1044992 | 1017918 |
+| Sanitized CPU ms, median of 10 | 6.1345 | 6.714 |
+| Uninstrumented CPU ms, median of 20 | 1.302 | 1.3435 |
+
+The name change alone measured 5157 requests and 163382 bytes of
+growth. Both changes together saved 27126 live bytes after discovery,
+including 48 more bytes at entry. Allocation measurements include
+the harness and its saved rows. The additional -Os timing builds use
+the same source scan and copies without allocation hooks. Compare
+the serialized names, UNO types, values, order and list boundaries
+after timing. Each of 40 scans matched all 135858 bytes. CPU ranges
+were 1.261 to 1.430 and 1.304 to 1.381 ms. No CPU gain is claimed.
+
+Repeat the 388 document-link251.py procedure using trial for configmgr.
+The 31-unit control matched the prior 539920 byte library. The
+candidate measured 539696 bytes. The configured gbuild identification
+probe reported the absent Git metadata in the source export. The
+109-unit build completed and its control matched the candidate.
+Only the configuration library changed in the four document sets.
+The shared and ordered pair digest is
+5aaea52d1ff5a6808f8db74545a7b59a31ad019096cf32bde89e28037fdf19b7.
+
+With the 393 inputs, repeat the 388 library substitution, SS2 staging,
+launcher and ISO checks. All 3227 files verified. The manifest SHA256 is
+d48890bc7840822ce7d3e428fa3aade47b8f331109eaa6d772d446e3e975f27d.
+The 230-image, 16-dependency audit and six launcher cases including
+separate diagnostics and error propagation passed. Only libconfigmgrlo.so
+changed. Its 170 definitions, 212 strong imports, eight weak imports
+and 18 dependencies matched. The installed file grew from 507088 to
+513656 bytes including alignment. Text grew by 2672 bytes. Load
+segments cover 126 instead of 125 pages at 4 KiB and still cover 63
+at 8 KiB. The host timing and live-byte changes are not measurements
+of SPARC RSS, CPU or paging. The next combined guest workload must
+measure that tradeoff along with the changes in 393.
