@@ -15940,3 +15940,72 @@ six host launches, diagnostic and error cases passed. Manifest SHA256
 
 Check the application workloads in the next combined SS2 run.
 There is no guest or physical saving established by these tests.
+
+### Reporting absent packages without starting a pool (432)
+
+Run the 429 drawing and usage checks with the additional no-pool,
+drawing-only and text-only lifetimes. The previous callback depended
+on an item pool registration. The new host fixture with no pool and
+diagnostics enabled produced empty stderr with the previous code.
+Place the check in the desktop termination list and inspect only
+the two registration flags. Avoid constructing either package.
+All six lifetimes passed with marks both enabled and disabled
+under ASan and UBSan. All nine report checks passed. Missing
+Writer markers in 429 remain unexplained pending guest verification.
+
+Reproduce the four 429 objects and relink the desktop with the new
+itempool.o. Only that object changed. Text fell by 84 bytes, BSS
+fell by eight and .dtors grew by four. Locate reportUnusedPackages251
+with nm on the full trial link and verify that its address occurs
+once in .dtors in the stripped link. Repeat the 429 name refresh and
+integration with 431 inputs. Manifest SHA256
+4db721954dbcf1a8f8fad54b4eaf9ba6ba8672e81f29634afcce317d76b02304.
+
+### Integer alpha conversion in the SPARC desktop (433)
+
+Use the intersection of repeated sectors from the six 429 launches
+in shared-reads251.py. Compare .rodata in the installed desktop and
+its unstripped link byte for byte. Translate each sized local symbol
+to its file interval using the section base and file offset. Merge
+identical intervals, reject overlaps and use core-traffic251.py
+attribute on the repeated sectors. The 64 KiB premultiply and
+unpremultiply arrays overlapped 1132 and 984.5 KiB of repeated
+reads respectively. These totals include read-ahead.
+
+Use alpha-rows.py in apply-source.sh or the desktop source pass.
+Only the two bitmap and Cairo units use these table getters in this
+profile. Use the upstream scalar call sites without changing the
+global build flags. Share one 24 KiB constant table of partial
+products and quotient/remainder pairs. Opaque destinations with a
+fully opaque or transparent XOR source bypass the conversion.
+The generic path trades extra instructions for a smaller table.
+
+Repeat the 432 desktop build. Reproduce BitmapTools.o and CairoCommon.o
+before substituting the two modified objects. Inspect the SPARC
+disassembly of both channel functions with objdump -dr. Neither uses
+a multiply or divide helper. Repeat the termination and ABI checks.
+Both links kept their 17842 control and 17851 trial symbol records.
+Trial text grew 212 bytes and .rodata fell 106496 bytes. The installed
+soffice.bin shrank from 49202168 to 49095672 bytes.
+
+    python3 -IB media251/check-alpha-rows251.py "$src" "$changed" \
+        "$old/program/soffice.bin" "$new/program/soffice.bin"
+
+Use original sources and the two generated units. Set old and new
+to the 432 and 433 installed libreoffice directories. The host
+sanitizer fixture compared both conversions with upstream arithmetic
+for every byte pair and tested 16777216 RGB pixels over all pairs
+of opacity values. It verified the old arrays and the new big-endian
+table in the stripped and installed binaries. Repeated application,
+changed rounding, swapped getter, channel mismatch and unexpected
+directives were rejected.
+
+Repeat stage-integrated251.py ss2 and check-launch251.py for both
+builds. Check 6602 class pointers and refresh 3435 name offsets.
+Both runs verified 230 office images, 16 SDK dependencies and all
+3227 hashes and modes. Each changed 61 images with preserved interfaces.
+The host launcher checks passed including failure propagation.
+The 433 manifest SHA256 is
+410c9e879fa96f2396338048a4b69fedb68524830c96528658baed03565d60ce.
+Check guest CPU, paging, Writer diagnostics and rendering with the
+next combined workload. File size alone does not establish RAM savings.

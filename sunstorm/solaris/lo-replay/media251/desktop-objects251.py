@@ -214,6 +214,7 @@ def check_changed(rewritten, units):
                 'svx/source/svdraw/svdmodel', 'svx/source/unodraw/unoshtxt',
                 'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',
                 'unotools/source/misc/fontdefs', 'xmloff/source/core/xmlimp',
+                'vcl/headless/CairoCommon', 'vcl/source/bitmap/BitmapTools',
                 'vcl/source/helper/commandinfoprovider'}
     usable = {s for s, f, _ in units.values() if not f}
     if rewritten != expected or not rewritten <= usable:
@@ -223,6 +224,7 @@ def check_changed(rewritten, units):
 def changed_sources(src, changed):
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
+    runpy.run_path(str(here.parent/'alpha-rows.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'startup-tables.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'source-messages.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'shape-hyphenation.py'))['apply'](src, changed)

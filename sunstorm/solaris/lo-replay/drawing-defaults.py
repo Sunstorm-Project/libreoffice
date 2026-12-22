@@ -240,6 +240,21 @@ struct DefaultPackage251 {
 };
 DefaultPackage251 drawing251, edit251;
 
+// Observe the lifetime of the image, including an editor that never
+// registers an item pool. The two registration bits only ever become true.
+// Registered packages report their own counts when their owners die.
+__attribute__((destructor)) static void reportUnusedPackages251()
+{
+    const char* marks = std::getenv("SST251_PHASE_MARKS");
+    if (marks && marks[0] == '1' && !marks[1])
+    {
+        if (!drawing251.registered.load(std::memory_order_relaxed))
+            std::fputs("drawing251 unregistered possible=249\\n", stderr);
+        if (!edit251.registered.load(std::memory_order_relaxed))
+            std::fputs("editdefaults251 unregistered possible=60\\n", stderr);
+    }
+}
+
 ItemInfoPackage* staticOwner251(const ItemInfo* info)
 {
     if (auto* owner = drawing251.find(info))
@@ -267,22 +282,6 @@ const SfxPoolItem* poolValue251(const ItemInfo* info, size_t index)
 
 '''
     text = change(text, key, code+key)
-    # The drawing package itself is optional. Arm the negative observation
-    # on the first item pool without touching the package or its factory.
-    assertion = '    assert(maItemInfos.empty() && "ITEM: registering more than one ItemInfoPackage per Pool is not allowed (!)");'
-    text = change(text, assertion, r'''    static const bool marked = [] {
-        const char* marks = std::getenv("SST251_PHASE_MARKS");
-        if (marks && marks[0] == '1' && !marks[1])
-            return std::atexit([] {
-                if (!drawing251.registered.load(std::memory_order_relaxed))
-                    std::fputs("drawing251 unregistered possible=249\n", stderr);
-                if (!edit251.registered.load(std::memory_order_relaxed))
-                    std::fputs("editdefaults251 unregistered possible=60\n", stderr);
-            }) == 0;
-        return false;
-    }();
-    (void)marked;
-''' + assertion)
     text = change(text, '        if (nullptr != rItemInfo.getItem())',
                   '        if (staticOwner251(&rItemInfo) || nullptr != rItemInfo.getItem())')
     text = change(text, '''    const SfxPoolItem* pItem(pInfo->getItem());

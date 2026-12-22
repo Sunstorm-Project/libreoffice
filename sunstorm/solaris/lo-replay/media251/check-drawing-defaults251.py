@@ -199,6 +199,9 @@ class OtherPackage final : public ItemInfoPackage {
     size_t size() const override {return 1;}
 };
 int main(int argc,char**){
+    if (argc==4) return 0;
+    if (argc==5) { getItemInfoPackageSdr(); return 0; }
+    if (argc==6) { getItemInfoPackageEditEngine(); return 0; }
     if (argc==3) {
         OtherPackage other;
         SfxItemPool first, second;
@@ -320,14 +323,20 @@ with TemporaryDirectory() as work:
                     '-pthread', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                     '-x','c++','-','-o',exe],check=True,text=True,
                    input='\n'.join([pre, *ids, types, model, methods, package, edit_package, cases]))
-    for args,event in [(['other','only'],'unregistered'),(['unused'],'created=0'),([],'created=249')]:
+    absent, empty = 'unregistered', 'created=0'
+    for args,drawing,text in [(['no','item','pool'],absent,absent),
+                              (['other','only'],absent,absent),
+                              (['drawing']*4,empty,absent),
+                              (['text']*5,absent,empty),
+                              (['unused'],empty,empty),
+                              ([],'created=249','created=60')]:
         for marks in ('1','0'):
             result=subprocess.run([exe,*args],env=dict(os.environ,SST251_PHASE_MARKS=marks),
                                   check=True,stderr=subprocess.PIPE,text=True)
             expected=[]
             if marks=='1':
-                expected=[f'drawing251 {event} possible=249',
-                          'editdefaults251 '+event.replace('249','60')+' possible=60']
+                expected=[f'drawing251 {drawing} possible=249',
+                          f'editdefaults251 {text} possible=60']
             expected.sort()
             if sorted(result.stderr.splitlines()) != expected:
                 raise ValueError((args,marks,result.stderr))
