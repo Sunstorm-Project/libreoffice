@@ -741,6 +741,8 @@ def assemble(args):
             replace(out, paths, rel, direct['resolve'](out/program, (out/rel).read_bytes()))
         if args.resident_core:
             link_desktop(args, out, paths)
+        if args.registry_unwind:
+            runpy.run_path(str(here/'service-bank251.py'))['verify'](out/program)
         if args.tag_demand:
             for client in (out/program).iterdir():
                 if client.is_file() and ('.so' in client.name or client.name == 'soffice.bin'):

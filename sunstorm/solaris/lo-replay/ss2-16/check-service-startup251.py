@@ -74,6 +74,22 @@ def default_uses(spans, raw):
     return [f.removesuffix('.tree251')+'/'+spans[f,n] for f,n in uses]
 
 
+def verify_storage(key, storage, size, indexed, bank):
+    if [row[1] for row in storage] != ['init','dispose'] or storage[0][2:] != storage[1][2:]:
+        raise ValueError((key, 'changed catalog storage', storage))
+    packed_size,prefixes,wide,capacity,slots,rows = map(int,storage[0][2:])
+    if bank:
+        # The fourth number counts private name storage only.
+        if not indexed or (packed_size,prefixes,wide,capacity,slots,rows) != (35413,125,0,0,12288,14336):
+            raise ValueError((key, 'unexpected service name bank', storage))
+    else:
+        capacities = (36864,16384,14336) if indexed else (36864,24576,21504)
+        if (not 0 < prefixes <= 255 or wide or not 0 < packed_size <= capacity < size
+                or (capacity,slots,rows) != capacities):
+            raise ValueError((key, 'invalid service storage', storage))
+    print(key,'catalog storage',packed_size,prefixes,capacity,slots,rows)
+
+
 def verify_factories(key, raw, initial, opened):
     rows = [ln.split() for ln in raw.splitlines() if ln.startswith('factory251 ')]
     if len(rows) != 2 or any(len(r) != 8 for r in rows):
@@ -144,7 +160,7 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False):
     indexed = b'factory251 %s' in helper
     if indexed and not packed:
         raise ValueError('missing name index')
-    capacities = (36864,16384,14336) if indexed else (36864,24576,21504)
+    bank = b'storage251 %s %lu %lu %lu 0 %lu %lu' in helper
     spans = default_spans(program)
     if packed:
         available = inventory(program)
@@ -194,13 +210,7 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False):
                 raise ValueError((key,init,end))
             if packed:
                 storage = [line.split() for line in raw.splitlines() if line.startswith('storage251 ')]
-                if [row[1] for row in storage] != ['init','dispose'] or storage[0][2:] != storage[1][2:]:
-                    raise ValueError((key, 'changed catalog storage', storage))
-                packed_size,prefixes,wide,byte_capacity,slots,rows = map(int,storage[0][2:])
-                if (not 0 < prefixes <= 255 or wide or not 0 < packed_size <= byte_capacity < size
-                        or (byte_capacity,slots,rows) != capacities):
-                    raise ValueError((key, 'invalid service storage', storage))
-                print(key,'catalog storage',packed_size,prefixes,byte_capacity,slots,rows)
+                verify_storage(key, storage, size, indexed, bank)
                 if indexed:
                     verify_factories(key, raw, init[1], opened)
                 observed = Counter()

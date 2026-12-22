@@ -142,7 +142,7 @@ def helper_baseline(source, name, image, elf, require):
     data = base.read_bytes()
     expected = control.read_bytes()
     digest = sha256(data + expected + unwind.read_bytes() + shared.read_bytes()).hexdigest()
-    require(digest == '44f0af64f74703e179552e98d29a99bd49317b190b0d5f6efdb6f4b50b0b1ced',
+    require(digest == 'ce5382a7b9efb130a838b07debb8178d42dfd1d6b67f76c8badd2eebaf26350a',
             'review helper literal links')
     original, current = image(base), image(control)
     require(all(getattr(original, k) == getattr(current, k)

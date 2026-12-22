@@ -3,8 +3,8 @@
 # Use the active private IDL reader objects and ordered helper without
 # adding either optional provider to the standard dependency graph.
 set -euo pipefail
-if [[ $# != 7 ]]; then
-    echo "Usage: $0 SHARED_RUNTIME_DIR READER_DIR HELPER_DIR NEW_DIR COMMANDS SERVICE_DIR QUERY_DIR" >&2
+if [[ $# != 8 ]]; then
+    echo "Usage: $0 SHARED_RUNTIME_DIR READER_DIR HELPER_DIR NEW_DIR COMMANDS SERVICE_DIR QUERY_DIR PROGRAM" >&2
     exit 2
 fi
 m=$(cd "$(dirname "$0")" && pwd)
@@ -12,7 +12,7 @@ provider=$(realpath "$1/libstdc++.so.6")
 reader=$(realpath "$2")
 helper=$(realpath "$3")
 dest=$(realpath "$4")
-python3 -IB "$m/helper-build251.py" "$5" "$helper" "$6" "$7" "$reader" "$dest"
+python3 -IB "$m/helper-build251.py" "$5" "$helper" "$6" "$7" "$reader" "$dest" "$8"
 mkdir "$dest/baseline"
 original=$helper
 cd /tmp/check

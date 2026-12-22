@@ -12,7 +12,7 @@ generated = Path('/tmp/check/workdir/UnoApiHeadersTarget')
 original = Path('/src/cppuhelper/source')
 
 
-def build(commands, helper, service, bases, reader, out):
+def build(commands, helper, service, bases, reader, out, program):
     out.mkdir()
     headers = generated/'udkapi/comprehensive'
     overlay = out/'include'
@@ -27,6 +27,10 @@ def build(commands, helper, service, bases, reader, out):
         raise ValueError('review helper source list')
     for variant in ('control', 'trial'):
         (out/('objects-'+variant)).mkdir()
+
+    manager = helper/'cppuhelper/source/servicemanager.cxx'
+    runpy.run_path(str(here/'service-bank251.py'))['generate'](
+        program, manager, out/'servicemanager.cxx')
 
     def compile_unit(old):
         name = Path(old).stem
@@ -54,6 +58,9 @@ def build(commands, helper, service, bases, reader, out):
             path = out/('objects-'+variant)/(name+'.o')
             args[j] = str(path)
             if variant == 'trial':
+                if name == 'servicemanager':
+                    args[i] = str(out/'servicemanager.cxx')
+                    args.insert(1, '-I'+str(manager.parent))
                 args.insert(args.index('-I'+str(headers)), '-I'+str(overlay))
             with path.with_suffix('.log').open('w') as log:
                 subprocess.run([*args, '-ffunction-sections'], cwd='/src', stdout=log,

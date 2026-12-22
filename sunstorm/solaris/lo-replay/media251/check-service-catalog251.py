@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[1]
 helpers = runpy.run_path(str(root/'service-names.py'))
-source = (root/'service-catalog.inc').read_text()
+source = runpy.run_path(str(root/'media251/service-bank251.py'))['catalog'](Path(sys.argv[1]))
 records = []
 for part in ('services.rdb', 'services/services.rdb'):
     for node in ET.parse(Path(sys.argv[1])/part).getroot():
@@ -114,8 +114,24 @@ int main(){
     assert(!origins.empty() && !services.empty() && !singletons.empty());
     std::cout<<origins.size()<<" implementations, "<<cat.slots.size()
              <<" entries, "<<cat.asciiBytes<<" unique ASCII bytes, "
-             <<cat.bytes.size()<<" encoded bytes, "<<cat.prefixCount<<" prefixes\n";
-    assert(cat.bytes.size() <= 36864 && cat.bytes.capacity()==36864);
+             <<sizeof(cat.bytes)<<" encoded bytes, "<<cat.prefixCount<<" prefixes\n";
+    assert(sizeof(cat.bytes)==35413 && cat.prefixCount==125);
+    assert(sizeof(cat.bytes)+sizeof(cat.starts)+sizeof(cat.prefixes)==37715);
+    assert(sizeof(C::Cell)==6 && cat.wide.capacity()==0);
+    {
+        // Spellings do not register providers. Resolve only the supplied XML.
+        D partial;
+        auto& only = *(partial.catalog251=std::make_shared<C>());
+        for (auto const& [id, origin] : origins) assert(!only.first(partial,id));
+        auto it = origins.begin();
+        const auto& first = it->first;
+        const auto& second = (++it)->first;
+        assert(only.insert(second,100,{},true));
+        only.append(first,C::Service);
+        assert(only.first(partial,first)->name==second);
+        assert(only.first(partial,first)->origin==100);
+        assert(only.wide.empty() && only.rows.size()==1);
+    }
     assert(cat.asciiBytes==59271 && cat.wide.empty() && cat.slots.size()==1963);
     assert(cat.slots.capacity()==2048 && cat.rows.capacity()==896);
     assert(cat.constructors.size()==5868 && cat.constructors.capacity()==6144);
@@ -206,7 +222,14 @@ int main(){
             auto str=std::string("interface.")+std::to_string(i)+".method"+std::string(48,'A');
             put(OUString(str.data(),str.size(),0));
         }
-        assert(extra.bytes.size()>36864 && extra.prefixCount==255);
+        assert(extra.wide.size()==ids.size());
+        for (unsigned i=0; i<70000; ++i) {
+            extra.slots.push_back(extra.cell(65536+i, 4, 1));
+            auto slot=extra.slot(extra.slots.size()-1);
+            assert(slot.name==65536+i && slot.row()==1 && slot.next==1);
+        }
+        for (size_t i=0; i<70000; ++i)
+            assert(extra.slot(extra.slots.size()-70000+i).name==65536+i);
         for(auto& [v,key] : ids){
             assert(extra.text(key)==v && extra.equal(key,v));
             if (!v.empty()) {
@@ -315,3 +338,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([exe],input=''.join('\n'.join(row)+'\n' for row in records),
                    text=True,check=True)
 print('Registry lookup, service order, collisions, missing names, repeat use and expansion passed')
+
+if sys.argv[2:] == ['--bench']:
+    runpy.run_path(str(root/'media251/bench-service-catalog251.py'))['compare'](
+        program,source,(root/'service-catalog.inc').read_text(),records)

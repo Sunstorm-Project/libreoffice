@@ -14508,3 +14508,93 @@ packaged file went from 562876 to 562868 bytes. The 230 images,
 propagation and ISO verification passed. Manifest SHA256 is
 8fe1da1ca5beaf6b90d5e7f78f58514c9bf19e9c646e07c4d53884db28ff375e.
 Guest CPU, paging and physical performance remain unverified.
+
+### Shared service name storage and compact registration links (413)
+
+Every 409 launch reserved 36864 bytes for service names and 16384
+for registration slots. Generate an immutable directory of the 1471
+unique ASCII spellings in the two packaged XML files. XML continues
+to determine all registrations, constructors, origin information,
+singleton behavior and provider order. A name in the directory alone
+cannot open a provider. The directory has 125 shared dotted prefixes
+and 1024 buckets. Compare full names on every match. Keep other names
+as owned OUStrings, including Unicode, embedded zeros and long names.
+
+Use three 16-bit fields for a common registration. The unused owner
+value 3 marks a full-width record in the extension vector. The other
+two fields then hold its 32-bit index. Preserve the original collision
+chains, reversal order, duplicate checks, retirements and expansion.
+Only a requested implementation acquires a live entry.
+
+#### Build and independently check the service registry
+
+Repeat the 407 registry-unwind251.sh command with the 408 headers.
+Supply the base libreoffice/program directory as the eighth argument.
+Keep service-catalog.inc and service-names.py in the parent directory
+of media251. The original service manager remains the control input.
+The helper build requires the exact catalog source before replacing
+its private representation. Rebuild all 26 units in both modes.
+The control objects reproduced the original ordered inputs. Compared
+with 412 only servicemanager.o changed among the 26 trial objects.
+The baseline helper and all non-helper registry libraries matched.
+
+Run check-helper-literals251.sh as in 407. The native test matched
+337 types and 592 members. For check-service-catalog251.py set
+CPLUS_INCLUDE_PATH to the configured workdir_for_build/UnpackedTarball/boost.
+Use the installed program path and --bench. Run the 412 version of
+the check separately on the same two registries without --bench.
+
+Both sanitizer fixtures matched 871 implementations, 1963 registrations
+and 5868 constructor bytes. Checks include forced collisions, provider
+order, duplicate rejection, wide names, missing lookups, repeated
+access, removal and full expansion. The candidate also exercised
+70000 extended records and a partial catalog with reordered aliases.
+It checked that an empty catalog resolved none of the packaged names.
+
+The cost fixture uses the normal length-seeded name hash and both
+catalog implementations in separate native -Os executables with the
+same decoded records. Alternate process order in ten pairs of 100
+trials each. After the 29 singleton owners, use a fixed stride of 89
+over the registration order for 100 requests, skipping singleton keys.
+Both opened 114 implementations total. Ten repeat passes and 1000
+absent lookups opened no more. Median CPU times in microseconds follow.
+
+| Operation | Control | Shared names |
+| --- | ---: | ---: |
+| Registration and ordering | 376 | 299 |
+| Singletons | 37 | 37 |
+| First requests | 70 | 71 |
+| Ten repeats | 107 | 109 |
+| 1000 misses | 51 | 51 |
+
+The host adapter uses standard strings and mock origins. These timings
+exclude XML decoding, component construction beyond catalog entries,
+library loading, storage and Solaris paging.
+
+#### Integrated SPARC package
+
+Use the reviewed registry links in the 412 input tree. Update the
+helper digest after checking exports, imports, versions and dependencies.
+Reject a stale input in each of the four positions. The stage verifies
+the encoded text, prefix offsets and bucket offsets against the final
+registry names in big-endian order. The base and installed inputs yielded
+the same directory. Altered XML names, a reversed text pool and the
+old helper were rejected. Replaying check-service-startup251.py on the
+409 capture reproduced the previous report exactly. In the new storage
+trace fixture, changing any one of the six fields was rejected.
+
+For these inputs the name vector reservation falls by 36864 bytes,
+the inline prefix directory by 1024 and the slots by 4096. The three
+immutable tables occupy 37715 bytes. The SPARC shared link added
+37720 read-only data bytes and three relative relocations, and lost
+268 bytes of code. The installed helper grew from 878320 to 912840
+bytes. All 638 definitions, 217 strong imports, eight weak imports
+and 16 dependencies matched. Only this library changed out of 3227
+files. The 230-image audit, SDK checks, six launcher cases, diagnostics,
+failure propagation and ISO verification passed. Manifest SHA256 is
+37b06690eda8ebbfc11ba6a1962c5e957c88396e9e5b009a34dbafa33e7449d1.
+
+The 41984 bytes of avoided private storage are a layout calculation.
+Reading the packed names can fault in the entire dictionary. Verify
+actual capacity, live services, first use, CPU and paging in the next
+integrated SS2 run. No hardware measurement has been made.
