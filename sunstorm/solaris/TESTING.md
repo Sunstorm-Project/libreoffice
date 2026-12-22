@@ -16376,3 +16376,81 @@ These measurements count linked code and installed bytes. Repeat the
 full 16 MiB workload including both Writer shutdown reports, save and
 reopen, visual checks, CPU and paging with the next combined package.
 No new guest or physical measurements.
+
+### Ordinary file paths and small string storage (439)
+
+Use the native configuration objects and registry from 435 and the
+same private Solaris build settings as 383. In media251 run
+
+    bash string-trace251.sh "$lists" "$native" "$registry" "$out"
+    c++ -std=c++17 -O2 -pthread -DSST251_COMPACT_STRINGS -DSST251_STRING_BANDS \
+        -I"$headers" bench-string-pages251.cxx -o "$bench"
+    for trace in "$out"/{control,trial}/*.events; do "$bench" "$trace"; done
+
+Repeat with the 438 and current header directories. Trace strimp
+allocation and release only. Match addresses in the pipe and record
+allocation numbers and sizes. Capture three observations per schema
+and four for filter discovery. Compare the same private conversions
+for UTF-8, ASCII, Latin-1, Windows-1252 and Shift-JIS, including a
+thread encoding change, malformed escapes, all byte values, long
+paths and randomized names. Error codes and results matched exactly.
+The two existing converters retain their independent first-use
+encodings. Only unescaped ASCII or URI-safe bytes with a known
+identity mapping skip the conversion buffers.
+
+First observation in each native Linux fixture, in bytes. Requests are
+cumulative. Live counts include large strings and agree at every
+observation. Pool backing counts requested chunks and any external
+directory, excluding the fixed directory, hints and malloc metadata.
+
+| Fixture | Requests before | After | Live both | Pool before | After |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Common | 3246636 | 408434 | 98449 | 114240 | 103632 |
+| Writer | 3266451 | 424071 | 107321 | 114240 | 107696 |
+| Calc | 3253203 | 410825 | 100379 | 114240 | 105664 |
+| Draw | 3249739 | 407361 | 98957 | 114240 | 103632 |
+| Discovery | 3242202 | 403997 | 98249 | 114240 | 103632 |
+
+Each trace lost 312 requests for 8202 bytes through that observation.
+Linux PATH_MAX is 4096 here. The Solaris SDK uses 1024. The native
+build also lacks the private Solaris buffer changes from 383.
+The last discovery observation after expansion retained 144864 live
+bytes on both sides and 171360 versus 144272 bytes of pool backing.
+First use and repeat agreed on 903 live properties, expansion on 3455.
+
+The four occupancy bands use 2032-byte chunks in place of 4080.
+A 512-byte index cache avoids a directory search on a validated hit.
+On the revised Writer trace the median host CPU cost per allocator
+replay was 126.95 us with 438, 150.86 us with smaller chunks alone
+and 113.04 us with the index cache. These are nine batches of 100
+replays including cleanup, excluding parsing and path conversion.
+Smaller chunks can cost more for dense classes. The 24000 by 128
+byte stress case required 1600 chunks versus 775. Test all eight
+combinations of compact strings, bands and statistics with
+
+    c++ -std=c++17 -O1 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined \
+        -fno-sanitize-recover=all "${flags[@]}" string-pages-test251.cxx -o "$test"
+    "$test"
+
+All passed, including directory growth and shrinkage, stale indices,
+foreign allocations and release from other threads. The heap report
+test passed. The usage reader accepted all four statistics runs and
+rejected incorrect chunk sizes. For new banded runs specify 2032
+with --control-chunk or --compact-chunk as applicable.
+
+Run string-pages251.sh with SST251_COMPACT_STRINGS, SST251_STRING_BANDS,
+SST251_SIZED_BUFFERS and SST251_READONLY_FRAMES set to 1 and the same
+SST251_CONTROL as 383. Regenerate commands to include file_url.cxx.
+The old recipe reproduced the previous library exactly and the
+original file_url object matched the new compiler command byte for
+byte. The stripped SPARC candidate grew from 450884 to 456500 bytes,
+including 1563 more text bytes. BSS grew by 512 bytes. The SAL
+contract passed. The SS2 staging and launcher checks passed. Verified
+all 3227 hashes and modes. Only pipewake/libuno_sal.so.3 changed,
+with identical dependencies, definitions and references. The new
+manifest SHA256 is
+0971219b750e9bf9cdcceb2b5679c329d37987c2d931cf4e3a753e166f9fe999.
+
+No new guest or hardware results. Repeat the integrated 16 MiB
+workload including the outstanding Writer counters. The host replay
+does not measure Solaris memory, editor CPU time or paging.

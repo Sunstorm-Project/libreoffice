@@ -64,7 +64,7 @@ int main() {
     // chunks free to drain when their last original owner goes away.
     for (unsigned size : {16u, 32u, 64u, 128u}) {
         const unsigned slots = (sst_strings::chunk-sizeof(sst_strings::Page))/size;
-        const unsigned keep = 2560/size;
+        const unsigned keep = (sst_strings::chunk+16)*5/8/size;
         constexpr unsigned pairs = 32;
         std::vector<Item> items, more;
         for (unsigned i = 0; i < pairs*2*slots; ++i)
@@ -98,8 +98,11 @@ int main() {
         for (std::size_t i = 0; i < pool.count; ++i)
             assert(sst_strings::upper(pool.table[i]) == i+1);
         for (unsigned step = 0; step < 7; ++step)
-            for (unsigned i = step; i < large.size(); i += 7)
+            for (unsigned i = step; i < large.size(); i += 7) {
+                // Directory indices can become stale as empty chunks drain.
+                assert(sst_strings::owner(large[i].p) == sst_strings::upper(large[i].p));
                 large[i].dispose();
+            }
         empty();
     }
     std::array<std::vector<Item>, 6> rows;

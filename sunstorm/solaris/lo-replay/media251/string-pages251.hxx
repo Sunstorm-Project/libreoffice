@@ -12,7 +12,14 @@
 #endif
 
 namespace sst_strings {
+#ifdef SST251_STRING_BANDS
+// Reserve room for the Solaris malloc header. A partially filled size
+// class now strands at most half as much space in its final chunk.
+constexpr std::size_t chunk = 2032;
+constexpr unsigned bandShift = 9;
+#else
 constexpr std::size_t chunk = 4080;
+#endif
 constexpr unsigned limit = 128;
 constexpr unsigned initial = 256;
 #ifdef SST251_COMPACT_STRINGS
@@ -37,7 +44,7 @@ struct alignas(8) Page {
 
 #ifdef SST251_STRING_BANDS
 constexpr unsigned bands = 4;
-static_assert(chunk <= 4096);
+static_assert(chunk <= (bands << bandShift));
 #else
 constexpr unsigned bands = 2;
 #endif
@@ -90,7 +97,7 @@ static std::size_t upper(const void* p) {
 
 static bool insert(Page* page) {
     if (pool.count == pool.capacity) {
-        // Each indexed chunk occupies 4080 bytes, so twice the pointer
+        // Each indexed chunk occupies at least 2032 bytes, so twice the pointer
         // storage fits in size_t even on a 32-bit target.
         auto table = static_cast<Page**>(std::malloc(2*pool.capacity*sizeof(Page*)));
         if (!table)
@@ -121,8 +128,8 @@ static void erase(std::size_t pos) {
 
 #ifdef SST251_STRING_BANDS
 // Count occupied bytes so the V7 release path needs no multiply or divide.
-// The largest possible occupancy is below 4096, even for a full chunk.
-static unsigned band(Page* page) { return page->used >> 10; }
+// Even a full chunk fits in the last band.
+static unsigned band(Page* page) { return page->used >> bandShift; }
 #else
 static bool band(Page* page) {
     return std::size_t(page->used) * page->stride >= (chunk-sizeof(Page))*3/4;
@@ -235,11 +242,27 @@ static void* allocate(std::size_t size) {
     return result;
 }
 
+// The directory shifts on insertion and release. Remember indices only,
+// never pointers into freed memory. A stale hint can only cause a miss:
+// check the current directory bounds and the live chunk's address range.
+static std::size_t owner(const void* p) {
+    auto addr = reinterpret_cast<std::uintptr_t>(p);
+    static std::uint16_t hints[256] = {};
+    auto& hint = hints[(addr >> 11) & 255];
+    const std::size_t i = hint;
+    if (i < pool.count && addr-reinterpret_cast<std::uintptr_t>(pool.table[i]) < chunk)
+        return i+1;
+    const auto pos = upper(p);
+    if (pos)
+        hint = static_cast<std::uint16_t>(pos-1);
+    return pos;
+}
+
 static void release(void* p) {
     if (!p)
         return;
     pthread_mutex_lock(&pool.lock);
-    const auto pos = upper(p);
+    const auto pos = owner(p);
     if (pos) {
         Page* page = pool.table[pos-1];
         auto delta = reinterpret_cast<std::uintptr_t>(p)

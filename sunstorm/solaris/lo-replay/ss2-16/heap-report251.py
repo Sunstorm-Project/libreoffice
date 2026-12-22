@@ -136,8 +136,8 @@ def owner(stack):
 def subsystem(caller, direct, size):
     # These are backing allocations. The first caller to fill a new page
     # does not own its subsequent contents.
-    if direct.startswith('libuno_sal.so') and size == 4080:
-        return 'SAL 4080-byte chunks'
+    if direct.startswith('libuno_sal.so') and size in (2032, 4080):
+        return f'SAL {size}-byte chunks'
     if caller.startswith('lib'):
         return caller.split('.so')[0]
     if '/source/' in caller:
