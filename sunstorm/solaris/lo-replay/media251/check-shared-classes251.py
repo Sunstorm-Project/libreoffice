@@ -113,7 +113,7 @@ def invalid(old, new, exe, offset, i, excluded):
     reject(lambda: ops['ordinary'](type(old)(bytes(data))), 'nonstandard lookup scope')
 
 
-def compare(a,b):
+def compare(a,b,*,unchanged=False):
     reports = []
     for p in (a,b):
         _, funcs = ops['calls']['inventory'](p)
@@ -135,7 +135,10 @@ def compare(a,b):
         if key[-2:] == ('eager','desktop-first'):
             print(*key,old,new)
     print('modeled lookup misses',dict(outcomes))
-    check(not outcomes['more'] and outcomes['fewer'], 'lookup cost regression')
+    if unchanged:
+        check(outcomes == {'unchanged':252}, 'changed editor lookup costs')
+    else:
+        check(not outcomes['more'] and outcomes['fewer'], 'lookup cost regression')
 
 
 def restore_names(before, after):
@@ -156,7 +159,7 @@ def restore_names(before, after):
     return type(before)(bytes(data))
 
 
-def verify(control, candidate, *sdk):
+def verify(control, candidate, *sdk, service_reads=None):
     manifest = ops['addr']['audit']['manifest']
     a,b = map(manifest,(control,candidate))
     check(a.keys() == b.keys() and all(a[k][1] == b[k][1] for k in a),
@@ -182,7 +185,7 @@ def verify(control, candidate, *sdk):
         y = cls((new/name).read_bytes())
         if name in (main, *stage['apps']):
             placed = restore_names(x,y)
-            expected = (ops['desktop_names'](new,placed,funcs) if name == main else
+            expected = (ops['desktop_names'](new,placed,funcs,service_reads) if name == main else
                         ops['editor_names'](placed,desktop,funcs))
             check(expected.b == y.b, 'desktop or editor lookup placement drift')
             y = placed
@@ -201,4 +204,9 @@ def verify(control, candidate, *sdk):
 
 
 if __name__ == '__main__':
-    verify(*map(Path,sys.argv[1:]))
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--service-reads',type=Path)
+    parser.add_argument('paths',nargs='+',type=Path)
+    args = parser.parse_args()
+    verify(*args.paths,service_reads=args.service_reads)

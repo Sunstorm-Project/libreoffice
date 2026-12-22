@@ -146,7 +146,7 @@ def editor_names(image, desktop, funcs):
     return image.pack({i:-j for j,i in enumerate(order)})
 
 
-def desktop_names(program, desktop, funcs):
+def desktop_names(program, desktop, funcs, service_reads=None):
     # Read the staged editors only after their class relocations have
     # been removed. Group surviving probes by when they can first occur.
     # Preserve prior string order within each editor group and cold tail.
@@ -165,11 +165,16 @@ def desktop_names(program, desktop, funcs):
         names = (obj.names[i] for obj in editors for i in refs[obj][mode])
         hits = set(bound['lookup']['walk'](desktop,names))
         order.update(dict.fromkeys(sorted(hits,key=offset)))
+    protected = set(order)
     order.update(dict.fromkeys(sorted(range(len(desktop.sy)),key=offset)))
-    return desktop.pack({i:-j for j,i in enumerate(order)})
+    packed = desktop.pack({i:-j for j,i in enumerate(order)})
+    if service_reads is None:
+        return packed
+    names = runpy.run_path(str(here/'desktop-names251.py'))
+    return names['service_names'](program,packed,protected,service_reads)
 
 
-def prepare(tree, sdk):
+def prepare(tree, sdk, service_reads=None):
     program, cohort, exe, excluded, targets = select(tree,sdk)
     _, funcs = calls['inventory'](program)
     totals = Counter()
@@ -196,5 +201,5 @@ def prepare(tree, sdk):
             trial = editor_names(trial,desktop,funcs)
         yield name,trial.b
     check(totals['files'] and totals['names'], 'no shared class bindings')
-    yield main,desktop_names(program,desktop,funcs).b
+    yield main,desktop_names(program,desktop,funcs,service_reads).b
     print('shared class totals', dict(totals))

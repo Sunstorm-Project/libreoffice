@@ -148,6 +148,74 @@ def place(elf,runs,path):
     return after
 
 
+def service_reads(elf, path):
+    # Only the reference desktop owns these addresses. Match entire pool
+    # strings by spelling, never by old index, layout or shared suffix.
+    check(sha256((path/'reads329').read_bytes()).hexdigest() ==
+          '167785b5dce68b5cc3fa212fd4f32a253df1dd92f4a560d869147b86dd0f3cde',
+          'wrong SS2 service trace')
+    source, groups = profile['read'](path/'soffice.bin', path)
+    _, first, phases, ranges = words(source, groups)
+    indices = {n:i for i,n in enumerate(elf.names) if n}
+    check(len(indices) == sum(bool(n) for n in elf.names), 'ambiguous service symbol')
+    matched, active = {}, {}
+    for root,(old,delta) in first.items():
+        i = indices.get(source.names[old])
+        if delta or i is None:
+            continue
+        off = elf.sy[i][0]
+        if off and not elf.t[off-1]:
+            matched[root] = (i,0)
+            mask = 0
+            for _,_,bits in ranges[root]:
+                mask |= bits
+            active[i] = mask
+    check(active, 'missing service reads')
+    return matched, phases, {k:ranges[k] for k in matched}, active
+
+
+def service_names(program, elf, protected, path):
+    # The final editor and desktop requests own the prefix. This includes
+    # unsuccessful probes and the complete eager-binding alternative.
+    limit = max(elf.sy[i][0] for i in protected)
+    matched, phases, ranges, active = service_reads(elf,path)
+    starts = [phases[n] for n in (1,9,11,20,23,30)]
+    runs = probes['streams'](program,elf)
+    priority = {}
+    for group,key in enumerate(('common','calls','optional','optional-calls')):
+        for i in lookup['walk'](elf,runs[key]):
+            priority.setdefault(i,(group,len(priority)))
+
+    def rank(i):
+        offset = elf.sy[i][0]
+        if offset <= limit:
+            return 0,0,offset
+        group,order = priority.get(i,(4,0))
+        if group < 2:
+            return 1,group,order
+        mask = active.get(i,0)
+        shared = all(mask & launch for launch in starts)
+        if group == 4:
+            order = -mask.bit_count()
+        elif group == 3 and shared and offset < limit+65536:
+            # Retain the first 16 pages of the prior order for common
+            # negative probes also reached by optional call sequences.
+            order = -1
+        return 2 if shared else 3,group,order
+
+    order = sorted(range(len(elf.sy)),key=lambda i:elf.sy[i][0])
+    order.sort(key=rank)
+    trial = elf.pack({i:-j for j,i in enumerate(order)})
+    check(trial.b != elf.b and all(elf.sy[i] == trial.sy[i] for i in protected),
+          'unchanged service layout or displaced editor name')
+    validate(probes['measure'](elf,runs),probes['measure'](trial,runs))
+    before, after = [visits(x,matched,phases,ranges) for x in (elf,trial)]
+    validate(before,after)
+    check(all(after[k][0] < v[0] for k,v in before.items()), 'no service locality gain')
+    print('matched service names',len(active),'before',before,'after',after)
+    return trial
+
+
 def generate(program,source,guest,path):
     reference,groups = profile['read'](source,guest)
     elf = probes['stage']['Executable']((program/'soffice.bin').read_bytes())

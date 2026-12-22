@@ -61,6 +61,7 @@ def arguments(argv):
     inputs = (
         ('extension-config', 'config_extensions.h'), ('type-layout', 'registry'),
         ('engine-controls', 'engine/original'), ('resident-core', 'desktop/trial'),
+        ('service-reads', 'desktop/lookup'),
         ('class-runtime', 'desktop/control'), ('desktop-name-order', 'desktop/names.order'),
         ('runtime-exports', 'runtime/exports'), ('shared-unwind', 'runtime/standard'),
         ('service-unwind', 'runtime/services'), ('document-links', 'runtime/documents'),
@@ -175,10 +176,12 @@ def link_desktop(args, out, paths):
         apply([(main, lookups['prepare'](out, args.sdk))])
     if args.shared_classes:
         classes = runpy.run_path(str(here/'shared-classes251.py'))
-        apply(classes['prepare'](out, args.sdk))
+        apply(classes['prepare'](out, args.sdk, args.service_reads))
 
 
 def assemble(args):
+    require(not args.service_reads or args.shared_classes,
+            'service lookup layout requires final desktop and editor bindings')
     require(not args.shared_classes or args.desktop_lookups,
             'shared class addresses require the final desktop lookup stage')
     require(not args.desktop_lookups or args.service_bindings,

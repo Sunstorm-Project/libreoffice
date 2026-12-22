@@ -13779,3 +13779,61 @@ zero in all six windows. Keep host swap-out separate from guest disk
 traffic. The increased guest paging in this comparison warrants a
 repeat under quiet host conditions before attributing it to specific
 changes. No physical hardware result is implied.
+
+### SS2 desktop service lookup placement (404)
+
+Use the 402 inputs and add desktop/lookup containing the 329 tags52,
+reads329 and corresponding soffice.bin. The trace SHA256 is
+167785b5dce68b5cc3fa212fd4f32a253df1dd92f4a560d869147b86dd0f3cde.
+The trace header must match the reference executable with SHA256
+ba83f3e2cd99942246e5a06207e3f104d8df6b971cc7fee501b4611f004d8ee5.
+These files stay on the build host. The integrated ss2 preset requires
+the profile. For controlled comparisons use the individual options
+and omit --service-reads to reproduce 402. For the pre-class control
+also omit --shared-classes. Use fresh output directories.
+
+    profile="$inputs/desktop/lookup"
+    python3 -IB "$media/stage-integrated251.py" ss2 "$inputs" "$package" "${sdk[@]}"
+    python3 -IB "$media/check-shared-classes251.py" --service-reads "$profile" \
+        "$preclass" "$package" "${sdk[@]}"
+    python3 -IB "$media/check-desktop-names251.py" services "$package402" "$package" "$profile"
+    python3 -IB "$media/check-launch251.py" "$package/tree"
+    python3 -IB "$ss2/package-ufs251.py" "$package" --iso "$scratch/suite.iso"
+
+Protect each desktop and editor name probed after class placement.
+Group the remaining shared requests by first probe. For the other
+names distinguish reads present in all six launches. Within this set
+keep the prior relative order of optional call names from the first
+64 KiB after the protected boundary. Group the other optional probes
+by request order and the remaining names by interval count. Matching
+11079 complete spellings excludes suffix-only representatives and
+removed names. No old absolute addresses or symbol indices transfer
+to the current desktop. Pure request order increased page visits in
+the old trace. Pure frequency order increased static service costs.
+
+Only soffice.bin changed from 402. Reversing the pool and 6615 name
+offset changes recovered every byte. The existing 332 comparison and
+seven negative cases passed. The service audit rejected a truncated
+trace and a reversed cost comparison. Independent byte and interval
+walks agreed over 907 intervals. The table sums pages visited per
+interval for the matched portions of the string pool. Distinct pages
+are counted separately over each editor's entire run.
+
+| Editor | 4 KiB visits before / after | 8 KiB visits before / after | Distinct 4 KiB pages before / after |
+| --- | ---: | ---: | ---: |
+| Calc | 7181 / 7035 | 4818 / 4631 | 225 / 216 |
+| Writer | 6582 / 6445 | 4357 / 4192 | 225 / 215 |
+| Draw | 6603 / 6483 | 4441 / 4302 | 225 / 215 |
+
+The 252 combined editor cases matched 402 exactly and all improved
+against the pre-class control. The separate static model improved all
+20 service comparisons across five capacities and preserved 30 editor
+comparisons. At 64 pages of 4 KiB, shared eager and call misses fell
+from 65 and 639 to 55 and 490. Optional eager and call misses fell
+from 463 and 19100 to 360 and 18209. The historical intervals informed
+layout selection. Neither model establishes Solaris RAM or I/O savings.
+
+The package checks covered 230 office images, 16 SDK dependencies,
+six simulated launches, diagnostics, failure propagation and all 3227
+ISO files. Manifest SHA256 is
+98d5a11e523921c96a2a2e04cfd9f3c27507a05647fef3e263d1eb5934273bc5.

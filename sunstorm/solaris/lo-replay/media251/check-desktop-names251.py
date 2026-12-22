@@ -31,14 +31,20 @@ def tally(groups,before,after):
                 y = x+dest[0]-start
                 check(offsets.setdefault(x,y)==y and before.t[x]==after.t[y],
                       'inconsistent suffix')
+    return pages(groups,before,after,offsets)
+
+
+def pages(groups,before,after,offsets,*,matched_only=False):
     pages = defaultdict(set)
     base = before.ss[3]
     for j,(phase,words) in enumerate(groups):
         for word in words:
             if base<=word<base+len(before.t):
                 for off in range(word-base,min(word-base+4,len(before.t))):
+                    if matched_only and off not in offsets:
+                        continue
                     for size in (4,8):
-                        pages[size,phase,j].add((base+offsets.get(off,off))//(1024*size))
+                        pages[size,phase,j].add((after.ss[3]+offsets.get(off,off))//(1024*size))
     counts = {}
     for name,start,second,end in [('calc',1,9,10),('writer',11,20,22),('draw',23,30,31)]:
         for size in (4,8):
@@ -82,5 +88,64 @@ def test(program,source,guest,path):
     print('Checked both page walks and seven negative cases')
 
 
+def service_tally(groups, source, elf):
+    # Map individual sampled bytes through full names. The first symbol
+    # referring to a source pool entry must own its complete spelling.
+    symbols = {name:s[0] for name,s in zip(elf.names,elf.sy,strict=True)}
+    seen, offsets = set(), {}
+    for sym in source.sy:
+        start = sym[0]
+        root = source.t.rfind(b'\0',0,start)+1
+        if root in seen:
+            continue
+        seen.add(root)
+        if start != root:
+            continue
+        stop = source.t.index(0,root)
+        dest = symbols.get(source.t[root:stop])
+        if dest and not elf.t[dest-1]:
+            for pos in range(root,stop+1):
+                offsets[pos] = dest+pos-root
+    return pages(groups,source,elf,offsets,matched_only=True)
+
+
+def services(control, candidate, path):
+    audit = runpy.run_path(str(Path(__file__).with_name('check-shared-classes251.py')))
+    manifest = audit['ops']['addr']['audit']['manifest']
+    a,b = map(manifest,(control,candidate))
+    root = Path('libreoffice/program')
+    key = root/'soffice.bin'
+    check(a.keys()==b.keys() and [k for k in a if a[k]!=b[k]]==[key]
+          and a[key][1]==b[key][1], 'expected only the desktop to change')
+    before,after = [ops['probes']['stage']['Executable']((p/'tree'/key).read_bytes())
+                    for p in (control,candidate)]
+    check(audit['restore_names'](before,after).b==before.b,'unrelated desktop change')
+    audit['compare'](control/'tree'/root,candidate/'tree'/root,unchanged=True)
+    runs = ops['probes']['streams'](control/'tree'/root,before)
+    old,new = [ops['probes']['measure'](x,runs) for x in (before,after)]
+    ops['validate'](old,new)
+    for tag in runs:
+        print(tag,old[tag],new[tag])
+    source, groups = ops['profile']['read'](path/'soffice.bin',path)
+    matched, phases, ranges, _ = ops['service_reads'](before,path)
+    results = []
+    for elf in (before,after):
+        row = service_tally(groups,source,elf)
+        check(row == ops['visits'](elf,matched,phases,ranges),'inconsistent service replay')
+        results.append(row)
+        print(row)
+    ops['validate'](*results)
+    reject(lambda:ops['validate'](*results[::-1]),'lookup cost increased')
+    with TemporaryDirectory() as tmp:
+        bad = Path(tmp)
+        (bad/'reads329').write_bytes((path/'reads329').read_bytes()[:-4])
+        reject(lambda:ops['service_reads'](before,bad),'wrong SS2 service trace')
+    print(sum(x!=y for x,y in zip(before.sy,after.sy,strict=True)),
+          'offsets moved, independent service walks and negative cases passed')
+
+
 if __name__ == '__main__':
-    test(*map(Path,sys.argv[1:]))
+    if sys.argv[1:2] == ['services']:
+        services(*map(Path,sys.argv[2:]))
+    else:
+        test(*map(Path,sys.argv[1:]))
