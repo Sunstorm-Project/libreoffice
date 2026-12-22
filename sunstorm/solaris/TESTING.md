@@ -15536,3 +15536,77 @@ six simulated launches, diagnostics and error propagation.
 The 425 installation manifest SHA256 is
 0290bb8ddfb2837fd043896d18d4b2b93cc009f96cb1bfe119beb5851b7057ce.
 Both 424 guests were closed and their private disk overlays retired.
+
+### Shared allocation code and compact mandatory layers (426)
+
+In the six 424 launch windows 292.076 MiB of repeated installation
+reads came from sectors reread in every window. The configuration
+provider accounted for 14.004 MiB of that overlap. These are sector
+observations including read-ahead. The 405 allocation trace also
+identified separate page allocations for node types and directories.
+
+Apply config-node-build251.sh in config-pages mode to the complete
+412 tree. Use compact251.hxx from this revision. Share the allocation
+methods across five kinds of nodes, directory entries and directory
+pointers. Preserve each pool's lock, page directory and free lists.
+Advance the page cursor in bytes. Computing the offset with a variable
+multiply introduced a new .umul import in the shared and ordered
+SPARC links and failed the import comparison.
+
+Storing every mandatory layer separately added 57 initial requests
+in the native filter benchmark and failed its allocation check.
+Instead, use five bits in the common header for layers 0 through 29
+and two sentinel values. Preserve out-of-range layers in the existing
+auxiliary storage, independently of wide node layers and deferred
+branches. The SPARC compiler measured GroupNode at 44 bytes versus
+48 and SetNode at 60 versus 64. To reproduce, declare byte arrays of
+sizeof each class with the config-node-build251.sh compilation flags
+and check their decimal sizes with the target nm -S -t d. Node,
+PropertyNode, LocalizedPropertyNode and LocalizedValueNode remained
+16, 28, 36 and 28 bytes respectively.
+
+Compile check-compact251.cxx with both headers using C++17, -O1,
+-pthread, -fsanitize=address,undefined and -fno-sanitize-recover=all.
+Both kept eight pages after sparse release and drained the pool.
+Checks covered alignment, partial pages, map swaps and concurrent
+allocation and release. Repeat the 412 native provider checks with
+the 411 registry and use access current on both providers. Both runs
+passed the mandatory layer and clone tests, including wide and negative
+layers, reset, descriptions and finalization. All 1724 access lines
+matched. The field, missing-provider, override, registry word, key,
+sequence and deferred branch checks passed.
+
+Run bench-filter-fields251.py --groups with both native test-discovery
+binaries and the same registry. Across ten alternating pairs, the
+initial allocation requests fell from 8064 to 8061. Discovery stayed
+at 3793 requests. The median CPU time rose from 5.3505 to 5.529 ms.
+The populations stayed at 922 initial and 3474 expanded properties.
+
+| Native live allocation bytes | 412 | 426 |
+| --- | ---: | ---: |
+| Initial | 523654 | 513590 |
+| Discovery | 668252 | 658188 |
+| Expanded | 916705 | 907921 |
+
+Repeat bench-branch-data251.py with both test-branches binaries.
+Writer, Calc and Impress configuration fixtures retained 5816, 10016
+and 10040 fewer bytes after first use. Neither implementation retained
+additional bytes on repeat. The Impress fixture covers configuration
+only. These are host sanitizer measurements.
+
+Repeat the 411 paired document links at the same absolute path.
+The source export still lacked Git metadata. All 109 units were
+accounted for and all non-configuration libraries matched between
+the paired builds. Update only the reviewed configuration pair in
+shared-unwind251.py. Use the four configuration links and the new
+control in libraries with the other 425 inputs. Stage ss2 and run
+check-launch251.py. The host verified 230 images, 16 SDK dependencies,
+six launch simulations, diagnostics and error propagation. All 3227
+file modes matched and only libconfigmgrlo.so changed. Its 18
+dependencies, 170 definitions, 212 strong imports and eight weak
+imports matched. Text fell from 344508 to 336800 bytes and the
+packaged library from 562868 to 554676 bytes. Manifest SHA256
+efb918ec44ae58db2bab9725da5333cb37a38ffb5b325e090c82f47c383f97de.
+
+Include the 425 launch context check in the next combined guest
+workload. No guest or physical runtime saving is established here.

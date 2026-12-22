@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <random>
 #include <thread>
@@ -46,7 +47,34 @@ static void exercise() {
 #endif
 }
 
+// Sizes on either side of an object alignment boundary, including
+// a tiny slot that must fit a pointer and a nearly half-page slot.
+template<unsigned N, unsigned A> static void checkSlots() {
+    struct alignas(A) Cell { unsigned char data[N]; };
+    using Pool = configmgr::Pages251<Cell>;
+    Pool pool;
+    std::vector<Cell*> rows;
+    for (std::size_t i=0; i<3*Pool::count+1; ++i) {
+        auto* value=::new(pool.get()) Cell;
+        assert(reinterpret_cast<std::uintptr_t>(value)%alignof(Cell)==0);
+        std::fill_n(value->data,N,static_cast<unsigned char>(i));
+        rows.push_back(value);
+    }
+    assert(pool.index.size()==4);
+    for (unsigned pass=0;pass<2;++pass)
+        for (std::size_t i=pass;i<rows.size();i+=2) {
+            for(auto v:rows[i]->data) assert(v==static_cast<unsigned char>(i));
+            rows[i]->~Cell();
+            pool.put(rows[i]);
+        }
+    assert(pool.index.empty());
+}
 int main() {
+    checkSlots<1,1>();
+    checkSlots<23,4>();
+    checkSlots<47,8>();
+    checkSlots<53,alignof(std::max_align_t)>();
+    checkSlots<1999,8>();
     exercise();
     using Pair=std::pair<const int,Value>;
     using Map=std::map<int,Value,std::less<int>,configmgr::Compact251<Pair>>;

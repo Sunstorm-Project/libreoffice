@@ -150,6 +150,36 @@ static css::uno::Reference<css::uno::XComponentContext> context(MissingProvider*
 
 #include "check-branch-data251.inc"
 
+// Run the same checks against both the inline and sparse layouts.
+static void mandatoryLayers251()
+{
+    for (bool set : {false, true}) {
+        Ref node = set ? Ref(new SetNode(1, u"Default"_ustr, u"Template"_ustr))
+                       : Ref(new GroupNode(1, true, u"Template"_ustr));
+        assert(node->getMandatory() == Data::NO_LAYER);
+        node->setLayer(65536);
+        node->setFinalized(12);
+        node->setDescription(u"description"_ustr);
+        for (int layer : {0, 1, 29, 30, 31, 65534, -1, 2, INT_MAX-1}) {
+            node->setMandatory(layer);
+            Ref copy = node->clone(true);
+            assert(copy->getMandatory() == layer && copy->getLayer() == 65536);
+            assert(copy->getFinalized() == 12 && copy->getTemplateName() == u"Template");
+            copy->setMandatory(Data::NO_LAYER);
+            assert(copy->getMandatory() == Data::NO_LAYER && copy->getLayer() == 65536);
+            assert(node->getMandatory() == layer && node->getDescription() == u"description");
+        }
+        node->setDescription(OUString());
+        node->setFinalized(Data::NO_LAYER);
+        node->setLayer(Data::NO_LAYER);
+        assert(node->getMandatory() == INT_MAX-1);
+        auto copy = node->clone(false);
+        node->setMandatory(Data::NO_LAYER);
+        assert(copy->getMandatory() == INT_MAX-1 && copy->getTemplateName().isEmpty());
+        assert(node->getMandatory() == Data::NO_LAYER);
+    }
+}
+
 int main(int argc, char** argv)
 try
 {
@@ -158,6 +188,7 @@ try
     if (argc == 7 && std::string_view(argv[1]) == "--defaults")
         return checkBranches251(argv);
     assert(argc == 6);
+    mandatoryLayers251();
     rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);
     std::ifstream list(argv[3]);
     std::vector<std::string> paths;

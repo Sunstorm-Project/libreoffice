@@ -9,15 +9,19 @@
 
 namespace configmgr {
 // Keep stable node addresses. Pages are ordinary allocator blocks, not mmap.
-template<class T> struct Pages251 {
-    union Slot { alignas(T) unsigned char bytes[sizeof(T)]; Slot *next; };
-    static constexpr std::size_t count=4000/sizeof(Slot);
-    static_assert(count>1);
+// Share the allocation code across all node and directory types. Each
+// still has its own lock, live slots and page lists. A slot contains a
+// link only between destruction of its object and reuse of the storage.
+struct PagePool251 {
+    struct Link { Link* next; };
+    const std::size_t width, capacity;
+    PagePool251(std::size_t bytes, std::size_t slots) noexcept :
+        width(bytes), capacity(slots) {}
     struct Page {
-        Slot slots[count];
-        Slot *free=nullptr;
+        alignas(std::max_align_t) unsigned char slots[4000];
+        Link *free=nullptr;
         Page *prev=nullptr,*next=nullptr;
-        std::size_t issued=0,used=0;
+        std::size_t issuedBytes=0,used=0;
     };
     std::mutex guard;
     // Binary search touches only this dense directory until the final
@@ -27,7 +31,8 @@ template<class T> struct Pages251 {
     Page *available[4]{};
     // Avoid a software unsigned divide on SPARC V7. Full pages are
     // outside all lists, so band() only has to classify partial pages.
-    static unsigned band(std::size_t used) {
+    unsigned band(std::size_t used) const {
+        const auto count=capacity;
         if(used >= (count+1)/2)return used >= (3*count+3)/4 ? 3 : 2;
         return used >= (count+3)/4 ? 1 : 0;
     }
@@ -57,14 +62,21 @@ template<class T> struct Pages251 {
             push(head);
         }
         Page *p=head;
-        Slot *s=p->free;
-        if(s)p->free=s->next;
-        else s=&p->slots[p->issued++];
+        void* s;
+        if(p->free) {
+            s=p->free;
+            p->free=p->free->next;
+        } else {
+            // Advance by addition. A variable multiply on SPARC V7
+            // would call the runtime for each new or released slot.
+            s=p->slots + p->issuedBytes;
+            p->issuedBytes+=width;
+        }
         const auto next=p->used+1;
-        if(next==count || band(next)!=band(p->used)){
+        if(next==capacity || band(next)!=band(p->used)){
             unlink(p);
             ++p->used;
-            if(next<count)push(p);
+            if(next<capacity)push(p);
         }else ++p->used;
         return s;
     }
@@ -74,20 +86,24 @@ template<class T> struct Pages251 {
         auto it=upper(ptr);
         if(it==index.begin())std::abort();
         Page *p=*--it;
-        if(!std::less<void*>()(ptr,p->slots+p->issued))std::abort();
-        const bool move=p->used==1 || p->used==count || band(p->used-1)!=band(p->used);
-        if(move && p->used!=count)unlink(p);
+        if(!std::less<void*>()(ptr,p->slots+p->issuedBytes))std::abort();
+        const bool move=p->used==1 || p->used==capacity || band(p->used-1)!=band(p->used);
+        if(move && p->used!=capacity)unlink(p);
         if(!--p->used){
             index.erase(it);
             if(index.empty())std::vector<Page*>().swap(index);
             delete p;
         }else{
             if(move)push(p);
-            auto *s=::new(ptr) Slot;
-            s->next=p->free;
-            p->free=s;
+            p->free=::new(ptr) Link{p->free};
         }
     }
+};
+template<class T> struct Pages251 final : PagePool251 {
+    union Slot { alignas(T) unsigned char bytes[sizeof(T)]; Link link; };
+    static constexpr std::size_t count=sizeof(Page::slots)/sizeof(Slot);
+    static_assert(count>1 && alignof(Slot)<=alignof(Page));
+    Pages251() noexcept : PagePool251(sizeof(Slot),count) {}
     // Config objects can outlive global destructors. Empty pages still return.
     static Pages251 &pool(){static auto *p=new Pages251;return *p;}
 };
