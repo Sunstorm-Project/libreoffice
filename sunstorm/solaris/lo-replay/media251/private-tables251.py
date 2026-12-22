@@ -16,7 +16,7 @@ types = runpy.run_path(str(Path(__file__).with_name('private-types251.py')))
 pattern = re.compile(rb'_ZT[SVT][A-Za-z0-9_]+')
 
 
-def inventory(root, plan):
+def inventory(root, plan, controls=None):
     targets = {root/'libreoffice/program'/name for name in types['libraries']}
     candidates = {}
     owners = Counter()
@@ -26,11 +26,16 @@ def inventory(root, plan):
             raise ValueError('require unpacked real files: '+str(path))
         if not path.is_file():
             continue
-        data = path.read_bytes()
+        # Examine the four pre-localization links in the context of the
+        # actual clients. The staged copies already have hidden tables.
+        source = controls/path.name if controls and path in targets else path
+        if source.is_symlink() or not source.is_file():
+            raise ValueError('missing or indirect visibility control '+str(source))
+        data = source.read_bytes()
         if data.startswith(b'\x7fELF'):
             if data[:6] != b'\x7fELF\x01\x02' or data[18:20] != b'\0\x02':
                 raise ValueError(path)
-            entries = list(types['symbols'](path))
+            entries = list(types['symbols'](source))
             owners.update(name for name, *_ in entries)
             if path in targets:
                 candidates[path] = [name for name, info, vis, idx in entries
@@ -56,12 +61,12 @@ def inventory(root, plan):
         if not names:
             raise ValueError(path)
         (plan/(path.name+'.names')).write_text(''.join(n+'\n' for n in names))
-        (plan/(path.name+'.sha')).write_text(sha256(path.read_bytes()).hexdigest()+'\n')
+        (plan/(path.name+'.sha')).write_text(sha256((controls/path.name if controls else path).read_bytes()).hexdigest()+'\n')
         print(path.name, len(names), sum(len(n)+1 for n in names))
 
 
-def validate(tree, control, candidate, image):
-    """Recompute the list from the complete control package at staging time."""
+def validate(tree, control, candidate, image, *, placed=False):
+    """Check both the visibility change and the installed engine interfaces."""
     elf = runpy.run_path(str(Path(__file__).with_name('symbol-layout251.py')))['Elf']
 
     def interface(path):
@@ -72,14 +77,15 @@ def validate(tree, control, candidate, image):
 
     with tempfile.TemporaryDirectory() as tmp:
         plan = Path(tmp)/'plan'
-        inventory(tree, plan)
+        inventory(tree, plan, control if placed else None)
         for name in types['libraries']:
             old, new = control/name, candidate/name
             staged = tree/'libreoffice/program'/name
             hidden = set((plan/(name+'.names')).read_bytes().splitlines())
             before, after = interface(old), interface(new)
             removed = before-after
-            if (before != interface(staged) or after-before or
+            expected = after if placed else before
+            if (expected != interface(staged) or after-before or
                     image(old).needed != image(new).needed or
                     {k[0] for k in removed} != hidden or
                     any(k[1:4] != (33, 0, True) or v != 1 for k, v in removed.items())):

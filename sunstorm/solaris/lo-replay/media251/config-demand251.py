@@ -5,12 +5,15 @@ import shlex
 import subprocess
 
 parser = argparse.ArgumentParser()
-parser.add_argument('current', type=Path)
+parser.add_argument('current', type=Path, nargs='?')
+parser.add_argument('--sources', type=Path, help='generate only, from this source tree')
 parser.add_argument('out', type=Path)
 args = parser.parse_args()
+if (args.current is None) == (args.sources is None):
+    parser.error('specify a build or --sources SRC')
 out = args.out.resolve()
 out.mkdir()
-src = Path('/src')
+src = args.sources if args.sources else Path('/src')
 units = {}
 
 
@@ -131,6 +134,9 @@ for name, content in units.items():
     target = out/name
     target.parent.mkdir(exist_ok=True, parents=True)
     target.write_text(content)
+
+if args.sources:
+    raise SystemExit(0)
 
 rows = (args.current/'changes.tsv').read_text().splitlines()
 objects = dict(line.split('\t') for line in rows)

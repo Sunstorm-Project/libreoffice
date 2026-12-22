@@ -10975,7 +10975,7 @@ back to a scratch checkout. SDK libraries remain external to the package.
 | config_extensions.h | Generated target configuration header |
 | libraries | Shared components in the staging library inventory |
 | engine/original | Four pre-unwind engine controls with shared fonts |
-| engine/scope | Complete unpacked symbol visibility control tree |
+| engine/scope | Historical comparison tree. Section 367 checks the assembled SS2 clients directly. |
 | engine/visible | Four raw engine links before private table localization |
 | engine/raw and engine/placed | Private links before and after relocation placement, including the definition-index marker in placed |
 | desktop/control and desktop/trial | Paired class-runtime251.sh links, each with its own copy of the service adapter |
@@ -11234,3 +11234,100 @@ The SS2 assembly ran without a registry in support. Its 3226 files,
 modes and complete manifest matched section 365. Program inventory
 and host launcher checks passed. This removes a build input and does
 not change the shipped cache sizes or establish a runtime saving.
+
+### Rebuilding the SPARC desktop and checking visibility in place (367)
+
+The SS2 desktop can now be reconstructed from the configured Solaris
+cross-build, a smaller profile and the source recipes. Use absolute paths
+without whitespace, a writable scratch volume and a new directory for
+each output. Keep the cross compiler in PATH. The source tree must match
+the configured gbuild output. Preserve the current profile across an
+upstream change so that the original and updated builds can be compared.
+
+For the one-time migration from section 365 use the directory of generated
+source inputs. The directory contains the 64 C++ files in
+desktop-overlay251.list outside config and language, their local includes
+and the corresponding include, unx and uielement subdirectories.
+Omit build logs, objects and alternate headers. The recipe supplies the
+other ten overlay sources from the configured tree. The generated input
+directory and resulting archive are local build inputs.
+
+    python3 "$media/desktop-objects251.py" capture \
+        "$profile" "$build" "$generated" "$pack"
+
+For subsequent builds begin with the unpacked profile containing fixed,
+sources and profile.sha256. Keep names.order alongside the archive.
+The service registry and Solaris SDK are still external to this step.
+
+    python3 "$media/desktop-objects251.py" build \
+        "$pack" "$src" "$build" "$work/desktop" 5
+    (cd "$work/desktop/profile" && sha256sum --strict --quiet -c "$pack/profile.sha256")
+    mkdir "$work/linked"
+    (cd "$work/linked" && bash "$media/class-runtime251.sh" \
+        "$work/desktop/profile" "$sdk" "$work/services.rdb")
+
+Review the result file and logs under desktop if compilation fails.
+gbuild is queried in dry-run mode. On a source export without Git metadata
+its revision probe can report a missing repository. Require successful
+make completion and the full set of target recipes. Missing commands,
+changed compiler options that alter output, duplicate recipes and changed
+profile inputs must be resolved before accepting a replacement profile.
+A deliberate upstream change needs a new reviewed control.
+
+The desktop input list preserves the link order and disambiguates objects
+that share a basename. desktop-o2251.list records the 92 ordinary units
+that keep gbuild optimization. desktop-overlay251.list associates each
+custom object with a source stem, generated file and compiler settings.
+A dash identifies a standalone input. The sign dispatcher and SFX2 command
+dispatcher have different owners. Native UI compilation shares the same
+per-unit definitions across the original UI, the sectioned controls and
+the desktop build.
+
+The configured tree supplied 1660 objects, 48 archives and main.o.
+The compiler regenerated 1119 ordinary units and 74 overlay units.
+The pack retains five custom archives, twenty application libraries,
+placement and visibility data, control hashes and generated sources.
+It contains zero loose object files. Its compressed size was 28736675
+bytes compared with 94864830 bytes for the archived link profile.
+
+Run the normal SS2 package checks from section 361 with engine/visible,
+engine/raw and engine/placed. Omit engine/scope. For explicit historical
+comparisons --private-tables still takes the control tree and raw links.
+The full assembly scans current clients after the checked formula UI
+merge. For that scan only, the four visible links supply the original
+symbols. Their private counterparts must expose the same interfaces as
+the four staged libraries, with the expected localization verified
+against the original links.
+
+Before the merge libforuilo.so still had four symbols for FormEditData
+and RefEdit. The early inventory found only 20 private Calc names and
+the check rejected that assembly. The completed scan found all 24 Calc,
+30 Draw, 1042 desktop and 171 Writer names. Reconstructing the control
+with the current client set also reproduced the original name lists.
+The input inventory shrank from 6683 to 3480 files.
+
+During reconstruction, regenerating the language manager without the
+extension policy changed its object and would have registered an
+extension listener in a build with extensions disabled. The builder now
+applies extension-policy.py to the generated manager and SmartTagMgr
+together. Both source files matched the previous build. The three
+language units use one generated header. Run the discovery check on the
+regenerated source.
+
+    python3 "$media/check-lingu-demand251.py" \
+        "$work/desktop/sources/language/lngsvcmgr.cxx"
+
+The check passed 128 combinations and the missing factory, unknown
+factory and retry cases. The compiler arguments matched 33 controls.
+Negative tests rejected seven invalid recipe sets, four malformed
+profiles, an unknown UI target, a stale copy of SmartTagMgr, missing
+visibility controls and visible libraries substituted for the placed
+ones. The original standalone visibility audit also passed.
+
+The host assembly without engine/scope reproduced all 3226 files, modes
+and the ordered manifest. The 229-image audit, 16 SDK dependencies, six
+host launcher cases, standalone diagnostics and failure propagation
+passed. The manifest SHA256 is
+22ba0959a7ccb5a7c0c83d2891629245098b0e11e7b8d5fd9e6b3a67e435d6e6.
+These tests measure build reproducibility. Evaluating memory usage,
+paging and responsiveness still requires a target run.

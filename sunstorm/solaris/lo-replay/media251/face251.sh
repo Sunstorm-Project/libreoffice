@@ -18,7 +18,8 @@ s=s.replace(anchor,'''    else if (rWallpaper.GetStyle() == WallpaperStyle::Appl
 '''+anchor)
 Path('face251.cxx').write_text(s)
 PY
-sparc-sun-solaris2.7-g++ "${flags[@]}" -c face251.cxx -o face251.o
+ui_flags_for face
+sparc-sun-solaris2.7-g++ "${ui_flags[@]}" -c face251.cxx -o face251.o
 FACE251=1 MONTH251=1 bash -c "$(sed -n '/^MOTIF_BUILDER251=/p' motif-builder251.sh)"
 sparc-sun-solaris2.7-strip --strip-unneeded -o face251.so /tmp/desktop251-local/face251/libsofficeapp.so
 source <(sed -n '/^symbols()/,$p' motif-builder251.sh|sed 's/motif-builder251.so/face251.so/g;s/dialog251.so/month251.so/g')

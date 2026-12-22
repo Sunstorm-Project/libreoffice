@@ -8,22 +8,11 @@ source /out/media251/ui-flags251.sh
 cc=sparc-sun-solaris2.7-g++
 build_one(){
     local name=$1 old
-    local -a first=() defs=(-I/src/vcl/source/image -I/src/framework/source/dispatch
-        -I/src/framework/source/uielement -I/src/vcl/source/control -I/src/vcl/source/window
-        -I/src/framework/inc -I/src/framework/source/layoutmanager -I/src/framework/source/inc -I/src/vcl/source/inc)
     old=$(grep "/${name}251.o$" "$base/inputs")
     test -f "$old"
     cd "$(dirname "$old")"
-    case $name in
-        motif-builder) defs=(-I/src/vcl/source/app) ;;
-        toolbarlayoutmanager|menubarmanager|closedispatcher)
-            first=(-I/src/framework/inc)
-            defs+=(-UVCL_DLLIMPLEMENTATION -DFWK_DLLIMPLEMENTATION) ;;
-        settings) defs+=(-I/src/vcl/source/app) ;;
-        Theme) defs+=(-UVCL_DLLIMPLEMENTATION -DSFX2_DLLIMPLEMENTATION -I/src/sfx2/inc) ;;
-        colorcfg) defs+=(-UVCL_DLLIMPLEMENTATION -DSVT_DLLIMPLEMENTATION -I/src/svtools/inc -I/src/svtools/source/config) ;;
-    esac
-    local -a cmd=("$cc" "${first[@]}" "${flags[@]}" "${defs[@]}" -c "${name}251.cxx")
+    ui_flags_for "$name"
+    local -a cmd=("$cc" "${ui_flags[@]}" -c "${name}251.cxx")
     "${cmd[@]}" -o "$dest/${name}251.control.o"
     cmp "$old" "$dest/${name}251.control.o"
     "${cmd[@]}" -ffunction-sections -o "$dest/${name}251.o"

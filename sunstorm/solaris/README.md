@@ -54,12 +54,11 @@ entry points there are `native-gen251.sh`, `stock251.sh` and the optional
 office staging directory. Solaris SDKs, guest images, firmware, credentials,
 local lab login helpers, generated binaries and test media are excluded.
 
-The SS2 desktop link now takes a relocatable set of compiled objects, the
-Solaris SDK and a service registry derived from the base application tree.
-See section 365 of the testing notes for the profile capture and relink.
-This removes old build directories from subsequent desktop links. Initial
-object compilation and profile generation still require the laboratory
-build.
+For the SS2 desktop, section 367 of the testing notes describes how to
+rebuild the profiled objects from the configured Solaris build and a
+local archive of source overlays and link inputs. Section 365 covers the
+relocatable link, Solaris SDK and generated service registry. The archive
+still requires matching laboratory build products.
 
 For the integrated SS2 package, use `media251/stage-integrated251.py ss2`
 from lo-replay with the compiled inputs and Solaris SDK paths described in

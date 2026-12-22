@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Reconstruct the profiled desktop from its configured gbuild tree and source overlays."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from hashlib import sha256
+from pathlib import Path
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+here = Path(__file__).resolve().parent
+compiler = 'sparc-sun-solaris2.7-g++'
+libraries = ('fwk tk sfx sofficeapp tl comphelper utl ucbhelper svl vcl sb canvastools '
+             'docmodel i18nutil lng sax sot xmlscript basegfx drawinglayer drawinglayercore '
+             'editeng svt svx svxcore xo').split()
+stock = {'CObject', 'CxxObject', 'GenCxxObject', 'UnpackedTarball', 'LinkTarget'}
+
+
+def files(folder):
+    for f in sorted(folder.rglob('*')):
+        if f.is_symlink():
+            raise ValueError('indirect input '+str(f))
+        if f.is_file():
+            yield f.relative_to(folder)
+
+
+def digest(f):
+    return sha256(f.read_bytes()).hexdigest()
+
+
+def inventory(root):
+    overlays = {}
+    for line in (here/'desktop-overlay251.list').read_text().splitlines():
+        name, stem, source, options = line.split()
+        if (name in overlays or not re.fullmatch(r'[\w/-]+', stem)
+                or not re.fullmatch(r'[\w/-]+\.cxx', source) or Path(source).is_absolute()
+                or not re.fullmatch(r'(gbuild|speed|native|data|nss)(\+headers)?(\+split)?', options)):
+            raise ValueError(line)
+        overlays[name] = (stem, source, options)
+    speed = set((here/'desktop-o2251.list').read_text().splitlines())
+    regular = {}
+    work = {}
+    body = (root/'body').read_text().splitlines()
+    objects = [name for name in body if name.startswith('objects/') and name.endswith('.o')]
+    if len(objects) != len(set(objects)):
+        raise ValueError('duplicate desktop object')
+    for name in body:
+        if not name.startswith('objects/'):
+            continue
+        if not re.fullmatch(r'objects/[\w.+/-]+', name) or '..' in Path(name).parts:
+            raise ValueError(name)
+        path = Path(name)
+        if path.parts[1] in stock:
+            work[name] = path.relative_to('objects')
+        elif path.suffix == '.o' and name not in overlays:
+            stem = str(path.relative_to('objects').with_suffix(''))
+            if path.parts[1] == 'overlay':
+                raise ValueError('unknown or duplicate object '+name)
+            opts = 'speed' if stem in speed else 'gbuild'
+            regular[name] = (stem, None, opts+'+split')
+    if not speed <= {s for s, _, _ in regular.values()}:
+        raise ValueError('review optimized units')
+    if not overlays.keys() <= set(body):
+        raise ValueError('review desktop overlay list')
+    work['main.o'] = Path('CObject/desktop/source/app/main.o')
+    return work, {**overlays, **regular}
+
+
+def capture(profile, build, generated, dest):
+    work, custom = inventory(profile)
+    expected = {Path(name) for _, name, _ in custom.values()
+                if name and not name.startswith(('language/', 'config/'))}
+    sources = list(files(generated))
+    found = {p for p in sources if p.suffix == '.cxx'}
+    if expected != found:
+        raise ValueError(('missing or stale overlay sources', sorted(expected ^ found)))
+    dest.mkdir()
+    for p in sources:
+        if p.parts[0] in ('config', 'language') or p.suffix not in ('.cxx', '.hxx', '.h', '.inc'):
+            raise ValueError('unexpected source input '+str(p))
+        copy(generated/p, dest/'sources'/p)
+    with (dest/'profile.sha256').open('x') as manifest:
+        for p in files(profile):
+            value = digest(profile/p)
+            if str(p) in work:
+                if digest(build/'workdir'/work[str(p)]) != value:
+                    raise ValueError('configured build differs: '+str(p))
+            elif str(p) not in custom:
+                if p.suffix == '.o':
+                    raise ValueError('unclassified object '+str(p))
+                copy(profile/p, dest/'fixed'/p)
+            print(value, p, file=manifest)
+    print(len(work), 'configured inputs,', len(custom), 'objects to compile')
+
+
+def copy(source, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+
+
+def recipes(stems, src, build, log):
+    args = ['make', '-f', src/'Makefile.gbuild', '-j3', 'nodep=1', '-n', 'verbose=t']
+    for stem in sorted(stems):
+        source = src/(stem+'.cxx')
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        args.extend(['-W', source])
+    wd = build/'workdir'
+    for header in sorted((wd/'Headers/Library').iterdir()):
+        args.extend(['-o', header])
+    for project in sorted({p.name for d in (wd/'ExternalProject', src/'external') for p in d.iterdir()}):
+        args.extend(['-o', wd/'ExternalProject'/project/'build'])
+    args.extend('Library_'+name for name in libraries)
+    with log.open('x') as stream:
+        subprocess.run(args, cwd=build, env=dict(os.environ, BUILDDIR=str(build)),
+                       stdout=stream, check=True)
+    return commands(log, stems, src, build)
+
+
+def commands(log, stems, src, build):
+    paths = {'$S/':src, '$B/':build, '$I/':build/'instdir', '$W/':build/'workdir'}
+    result = {}
+    for line in log.read_text().splitlines():
+        match = re.search(r' -c \$S/(\S+)\.cxx ', line)
+        if not match or match[1] not in stems:
+            continue
+        stem = match[1]
+        line = line[line.index(compiler+' '):]
+        for key, path in paths.items():
+            line = line.replace(key, str(path)+'/')
+        args = shlex.split(line)
+        source = str(src/(stem+'.cxx'))
+        obj = str(build/'workdir/CxxObject'/(stem+'.o'))
+        if (stem in result or args[0] != compiler or args.count('-o') != 1
+                or args[args.index('-o')+1] != obj or args[args.index('-c')+1] != source
+                or not {'-mcpu=v7','-fPIC','-O2'} <= set(args)
+                or any(a.startswith('-M') for a in args) or '&&' in args or '$' in line):
+            raise ValueError(('unexpected gbuild recipe', stem))
+        result[stem] = args
+    if stems != result.keys():
+        raise ValueError(('missing commands', sorted(stems-result.keys())))
+    return result
+
+
+def native_flags(src, build, unit=''):
+    env = dict(os.environ, ui_source_dir=str(src), ui_build_dir=str(build), ui_recipe_dir=str(here))
+    command = 'source "$1/ui-flags251.sh"; '
+    if unit:
+        command += 'ui_flags_for "$2"; printf "%s\\0" "${ui_flags[@]}"'
+    else:
+        command += 'printf "%s\\0" "${flags[@]}"'
+    flags = subprocess.check_output(['bash', '-ec', command, '_', here, unit], env=env)
+    return flags.decode().split('\0')[:-1]
+
+
+def native(group, flags, src, build, stem, unit, recipe):
+    if group == 'native':
+        return [compiler, *native_flags(src, build, unit.stem.removesuffix('251'))]
+    args = [compiler, *flags]
+    if unit.stem != 'embeddedfontsmanager':
+        args.remove('-DVCL_DLLIMPLEMENTATION')
+        args.remove('-DVCL_INTERNALS')
+    if group == 'data':
+        args.append('-fdata-sections')
+        args.extend(f for f in recipe if f.startswith('-I') or
+                    (f.startswith('-D') and 'DLLIMPLEMENTATION' in f))
+        args.append('-I'+str((src/stem).parent))
+    elif group == 'nss':
+        args.append('-DSVL_DLLIMPLEMENTATION' if unit.stem == 'dispatch'
+                    else '-DCOMPHELPER_DLLIMPLEMENTATION')
+        tar = build/'workdir/UnpackedTarball'
+        args.extend('-I'+str(tar/d) for d in ('nss/dist/public/nss', 'nss/dist/out/include',
+                                             'curl/include'))
+    return args
+
+
+def rebuild(pack, src, build, out, jobs):
+    fixed, generated = pack/'fixed', out/'sources'
+    work, units = inventory(fixed)
+    if any(p.suffix == '.o' for p in files(pack)):
+        raise ValueError('saved object in source pack')
+    out.mkdir()
+    shutil.copytree(pack/'sources', generated)
+    subprocess.run([sys.executable, here/'config-demand251.py', '--sources', src,
+                    generated/'config'], check=True)
+    subprocess.run([sys.executable, here/'lingu-demand251.py', '--sources', src, generated/'language'],
+                   check=True)
+    tags = generated/'language/SmartTagMgr.cxx'
+    copy(src/'svx/source/smarttags/SmartTagMgr.cxx', tags)
+    subprocess.run([sys.executable, here.parent/'extension-policy.py', 'listeners',
+                    generated/'language/lngsvcmgr.cxx', tags], check=True)
+    dest = out/'profile'
+    shutil.copytree(fixed, dest)
+    for target, obj in work.items():
+        copy(build/'workdir'/obj, dest/target)
+    expected = {}
+    for line in (pack/'profile.sha256').read_text().splitlines():
+        value, name = line.split()
+        if name in expected or not re.fullmatch(r'[a-f0-9]{64}', value):
+            raise ValueError('invalid profile hash '+line)
+        expected[name] = value
+    if expected.keys() != {str(p) for p in files(dest)} | units.keys():
+        raise ValueError('incomplete profile')
+    for p in files(dest):
+        if digest(dest/p) != expected[str(p)]:
+            raise ValueError('changed input '+str(p))
+    stems = {stem for stem, _, _ in units.values() if stem != '-'}
+    table = recipes(stems, src, build, out/'commands')
+    flags = native_flags(src, build)
+    changed = out/'changed'
+    for recipe in ('path-storage251.py', 'access-cache251.py', 'drawing-demand251.py'):
+        subprocess.run([sys.executable, here/recipe, src, changed], check=True)
+    rewritten = {str(p.with_suffix('')) for p in files(changed) if p.suffix == '.cxx'}
+    if len(rewritten) != 5 or not rewritten <= {s for s, f, _ in units.values() if not f}:
+        raise ValueError(('wrong source overlay', rewritten))
+
+    def compile_unit(name):
+        stem, file, options = units[name]
+        group, *modes = options.split('+')
+        target = dest/name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        cwd = src
+        if group in ('gbuild', 'speed'):
+            args = table[stem].copy()
+            args[args.index('-o')+1] = str(target)
+            source = src/(stem+'.cxx')
+            if file:
+                args[args.index('-c')+1] = str(generated/file)
+                args[1:1] = ['-I'+str(generated), '-I'+str(source.parent)]
+            elif stem in rewritten:
+                args[args.index('-c')+1] = str(changed/(stem+'.cxx'))
+                args.extend(['-iquote', str(source.parent)])
+            if group == 'gbuild':
+                args.append('-Os')
+            if 'headers' in modes:
+                root = generated/'config' if file.startswith('config/') else generated
+                args.insert(1, '-I'+str(root/'include'))
+        elif group in ('native', 'data', 'nss'):
+            unit = generated/file
+            cwd = unit.parent
+            args = native(group, flags, src, build, stem, unit, table.get(stem))
+            args.extend(['-c', unit.name, '-o', str(target)])
+        else:
+            raise ValueError(options)
+        if file in ('menubarmanager251.cxx', 'menubarwrapper.cxx'):
+            args[1:1] = ['-I'+str(generated), '-I'+str(here)]
+        if 'split' in modes:
+            args.append('-ffunction-sections')
+        log = out/'logs'/Path(name).with_suffix('.log')
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open('x') as stream:
+            status = subprocess.run(args, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT)
+        if status.returncode:
+            return 'failed'
+        return 'matched' if digest(target) == expected[name] else 'different'
+
+    with ThreadPoolExecutor(jobs) as pool, (out/'result').open('x') as report:
+        running = {pool.submit(compile_unit, n):n for n in units}
+        counts = {}
+        for task in as_completed(running):
+            status = task.result()
+            counts[status] = counts.get(status, 0)+1
+            print(status, running[task], file=report, flush=True)
+    print(counts)
+    if counts != {'matched':len(units)}:
+        raise SystemExit('Review desktop objects before relinking')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 6 and sys.argv[1] == 'capture':
+        capture(*(Path(p).resolve() for p in sys.argv[2:]))
+    elif len(sys.argv) == 7 and sys.argv[1] == 'build':
+        rebuild(*(Path(p).resolve() for p in sys.argv[2:6]), int(sys.argv[6]))
+    else:
+        raise SystemExit('capture PROFILE BUILD GENERATED PACK | build PACK SRC BUILD OUT JOBS')

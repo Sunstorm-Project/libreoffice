@@ -2,7 +2,8 @@
 # Called from native-ui251.sh after initializing flags and native lists.
 python3 png-demand251.py "${1:-/src}"
 pngflags=("-I$t/libpng" "-I$t/zlib")
-sparc-sun-solaris2.7-g++ "${flags[@]}" "${pngflags[@]}" -c PngImageWriter251.cxx -o PngImageWriter251.o
+ui_flags_for PngImageWriter
+sparc-sun-solaris2.7-g++ "${ui_flags[@]}" -c PngImageWriter251.cxx -o PngImageWriter251.o
 sparc-sun-solaris2.7-g++ "${flags[@]}" "${pngflags[@]}" -fno-exceptions -fno-rtti -c png-provider251.cxx -o png-provider251.o
 ccpng=sparc-sun-solaris2.7-gcc
 # The stock png.o also references the simplified writer. Split sections so

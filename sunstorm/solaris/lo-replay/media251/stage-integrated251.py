@@ -104,7 +104,9 @@ def arguments(argv):
         for option, path in inputs:
             require((root/path).exists(), path)
             argv.extend(('--'+option, str(root/path)))
-        argv.extend(('--private-tables', str(root/'engine/scope'), str(root/'engine/visible')))
+        # Use the new installation for the SS2 visibility audit. Explicit
+        # --private-tables comparisons still supply a separate control tree.
+        parser.set_defaults(private_tables=(None, root/'engine/visible'))
         argv.extend(str(root/key) for key in folders)
         argv.extend((str(args.destination), *args.sdk))
     return parser.parse_args(argv)
@@ -284,7 +286,8 @@ def assemble(args):
         require(args.engine_controls, 'Private tables require engine controls')
         tree, engine_base = args.private_tables
         private = runpy.run_path(str(here/'private-tables251.py'))
-        private['validate'](tree, engine_base, args.raw, audit['Image'])
+        if tree is not None:
+            private['validate'](tree, engine_base, args.raw, audit['Image'])
     if args.font_iterators:
         require(args.engine_controls and args.shared_fonts, 'Missing font iteration controls')
     if args.engine_controls:
@@ -535,6 +538,10 @@ def assemble(args):
             require((after.defs,after.refs,after.weak_refs,after.needed) ==
                     (prior.defs,prior.refs,prior.weak_refs,prior.needed-{engine}), rel)
             paths[rel] = digest(client)
+        # The former formula UI still owns four Calc tables until the
+        # checked merge above removes its final consumer and its DSO.
+        if args.private_tables and tree is None:
+            private['validate'](out, engine_base, args.raw, audit['Image'], placed=True)
         locale = runpy.run_path(str(here/'locale-services251.py'))
         locale['stage_writer'](out/program, merged)
         paths[program/'libswlo.so'] = digest(out/program/'libswlo.so')

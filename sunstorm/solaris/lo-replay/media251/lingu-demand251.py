@@ -2,8 +2,17 @@
 from pathlib import Path
 import os
 import sys
-src=Path('/src/linguistic/source')
-provider=Path('/src/lingucomponent/source/spellcheck/languagetool')
+import argparse
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('output', type=Path, nargs='?')
+parser.add_argument('--sources', type=Path, help='write all three sources from this tree')
+args = parser.parse_args()
+if args.sources and not args.output:
+    parser.error('--sources requires an output directory')
+root = args.sources or Path('/src')
+src = root/'linguistic/source'
+provider = root/'lingucomponent/source/spellcheck/languagetool'
 impl=(provider/'languagetoolimp.cxx').read_text()
 registration=(provider/'LanguageTool.component').read_text()
 name='org.openoffice.lingu.LanguageToolGrammarChecker'
@@ -20,13 +29,12 @@ if (body.split('    SvtLinguConfig',1)[0].split() != '''
         or f'<implementation name="{name}"' not in registration
         or f'return u"{name}"_ustr;' not in impl):
     raise ValueError('review LanguageTool factory and disabled locale behavior')
-if len(sys.argv) == 1:
+if args.output is None:
     os.environ.update(SST251_LOCAL_CALLS='1',STRICT='1')
     import desktop251 as d
     dst=d.m/'lingu-demand'
 else:
-    target, = sys.argv[1:]
-    dst=Path(target)
+    dst=args.output
 dst.mkdir(exist_ok=True)
 header=(src/'lngsvcmgr.hxx').read_text()
 assert header.count('void UpdateAll();')==1
@@ -113,12 +121,13 @@ for method,service in [('getSpellChecker','SN_SPELLCHECKER'),('getHyphenator','S
         std::fprintf(stderr, "lingu251 first {method}\\n");
     Ensure251({service});'''+code[end:]
 (dst/'lngsvcmgr.cxx').write_text('#include <cstdio>\n#include <cstdlib>\n#include <officecfg/Office/Linguistic.hxx>\n'+code)
-if len(sys.argv) != 1:
+if args.output is None or args.sources:
+    for name in ('spelldsp','hyphdsp'):
+        (dst/(name+'.cxx')).write_bytes((src/(name+'.cxx')).read_bytes())
+if args.output:
     sys.exit(0)
 objects=d.liblists['liblnglo.so'].read_text()
 for name in ('lngsvcmgr','spelldsp','hyphdsp'):
-    if name!='lngsvcmgr':
-        (dst/(name+'.cxx')).write_text((src/(name+'.cxx')).read_text())
     old='/tmp/check/workdir/CxxObject/linguistic/source/'+name+'.o'
     assert objects.count(old)==1
     objects=objects.replace(old,str(dst/(name+'.o')))
