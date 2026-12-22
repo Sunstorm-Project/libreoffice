@@ -12881,3 +12881,75 @@ repository paths, including RDFa, nonstandard graphs, changed stream
 membership, provider failure, malformed input and interaction handling.
 Record first-use latency, service and library activity, CPU, RSS and
 paging separately from the host tests and physical hardware.
+
+### Demand-driven Calc add-in help (391)
+
+In the 381 diagnostic, allocations born during the first Calc formula
+entry accounted for 465723 requested bytes still live at save. Direct
+call sites included ScFunctionList and ScUnoAddInCollection::ReadFromAddIn.
+The total also includes unrelated editor data and allocator chunks.
+No share of it is credited as savings here.
+
+Use the three bundled Analysis, DateFunctions and PricingFunctions
+implementations with an en-US UI. On this path discovery already leaves
+the provider in that same locale. Preserve the existing localized lookup
+for other locales and third-party add-ins. Discovery still loads the
+providers and method information. Keep the caller position, optional
+arguments, argument types, names used by the compiler and help IDs.
+Defer function descriptions, display argument names and argument help.
+Use the existing visible descriptor accessors and initialize names before
+direct cell insertion. No external cache or new lifetime for UNO references.
+
+The old builder cleared the assigned unique function ID before populating
+each UNO descriptor. Preserve that ID across Clear and use the original
+slot numbering, including rejected methods and the preceding legacy list.
+Check the name and arity before requesting text. Preserve the upstream
+per-field UNO exception handling. Publish all text together after success.
+
+Start with the 256 fixed directory and module command capture from 57.
+Use fresh output paths. The source tree used by the generator is the
+configured SPARC tree. The descriptor comparison uses the original
+addincol.cxx in its first directory.
+
+    python3 -IB "$media/calc-addin-build251.py" "$modules" "$details/fixed" "$work"
+    python3 -IB "$media/check-calc-addin-users251.py" "$work/trial" "$compare"
+    python3 -IB "$media/check-calc-addin-text251.py" /src/sc/source/core/tool "$work/trial"
+    python3 -IB "$media/check-calc-function-text251.py" /src/sc/source/core/data/funcdesc.cxx "$work/trial/funcdesc.cxx"
+
+The three control objects matched byte for byte. A SPARC probe with
+arrays sized by sizeof and alignof reported 76 bytes and four-byte
+alignment for ScUnoAddInFuncData with either header. The isolated
+include probe warned about undefined inline Any methods. The actual
+three trial units compiled without warnings. All nine other direct users
+of the private header gave identical objects with the configured gbuild
+commands. Dependency files confirmed which header was used. The source
+version probe reported missing Git metadata as in 388.
+
+Host ASan and UBSan compared extracted discovery, descriptor and help
+code with mock services in 516 cases. The original Clear lost the ID and
+the new builder retained it. Deferred discovery made zero help calls.
+First use made one plus twice the visible argument count. Repeat use
+made no further calls. Cases covered hidden caller positions, variable
+arguments, both name choices, empty translations, service exceptions,
+absent providers and retry after allocation failure. The 256 test needed
+the new dispatch boundary in its stand-in. Both versions passed its 99
+built-in comparisons and missing resource check.
+
+Follow 382 with its final Calc object list and section order. Substitute
+the addincol, funcdesc and cellsh1 paths in both files for each link.
+Both stripped controls matched. The raw and visible trial links retained
+all dynamic symbol contracts and dependencies. Repeat the lookup passes
+and replace just the raw, visible and placed Calc inputs as in 382.
+
+    39ce67228f20e441039ec1524154b3c48e340daced0636014e8ff7ad5dc00ba3  raw/libsclo.so
+    49a16e07c26a868eb45104cb0435b4b739bac6b15b0fddda071f6cdf7eebdcd4  visible/libsclo.so
+    8e50aa497d1e32a00c9f24acbcc59c8d11f4a401f2617db258e459c255d770af  placed/libsclo.so
+
+After the 390 stage, launcher and ISO procedure, the 3227-file manifest
+SHA256 is 3a91d8a1fb281a839f311e1bec5accd4c6a8486c0a24771ab72242da490ce8d3.
+Only libsclo.so changed, from 16961356 to 16962052 bytes. The 230-image
+and 16-dependency audit, six launcher cases, diagnostics and propagation
+checks passed. The next combined guest run needs arithmetic, add-in
+calculation, first and repeat help, recent entries, the function dialog,
+save, reopen and resource measurements. No target savings or physical
+qualification are established here.

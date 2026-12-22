@@ -45,7 +45,13 @@ struct ScFuncDesc {
     std::vector<OUString> maDefArgNames,maDefArgDescs;
 };
 struct ScCompiler { static OUString GetNativeSymbol(int) { return "FUNC"; } };
-int calls, fail;
+int calls, fail, addInCalls;
+// Exercise dispatch here. The full provider and retry cases live in
+// check-calc-addin-text251.py.
+static void addInText251(const ScFuncDesc& desc) {
+    assert(desc.nFIndex > ocLastOpcodeId);
+    ++addInCalls;
+}
 OUString ScResId(const char* key) {
     if (++calls==fail) throw std::runtime_error("translation");
     return key;
@@ -90,12 +96,13 @@ int main(){
     addon.nFIndex=ocLastOpcodeId+1;
     calls=0;
     ensureText251(addon);
-    assert(!calls && !addon.mxFuncDesc);
+    assert(!calls && !addon.mxFuncDesc && addInCalls==EXPECTED_ADDIN_CALLS);
     addon.nFIndex=2;
     try { ensureText251(addon); assert(false); }
     catch(const std::logic_error&) {}
 }
 '''
+code = code.replace('EXPECTED_ADDIN_CALLS', '1' if 'static void addInText251(' in candidate else '0')
 with tempfile.TemporaryDirectory() as folder:
     exe = Path(folder)/'test'
     subprocess.run(['c++','-std=c++20','-fsanitize=address,undefined','-x','c++','-','-o',str(exe)],
