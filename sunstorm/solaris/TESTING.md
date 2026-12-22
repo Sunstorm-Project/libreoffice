@@ -16241,3 +16241,60 @@ had matches at Writer startup. The trace showed package destructor
 entries at Calc and Draw shutdown. It showed none at Writer shutdown.
 This historical result motivates checking lifetime reporting before
 static destruction. It supplies no 435 counts.
+
+### Solaris 2.5.1 exit handler registration and reclamation (437)
+
+Use the archived private libsolcompat from the 416 and 435 installations.
+The indexed file in both has SHA256
+031e31a79fb7d4954d94cd00d7985bf4c64d340175d38d03cfe4befe6a5978cb.
+Disassemble __cxa_atexit and match the 418 diagnostic blocks with
+ss2-16/executed251.py. The inferred base was 0xef250000. The branch
+after comparing the registration count with 1023 leads to the failure
+return at 0xb520. Only Writer phases occurred in that block's mask.
+
+| Block offset | Observed entries |
+| --- | ---: |
+| 0xb478 function entry | 5057 |
+| 0xb4ec accepted registration | 4671 |
+| 0xb520 full table | 386 |
+
+These are aggregate matches in the older 64 MiB diagnostic. The
+eight-byte failure block is short. The entry and success counts
+independently give the same difference. The fixed table can explain
+the absent Writer shutdown reports in 435. Recheck them in the next
+integrated guest workload before attributing specific missing events.
+
+In media251, run the following against the original SDK source.
+
+    bash native/check-cxa251.sh "$original/src/cxa_atexit.c"
+
+The control rejected registration 1025. With address and undefined
+behavior sanitizers the revised implementation delivered 12000 callbacks
+once each in reverse order, releasing all 144 overflow blocks. Checked
+mixed DSO unloads, reuse, recursive finalization, registration from
+callbacks, failure and retry for both the exit hook and allocation,
+and concurrent callers. Changed source input and the old staged library
+were rejected by their respective preparation and staging checks.
+
+Rebuild both versions with compat-build.sh and identical companion
+objects. The control reproduced the original unstripped and stripped
+libraries byte for byte. The private replacement keeps 83 records in
+a static block and grows by 1008 bytes per block on SPARC. On the last
+scan it reclaims empty blocks and packs surviving registrations in order.
+
+| Stripped SPARC image | Text bytes | Data bytes | BSS bytes |
+| --- | ---: | ---: | ---: |
+| Control | 356418 | 3760 | 20704 |
+| Revised | 356854 | 3760 | 5328 |
+
+Both files measure 361896 bytes. Checked 600 definitions, 268 references,
+five weak references and nine dependencies. Verified the installed
+definition index, launcher checks and all 3227 hashes and modes. Only
+libreoffice/program/libsolcompat.so.1 changed relative to 435. Its
+installed SHA256 is
+7fb71de995207fd9c4cf7698ea95fe811d2feea23d17c17a504faf9eb1316dbb.
+The manifest SHA256 is
+c8a17cff68a75ae1a13c1a5d5d900804313b74b0e16854e1ff5165fe0909b58b.
+
+The BSS difference excludes overflow allocations. Additional callbacks
+can also increase shutdown work. No new guest or hardware measurements.

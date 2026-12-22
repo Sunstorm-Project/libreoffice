@@ -105,6 +105,11 @@ def arguments(argv):
                 'keep package output outside the input tree')
         for path in root.rglob('*'):
             require(not path.is_symlink() and (path.is_dir() or path.is_file()), path)
+        # Earlier copies silently lose Writer's static destructors after
+        # 1024 registrations. Pin the unindexed private SDK input.
+        require(digest(root/'base'/program/'libsolcompat.so.1') ==
+                'd6a98d05c54068fcb2bbcf59383633ffecbc4202b9bfb044e5c8d7fed2b1ef7c',
+                'review the SS2 libsolcompat exit handler implementation')
         argv = ['--'+name for name in flags]
         for option, path in inputs:
             require((root/path).exists(), path)

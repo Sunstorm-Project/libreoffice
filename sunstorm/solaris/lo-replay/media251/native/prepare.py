@@ -1,4 +1,17 @@
 from pathlib import Path
+from hashlib import sha256
+
+# Apply only to the reviewed libsolcompat used by the private 2.5.1 SDK.
+# Reassess when the upstream implementation or its registration ABI changes.
+def prepare_exit_handlers(root):
+    source = root / 'src/cxa_atexit.c'
+    if sha256(source.read_bytes()).hexdigest() != 'cd74643fce116c5d17894592c8ce346dcc53298fe893c737c7e5ec91c164a169':
+        raise ValueError('review libsolcompat exit handler source')
+    source.write_bytes(Path(__file__).with_name('cxa-atexit251.c').read_bytes())
+
+
+prepare_exit_handlers(Path.cwd())
+
 for file,names in [('strtofloat',['wcstod_l']),('wchar',['wcstol_l','wcstoul_l'])]:
  p=Path('src/'+file+'.c')
  s=p.read_text()
