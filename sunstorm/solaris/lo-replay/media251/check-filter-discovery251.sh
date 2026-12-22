@@ -1,7 +1,7 @@
 #!/bin/bash
 # Link the actual generated configmgr objects against the native build libraries.
 set -euo pipefail
-# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields|sharing [original shared]
+# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields|sharing|detection [original shared]
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$(cd "$1" && pwd)
 out=$(cd "$2" && pwd)
@@ -29,16 +29,18 @@ libraries=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.s
 test -d "$3/res"
 export CONFIGURATION_LAYERS="xcsxcu:file://$3 res:file://$3"
 printf '%s\n' "${objects[@]/%.o/.cxx}" | xargs -P4 -n1 c++ "${flags[@]}" -c
-if [[ $4 == sharing ]]; then
+if [[ $4 == sharing || $4 == detection ]]; then
+    check=$here/check-filter-${4}251.py
+    if [[ $4 == detection ]]; then libraries+=(-l:libtllo.so); fi
     for f in "${objects[@]}"; do test -f "${f##*/}"; done
     for pair in "original:$5" "shared:$6"; do
         name=${pair%%:*}
         cache=${pair#*:}/filter/source/config/cache
-        python3 "$here/check-filter-sharing251.py" "$cache" "$name.cxx"
+        python3 "$check" "$cache" "$name.cxx"
         c++ "${flags[@]}" -I"$cache" -no-pie "$name.cxx" "$cache/cacheitem.cxx" \
             ./*.o "${libraries[@]}" -o "test-$name"
     done
-    python3 "$here/check-filter-sharing251.py" --compare
+    python3 "$check" --compare
     exit 0
 fi
 c++ "${flags[@]}" -no-pie "$here/check-filter-discovery251.cxx" ./*.o \

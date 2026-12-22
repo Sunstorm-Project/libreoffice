@@ -11430,3 +11430,64 @@ Reversed, truncated, duplicated, out-of-directory and empty object lists
 failed before source compilation. Missing or duplicate compiler recipes
 and a recipe targeting SPARC V8 also failed. This change affects build
 inputs only. It provides no additional runtime savings.
+
+### One format selection pass per descriptor (371)
+
+The generic detection path still needs the complete list of possible
+formats for content detection. It now checks a document service once
+within that query. The next query checks again. Name lookup, the help
+filter exemption, installed module policy and the deep detection order
+remain in force. Failed provider calls are never cached. The same pass
+marks the selected service, including when multiple filters refer to one
+type. URL flags are merged after coalescing by type. Preselection copies
+the two pattern fields together under the cache lock. A byte in each
+candidate holds its upstream rank for the final sort. Neither comparison
+sort requests a temporary stable sort buffer.
+
+Follow 370 for the cross-build. Use 370 as the original source tree for
+the native comparison. The new reference is the stripped, unlocalized
+SPARC library, SHA256
+b607b90e5f973da2f593927ad33c37d846f6cd58c479c27f3f522d9f744071b0.
+The first build correctly stopped at the dynamic contract comparison
+against 370. Review of nm -D -P showed exactly one removed undefined
+symbol, _ZnwjRKSt9nothrow_t. All definitions, other imports, SONAME
+and ordered dependencies matched. A second build reproduced the reviewed
+399,072-byte trial exactly, down from 403,240 bytes. The normal contract
+and binary comparison checks are unchanged.
+
+In the configured build container use the registry and provider inputs
+from 369 and absolute paths. Give the discovery script a new directory.
+
+```sh
+mkdir "$work/measured"
+bash "$media/check-filter-discovery251.sh" "$cfg" "$work/measured" \
+    "$registry" detection "$original" "$work/filter"
+python3 -B "$media/check-filter-named251.py" "$work/filter"
+bash "$media/check-filter-entry251.sh" "$work/filter"
+```
+
+The sanitizer harness uses the generated comparison, projection,
+selection and sorting methods with the native configuration manager,
+243 filters and 185 types. It supplies module availability and URL
+matches at the query boundary. Compare all candidate names and pattern,
+extension and service flags in order across six alternating process
+pairs. All 1,226 records matched across seven cases. These include
+duplicate registrations for a custom type, a deleted type, URL-only
+matches, an unavailable module with the help exemption, a throwing
+provider, retry with the module restored and a stream. The provider
+and cache isolation checks passed. The timing includes candidate
+selection in the harness. It excludes discovery setup, starting the
+office, reading the document and running deep detection services.
+
+| Case | Module checks before / after | Rank calls | Allocation requests | Median host CPU ms |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 299 / 9 | 2388 / 180 | 642 / 177 | 3.187 / 0.645 |
+| Calc | 296 / 9 | 2386 / 180 | 566 / 113 | 3.173 / 0.581 |
+| Draw | 307 / 9 | 2406 / 180 | 665 / 115 | 3.117 / 0.563 |
+
+Only libreoffice/program/libfilterconfiglo.so changed in the SS2 package
+compared with 369. The 229-image audit, 16 SDK dependencies, six host
+launch checks, error propagation and verification of the 3,226 files
+on the ISO passed. The manifest SHA256 is
+c03d141b326debef48cb74c4d3c8bf8a58de92029afbb79d4adc612b5f9472e7.
+These measurements establish no end-to-end SPARC performance gain.

@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 
-def render(tree, target):
+def fixture(tree):
     # Use the generated implementations, including the actual flag mask table,
     # without linking the rest of the filter factory into the provider test.
     source = (tree/'filtercache.cxx').read_text()
@@ -23,7 +23,7 @@ def render(tree, target):
         raise ValueError('review standard row construction')
     head = template[:template.index('int main(')]
     setup = template[template.index('    rtl::Reference<MissingProvider> missing'):template.index('    if (argc == 3)')]
-    target.write_text(head + '''
+    return head + '''
 #include "cacheitem.hxx"
 #include "constant.hxx"
 #include <comphelper/documentconstants.hxx>
@@ -36,7 +36,11 @@ static StoredItem251 readRow(Collection& group, const OUString& sItem, bool filt
 ''' + read + '''
 int main()
 {
-''' + setup + r'''
+''' + setup
+
+
+def render(tree, target):
+    target.write_text(fixture(tree) + r'''
     for (Collection* group : {&filters, &types}) {
         bool filter = group == &filters;
         auto keys = group->root->getElementNames();

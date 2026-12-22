@@ -38,7 +38,8 @@ if [arg for arg in link if arg.endswith('.o')] != ['$W/CxxObject/'+str(p) for p 
     raise ValueError('review filter link order and membership')
 
 shutil.copytree(src/folder, work/folder)
-for script in [media.parent/'filter-storage.py', media/'filter-named251.py', media/'filter-entry251.py']:
+for script in [media.parent/'filter-storage.py', media/'filter-named251.py', media/'filter-entry251.py',
+               media/'filter-detect251.py']:
     sp.run([sys.executable, script, work], check=True)
 for unit in units:
     cmd = commands[str(unit.with_suffix(''))]
