@@ -15668,3 +15668,68 @@ The installation manifest SHA256 is
 The read-only table increases the potential file working set.
 Compare library rereads and swap in the next combined 16 MiB run.
 No new guest or physical measurements are attributed to this build.
+
+### Shared document argument conversion (428)
+
+The 416 launch trace identified TransformParameters and TransformItems
+in the shared desktop. The media path previously created an item for
+each of 29 formal arguments before looking for its value. For simple
+built-in arguments, record the first matching property before calling
+the factory. The caller still controls the order of additional
+properties and duplicates. Three names occur in both lists. Keep
+both indices and compare all UTF-16 units, including embedded zeros.
+Retain the original complex and non-media handling.
+
+In TransformItems only the zero/nonzero result of the preliminary
+count is used in release builds. Stop when a formal or additional
+entry establishes that result. Retain full counts for DBG_UTIL.
+Preserve the separate HasItem check for the filter provider. Group
+consecutive output assignments by type, conversion and parent lookup.
+Leave frame, signed conversion, inverted flags and list handling intact.
+
+Apply media-arguments.py through apply-source.sh in the source export
+or regenerate desktop-objects251.py changed_sources for incremental
+replay. Compare the two generated appuno.cxx files. The canonical
+overlay produced 14 units, matched the paired compiler input for
+sfx2/source/appl/appuno.cxx and rejected missing and extra units.
+
+    python3 -IB media251/check-media-arguments251.py "$source" "$changed"
+
+The host fixture extracts the simple argument loops, the lookup and
+the preliminary count loops. It uses stand-ins for values, factories,
+slot IDs and item sets. It checks all 62 additional conversion bodies
+against the original and expands the ten typed output tables to
+compare output order, keys and conversions. Both ASan and UBSan
+runs passed 4502 name checks and 8192 paired input and count cases
+per configuration. Cases included invalid first values, duplicate
+names, parent items, provider-only state and every single slot.
+The four-property URL, FilterName, InputStream and Hidden example
+called two formal factories versus 29. Preliminary item probes fell
+from 483328 to 178589 in the release fixture. Both debug variants
+performed 483328. These are synthetic call counts. They do not
+measure the number of real requests or the cost of their conversions.
+
+Repeat the 425 desktop links with the 427 package and the 425
+desktop profile. Use type-desktop251.py command with the sfx recipe
+and the same private headers as the profile. The source export lacked
+Git metadata. The original 235700-byte object reproduced exactly.
+The candidate measured 228020 bytes. The SPARC symbol sizes from
+nm -S -t d for TransformParameters and TransformItems went from
+14504 and 8348 to 12400 and 4064 bytes. The separate name lookup
+measured 204 bytes. Both links preserved their 17842 and 17851
+symbol contracts and all 6602 fixed class pointers verified.
+
+Use the plain stage and desktop-names251.py refresh for all 3435
+offsets before stage-integrated251.py ss2 and check-launch251.py.
+The linked desktop lost 6056 bytes of text and 16 bytes of GOT,
+adding 1520 bytes of read-only data and 568 bytes of data.rel.ro.
+Only soffice.bin changed size, from 49204424 to 49202160 bytes.
+The 61 changed ELF files retained their symbol contracts. All 3227
+paths, modes and manifest hashes checked. Host checks covered 230
+office images, 16 SDK dependencies, six simulated launches, diagnostics
+and failure propagation. Installation manifest SHA256
+fef988142bb146881f5e227cee53e46ccfb422de0378160e98da815228278b35.
+
+Check real open, save and reopen behavior across all editors in the
+next integrated workload. No guest CPU, paging, heap or physical
+hardware improvements are inferred from the host checks.
