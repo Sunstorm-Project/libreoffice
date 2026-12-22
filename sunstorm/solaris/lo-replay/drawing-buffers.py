@@ -12,18 +12,32 @@ def replace(text, old, new):
 def viewport(text):
     start = text.index('void SwViewShell::VisPortChgd(')
     end = text.index('bool SwViewShell::SmoothScroll(', start)
-    marker = '        GetWin()->SetMapMode( aMapMode );'
-    body = replace(text[start:end], marker, marker + """
-        // The direct X11 scroll can leave the old page above the copied
-        // overlap. Mark the exposed strip in the NEW document coordinates
-        // before PaintImmediately, leaving the shared area alone.
-        if (bScrolled && !mnLockPaint && VisArea().Left() == aPrevArea.Left()
-            && VisArea().Top() < aPrevArea.Top())
-        {
-            tools::Rectangle exposed(VisArea().SVRect());
-            exposed.SetBottom(aPrevArea.Top() - 1);
-            GetWin()->Invalidate(exposed);
-        }""")
+    marker = """    if ( bFull )
+        GetWin()->Invalidate();
+    else
+    {"""
+    body = replace(text[start:end], marker, """    // On an unbuffered page jump, copying the small overlap can leave
+    // an old page on screen if the in-action paint consumes the damage.
+    // Repaint from the new origin instead. Keep X scrolling for short moves.
+    const bool bDirectJump = !bFull && !mnLockPaint
+        && aPrevArea.Left() == VisArea().Left()
+        && aPrevArea.Height() == VisArea().Height()
+        && aPrevArea.Width() == VisArea().Width()
+        && VisArea().Height() > 0
+        && std::abs(aPrevArea.Top() - VisArea().Top()) > VisArea().Height() / 2
+        && !GetViewOptions()->IsSmoothScroll()
+        && !comphelper::LibreOfficeKit::isActive()
+        && !GetWin()->SupportsDoubleBuffering();
+    if ( bFull )
+        GetWin()->Invalidate();
+    else if (!bDirectJump)
+    {""")
+    body = replace(body, '    GetWin()->PaintImmediately();', """    // Leave damage queued while Paint would only accumulate document
+    // rectangles. VCL can then deliver it after the action completes.
+    if (bDirectJump)
+        GetWin()->Invalidate();
+    if (!bDirectJump || (mbPaintWorks && !mnStartAction && !mbPaintInProgress))
+        GetWin()->PaintImmediately();""")
     return text[:start] + body + text[end:]
 
 

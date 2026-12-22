@@ -206,6 +206,7 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 
 
 def changed_sources(src, changed):
+    runpy.run_path(str(here.parent/'shape-hyphenation.py'))['apply'](src, changed)
     commands251 = runpy.run_path(str(here/'command-index251.py'))
     for recipe in ('path-storage251.py', 'access-cache251.py', 'drawing-demand251.py'):
         subprocess.run([sys.executable, here/recipe, src, changed], check=True)

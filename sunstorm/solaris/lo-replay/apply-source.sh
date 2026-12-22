@@ -42,6 +42,7 @@ apply calc-styles
 apply calc-defaults
 apply draw-layout
 apply draw-geometry
+apply shape-hyphenation
 apply sorter-prefs
 apply writer-web
 apply writer-table-demand

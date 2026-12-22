@@ -117,6 +117,7 @@ def check_deferred(program, ufs, run):
                                'libreglo.so', 'libbootstraplo.so'],
         'database': ['libdbalo.so', 'libdbahsqllo.so'],
         'signing': ['libsstsign.so'],
+        'hyphenation': ['libhyphenlo.so'],
     }
     prefix = cost['traffic']['prefix'] + 'libreoffice/program/'
     installed = {row.split('\t', 3)[3] for row in ufs.read_text().splitlines()}

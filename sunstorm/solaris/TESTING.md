@@ -15107,3 +15107,77 @@ a launch. The ordinary deferred provider checks passed. cpu-windows251.py
 launches. The host did swap out during 416. The runs cannot establish
 a speedup. Both test guests exited and their private overlays were
 removed. Physical hardware remains untested.
+
+### Direct Writer page jumps and on-demand shape hyphenation (420)
+
+Run apply-source.sh on an extracted tree. For an incremental replay,
+run drawing-buffers.py viewport on the 139 Writer source with the
+PaintBuffer guard and no 240 viewport edit. The old generator on this
+input reproduced the 240 source. Recompile viewsh.cxx with ui-flags251.sh,
+the Writer includes from info251.sh before VCL, SW_DLLIMPLEMENTATION
+instead of VCL_DLLIMPLEMENTATION, -Os, -ffunction-sections and
+-fdata-sections. With the old source the object reproduced SHA256
+97798353695d4df24894d609efacdb0c957d5d797d5a6388698da39ae20c9a63.
+
+Replace that object in the 418 list and ordering script for both
+visibility variants. The two control links reproduced exactly. The
+two new links kept the dynamic contracts and grew by 224 bytes each.
+Repeat the three lookup passes from 409. The four original placed
+images matched byte for byte. Only Writer changed in this first stage.
+
+    python3 -IB media251/check-writer-viewport251.py "$writerSource"
+
+The 240 code entered the normal scroll path for a 658-unit upward
+jump in a 740-unit viewport. The new host dispatch check passed 144
+cases. On large vertical moves with fixed dimensions, the unbuffered
+window schedules a full paint after changing the origin. Avoid forcing
+delivery inside an action or recursive paint. Leave short moves,
+smooth scrolling, locked, tiled and double-buffered paths to Writer.
+The host check exercises cut points and order, without X pixels.
+Repeat the full 419 visual comparison against 416.
+
+The 416 execution trace placed GetBackgroundTextForwarder in phases
+23, 28 and 30. In unoshtxt.cxx the background outliner requested the
+real hyphenator directly at creation. Use the standard EditEngine
+proxy already used by Draw. Keep the fuzzing guard and let the proxy
+obtain the service on the first locale or hyphenation operation.
+
+Regenerate desktop-objects251.py changed_sources before the full or
+selected desktop build. For this incremental comparison recompile
+svx/source/unodraw/unoshtxt.cxx with the 418 profile and original
+gbuild command via type-desktop251.py command. Check the original
+65788-byte object against the active profile. Substitute the new
+50636-byte object, then repeat the independent desktop and class
+runtime links from 418. Both symbol contracts matched, with 17842
+entries for the control and 17851 for the trial. Trial text decreased
+by 188 bytes and exception tables by four. The source export lacked
+Git metadata. The control object still matched byte for byte.
+
+    python3 -IB media251/check-shape-hyphenation251.py "$source" \
+        "$changed/svx/source/unodraw/unoshtxt.cxx"
+
+The host ASan and UBSan test exercised the real setup and EditEngine
+proxy method bodies with a counted manager. Two outliners made zero
+initial requests and shared one proxy. Missing service, failure,
+retry, repeated locale queries, changed provider state, fuzzing and
+shutdown passed. Four stale or unexpected source edits were rejected.
+This does not measure a real dictionary or provider startup.
+
+The extended check-service-startup251.py --check-deferred requires
+libhyphenlo.so installed and unused in the standard documents.
+The 419 negative control failed with 817152 bytes across five Draw
+operations. Keep automatic spelling enabled. The observed spelling
+calls in the 416 trace included real word checks.
+
+Stage both desktop variants with the new Writer, using the 418 plain
+package for the 387 name refresh. The 3435 offset changes passed the
+static comparisons. Run the integrated ss2 preset, check-launch251.py
+and package-ufs251.py. All 61 changed images kept dependencies, SONAME,
+definitions, strong and weak imports and modes. Only soffice.bin and
+libswlo.so changed length, by -200 and +224 bytes respectively.
+The audit checked 230 images, 16 SDK libraries, six launcher cases,
+diagnostics, failure propagation and all 3227 files on the ISO.
+Installation manifest SHA256
+02c52084feb5adbafbfc730b21f51923b71a7f9445780d28ea89060c3b6b3763.
+Guest rendering, first and repeated provider use, paging and physical
+hardware require separate validation.
