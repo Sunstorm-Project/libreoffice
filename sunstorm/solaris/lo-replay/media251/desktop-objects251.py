@@ -100,7 +100,7 @@ def copy(source, target):
     shutil.copyfile(source, target)
 
 
-def recipes(stems, src, build, log):
+def recipes(stems, src, build, log, targets=libraries):
     args = ['make', '-f', src/'Makefile.gbuild', '-j3', 'nodep=1', '-n', 'verbose=t']
     for stem in sorted(stems):
         source = src/(stem+'.cxx')
@@ -112,7 +112,7 @@ def recipes(stems, src, build, log):
         args.extend(['-o', header])
     for project in sorted({p.name for d in (wd/'ExternalProject', src/'external') for p in d.iterdir()}):
         args.extend(['-o', wd/'ExternalProject'/project/'build'])
-    args.extend('Library_'+name for name in libraries)
+    args.extend('Library_'+name for name in targets)
     with log.open('x') as stream:
         subprocess.run(args, cwd=build, env=dict(os.environ, BUILDDIR=str(build)),
                        stdout=stream, check=True)

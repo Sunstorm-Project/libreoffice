@@ -72,6 +72,14 @@ archives=sorted((lt/'StaticLibrary').glob('*.a'))
 for sub in 'argon2 hunspell libexttextcat libnumbertext mythes hyphen libepubgen libpagemaker libabw libcdr libfreehand libmspub libqxp libvisio libzmf xmlsec libebook harfbuzz libtiff'.split():
     archives.extend(sorted((ut/sub).rglob('*.a')))
 archives.extend(ut/p for p in ['freetype/objs/.libs/libfreetype.a','libwebp/src/.libs/libwebp.a','libwebp/src/mux/.libs/libwebpmux.a','libwebp/sharpyuv/.libs/libsharpyuv.a','libwebp/src/demux/.libs/libwebpdemux.a'] if (ut/p).exists())
+def module_hint(out, source):
+    obj=out/'hint.o'
+    sp.run([cc,'-mcpu=v7','-Os','-fPIC','-Wall','-Werror','-nostdinc','-isystem',
+            sp.check_output([cc,'-print-file-name=include'],text=True).strip(),
+            '-isystem',u/'include','-c',source/'module-advice251.c','-o',obj],check=True)
+    return obj
+
+
 def start_for(name, objects):
     runs = os.environ.get('SST251_RELATIVE_OBJECT')
     if not runs or name not in ('libsofficeapp.so', 'libswlo.so', 'libsclo.so', 'libsdlo.so'):

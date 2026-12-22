@@ -52,11 +52,7 @@ if os.getenv('FILL251')=='1':
     stem='fill'
 out=d.root/stem
 out.mkdir(exist_ok=True)
-obj=out/'hint.o'
-sp.run([d.cc,'-mcpu=v7','-Os','-fPIC','-Wall','-Werror','-nostdinc','-isystem',
-        sp.check_output([d.cc,'-print-file-name=include'],text=True).strip(),
-        '-isystem',d.u/'include','-c',d.m/'module-advice251.c','-o',obj],check=True)
-d.start=[*d.start,obj]
+d.start=[*d.start,d.module_hint(out,d.m)]
 def abi(p):
     syms=sp.check_output(['readelf','--dyn-syms','-W',p],text=True)
     deps=sp.check_output(['readelf','-d',p],text=True)

@@ -11392,3 +11392,41 @@ Only libreoffice/program/libfilterconfiglo.so changed in the 3,226-file
 SS2 package from 367. The 229-image audit, 16 SDK dependencies and host
 launcher checks passed. The new package manifest SHA256 is
 7dc36ee39afa8ca9b5d85bdb7b31c5c716638cd6cc338416f202e8272299a88c.
+
+### Rebuild the filter service with the configured desktop (370)
+
+Use the SS2 cross-build container with its configured gbuild output,
+staged dependencies, Solaris SDK and compiler. Supply the raw library
+from the input inventory in 369. The packaged file has already passed
+through symbol localization and is unsuitable as a link reference.
+Choose a new output directory. Use absolute paths.
+
+```sh
+unset SST251_SHARED_UNWIND
+python3 -B "$media/filter-named-build251.py" \
+    "$inputs/libraries/libfilterconfiglo.so" "$work/filter"
+python3 -B "$media/check-filter-named251.py" "$work/filter"
+bash "$media/check-filter-entry251.sh" "$work/filter"
+```
+
+The current builder obtains the ten compile commands from Library_filterconfig
+using the same checked make dry run as the desktop. It checks the configured
+object list against the link command, rebuilds each unit and the module
+initializer, checks the dynamic contract and requires the stripped library
+to match the supplied reference byte for byte. A changed build requires
+review before updating that reference. The dry run reports a Git diagnostic
+in the configured source export without Git metadata. Make exited zero
+and supplied all ten commands.
+
+This replaces the series123 log and list, the intermediate named-only
+build and the cached hint.o. For the historical two-variant commands
+in 342 and 369 use the builder at f438ac1e735d3c0024280feb411af9a81e46cf0b.
+For the sharing test in 369 use the generated filter directory above as
+the current source tree.
+
+Against 369, all ten objects, the initializer and the 403,240-byte
+library matched. The provider tests and the sanitized cache tests passed.
+Reversed, truncated, duplicated, out-of-directory and empty object lists
+failed before source compilation. Missing or duplicate compiler recipes
+and a recipe targeting SPARC V8 also failed. This change affects build
+inputs only. It provides no additional runtime savings.
