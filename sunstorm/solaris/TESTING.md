@@ -16132,3 +16132,112 @@ libconfigmgrlo.so changed. All 3227 hashes and modes, 230 office images,
 16 SDK dependencies, host launches and error paths passed. Manifest
 SHA256 cc24f561d413ce40450b8b28b6fa17b314be5d01422264be40716471c2c97846.
 Measure guest CPU and paging with 430 through 435 together.
+
+### SS2 results for 430 through 435 and launch code coverage (436)
+
+Repeat 430 with 429 as the reference. Verify the 435 installation,
+including all 3227 files and the font caches, on a private 64 MiB
+overlay. Stop it before running the 16 MiB QEMU SPARCstation 2.
+Solaris 2.5.1 reported 16 MiB and eight X planes at 1152 by 900.
+Use CDE and one editor at a time, with a 4194304 byte/s disk limit.
+This does not reproduce physical SCSI latency. No hardware checks.
+
+The reports agreed on 31 phases and 270 file records. Calc saved 21,
+the formula and 42. Writer retained both paragraphs and Draw kept the
+edit and all 24 pages. All 17 content probes and seven preview strips
+passed. All eight Calc and seven Draw frames matched 429 exactly.
+Seven of ten Writer frames matched. Each difference fit a 2 by 16
+pixel rectangle in Second, Down and End, consistent with caret timing.
+
+Include the interval before reopening. Reads and writes cover the
+guest, including read-ahead and swap. CPU, major faults and sampled
+peaks cover LibreOffice. Last three rows are the sessions in 435.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 429 | 1175.613 | 253.570 | 191.458 | 94.642 | 139337 | 9640 | 3872 |
+| 435 | 1181.974 | 252.426 | 191.643 | 96.818 | 139432 | 9612 | 3864 |
+| Calc | 400.729 | 82.836 | 63.461 | 31.178 | 46546 | 9612 | 3112 |
+| Writer | 381.453 | 80.078 | 58.656 | 30.067 | 45233 | 9272 | 3120 |
+| Draw | 399.792 | 89.512 | 69.525 | 35.573 | 47653 | 9548 | 3864 |
+
+Each editor's peak heap extent fell by 8 KiB. The peak RSS moved
+from Draw to Calc. Across six launches, guest reads grew by 18.122
+MiB to 798.246. Save, interaction and exit reads fell by 5.345,
+1.289 and 5.510 MiB respectively. Of 488.116 MiB of installed files
+read during launch, 356.314 MiB repeated within a launch. That was
+343.980 MiB in 429. Repeated text accounted for 180.84 MiB, dynamic
+lookups 69.56 MiB and read-only data 55.47 MiB. The 10339 KiB of
+sectors repeating in every launch accounted for 286.872 MiB of
+repeated reads. No clear paging win.
+
+All six CPU windows passed. Wall intervals including automation
+totaled 679.23 s versus 719.22. Writer reopen overlapped 122.31 MiB
+of host swap-out. No QEMU page-ins were recorded in the windows.
+Solaris available KiB before launches were 996 and 964 for Calc, 932
+and 684 for Writer and 992 and 728 for Draw. Avoid attributing changes
+in wall times to individual changes in this single pair of runs.
+First exact matches to recurring settled viewports in visual-nav251.py
+were at 2.05 and 1.03 s for Calc, 1.03 and 0.52 s for Writer and 1.03
+and 0.52 s for Draw. These are the observation times, sampled roughly
+twice a second. The interval start in the live log is the prior sample.
+
+#### Incomplete Writer counters
+
+The ordinary and deferred checks passed. The combined deferred and
+launch-context check **failed** for both Writer launches. Match the
+six unique parents251 markers to /var/tmp/lo251.*/log on the stopped
+measured disk with ufs-map251.py and qcow-read251.py. All forwarded
+drawing251 and editdefaults251 events agreed with the original logs.
+Calc constructed 88 and 14 of 249 drawing defaults and 56 and 57 of
+60 EditEngine defaults. Draw constructed 118 and 48, and 51 and 36.
+Neither Writer log contained either count or an unregistered marker.
+Do not record a zero or assume those packages were absent. Both
+private disks were retired after the evidence checks.
+
+#### How much repeated code traffic overlaps observed entry points
+
+Use the original 416 disk workload and the separate 418 diagnostic
+of the same package. The manifest SHA256 for both is
+f82edaaece25e2f78a1115dcced98b9dd1abc9f65f71623fae354bdf7e99f267.
+Run in ss2-16 with the two stopped guest evidence directories.
+
+    python3 -IB check-launch-coverage251.py
+    python3 -IB launch-coverage251.py "$install416" "$ufs416" "$vm416" "$diagnostic418"
+
+Verify both manifests, UFS map, image digests, 31 phase tags and final
+trace counts. Use the six start bits set by mark-executed251.py. Map
+the desktop at its linked address. Infer shared library bases from
+unique 16-byte prefixes at 64-byte boundaries on at least eight pages.
+Retain a block only when its full fingerprint has one position in
+that image. Blocks shorter than 16 bytes count separately. Partition
+repeated text bytes on 4 KiB file pages, counting the first read of
+each sector separately on each launch. Check against the independent
+ELF section walk. The fixtures reject wrong manifests, maps, RAM,
+incomplete labels, dropped events, weak support and ambiguous offsets.
+The real 435 manifest and reversed guest roles were also rejected.
+
+| Evidence on the corresponding launch | Repeated text MiB |
+| --- | ---: |
+| More than four distinct matching block starts on page | 168.434 |
+| One through four matching starts on page | 7.631 |
+| Only short block matches on page | 2.004 |
+| Match on other half of aligned 8 KiB range | 6.834 |
+| Match on same page in a different launch | 1.012 |
+| Other pages in located image | 4.380 |
+| No strong match in image for this launch | 4.168 |
+
+Of 194.46 MiB, 90.5 percent overlapped pages with matching block
+starts of at least 16 bytes. In soffice.bin this was 83.62 of 85.78
+MiB. The observations include read-ahead. A page match cannot prove
+which read served execution, and an unmatched page can still be
+required. The system trace lacks process IDs. The 64 MiB run supplies
+no timings or paging data for this comparison.
+
+In the 418 diagnostic, compare the full 415 link with the matching
+installed .text. Use executed251.py records with function spans from
+.symtab. The drawing constructor and EditEngine package accessor both
+had matches at Writer startup. The trace showed package destructor
+entries at Calc and Draw shutdown. It showed none at Writer shutdown.
+This historical result motivates checking lifetime reporting before
+static destruction. It supplies no 435 counts.
