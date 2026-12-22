@@ -65,12 +65,22 @@ for mode in control trial;do
         flags=$dest/trial.map
         class_args=("${members[@]/#/$dest/inputs/}")
     fi
-    desktop_binary "$dest" "$flags" "$profile/main.o" -Wl,-Map="$out/exec.map" -o "$out/exec"
+    # Preserve the profile's unspecialized control and verify the ordered
+    # constructor and destructor sequences before using either new link.
+    old=$dest/before/$mode
+    mkdir -p "$old"
+    desktop_binary "$dest" "$flags" "$profile/main.o" -Wl,-Map="$old/exec.map" -o "$old/exec"
+    if [[ $mode == control ]];then
+        sparc-sun-solaris2.7-strip --strip-unneeded -o "$old/soffice.bin" "$old/exec"
+        cp "$dest/libsofficeapp.so" "$old/"
+        (cd "$dest/before"; sha256sum --strict -c "$profile/control.sha256")
+    fi
+    python3 "$recipe/stream-init251.py" prepare "$old/exec.map" "$out/streams.ld"
+    desktop_binary "$dest" "$flags" "$profile/main.o" -Wl,-T,"$out/streams.ld" \
+        -Wl,-Map="$out/exec.map" -o "$out/exec"
+    python3 "$recipe/stream-init251.py" verify "$old/exec" "$old/exec.map" "$out/exec" "$out/exec.map"
     sparc-sun-solaris2.7-strip --strip-unneeded -o "$out/soffice.bin" "$out/exec"
     cp "$dest/libsofficeapp.so" "$out/"
-    if [[ $mode == control ]];then
-        sha256sum --strict -c "$profile/control.sha256"
-    fi
 done
 python3 "$recipe/class-map251.py" "$dest"
 sha256sum trial/soffice.bin

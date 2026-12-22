@@ -166,7 +166,7 @@ def check_word_exports(program, missing):
                   ('removed AutoCorrect consumer', path.name))
 
 
-def prepare(program, source, prior=None):
+def prepare(program, source, prior=None, *, shared_streams=False):
     old, new = Image(program/core), Image((prior or source)/main)
     if old.defs - new.defs:
         check_word_exports(program, old.defs - new.defs)
@@ -177,8 +177,21 @@ def prepare(program, source, prior=None):
     if prior is not None:
         runpy.run_path(str(here/'check-class-runtime251.py'))['verify'](program, prior, source)
     exe = Executable((source/main).read_bytes())
-    check(len(exe.bytes('.ctors')) == len(Elf((program/core).read_bytes()).bytes('.ctors')),
-          'changed desktop initializer count')
+    original = len(Elf((program/core).read_bytes()).bytes('.ctors'))
+    if shared_streams:
+        # The original shared desktop is the ABI reference. The two fixed
+        # desktop links and both visibility variants of each editor use
+        # stream-init251.py. Check the reviewed counts plus CRT markers.
+        expected = {'libswlo.so':32, 'libsclo.so':19, 'libsdlo.so':14}
+        check(original == (192+2)*4 and prior is not None and
+              len(Executable((prior/main).read_bytes()).bytes('.ctors')) ==
+              len(exe.bytes('.ctors')) == (152+2)*4,
+              'review desktop stream initializers')
+        for name,count in expected.items():
+            check(len(Elf((program/name).read_bytes()).bytes('.ctors')) == (count+2)*4,
+                  ('review editor stream initializers',name))
+    else:
+        check(len(exe.bytes('.ctors')) == original, 'changed desktop initializer count')
     definitions = targets(exe)
     modules = {n:bind_module(rel['read_image'](program,n), definitions) for n in apps}
     return {main:arrange(exe,list(modules.values())).b, core:(source/core).read_bytes(),

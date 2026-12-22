@@ -16298,3 +16298,81 @@ c8a17cff68a75ae1a13c1a5d5d900804313b74b0e16854e1ff5165fe0909b58b.
 
 The BSS difference excludes overflow allocations. Additional callbacks
 can also increase shutdown work. No new guest or hardware measurements.
+
+### Share the standard stream lifetime within each SPARC link (438)
+
+The GCC 15.3 iostream header for this target declares a private
+ios_base::Init per translation unit. The linked C++ runtime increments a
+common count and checks the previous count on destruction. Compare the
+SPARC InitC1Ev and InitD1Ev implementations and __do_global_ctors_aux in
+the four links. The CRT loads from the high end of .ctors towards the
+leading -1. Keep the last matching object in link order. Its registration
+occurs first and covers the full lifetime of every omitted pair. Retain
+all mixed constructors, archive members and other instruction schedules.
+
+In media251 run the matcher tests against the original unsplit Writer
+object and split VCL object. Both were in the 434 profile.
+
+    python3 -IB check-stream-init251.py "$crsr/BlockCursor.o" "$app/gendisp.o"
+
+Both schedules matched. The test excluded 134 mutations across the two
+objects and checked reversed order, mixed input, a single object and
+ambiguous ownership. The matcher compares all 17 instructions and 14
+code relocations, the local instance and the single .ctors relocation.
+
+Repeat the 434 desktop link with class-runtime251.sh. For the editors
+repeat both the raw and private links with the same object lists, maps,
+visibility settings and ordering files. Compare the ordinary links with
+434 before relinking. In each of the six output directories run
+
+    python3 -IB "$media/stream-init251.py" prepare "$original/$name.layout" "$PWD/streams.ld"
+
+Add the following argument alongside the read-only frame linker script,
+keeping the object list and all other flags identical.
+
+    -Wl,-T,"$PWD/streams.ld"
+
+Check the unstripped output and its complete linker map before placement.
+
+    python3 -IB "$media/stream-init251.py" verify "$original/$name" "$original/$name.layout" \
+        "$PWD/$name" "$PWD/$name.layout"
+
+Compare the stripped ABI with module-private251.py contract. The original
+trial desktop and six editor links reproduced exactly. Removing only
+.ctors retained the unused functions. Literal filenames in the discard
+script also changed which weak definitions won, bringing an extra
+__cxa_call_terminate reference into Calc. The final one-character class
+matches only the exact object name without opening it early. Verified
+every surviving text section's owner, name, size and order as well as the
+actual constructor and destructor sequences. Both Draw links reproduced
+byte for byte. The desktop retained the package reporting destructor.
+
+| Link | Constructors before | After | Text bytes removed | Relative relocations removed |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 192 | 152 | 2720 | 0 |
+| Writer | 580 | 32 | 37264 | 548 |
+| Calc | 149 | 19 | 8840 | 130 |
+| Draw | 14 | 14 | 0 | 0 |
+
+Repeat the 434 placement and name refresh with the private 437 runtime.
+The integrated ss2 profile rejected the original links. Rebuilt with
+--shared-streams, the 230 office images and 16 SDK dependencies passed
+the staging checks. Compared 3227 hashes and modes with 437. The installed
+desktop, Writer and Calc shrank by 8304, 63864 and 15080 bytes. Draw and
+57 other libraries had changed address-bearing data and identical .text.
+Both desktop ABIs and all changed library dependencies, definitions and
+references agreed. Launcher, diagnostic and failure checks passed.
+The SHA256 of the installation manifest is
+ec493f24426ad34540c9a6f7b9efc7f240ea03c3b8145a15023cb751e0143c02.
+
+The existing source verifier failed on the 437 checkout. Compared with
+419, the two outdated recipe entries cover the 420 Writer viewport fix
+and six transformation calls added through 433. Updated those two
+source digests only. python3 -IB verify-source.py checked 87 replay and
+four initial inputs plus Python and Bash syntax. The external build
+archives were not tested.
+
+These measurements count linked code and installed bytes. Repeat the
+full 16 MiB workload including both Writer shutdown reports, save and
+reopen, visual checks, CPU and paging with the next combined package.
+No new guest or physical measurements.

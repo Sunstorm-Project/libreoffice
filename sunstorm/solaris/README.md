@@ -59,6 +59,9 @@ rebuild the profiled objects from the configured Solaris build and a
 local archive of source overlays and link inputs. Section 365 covers the
 relocatable link, Solaris SDK and generated service registry. The archive
 still requires matching laboratory build products.
+Use `class-runtime251.sh` for the desktop. Run `stream-init251.py`
+on both editor visibility variants before placement as described in
+section 438. Keep the original linker maps for these checks.
 
 For the integrated SS2 package, use `media251/stage-integrated251.py ss2`
 from lo-replay with the compiled inputs and Solaris SDK paths described in
