@@ -27,6 +27,15 @@ libs=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
       -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3
       -l:libuno_sal.so.3)
 c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches
+if [[ -f $tree/configmgr/source/registry-words251.hxx ]]; then
+    c++ "${flags[@]}" -no-pie "$here/check-registry-words251.cxx" ./*.o "${libs[@]}" -o test-words
+    python3 -IB - "$here" "${SST251_WORDS_REGISTRY:?expected the registry used for the word index}" >words.txt <<'PY'
+from pathlib import Path
+import runpy, sys
+print(*runpy.run_path(sys.argv[1]+'/registry-words251.py')['words'](Path(sys.argv[2])), sep='\n')
+PY
+    UBSAN_OPTIONS=halt_on_error=1 ./test-words <words.txt
+fi
 if [[ ${SST251_CHECK_KEYS:-0} == 1 ]]; then
     others=()
     for obj in "${objects[@]}"; do

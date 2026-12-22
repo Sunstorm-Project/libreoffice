@@ -14396,3 +14396,60 @@ launcher cases, diagnostics and failure propagation. The ISO verified
 1f6352d6cc40c3259d4d86ec6721c4d175cd25e98f515be02b8862d917ab575c.
 Repeat the integrated guest workload after the next batch. Runtime
 savings, optional first uses and physical performance remain unverified.
+
+### Immutable names and short values in the configuration parser (411)
+
+Use config-node-build251.sh with the complete 402 source tree, an
+empty output location, registry-words and the absolute path of the
+410 installed share/registry directory. Keep that directory identical
+for both builds. The generator reads the top-level XCD files at build
+time. It skips deferred bodies and does not read user profiles.
+The parser checks the full string before using a static SAL literal.
+Other values retain their normal decoding and bounded cache behavior.
+The literal table holds no configuration nodes or provider references.
+
+Repeat check-filter-discovery251.sh in fields mode. Set
+SST251_WORDS_REGISTRY to the same absolute registry path and enable
+SST251_CHECK_KEYS, SST251_CHECK_DEFAULTS and SST251_CHECK_SEQUENCES
+when running check-schema-branches251.sh with the 353 fixtures.
+The native sanitizer tests covered 841 static words, 831 equal-hash
+changes, Unicode, embedded zeros, length limits, parser destruction,
+invalid lists, malformed groups, sibling access and layered overrides.
+
+Compare the two native discovery binaries with bench-filter-fields251.py
+--groups and the installed registry. Ten alternating pairs gave these
+live allocation counts in bytes.
+
+| Stage | Prior | Indexed |
+| --- | ---: | ---: |
+| Initial | 565056 | 523654 |
+| Discovery | 722230 | 668252 |
+| Expanded | 1017671 | 924753 |
+
+Both retained 922 initial and 3605 expanded properties. Initial
+allocation requests fell from 9653 to 8064 and discovery requests
+from 4989 to 4667. Median discovery CPU time increased from 6.2235
+to 6.519 ms. In bench-branch-data251.py the Writer, Calc and Impress
+configuration paths retained the same node counts and showed no
+additional live bytes on repeated access. These are host fixtures.
+
+Rebuild document-link251.py twice at the identical absolute path,
+once per source tree. Compare every non-configuration library in all
+four modes byte for byte. The file provider embeds its build path.
+Keep the existing 406 provider and all other 410 inputs. Review the
+shared and ordered configuration links with the frame and placement
+checks, compare both interfaces to 410 and update the reviewed pair
+digest in shared-unwind251.py. Install the new control in libraries
+and all four corresponding links in runtime/documents. Repeat the
+410 integrated build, launcher check and ISO verification.
+
+Only libconfigmgrlo.so changed among 3227 files. The shared and
+ordered links each added 43912 read-only data bytes and 376 bytes
+of code. The dynamic relocation table, GOT, writable data and
+.data.rel.ro sizes stayed unchanged. The packaged library grew
+from 515104 to 562876 bytes. All 230 images, 16 SDK dependencies,
+six launcher cases, diagnostic and error propagation checks passed.
+The verified ISO manifest SHA256 is
+63ba82d355fc690fa126102825da5bbdba1ec1c78b218c5323b2c76a5753db34.
+Measure the trade between immutable pages and heap in the next
+integrated guest workload. SPARC runtime savings remain unverified.
