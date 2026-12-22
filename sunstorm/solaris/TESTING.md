@@ -12318,3 +12318,53 @@ custom names and theme undo. Check that unused documents never enter the
 generator. Verify styles, rendering, user-visible errors, CPU, paging and
 allocation lifetimes. No target memory reduction has been measured for
 this change. Physical hardware validation remains pending.
+
+### Allocate file buffers on first buffered access (383)
+
+In the 381 QEMU trace at 64 MiB, filter complete/sites.tsv on the
+libxmlreaderlo.so+4cf0 caller and libc.so.1+3a8d8 allocation. Calc and
+Writer each retained 13 requests totalling 53248 bytes at open, save and
+reopen. Draw retained 14 totalling 57344. The caller opens a file for
+mapping. The Unix handle allocated a page even for mapping alone.
+
+Run the following from lo-replay/media251 with a clean upstream source
+directory in SRC and Clang with the address and undefined behavior
+sanitizers available.
+
+    python3 -IB check-file-buffer251.py "$SRC/sal/osl/unx/file.cxx"
+
+The test compiles both versions of the handle with host string and
+sequence adapters. It uses real descriptors, mappings, pipes and
+positioned transfers. For 13 and 14 mapped handles, original page
+allocations were 53248 and 57344 bytes with 4096 byte pages and 106496
+and 114688 with 8192 byte pages. Both revised cases requested zero
+file buffer bytes at either size. This excludes the mapped contents.
+Small transfers and line reads share a single refill routine. Both
+versions passed 4000 seeded mixed transfers per page size. First-use
+allocation failures returned NOMEM and retries succeeded.
+
+A separate control case reproduced a line reader defect. For 4095
+characters and a CR at the last byte of a 4096 byte page, the original
+returned 8191 characters and consumed 8192. Within a page the original
+also left the LF in a CRLF pair for the next call. The revised reader
+counts each terminator once. CR, LF, CRLF, empty lines, consecutive
+terminators, multiple pages, subsequent lines and EOF passed.
+
+Regenerate the string-pages251.sh gbuild commands with sal/osl/unx/file.cxx
+included. If using SST251_STRING_COMMANDS, refresh that file too. With
+SST251_COMPACT_STRINGS, SST251_STRING_BANDS, SST251_SIZED_BUFFERS and
+SST251_READONLY_FRAMES enabled, the seven RTL objects matched the previous
+build byte for byte. The SPARC SAL text grew by 76 bytes. Data and BSS
+were unchanged. Stage the candidate as native/libuno_sal.so.3 with the
+382 inputs. support-index251.py bypassed 264 imports and reproduced the
+installed library byte for byte. Only pipewake/libuno_sal.so.3 changed.
+
+    3dc47033cd0c4e12233a104dbc692f6a2bc11eea13a2ac31c04f4a3cb24010e5  candidate.so
+    f4ec72fb6726f40e66963a4b1014987507762e2e15485e7a6a5831b9f50cc70e  pipewake/libuno_sal.so.3
+    c1875130e3e2251a3fd9e0f39e3cbd715c7c8dd8c60b279391e8fb3e82f30347  SHA256SUMS
+
+The 3226-file inventory, 229 office images, 16 SDK dependencies, SAL
+interface and host launcher checks passed. In the next combined guest
+run compare file allocations, save and reopen fidelity, RAM, CPU and
+paging. This host test measures allocation requests only. Guest savings
+and physical performance remain unverified.

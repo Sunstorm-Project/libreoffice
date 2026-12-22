@@ -19,6 +19,7 @@ esac
 for unit in "${units[@]}"; do
     args+=(-W "/src/sal/rtl/$unit.cxx")
 done
+args+=(-W /src/sal/osl/unx/file.cxx)
 for lib in $(cat /tmp/desktop251-local/stock251/members) libuno_sal.so.3; do
     args+=(-o "/tmp/check/workdir/Headers/Library/$lib")
 done
@@ -33,7 +34,8 @@ cd "$trial"
 if [[ ${SST251_SIZED_BUFFERS:-0} == 1 ]]; then
     python3 "$recipes/string-capacity251.py" /src/sal/rtl
 fi
-python3 - "${units[@]}" <<'PY'
+python3 "$recipes/file-buffer251.py" /src/sal/osl/unx/file.cxx
+python3 - "${units[@]}" file <<'PY'
 from pathlib import Path
 import os, shlex, subprocess, sys
 p = Path('/src/sal/rtl/strimp.cxx')
@@ -52,7 +54,7 @@ for stem in ('pipe', 'socket'):
     if objects.count('/tmp/lo-sdk251/pipewake/'+stem+'.o') != 1:
         raise ValueError('missing Solaris wakeup object '+stem)
 for unit in sys.argv[1:]:
-    path = 'sal/rtl/'+unit
+    path = 'sal/osl/unx/file' if unit == 'file' else 'sal/rtl/'+unit
     line, = [l for l in lines if ' -c $S/'+path+'.cxx ' in l]
     cmd = line[line.index('sparc-sun-solaris2.7-g++ '):]
     for key, value in (('$S/', '/src/'), ('$W/', '/tmp/check/workdir/'),
@@ -66,9 +68,9 @@ for unit in sys.argv[1:]:
         raise ValueError(unit)
     args[i] = str(Path.cwd()/(unit+'.o'))
     objects[objects.index(old)] = args[i]
-    if unit in ('strimp', 'bootstrap', 'uri'):
+    if unit in ('strimp', 'bootstrap', 'uri', 'file'):
         args[args.index('/src/'+path+'.cxx')] = str(Path.cwd()/(unit+'.cxx'))
-        args.append('-I/src/sal/rtl')
+        args.append('-I'+str(Path('/src',path).parent))
     if unit == 'strimp':
         for flag in ('SST251_COMPACT_STRINGS', 'SST251_STRING_STATS', 'SST251_STRING_BANDS'):
             if os.environ.get(flag) == '1':
@@ -76,7 +78,9 @@ for unit in sys.argv[1:]:
         with Path('strimp.cxx').open('a') as source:
             source.write('\nstatic_assert(alignof(rtl_String) <= sst_strings::alignment);\n'
                          'static_assert(alignof(rtl_uString) <= sst_strings::alignment);\n')
-    subprocess.run([*args, '-Os'], cwd='/src', check=True)
+    if unit != 'file':
+        args.append('-Os')
+    subprocess.run(args, cwd='/src', check=True)
 Path('objects').write_text(' '.join(objects)+'\n')
 PY
 crt() { "$cc" -print-file-name="$1.o"; }
