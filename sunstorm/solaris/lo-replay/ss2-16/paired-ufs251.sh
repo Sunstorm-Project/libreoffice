@@ -89,7 +89,11 @@ finish(){
             fi
             io "$mode-exit" 0
             cp "$vm/symbol-io.tsv" "$out-io.tsv"
-            if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
+            if [[ ${SST251_ADDIN_PROBE:-0} == 1 && $app == calc ]]; then
+                if [[ $mode == reopen ]]; then
+                    python3 "$media/../ss2-16/check-addins251.py" "$vm" "$SST251_ADDIN_UFS"
+                fi
+            elif [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
                 python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest" --curve-ram "$ram"
             fi
             return
@@ -135,6 +139,30 @@ case $app in
         snap first
         type_text $'=A1*2\n'
         snap formula
+        if [[ ${SST251_ADDIN_PROBE:-0} == 1 ]]; then
+            # Separate diagnostic session. Start the provider with an
+            # argument hint, then use the function twice and verify the file.
+            [[ $ram == 64 && ${SST251_PHASE_MARKS:-0} == 1 && -s ${SST251_ADDIN_UFS:-} ]] || exit 2
+            exercise_addin(){
+                local provider=$1 name=$2 first=$3 again=$4
+                type_text "=$name"
+                key shift-9
+                snap "$provider-hint"
+                type_text "$first"
+                key shift-0
+                key ret
+                snap "$provider-first"
+                type_text "=$name"
+                key shift-9
+                type_text "$again"
+                key shift-0
+                key ret
+                snap "$provider-repeat"
+            }
+            exercise_addin analysis DEC2HEX 255 254
+            exercise_addin date ROT13 A3 A4
+            exercise_addin pricing OPT_PROB_HIT '1;1;0;1;1;0' '1;1;0;1;0;0'
+        fi
         key ctrl-home;;
     draw)
         key tab

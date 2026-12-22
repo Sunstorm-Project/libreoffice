@@ -80,7 +80,24 @@ for method, before in {
     marker = '    ' + before
     if body.count(marker) != 1:
         raise SystemExit('unexpected upstream body for ' + method)
-    replace(body, body.replace(marker, '    m_pImpl->ensure251();\n' + marker))
+    guard = ""
+    if method == 'getMetadataGraphsWithType':
+        guard = """    // The pending manifest contains at most content.xml and styles.xml.
+    // An unrelated metadata query cannot find a part in this state.
+    // Calling an XURI can reenter the model, so check state again last.
+    using State = DocumentMetadataAccess_Impl;
+    if ((m_pImpl->pending251 & (State::Pending | State::Building)) == State::Pending)
+    {
+        const OUString type = i_xType->getStringValue();
+        const bool content = type == getURI<rdf::URIs::ODF_CONTENTFILE>(m_pImpl->m_xContext)->getStringValue();
+        const bool styles = type == getURI<rdf::URIs::ODF_STYLESFILE>(m_pImpl->m_xContext)->getStringValue();
+        const auto flags = m_pImpl->pending251;
+        if ((flags & (State::Pending | State::Building)) == State::Pending
+            && !(content && (flags & State::Content)) && !(styles && (flags & State::Styles)))
+            return {};
+    }
+"""
+    replace(body, body.replace(marker, guard + '    m_pImpl->ensure251();\n' + marker))
 
 replace('#include <string_view>', '''#include <string_view>
 #include <cstring>

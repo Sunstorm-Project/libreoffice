@@ -105,6 +105,7 @@ struct ScAddInArgDesc {OUString aName,aDescription;bool bOptional;int eType;};
 struct Method { OUString getName() const { return "method"; } };
 struct ScUnoAddInFuncData {
     bool deferText251=false, available=true, complete=true;
+    void resolve251() const {}
     std::vector<ScAddInArgDesc> args;
     int caller=-1;
     OUString description;

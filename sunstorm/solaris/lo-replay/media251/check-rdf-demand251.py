@@ -68,7 +68,68 @@ void load(State *m_pImpl, Storage *i_xStorage, int i_xBaseURI) {
 """ + section('    if (m_pImpl->pending251 &', '    initLoading(*m_pImpl') + r"""
     ++imports;
 }
+namespace rdf { struct URIs { enum { ODF_CONTENTFILE = 2, ODF_STYLESFILE = 4 }; }; }
+struct Uri {
+    int value;
+    int action = 0;
+    int getStringValue() const {
+        if (action == 1) owner->ensure251();
+        if (action == 2) throw uno::RuntimeException();
+        return value;
+    }
+};
+template<int kind> const Uri* getURI(int context) {
+    assert(context==7);
+    static const Uri uri{kind};
+    return &uri;
+}
+namespace comphelper { int containerToSequence(int x) { return x; } }
+int lookups;
+int getAllParts(const State& state, const Uri* type) {
+    assert(!state.pending251);
+    ++lookups;
+    if (state.m_xManifest.value == 99) return 99;
+    return type->value & state.m_xManifest.value & 6;
+}
+int query(State* m_pImpl, const Uri* i_xType) {
+""" + section('    // The pending manifest contains', '\n}') + r"""
+}
+void checkQueries() {
+    for (int members : {0,2,4,6}) {
+        for (int type : {2,4,8,16}) {
+            State state(7,9);
+            owner = &state;
+            Storage storage{members};
+            attempts = lookups = fail = 0;
+            load(owner, &storage, 11);
+            Uri uri{type};
+            const int expected = members & type;
+            assert(query(owner,&uri) == expected);
+            assert(query(owner,&uri) == expected);
+            assert(attempts == !!expected && lookups == 2 * !!expected);
+            owner->ensure251();
+            assert(attempts == 1 && query(owner,&uri) == expected);
+            state.m_xManifest.value = 99;
+            assert(query(owner,&uri) == 99);
+        }
+    }
+    State state(7,9);
+    owner = &state;
+    Storage storage{6};
+    load(owner,&storage,11);
+    attempts = lookups = 0;
+    Uri uri{8,2};
+    try { query(owner,&uri); assert(false); } catch (uno::RuntimeException&) {}
+    assert(!attempts && state.pending251 == 7);
+    state.pending251 |= State::Building;
+    uri.action = 0;
+    try { query(owner,&uri); assert(false); } catch (uno::RuntimeException&) {}
+    state.pending251 = 7;
+    uri.action = 1;
+    assert(!query(owner,&uri) && attempts==1 && lookups==1);
+}
 int main() {
+    checkQueries();
     for (int members = 0; members < 8; members += 2) {
         for (int error = 0; error < 4; ++error) {
             State state(7, 9);
@@ -103,4 +164,4 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['c++', '-std=c++20', '-fsanitize=address,undefined',
                     '-x', 'c++', '-', '-o', str(exe)], input=main, text=True, check=True)
     subprocess.run([exe], check=True)
-print('16 deferred graph cases passed including retry, recursion and replacement')
+print('16 deferred graph cases and 16 type queries passed including reentrancy, retry and replacement')

@@ -15,6 +15,9 @@ symbols = runpy.run_path(str(here/'draw-providers251.py'))['symbols']
 generate = runpy.run_path(str(here/'calc-addin-text251.py'))['generate']
 output.mkdir()
 generate(source, details, output/'trial')
+headers = Path('/tmp/check/workdir/UnoApiHeadersTarget/scaddins/comprehensive/com/sun/star/sheet/addin')
+runpy.run_path(str(here/'check-calc-catalog251.py'))['verify'](
+    source, headers, output/'trial/addincol.cxx')
 (output/'control').mkdir()
 units = dict(funcdesc='core/data/funcdesc', cellsh1='ui/view/cellsh', addincol='core/tool/addincol')
 

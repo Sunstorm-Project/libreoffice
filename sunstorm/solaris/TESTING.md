@@ -13019,3 +13019,116 @@ in seconds were 2.035 and 1.526 in Calc, 0.516 and 0.517 in Writer,
 Both guests stopped and the two private disks and ISO were removed.
 Specialized first use, missing providers and physical SPARC qualification
 remain open. Paging remains substantial at 16 MiB.
+
+### Calc add-in discovery and default metadata queries (393)
+
+The en-US Calc catalog uses the bundled Analysis, DateFunctions and
+PricingFunctions implementation names reported by the enumerated
+component factories. Keep the factory that won discovery. Preserve
+the existing path for dynamic add-ins and other locales. The build
+reads component declarations, provider headers, resource names and
+IDL. MULTINOMIAL, GCD, LCM and IMSUM group parameters in their help.
+The callable signature comes from IDL, including the hidden caller.
+
+The table preserves gaps for non-formula methods in the introspection
+order. Compatibility name requests use the provider source tables.
+A request for help or calculation creates the selected provider and
+obtains its methods. Verify identity, method count, name, supported
+return type, argument modes, types and caller position before using
+a method. A failed calculation lookup returns no callable function.
+The shared references belong to the records in the collection.
+
+Repeat the 391 commands with fresh paths. calc-addin-build251.py runs
+check-calc-catalog251.py against the comprehensive headers generated
+by cppumaker, component declarations and the formula map. The check
+matched 113 methods including four pricing functions outside the map.
+In private copies, changing a method name, display label, slot start
+or argument type was rejected. The prior 516 descriptor comparisons
+and 99 built-in comparisons passed. The descriptor mocks exercise the
+help path with an already supplied provider. They do not run UNO.
+The new private record holds a shared provider pointer and indexes.
+Compile the affected units together. All nine other header consumers
+matched their controls. Both control links reproduced 382 byte for byte.
+Trial dependencies and public symbol contracts matched both controls.
+
+Writer checks for paragraph metadata of type urn:bails in edfcol.cxx.
+A pending default document can contain only content.xml and styles.xml
+as typed parts. getMetadataGraphsWithType now returns an empty sequence
+when the requested type has no corresponding member. Validate the type
+first and recheck pending state after calling XURI. Matching types,
+published graphs, repository access and modifications retain the
+existing paths. This changes no paragraph validation or signature rules.
+
+Use the 390 metadata commands with the 390 DocumentMetadataAccess.cxx
+as the control. Repeat the 387 desktop refresh and the 391 Calc placement
+on separate copies of the 391 inputs, then stage the combined package.
+The former query initialized the repository on a negative lookup.
+The new test passed 16 graph cases, 16 type and membership combinations,
+a throwing URI, reentrancy and replacement by a populated graph. The
+codec checks covered four graphs, 2318 mutations, length boundaries
+and six saved documents including the 392 Writer and Calc files.
+SPARC text in the object grew by 284 bytes. The final desktop matched
+all 75416 text spans of trial/class.link.
+
+    a6a33451ce428b4c89d1e54a2a4949a759453453a2bb3ad8e98ca4dedcb3bc31  trial/DocumentMetadataAccess.o
+    7948eef890ae3683cbe63f461a62b54400dbfee5a6e84b46a25d2c75f56b20a4  trial/soffice.bin
+    b67598f32c8acc47b9d927145973b04a51c841d2038b0a545d99a4af37a5f792  raw/libsclo.so
+    b47cdd586dc692eb8e66304d0fbf42b6aec64320114fb1c22199a6f03c2d3244  visible/libsclo.so
+    bbd8b02e029063db89682954efa78ceb4ba910b8c43ba78a18f830f8d6705c28  placed/libsclo.so
+
+The 3227-file manifest is
+431ec7b8b5b8c9b2ab51cd0458c1d6a32e98b8c63c4b4e99f2c6ee56069152c5.
+The 230-image and 16-dependency audit, launcher and ISO checks passed.
+Sixty files changed after placement and binding. Only libsclo.so
+changed length, increasing by 25056 bytes.
+
+For the dedicated Calc development session use a fresh 64 MiB overlay
+with the standard 4 MiB/s cap and UFS trace. From the private SS2 driver
+directory use the normal CDE terminal preparation. Set MEDIA251 to the
+matching media251 directory. Use a fresh results directory and leave
+SST251_NAV_REFERENCE unset because the sheet contains six extra cells.
+
+    SST251_CHECK_DEPTH=1 SST251_CURVE_RAM=64 SST251_PHASE_MARKS=1 \
+        SST251_ADDIN_PROBE=1 SST251_ADDIN_UFS="$map" \
+        bash paired-ufs251.sh "$vm" calc "$vm/results"
+    python3 check-addins251.py "$vm" "$map"
+
+The extra phases separate the request for argument help, first result
+and second result. Compare the stored expressions and values, reopened
+cells and per-phase UFS reads. The intervals include driver sleeps and
+settling. The ordinary three-editor qualification keeps its original
+checkpoints and visual navigation reference.
+
+The 64 MiB QEMU SS2 ran Solaris 2.5.1, CDE and eight-plane X.
+The halted installation matched all 3227 files. Opening the blank
+sheet, entering 21 and evaluating A1*2 produced no disk reads attributed
+to the three providers, introspection or reflection. The separate hint
+frames showed arguments for DEC2HEX, ROT13 and OPT_PROB_HIT. Each hint
+read only the requested provider among the three. The table uses KiB
+except for CPU milliseconds and application major faults. Total reads
+cover the whole guest and include swap.
+
+| Phase | RSS | Heap extent | CPU ms | Major faults | Reads | Swap reads | Selected provider | Introspection and reflection |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Analysis help | 28380 | 3264 | 1162 | 92 | 824 | 8 | 228 | 314 |
+| Analysis first | 28616 | 3376 | 664 | 49 | 497 | 4 | 12 | 4 |
+| Analysis repeat | 28600 | 3424 | 1518 | 2 | 20 | 4 | 0 | 0 |
+| Date help | 28612 | 3464 | 862 | 6 | 309 | 152 | 60 | 0 |
+| Date first | 28640 | 3488 | 529 | 7 | 56 | 0 | 0 | 0 |
+| Date repeat | 28728 | 3536 | 1230 | 6 | 44 | 4 | 0 | 0 |
+| Pricing help | 28900 | 3632 | 1760 | 35 | 350 | 8 | 86 | 0 |
+| Pricing first | 28992 | 3720 | 1320 | 3 | 16 | 4 | 0 | 0 |
+| Pricing repeat | 29016 | 3776 | 2934 | 2 | 8 | 0 | 0 | 0 |
+
+First calculation continued the formula after the hint. Repeat included
+entry of the entire expression. CPU intervals therefore cover different
+amounts of typing. The saved ODS passed ZIP checks and preserved all six
+expressions with FF, FE, SS, SR, 1 and 0. All eight cell images matched
+across save and reopen. The two private guest overlays and ISO were
+removed after shutdown and verification.
+
+This is an on-demand disk access check at 64 MiB. It does not establish
+mapping or service lifetimes, savings at 16 MiB or hardware performance.
+The Writer change still needs a guest comparison. Missing-provider
+handling in the guest, the function dialog, recent functions, signed
+documents and custom metadata still require runtime checks.

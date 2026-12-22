@@ -13,10 +13,13 @@ static void addInText251(const ScFuncDesc& desc)
     if (index >= collection->GetFuncCount())
         throw std::logic_error("missing Calc add-in slot");
     const auto* data = collection->GetFuncData(index);
-    if (!data || !data->deferText251 || !data->GetFunction().is()
+    if (!data || !data->deferText251
         || (*desc.mxFuncName != data->GetUpperEnglish() && *desc.mxFuncName != data->GetUpperLocal()))
         throw std::logic_error("changed Calc add-in slot");
 
+    data->resolve251();
+    if (!data->GetFunction().is())
+        throw std::logic_error("missing Calc add-in method");
     css::uno::Reference<css::sheet::XAddIn> provider;
     if (!(data->GetObject() >>= provider) || !provider.is())
         throw std::logic_error("missing Calc add-in provider");

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Defer English help from bundled Calc add-ins. Keep function lookup and calls intact."""
+"""List bundled Calc add-ins without instantiating the providers."""
 from pathlib import Path
 import sys
+import runpy
 
 here = Path(__file__).resolve().parent
 
@@ -21,7 +22,40 @@ def guard(text, start, end, condition):
                 '\n'.join('    '+s if s else s for s in body.splitlines()) + '\n' + indent + '}')
 
 
-def collection(text):
+def collection(text, source):
+    # Retain the original ordering and hash tables for dynamic providers.
+    begin = text.index('    sal_Int32 nOld = nFuncCount;', text.index('void ScUnoAddInCollection::ReadFromAddIn('))
+    end = text.index('    const uno::Reference<reflection::XIdlMethod>* pArray', begin)
+    grow = text[begin:end]
+    text = once(text, grow, '    sal_Int32 nOld = nFuncCount;\n    append251(nNewCount);\n\n')
+    start = 'void ScUnoAddInCollection::ReadFromAddIn('
+    catalog = runpy.run_path(str(here/'calc-catalog251.py'))['generate'](source)
+    text = once(text, start, 'void ScUnoAddInCollection::append251(sal_Int32 nNewCount)\n{\n'
+                + grow.rstrip() + '\n}\n\n' + catalog + '\n' + start)
+    marker = '                            xInterface = xCFac->createInstanceWithContext(xCtx);'
+    text = once(text, marker, '''                            if (catalog251(xCFac))
+                                continue;
+''' + marker)
+    marker = '        //  read sequence of compatibility names on demand'
+    text = once(text, marker, marker+"""
+        if (provider251)
+        {
+            aliases251();
+            return maCompNames;
+        }""")
+    text = once(text, '        if ( bComplete && !pFuncData->GetFunction().is() )', '''
+        if (bComplete && pFuncData->provider251)
+        {
+            try { pFuncData->resolve251(); }
+            catch (const uno::Exception& e)
+            {
+                SAL_WARN("sc", "Cannot bind " << rName << ": " << e.Message);
+                return nullptr;
+            }
+        }
+        else if ( bComplete && !pFuncData->GetFunction().is() )''')
+    text = once(text, 'bool bIncomplete = !rFuncData.GetFunction().is();',
+                'bool bIncomplete = !rFuncData.deferText251 && !rFuncData.GetFunction().is();')
     marker = '    OUString aServiceName( xName->getServiceName() );'
     text = once(text, marker, marker + '''
     // ReadFromAddIn leaves the provider in en-US after collecting names.
@@ -78,9 +112,21 @@ def generate(source, details, dest):
     dest.mkdir()
     header = (source/'sc/inc/addincol.hxx').read_text()
     marker = '                ScUnoAddInFuncData( const OUString& rNam,'
-    header = once(header, marker, '    bool deferText251 = false;\n\n'+marker)
+    header = once(header, marker, '''    bool deferText251 = false;
+    sal_uInt16 slot251 = 0, alias251 = 0;
+    std::shared_ptr<ScAddInProvider251> provider251;
+    void resolve251() const;
+    void aliases251() const;
+
+'''+marker)
+    header = once(header, 'class ScFuncDesc;', '''namespace com::sun::star::lang { class XSingleComponentFactory; }
+struct ScAddInProvider251;
+class ScFuncDesc;''')
+    header = once(header, '    void        ReadConfiguration();', '''    void        ReadConfiguration();
+    void append251(sal_Int32);
+    bool catalog251(const css::uno::Reference<css::lang::XSingleComponentFactory>&);''')
     (dest/'addincol.hxx').write_text(header)
-    (dest/'addincol.cxx').write_text(collection((source/'sc/source/core/tool/addincol.cxx').read_text()))
+    (dest/'addincol.cxx').write_text(collection((source/'sc/source/core/tool/addincol.cxx').read_text(), source))
     (dest/'funcdesc.cxx').write_text(descriptors((details/'funcdesc.cxx').read_text()))
     cell = (details/'cellsh1.cxx').read_text()
     cell = once(cell, '                        if (pDesc->nFIndex <= ocLastOpcodeId)\n                            pDesc->initArgumentInfo();',
