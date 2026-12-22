@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "components.hxx"
+#include "groupnode.hxx"
 #include "propertynode.hxx"
 #include "rootaccess.hxx"
 #include <com/sun/star/beans/XMultiPropertySet.hpp>
@@ -156,6 +157,7 @@ try {
         return 0;
     }
     auto base = properties();
+    auto initialRequests = requests;
     auto heap = __sanitizer_get_current_allocated_bytes();
     auto begin = std::clock();
     auto startRequests = requests;
@@ -191,7 +193,10 @@ try {
     types.expand();
     filters.repeat();
     types.repeat();
+    auto expanded = __sanitizer_get_current_allocated_bytes();
     std::printf("%zu\n", properties());
+    std::printf("group storage initial requests %u expanded bytes %zu group bytes %zu\n",
+                initialRequests, expanded, sizeof(GroupNode));
     try {
         changed->getPropertyValues({u"NotAProperty"_ustr});
         return 2;

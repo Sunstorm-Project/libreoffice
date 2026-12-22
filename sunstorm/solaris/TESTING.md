@@ -12102,3 +12102,79 @@ unchanged. No increase occurred in the 50 executable-only comparisons.
 The model excludes read-ahead, other active providers and kernel paging.
 The combined guest run and physical validation are pending. No RAM, CPU
 or disk savings are credited to these changes yet.
+
+### Share pending registry state within each parser (380)
+
+Use the defaults trial from 359. Verify its candidate libconfigmgrlo.so
+against both libraries and runtime/documents/control in the 379 inputs.
+The correct control is 539,512 bytes with SHA256
+c246206d0a4fefe2c79bd392b1cd4b85fca95ac988847bfb9b7971744abec458.
+An earlier 539,608-byte trial used different typed getters. Exclude it.
+
+A group holds either a pending record or its live member directory.
+Each parser shares immutable source, data owner, layer and schema
+bindings until one changes. Each group retains its own span, overlays,
+discovery values and recursion guard. Publish the completed directory
+only after the detached parse succeeds. Failed loads retain the pending
+record for retry. Font checks on existing records during a layer update
+must leave pending filters and schemas alone.
+
+In the configured cross-builder use fresh absolute paths. The two
+registries and 261 paths come from the schema comparison in 353.
+
+    bash "$media/config-node-build251.sh" "$defaults" "$work/packed" group-storage
+    bash "$media/member-directory-size251.sh" "$defaults" "$work/packed"
+    mkdir "$work/control-native" "$work/packed-native"
+    bash "$media/check-filter-discovery251.sh" "$defaults" "$work/control-native" "$registry353" fields
+    bash "$media/check-filter-discovery251.sh" "$work/packed" "$work/packed-native" "$registry353" fields
+    SST251_CHECK_DEFAULTS=1 bash "$media/check-schema-branches251.sh" "$work/packed" "$work/packed-native" "$registry352" "$registry353" "$paths"
+    python3 -IB "$media/bench-filter-fields251.py" --groups "$work/control-native/test-discovery" "$work/packed-native/test-discovery" "$registry353"
+
+The first storage experiment added C++ variant exception symbols and
+failed the ABI check. A subsequent assertion caught the parser probing
+a pending group for font data. The corrected test covered all 243 filters,
+185 types and both passes over the nested schema paths. It also covered
+clone independence, frozen default edits, overrides, missing providers,
+bad field indexes, malformed branches, retries and unrelated reads under
+ASan and UBSan. The second traversal added zero properties. The source
+replay rejected changes to four input anchors and reproduced the compiled
+sources. An intermediate layout increased live bytes after expanding
+the entire catalog. The group benchmark rejects it.
+
+Ten alternating process pairs used the same registry with tracing off.
+Linux sanitizer counters include the harness and its saved copies.
+Allocation counts include startup through the first checkpoint. CPU is
+the median for the discovery scan only.
+
+| Linux native configuration harness | 379 control | 380 |
+| --- | ---: | ---: |
+| Initial allocation requests | 10155 | 9723 |
+| Initial live bytes | 599156 | 565648 |
+| After discovery and repeat, bytes | 783504 | 749996 |
+| After full expansion, bytes | 1047540 | 1045304 |
+| Discovery allocation requests | 6583 | 6583 |
+| Discovery CPU ms | 6.614 | 6.856 |
+
+The CPU ranges overlapped at 6.285–7.825 and 6.070–9.833 ms. Live
+properties matched at 922 before expansion and 3,605 afterward. The
+SPARC compiler reported a 48-byte GroupNode and a 20-byte NodeMap on
+both sides. The Linux group object remained 88 bytes.
+
+Repeat document-link251.py from 377 using the packed configuration tree
+in place of the defaults tree. Verify the control against the packed
+candidate and install that control in inputs/libraries. Update only the
+configuration library in the four runtime/documents sets. The dry-run
+build identification probe reported missing source Git metadata as in
+377. All 109 units rebuilt. All other document links matched. Verify the
+shared and ordered pair before updating its digest in shared-unwind251.py.
+Repeat stage-integrated251.py ss2 and check-launch251.py from 378.
+
+The 3,226-file SHA256SUMS digest is
+9e25e88ff15afa44cec1691b2595e95e5302ea3e6bbd76b367ab964fa0d1407c.
+The audit checked 229 office images and 16 SDK dependencies. Host
+launcher checks passed. Only libconfigmgrlo.so changed. It retained 170
+exports, 212 strong and eight weak imports, and 18 dependencies. File
+size increased by 6,536 bytes including 5,378 bytes of extra alignment
+space between load segments. Text grew by 624 bytes. Both layouts span
+125 pages at 4 KiB or 63 pages at 8 KiB. Segment spans do not measure
+residency. Combined SS2 emulation and physical checks remain pending.
