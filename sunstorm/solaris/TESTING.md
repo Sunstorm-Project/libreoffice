@@ -16009,3 +16009,56 @@ The 433 manifest SHA256 is
 410c9e879fa96f2396338048a4b69fedb68524830c96528658baed03565d60ce.
 Check guest CPU, paging, Writer diagnostics and rendering with the
 next combined workload. File size alone does not establish RAM savings.
+
+### Share the physical unit matrix within each SPARC link (434)
+
+In the 429 intersection from 433, the fourteen 3200-byte o3tl
+aLengthMDArray symbols overlapped 566.6 KiB of repeat reads including
+read-ahead. Count matching local symbols in the 433 desktop and 420
+Writer and 418 Calc and Draw links. The counts were 14, 2, 2 and 1.
+Use one hidden inline constexpr variable in unit_conversion.hxx via
+startup-tables.py. The original calculation, types and indexing stay
+unchanged. No new shared object or runtime initialization is required.
+
+For the incremental profile, run length_overlay from startup-tables.py
+on the source and a fresh directory. Identify the objects carrying
+the local symbol _ZN4o3tl6detailL14aLengthMDArrayE in the desktop
+body and editor lists. Repeat their original commands with the
+overlay include directory first. Retain the original private headers,
+speed and split settings, Writer web settings and generated desktop
+sources. Without drawing-demand251.py the svdmodel control differed.
+All 19 controls reproduced with the original settings. Compare both
+source paths with the in-place startup-tables.py pass. Repeat the
+423 host check for font aliases and XML registration.
+
+Relink both desktop variants with the 433 profile and both editor
+visibility variants with the 420 and 418 scripts. Substitute the
+object paths in both the lists and placement selectors. The first
+Calc link failed with missing ScHeaderControl methods despite the
+definitions in header251.o. Copy that object unchanged into local
+build storage and update both paths in both Calc links. Its SHA256
+was 8528552753700dabc495fd857e0f94b61263e50a268be6695689650b4fadea61.
+Both control links then reproduced byte for byte. All six editor
+inputs matched the preceding package. All trial interfaces matched.
+The desktop lost 41624 bytes of .rodata and added one four-byte GOT
+entry. Each final link has one local symbol. No text growth in the
+desktop.
+
+Repeat lookup-layout251.py, lookup-demand251.py and lookup-reuse251.py
+on both raw sets. Verify control placement before replacing the three
+editor inputs. Repeat the 433 integrated build and name refresh.
+Use the original source, generated header and installed program
+directories from 433 and 434 with
+
+    python3 -IB media251/check-length-table251.py "$src" "$header" "$old" "$new"
+
+The check generated all 400 exact factors from independent millimetre
+ratios. It verified one full big-endian matrix per installed binary
+and rejected stale header changes. Removed 48000 bytes of duplicate
+data. The desktop file shrank by 40960 bytes, Writer by 2880 and Calc
+by 3176. Draw grew by 12 bytes. All 3227 hashes and file modes, 230
+office images, 16 SDK dependencies and host launcher checks passed.
+Manifest SHA256
+7b4156a4ff0f6c30e1d279ecc53d77c861deb2839b6411f146e1e819381c441a.
+Measure the combined effects on paging and document output in the
+next SS2 workload.

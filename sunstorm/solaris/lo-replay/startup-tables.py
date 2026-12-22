@@ -97,6 +97,26 @@ units = {Path('unotools/source/misc/fontdefs.cxx'): aliases,
          Path('xmloff/source/core/xmlimp.cxx'): namespaces}
 
 
+length_header = Path('include/o3tl/unit_conversion.hxx')
+
+
+def lengths(source):
+    # C++ inline variables retain constant evaluation, with one COMDAT per
+    # link. Keep the table local even in a library built with default visibility.
+    line = 'constexpr auto aLengthMDArray = prepareMDArray(mdBaseLen);'
+    if source.splitlines().count(line) != 1 or source.count('aLengthMDArray') != 4:
+        raise ValueError('review o3tl length matrix')
+    return source.replace(line, '[[gnu::visibility("hidden")]] inline ' + line)
+
+
+def length_overlay(src, out):
+    target = out/length_header
+    text = lengths((src/length_header).read_text())
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open('w' if src == out else 'x') as stream:
+        stream.write(text)
+
+
 def apply(src, out):
     changes = {file: render((src/file).read_text()) for file,render in units.items()}
     for file, text in changes.items():
@@ -108,3 +128,4 @@ def apply(src, out):
 if __name__ == '__main__':
     root = Path(sys.argv[1])
     apply(root, root)
+    length_overlay(root, root)
