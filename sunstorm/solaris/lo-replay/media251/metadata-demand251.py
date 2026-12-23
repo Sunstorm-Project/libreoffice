@@ -1,0 +1,249 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Stage the same document-property and path changes for new and incremental builds."""
+from pathlib import Path
+import re
+from textwrap import indent
+
+
+class Source:
+    def __init__(self, text):
+        self.text = text
+
+    def change(self, old, new, count=1):
+        if self.text.count(old) != count:
+            raise ValueError(('unexpected source', old[:80], self.text.count(old)))
+        self.text = self.text.replace(old, new)
+
+    def section(self, start, end):
+        if self.text.count(start) != 1:
+            raise ValueError(('unexpected section', start))
+        first = self.text.index(start)
+        return self.text[first:self.text.index(end, first)]
+
+
+def metadata(text):
+    s = Source(text)
+    s.change('#include <map>', '#include <array>\n#include <string_view>')
+    tags = s.section('const char* const s_stdMeta[]', 'constexpr OUStringLiteral s_nsXLink')
+    single = re.findall(r'^    "((?:meta|dc):[-a-z]+)",', tags, re.M)
+    multiple = re.findall(r'^constexpr OUString \w+ = u"((?:meta|dc):[-a-z]+)"_ustr;', tags, re.M)
+    if (len(single), len(multiple), len(set(single + multiple))) != (22, 5, 27):
+        raise ValueError('metadata vocabulary changed')
+    names = ''.join('    u"' + name + '",\n' for name in single + multiple)
+    s.change(tags, '''constexpr std::u16string_view fields251[] = {
+''' + names + '''};
+
+size_t slot251(std::u16string_view name, bool list)
+{
+    const size_t start = list ? 22 : 0;
+    const size_t stop = list ? std::size(fields251) : 22;
+    for (size_t i = start; i < stop; ++i)
+        if (fields251[i] == name)
+            return i - start;
+    throw css::uno::RuntimeException(u"Unexpected document property"_ustr);
+}
+
+''')
+    s.change(s.section('    std::map< OUString, css::uno::Reference', '    css::uno::Reference<css::beans::XPropertyContainer> m_xUserDefined;'),
+             '''    using Node251 = css::uno::Reference<css::xml::dom::XNode>;
+    std::array<Node251, 22> m_meta;
+    std::array<std::vector<Node251>, 5> m_metaList;
+    Node251 parent251(const css::uno::Reference<css::xml::dom::XDocument>& i_xDoc);
+    void ensureDocument251();
+    void index251();
+    /// User-defined properties
+''')
+    s.change('const char* i_name) const', 'std::u16string_view name) const', 4)
+    s.change('    const OUString name( OUString::createFromAscii(i_name) );\n', '')
+    s.change('    OUString name = OUString::createFromAscii(i_name);\n', '')
+    for key, count in [('m_meta', 3), ('m_metaList', 2)]:
+        line = 'assert(' + key + '.find(name) != ' + key + '.end());'
+        if s.text.count(line) != count:
+            raise ValueError(line)
+        s.text = re.sub('^ +'+re.escape(line)+'\n', '', s.text, flags=re.M)
+    s.text, count = re.subn(r'(getMeta(?:Text|List)\(g, )"', r'\1u"', s.text)
+    if count != 22:
+        raise ValueError('metadata readers changed')
+    parent = s.section('    // select nodes for standard meta data stuff', '    // select nodes for elements of which')
+    s.change(parent, '    m_xParent = parent251(i_xDoc);\n    index251();\n\n')
+    parent = parent.replace('m_xDoc,', 'i_xDoc,').replace('m_xParent.clear();', 'Node251 result;').replace('m_xParent', 'result')
+    s.change(s.section('    // select nodes for elements of which we only', '    // initialize members corresponding'), '')
+    s.change(s.section('std::vector<css::uno::Reference<css::xml::dom::XNode> > getChildNodeListByName(',
+                       '// initialize state from DOM tree'),
+             '''SfxDocumentMetaData::Node251 SfxDocumentMetaData::parent251(
+        const css::uno::Reference<css::xml::dom::XDocument>& i_xDoc)
+{
+''' + parent.rstrip() + '''
+    return result;
+}
+
+// Called under the existing document mutex. Publish only a complete pair.
+// Do not reset pending attributes, user properties or listeners here.
+void SfxDocumentMetaData::ensureDocument251()
+{
+    if (m_xDoc.is())
+        return;
+    auto doc = createDOM();
+    auto parent = parent251(doc);
+    m_xDoc = std::move(doc);
+    m_xParent = std::move(parent);
+}
+
+void SfxDocumentMetaData::index251()
+{
+    m_meta = {};
+    m_metaList = {};
+    // Keep the first singleton and every list occurrence in document order.
+    // Unknown elements and duplicate singletons stay in the original tree.
+    for (auto node = m_xParent->getFirstChild(); node.is(); node = node->getNextSibling())
+    {
+        css::uno::Reference<css::xml::dom::XElement> element(node, css::uno::UNO_QUERY);
+        if (!element.is())
+            continue;
+        const OUString ns = element->getNamespaceURI();
+        const bool dc = ns == s_nsDC;
+        if (!dc && ns != s_nsODFMeta)
+            continue;
+        const OUString local = element->getNodeName();
+        for (size_t i = 0; i < std::size(fields251); ++i)
+        {
+            const auto field = fields251[i];
+            if (dc != (field[0] == 'd') || field.substr(dc ? 3 : 5) != local)
+                continue;
+            if (i >= m_meta.size())
+                m_metaList[i - m_meta.size()].push_back(node);
+            else if (!m_meta[i].is())
+                m_meta[i] = node;
+            break;
+        }
+    }
+}
+
+''')
+    s.change('m_meta.find(name)->second', 'm_meta[slot251(name, false)]', 4)
+    s.change('m_meta[name]', 'm_meta[slot251(name, false)]', 3)
+    s.change('m_metaList.find(name)->second', 'm_metaList[slot251(name, true)]')
+    s.change('m_metaList[name]', 'm_metaList[slot251(name, true)]')
+    s.change('m_metaList[u"meta:user-defined"_ustr]', 'm_metaList[slot251(u"meta:user-defined", true)]')
+    s.change('m_meta.clear();', 'm_meta = {};')
+    s.change('m_metaList.clear();', 'm_metaList = {};')
+    s.change('m_isInitialized(false)', 'm_isInitialized(true)')
+    s.change('    std::unique_lock g(m_aMutex);\n    init(g, createDOM());\n', '')
+    s.change('assert(m_xDoc.is() && m_xParent.is());', 'assert(m_xDoc.is() == m_xParent.is());')
+    s.change('''        // For a new document, we create a new DOM tree here.
+        xDoc = createDOM();''', '''        m_meta = {};
+        m_metaList = {};
+        m_xParent.clear();
+        m_xDoc.clear();
+        m_xUserDefined.clear();
+        m_TemplateName.clear();
+        m_TemplateURL.clear();
+        m_TemplateDate = css::util::DateTime();
+        m_AutoloadURL.clear();
+        m_AutoloadSecs = 0;
+        m_DefaultTarget.clear();
+        m_isModified = false;
+        m_isInitialized = true;
+        return;''')
+    for line, extra in [('                xNode.set(m_xDoc->createElementNS', '                ensureDocument251();\n'),
+                        ('        // insert new meta data nodes', '        if (i_rValue.hasElements())\n            ensureDocument251();\n')]:
+        s.change(line, extra + line)
+    s.change('        if (nullptr != i_pAttrs) {', '        if (nullptr != i_pAttrs) {\n            ensureDocument251();')
+    bag = s.section('    createUserDefined(g);\n    const css::uno::Reference<css::beans::XPropertySet> xPSet', '    // update elements with attributes')
+    s.change(bag, '''    ensureDocument251();
+    if (m_xUserDefined.is())
+    {
+''' + indent(bag[bag.index('\n')+1:].rstrip(), '    ') + '\n    }\n\n')
+    return s.text
+
+
+def paths(text):
+    s = Source(text)
+    s.change('#include <unordered_map>', '#include <algorithm>\n#include <array>\n#include <string_view>\n#include <vector>')
+    table = s.section('constexpr FixedVariable aFixedVarTable', 'struct PredefinedPathVariables')
+    names = re.findall(r'u"\$\(([a-z]+)\)"_ustr', table)
+    if len(set(names)) != 20 or len(names) != 20:
+        raise ValueError('fixed path vocabulary changed')
+    s.change(table, table + '''// Substitution ignores ASCII case. Direct property requests remain exact.
+static PreDefVariable lookup251(std::u16string_view name, bool fold, bool bare = false)
+{
+    for (int i = 0; i < PREDEFVAR_COUNT; ++i)
+    {
+        const auto& key = aFixedVarTable[i].pVarName;
+        auto view = std::u16string_view(key);
+        if (bare)
+            view = view.substr(2, view.size() - 3);
+        if (view.size() == name.size() && (fold ? key.equalsIgnoreAsciiCase(name) : view == name))
+            return PreDefVariable(i);
+    }
+    return PREDEFVAR_COUNT;
+}
+
+''')
+    s.change(s.section('    OUString   m_FixedVarNames[', '};'), '')
+    s.change(s.section('    typedef std::unordered_map<', '    PredefinedPathVariables      m_aPreDefVars;'), '')
+    s.change(s.section('    std::vector<ReSubstFixedVarOrder>', '};'), '''    std::array<ReSubstFixedVarOrder, PREDEFVAR_COUNT - 2> m_aReSubstFixedVarOrder;
+    bool m_sorted251 = false;
+    bool m_pathReady251 = false;
+    const OUString& value251(PreDefVariable index);
+''')
+    s.change(s.section('    // Init the predefined/fixed variable', '\n}'), '''    // Snapshot original lengths before transient work paths can change.
+    // Do not accumulate duplicate rows when initialize() runs again.
+    size_t next = 0;
+    for (int i = 0; i < PREDEFVAR_COUNT; ++i)
+        if (i != PREDEFVAR_WORKDIRURL && i != PREDEFVAR_PATH)
+            m_aReSubstFixedVarOrder[next++] = {
+                m_aPreDefVars.m_FixedVar[i].getLength(), PreDefVariable(i) };
+    m_sorted251 = false;''')
+    mark = '    // Get transient predefined path variable $(work) value before starting resubstitution'
+    s.change(mark, '''    if (!m_sorted251)
+    {
+        std::sort(m_aReSubstFixedVarOrder.begin(), m_aReSubstFixedVarOrder.end());
+        m_sorted251 = true;
+    }
+
+''' + mark)
+    s.change('m_aPreDefVars.m_FixedVarNames[i.eVariable]', 'aFixedVarTable[i.eVariable].pVarName')
+    s.change('static OUString GetPathVariableValue();', 'static OUString GetPathVariableValue(const OUString& aPathList);')
+    s.change('m_aPreDefVars.m_FixedVar[ PREDEFVAR_PATH ] = GetPathVariableValue();',
+             '''m_aPreDefVars.m_FixedVar[ PREDEFVAR_PATH ] = o3tl::getEnvironment(u"PATH"_ustr);
+    m_pathReady251 = false;''')
+    s.change('OUString SubstitutePathVariables::GetPathVariableValue()', 'OUString SubstitutePathVariables::GetPathVariableValue(const OUString& aPathList)')
+    s.change('    OUString aPathList = o3tl::getEnvironment(u"PATH"_ustr);\n', '')
+    mark = 'OUString SubstitutePathVariables::impl_substituteVariable('
+    s.change(mark, '''// Keep the initialization-time PATH snapshot, converting only on demand.
+const OUString& SubstitutePathVariables::value251(PreDefVariable index)
+{
+    auto& value = m_aPreDefVars.m_FixedVar[index];
+    if (index == PREDEFVAR_PATH && !m_pathReady251)
+    {
+        value = GetPathVariableValue(value);
+        m_pathReady251 = true;
+    }
+    return value;
+}
+
+''' + mark)
+    s.change(s.section('            OUString aSubString ', '                // Determine variable value'), '''            const auto nIndex = lookup251(
+                std::u16string_view(aWorkText).substr(nPosition, nLength), true);
+            if (nIndex != PREDEFVAR_COUNT)
+            {
+''')
+    s.change('aReplacement = m_aPreDefVars.m_FixedVar[ nIndex ];', 'aReplacement = value251(nIndex);')
+    s.change(s.section('    OUString aVariable;\n\n    sal_Int32 nPos = rVariable', '\n    {\n        throw NoSuchElementException'), '''    const auto nIndex = lookup251(rVariable, false, rVariable.indexOf("$(") == -1);
+    if (nIndex == PREDEFVAR_COUNT)''')
+    s.change('''    PreDefVariable nIndex = pNTOIIter->second;
+    return m_aPreDefVars.m_FixedVar[static_cast<sal_Int32>(nIndex)];''', '    return value251(nIndex);')
+    return s.text
+
+
+units = {'sfx2/source/doc/SfxDocumentMetaData.cxx': metadata,
+         'framework/source/services/substitutepathvars.cxx': paths}
+
+
+def apply(src, out):
+    changes = {out / name: edit((src / name).read_text()) for name, edit in units.items()}
+    for target, text in changes.items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('w' if src == out else 'x') as stream:
+            stream.write(text)

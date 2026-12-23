@@ -137,3 +137,4 @@ if __name__ == '__main__':
         recipe = runpy.run_path(str(media/name))
         file = root/recipe['unit']
         file.write_text(recipe['edit'](file.read_text()))
+    runpy.run_path(str(media/'metadata-demand251.py'))['apply'](root, root)

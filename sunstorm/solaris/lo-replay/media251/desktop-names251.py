@@ -309,7 +309,7 @@ def generate(program,source,guest,path):
     check(place(elf,runs,path).b==after.b, 'name replay differs')
 
 
-def rebind(prior, order, current, output, *, same_symbols=False):
+def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=False):
     # Retain the relative order of surviving spellings outside the new
     # lookup prefix. Check the old profile and both executable digests.
     def load(program):
@@ -319,9 +319,16 @@ def rebind(prior, order, current, output, *, same_symbols=False):
     before, original = load(prior)
     place(before, original, order)
     after, runs = load(current)
-    # Refresh a relink without permitting the AutoCorrect ABI migration.
+    # Each migration accepts exactly its own weak private functions.
+    check(not (same_symbols and metadata_slots), 'conflicting desktop transitions')
+    expected = 'metadata_exports' if metadata_slots else 'word_exports'
     removed = set() if same_symbols else {
-        name.encode() for name in probes['stage']['word_exports']()}
+        name.encode() for name in probes['stage'][expected]()}
+    for image in (before, after):
+        for i, (name, row) in enumerate(zip(image.names, image.sy, strict=True)):
+            if name in removed:
+                check(row[3:5] == (0x22, 0) and row[5] != 0 and
+                      probes['stage']['version'](image, i) == 1, 'unexpected template binding')
     check(Counter(before.names) == Counter(after.names) + Counter(removed) and
           removed.isdisjoint(after.names), 'unexpected desktop spelling change')
     limit = prefix(after, runs)
@@ -341,7 +348,8 @@ def rebind(prior, order, current, output, *, same_symbols=False):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] in (['rebind'], ['refresh']):
-        rebind(*map(Path, sys.argv[2:]), same_symbols=sys.argv[1] == 'refresh')
+    if sys.argv[1:2] in (['rebind'], ['refresh'], ['metadata']):
+        rebind(*map(Path, sys.argv[2:]), same_symbols=sys.argv[1] == 'refresh',
+               metadata_slots=sys.argv[1] == 'metadata')
     else:
         generate(*map(Path,sys.argv[1:]))

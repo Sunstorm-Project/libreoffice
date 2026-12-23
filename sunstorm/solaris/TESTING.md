@@ -16825,3 +16825,82 @@ f520af0be2dabe777cf321046887678f2670ff48e6592f8512ace42bc66f2a7e.
 No new guest or hardware measurement. Recheck field codes, style and
 animation import and export, Writer table formatting and the usual
 16 MiB workload with the next combined package.
+
+### Deferred document metadata and fixed path variables (444)
+
+The historical 418 trace reached document metadata initialization and
+path substitution during all six launches. Reverse substitution was
+outside those windows. Counts of calls and current resident pages cannot
+be inferred from that coverage.
+
+Use the 443 profile and SDK. Run startup-tables.py on a clean subset of
+the source export and compare the two generated files with the overlay
+from desktop-objects251.py. The 22 desktop units matched the inventory.
+A missing pair and an extra file were rejected. Rebuild the original
+and changed sfx2/source/doc/SfxDocumentMetaData and
+framework/source/services/substitutepathvars with the sfx and fwk
+commands. The source copy lacks Git metadata and both compilations of
+the path service warned about the unused constructor. Both original
+objects reproduced byte for byte. Both path objects define the UNO
+factory and contain impl_initialize. Replace the pair together in a
+private profile and repeat the 443 desktop links.
+
+Blank properties use default values until a write requires the tree,
+or cloning or serialization requests it. Existing metadata remains in
+its original DOM. Collect the first singleton and all list occurrences
+during one sibling walk. Keep unknown fields and duplicates in place.
+Capture PATH at initialization and convert it once on demand. Snapshot
+the original reverse-search lengths before transient work values can
+change. Sort only on reverse lookup.
+
+Use the ss2 profile with --metadata-slots, --constant-xml and
+--shared-streams. For this transition only, use desktop-names251.py
+metadata with 443's pre-order program, order file, the new pre-order
+program and the output order file. Use refresh for later identical
+inventories. Stage both packages with the same inputs and check the
+updated name order and diagnostics. With each comparison directory
+holding inputs, newplain and install, run
+
+    python3 -IB "$media/check-metadata-demand251.py" "$src" "$previous" "$current"
+    python3 -IB "$media/check-launch251.py" "$current/install/tree"
+    python3 -IB "$media/../../verify-source.py"
+
+The host sanitizer fixture uses generated methods with stand-ins for
+UNO nodes and path conversion. The last rotation of 136 children took
+2365 child visits with the repeated reference scans and 136 in the
+new index. This counts visits, excluding field comparisons. Covered all
+27 fields, wrong namespaces, first versus repeated values, reset,
+missing provider and parent creation failures, retry and reuse. Checked
+20 fixed names, direct case sensitivity, folded substitution, repeated
+initialization, reverse ordering, excluded variables and PATH failure
+recovery. Four upstream mutations were rejected.
+
+The initial strict link comparison detected five disappearing weak
+functions from the two removed private map types. No new exports.
+The migration requires exactly these five additional weak definitions
+to disappear relative to 443, alongside the previously reviewed four
+AutoCorrect functions relative to the original shared core. Compared
+both raw links and both packages. The control had 17842 then 17837
+dynamic records, the trial 17851 then 17846. Neither package's 228
+shared libraries contained a removed name, strong or weak import.
+Extra or partially removed symbols failed the comparison.
+
+Trial text decreased by 3108 bytes and dynamic strings by 852. Read-only
+data grew by 936, data.rel.ro by 248 and GOT by 4. The 108 constructors
+remained. The same 753 non-PLT relocation records by section, type,
+name and non-relative addend span 55 versus 58 previous 4 KiB pages
+and 32 versus 33 previous 8 KiB pages. Actual faults are unmeasured.
+
+Verified all 3227 files and modes, 230 office images, 16 SDK dependencies,
+six host launch cases and failure propagation. The executable decreased
+by 552 installed bytes. The other 60 changed images retained identical
+text and dependency and symbol contracts. The source verification covered
+92 replay and four first-build inputs plus shell and Python syntax.
+Installation manifest SHA256
+e86bd060569c3b8aa2ad8ad7be13b748afbf6a20208af479ea729a4efee61b00.
+
+No new guest or hardware measurement. Include real UNO property listeners,
+cloning, user-defined fields, metadata round trips, path substitution
+and the prior UI and clipboard checks in the next combined workload.
+Check launch and first-use latency, allocations, CPU and paging against
+429 and 440 before attributing savings.

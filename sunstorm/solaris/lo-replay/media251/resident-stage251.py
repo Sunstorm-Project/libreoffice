@@ -153,23 +153,41 @@ def word_exports():
         '5clearEv', '21_M_insert_unique_nodeEjjPNS7_10_Hash_nodeIS5_Lb1EEEj')}
 
 
-def check_word_exports(program, missing):
-    check(missing == word_exports(), 'unexpected removed desktop definition')
+def metadata_exports():
+    # The two private OUString -> XNode / vector<XNode> maps are gone.
+    prefix = 'St8_Rb_treeIN3rtl8OUStringESt4pairIKS1_'
+    one = (prefix + 'N3com3sun4star3uno9ReferenceINS6_3xml3dom5XNodeEEEE'
+           'St10_Select1stISD_ESt4lessIS1_ESaISD_EE')
+    many = (prefix + 'St6vectorIN3com3sun4star3uno9ReferenceINS7_3xml3dom5XNodeEEESaISD_EEE'
+            'St10_Select1stISG_ESt4lessIS1_ESaISG_EE')
+    return {'_ZN' + one + '4findERS3_', '_ZNK' + one + '4findERS3_',
+            '_ZN' + one + '24_M_get_insert_unique_posERS3_',
+            '_ZN' + many + '24_M_get_insert_unique_posERS3_',
+            '_ZN' + many + '29_M_get_insert_hint_unique_posESt23_Rb_tree_const_iteratorISG_ERS3_'}
+
+
+
+def check_private_exports(program, missing, metadata_slots):
+    expected = word_exports()
+    if metadata_slots:
+        expected |= metadata_exports()
+    check(missing == expected, 'unexpected removed desktop definition')
     old = Elf((program/core).read_bytes())
     weak = [n.decode() for n, row in zip(old.names, old.sy, strict=True)
-            if row[3] == 0x22 and row[5] != 0 and n.decode() in missing]
-    check(Counter(weak) == Counter(missing), 'expected four weak AutoCorrect functions')
+            if row[3:5] == (0x22, 0) and row[5] != 0 and n.decode() in missing]
+    check(Counter(weak) == Counter(missing), 'expected only reviewed private weak functions')
     for path in program.iterdir():
         if path.is_file() and ('.so' in path.name or path.name == main):
             image = Image(path)
             check(missing.isdisjoint(image.refs | image.weak_refs),
-                  ('removed AutoCorrect consumer', path.name))
+                  ('removed private template consumer', path.name))
 
 
-def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False):
+def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False,
+            metadata_slots=False):
     old, new = Image(program/core), Image((prior or source)/main)
-    if old.defs - new.defs:
-        check_word_exports(program, old.defs - new.defs)
+    if metadata_slots or old.defs - new.defs:
+        check_private_exports(program, old.defs - new.defs, metadata_slots)
     check(new.needed == old.needed | {core}
           and old.refs <= new.refs, 'core ABI changed')
     check(new.defs-old.defs == {'__wrap_main','__wrap_soffice_main','_start','main',
