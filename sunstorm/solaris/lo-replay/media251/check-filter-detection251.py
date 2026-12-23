@@ -30,6 +30,12 @@ def render(tree, out):
         code += fc[fc.rindex('\n', 0, pos):fc.index('\n}', pos)+2].replace('FilterCache::','')+'\n'
     code = code.replace('lEProps) const', 'lEProps = {}) const')
     test = Path(__file__).with_suffix('.cxx').read_text()
+    if 'static void prioritize251(' in tc:
+        helpers = tc[tc.index('static void prioritize251('):tc.index('OUString SAL_CALL TypeDetection::queryTypeByDescriptor(')]
+        start = tc.index('    for (size_t index = 0; !m_bCancel; ++index)')
+        loop = tc[start:tc.index('        OUString sFlatType = flatTypeInfo.sType;', start)]
+        test = '#define SST251_URL_STAGE 1\n'+test.replace('// LOOP251', loop)
+        detect = helpers + detect
     for label, body in [('PROVIDER', head), ('CACHE', code), ('RANK', priority),
                         ('DETECTION', detect.replace('TypeDetection::','')),
                         ('SORT', sort), ('SETUP', setup)]:

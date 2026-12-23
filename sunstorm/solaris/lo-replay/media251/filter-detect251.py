@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Build one type candidate list per descriptor, retaining the upstream priorities."""
+"""Try URL matches before enumerating unrelated filters, retaining upstream priorities."""
 from pathlib import Path
 import runpy
 import sys
@@ -54,22 +54,39 @@ tc = replace(tc, 'aType = GetTheFilterCache().getItem(FilterCache::E_TYPE, sType
              'GetTheFilterCache().typePatterns251(sType, extensions, patterns);')
 for field, var in [('EXTENSIONS','extensions'),('URLPATTERN','patterns')]:
     tc = replace(tc, 'aType[PROPNAME_'+field+'].get<', var+'.get<')
-tc = region(tc, '    // Get all filters that we have.', '    {\n        // Get all types that match the URL alone.',
-            ['cache.loadDiscovery251();', 'cache.getItemNames(', 'impl_getTypeFromFilter(', 'rFlatTypes.push_back('],
+th = replace(th, '    static void impl_getAllFormatTypes(', '    static bool impl_getAllFormatTypes(')
+th = replace(th, 'Get all format types that we handle.', 'Return true when only URL matches need to be tried initially.')
+tc = replace(tc, 'void TypeDetection::impl_getAllFormatTypes(', 'bool TypeDetection::impl_getAllFormatTypes(')
+tc = region(tc, '    // Get all filters that we have.', '    // Mark pre-selected type',
+            ['cache.loadDiscovery251();', 'cache.getItemNames(', 'impl_getTypeFromFilter(',
+             'detectFlatForURL(', 'SortByType()', 'EqualByType()'],
             '''    auto selected = rDescriptor.getUnpackedValueOrDefault(
         utl::MediaDescriptor::PROP_DOCUMENTSERVICE, OUString());
-    try
+    auto sSelectedType = rDescriptor.getUnpackedValueOrDefault(
+        utl::MediaDescriptor::PROP_TYPENAME, OUString());
+    FlatDetection matches;
+    GetTheFilterCache().detectFlatForURL(aParsedURL, matches);
+    // URL matches outrank all other types unless preselection can
+    // change match flags. In that case retain the complete ordering.
+    bool delayed = !matches.empty() && selected.isEmpty() && sSelectedType.isEmpty();
+    if (!delayed && !filterCandidates251(selected, rFlatTypes))
+        return false;
+    for (const auto& match : matches)
     {
-        auto& cache = GetTheFilterCache();
-        cache.loadDiscovery251();
-        cache.collectTypes251(selected, rFlatTypes);
+        auto it = std::find_if(rFlatTypes.begin(), rFlatTypes.end(), FindByType(match.sType));
+        if (it == rFlatTypes.end())
+            rFlatTypes.push_back(match);
+        else
+        {
+            it->bMatchByPattern |= match.bMatchByPattern;
+            it->bMatchByExtension |= match.bMatchByExtension;
+        }
     }
-    catch (const container::NoSuchElementException&)
-    {
-        return;
-    }
+    if (delayed)
+        return true;
 
 ''')
+tc = replace(tc, '    OUString sSelectedType = rDescriptor.getUnpackedValueOrDefault(utl::MediaDescriptor::PROP_TYPENAME, OUString());\n', '')
 # Equal types sort together. Prefer the marked one if several filters
 # refer to this type. Merge URL flags only after coalescing duplicates.
 tc = replace(tc, '        return r1.sType > r2.sType;\n    }\n};\n\nstruct EqualByType',
@@ -80,11 +97,6 @@ tc = replace(tc, '        return r1.sType > r2.sType;\n    }\n};\n\nstruct Equal
 };
 
 struct EqualByType''')
-a = tc.index('    // Remove duplicates.')
-b = tc.index('    // Mark pre-selected type', a)
-block = tc[a:b]
-anchor = '    {\n        // Get all types that match the URL alone.'
-tc = replace(replace(tc, block, ''), anchor, block.replace('std::stable_sort', 'std::sort')+anchor)
 tc = region(tc, '    // Mark all types preferred by the current document service', '\n}',
             ['impl_getPreselectionForDocumentService('], '''    // A filter can refer to a deleted type. Validate it before assigning priority.
     for (auto& candidate : rFlatTypes)
@@ -92,7 +104,8 @@ tc = region(tc, '    // Mark all types preferred by the current document service
         {
             candidate.bPreselectedByDocumentService = false;
             impl_getPreselectionForType(rGuard, candidate.sType, aParsedURL, rFlatTypes, true);
-        }''')
+        }
+    return false;''')
 ih = replace(ih, '    bool bPreselectedByDocumentService;', '''    bool bPreselectedByDocumentService;
     sal_uInt8 rank251 = 0;''')
 tc = replace(tc, '    size_t n =  std::size(ranks);', '''    constexpr size_t n = std::size(ranks);
@@ -103,9 +116,36 @@ tc = replace(tc, '''        int rank1 = getFlatTypeRank(r1.sType);
 tc = replace(tc, '''        std::stable_sort(lFlatTypes.begin(), lFlatTypes.end(), SortByPriority());
         auto last = std::unique(lFlatTypes.begin(), lFlatTypes.end(), EqualByType());
         lFlatTypes.erase(last, lFlatTypes.end());''',
-             '''        for (auto& candidate : lFlatTypes)
-            candidate.rank251 = static_cast<sal_uInt8>(getFlatTypeRank(candidate.sType));
-        std::sort(lFlatTypes.begin(), lFlatTypes.end(), SortByPriority());''')
+             '        prioritize251(lFlatTypes);')
+# The URL-only stage and the rest of the search share one repair check,
+# stream, interaction handler and last-chance result.
+anchor = 'OUString SAL_CALL TypeDetection::queryTypeByDescriptor('
+tc = replace(tc, anchor, Path(__file__).with_name('filter-priority251.inc').read_text()+'\n'+anchor)
+tc = replace(tc, '        impl_getAllFormatTypes(aLock, aURL, stlDescriptor, lFlatTypes);',
+             '        bool delayed = impl_getAllFormatTypes(aLock, aURL, stlDescriptor, lFlatTypes);')
+tc = replace(tc, 'impl_detectTypeFlatAndDeep(stlDescriptor, lFlatTypes, bAllowDeep, sLastChance)',
+             'impl_detectTypeFlatAndDeep(stlDescriptor, lFlatTypes, delayed, bAllowDeep, sLastChance)')
+def delayed_argument(s):
+    return replace(s, 'const FlatDetection&                 lFlatTypes    ,',
+                   'FlatDetection& lFlatTypes, bool delayed,')
+th, tc = delayed_argument(th), delayed_argument(tc)
+tc = replace(tc, '''    for (auto const& flatTypeInfo : lFlatTypes)
+    {
+        if (m_bCancel)
+            break;''', '''    for (size_t index = 0; !m_bCancel; ++index)
+    {
+        if (index == lFlatTypes.size())
+        {
+            if (!delayed)
+                break;
+            std::unique_lock guard(m_aMutex);
+            remainingCandidates251(lFlatTypes);
+            delayed = false;
+            if (lFlatTypes.empty() || m_bCancel)
+                break;
+            index = 0;
+        }
+        const auto& flatTypeInfo = lFlatTypes[index];''')
 fh, fc = runpy.run_path(str(Path(__file__).with_name('filter-extensions251.py')))['adapt'](fh, fc)
 for path, source in zip(paths, (fh, fc, ih, th, tc), strict=True):
     path.write_text(source)

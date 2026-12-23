@@ -19399,3 +19399,29 @@ Both guests halted and exited. Retained a 23 MiB local capture with
 resource use, saved documents and frames. Retired the temporary guest
 disks and ISO. This QEMU result misses the usability goal. Physical
 SPARC testing remains outstanding.
+
+### 483 — URL matches before full filter discovery
+
+For an unselected descriptor, try the extension and pattern matches in
+priority order. On exhaustion, enumerate the remaining registered types
+once, excluding types already tried. Explicit selections and unmatched
+URLs retain their existing paths. A miss sees registrations at the time
+of enumeration. The standard index still loads 185 types.
+
+The host sanitizer fixture compared 2,627 ordered candidate records and
+flags with the original implementation. It exercises the generated loop
+up to the detector boundary with controlled outcomes, including cancellation,
+exhaustion, overlapping matches, missing providers and retry. It does
+not run the detector services. For a single match the first stage ranked
+one type instead of 180 and made zero module queries instead of nine.
+Three host runs reached Writer, Calc and Draw matches before loading
+the 243 filter rows. Subsequent enumeration cost 1,304 allocations and
+48,778 retained bytes in the fixture. Repeat enumeration allocated nothing.
+Other callers can still force enumeration. The 482 lifetime counters
+cannot establish when it happens in a real launch.
+
+Rebuilt ten SPARC objects and checked ABI and binary reproducibility.
+Ordered text grew by 2,700 bytes. Data and BSS sizes stayed constant.
+Only libfilterconfiglo.so changed among 3,227 staged files compared with
+481. Host launcher and source checks passed. No guest or hardware savings
+have been measured for 483.

@@ -33,7 +33,14 @@ struct FilterCache {
     }
     void load(int) { std::abort(); }
     void prepareNamed251(EItemType,const OUString&,bool) { std::abort(); }
-    void loadDiscovery251() {}
+    unsigned discovery = 0;
+    Collection* source = nullptr;
+    void loadDiscovery251() {
+        ++discovery;
+        if (source && filters.empty())
+            for (const auto& key : source->root->getElementNames())
+                filters.emplace(key, readRow(*source, key, true));
+    }
     bool impl_isModuleInstalled(const OUString& service) {
         ++calls;
         if (fail) throw css::uno::RuntimeException();
@@ -45,6 +52,64 @@ struct FilterCache {
 FilterCache& GetTheFilterCache() { static FilterCache cache; return cache; }
 OUString impl_getTypeFromFilter(std::unique_lock<std::mutex>&, const OUString&);
 // DETECTION251
+#ifdef SST251_URL_STAGE
+// Exercise the generated loop to the detector boundary with first or last
+// success, or exhaust the list without accepting a type.
+static void checkURL251(const util::URL& parsed, const comphelper::SequenceAsHashMap& desc,
+                        const FlatDetection& expected, bool eligible)
+{
+    auto& cache = GetTheFilterCache();
+    auto exercise = [&](size_t accept, bool cancel) {
+        FlatDetection lFlatTypes;
+        cache.calls = cache.discovery = ranksCalled = 0;
+        auto before = requests;
+        std::mutex m_aMutex;
+        std::unique_lock lock(m_aMutex);
+        bool delayed = impl_getAllFormatTypes(lock, parsed, desc, lFlatTypes);
+        lock.unlock();
+        assert(delayed == eligible);
+        if (!delayed)
+            return;
+        assert(!cache.calls && !cache.discovery);
+        // SORT251
+        auto first = lFlatTypes.size();
+        assert(first && first <= expected.size());
+        size_t visited = 0;
+        bool m_bCancel = false;
+        // LOOP251
+            assert(visited < expected.size());
+            const auto& ref = expected[visited++];
+            assert(ref.sType == flatTypeInfo.sType && ref.rank251 == flatTypeInfo.rank251
+                   && ref.bMatchByPattern == flatTypeInfo.bMatchByPattern
+                   && ref.bMatchByExtension == flatTypeInfo.bMatchByExtension
+                   && ref.bPreselectedByDocumentService == flatTypeInfo.bPreselectedByDocumentService);
+            if (visited == accept)
+                break;
+            m_bCancel = cancel;
+        }
+        assert(visited == (cancel ? 1 : accept ? accept : expected.size()));
+        if (cancel || (accept && accept <= first))
+            assert(!cache.discovery && !cache.calls && ranksCalled == first);
+        else
+            assert(cache.discovery == 1 && cache.calls);
+        if (accept == 1)
+            std::fprintf(stderr,"url-stage %zu of %zu ranked, %u module calls, %u allocations\n",
+                         first, expected.size(), cache.calls, requests-before);
+    };
+    exercise(1, false);
+    if (!eligible) return;
+    exercise(0, true);
+    exercise(0, false);
+    exercise(expected.size(), false);
+    cache.fail = true;
+    exercise(1, false);
+    try { exercise(0, false); std::abort(); }
+    catch (const css::uno::RuntimeException&) {}
+    cache.fail = false;
+    exercise(0, false);
+}
+#endif
+
 static void run(const char* label, const OUString& service, const OUString& url, const OUString& preferred = {}) {
     auto& cache = GetTheFilterCache();
     comphelper::SequenceAsHashMap desc;
@@ -58,8 +123,18 @@ static void run(const char* label, const OUString& service, const OUString& url,
     cache.calls = ranksCalled = 0;
     auto before = requests;
     auto start = std::clock();
+#ifdef SST251_URL_STAGE
+    bool delayed = impl_getAllFormatTypes(guard, parsed, desc, lFlatTypes);
+    prioritize251(lFlatTypes);
+    if (delayed) {
+        FlatDetection rest = lFlatTypes;
+        remainingCandidates251(rest);
+        lFlatTypes.insert(lFlatTypes.end(), rest.begin(), rest.end());
+    }
+#else
     impl_getAllFormatTypes(guard, parsed, desc, lFlatTypes);
     // SORT251
+#endif
     auto ticks = std::clock()-start;
     assert(lFlatTypes.size() > 60);
     if (std::string_view(label) == "absent")
@@ -67,6 +142,10 @@ static void run(const char* label, const OUString& service, const OUString& url,
                            [](const auto& value){ return value.sType == "help-only"; }));
     std::fprintf(stderr,"query %s %u %u %u %.6f\n",label,cache.calls,ranksCalled,
                  requests-before,1000.0*ticks/CLOCKS_PER_SEC);
+#ifdef SST251_URL_STAGE
+    if (cache.fail) std::abort();
+    checkURL251(parsed, desc, lFlatTypes, service.isEmpty() && preferred.isEmpty() && !cache.urlMatches.empty());
+#endif
     for (auto const& row : lFlatTypes)
         std::printf("%s %s %d%d%d\n",label,OUStringToOString(row.sType,RTL_TEXTENCODING_UTF8).getStr(),
                     row.bMatchByPattern,row.bMatchByExtension,row.bPreselectedByDocumentService);
@@ -77,10 +156,44 @@ int main() {
     // SETUP251
     using namespace filter::config;
     auto& cache = GetTheFilterCache();
-    for (auto const& name : filters.root->getElementNames())
-        cache.filters.emplace(name,readRow(filters,name,true));
     for (auto const& name : types.root->getElementNames())
         cache.types.emplace(name,readRow(types,name,false));
+#ifdef SST251_URL_STAGE
+    cache.source = &filters;
+    {
+        // Populate only the type index before probing the three URLs.
+        std::mutex mutex;
+        std::unique_lock lock(mutex);
+        comphelper::SequenceAsHashMap desc;
+        FlatDetection candidates;
+        for (const auto& key : {u"writer8"_ustr,u"calc8"_ustr,u"draw8"_ustr}) {
+            util::URL url;
+            url.Main = url.Complete = key == "writer8" ? u"file:///a.odt"_ustr
+                : key == "calc8" ? u"file:///b.ods"_ustr : u"file:///c.odg"_ustr;
+            cache.urlMatches.clear();
+            auto& match = cache.urlMatches.emplace_back();
+            match.sType = key;
+            match.bMatchByExtension = true;
+            assert(impl_getAllFormatTypes(lock, url, desc, candidates));
+            assert(candidates.size()==1 && candidates.front().sType==key);
+            assert(!cache.calls && !cache.discovery && cache.filters.empty());
+        }
+        auto initial = requests;
+        auto bytes = __sanitizer_get_current_allocated_bytes();
+        cache.loadDiscovery251();
+        auto retained = __sanitizer_get_current_allocated_bytes();
+        auto count = requests;
+        assert(cache.filters.size()==243 && retained>bytes && count>initial);
+        cache.loadDiscovery251();
+        assert(requests==count && __sanitizer_get_current_allocated_bytes()==retained);
+        std::fprintf(stderr, "deferred rows %zu requests %u retained %zu\n",
+                     cache.filters.size(), count-initial, retained-bytes);
+    }
+    cache.source = nullptr;
+#else
+    for (auto const& name : filters.root->getElementNames())
+        cache.filters.emplace(name,readRow(filters,name,true));
+#endif
     assert(cache.filters.size()==243 && cache.types.size()==185);
     const auto writer = u"com.sun.star.text.TextDocument"_ustr;
     const auto calc = u"com.sun.star.sheet.SpreadsheetDocument"_ustr;
@@ -90,6 +203,8 @@ int main() {
         auto& row=cache.urlMatches.emplace_back();
         row.sType=key;
         row.bMatchByExtension=true;
+        run("unselected", {}, u"file:///a"_ustr);
+        run("preferred", {}, u"file:///a"_ustr, key);
         if (key=="writer8") run("writer",writer,u"file:///a.ODT"_ustr);
         if (key=="calc8") run("calc",calc,u"file:///b.ods"_ustr,key);
         if (key=="draw8") run("draw",draw,u"file:///c.odg"_ustr);
@@ -116,8 +231,10 @@ int main() {
         b.sType=key;
         b.bMatchByExtension=true;
     }
+    run("overlap", {}, u"file:///x.odt"_ustr);
     run("custom",calc,u"file:///x.odt"_ustr,u"deleted"_ustr);
     cache.absent=writer;
+    run("unavailable", {}, u"file:///x.odt"_ustr);
     run("absent",writer,u"file:///x.ods"_ustr);
     cache.absent.clear();
     cache.fail=true;
