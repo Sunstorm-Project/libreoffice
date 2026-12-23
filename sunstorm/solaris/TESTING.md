@@ -17464,3 +17464,105 @@ ec3c85e3d8814963a3b17f4d9eca3be8cf883f9eb22e3c4989ffc5c31b659896.
 No guest or physical measurements for this package. Include group
 enumeration, menu commands and inherited formatting in the next
 combined test. No runtime CPU, paging or RAM reduction is established.
+
+### Shared schema identities and path storage (452)
+
+Use the 447 config-paths tree and its standard registry. Run the
+config-names step with the absolute registry path as the fourth
+argument to config-node-build251.sh. It verifies the original
+registry-words251.hxx against the same installed inputs before
+regenerating it. Keep the previous hash directory size. The 841
+existing keys are followed by 69 component and 71 template names.
+Only the text is shared. A match requires the complete spelling.
+Do not cache the node, provider, setting, layer or user input.
+
+Both XML parsers and the UTF-16 path resolver use the same literal
+storage. A complete single name can keep the caller's string.
+Ordinary paths still resolve every segment, validate the parent
+and track the finalized layer. Only a selector needs a reconstructed
+canonical path. Keep the trailing slash rule, escaped entities and
+wildcard behavior. Unlisted names use their actual contents.
+
+Build fresh native providers with check-filter-discovery251.sh in
+fields mode as in 447. Use the same registry for both providers.
+Run the following with each set of native objects in its own directory.
+
+    bash "$media/check-schema-branches251.sh" "$lists" "$native" "$reference" "$registry" "$groups" names
+    SST251_RUN_PATHS=1 SST251_CHECK_PATHS=1 bash "$media/check-schema-branches251.sh" "$lists" "$native" "$reference" "$registry" "$groups" access current
+
+Repeat the 447 schema checks with SST251_WORDS_REGISTRY set to the
+registry used for generation. Enable SST251_CHECK_KEYS,
+SST251_CHECK_SEQUENCES and SST251_CHECK_DEFAULTS. Run
+
+    python3 -IB "$media/bench-filter-fields251.py" --groups "$prior/test-discovery" "$native/test-discovery" "$registry"
+
+All ten alternating native Linux ASan observations per provider agreed
+on each allocation count and byte total below. These bytes are live
+allocations in the fixture. The populations were 903 properties at
+discovery and 3455 after expansion in both providers.
+
+| Observation | 447 provider | 452 provider |
+| --- | ---: | ---: |
+| Initial allocation requests | 8056 | 7399 |
+| Initial live bytes | 510802 | 486452 |
+| Discovery allocation requests | 3793 | 3787 |
+| Discovery and repeat live bytes | 655400 | 630316 |
+| Expanded live bytes | 908816 | 883732 |
+
+The paired synthetic test keeping 100 copies of a known path and
+template reduced 600 requests to 200 and 48000 live bytes to 1600.
+Do not add that result to the registry measurement. The first trial
+introduced four allocation requests for four whole-name lookups
+and 400 on repeat. Reusing a whole input name restored zero on both
+counts. The access fixture now asserts this along with no detach.
+All 1724 ordered access lines matched. The checks included 981 words,
+971 equal-hash changes, 261 schema paths twice, malformed records,
+layered overrides, external provider errors, sibling access, listener
+callbacks, first and repeat reads of 243 filters and 185 types.
+
+Use document-link251.py with the same absolute link directory for
+control and trial. A different directory added 32 bytes to the file
+provider's read-only data through embedded UTF-16 source locations
+in filglob and filtask. Reuse only verified outputs. Compare all
+four document link variants with the 451 package and refresh the
+configuration pair digest in shared-unwind251.py. Use the default
+dictionary in table-reads251.py for this package and --legacy-words
+for packages using the previous dictionary.
+
+Repeat string-trace251.sh and bench-string-pages251.cxx from 439,
+holding both the registry path and compact string allocator fixed.
+Compare the trial URL converter in both cases. For the first native
+observation the allocator reserved these bytes in 2032-byte chunks.
+
+| Schema fixture | Previous | Revised | Fewer chunks |
+| --- | ---: | ---: | ---: |
+| Common | 103632 | 77216 | 13 |
+| Writer | 107696 | 81280 | 13 |
+| Calc | 105664 | 77216 | 14 |
+| Draw | 103632 | 77216 | 13 |
+| Discovery | 103632 | 77216 | 13 |
+
+After discovery and on repeat the backing was 113792 versus 85344
+bytes. Expansion used 144272 versus 115824. This is replay of native
+string lifetimes. It excludes large strings and allocator metadata.
+It overlaps the allocation comparison above.
+
+All 70 generated source and header hashes checked against the
+cross-build. Separate input damage tests rejected all six changed
+inputs. The four SPARC links retained the prior library interfaces.
+The final text and read-only size rose from 542885 to 556985 bytes,
+including 12700 bytes of extra literals. The index remained 8192
+bytes. Writable data and BSS stayed at 10412 and 1568 bytes. All
+other document libraries matched byte for byte at the original path.
+
+Stage the integrated SS2 package and run check-launch251.py,
+check-table-reads251.py and verify-source.py. All 3227 file hashes
+and modes passed. Only libconfigmgrlo.so changed, from 554712 to
+571064 installed bytes. Checked both dictionary layouts, 230 office
+images, 16 SDK dependencies, six host launcher cases, standalone
+diagnostics and error handling. Installation manifest SHA256
+4471e3e82827c63a0cfcdd971a7fb64dccc85b0c3c7a82eaa9d5e1f72245f7e5.
+
+No 16 MiB or hardware measurement for this package. Check the
+read-only table traffic and swap on the next combined guest run.
+The native observations do not establish a CPU or RSS improvement.

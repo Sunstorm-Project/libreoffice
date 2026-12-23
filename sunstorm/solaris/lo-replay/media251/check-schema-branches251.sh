@@ -26,6 +26,15 @@ for file in "${objects[@]}"; do test -f "$(basename "$file")"; done
 libs=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
       -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3
       -l:libuno_sal.so.3)
+if [[ ${6:-} == names ]]; then
+    mode=()
+    if grep -q 'Data::name251' "$tree/configmgr/source/valueparser.cxx"; then
+        mode=(-DSST251_CHECK_NAMES)
+    fi
+    c++ "${flags[@]}" "${mode[@]}" -no-pie "$here/check-config-names251.cxx" ./*.o "${libs[@]}" -o test-names
+    UBSAN_OPTIONS=halt_on_error=1 ./test-names
+    exit 0
+fi
 if [[ ${6:-} == access ]]; then
     [[ $7 == prior || $7 == current ]] || exit 2
     # Root change notifications copy ElementChange values by their UNO type.
@@ -46,11 +55,16 @@ if [[ ${6:-} == access ]]; then
 fi
 c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches
 if [[ -f $tree/configmgr/source/registry-words251.hxx ]]; then
-    c++ "${flags[@]}" -no-pie "$here/check-registry-words251.cxx" ./*.o "${libs[@]}" -o test-words
-    python3 -IB - "$here" "${SST251_WORDS_REGISTRY:?expected the registry used for the word index}" >words.txt <<'PY'
+    mode=()
+    if grep -q 'Data::name251' "$tree/configmgr/source/valueparser.cxx"; then
+        mode=(-DSST251_CHECK_NAMES)
+    fi
+    c++ "${flags[@]}" "${mode[@]}" -no-pie "$here/check-registry-words251.cxx" ./*.o "${libs[@]}" -o test-words
+    python3 -IB - "$here" "${SST251_WORDS_REGISTRY:?expected the registry used for the word index}" "$tree/configmgr/source/valueparser.cxx" >words.txt <<'PY'
 from pathlib import Path
 import runpy, sys
-print(*runpy.run_path(sys.argv[1]+'/registry-words251.py')['words'](Path(sys.argv[2])), sep='\n')
+method = 'names' if 'Data::name251' in Path(sys.argv[3]).read_text() else 'words'
+print(*runpy.run_path(sys.argv[1]+'/registry-words251.py')[method](Path(sys.argv[2])), sep='\n')
 PY
     UBSAN_OPTIONS=halt_on_error=1 ./test-words <words.txt
 fi

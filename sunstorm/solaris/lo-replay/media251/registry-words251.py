@@ -46,6 +46,20 @@ def words(root):
             and (s in registrations or count[s] > 1)]
 
 
+def names(root):
+    # Include only top-level installed schema identities. No deferred body,
+    # localization, configuration value or user directory is read here.
+    keys = dict.fromkeys(words(root))
+    for file in sorted(root.glob('*.xcd')):
+        for schema in ET.parse(file).findall(oor+'component-schema'):
+            component = schema.attrib[oor+'package'] + '.' + schema.attrib[oor+'name']
+            for key in [component] + [component+':'+t.attrib[oor+'name']
+                                      for t in schema.findall('templates/*')]:
+                if key.isascii() and key.isprintable() and len(key) <= 128:
+                    keys[key] = None
+    return list(keys)
+
+
 def hash_code(word):
     value = len(word)
     for c in word:

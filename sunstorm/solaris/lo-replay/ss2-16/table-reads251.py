@@ -16,11 +16,11 @@ services = 'libuno_cppuhelpergcc3.so.3'
 base = traffic['prefix']+'libreoffice/program/'
 
 
-def tables(tree):
+def tables(tree, *, legacy=False):
     """Reconstruct offsets independently using the SPARC32 SAL literal ABI."""
     program = tree/'libreoffice/program'
     words = runpy.run_path(str(media/'registry-words251.py'))
-    keys = words['words'](tree/'libreoffice/share/registry')
+    keys = words['words' if legacy else 'names'](tree/'libreoffice/share/registry')
     slots = 1 << (len(keys)*3//2).bit_length()
     index = bytearray(slots*4)
     names = bytearray()
@@ -140,8 +140,8 @@ def measure(vm, path, regions):
     return reads,again
 
 
-def report(tree,path,vm):
-    regions = tables(tree)
+def report(tree,path,vm, *, legacy=False):
+    regions = tables(tree, legacy=legacy)
     reads,again = measure(vm,path,regions)
     print('file part size_B launch_B launch_repeat_B interaction_B save_B exit_B between_B')
     for file, entries in regions.items():
@@ -156,5 +156,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('tree','map','vm'):
         parser.add_argument(key,type=Path)
+    parser.add_argument("--legacy-words", action="store_true", help="pre-452 configuration dictionary")
     args = parser.parse_args()
-    report(args.tree,args.map,args.vm)
+    report(args.tree,args.map,args.vm,legacy=args.legacy_words)

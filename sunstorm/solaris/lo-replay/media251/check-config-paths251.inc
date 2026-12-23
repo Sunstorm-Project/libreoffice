@@ -25,7 +25,8 @@ static void checkPaths251(RootAccess& drawing, OUString const& x, OUString const
     std::fprintf(stderr, "path requests first %u repeat100 %u detached %zu\n",
                  first, repeat, properties()-before);
     if (std::getenv("SST251_CHECK_PATHS"))
-        assert(properties() == before && frozen == fields.defaultField251(x)
+        assert(first == 0 && repeat == 0 && properties() == before
+               && frozen == fields.defaultField251(x)
                && frozen == fields.defaultField251(y));
     assert(drawing.getByHierarchicalName(
         u"/org.openoffice.Office.Common/Drawinglayer/OverlayBuffer_Writer"_ustr) == Any(true));

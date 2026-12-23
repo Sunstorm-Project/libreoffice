@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Exercise the same value parser as the complete registry fixture.
 #include "valueparser.hxx"
+#include "data.hxx"
 #include <cassert>
 #include <cstdio>
 #include <iostream>
@@ -18,6 +19,9 @@ static void verify(ValueParser& parser, std::string_view bytes)
 {
     auto text = span(bytes);
     OUString expected = text.convertFromUtf8();
+#ifdef SST251_CHECK_NAMES
+    assert(Data::name251(expected) == expected);
+#endif
     assert(parser.shareValue(text) == expected && parser.shareName(text) == expected);
 }
 
@@ -37,6 +41,9 @@ int main()
         }
         assert(held.pData == parser.shareValue(span(s)).pData);
         assert(held.pData == parser.shareName(span(s)).pData);
+#ifdef SST251_CHECK_NAMES
+        assert(Data::name251(held).pData == held.pData);
+#endif
         ++checked;
         // The same polynomial hash and length, with different text.
         for (size_t i = 1; i < s.size(); ++i) {
