@@ -18006,3 +18006,105 @@ ce45ef68ee94dee10823e9cfa6e95d85dc2b3bbdb23b8bf6395ea1e0ebfd3cd7.
 
 Verify the new trace, first use, repeat use, CPU and paging with the
 next combined guest workload. No new guest or hardware measurements.
+
+### SS2 integrated workload for 454 through 457 (458)
+
+Use the 453 procedure and the 457 manifest. The ISO SHA256 was
+3a7782f6b9091c1b816e40455e9a3b6ed7ade578bbf350795190ddbbeddbd3ef.
+All 3227 files verified both on the image and after the 64 MiB setup
+guest halted. The separate QEMU SPARCstation 2 workload used Solaris
+2.5.1, 16 MiB, CDE, eight-plane GX at 1152 by 900 and a virtual disk
+limited to 4194304 bytes/s. Launch one editor at a time. Keep the
+same window geometry, document fixtures and profile policy as 452.
+
+The 31 phases, 17 content probes, seven preview comparisons, saved
+properties, deferred provider and launch context checks passed.
+Calc retained 21, the formula and 42. Writer retained two paragraphs.
+Draw retained the edited text and all 24 pages. All eight Calc frames,
+seven Draw frames and six of ten Writer frames matched 452 exactly.
+The other four Writer differences were confined to 2 by 16 pixel
+caret regions. Both second-page reference regions matched. The bottom
+status bar remains partially clipped. These checks cover the exercised
+commands and documents only. The catalog row reservation reported
+10752 bytes in all six launches.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 452 | 1170.896 | 248.797 | 189.082 | 99.826 | 137523 | 9664 | 3744 |
+| 457 | 1117.017 | 239.746 | 184.594 | 92.656 | 131421 | 9812 | 3728 |
+| Calc | 366.754 | 74.312 | 58.894 | 28.321 | 42702 | 9360 | 3024 |
+| Writer | 367.743 | 77.348 | 57.146 | 29.765 | 43156 | 9540 | 2984 |
+| Draw | 382.520 | 88.086 | 68.555 | 34.570 | 45563 | 9812 | 3728 |
+
+The totals include guest disk traffic during transitions. Swap reads
+are part of guest reads. CPU time and faults belong to the office
+process. RSS and heap extent are sampled maxima. Draw save set the
+9812 KiB peak. All three editors had lower read counts but peak RSS
+rose for Writer and Draw. Launches read 744.913 MiB, interaction
+141.298, saving 82.737 and exit 147.506. Swap reads at save rose from
+18.684 to 18.945 MiB. Application CPU during save rose from 8.185
+to 8.210 seconds.
+
+| Editor | Open s | Reopen s | Down observed s | Back observed s |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 128.03 | 112.70 | 1.54 | 1.03 |
+| Writer | 112.19 | 108.99 | 0.52 | 0.52 |
+| Draw | 116.73 | 124.66 | 1.03 | 0.52 |
+
+Wall time for the six automated launch windows fell from 806.79 to
+703.30 seconds. Navigation observations have roughly half-second
+resolution. The host reported zero swap-out bytes during the six
+457 launch windows versus 286.125 MiB in 452. QEMU process page-ins
+were zero in both sets of launch windows. Do not generalize those
+host observations to all phases. This is a single paired comparison
+under different host conditions. It cannot isolate individual changes
+or establish a repeatable speedup.
+
+#### Startup disk traffic between first file reads
+
+From ss2-16, use each completed guest's own map and trace.
+
+    python3 -IB check-launch-intervals251.py "$map" "$vm"
+    python3 -IB launch-intervals251.py "$map" "$vm"
+
+Split each open and reopen independently at the first observed read
+of libpackage2.so, the editor library (libsclo.so, libswlo.so or
+libsdlo.so) and that editor's menubar.xml. Each named file starts
+the next interval. Later reads of the same file do not reset the
+interval. Exclude Writer End navigation. Reject missing and reordered
+markers in this diagnostic. A changed workload may need different
+landmarks. Read-ahead and already resident pages preclude inferring
+execution order or attributing costs to the named files.
+
+Match installation reads by path and 512-byte file offset. Count
+a repeat as within the interval when the last fetch was in the same
+interval, otherwise as returning from a previous one. Check each
+launch against compare-cost251.py for guest, swap and installation
+totals and startup-reuse251.py for distinct installation bytes.
+Both traces and the synthetic checks passed.
+
+| 457 interval | Guest MiB | Swap MiB | Installation MiB | Within MiB | Returning MiB | Total repeat MiB in 452 / 457 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial | 125.176 | 14.941 | 77.079 | 17.300 | 0 | 17.535 / 17.300 |
+| Package | 39.032 | 9.188 | 21.100 | 0.258 | 11.176 | 11.688 / 11.434 |
+| Editor | 347.577 | 60.406 | 225.935 | 130.112 | 47.252 | 195.158 / 177.364 |
+| Menu | 233.128 | 55.949 | 126.857 | 56.811 | 59.223 | 117.881 / 116.033 |
+| Total | 744.913 | 140.484 | 450.971 | 204.480 | 117.650 | 342.262 / 322.131 |
+
+The last two intervals contained 91.08 percent of repeated installation
+reads. Of those 293.397 MiB, the desktop executable and libsofficeapp.so
+accounted for 125.418 MiB and the corresponding editor libraries
+33.465 MiB. The menu interval includes 59.223 MiB returning from
+earlier intervals. Removing just the menu file would not address it.
+
+In phase-reuse251.py, editing, scrolling and saving read 108.796 MiB
+from installation sectors previously seen at launch, 84.83 percent
+of 128.256 MiB. Of that overlap 36.008 MiB came from soffice.bin.
+Draw also read 550912 bytes from libscnlo.so across the workload
+without an explicit scan command. Investigate scanner creation in
+DrawViewShell separately from the much larger shared desktop cost.
+
+Retained the disk traces, reports and 25 application captures.
+Removed both private overlays, the cloned installation disk and ISO.
+The launch times still preclude a 16 MiB usability claim. Physical
+SPARC performance remains unverified.
