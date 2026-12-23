@@ -17193,3 +17193,64 @@ propagation passed. The installation manifest SHA256 was
 Carry forward the 445 rendering comparison and actual saved document
 checks in the next integrated guest workload. Host allocations and
 image sizes cannot establish savings under the 16 MiB guest limit.
+
+### Combined SS2 test of spelling, configuration, controls and backup (449)
+
+Install the 448 package with 64 MiB and the procedure for 440, then
+shut down that guest. The ISO SHA256 was
+e9ea1519072a7dc954dea0b10cc4a1dff2fe7d1854276c056421d98bce7b7073.
+All 3,227 files passed verification on the ISO and installed UFS
+volume. Use a separate child overlay for the measured run. Solaris
+2.5.1 reported 16 MiB and CDE used the 1152 by 900 eight-plane GX
+display. QEMU limited the disk to 4,194,304 bytes/s. Run the same
+application sequence and checks as 445 with 440 as reference.
+
+The original 17 content probes and seven preview strip checks passed.
+The Writer second-page and Down regions both matched the original
+expected RGB hash beginning c13c1f1517b6f5af. The unexpected underline
+from 444 did not appear. A single run cannot show what caused that
+intermittent difference. Eight of eight Calc frames, four of ten
+Writer frames and six of seven Draw frames were identical to 440.
+The seven other differences were confined to two-pixel-wide caret
+regions. The saved-properties comparison passed for all three files,
+including 21 doubled to 42 in Calc, both paragraphs in Writer and the
+Draw edit with all 24 pages. Navigation, ordinary workload, deferred
+provider and launch-context checks passed. The guest did not exercise
+safe-mode restoration, all form types or interactive language settings.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 429 | 1175.613 | 253.570 | 191.458 | 94.642 | 139337 | 9640 | 3872 |
+| 440 | 1187.355 | 254.664 | 196.248 | 103.266 | 141046 | 9796 | 3848 |
+| 444 rendering mismatch | 1160.187 | 246.688 | 193.326 | 132.716 | 136506 | 9820 | 3848 |
+| 448 | 1185.122 | 252.566 | 192.398 | 196.061 | 139037 | 9484 | 3784 |
+| Calc | 397.875 | 80.824 | 62.854 | 49.920 | 46524 | 9484 | 3088 |
+| Writer | 387.984 | 80.867 | 59.717 | 76.252 | 45361 | 9356 | 3040 |
+| Draw | 399.263 | 90.875 | 69.827 | 69.889 | 47152 | 9436 | 3784 |
+
+Guest I/O includes read-ahead, swap and transitions. CPU time,
+major faults and sampled memory belong to the single office process.
+The six launch windows read 797.688 MiB, of which 481.831 MiB came
+from the installation and 350.304 MiB was repeated within each launch.
+Repeated .text reads were 178.09 MiB. Interaction read 143.421 MiB,
+saving 89.318 and exit 154.113. The same control-construction symbol
+selection as 448 overlapped 50,140 exit read bytes and 22,040 other
+read bytes. Overlap does not prove which routines ran. The lower
+teardown traffic did not offset the launch increase relative to 444.
+
+The six launch windows including automation took 819.45 seconds.
+Mac swap-outs totaled 721.688 MiB during those windows. QEMU reported
+zero process page-ins. Writer reopen took 184.97 seconds with
+41.273 seconds of guest application CPU versus 120.93 and 10.849
+respectively in 440. QEMU CPU bounds for those windows were
+117.82–125.54 and 116.59–124.61 seconds. The largest host poll
+cost rose from 9.37 to 633.30 ms. Keep these counters separate.
+The guest CPU increase is unresolved and no speed gain is established.
+
+Using visual-nav251.py the first matching recurring Down and Back
+frames occurred at 2.52 and 2.03 seconds in Calc, 1.02 and 0.52 in
+Writer and 1.53 and 1.54 in Draw. These observations have roughly
+half-second granularity. The 429 performance reference remains in use.
+No 16 MiB usability or physical SPARC qualification. Retired the two
+private disks, cloned installation disk and ISO after retaining the
+phase reports, launch samples, traces and 25 application captures.
