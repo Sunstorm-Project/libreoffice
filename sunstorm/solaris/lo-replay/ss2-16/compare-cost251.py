@@ -100,10 +100,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('reference','reference_map','candidate','candidate_map'):
         parser.add_argument(key, type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--maximized', action='store_true',
+                      help='check both qualification runs against maximized probes')
+    mode.add_argument('--maximized-ui-reference', type=Path,
+                      help='compare a legacy reference with a maximized candidate using a 64 MiB frame control')
     args = parser.parse_args()
-    suite['compare'](args.reference, args.candidate)
-    for vm in (args.reference, args.candidate):
-        suite['check_render'](vm)
+    ui = args.maximized_ui_reference
+    maximized = args.maximized or ui is not None
+    suite['compare'](args.reference, args.candidate, ui, maximized)
+    suite['check_render'](args.reference, args.maximized)
+    if ui is not None:
+        suite['check_render'](ui, True)
+    suite['check_render'](args.candidate, maximized)
     coverage = []
     for role, vm, blockmap in (('reference', args.reference, args.reference_map),
                                ('candidate', args.candidate, args.candidate_map)):

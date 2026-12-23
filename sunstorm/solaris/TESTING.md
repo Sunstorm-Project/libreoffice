@@ -18735,3 +18735,57 @@ lost only the same weak helper. Inventory, hashes, modes, dependencies,
 launcher, diagnostics and failure handling passed. Manifest SHA256
 90bcfa386ed61c29fcf703e709e3f357d0be138e0c569270ff42528925f8ff8b.
 No guest or physical savings measured for this checkpoint.
+
+### Integrated 16 MiB run of 459 through 463 (465 completed)
+
+Use the 463 package manifest
+1532acf49c78a52b828ecb30736c675c1c8e237ca4491ac8fdcbe69ad7c81a17.
+The third run finished on a fresh private SS2 overlay. This excludes
+466 through 469. QEMU, Solaris 2.5.1, 16 MiB total, 8 planes, 1152
+by 900, disk capped at 4194304 bytes/s. The 464 control provides
+maximized frames only. Performance reference 457 also used 16 MiB.
+
+    bash report-suite251.sh --host-context --maximized-ui-reference "$vm464" "$vm457" "$map457" "$vm465" "$map465" "$new"
+
+The original aggregate comparison rejected maximized frames against
+legacy coordinates. Keep legacy probes on the first run and require
+the maximized probes on the candidate and independent 64 MiB frame
+control. For two maximized qualification runs use --maximized. Legacy
+and maximized self-comparisons gave zero deltas. The mixed report
+reproduced all six output files. A 16 MiB run supplied in place of
+the frame control was rejected. Tests cover Bash 3.2 with nounset.
+
+All six launches, 31 phases and 268 file records passed. Saved Calc
+values and formula, two Writer paragraphs and 24 Draw paragraphs were
+checked along with document properties, reopening and previews.
+All 17 content probes matched. Of 25 frames, 20 matched the control
+exactly. The other five differences were solid 2 by 16 or 2 by 17
+rectangles at caret locations. Six navigation observations reached
+the expected page within 0.51 to 1.55 seconds including polling.
+The local combined465 archive contains 25 frames and 29 reports.
+The guest closed and its private test disks and ISO were retired.
+
+| Run | Guest read MiB | Swap read MiB | Guest write MiB | Office CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 457 | 1117.017 | 239.746 | 184.594 | 92.656 | 131421 | 9812 | 3728 |
+| 465 | 1111.003 | 234.355 | 181.958 | 171.656 | 130538 | 9308 | 3712 |
+| Calc | 380.377 | 77.516 | 60.527 | 44.562 | 44439 | 9308 | 3016 |
+| Writer | 357.540 | 72.203 | 55.050 | 38.932 | 42051 | 9288 | 2968 |
+| Draw | 373.086 | 84.637 | 66.381 | 88.162 | 44048 | 9244 | 3712 |
+
+Totals include transitions. Swap is included in guest reads. RSS and
+heap extent are sampled maxima. The 504 KiB RSS difference accompanied
+only 16 KiB less peak heap extent. No inference of freed heap follows.
+Guest reads fell by 6.014 MiB, with Calc reads rising by 13.623 MiB.
+Combined launch windows still took 103.9 to 135.3 seconds individually.
+Editor and menu intervals accounted for 348.3 and 225.1 MiB of guest
+reads across launches. Preserve read-ahead in this interpretation.
+
+Build and staging activity overlapped this run. During Draw save the
+first and last host samples inside the disk markers spanned 148.24 s
+and 68.57 s of QEMU CPU versus 68.14 and 68.24 s previously. Office
+CPU rose from 2.746 to 31.435 s in this phase. Draw reopen also rose
+from 12.343 to 30.099 s. The observations cannot isolate host load
+from a possible regression. Keep all measurements and repeat with
+heavy host work stopped before crediting any improvement. Physical
+hardware remains untested.
