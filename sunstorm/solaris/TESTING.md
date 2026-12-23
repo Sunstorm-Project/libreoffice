@@ -17118,3 +17118,78 @@ The 446 and 447 changes still need a combined guest run. Retain the
 original Writer screenshot checks, test first and repeated access to
 language options and overrides, and compare launch, edit, save, reopen
 and exit with 429 and 440. Record host paging separately.
+
+### Form teardown, toolkit property lookup and profile recovery (448)
+
+The older 418 execution trace had entries for
+FmFormView::DeleteDeviceFromPaintView, SdrPageWindow::GetControlContainer,
+VCLUnoHelper::CreateControlContainer and ImplGetPropertyInfos in intervals
+8, 10, 29 and 31. These intervals include closing Calc and Draw. The
+64 MiB trace has no process IDs. It cannot identify call stacks or
+count constructed controls. In the 444 run
+175,088 bytes of guest reads overlapped desktop functions whose names
+contained CreateControlContainer, ImplGetPropertyInfos, UnoControlContainer,
+UnoControlModel or UnoPropertyArrayHelper. All occurred in exit windows.
+That includes read-ahead and cannot be credited as a saving.
+
+Run the host checks against the source export and unpacked build zlib.
+
+    python3 -IB "$media/check-control-demand251.py" "$src"
+    python3 -IB "$media/check-backup-memory251.py" "$src" "$build/workdir/UnpackedTarball/zlib"
+
+The first fixture exercises the original and updated removal and
+deactivation bodies with a counting page window. An unused window
+previously created a control container on removal. It now remains
+empty. Existing containers are still removed, including one created
+after the first deactivation. The selection and activation paths retain
+their original behavior. Only a nonempty container can be registered
+in FmXFormView::addWindow.
+
+The property comparison uses opaque stand-ins for C++ type arguments.
+It compared all 180 original names, IDs, attributes, dependency flags
+and type selectors and checked all 65,536 ID slots. Reading the names,
+IDs and flags originally requested 180 types and now requests none.
+GetPropertyType obtains the canonical cppu type at the point of use.
+
+The second fixture uses the PACK entry methods, in-memory file handles,
+allocation tracking and zlib 1.4. On a 50,000-byte repeated input the
+old reader returned success with two outstanding allocations. It also
+reported success when the last compressed byte was missing. The new
+reader pairs inflateInit with inflateEnd, requires a complete stream
+and checks both lengths. Truncation, trailing data, damaged trailer,
+wrong output length, short writes and failed repositioning were rejected.
+An equal-length compressed payload would be read as raw by both readers.
+The writer now stores raw bytes in that case. The test found one such
+case among lengths 1 through 127.
+
+Forty inputs covered both stream directions across generations,
+including repeated and pseudorandom content at window boundaries.
+All candidate allocations were released. At 4,096 input bytes the
+host encoder requested 55,120 bytes versus 153,424. The latter cost
+is unchanged for inputs above 16,122 bytes. The two transfer buffers
+use 4,096 bytes each instead of 16,384. Compression level, the profile
+selection and two-copy policy remain unchanged. These checks do not
+exercise full profile rotation or a live safe-mode recovery.
+
+For incremental replay start with the 447 desktop. Regenerate the
+backupfilehelper.cxx overlay from backup-memory251.py and the two
+ordinary sources through desktop-objects251.py changed_sources.
+Rebuild backupfilehelper, toolkit/source/helper/property and
+svx/source/form/fmview. The three control objects matched 447 byte
+for byte. The trial link has 19,008 fewer bytes of .text, 2,432 more
+of .rodata, 720 more of .data.rel.ro and 48 fewer of BSS. The dynamic
+symbol contracts are unchanged at 17,837 and 17,846 records for
+control and trial respectively. Refresh the desktop order against 447.
+
+The installed executable decreased from 49,015,536 to 48,999,872
+bytes. Its 753 non-PLT records still span 32 8 KiB pages, but the
+4 KiB count increased from 55 to 56. All 3,227 file checks and mode
+comparisons passed. The 61 changed images retained their dynamic
+interfaces. The program check found 230 office images and 16 SDK
+dependencies. All six launcher cases, diagnostics and failure
+propagation passed. The installation manifest SHA256 was
+39da005f37a51d8a01425aba0ab5920247e5f79e3a245c8c53149b8561911fc7.
+
+Carry forward the 445 rendering comparison and actual saved document
+checks in the next integrated guest workload. Host allocations and
+image sizes cannot establish savings under the 16 MiB guest limit.

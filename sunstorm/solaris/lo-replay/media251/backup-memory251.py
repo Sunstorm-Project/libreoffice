@@ -1,4 +1,5 @@
 """Bound the profile backup encoder workspace on the Solaris replay."""
+from hashlib import sha256
 from pathlib import Path
 import shlex
 import subprocess
@@ -6,10 +7,21 @@ import sys
 
 
 def edit(source):
-    old = 'deflateInit(&zstream, Z_BEST_COMPRESSION)'
-    if source.count(old) != 1:
-        raise ValueError('Review profile backup encoder')
-    return source.replace(old, 'deflateInit2(&zstream, Z_BEST_COMPRESSION, Z_DEFLATED, 15, 5, Z_DEFAULT_STRATEGY)')
+    start = source.index('        bool copy_content_compress(')
+    end = source.index('    public:', start)
+    # This replaces both streaming loops, including their cleanup paths.
+    if sha256(source[start:end].encode()).hexdigest() != (
+            '96236cfe98ac0e50310b1e253223fb54854ae1836377288a281086964377e6f2'):
+        raise ValueError('Review profile backup stream handling')
+    codec = Path(__file__).with_name('backup-stream251.inc').read_text()
+    text = source[:start] + codec + '\n' + source[end:]
+    for old, new in [('BACKUP_FILE_HELPER_BLOCK_SIZE = 16384;', 'BACKUP_FILE_HELPER_BLOCK_SIZE = 4096;'),
+                     ('copy_content_compress(rTargetHandle)', 'copy_stream251(rTargetHandle, true)'),
+                     ('copy_content_uncompress(rTargetHandle)', 'copy_stream251(rTargetHandle, false)')]:
+        if text.count(old) != 1:
+            raise ValueError(('review PACK entry',old))
+        text = text.replace(old,new)
+    return text
 
 
 def build(base, commands):

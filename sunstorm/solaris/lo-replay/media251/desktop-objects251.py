@@ -212,6 +212,7 @@ def check_changed(rewritten, units):
                 'framework/source/services/substitutepathvars', 'sfx2/source/doc/SfxDocumentMetaData',
                 'sfx2/source/appl/appuno',
                 'editeng/source/editeng/eerdll', 'editeng/source/items/textitem',
+                'svx/source/form/fmview', 'toolkit/source/helper/property',
                 'svl/source/items/itempool', 'svx/source/svdraw/svdattr',
                 'svx/source/svdraw/svdmodel', 'svx/source/unodraw/unoshtxt',
                 'unotools/source/config/lingucfg', 'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',
@@ -224,7 +225,8 @@ def check_changed(rewritten, units):
 
 
 def changed_sources(src, changed):
-    for recipe in ('addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py', 'config-batch251.py'):
+    for recipe in ('addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
+                   'config-batch251.py', 'control-demand251.py'):
         runpy.run_path(str(here/recipe))['apply'](src, changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
@@ -258,6 +260,10 @@ def rebuild(pack, src, build, out, jobs):
     subprocess.run([sys.executable, here/'rdf-demand251.py',
                     src/'sfx2/source/doc/DocumentMetadataAccess.cxx',
                     generated/'DocumentMetadataAccess.cxx'], check=True)
+    # Refresh the backup overlay even when starting from a prior profile pack.
+    backup = runpy.run_path(str(here/'backup-memory251.py'))['edit']
+    (generated/'backupfilehelper.cxx').write_text(backup(
+        (src/'comphelper/source/misc/backupfilehelper.cxx').read_text()))
     # Recreate the AutoCorrect overlay from the current upstream source.
     # Older profile archives contain the pre-compaction implementation.
     ac = runpy.run_path(str(here/'input-demand251.py'))['autocorrect']
