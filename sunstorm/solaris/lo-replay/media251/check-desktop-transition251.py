@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Check two SS2 program directories after a desktop-only change with the same ABI."""
+"""Check two SS2 program directories after a desktop-only change."""
 from collections import Counter
 from pathlib import Path
 import runpy
@@ -19,7 +19,7 @@ def symbols(exe):
                    in enumerate(zip(exe.names, exe.sy, strict=True)))
 
 
-def addresses(before, after):
+def addresses(before, after, model_flags=False):
     # Match by spelling. The original relocation supplies any vtable offset.
     def definitions(exe):
         result = {}
@@ -29,8 +29,14 @@ def addresses(before, after):
                 result[name] = value
         return result
 
-    check(symbols(before) == symbols(after), 'changed desktop ABI')
     old, new = definitions(before), definitions(after)
+    removed = Counter()
+    if model_flags:
+        key = stage['model_find'].encode()
+        check(key in old and key not in after.names, 'missing model transition')
+        removed[key, 0x22, 0, True, 1] = 1
+        del old[key]
+    check(symbols(before) == symbols(after) + removed, 'changed desktop ABI')
     check(old.keys() == new.keys(), 'different definition inventory')
     return old, new
 
@@ -78,10 +84,10 @@ def cohort(log):
     return slots
 
 
-def compare(before, before_log, after, after_log, plain, placed):
+def compare(before, before_log, after, after_log, plain, placed, *, model_flags=False):
     targets = [calls['inventory'](program)[1] for program in (before, after)]
     check(targets[0].keys() == targets[1].keys(), 'changed client resolution')
-    mapping = addresses(*(stage['Executable']((p/main).read_bytes()) for p in (before, after)))
+    mapping = addresses(*(stage['Executable']((p/main).read_bytes()) for p in (before, after)), model_flags=model_flags)
     clients = cohort(before_log)
     check(clients == cohort(after_log) and set(stage['apps']) <= clients.keys(), 'changed clients')
     def files(program):
@@ -101,6 +107,8 @@ def compare(before, before_log, after, after_log, plain, placed):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 7:
-        sys.exit('usage: check-desktop-transition251.py OLD_PROGRAM OLD_STAGE_LOG NEW_PROGRAM NEW_STAGE_LOG PLAIN_PROGRAM ENGINE_PLACED')
-    compare(*map(Path, sys.argv[1:]))
+    model_flags = sys.argv[1:2] == ['--model-flags']
+    paths = sys.argv[2:] if model_flags else sys.argv[1:]
+    if len(paths) != 6:
+        sys.exit('usage: check-desktop-transition251.py [--model-flags] OLD_PROGRAM OLD_STAGE_LOG NEW_PROGRAM NEW_STAGE_LOG PLAIN_PROGRAM ENGINE_PLACED')
+    compare(*map(Path, paths), model_flags=model_flags)

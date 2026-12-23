@@ -19496,3 +19496,53 @@ from 25,248 to 25,200 and BSS stayed at 627. getArgs2 changed from
 6,176 to 5,976 bytes. This is an object checkpoint pending integrated
 link, package and guest verification. No measured memory or paging
 saving is attributed to it.
+
+### 486 — Shared media conversions and the XModel3 desktop
+
+Combine 485 with the media conversion change. Use the 472 recipe for
+the model and regenerate sfx2/source/appl/appuno.cxx through
+media-arguments.py. Both old SPARC objects reproduced the 477 desktop
+inputs byte for byte. The new media input switch shares 19 boolean
+and 13 nonempty string conversions. Keep each slot, diagnostic and
+test, including the separate cases for inverted boolean values and
+strings that may be empty. The additional properties stay in input
+order. The output tables and direct model readers remain unchanged.
+
+    python3 -IB media251/check-media-arguments251.py "$src" "$changed"
+
+The checker expands the helpers and compares all 62 cases with their
+original branches. The release and DBG_UTIL sanitizer fixtures checked
+4,502 names and 8,192 request pairs apiece. A separate host comparison
+with opaque values exercised the 32 shared cases with true, false, an
+integer, empty and nonempty strings and embedded NUL. The two streams
+matched on all 64 writes and 128 diagnostics. The SPARC appuno.o text
+fell by 5,347 bytes, data grew by 32 and BSS was unchanged.
+
+Repeat the 477 desktop links using the same order file. Only the model
+and appuno objects change. The old package check rejected the loss of
+one weak, unversioned tree lookup. The removed definition was 344
+bytes. Of the 246 ELF files in 484 and 202 toolchain images, only
+soffice.bin contained the spelling. The SS2 profile now requires this
+exact additional removal and continues checking for consumers. This
+scope covers the bundled clients. External modules are unqualified.
+Negative checks rejected an undeclared transition, unchanged desktop,
+strong definition, extra or missing removal, and a synthetic consumer.
+
+For the plain stage use the 484 inputs with the new control and trial
+executables. Use the plain reference whose executable matches the first
+digest in the old names.order. Refresh the order and run the integrated
+stage with the updated inputs, using the directories from the 477 stage.
+
+    python3 -IB media251/desktop-names251.py model "$oldplain" "$oldorder" "$plain" "$order"
+    python3 -IB media251/check-desktop-transition251.py --model-flags "$oldprogram" "$oldlog" "$program" "$log" "$plain" "$placed"
+
+Only the two executables and names.order changed among 3,769 inputs.
+Verified 3,227 package files and modes, the host launcher and failure
+paths. The executable and 60 bound clients changed. Accounted for
+22,266 calls, 36,331 data.rel.ro slots, 2,069 GOT entries and 249
+data slots. The other 168 libraries matched. Final executable .text
+fell by 5,952 bytes, .dynstr by 112 and .dynsym by 16. The linked
+size tool reported 6,394 fewer bytes across text and read-only
+sections, with unchanged data and BSS. No new Solaris or hardware
+measurements. Package manifest SHA-256
+aae50cc0d692abf59d4177515c5c2a3ec015c4dbdb2520765b81b627ad87b6d5.

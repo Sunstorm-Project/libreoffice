@@ -188,12 +188,19 @@ def script_transition(before, after):
           set(after.names).isdisjoint(k[0] for k in expected), 'unexpected text cache ABI change')
 
 
-def check_private_exports(program, missing, metadata_slots, script_runs=False):
+# The non-empty XModel3 selection no longer builds a set of string views.
+model_find = ('_ZNKSt8_Rb_treeISt17basic_string_viewIDsSt11char_traitsIDsEES3_'
+              'St9_IdentityIS3_ESt4lessIS3_ESaIS3_EE4findERKS3_')
+
+
+def check_private_exports(program, missing, metadata_slots, script_runs=False, model_flags=False):
     expected = word_exports()
     if metadata_slots:
         expected |= metadata_exports()
     if script_runs:
         expected.add(script_list)
+    if model_flags:
+        expected.add(model_find)
     check(missing == expected, 'unexpected removed desktop definition')
     old = Elf((program/core).read_bytes())
     weak = [n.decode() for n, row in zip(old.names, old.sy, strict=True)
@@ -207,11 +214,12 @@ def check_private_exports(program, missing, metadata_slots, script_runs=False):
 
 
 def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False,
-            metadata_slots=False, script_runs=False):
+            metadata_slots=False, script_runs=False, model_flags=False):
     old, new = Image(program/core), Image((prior or source)/main)
     check(not script_runs or metadata_slots, 'script cache requires the metadata desktop')
+    check(not model_flags or script_runs, 'model flags require the script cache desktop')
     if metadata_slots or old.defs - new.defs:
-        check_private_exports(program, old.defs - new.defs, metadata_slots, script_runs)
+        check_private_exports(program, old.defs - new.defs, metadata_slots, script_runs, model_flags)
     check(new.needed == old.needed | {core}
           and old.refs - new.refs == ({font_exception} if script_runs else set())
           and (not script_runs or font_exception not in new.weak_refs), 'core ABI changed')

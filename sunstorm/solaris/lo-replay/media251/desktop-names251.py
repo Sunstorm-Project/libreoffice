@@ -309,7 +309,7 @@ def generate(program,source,guest,path):
     check(place(elf,runs,path).b==after.b, 'name replay differs')
 
 
-def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=False, script_runs=False):
+def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=False, script_runs=False, model_flags=False):
     # Retain the relative order of surviving spellings outside the new
     # lookup prefix. Check the old profile and both executable digests.
     def load(program):
@@ -319,13 +319,15 @@ def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=
     before, original = load(prior)
     place(before, original, order)
     after, runs = load(current)
-    check(sum((same_symbols, metadata_slots, script_runs)) <= 1, 'conflicting desktop transitions')
+    check(sum((same_symbols, metadata_slots, script_runs, model_flags)) <= 1, 'conflicting desktop transitions')
     if script_runs:
         probes['stage']['script_transition'](before,after)
     else:
         expected = 'metadata_exports' if metadata_slots else 'word_exports'
         removed = set() if same_symbols else {
             name.encode() for name in probes['stage'][expected]()}
+        if model_flags:
+            removed = {probes['stage']['model_find'].encode()}
         for image in (before, after):
             for i, (name, row) in enumerate(zip(image.names, image.sy, strict=True)):
                 if name in removed:
@@ -350,8 +352,9 @@ def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] in (['rebind'], ['refresh'], ['metadata'], ['scripts']):
+    if sys.argv[1:2] in (['rebind'], ['refresh'], ['metadata'], ['scripts'], ['model']):
         rebind(*map(Path, sys.argv[2:]), same_symbols=sys.argv[1] == 'refresh',
-               metadata_slots=sys.argv[1] == 'metadata', script_runs=sys.argv[1] == 'scripts')
+               metadata_slots=sys.argv[1] == 'metadata', script_runs=sys.argv[1] == 'scripts',
+               model_flags=sys.argv[1] == 'model')
     else:
         generate(*map(Path,sys.argv[1:]))

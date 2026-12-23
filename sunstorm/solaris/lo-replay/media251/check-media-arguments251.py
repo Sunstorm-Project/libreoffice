@@ -25,6 +25,22 @@ formal = re.findall(r'^    \{ .+?, u"(\w+)"_ustr,', old, re.M)
 original = between(old, '            if ( aName == sModel )', '#ifdef DBG_UTIL')
 branches = re.split(r'^            (?:else )?if\s*\(\s*aName == (.*?)\s*\)\n', original, flags=re.M)
 cases = between(new, '                case 1: // ', '                default:\n#ifdef DBG_UTIL')
+# Reverse the shared calls before comparing all 62 branches. This covers
+# every diagnostic, destination, value test and unchanged special case.
+helpers = dict(re.findall(
+    r'            auto (put\w+251) = \[&\]\(sal_uInt16 slot, \[\[maybe_unused\]\] const char\* reason\)\n'
+    r'(            \{\n.*?\n            \});\n', new, re.S))
+assert set(helpers) == {'putBool251', 'putString251'}
+
+
+def expand_call(match):
+    name, slot, reason = match.groups()
+    return helpers[name].replace('slot', slot).replace('reason', reason)+'\n'
+
+
+cases, calls = re.subn(r'^                    (put\w+251)\((SID_\w+), ("[^"\n]+")\);\n',
+                       expand_call, cases, flags=re.M)
+assert calls == 32
 special = []
 for i, (key, action) in enumerate(zip(branches[1::2], branches[2::2]), 1):
     special.append(key.strip('"') if key.startswith('"') else names[key])

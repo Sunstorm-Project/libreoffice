@@ -55,6 +55,35 @@ static MediaName251 mediaName251(OUString const& name)
 '''
 
 
+def conversions(actions):
+    # Share only byte-identical branches after factoring out the slot and
+    # diagnostic. In particular, keep inverted booleans and empty-string
+    # exceptions separate. The two item constructors both take sal_uInt16.
+    helpers = []
+    for kind, count in [('Bool', 19), ('String', 13)]:
+        pattern = (r'            \{\n' + (
+            r'                bool bVal = false;\n'
+            r'                bool bOK = \(rProp.Value >>= bVal\);\n' if kind == 'Bool' else
+            r'                OUString sVal;\n'
+            r'                bool bOK = \(\(rProp.Value >>= sVal\) && !sVal.isEmpty\(\)\);\n')
+            + r'                DBG_ASSERT\( bOK, ("[^"\n]+") \);\n'
+              r'                if \(bOK\)\n'
+              r'                    rSet.Put\( Sfx'+kind+r'Item\( (SID_\w+), '
+            + ('bVal' if kind == 'Bool' else 'sVal') + r' \) \);\n            \}\n')
+        bodies = set()
+        for i, action in enumerate(actions):
+            match = re.fullmatch(pattern, action)
+            if match:
+                reason, slot = match.groups()
+                bodies.add(once(once(action, slot, 'slot'), reason, 'reason'))
+                actions[i] = f'                    put{kind}251({slot}, {reason});\n'
+        if len(bodies) != 1 or sum(f'put{kind}251(' in a for a in actions) != count:
+            raise ValueError('review shared media conversion '+kind)
+        helpers.append(f'            auto put{kind}251 = [&](sal_uInt16 slot, [[maybe_unused]] const char* reason)\n'
+                       + bodies.pop().rstrip() + ';\n')
+    return ''.join(helpers)
+
+
 def incoming(text):
     table = text.split('constexpr SfxFormalArgument aFormalArgs[] = {')[1].split('};')[0]
     formal = []
@@ -74,13 +103,15 @@ def incoming(text):
     if parts[0] or 'aName' in ''.join(parts[2::2]) or re.search(r'\b(?:break|continue|goto)\b', body):
         raise ValueError('review media branches')
     special, cases = [], []
-    for key, action in zip(parts[1::2], parts[2::2]):
+    actions = parts[2::2]
+    helpers = conversions(actions)
+    for key, action in zip(parts[1::2], actions):
         special.append(key.strip('"') if key.startswith('"') else constants[key])
         cases.append(f'                case {len(special)}: // {special[-1]}\n'+action+'                    break;\n')
     text = once(text, text[start:end]+'''#ifdef DBG_UTIL
             else
                 --nFoundArgs;
-#endif''', '''            switch (mediaName251(rProp.Name).additional)
+#endif''', helpers + '''            switch (mediaName251(rProp.Name).additional)
             {
 '''+''.join(cases)+'''                default:
 #ifdef DBG_UTIL
