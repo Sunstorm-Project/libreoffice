@@ -24,6 +24,10 @@ struct OUString : std::u16string {
 struct Any {
     std::variant<std::monostate,bool,sal_Int16,OUString> v;
     template<class T> void operator<<=(T value){v=value;}
+    bool operator>>=(bool& result) const {
+        if (auto flag=std::get_if<bool>(&v)) {result=*flag;return true;}
+        return false;
+    }
     bool hasValue() const {return v.index()!=0;}
     bool operator==(const Any&) const=default;
 };
@@ -128,7 +132,82 @@ static Map unpack(const Props& p) {
     }
     return result;
 }
+namespace css::frame {
+struct XModel {
+    virtual ~XModel()=default;
+    int full=0;
+    Props values;
+    Props getArgs(){++full;return values;}
+};
+struct XModel3 : XModel {
+    Names request;
+    Model* live=nullptr;
+    Props getArgs2(const Names& n){request=n;return live ? live->now(n) : values;}
+};
+}
+namespace css::uno {
+enum Query { UNO_QUERY };
+template<class T> struct Reference {
+    T* value;
+    Reference(T* p):value(p){}
+    Reference(const Reference<frame::XModel>& model,Query):value(dynamic_cast<T*>(model.value)){}
+    bool is() const {return value!=nullptr;}
+    T* operator->() const {return value;}
+};
+}
+@READER@
+static void checkFlags() {
+    css::frame::XModel legacy;
+    css::frame::XModel3 current;
+    Any on,off,other;
+    on<<=true;off<<=false;other<<=sal_Int16(1);
+    for (OUString key:{u"Hidden",u"Preview",u"ViewOnly"}) {
+        for (const auto& rows:std::vector<Props>{{},{{key,on}},{{key,off}},
+                 {{key,off},{key,on},{u"Other",off}},{{key,on},{key,off}},
+                 {{key,on},{key,other}},{{u"Other",on}},{{key,{}}}}) {
+            comphelper::SequenceAsHashMap expected;
+            for(const auto& r:rows)expected[r.Name]=r.Value;
+            bool want=false;
+            expected[key] >>= want;
+            legacy.values=current.values=rows;
+            current.request.clear();
+            assert(modelFlag251(&legacy,key)==want);
+            assert(modelFlag251(&current,key)==want);
+            assert(current.request==Names{key});
+        }
+    }
+    assert(!current.full && legacy.full==24);
+
+    // Drive the extracted getArgs2 through the real caller body. Compare
+    // with a full getArgs on a separate model with the same changing items.
+    Model live, full;
+    current.live=&live;
+    unsigned conversions=0;
+    for (auto [key,slot] : std::vector<std::pair<OUString,int>>{
+             {u"Hidden",SID_HIDDEN.n}, {u"Preview",SID_PREVIEW.n}, {u"ViewOnly",SID_VIEWONLY.n}}) {
+        for (bool cached:{true,false}) for (int state:{1,0,-1,1}) {
+            live.d.m_seqArguments.clear();
+            if (cached)live.d.m_seqArguments.push_back({u"Extra",on});
+            auto& items=live.d.m_pObjectShell.items;
+            items.fields.clear();
+            if (state>=0)items.fields[slot]=SfxBoolItem{state!=0};
+            full.d=live.d;
+            transforms=0;
+            auto expected=unpack(full.now({}));
+            assert(transforms==(cached ? 2 : 1));
+            conversions+=transforms;
+            bool value=false;
+            expected[key] >>= value;
+            inputs=transforms=reads=0;
+            assert(modelFlag251(&current,key)==value);
+            assert(reads==1 && !inputs && !transforms && !current.full);
+        }
+    }
+    assert(conversions==36);
+    std::cout<<"24 live framework queries: "<<conversions<<" full conversions, 0 selected, 24 item reads\n";
+}
 int main() {
+    checkFlags();
     Names keys={@KEYS@};
     SfxItemSet inherited;
     int cases=0;
@@ -162,7 +241,7 @@ int main() {
         ++cases;
     };
     for(auto key:keys){
-        for(int mask:{0,1,0x155,0x2aa,0x3ff}){
+        for(int mask:{0,1,0x555,0x2aa,0x7ff}){
             for(unsigned mode:{0u,32767u,32768u,65535u}){
                 for(bool enabled:{true,false}) {
                     test({key},mask,mode,enabled,true);
@@ -175,13 +254,13 @@ int main() {
             {u"PreusedFilterName"},{u"DocumentTitle",u"SuggestedSaveAsName"},
             {u"FilterName",u"NoAutoSave"},{u"LockEditDoc",u"Hidden",u"ViewOnly"},
             {OUString(u"LockSave\0X",10)},{u"lockPrint"},{u"Other",u"PluginMode"}})
-        test(names,1023,65535,false,false);
+        test(names,2047,65535,false,false);
     pool.present=false;
-    test({u"LockEditDoc"},1023,1,true,false);
+    test({u"LockEditDoc"},2047,1,true,false);
     pool.present=true;pool.slot.method=false;
-    test({u"PluginMode"},1023,1,true,false);
+    test({u"PluginMode"},2047,1,true,false);
     pool.slot.method=true;SfxApplication::exists=false;
-    test({u"LockPrint"},1023,1,true,false);
+    test({u"LockPrint"},2047,1,true,false);
     SfxApplication::exists=true;
     Model a,b;
     a.d.m_pObjectShell.active=false;

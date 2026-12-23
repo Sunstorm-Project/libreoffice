@@ -8,7 +8,7 @@ import sys
 unit = Path('sfx2/source/doc/sfxbasemodel.cxx')
 media = Path('sfx2/source/appl/appuno.cxx')
 fields = ('LockEditDoc', 'LockContentExtraction', 'LockExport', 'LockPrint', 'LockSave',
-          'Hidden', 'ViewOnly', 'PluginMode', 'DocumentTitle',
+          'Hidden', 'Preview', 'ViewOnly', 'PluginMode', 'DocumentTitle',
           'NoAutoSave')
 
 
@@ -149,6 +149,63 @@ def transform(model, source):
 ''')
 
 
+# Keep the implementation in one framework translation unit. All three
+# callers already hold a live model. No document or property survives this call.
+signature = """bool modelFlag251(const css::uno::Reference<css::frame::XModel>& model,
+                  const OUString& key)"""
+reader = signature + """
+{
+    const css::uno::Reference<css::frame::XModel3> selected(model, css::uno::UNO_QUERY);
+    const auto values = selected.is() ? selected->getArgs2({ key }) : model->getArgs();
+    // XModel3 permits extra arguments. SequenceAsHashMap assigns in
+    // forward order, so the last occurrence wins even for an invalid type.
+    for (sal_Int32 i = values.getLength(); i > 0; --i)
+    {
+        const auto& arg = values[i - 1];
+        if (arg.Name == key)
+        {
+            bool result = false;
+            return (arg.Value >>= result) && result;
+        }
+    }
+    return false;
+}
+"""
+
+callers = {
+    'layoutmanager/helpers': ("""        comphelper::SequenceAsHashMap aDesc(xModel->getArgs());
+        return aDesc.getUnpackedValueOrDefault(utl::MediaDescriptor::PROP_PREVIEW, false);""",
+        '        return modelFlag251(xModel, utl::MediaDescriptor::PROP_PREVIEW);'),
+    'helper/statusindicatorfactory': ("""            comphelper::SequenceAsHashMap lDocArgs(xModel->getArgs());
+            bHiddenDoc = lDocArgs.getUnpackedValueOrDefault(
+                utl::MediaDescriptor::PROP_HIDDEN,
+                false);""",
+        '            bHiddenDoc = modelFlag251(xModel, utl::MediaDescriptor::PROP_HIDDEN);'),
+    'uielement/toolbarmanager': ("""            Sequence< PropertyValue > aSeq = xModel->getArgs();
+            comphelper::SequenceAsHashMap aMediaDescriptor(aSeq);
+            bPluginMode = aMediaDescriptor.getUnpackedValueOrDefault(utl::MediaDescriptor::PROP_VIEWONLY, false );""",
+        '            bPluginMode = modelFlag251(xModel, utl::MediaDescriptor::PROP_VIEWONLY);'),
+}
+
+
+def consumers(src, out):
+    for name, (before, after) in callers.items():
+        path = Path('framework/source')/(name+'.cxx')
+        text = one((src/path).read_text(), before, after)
+        defining = name == 'layoutmanager/helpers'
+        decl = reader if defining else signature+';'
+        head = '#include <com/sun/star/frame/XModel3.hpp>\n' if defining else ''
+        marker = '\nnamespace framework'
+        text = one(text, marker, '\n'+head+'namespace framework {\n'+decl+'\n}\n'+marker)
+        dest = out/path
+        if src != out:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.exists():
+                raise ValueError('overlapping framework edit: '+name)
+        dest.write_text(text)
+
+
 if __name__ == '__main__':
     root = Path(sys.argv[1])
     (root/unit).write_text(transform((root/unit).read_text(), (root/media).read_text()))
+    consumers(root, root)

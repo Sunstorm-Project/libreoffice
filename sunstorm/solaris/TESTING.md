@@ -18872,3 +18872,47 @@ Integrated package checks covered 60 bound clients, 168 unchanged
 libraries, the launcher, diagnostics and all 3227 file modes and hashes.
 Manifest SHA256
 8dc806a35f718e2bf1b71cd802cae800de624eb13caeeb607654e4f66326f57a.
+
+### Request only the document flag needed by each framework caller (472)
+
+The status indicator reads Hidden, the layout manager reads Preview
+and the toolbar reads ViewOnly. All three formerly fetched getArgs()
+and built a SequenceAsHashMap. In the pinned appuno.cxx, Preview has
+the same non-inherited Boolean read as Hidden and ViewOnly. Add it to
+the selected fields from 459. Use a shared framework reader and request
+one property on XModel3. Keep the XModel contract for implementations
+which do not expose XModel3. Propagate exceptions from the selected
+call. Do not cache either the flag or the model.
+
+The XModel3 IDL allows extra fields. Read from the end since the
+PropertyValue overload in comphelper/source/misc/sequenceashashmap.cxx
+assigns in forward order. Preserve false for missing or mistyped flags.
+A selective read does not request WinExtent, PreusedFilterName or
+DocumentBorder and does not prune the full argument cache.
+
+Use the 459 procedure with the three framework sources present. Run
+media251/check-model-arguments251.py against the unmodified sources.
+For the desktop, generate config/sfx2/source/doc/sfxbasemodel.cxx via
+config-demand251.py and the three callers via changed_sources. The
+toolbar formerly came from the configured CxxObject tree. Recompile
+it at that same profile path with the original options, including the
+existing narrow header pass. Compare all four controls with 471.
+
+The host sanitizer fixture passed 5293 descriptor cases, 2000 live
+changes, stale input rejection and both UNO interface contracts.
+It also ran the generated reader connected to the extracted model.
+Across 24 queries with empty and populated caches, each flag cycled
+through true, false, absent and true again. The 471 full path made
+36 TransformItems calls. The selected path made 24 item reads and
+zero TransformItems calls. These are fixture counts, not target timings.
+
+All four SPARC control objects matched 471 byte for byte. Trial text
+decreased by 84 bytes, data increased by 28 and BSS stayed constant.
+Check hidden loading, print preview, read-only views and normal edit
+and reopen in the next integrated run. No guest or hardware savings
+are attributed to this change.
+
+Host package checks covered 60 bound clients, 168 unchanged libraries,
+launcher selection, diagnostic failures and 3227 hashes and modes.
+Manifest SHA256
+05d4cfd8cd7972db2b55b360bc5b74b5fdd68ba6e9ae62e47d4ab4b9201c6210.

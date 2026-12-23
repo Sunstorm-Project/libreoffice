@@ -53,7 +53,10 @@ def inventory(root):
         if not re.fullmatch(r'objects/[\w.+/-]+', name) or '..' in Path(name).parts:
             raise ValueError(name)
         path = Path(name)
-        if path.parts[1] in stock:
+        if name == 'objects/CxxObject/framework/source/uielement/toolbarmanager.o':
+            # Preserve the original compiler options and profile object path.
+            regular[name] = ('framework/source/uielement/toolbarmanager', None, 'speed')
+        elif path.parts[1] in stock:
             work[name] = path.relative_to('objects')
         elif path.suffix == '.o' and name not in overlays:
             stem = str(path.relative_to('objects').with_suffix(''))
@@ -208,6 +211,8 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 def check_changed(rewritten, units):
     expected = {'comphelper/source/misc/solarmutex',
                 'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
+                'framework/source/layoutmanager/helpers', 'framework/source/helper/statusindicatorfactory',
+                'framework/source/uielement/toolbarmanager',
                 'framework/source/loadenv/loadenv', 'framework/source/services/pathsettings',
                 'framework/source/fwe/classes/addonsoptions', 'sot/source/base/exchange',
                 'framework/source/services/substitutepathvars', 'sfx2/source/doc/SfxDocumentMetaData',
@@ -251,6 +256,7 @@ def changed_sources(src, changed):
                    'selection-label251.py', 'ui-storage251.py', 'document-events251.py',
                    'factory-fields251.py', 'format-items251.py', 'solar-depth251.py'):
         runpy.run_path(str(here/recipe))['apply'](src, changed)
+    runpy.run_path(str(here.parent/'model-arguments.py'))['consumers'](src, changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'alpha-rows.py'))['apply'](src, changed)
