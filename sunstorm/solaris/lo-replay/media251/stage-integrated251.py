@@ -70,7 +70,7 @@ def arguments(argv):
         ('installed-fonts', 'graphics/fonts'), ('graphics-calls', 'graphics/calls'),
         ('drawing-order', 'graphics/ordered'), ('glyph-slots', 'graphics/glyphs'),
         ('verify-context', 'verification/context'), ('xml-operations', 'verification/operations'),
-        ('rdf-nodes', 'runtime/nodes'),
+        ('rdf-nodes', 'runtime/nodes'), ('spelling', 'runtime/spelling'),
         ('phase-watch', 'native/watch251'),
         ('interaction-handler', 'native/libsstinteraction.so'), ('font-cache', 'native/font-cache251'),
         ('query-demand', 'native/librdf-lo.so.0'), ('compact-sal', 'native/libuno_sal.so.3'),
@@ -484,6 +484,12 @@ def assemble(args):
                                         require, args.font_unwind, args.service_unwind,
                                         args.document_links, args.registry_unwind):
                 paths[program/name] = digest(out/program/name)
+        if args.spelling:
+            require(args.shared_unwind, 'Spelling requires the shared runtime baseline')
+            spelling = runpy.run_path(str(here/'hunspell251.py'))
+            rel = program/spelling['name']
+            spelling['validate'](args.spelling, args.shared_unwind, out/rel, audit['Image'], require)
+            replace(out, paths, rel, (args.spelling/'shared'/rel.name).read_bytes())
         if args.rdf_nodes:
             require(args.query_demand and args.shared_unwind and args.direct_registrations,
                     'RDF split requires the integrated service and runtime checks')

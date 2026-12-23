@@ -1,0 +1,329 @@
+--- a/hunspell.cxx
++++ b/hunspell.cxx
+@@ -108,5 +108,6 @@
+             int* info = nullptr,
+             std::string* root = nullptr,
+-            std::chrono::steady_clock::time_point suggest_start = std::chrono::steady_clock::time_point::max());
++            std::chrono::steady_clock::time_point suggest_start = std::chrono::steady_clock::time_point::max(),
++            bool primary = false);
+  std::vector<std::string> suggest(const std::string& word);
+  std::vector<std::string> suggest(const std::string& word,
+@@ -145,5 +146,6 @@
+   }
+   std::unique_ptr<AffixMgr> pAMgr; // pAMgr depends on m_HMgrs
+-  std::unique_ptr<SuggestMgr> pSMgr; // pSMgr depends on pAMgr
++  std::unique_ptr<SuggestMgr> manager; // depends on pAMgr
++  SuggestMgr& suggestions();
+   std::string affixpath;
+   std::string affixkey;  // the key the affix file was opened with, empty for none
+@@ -161,5 +163,6 @@
+                       int* info = nullptr,
+                       std::string* root = nullptr,
+-                      std::chrono::steady_clock::time_point suggest_start = std::chrono::steady_clock::time_point::max());
++                      std::chrono::steady_clock::time_point suggest_start = std::chrono::steady_clock::time_point::max(),
++                      bool primary = false);
+   std::vector<std::string> suggest_internal(const std::string& word,
+                                             std::vector<std::string>& spell_candidate_stack,
+@@ -180,5 +183,6 @@
+   size_t mkallsmall2(std::string& u8, std::vector<w_char>& u16);
+   struct hentry* checkword(const std::string& source, int* info, std::string* root,
+-                           std::chrono::steady_clock::time_point suggest_start = std::chrono::steady_clock::time_point::max());
++                           std::chrono::steady_clock::time_point suggest_start = std::chrono::steady_clock::time_point::max(),
++                           bool primary = false);
+   std::string sharps_u8_l1(const std::string& source);
+   hentry*
+@@ -210,7 +214,4 @@
+   pAMgr = std::make_unique<AffixMgr>(affpath, m_HMgrs, key);
+
+-  /* get the preferred try string and the dictionary */
+-  /* encoding from the Affix Manager for that dictionary */
+-  std::string try_string = pAMgr->get_try_string();
+   encoding = pAMgr->get_encoding();
+   langnum = pAMgr->get_langnum();
+@@ -220,7 +221,12 @@
+   complexprefixes = pAMgr->get_complexprefixes();
+   wordbreak = pAMgr->get_breaktable();
+-
+-  /* and finally set up the suggestion manager */
+-  pSMgr = std::make_unique<SuggestMgr>(try_string, MAXSUGGESTION, pAMgr.get());
++}
++
++// The private LO component holds GetLinguMutex across operations on a dictionary.
++// A compound validity check may itself need the suggestion search.
++SuggestMgr& HunspellImpl::suggestions() {
++  if (!manager)
++    manager = std::make_unique<SuggestMgr>(pAMgr->get_try_string(), MAXSUGGESTION, pAMgr.get());
++  return *manager;
+ }
+
+@@ -277,6 +283,9 @@
+
+   // remove IGNORE characters from the string
+-  std::string w2;
+-  clean_ignore(w2, src);
++  std::string cleaned;
++  const bool strip = pAMgr && pAMgr->get_ignore();
++  if (strip)
++    clean_ignore(cleaned, src);
++  const std::string& w2 = strip ? cleaned : src;
+
+   const char* q = w2.c_str();
+@@ -460,5 +469,5 @@
+ bool HunspellImpl::spell(const std::string& word, std::vector<std::string>& candidate_stack,
+                          int* info, std::string* root,
+-                         std::chrono::steady_clock::time_point suggest_start) {
++                         std::chrono::steady_clock::time_point suggest_start, bool primary) {
+   // something very broken if spell ends up calling itself with the same word
+   if (std::find(candidate_stack.begin(), candidate_stack.end(), word) != candidate_stack.end())
+@@ -477,7 +486,5 @@
+   TraceScope trace_depth(t);
+
+-  candidate_stack.push_back(word);
+-  bool r = spell_internal(word, candidate_stack, info, root, suggest_start);
+-  candidate_stack.pop_back();
++  bool r = spell_internal(word, candidate_stack, info, root, suggest_start, primary);
+
+   if (t)
+@@ -499,5 +506,5 @@
+ bool HunspellImpl::spell_internal(const std::string& word, std::vector<std::string>& candidate_stack,
+                                   int* info, std::string* root,
+-                                  std::chrono::steady_clock::time_point suggest_start) {
++                                  std::chrono::steady_clock::time_point suggest_start, bool primary) {
+   struct hentry* rv = nullptr;
+
+@@ -588,5 +595,5 @@
+     /* FALLTHROUGH */
+     case NOCAP:
+-      rv = checkword(scw, info, root, suggest_start);
++      rv = checkword(scw, info, root, suggest_start, primary && captype == NOCAP);
+       if ((abbv) && !(rv)) {
+         std::string u8buffer(scw);
+@@ -685,5 +692,5 @@
+       if (captype == INITCAP)
+         *info |= SPELL_INITCAP;
+-      rv = checkword(scw, info, root, suggest_start);
++      rv = checkword(scw, info, root, suggest_start, primary && captype == INITCAP);
+       if (captype == INITCAP)
+         *info &= ~SPELL_INITCAP;
+@@ -704,5 +711,5 @@
+       mkinitcap2(scw, sunicw);
+
+-      rv = checkword(u8buffer, info, root, suggest_start);
++      rv = checkword(u8buffer, info, root, suggest_start, primary && captype == INITCAP);
+       if (abbv && !rv) {
+         u8buffer.push_back('.');
+@@ -760,4 +767,11 @@
+     if (nbr >= MAXBREAKDEPTH)
+       return false;
++
++    // Only BREAK recursion needs an owned ancestor. Pop on every return.
++    candidate_stack.push_back(word);
++    struct PopWord {
++      std::vector<std::string>& stack;
++      ~PopWord() { stack.pop_back(); }
++    } pop{candidate_stack};
+
+     // check boundary patterns (^begin and end$)
+@@ -855,23 +869,24 @@
+
+ struct hentry* HunspellImpl::checkword(const std::string& w, int* info, std::string* root,
+-                                       std::chrono::steady_clock::time_point suggest_start) {
+-  // check overall suggest time limit
+-  if (std::chrono::steady_clock::now() - suggest_start > TIMELIMIT_GLOBAL_MS)
++                                       std::chrono::steady_clock::time_point suggest_start, bool primary) {
++  // Allow an ordinary direct dictionary probe to finish despite paging.
++  // Suggestions, recursion and transformed lookups retain the entry deadline.
++  const bool copy = complexprefixes || (pAMgr && pAMgr->get_ignore());
++  const bool direct = primary && !copy && m_HMgrs.size() == 1 && w.size() < MAXWORDLEN;
++  if (!direct && std::chrono::steady_clock::now() - suggest_start > TIMELIMIT_GLOBAL_MS)
+     return nullptr;
+
+-  std::string word;
+-
+-  // remove IGNORE characters from the string
+-  clean_ignore(word, w);
+-
++  std::string buffer;
++  if (copy)
++    clean_ignore(buffer, w);
++  const std::string& word = copy ? buffer : w;
+   if (word.empty())
+     return nullptr;
+
+-  // word reversing wrapper for complex prefixes
+   if (complexprefixes) {
+     if (utf8)
+-      reverseword_utf(word);
++      reverseword_utf(buffer);
+     else
+-      reverseword(word);
++      reverseword(buffer);
+   }
+
+@@ -958,4 +973,8 @@
+   }
+
++  // A miss must never start an affix or compound search after the budget.
++  if (!he && direct && std::chrono::steady_clock::now() - suggest_start > TIMELIMIT_GLOBAL_MS)
++    return nullptr;
++
+   // check with affixes
+   if (!he && pAMgr) {
+@@ -1031,5 +1050,5 @@
+             // decided rather than every candidate it tried
+             TraceSuppress no_trace(scratch.trace);
+-            simple = pSMgr->suggest(slst, word, nullptr, /*test_simplesug=*/true);
++            simple = suggestions().suggest(slst, word, nullptr, /*test_simplesug=*/true);
+           }
+           if (TraceCtx* t = trace_on(scratch.trace))
+@@ -1242,6 +1261,7 @@
+
+   int onlycmpdsug = 0;
+-  if (!pSMgr || m_HMgrs.empty())
++  if (m_HMgrs.empty())
+     return slst;
++  SuggestMgr* const pSMgr = &suggestions();
+
+   // process XML input of the simplified API (see manual)
+@@ -1575,5 +1595,5 @@
+         std::vector<std::string> singlepl;
+         singlepl.push_back(k);
+-        std::string sg = pSMgr->suggest_gen(singlepl, k);
++        std::string sg = suggestions().suggest_gen(singlepl, k);
+         if (!sg.empty()) {
+           std::vector<std::string> gen = line_tok(sg, MSEP_REC);
+@@ -1729,6 +1749,7 @@
+ std::vector<std::string> HunspellImpl::analyze_internal(const std::string& word) {
+   std::vector<std::string> candidate_stack, slst;
+-  if (!pSMgr || m_HMgrs.empty())
++  if (m_HMgrs.empty())
+     return slst;
++  SuggestMgr* const pSMgr = &suggestions();
+   if (utf8) {
+     if (word.size() >= MAXWORDUTF8LEN)
+@@ -1972,5 +1993,5 @@
+ std::vector<std::string> HunspellImpl::generate(const std::string& word, const std::vector<std::string>& pl) {
+   std::vector<std::string> slst;
+-  if (!pSMgr || pl.empty())
++  if (pl.empty())
+     return slst;
+   std::vector<std::string> pl2 = analyze(word);
+@@ -1982,5 +2003,5 @@
+   auto suggest_start = std::chrono::steady_clock::now();
+   for (const auto& i : pl) {
+-    cat_result(result, pSMgr->suggest_gen(pl2, i, suggest_start));
++    cat_result(result, suggestions().suggest_gen(pl2, i, suggest_start));
+   }
+
+@@ -2353,5 +2374,5 @@
+   std::vector<std::string> candidate_stack;
+   return m_Impl->spell(word, candidate_stack, info, root,
+-                       std::chrono::steady_clock::now());
++                       std::chrono::steady_clock::now(), true);
+ }
+
+--- a/filemgr.hxx
++++ b/filemgr.hxx
+@@ -85,5 +85,5 @@
+   std::ifstream fin;
+   Hunzip* hin;
+-  char in[BUFSIZE + 50];  // input buffer
++  char in[1024];  // common case, retain the original line limit in getline
+   int fail(const char* err, const char* par);
+   int linenum;
+--- a/filemgr.cxx
++++ b/filemgr.cxx
+@@ -70,4 +70,5 @@
+
+ #include <cstdlib>
++#include <memory>
+ #include <cstring>
+ #include <cstdio>
+@@ -107,10 +108,23 @@
+   ++linenum;
+   if (fin.is_open()) {
+-    // a line longer than the buffer ends the read the same way the end of the
+-    // file does
++    // Preserve the original stream failure, delimiter and embedded-NUL
++    // semantics. Only clear the short-buffer failbit, never EOF or badbit.
+     fin.getline(in, sizeof(in));
+-    ret = !fin.fail();
+-    if (ret)
+-      dest.assign(in);
++    if (fin.rdstate() == std::ios::failbit && fin.gcount() == sizeof(in) - 1) {
++      constexpr size_t remaining = BUFSIZE + 50 - (sizeof(in) - 1);
++      std::unique_ptr<char[]> tail(new char[remaining]);
++      fin.clear();
++      fin.getline(tail.get(), remaining);
++      ret = !fin.fail();
++      if (ret) {
++        dest.assign(in);
++        if (dest.size() == sizeof(in) - 1)
++          dest.append(tail.get());
++      }
++    } else {
++      ret = !fin.fail();
++      if (ret)
++        dest.assign(in);
++    }
+   } else if (hin && hin->is_open()) {
+     ret = hin->getline(dest);
+--- a/hashmgr.cxx
++++ b/hashmgr.cxx
+@@ -1445,8 +1445,8 @@
+
+ void* HashMgr::arena_alloc(size_t num_bytes, size_t alignment) const {
+-  // Fixed-size 64KB chunks: small enough to avoid significant waste on small
+-  // dictionaries, large enough to amortize per-chunk malloc overhead on large
+-  // ones. make_unique throws std::bad_alloc on OOM.
+-  static const size_t MIN_CHUNK_SIZE = 65536;
++  // Start small for short word lists. The first three chunks together
++  // cover the former 64 KiB initial allocation. Keep the large-list stride.
++  static const size_t initial[] = {4096, 12288, 49152};
++  const size_t minimum = arena.size() < 3 ? initial[arena.size()] : 65536;
+   static const size_t MAX_ALIGNMENT = alignof(max_align_t);
+   // Chunk sizes are rounded up to MAX_ALIGNMENT below; with this invariant,
+@@ -1458,9 +1458,9 @@
+   if (arena.empty() || current_chunk_size - aligned_offset < num_bytes) {
+     // Round the new chunk's size up to a multiple of MAX_ALIGNMENT so that an
+-    // oversized num_bytes (>= MIN_CHUNK_SIZE) cannot leave a non-aligned
++    // oversized num_bytes cannot leave a non-aligned
+     // current_chunk_size that would later cause aligned_offset to overshoot.
+     // Allocate before mutating current_chunk_size so a throwing make_unique
+     // leaves the HashMgr in a consistent state.
+-    size_t new_size = std::max(MIN_CHUNK_SIZE, num_bytes);
++    size_t new_size = std::max(minimum, num_bytes);
+     new_size = (new_size + MAX_ALIGNMENT - 1) & ~(MAX_ALIGNMENT - 1);
+     arena.push_back(std::make_unique<uint8_t[]>(new_size));
+--- a/affixmgr.cxx
++++ b/affixmgr.cxx
+@@ -312,5 +312,7 @@
+
+   // checking flag duplication
+-  char dupflags[CONTSIZE];
++  // Only two low bits of each flag counter are tested.
++  static_assert(dupSFX == 1 && dupPFX == 2 && CONTSIZE % 4 == 0, "flag layout");
++  char dupflags[CONTSIZE / 4];
+   char dupflags_ini = 1;
+
+@@ -4763,6 +4765,10 @@
+         np++;
+         aflag = pHMgr->decode_flag(std::string(start_piece, iter));
+-        if (((at == 'S') && (dupflags[aflag] & dupSFX)) ||
+-            ((at == 'P') && (dupflags[aflag] & dupPFX))) {
++        char& packed = dupflags[aflag / 4];
++        const unsigned shift = 2 * (aflag % 4);
++        const unsigned byte = static_cast<unsigned char>(packed);
++        const unsigned flags = (byte >> shift) & 3;
++        if (((at == 'S') && (flags & dupSFX)) ||
++            ((at == 'P') && (flags & dupPFX))) {
+           HUNSPELL_WARNING(
+               stderr,
+@@ -4770,5 +4776,6 @@
+               af->getlinenum());
+         }
+-        dupflags[aflag] = static_cast<char>(dupflags[aflag] + ((at == 'S') ? dupSFX : dupPFX));
++        const unsigned updated = (flags + ((at == 'S') ? dupSFX : dupPFX)) & 3;
++        packed = static_cast<char>((byte & ~(3u << shift)) | (updated << shift));
+         break;
+       }

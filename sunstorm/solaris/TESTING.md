@@ -16976,3 +16976,86 @@ sampled about twice a second. No speed or usability qualification.
 The ordinary, deferred provider and launch-context checks passed.
 The private overlays, installation disk copy and ISO were retired
 after capturing the results.
+
+### Private spelling service for the SS2 profile (446)
+
+Build against the configured Hunspell 1.7.6 source from the pinned
+LibreOffice tree. The patch applies to a copy of the static library
+used by libspelllo.so. It relies on the existing GetLinguMutex guards
+in SpellChecker::isValid and SpellChecker::spell. Keep the system
+Hunspell and other clients unchanged.
+
+Use the 444 shared runtime inputs and the existing desktop251.py
+link workspace. The argument to the build script must contain the
+control and shared libspelllo.so files and the shared libstdc++.so.6.
+Run in the SPARC cross-build container with an unused output directory.
+
+    python3 -B "$media/hunspell251.py" "$standard" "$work"
+
+All 11 original objects must reproduce before the private archive
+is replaced. The original control and shared links must reproduce
+byte for byte. Copy only candidate/control/libspelllo.so and
+candidate/shared/libspelllo.so from that work directory to the
+corresponding directories under the new inputs/runtime/spelling.
+Retain inputs/runtime/standard. The ss2 profile requires both pairs.
+
+On the host, use the configured source tree, the original fixture
+directory and the tests directory from the same Hunspell release.
+
+    python3 -IB "$media/check-hunspell251.py" "$hunspell/src/hunspell" "$fixture" "$hunspell/tests"
+    python3 -IB "$media/stage-integrated251.py" ss2 "$inputs" "$package" "${sdk[@]}"
+    python3 -IB "$media/check-launch251.py" "$package/tree"
+    python3 -IB "$media/../../verify-source.py"
+
+The host probe advances a test clock immediately before the lowercase
+lookup of an initial capital. Both versions accepted Second at 250 ms.
+At 251 ms the original rejected it. The candidate accepted Second and
+rejected Secondx. The normal entry deadline still applies. Only the
+primary spelling request for a short, simple lookup in one dictionary
+can finish its root lookup after that deadline. A miss cannot enter
+affix search on an expired budget. Roots requiring an affix and words
+with case, compound or forbidden restrictions retain their checks.
+The delayed Roots case still fails after the deadline. No test clock
+or allocation probes ship.
+
+The direct spelling result, flags and root matched the original for
+1,472 input lines in 252 upstream good and wrong lists. This comparison
+uses each line as a word without CLI tokenization. It measures parity
+with the original library. Other checks cover 60 stream boundary cases
+including embedded NULs and overlong lines, nested BREAK, numeric
+flags, compounds, ignored characters, morphology and an absent word
+list. The host probe looked up every generated entry at four sizes.
+The same host comparison passed with AddressSanitizer and
+UndefinedBehaviorSanitizer enabled and recovery disabled.
+
+| Host operation | Original new calls | Candidate new calls | Original requested bytes | Candidate requested bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Open fixture | 31 | 24 | 302918 | 47338 |
+| 2,000 valid checks | 4000 | 2000 | 68000 | 20000 |
+| First suggestion | 50 | 56 | 3001 | 3429 |
+| Repeat suggestion | 50 | 50 | 3001 | 3001 |
+| Open 25,000 words | 55 | 50 | 1683056 | 1488916 |
+
+These are cumulative requests to the host scalar operator new. The
+suggestion manager stayed absent through the ordinary checks, was
+created once on first suggestion and reused. Both calls returned second
+for secnd. Compound validation can request the manager itself. The
+SPARC parse_file prologue reserves 16,536 bytes instead of 65,688.
+The FileMgr allocation there fell from 65,928 to 1,360 bytes.
+An unusually long line can still request the remaining input buffer.
+The shared image occupies 871,132 bytes in either build. Its text grew
+by 892 bytes and writable segment size was unchanged.
+
+A second cross-build reproduced both new images. The SS2 stage checked
+the export contract, needed libraries, strong and weak references and
+read-only frame encoding. It rejected each original link substituted
+for its replacement, a stale installed image and absent input.
+All 3,227 staged files and modes were checked against 444. Only
+libreoffice/program/libspelllo.so changed. Both launcher modes passed.
+The SHA256 of the 446 package manifest was
+263b2f8c7101bad410d5f56b612bae61a0f980995911491a19b5a8ca3f800036.
+
+Keep the 445 screen checks, dictionary and automatic spelling enabled
+for the next combined SS2 workload. The 444 guest has no per-word
+timing trace proving a timeout. Actual rendering, first-use latency,
+resident memory, CPU and paging effects remain unmeasured on the target.
