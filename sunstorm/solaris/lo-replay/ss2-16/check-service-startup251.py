@@ -110,7 +110,7 @@ def verify_factories(key, raw, initial, opened):
     print(key,'constructor storage',size,capacity,'active cache bytes',allocated)
 
 
-def check_deferred(program, ufs, run, *, scanner=False):
+def check_deferred(program, ufs, run, *, scanner=False, unused_ui=()):
     # Specific to the standard unsigned documents in paired-ufs251.sh.
     # Require the files to exist on disk. Removing features cannot pass.
     calc = runpy.run_path(str(here/'check-addins251.py'))['libraries']
@@ -138,6 +138,16 @@ def check_deferred(program, ufs, run, *, scanner=False):
     prefix = cost['traffic']['prefix'] + 'libreoffice/program/'
     installed = {row.split('\t', 3)[3] for row in ufs.read_text().splitlines()}
     errors = []
+    for path in unused_ui:
+        if path.startswith('/') or '..' in Path(path).parts or not path.endswith('.ui'):
+            raise ValueError(('invalid UI resource', path))
+        relative = 'share/config/soffice.cfg/'+path
+        key = cost['traffic']['prefix']+'libreoffice/'+relative
+        if key not in installed or not (program.parent/relative).is_file():
+            raise ValueError(('missing UI resource', path))
+        hits = [(phase, path, reads[key]) for phase,(reads,*_) in run.items() if reads[key]]
+        print(path, 'read bytes', sum(n for _,_,n in hits))
+        errors.extend(hits)
     for label, names in aggregate.items():
         for name in names:
             if prefix+name not in installed or not (program/name).is_file():
@@ -182,7 +192,7 @@ def launch_context(raw, curve_ram):
     return size*total//1024, size*free//1024, len(messages)
 
 
-def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False, scanner=False):
+def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False, scanner=False, unused_ui=()):
     program = tree/'libreoffice/program'
     if context:
         image = (program/'soffice.bin').read_bytes()
@@ -314,8 +324,8 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False
             raise ValueError((phase,'unexpected font rules provider traffic'))
         if any(k.endswith('/font-cache251') and n for k,n in reads.items()):
             raise ValueError((phase,'unexpected setup utility traffic'))
-    if deferred or scanner:
-        check_deferred(program, ufs, run, scanner=scanner)
+    if deferred or scanner or unused_ui:
+        check_deferred(program, ufs, run, scanner=scanner, unused_ui=unused_ui)
     if seen != caches:
         raise ValueError(('no guest cache read for', caches-seen))
     if default_errors:
@@ -329,10 +339,12 @@ if __name__ == '__main__':
     parser.add_argument('--curve-ram', type=int, choices=(16, 32, 48, 64), default=16)
     parser.add_argument('--check-deferred', action='store_true',
                         help='verify unused providers in the standard three-editor workload')
+    parser.add_argument('--unused-ui', action='append', default=[], metavar='RELATIVE_PATH',
+                        help='also require an installed soffice.cfg resource to stay unread')
     parser.add_argument('--check-scanner', action='store_true',
                         help='include scanner reads in deferred checks for post-459 workloads')
     parser.add_argument('--check-launch-context', action='store_true',
                         help='require pre-launch physical memory and source-only message domains')
     args = parser.parse_args()
     check(args.tree, args.install, args.vm, args.ufs, curve_ram=args.curve_ram, deferred=args.check_deferred,
-          context=args.check_launch_context, scanner=args.check_scanner)
+          context=args.check_launch_context, scanner=args.check_scanner, unused_ui=args.unused_ui)

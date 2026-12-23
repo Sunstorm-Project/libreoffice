@@ -32,23 +32,23 @@ struct Commands251 {
         if(!at(i)) i=entries.size();
         return *entries.insert(entries.begin()+i,Command251{id,label,{},{},kind});
     }
-    bool read(MotifNode251& n) {
-        auto& props=n.props;
+    bool read(const MotifNode251& n) {
+        const auto& props=n.props;
         int kind=0;
         if(n.type==u"GtkSeparatorMenuItem" || n.type==u"GtkSeparatorToolItem") kind=1;
         else if(n.type==u"GtkCheckMenuItem" || n.type==u"GtkToggleToolButton") kind=2;
         else if(n.type==u"GtkRadioMenuItem" || n.type==u"GtkRadioToolButton") kind=3;
         else if(n.type!=u"GtkMenuToolButton" && n.type!=u"GtkMenuItem" && n.type!=u"GtkToolButton" && n.type!=u"GtkImageMenuItem") return false;
-        add(-1,n.id,BuilderUtils::convertMnemonicMarkup(props[u"label"_ustr]),kind);
+        add(-1,n.id,BuilderUtils::convertMnemonicMarkup(property251(props,u"label"_ustr)),kind);
         auto& e=entries.back();
         e.dropdown=n.type==u"GtkMenuToolButton";
-        e.visible=props[u"visible"_ustr]!=u"False";
-        e.enabled=props[u"sensitive"_ustr]!=u"False";
-        e.active=props[u"active"_ustr]==u"True";
-        e.accessible=n.atk[u"AtkObject::accessible-name"_ustr];
-        if(!props[u"icon-name"_ustr].isEmpty())
-            e.setArt(props[u"icon-name"_ustr],{});
-        e.tip=props[u"tooltip-text"_ustr];
+        e.visible=property251(props,u"visible"_ustr)!=u"False";
+        e.enabled=property251(props,u"sensitive"_ustr)!=u"False";
+        e.active=property251(props,u"active"_ustr)==u"True";
+        e.accessible=property251(n.atk,u"AtkObject::accessible-name"_ustr);
+        const auto& icon=property251(props,u"icon-name"_ustr);
+        if(!icon.isEmpty()) e.setArt(icon,{});
+        e.tip=property251(props,u"tooltip-text"_ustr);
         return true;
     }
     bool pack() {

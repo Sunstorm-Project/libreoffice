@@ -291,12 +291,6 @@ struct FormModel251 {
             update(this,index,items[index].checked);
         }
     }
-    // Reading a missing property must not populate the model with empty map nodes.
-    static const OUString& property251(const auto& values,const OUString& key) {
-        auto it=values.find(key);
-        static const OUString empty;
-        return it==values.end()?empty:it->second;
-    }
     bool parse(MotifTree251& tree){
         if(tree.unsupported) return false;
         for(auto& menu:tree.menus) {
@@ -305,9 +299,9 @@ struct FormModel251 {
             p.commands=std::make_shared<Commands251>();
             for(auto& item:tree.entries) if(item.parent==&menu) {
                 if(!p.commands->read(item)) return false;
-                if(item.props.count(u"image"_ustr)) {
+                if(auto it=item.props.find(u"image"_ustr);it!=item.props.end()) {
                     OUString name;
-                    if(!tree.icon251(item.props[u"image"_ustr],name)) return false;
+                    if(!tree.icon251(it->second,name)) return false;
                     p.commands->entries.back().setArt(name,{});
                 }
             }
@@ -340,10 +334,14 @@ struct FormModel251 {
         }
         title=property251(top.props,u"title"_ustr);dialogId=top.id;
         int actions=0;
-        std::map<MotifNode251*,Part251*> nodes;
+        const auto helpRoot=file.copy(0,std::max<sal_Int32>(0,file.lastIndexOf('.')));
         for(auto& n:tree.nodes){
+            // The UI tree is consumed once, including entries handled by
+            // their parent which never acquire an independent part.
+            auto* parentPart=n.parent && n.parent->partIndex<parts.size()
+                ? &parts[n.parent->partIndex] : nullptr;
             if(n.parent && n.parent->type==u"GtkTreeView" && n.type==u"GtkTreeViewColumn") {
-                auto* list=nodes[n.parent];
+                auto* list=parentPart;
                 if(!list) return false;
                 if(!list->columns) list->columns=std::make_unique<Columns251>();
                 auto& cols=*list->columns;
@@ -357,8 +355,8 @@ struct FormModel251 {
             if(n.parent && n.parent->type==u"GtkTreeViewColumn" && n.type==u"GtkCellRendererText") continue;
             if(n.parent && (n.parent->type==u"GtkComboBox" || n.parent->type==u"GtkComboBoxText")) {
                 if(n.type==u"GtkCellRendererText" || n.type==u"GtkCellRendererPixbuf") continue;
-                if(n.type==u"GtkEntry" && n.internal=="entry" && nodes[n.parent] && nodes[n.parent]->edit) {
-                    auto& combo=*nodes[n.parent];
+                if(n.type==u"GtkEntry" && n.internal=="entry" && parentPart && parentPart->edit) {
+                    auto& combo=*parentPart;
                     if(n.props.count(u"text"_ustr)) combo.text=property251(n.props,u"text"_ustr);
                     if(n.props.count(u"width-chars"_ustr))
                         combo.edit->columns=std::max(1,int(property251(n.props,u"width-chars"_ustr).toInt32()));
@@ -368,18 +366,17 @@ struct FormModel251 {
                 return false;
             }
             if(n.parent && n.parent->type==u"GtkToolbar") {
-                auto* bar=nodes[n.parent];
+                auto* bar=parentPart;
                 if(!bar || !bar->commands || !bar->commands->read(n)) return false;
                 continue;
             }
             if(&n!=&top && !n.parent) return false;
             if(!n.id.isEmpty() && find(n.id)) return false;
-            parts.emplace_back();
-            auto& p=parts.back();
-            nodes[&n]=&p;
+            n.partIndex=parts.size();
+            auto& p=parts.emplace_back();
             p.id=n.id; p.type=n.type;
             if(n.parent) {
-                p.logicalParent=p.parent=nodes[n.parent];
+                p.logicalParent=p.parent=parentPart;
                 if(!p.parent) return false;
                 while(p.parent && p.parent->kind<0) p.parent=p.parent->parent;
             }
@@ -388,7 +385,7 @@ struct FormModel251 {
                 continue;
             }
             auto& props=n.props;
-            p.help=file.copy(0,std::max<sal_Int32>(0,file.lastIndexOf('.')))+"/"+p.id;
+            p.help=helpRoot+"/"+p.id;
             p.layout.cell[0]=property251(n.packing,u"left-attach"_ustr).toInt32();
             p.layout.cell[1]=property251(n.packing,u"top-attach"_ustr).toInt32();
             p.layout.span[0]=std::max(1,int(property251(n.packing,u"width"_ustr).toInt32()));
@@ -461,7 +458,7 @@ struct FormModel251 {
                    props.count(u"min-value"_ustr) || props.count(u"max-value"_ustr) ||
                    property251(props,u"orientation"_ustr)==u"vertical") return false;
                 p.kind=n.type==u"GtkToggleButton"?TOGGLE251:METER251;
-                if(p.kind==METER251) p.percent=100.0*props[n.type==u"GtkLevelBar"?u"value"_ustr:u"fraction"_ustr].toDouble();
+                if(p.kind==METER251) p.percent=100.0*property251(props,n.type==u"GtkLevelBar"?u"value"_ustr:u"fraction"_ustr).toDouble();
             }
             else if(n.type==u"GtkSpinButton") {
                 if(!plugin() || !dlsym(plugin(),"sst251_spin_v1")) return false;
@@ -503,8 +500,8 @@ struct FormModel251 {
             else if(n.type==u"GtkLinkButton") {p.kind=LINK251;p.uri=property251(props,u"uri"_ustr);}
             else if(n.type==u"GtkTreeView" || n.type==u"GtkIconView") {
                 if(n.parent && n.parent->type==u"GtkScrolledWindow") {
-                    p.parent=nodes[n.parent]->parent;
-                    nodes[n.parent]->kind=-1;
+                    p.parent=parentPart->parent;
+                    parentPart->kind=-1;
                 }
                 p.kind=LIST251;
             }
@@ -573,7 +570,7 @@ struct FormModel251 {
             } else if(interimHost && n.type==u"GtkButton" && props.count(u"image"_ustr)
                       && !tree.responses.count(p.id) && n.parent==&top && (top.type==u"GtkBox" || top.type==u"GtkGrid")) {
                 for(auto& im:tree.images) if(im.id==property251(props,u"image"_ustr)) {
-                    const auto& name=im.props[im.props.count(u"icon-name"_ustr)?u"icon-name"_ustr:u"icon_name"_ustr];
+                    const auto& name=property251(im.props,im.props.count(u"icon-name"_ustr)?u"icon-name"_ustr:u"icon_name"_ustr);
                     p.stripIcon=name==u"go-first"?1:name==u"media-skip-backward"?2:
                         name==u"media-skip-forward"?3:name==u"go-last"?4:name==u"document-new"?5:
                         name==u"pan-down-symbolic"?6:name==u"pan-up-symbolic"?7:0;

@@ -18252,3 +18252,80 @@ RSS, including the unavailable-provider case. Verify that dtwm exposes
 the entire status bar in all three editors, including after restore
 and maximize. Keep an independent reference at matching geometry for
 pixel comparisons. No guest or hardware results for this change yet.
+
+### Motif tree ownership and selection-mode help (461)
+
+In the six 457 launches the UI resource reads covered scrollbars,
+tabbuttons, selectionmenu, inputbar and posbox. They totalled 84 KiB.
+Writer and Calc fetched selectionmenu.ui for 4096 bytes each on open
+and reopen without opening that popup. The selection state callback
+built a menu just to get a label. Those trace sizes include read-ahead.
+
+The merged desktop now generates the four translation keys from the
+same svx resource and state switch. It translates the current label
+with SvxResId, applies the string hook and uses VCL's mnemonic conversion
+as the Motif command reader does. The mouse action still builds the real
+popup and omits block mode in Calc. Rebuild when changing the source UI.
+The staged selectionmenu.ui was byte-identical to the build input.
+
+The native builder takes ownership of transient property maps, retaining
+the active entry for the upstream list parser. It no longer inserts
+missing menu attributes during reads. The parser uses the existing
+parent-first order and a part index instead of allocating a second
+tree of pointers. Unmaterialized parents have no index. Menu, image
+and size-group lists allocate on insertion and keep references stable.
+Refresh the headers from media251 in desktop-objects251.py even for
+previously captured source packs.
+
+From lo-replay, use the media251 directory from 460 as the reference.
+
+    python3 -IB media251/check-motif-model251.py "$src" "$previous_media"
+    python3 -IB ss2-16/check-usage-reports251.py
+    python3 -IB ss2-16/check-service-startup251.py --check-launch-context --check-scanner --unused-ui svx/ui/selectionmenu.ui "$tree" "$setup" "$guest" "$ufs"
+
+Using extracted C++ with stand-ins, 4096 parent links, 262144 selection
+cases with locale and hook changes, 384 widget and 1280 command cases
+passed. Map nodes allocated inside the measured insertion and read
+operations fell from 10688 to 192. These are synthetic counts. The
+unused-UI check alone rejected exactly the four 457 menu reads.
+
+Reproduce the 459 desktop profile with the same core as 460. Compile
+svx/source/stbctrls/selctrl through the regular desktop recipe and
+motif-builder251 as native+split using the 450 generated overlay and
+the refreshed headers. The two control objects matched byte for byte.
+An initial map swap exported a new weak symbol and was rejected.
+Direct construction preserved both control and trial dynamic symbol
+inventories (17835 and 17844). The final trial .text shrank by 2828
+bytes, .rodata grew by 184 and .data.rel.ro grew by 32. The unwind,
+exception and frame header sections shrank by 556 bytes combined.
+The installed soffice.bin grew by 32 bytes including alignment.
+
+Stage a plain pair as in 459. Refresh the desktop name order against
+460 before staging with the ss2 profile. Both variants of soffice.bin
+and names.order were the only changes among 3573 stage inputs. Run
+the following on the two installed program directories and their
+stage logs, using the candidate's plain program and placed editors.
+
+    python3 -IB media251/check-desktop-transition251.py "$before" "$old_log" "$after" "$new_log" "$plain" "$inputs/engine/placed"
+
+This comparison assumes a desktop-only change with stable interfaces.
+It rebuilds client bytes from the old library, SPARC call slots and
+original named relocations. Skip locations owned by the loader or
+the local relative initializer. A numeric match alone can misidentify
+a literal such as 0xffa500 in the 457 SVG library. The 457 to 459
+comparison reproduced the previous counts. For 460 to 461, all 60
+clients matched after redirecting 16734 calls, 28781 .data.rel.ro
+words and 288 GOT words. The other 168 libraries matched unchanged.
+A self-comparison produced no changes. A one-byte mutation in code
+or at a changed location in Writer and SVG was rejected in each case.
+
+The launcher, ABI, relocation and package checks passed for 230 office
+images, 16 SDK dependencies and 3227 files with matching modes.
+Manifest SHA256
+9f253b1b1bb46f089fdd2b19f8254d7b06125c7c6124cec94567b0d91b4e5b16.
+
+On the next combined run, check unused traffic, then open the selection
+menu twice, change modes and compare the visible help text, checked row
+and Calc exclusions. Include scrolling, tab buttons, the formula bar
+and dialogs with list selection and size groups. Record first and repeat
+cost separately. No guest or hardware savings measured for this batch.

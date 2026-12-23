@@ -8,8 +8,8 @@ stage = runpy.run_path(str(Path(__file__).resolve().with_name('resident-stage251
 Elf, check = stage['Elf'], stage['check']
 
 
-def writes(e):
-    """Count non-PLT writes including the existing private relative initializer."""
+def write_slots(e):
+    """Collect non-PLT writes including the existing private relative initializer."""
     slots = set()
     if '.rela.dyn' in e.sec:
         for v,_,_ in struct.iter_unpack('>III',e.bytes('.rela.dyn')):
@@ -27,6 +27,11 @@ def writes(e):
                 check(lo <= cursor <= lo+size-4 and cursor not in slots, 'bad run slot')
                 slots.add(cursor)
                 cursor += 4
+    return slots
+
+
+def writes(e):
+    slots = write_slots(e)
     return len(slots), len({v//4096 for v in slots})
 
 

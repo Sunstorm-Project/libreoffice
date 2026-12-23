@@ -1,4 +1,4 @@
-    std::deque<SizeSet251> sizeSets;
+    std::list<SizeSet251> sizeSets;
     bool readSizes(MotifTree251& tree) {
         for(const auto& spec:tree.sizeGroups251()) {
             auto mode=VclSizeGroupMode::Horizontal;
@@ -19,7 +19,7 @@
         }
         return true;
     }
-    void assignSizes(const std::deque<SizeSet251>& groups) {
+    void assignSizes(const std::list<SizeSet251>& groups) {
         for(const auto& group:groups) for(int axis=0;axis<2;++axis) {
             if(group.mode==VclSizeGroupMode::NONE ||
                (axis==0 && group.mode==VclSizeGroupMode::Vertical) ||

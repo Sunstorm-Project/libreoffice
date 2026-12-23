@@ -215,7 +215,8 @@ def check_changed(rewritten, units):
                 'svx/source/form/fmview', 'toolkit/source/helper/property',
                 'sfx2/source/control/msgpool', 'sfx2/source/control/objface',
                 'svl/source/items/itemprop', 'svl/source/items/itemset',
-                'svl/source/items/itempool', 'svx/source/svdraw/svdattr',
+                'svl/source/items/itempool', 'svx/source/stbctrls/selctrl',
+                'svx/source/svdraw/svdattr',
                 'svx/source/svdraw/svdmodel', 'svx/source/unodraw/unoshtxt',
                 'unotools/source/config/lingucfg', 'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',
                 'unotools/source/misc/fontdefs', 'xmloff/source/core/xmlimp',
@@ -228,7 +229,8 @@ def check_changed(rewritten, units):
 
 def changed_sources(src, changed):
     for recipe in ('addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
-                   'config-batch251.py', 'control-demand251.py', 'dispatch-work251.py'):
+                   'config-batch251.py', 'control-demand251.py', 'dispatch-work251.py',
+                   'selection-label251.py'):
         runpy.run_path(str(here/recipe))['apply'](src, changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
@@ -250,6 +252,14 @@ def changed_sources(src, changed):
         target.write(commands251['provider']((src/provider).read_text()))
 
 
+def refresh_motif(src, generated):
+    # A captured source pack may predate the current form model.
+    runpy.run_path(str(here/'selection-label251.py'))['check_builder'](src)
+    for header in ('canvas-owned251.hxx', 'canvas-read251.hxx', 'motif-builder251.hxx',
+                   'owned251.hxx', 'commands-owned251.hxx', 'size-model251.inc'):
+        shutil.copyfile(here/header, generated/header)
+
+
 def rebuild(pack, src, build, out, jobs):
     fixed, generated = pack/'fixed', out/'sources'
     work, units = inventory(fixed)
@@ -258,9 +268,7 @@ def rebuild(pack, src, build, out, jobs):
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
     runpy.run_path(str(here/'script-runs251.py'))['apply'](src, generated)
-    # Older profile archives contain the previous Motif pixel reader.
-    for header in ('canvas-owned251.hxx', 'canvas-read251.hxx'):
-        shutil.copyfile(here/header, generated/header)
+    refresh_motif(src, generated)
     # Use the packaged command data with the current framework implementation.
     runpy.run_path(str(here/'command-index251.py'))['generate'](generated, src)
     subprocess.run([sys.executable, here/'rdf-demand251.py',

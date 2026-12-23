@@ -1,9 +1,18 @@
 // Diagnostic Solaris backend. Parse the installed, localized UI on demand.
 #include <vcl/builder.hxx>
 #include <deque>
+#include <list>
+#include <utility>
 #include <cstdio>
 #include <cstdlib>
 namespace {
+// Reading a missing property must not populate the model with empty map nodes.
+static const OUString& property251(const auto& values,const OUString& key) {
+    auto it=values.find(key);
+    static const OUString empty;
+    return it==values.end()?empty:it->second;
+}
+
 struct MotifNode251 {
     MotifNode251* parent;
     OUString type, id;
@@ -12,11 +21,15 @@ struct MotifNode251 {
     std::vector<std::pair<OUString,OUString>> tabs;
     sal_Int32 active = -1;
     std::string role, internal;
+    // Only materialized widgets have a part. Parents precede their children.
+    size_t partIndex = SIZE_MAX;
 };
 class MotifTree251 final : public WidgetBuilder<MotifNode251,MotifNode251*,MotifNode251,MotifNode251*> {
     using Node = MotifNode251;
 public:
-    std::deque<Node> menus,entries,images;
+    // Empty auxiliary sequences need no deque blocks. Keep menu and
+    // image addresses stable while the builder adds siblings.
+    std::list<Node> menus,entries,images;
     std::deque<Node> nodes; // parent addresses must survive insertion
     std::map<OUString,int> responses;
     stringmap groups, mnemonics;
@@ -40,13 +53,16 @@ public:
     Node* insertObject(Node* parent,const OUString& type,std::string_view role,
                        const OUString& id,stringmap& props,stringmap& pango,stringmap& atk) override {
         if (type.isEmpty()) return nullptr;
-        if(!parent && type==u"GtkImage") {
-            images.push_back({parent,type,id,props,{},atk,pango});
-            return &images.back();
-        }
-        nodes.push_back({parent,type,id,props,{},atk,pango});
-        nodes.back().role=role;
-        return &nodes.back();
+        const bool image=!parent && type==u"GtkImage";
+        Node parsed{parent,type,id,std::move(props),{},std::move(atk),std::move(pango)};
+        auto& node=image?images.emplace_back(std::move(parsed)):nodes.emplace_back(std::move(parsed));
+        // WidgetBuilder extracts the active row after inserting a leaf with
+        // list items. Preserve that entry for it and for the native model.
+        props.clear();
+        auto active=node.props.find(u"active"_ustr);
+        if(active!=node.props.end()) props.insert(*active);
+        if(!image) node.role=role;
+        return &node;
     }
     void applyAtkProperties(Node* node,const stringmap& p,bool toolbar) override {
         if (toolbar || !node) unsupported=true;
@@ -71,7 +87,7 @@ public:
     void applyTabChildProperties(Node* n,const std::vector<OUString>& ids,std::vector<vcl::EnumContext::Context>& context,
                                  stringmap& props,stringmap&) override {
         if(!n || ids.empty() || !context.empty()) {unsupported=true;return;}
-        n->tabs.emplace_back(ids.back(),props[u"label"_ustr]);
+        n->tabs.emplace_back(ids.back(),property251(props,u"label"_ustr));
     }
     Node* createMenu(const OUString& id) override {
         menus.push_back({nullptr,u"GtkMenu"_ustr,id,{},{},{},{}});
@@ -79,7 +95,7 @@ public:
     }
     void insertMenuObject(Node* parent,Node* sub,const OUString& type,const OUString& id,stringmap& props,stringmap& atk,accelmap& accelerators) override {
         if(!parent || sub || !accelerators.empty()) {unsupported=true;return;}
-        entries.push_back({parent,type,id,props,{},atk,{}});
+        entries.push_back({parent,type,id,std::move(props),{},std::move(atk),{}});
     }
 };
 }
