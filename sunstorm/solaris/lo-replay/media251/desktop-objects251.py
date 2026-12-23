@@ -206,7 +206,8 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 
 
 def check_changed(rewritten, units):
-    expected = {'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
+    expected = {'comphelper/source/misc/solarmutex',
+                'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
                 'framework/source/loadenv/loadenv', 'framework/source/services/pathsettings',
                 'framework/source/fwe/classes/addonsoptions', 'sot/source/base/exchange',
                 'framework/source/services/substitutepathvars', 'sfx2/source/doc/SfxDocumentMetaData',
@@ -248,7 +249,7 @@ def changed_sources(src, changed):
     for recipe in ('addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
                    'config-batch251.py', 'control-demand251.py', 'dispatch-work251.py',
                    'selection-label251.py', 'ui-storage251.py', 'document-events251.py',
-                   'factory-fields251.py', 'format-items251.py'):
+                   'factory-fields251.py', 'format-items251.py', 'solar-depth251.py'):
         runpy.run_path(str(here/recipe))['apply'](src, changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)

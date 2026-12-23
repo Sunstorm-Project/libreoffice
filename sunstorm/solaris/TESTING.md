@@ -18635,3 +18635,45 @@ Manifest SHA256
 Include inherited styles, mixed selections, script changes, direct
 formatting, spelling, undo and save/reopen in integrated qualification.
 No guest or hardware time, memory or paging savings established here.
+
+### Share native lock ownership across nested UI operations (468)
+
+The archived 64 MiB QEMU trace (418) covers six opening phases.
+The desktop text SHA256 was
+af6cfdb4dfcdda3ce04afb504a115ae4a4108baacdd78593cc79654d66ce7ff9.
+In that image SolarMutex::doRelease begins at file offset 1536592.
+The nonzero depth branch at +0x4c enters +0x70. Final release enters
++0x54 and the block at +0x6c includes the instruction at +0x70.
+Count block starts, not overlapping bytes. Of the 1520 launch intervals
+containing entry to doRelease, 1265 had only the nested path, 254 had
+both and one had only final release. Intervals contain 32768 entries
+at most. The trace has no process IDs and does not count every call.
+
+The X11 plugin constructs SalYieldMutex with the base lock methods.
+Keep one native acquisition through ordinary nested operations.
+Use the base atomic owner check before reading depth even if a derived
+backend overrides its public ownership query. Preserve full unlock,
+restore, zero additional levels in headless yield and the native lock
+across before-release callbacks. No class layout or public API changes.
+
+From media251 run python3 -IB check-solar-depth251.py /path/to/source.
+The host fixture compiles the original class and each implementation
+against a counted recursive mutex. Depths 1 through 256 with try-lock,
+partial and full release required 33664 original versus 256 revised
+native lock pairs. A competitor failed to take the partially held lock
+at every depth. Both versions completed 40000 updates across four
+threads with 40258 total callbacks including the reentry exercise.
+This stress distribution does not model application recursion depths.
+
+The SPARC V7 control object reproduced 467. A direct thread ID
+comparison grew linked text and unwind data by 380 bytes. Reusing
+the base ownership check limited the increase to 48 bytes, with
+unchanged data and BSS. A first acquisition now pays an extra owner
+check. Verify actual CPU costs, lock handoff and shutdown under load,
+including interactive and headless yield, in integrated qualification.
+No guest or hardware savings established for this change.
+
+Host checks passed for the launcher, 60 bound clients, 168 unchanged
+libraries, dynamic symbols, dependencies and all 3227 hashes and modes.
+Manifest SHA256
+5accddc32888ce33121156a1014bf3da276fc2447b23393529064936fed5183b.
