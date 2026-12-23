@@ -18387,3 +18387,68 @@ storage requests separately from file reads. Check a user override,
 a document with custom UI, explicit reset, read-only and Save As,
 missing providers and existing macro restrictions. Measure latency,
 CPU, paging and RSS. No guest or physical savings established here.
+
+### Document event delivery and view arguments (463)
+
+On the 457 run the shared desktop code being fetched repeatedly
+after the first editor library read included frame loading, controller
+connection and the event and job paths. File overlap includes read-ahead
+and cannot count executions. Source inspection identified work even
+when there was no handler or no view-specific property.
+
+The merged SPARC desktop uses the constant event name table directly.
+Requesting a name no longer constructs a configuration object. Keep
+the actual configuration, listener lifetime and script permission checks
+when bindings are needed. GlobalEventConfig::hasElements tests the
+binding map. Its hasByName also accepts supported events without an
+assignment. Check the former before requesting a property sequence.
+Defer the per-document sequence vector until the first assignment.
+A known unbound name still returns a typed empty sequence. Skip empty
+notifications and check for modern listeners after legacy callbacks
+because the latter may change registrations.
+
+JobExecutor identifies the module outside its mutex only after finding
+enabled jobs. Preserve both aliases, job order, live registry updates,
+timestamp filtering, context matching and job execution. The frame
+loader now moves the two view-only fields into a property sequence
+without building another hash table. The controller reads creation
+arguments and saved view IDs directly from property sequences.
+NamedValueCollection retains the last duplicate, whereas the sequence
+accessor finds the first. Isolate the last row for the duplicate case.
+Keep the other supported UNO record types and the existing view shell
+restoration, including its empty-view side effects.
+
+From lo-replay with the upstream sources, run
+
+    python3 -IB media251/check-document-events251.py "$src"
+
+The host check compiles extracted C++ with test doubles. It compared
+768 combinations of registrations, enabled jobs, source and event,
+skipping 480 module identifications with no jobs. Matching jobs kept
+their order and module result. The checks also covered 1296 document
+assignment and removal histories, all four creation field combinations
+and 4096 sequences with duplicates and invalid values. The script
+execution body matched upstream. These counts are synthetic.
+
+Build all six document-events251.py units with the framework, sfx and
+utl gbuild flags and the 462 split and private header rules. All six
+control objects matched 462. Use the const iterator for the event names
+as the installed enumarray has no const data() overload. Follow 462
+for both links and stages. Dynamic symbol inventories remained 17835
+and 17844. The trial .text increased by 1456 bytes while .data.rel.ro
+and .got each decreased by eight and .bss decreased by 16 bytes.
+The installed executable shrank by 16 bytes including alignment.
+
+Of 3573 stage inputs only the two desktop executables and names.order
+differed. check-desktop-transition251.py reconstructed all 60 clients
+with 20326 call changes, 31238 .data.rel.ro changes and 289 GOT changes.
+The other 168 libraries matched unchanged. Launcher, dependency,
+relocation, ABI, file digest and mode checks passed for 230 office
+images, 16 SDK dependencies and 3227 files. Manifest SHA256
+1532acf49c78a52b828ecb30736c675c1c8e237ca4491ac8fdcbe69ad7c81a17.
+
+On the next integrated run include ordinary open and reopen with
+saved view state, navigation, first and repeated event notification,
+disabled and missing providers and binding changes with existing
+trust restrictions. Compare CPU, reads, paging and RSS. No guest or
+hardware savings have been established for these changes.
