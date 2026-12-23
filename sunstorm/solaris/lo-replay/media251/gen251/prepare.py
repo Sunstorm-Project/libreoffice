@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import runpy
 root=Path('/src/vcl/unx/generic')
 dest=Path(__file__).resolve().parent
 old=Path('/tmp/check/workdir/LinkTarget/Library/libvclplug_genlo.so.objectlist').read_text().split()
@@ -87,6 +88,7 @@ key='if( XGetAtomNames( m_pDisplay, pAtoms, nItems, pAtomNames ) )'
 assert s.count(key)==2
 s=s.replace(key,'''for (unsigned long j=0; j<nItems; ++j)
                 pAtomNames[j] = XGetAtomName(m_pDisplay, pAtoms[j]);''')
+s=runpy.run_path(str(dest/'maximize251.py'))['apply'](s)
 save('wmadaptor',s)
 assert len(replacements)==6
 (dest/'originals.list').write_text(''.join(n+'\n' for n in replacements))

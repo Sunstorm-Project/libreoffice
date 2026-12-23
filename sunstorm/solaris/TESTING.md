@@ -18185,3 +18185,70 @@ Manifest SHA256
 Measure the combined changes on the next SS2 workload. Exercise
 locked and unlocked documents and title and controller updates.
 No runtime RAM, paging, CPU or hardware result for 459 yet.
+
+### Draw scanner lifetime and legacy X maximize coordinates (460)
+
+In run 457, Draw read 179200 scanner library bytes on open, 94208
+on save, 49152 on exit, 175104 on reopen and 53248 on final exit.
+The workload issued no scan. DrawViewShell::Construct created the
+manager and its listener in every view. Keep the service registered.
+Check registration via the process service manager's enumeration when
+the scanner slots need their state. The manager exposes registration
+wrappers without activating the implementation. Create the manager and
+listener together on Select Source or Transfer, reuse the pair for
+the view lifetime and preserve the parent destruction notification.
+A failed creation leaves the next command free to retry.
+
+Run from lo-replay with the original sources. apply-source.sh applies
+draw-scanner.py in place after draw-layout. Its optional second argument
+writes the three files to a private directory for incremental builds.
+
+    python3 -IB media251/check-draw-scanner251.py "$src"
+    python3 -IB media251/gen251/check-maximize251.py "$src/vcl/unx/generic/app/wmadaptor.cxx"
+    python3 -IB ss2-16/check-usage-reports251.py
+    python3 -IB ss2-16/check-service-startup251.py --check-scanner --check-launch-context "$tree" "$setup" "$guest" "$ufs"
+
+The first check compiles the old initialization and the extracted
+command predicates and helpers with counted service doubles. Verified
+eager construction before the change, no startup creation afterwards,
+both commands as first use, registration failure, missing service,
+creation errors, retry, reuse and release. The last command includes
+the deferred checks. It rejects the 457 trace for exactly 550912
+scanner bytes and accepts the old providers alone with --check-deferred
+instead. Synthetic checks rejected absent libscnlo.so, an invalid
+constructor and a single 512-byte read. A zero-read fixture passed.
+
+The old legacy X maximize target on the 1152 by 900 fixture was at
+(4,23) with size 1125 by 870. This used the title height as the right
+border and added the frame offsets twice under dtwm. gen251/prepare.py
+now applies maximize251.py before compiling wmadaptor. Use the right
+border and remove the extra offset for a two-word _MOTIF_WM_INFO
+property of the expected type and format. The NetWM path is unchanged.
+The host model reproduced the old 23-pixel overflow and passed 8640
+cases covering both axes, monitors and missing or invalid properties.
+
+Use the 434 Draw lists and section orders with the 438 link procedure.
+Compile drviewsa with split functions and drviews2 and drviews7 with
+the same split and 415 narrow editor includes as their controls.
+Substitute the three object paths in both the object list and section
+order script. Rebuild wmadaptor with gen251/build.sh flags and replace
+only that path in the 211 native object list. Relink with the 205
+font recipe and its shared unwinder. Original objects and stripped
+raw and visible Draw and shared native plugin controls matched 459
+byte for byte. The candidates retained the same dynamic symbol
+contracts and library dependencies. Repeat lookup-layout251.py,
+lookup-demand251.py and lookup-reuse251.py before staging.
+
+The SS2 stage verified 230 office images, 16 SDK dependencies, all
+3227 files and modes, relocation checks, negative cases and launcher
+tests. Only libsdlo.so (1632 bytes larger) and libvclplug_genlo.so
+(unchanged size) differed. Manifest SHA256
+9d1c7c67807e172e2d52b5a6f11a0d153bf3ee0d322fe519039a150d9c3627b9.
+
+On the next combined run, require zero scanner reads during ordinary
+use. Check command state and first and repeat activation separately
+with service, file and mapping traces. Record latency, CPU, paging and
+RSS, including the unavailable-provider case. Verify that dtwm exposes
+the entire status bar in all three editors, including after restore
+and maximize. Keep an independent reference at matching geometry for
+pixel comparisons. No guest or hardware results for this change yet.

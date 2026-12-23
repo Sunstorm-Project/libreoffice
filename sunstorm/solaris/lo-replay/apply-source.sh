@@ -45,6 +45,7 @@ apply csv-demand
 apply calc-styles
 apply calc-defaults
 apply draw-layout
+apply draw-scanner
 apply draw-geometry
 apply drawing-defaults
 apply alpha-rows
