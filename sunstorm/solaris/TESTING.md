@@ -19191,5 +19191,21 @@ accessors. Dependencies were unchanged. Keep the pair together when staging.
 These checks cover construction and linking. Measure actual first access
 during blank open, editing, saving and reopening, then exercise settings
 changes, captions, tables and comparison twice. The host fixture cannot
-establish how many groups real startup callers request. Integrated package
-and guest measurements remain pending. No RAM or paging reduction credited.
+establish how many groups real startup callers request. Guest measurements remain pending.
+No RAM or paging reduction credited.
+
+The SS2 stage now requires the five additional engine definitions and
+matching UI imports. Against the original UI control the only dependency
+removed is libmsfilterlo.so. Substituting the 477 UI or the 477 engine
+inputs independently must fail before materialization. Both cases failed
+at their respective checks. The complete 478 pair passed relocation checks,
+230 office image and 16 SDK dependency checks, manifest verification and
+the package write guards. Validate required input paths before hashing
+libsolcompat so the empty input guard reports config_extensions.h.
+The pinned digest remains required. The parsed full profile was unchanged.
+
+All 3,227 file names and modes matched 477. Only the Writer libraries
+and soffice.bin changed. Launcher differences were confined to .hash,
+.dynsym and .dynstr with the same 17,844 symbol records by name and value.
+Manifest SHA256
+`571a1b549df648bd31f143ba1603aaa7e7a637b94ca09086e9d4864b6c9f515b`.

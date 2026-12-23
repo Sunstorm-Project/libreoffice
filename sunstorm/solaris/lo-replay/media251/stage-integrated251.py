@@ -105,15 +105,15 @@ def arguments(argv):
                 'keep package output outside the input tree')
         for path in root.rglob('*'):
             require(not path.is_symlink() and (path.is_dir() or path.is_file()), path)
+        argv = ['--'+name for name in flags]
+        for option, path in inputs:
+            require((root/path).exists(), path)
+            argv.extend(('--'+option, str(root/path)))
         # Earlier copies silently lose Writer's static destructors after
         # 1024 registrations. Pin the unindexed private SDK input.
         require(digest(root/'base'/program/'libsolcompat.so.1') ==
                 'd6a98d05c54068fcb2bbcf59383633ffecbc4202b9bfb044e5c8d7fed2b1ef7c',
                 'review the SS2 libsolcompat exit handler implementation')
-        argv = ['--'+name for name in flags]
-        for option, path in inputs:
-            require((root/path).exists(), path)
-            argv.extend(('--'+option, str(root/path)))
         # Use the new installation for the SS2 visibility audit. Explicit
         # --private-tables comparisons still supply a separate control tree.
         parser.set_defaults(private_tables=(None, root/'engine/visible'))
@@ -372,7 +372,19 @@ def assemble(args):
                         'Fontconfig iterator contract changed')
                 added.update(iterators)
                 removed.add('FcPatternEqual')
-            require(old.defs == new.defs and old.needed == new.needed and
+            exports = set()
+            if name == 'libswlo.so':
+                # All callers must agree on the new SwModuleOptions layout.
+                for kind in ('Revision', 'Insert', 'Table', 'Misc', 'Compare'):
+                    method = 'Get' + kind + 'Config'
+                    exports.add(f'_ZNK15SwModuleOptions{len(method)}{method}Ev')
+                ui = program/'libswuilo.so'
+                before, after = (audit['Image'](path) for path in (base/ui, selected[ui]))
+                require(after.refs == before.refs | exports and
+                        after.weak_refs == before.weak_refs and after.defs == before.defs and
+                        after.needed == before.needed - {'libmsfilterlo.so'} and
+                        exports.isdisjoint(old.defs), 'Writer settings UI contract')
+            require(old.defs | exports == new.defs and old.needed == new.needed and
                     'libstdc++.so.6' in new.needed and new.weak_refs <= old.weak_refs and
                     new.refs-old.refs == added and
                     'dl_iterate_phdr' in old.refs-new.refs and
