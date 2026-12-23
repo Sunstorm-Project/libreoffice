@@ -51,6 +51,38 @@ def adapt(root):
 }}
 
 '''+ctor)
+    # The ordinary and HTML groups have independent configuration paths.
+    # A failed load must leave the owning pointer empty for the next request.
+    for kind, uses in [('Revision', 15), ('Insert', 9), ('Table', 23),
+                       ('Misc', 38), ('Compare', 11)]:
+        cls = 'Sw'+kind+'Config'
+        old = 'm_a'+kind+'Config'
+        member = 'm_p'+kind+'Config'
+        getter = 'Get'+kind+'Config()'
+        h = once(h, ('    '+cls).ljust(36)+old+';',
+                 f'    mutable std::unique_ptr<{cls}> {member};\n    {cls}& {getter} const;')
+        if h.count(old) != uses:
+            raise ValueError('unexpected ordinary access to '+old)
+        h = h.replace(old, getter)
+        arg = ''
+        if kind in ('Insert', 'Table'):
+            c = once(c, '    '+old+'(false),\n', '')
+            arg = 'false'
+        c = once(c, ctor, f'''{cls}& SwModuleOptions::{getter} const
+{{
+    if (!{member})
+        {member} = std::make_unique<{cls}>({arg});
+    return *{member};
+}}
+
+'''+ctor)
+    # Keep the HTML rejection and null-option checks ahead of first use.
+    for old in ('        if(eType == OLE_CAP && pOleId)',
+                '        if(pOpt->GetObjType() == OLE_CAP)'):
+        c = once(c, old, '        auto& insert = GetInsertConfig();\n'+old)
+    if c.count('m_aInsertConfig.') != 9:
+        raise ValueError('unexpected caption option access')
+    c = c.replace('m_aInsertConfig.', 'insert.')
     m = once(m, 'GetWebToolbarConfig()   { return m_pWebToolbarConfig.get(); }',
              'GetWebToolbarConfig();')
     a = once(a, '    m_pWebToolbarConfig.reset(new SwToolbarConfigItem( true ));\n', '')

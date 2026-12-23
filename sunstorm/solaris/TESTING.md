@@ -19167,3 +19167,29 @@ inputs. The installed manifest and mode checks passed for 3227 files.
 The transition verifier checked 60 bound clients, 168 unchanged
 libraries, 433 adjusted calls and 143 adjusted data references.
 Host launcher diagnostics passed. Guest qualification remains pending.
+
+### Writer settings on first access (478)
+
+Apply writer-web.py to a clean source tree and run media251/check-writer-web251.py
+with the adapted tree as its argument. The host fixture checks independent
+construction for ordinary and HTML settings, edits, stable references, retry
+after a failed table load and destruction. Caption access retains the HTML
+and null checks before acquiring insert settings.
+
+Rebuild both Writer libraries together because the private layout of
+SwModuleOptions changed. With the 477 inputs the 17 engine and seven UI
+control objects matched byte for byte, as did the stripped raw and visible
+engines and UI. Use the web92 object lists for the UI control. The experimental
+web93 list expects out-of-line methods absent from this engine.
+
+Both new SPARC engine links retained the 579 to 31 constructor grouping.
+The visible engine grew 1,576 bytes and the UI grew 1,456 bytes. The only
+dynamic symbol additions were five matching engine definitions and UI
+imports for the revision, insert, table, miscellaneous and comparison
+accessors. Dependencies were unchanged. Keep the pair together when staging.
+
+These checks cover construction and linking. Measure actual first access
+during blank open, editing, saving and reopening, then exercise settings
+changes, captions, tables and comparison twice. The host fixture cannot
+establish how many groups real startup callers request. Integrated package
+and guest measurements remain pending. No RAM or paging reduction credited.

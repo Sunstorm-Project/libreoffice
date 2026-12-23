@@ -18,23 +18,41 @@ fixture = r'''
 #include <cassert>
 #include <memory>
 #define SW_DLLPUBLIC
-struct SwRevisionConfig {};
-struct SwMiscConfig {};
-struct SwCompareConfig {};
+using OUString = int;
+using sal_uInt16 = unsigned short;
+using SwCompareMode = int;
+int ordinaryInsert, ordinaryTable, revisions, misc, comparisons, changes, alive;
+struct Group {
+    Group() { ++alive; }
+    ~Group() { --alive; }
+    void SetModified() { ++changes; }
+};
+struct SwRevisionConfig : Group {
+    sal_uInt16 m_nMarkAlign = 17;
+    SwRevisionConfig() { ++revisions; }
+};
+struct SwMiscConfig : Group {
+    OUString m_sWordDelimiter = 21;
+    SwMiscConfig() { ++misc; }
+};
+struct SwCompareConfig : Group {
+    SwCompareMode m_eCmpMode = 13;
+    SwCompareConfig() { ++comparisons; }
+};
 int insertLoads, tableLoads, barLoads, modifications;
 bool fail;
 using SwInsertTableOptions = int;
 struct SwInsertConfig {
     int m_aInsTableOpts;
-    explicit SwInsertConfig(bool web):m_aInsTableOpts(web ? 9 : 3){ insertLoads+=web; }
+    explicit SwInsertConfig(bool web):m_aInsTableOpts(web ? 9 : 3){ if (web) ++insertLoads; else ++ordinaryInsert; }
     void SetModified(){ ++modifications; }
 };
 struct SwTableConfig {
     bool m_bInsTableFormatNum, m_bInsTableChangeNumFormat{}, m_bInsTableAlignNum{},
          m_bSplitVerticalByDefault{};
     explicit SwTableConfig(bool web):m_bInsTableFormatNum(web){
-        tableLoads+=web;
-        if(web && fail) throw 1;
+        if (web) ++tableLoads; else ++ordinaryTable;
+        if(fail) throw 1;
     }
     void SetModified(){ ++modifications; }
 };
@@ -43,7 +61,7 @@ struct SwToolbarConfigItem {
 };
 ''' + fields + '''
     SwModuleOptions();
-''' + header[header.index('    bool        IsInsTableFormatNum'):header.index('    const InsCaptionOpt* GetCapOption(bool')] + '''
+''' + header[header.index('    sal_uInt16          GetMarkAlignMode'):header.index('    const Color&    GetMarkAlignColor')] + header[header.index('    const OUString& GetWordDelimiter'):header.index('    //convert word delimiter')] + header[header.index('    bool    IsHideFieldTips'):header.index('    bool    IsUseRsid')] + header[header.index('    bool        IsInsTableFormatNum'):header.index('    const InsCaptionOpt* GetCapOption(bool')] + '''
 };
 struct SwModule {
     std::unique_ptr<SwModuleOptions> m_pModuleConfig;
@@ -55,7 +73,24 @@ int main(){
     SwModule m;
     m.m_pModuleConfig = std::make_unique<SwModuleOptions>();
     auto& o=*m.m_pModuleConfig;
-    assert(!o.IsInsTableFormatNum(false) && o.GetInsTableFlags(false)==3);
+    assert(!alive && !ordinaryInsert && !ordinaryTable && !insertLoads && !tableLoads);
+    o.SetHideFieldTips(true);
+    assert(o.IsHideFieldTips() && !alive && !ordinaryInsert && !ordinaryTable);
+    fail=true;
+    try { o.IsInsTableFormatNum(false); assert(false); } catch(int e){ assert(e==1); }
+    fail=false;
+    assert(!o.IsInsTableFormatNum(false) && !o.IsInsTableFormatNum(false));
+    assert(ordinaryTable==2 && !ordinaryInsert && !alive);
+    assert(o.GetInsTableFlags(false)==3 && ordinaryInsert==1);
+    assert(o.GetCompareMode()==13 && comparisons==1 && !revisions && !misc);
+    o.SetCompareMode(2);
+    assert(o.GetCompareMode()==2 && comparisons==1 && changes==1);
+    o.SetMarkAlignMode(23);
+    assert(revisions==1 && o.GetMarkAlignMode()==23 && changes==2 && !misc);
+    const OUString& saved=o.GetWordDelimiter();
+    assert(saved==21 && misc==1);
+    o.SetWordDelimiter(33);
+    assert(saved==33 && misc==1 && changes==3 && alive==3);
     assert(!insertLoads && !tableLoads && !barLoads);
     fail=true;
     try { o.IsInsTableFormatNum(true); assert(false); } catch(int e){ assert(e==1); }
@@ -76,6 +111,7 @@ int main(){
     auto* first=m.GetWebToolbarConfig();
     assert(first && first==m.GetWebToolbarConfig() && barLoads==1);
     m.m_pModuleConfig.reset();
+    assert(!alive && ordinaryInsert==1 && ordinaryTable==2);
     m.m_pWebToolbarConfig.reset();
     assert(!m.GetWebToolbarConfig() && barLoads==1);
 }
