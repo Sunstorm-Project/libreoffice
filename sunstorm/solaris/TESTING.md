@@ -19057,3 +19057,46 @@ The integrated SS2 package verified 3227 SHA-256 entries. Only
 libreoffice/program/libconfigmgrlo.so changed against 472. Launch
 contracts, standalone diagnostics and failure propagation passed on
 the host. No new guest or physical qualification in this step.
+
+### Optional menu labels, help and edited descriptors (476)
+
+Start from the 475 package. The regular XML rows in the three installed
+menubars have no explicit help or label attributes. Keep only command,
+child, optional details pointer, style and flags inline. Allocate details
+for a nonempty help ID or label, or an arbitrary UNO edit. Copy details
+when a shared vector detaches. Moving a row transfers ownership without
+copying strings. Reading an unlabelled item clears the previous label.
+The SPARC build checks the 16-byte row size at compile time.
+
+Repeat the 470 menu reader comparison against the installed modules
+and 471 manager. Run the same extended harness on both reader fragments.
+The native sanitizer replay with the original upstream reader also
+matched both times. The following live bytes compare the two compact
+readers after parsing, excluding the deferred manager plan.
+
+| Menubar | XML rows | Before | After | Allocation requests in both |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 664 | 85132 | 69900 | 2036 |
+| Calc | 589 | 71750 | 59478 | 1698 |
+| Draw | 505 | 60254 | 49822 | 1403 |
+
+Compare nested frozen snapshots and edited descriptors, including
+label and help preservation after exclusions detach the row vector,
+clearing a previous label, policy changes, overflow, exceptions and
+repeated and reverse activation. Preserve accepted source fragments
+and add the exact 471 reader digest. Refresh twice and reject changed
+inputs. Only menudocumenthandler.cxx changed in the generated overlay.
+
+The control SPARC reader object reproduced 472 byte for byte. Its
+replacement reduces object text by 358 bytes and data by 32 bytes.
+Linked desktop text fell 400 bytes, with data and BSS unchanged.
+The native byte differences are not measurements of guest RAM or
+paging. Custom-labelled menus can allocate extra details per item.
+
+For staging use 475 inputs, the 472 plain desktop name reference
+and both new executable links. Refresh names.order. Only these three
+of 3573 inputs changed. All 3227 hashes and modes passed, along with
+the host launcher and failure checks. The desktop transition checked
+60 bound clients and 168 unchanged libraries, accounting for 18085
+calls, 20217 read-only data relocations and 51 GOT changes. Actual
+guest memory, UI behaviour and paging remain unqualified for 476.

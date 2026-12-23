@@ -179,6 +179,12 @@ static void exercise()
     menuExclude251(view, 1);
     menuExclude251(view, 0);
     assert(view->getCount() == 1 && second->getCount() == 3 && live->getCount() == 3);
+    // The exclusion detached this view. Its optional descriptor still
+    // has both strings, and an unlabelled separator clears prior output.
+    assert(props(view, 0)[1].Value == Any(u"help-id"_ustr));
+    assert(props(view, 0)[3].Value == Any(u"~Open…"_ustr));
+    label = u"old label"_ustr;
+    assert(menuRead251(second, 1, cmd, child, label, style, sep) && sep && label.isEmpty());
     auto nested = sub(view, 0);
     assert(nested->hasElements() && nested->getCount() == 1);
     auto original = sub(live, 2);

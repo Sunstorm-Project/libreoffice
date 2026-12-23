@@ -8,29 +8,47 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
 {
     struct Row
     {
+        // Installed menu rows normally have only an ID and style.
+        // Keep optional XML strings and arbitrary UNO edits off that path.
+        struct Details
+        {
+            OUString help;
+            OUString label;
+            Sequence<PropertyValue> custom;
+        };
         OUString command;
-        OUString help;
         Reference<XIndexContainer> child;
-        OUString label;
+        std::unique_ptr<Details> details;
         sal_Int16 style = 0;
         bool separator = false;
         bool arbitrary = false;
-        Sequence<PropertyValue> custom;
+
+        Row() = default;
+        Row(Row&&) noexcept = default;
+        Row& operator=(Row&&) noexcept = default;
+        Row(const Row& other)
+            : command(other.command), child(other.child),
+              details(other.details ? std::make_unique<Details>(*other.details) : nullptr),
+              style(other.style), separator(other.separator), arbitrary(other.arbitrary) {}
 
         Any descriptor(const Reference<XIndexContainer>& source) const
         {
             if (arbitrary)
-                return Any(custom);
+                return Any(details->custom);
             if (separator)
                 return Any(Sequence<PropertyValue>{comphelper::makePropertyValue(
                     ITEM_DESCRIPTOR_TYPE, css::ui::ItemType::SEPARATOR_LINE)});
 
             Sequence<PropertyValue> props(6);
-            menuProperties251(props, command, help, label, style);
+            const OUString empty;
+            menuProperties251(props, command, details ? details->help : empty,
+                              details ? details->label : empty, style);
             props.getArray()[2].Value <<= source;
             return Any(props);
         }
     };
+
+    static_assert(sizeof(void*) != 4 || sizeof(Row) == 16);
 
     ShareableMutex mutex;
     using Rows = std::vector<Row>;
@@ -99,7 +117,8 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
     {
         Row row;
         row.arbitrary = true;
-        if (!(value >>= row.custom))
+        row.details = std::make_unique<Row::Details>();
+        if (!(value >>= row.details->custom))
             throw IllegalArgumentException(
                 u"Type must be css::uno::Sequence< css::beans::PropertyValue >"_ustr,
                 static_cast<cppu::OWeakObject*>(this), 2);
@@ -170,7 +189,18 @@ public:
                 sal_Int16 style, bool separator)
     {
         ShareGuard lock(mutex);
-        editable().push_back(Row{command, help, child, label, style, separator, false, {}});
+        Row row;
+        row.command = command;
+        row.child = child;
+        row.style = style;
+        row.separator = separator;
+        if (!help.isEmpty() || !label.isEmpty())
+        {
+            row.details = std::make_unique<Row::Details>();
+            row.details->help = help;
+            row.details->label = label;
+        }
+        editable().push_back(std::move(row));
     }
 
     bool compact()
@@ -191,7 +221,10 @@ public:
         if (row.arbitrary)
             return false;
         command = row.command;
-        label = row.label;
+        if (row.details)
+            label = row.details->label;
+        else
+            label.clear();
         style = row.style;
         separator = row.separator;
         child.set(childAt(index).get());
