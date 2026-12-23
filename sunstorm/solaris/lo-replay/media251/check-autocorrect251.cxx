@@ -15,7 +15,7 @@
 using sal_Int32 = std::int32_t;
 using sal_Unicode = char16_t;
 constexpr char16_t cNonBreakingSpace = 0xa0;
-static size_t slices, comparisons, collators;
+static size_t slices, comparisons, collators, expanded, expandedBytes;
 #define EDITENG_DLLPUBLIC
 
 struct OUString : std::u16string {
@@ -97,7 +97,56 @@ static size_t query(const List& list, const OUString& text, int start, int end) 
     std::cout << "#" << hits << ":" << start << '\n';
     return hits;
 }
+static void imported() {
+    for (const OUString& value : std::vector<OUString>{
+             u"a", u"©", u"😀", u"\\U00010000", u"\\U0010ffff", u"ab", u"long",
+             OUString(1,0), OUString(1,0xd800), OUString(1,0xdc00)}) {
+        List list;
+        Word key(u"literal",u"");
+        list.LoadEntry(key.GetShort(),value,true);
+        list.LoadEntry(key.GetShort(),u"duplicate",true);
+        assert(list.ContainsPattern(key.GetShort()));
+        auto removed=list.FindAndRemove(&key);
+        assert(removed && removed->IsTextOnly() && removed->GetLong()==value);
+        list.LoadEntry(key.GetShort(),value,true);
+        assert(query(list,u"absent",0,6)==0);
+        assert(query(list,u"literal",0,7)==1);
+        assert(query(list,u"literal",0,7)==1);
+        list.LoadEntry(u"other",value,false);
+        list.LoadEntry(u"sorted",value,true);
+        for (const auto& item:list.getSortedContent()) {
+            assert(item.GetLong()==value);
+            assert(item.IsTextOnly()==(item.GetShort()!=u"other"));
+            record(item);
+        }
+        list.LoadEntry(u"after",value,true);
+        assert(query(list,u"after",0,5)==1);
+    }
+    List demand;
+    demand.LoadEntry(u"glyph",u"😀",true);
+    demand.LoadEntry(u"unused",u"©",true);
+    expanded = expandedBytes = 0;
+    assert(query(demand,u"none",0,4)==0);
+    assert(expanded==0);
+    assert(query(demand,u"glyph",0,5)==1);
+    assert(query(demand,u"glyph",0,5)==1);
+#ifdef CHECK_PACKED251
+    assert(expanded==1 && expandedBytes==14);
+#endif
+    assert(demand.getSortedContent().size()==2);
+#ifdef CHECK_PACKED251
+    assert(expanded==2 && expandedBytes==26);
+#endif
+    List patterns;
+    patterns.LoadEntry(u".*fox",u"🐾",true);
+    patterns.LoadEntry(u"red.*",u"R",true);
+    patterns.LoadEntry(u"redfox",u"🦊",true);
+    assert(query(patterns,u"redfox",0,6)>=1);
+    assert(query(patterns,u"bluefox",0,7)>=1);
+    assert(query(patterns,u"redbird ",0,7)>=1);
+}
 static void cases() {
+    imported();
     List list;
     assert(list.empty());
     assert(!list.ContainsPattern(u"unused"));
@@ -150,18 +199,24 @@ int main(int argc,char** argv) {
         std::ifstream in(argv[a],std::ios::binary);
         List list;
         std::vector<OUString> keys;
-        size_t inserted=0;
+        size_t inserted=0, searched=0;
+        expanded=expandedBytes=0;
         while(in.peek()!=EOF) {
             auto key=readString(in);
             auto value=readString(in);
             keys.push_back(key);
-            inserted+=list.Insert(Word(key,value))!=nullptr;
+            inserted+=!list.ContainsPattern(key);
+            list.LoadEntry(key,value,true);
         }
         assert(inserted>500);
         for (auto& key:keys) assert(list.ContainsPattern(key));
+        size_t initial=expanded;
         slices=comparisons=collators=0;
         for(int sorted=0;sorted<2;++sorted) {
-            if (sorted) for (auto& w:list.getSortedContent()) record(w);
+            if (sorted) {
+                searched=expanded;
+                for (auto& w:list.getSortedContent()) record(w);
+            }
             for (auto text:{u"example",u"nothing",u"the",u"no",u":smile:",u"1/2/",u"x",u"two words"})
                 for (int repeat=0;repeat<2;++repeat)
                     query(list,text,0,std::char_traits<char16_t>::length(text));
@@ -171,6 +226,7 @@ int main(int argc,char** argv) {
                 query(list,s,0,std::max(0,s.getLength()-1));
             }
         }
-        std::cerr << a << ' ' << inserted << ' ' << comparisons << ' ' << slices << ' ' << collators << '\n';
+        std::cerr << a << ' ' << inserted << ' ' << comparisons << ' ' << slices << ' ' << collators
+                  << ' ' << initial << ' ' << searched << ' ' << expanded << ' ' << expandedBytes << '\n';
     }
 }

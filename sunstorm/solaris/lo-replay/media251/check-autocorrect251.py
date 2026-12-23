@@ -41,6 +41,11 @@ with tempfile.TemporaryDirectory() as tmp:
                     h.index('class EDITENG_DLLPUBLIC SvxAutoCorrectLanguageLists\n')]
         snippet += text[text.index('static bool NonFieldWordDelim('):text.index('\n}', text.index('static bool IsWordDelim('))+2]
         snippet += '\n'+text[text.index('// Keep the list sorted ...'):]
+        if label == 'trial':
+            gate = '        sal_Unicode text[2];'
+            assert snippet.count(gate) == 1
+            snippet = '#define CHECK_PACKED251 1\n' + snippet.replace(
+                gate, '        ++expanded;\n        expandedBytes += value > 0xffff ? 14 : 12;\n' + gate)
         (root/'words.inc').write_text(snippet)
         subprocess.run([os.environ.get('CXX','clang++'), '-std=c++20', '-O1', '-g',
                         '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
@@ -55,4 +60,6 @@ with tempfile.TemporaryDirectory() as tmp:
     for i, path in enumerate(files):
         a,b = stats[0][i], stats[1][i]
         assert a[:3]==b[:3] and 0 < b[3] < a[3] and b[4]<=a[4]
-        print(path.name, a[1], 'shortcuts', a[2], 'comparisons', a[3], '->', b[3], 'input slices')
+        assert b[5] == 0 and b[6] <= b[7] and b[7] > 0
+        print(path.name, b[6], 'expanded by searches of', b[7], 'packed values,',
+              b[8], 'modeled bytes before searches,', a[1], 'shortcuts', a[2], 'comparisons', a[3], '->', b[3], 'input slices')

@@ -19762,3 +19762,55 @@ matched 488. Only pipewake/libuno_sal.so.3 changed. Host launcher
 checks passed including failure propagation. Manifest SHA256 is
 119cb71d2cee5d79072e14d436b46e059434ab876bbf46081ac0d37427a7cd9f.
 The 489 guest used the earlier sizing. No runtime savings claim.
+
+### AutoCorrect replacement storage (491)
+
+Rebuild the 384 EditEngine overlay via input-demand251.py. The
+source profile from 487 reproduced svxacorr.o byte for byte when
+compiled as svxacorr.cxx. Replace objects/overlay/1061/svxacorr.o
+only after checking the control. Use a separate profile, rebuild
+the independent control, then run class-runtime251.sh. Rebuild the
+plain program and refresh the 490 desktop name order against the
+487 plain program before staging. The SHA256 values are
+
+    fa14b00f21fc0dbcfdbe498a4e88cae8d4252be9477cc7e22f3ba5b53553c138  control.o
+    1f4079c11cea148fa11c2d7179ed14a032fc83e988396867d8fb29c4f6290f68  next.o
+
+Run check-autocorrect251.py as in 384. LoadEntry now exercises
+the XML import path after text and formatting have been resolved.
+The private hash entry stores a single nonzero UTF-16 unit or a
+surrogate pair in the three spare bytes following the word flag.
+The SPARC build asserts the size at compile time. Sorted entries,
+rich text, wildcards and ordinary Insert keep their original values.
+The shortcut alone determines hash and equality. A miss and a
+continuation scan must leave unrelated values packed. A successful
+literal match materializes the result once. Removal and full
+enumeration must expose the original replacement.
+
+The host ASan and UBSan comparison matched upstream output including
+sorted lists, iterator copies, duplicate keys, removals, wildcard
+precedence, embedded NUL, isolated surrogates and both supplementary
+range endpoints. The host adapters model string and locale services.
+The counts below use the same sampled searches as 384 before sorting.
+
+| List | Packed on import | Expanded by searches | Modeled string bytes avoided before searches |
+| --- | ---: | ---: | ---: |
+| en-AU | 1583 | 52 | 21134 |
+| en-GB | 1628 | 55 | 21718 |
+| en-US | 1585 | 53 | 21158 |
+| en-ZA | 169 | 5 | 2154 |
+
+These estimates use the 490 sizing of 12 or 14 bytes per request.
+The XML decoder still creates temporary strings. The retained string
+model excludes allocator rounding, page reuse and importer filtering.
+
+Checked 3769 input and SDK hashes. The desktop .text grew by 1028
+bytes and .eh_frame by 100. The .rodata, .data, .dynstr and .dynsym
+sizes matched. All 3227 package paths and modes matched 490. The
+executable and 60 bound clients changed. Checked 12840 calls and
+33060 data references. The first simulated Writer launch exceeded
+the harness's eight-second timeout. The unchanged harness passed on
+repeat including all six launches, standalone diagnostics and failure
+propagation. The cause of the timeout is undetermined. The manifest
+SHA256 is 78cc4e502db5496cda70fbf4632c78be5df580ce2ecd544b25fd526ee68943c4.
+No guest or physical RAM reduction has been measured for this build.
