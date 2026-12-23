@@ -127,6 +127,11 @@ def arguments(argv):
         require(digest(root/'base'/program/'libsolcompat.so.1') ==
                 'd6a98d05c54068fcb2bbcf59383633ffecbc4202b9bfb044e5c8d7fed2b1ef7c',
                 'review the SS2 libsolcompat exit handler implementation')
+        # The old watcher reports samples but omits available251 before
+        # launch. A valid package must support the launch context check.
+        require(digest(root/'native/watch251') ==
+                'c5c5043a8e4450d9959f05807f0f023e66a49b4ff2c4398b6f282f618d389102',
+                'review the SS2 phase watcher')
         # Use the new installation for the SS2 visibility audit. Explicit
         # --private-tables comparisons still supply a separate control tree.
         parser.set_defaults(private_tables=(None, root/'engine/visible'))

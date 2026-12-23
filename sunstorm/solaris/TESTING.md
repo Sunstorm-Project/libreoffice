@@ -19232,5 +19232,28 @@ DocColor on both accesses. Changing the pinned Calc visibility value
 was rejected. The defaults file shrank from 9,552 to 537 bytes. The host
 allocator reported 51,066 versus 29,178 bytes retained across the first
 scheme lookup in the paired process. This is a host diagnostic with
-the control first. Integrated staging, SPARC memory, paging and visual
-checks remain pending after loss of the temporary 478 assembly.
+the control first. SPARC memory, paging and visual checks remain pending.
+
+After temporary host storage was cleared, restore the archived 361
+inputs and SDK against INPUTS.sha256 (6,887 entries). The original
+361 plain executable reproduced the first digest in desktop/names.order.
+The newer desktop had exactly the 11 reviewed symbol removals from
+word_exports, metadata_exports and script_contract. Rebind surviving
+names outside the current lookup prefix, validate probe costs and replay
+the output permutation against its executable and result hashes.
+
+Using the same recovered inputs, the 478 recipe at b05898873 produced
+manifest b0382a0f98f1545ed1d59252deab4e0a1a114e0d31cbcc615c78bea7b71979c3.
+This differs from the historical 478 digest. The underlying difference
+has not been fully isolated. Use the paired rebuild for comparisons.
+The 479 recipe changed only the automatic scheme file. The archived
+watcher lacked the available251 sample expected by the launch context
+test. Rebuild with watch251.sh as in 422 and require the digest of
+the resulting private SPARC binary. The SS2 argument check accepted
+the rebuild and rejected the old input. This second change affected only
+watch251. All 3,227 installed file modes matched in the three builds.
+The final stage checked 230 office images and 16 SDK dependencies.
+check-launch251.py passed six simulated launches and failure cases.
+check-usage-reports251.py passed ten host tests. The integrated 479
+manifest SHA256 is
+`fec3adb59b7fdf2d58b33cb666df9e98249734735d26e1ac9ced6efc28979cbe`.
