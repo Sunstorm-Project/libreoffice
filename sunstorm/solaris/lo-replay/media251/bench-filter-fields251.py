@@ -31,7 +31,7 @@ def measure(binary, root, groups=False):
     return calls, 1000*ticks/rate, end-start
 
 
-def compare(before, old, after, new, groups=False):
+def compare(before, old, after, new, groups=False, reuse=False):
     if groups and old != new:
         raise ValueError('use the same registry for both group layouts')
     data = {'prior': [], 'indexed': []}
@@ -54,14 +54,36 @@ def compare(before, old, after, new, groups=False):
         for i in (3, 4, 5):
             if max(r[i] for r in data['indexed']) > min(r[i] for r in data['prior']):
                 raise ValueError('growth in '+labels[i])
-        if len({r[7:] for rows in data.values() for r in rows}) != 1:
+        if reuse:
+            # Only the explicit snapshot sharing trial may change object
+            # counts. Its separate readers must agree on every logical field.
+            populations = []
+            for rows in data.values():
+                distinct = {r[7:] for r in rows}
+                if len(distinct) != 1:
+                    raise ValueError('unstable property populations')
+                populations.append(distinct.pop())
+            if not all(0 < b < a for a, b in zip(*populations, strict=True)):
+                raise ValueError('expected fewer retained properties at both stages')
+        elif len({r[7:] for rows in data.values() for r in rows}) != 1:
             raise ValueError('different property populations')
     else:
         assert max(r[0] for r in data['indexed']) < min(r[0] for r in data['prior'])
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--groups']:
+    if sys.argv[1:2] == ['--reuse']:
+        before, after, root, first, second = (Path(x).resolve(strict=True) for x in sys.argv[2:])
+        if first.samefile(second) or before.samefile(after):
+            raise ValueError('need independent control and candidate binaries')
+        env = dict(os.environ, LD_LIBRARY_PATH='/tmp/check/instdir_for_build/program',
+                   CONFIGURATION_LAYERS=f'xcsxcu:{root.as_uri()} res:{root.as_uri()}',
+                   UBSAN_OPTIONS='halt_on_error=1')
+        reference = subprocess.check_output([first], env=env)
+        if not reference or reference != subprocess.check_output([second], env=env):
+            raise ValueError('logical property values changed')
+        compare(before, root, after, root, groups=True, reuse=True)
+    elif sys.argv[1:2] == ['--groups']:
         before, after, root = (Path(x).resolve(strict=True) for x in sys.argv[2:])
         compare(before, root, after, root, groups=True)
     else:

@@ -26,6 +26,12 @@ for file in "${objects[@]}"; do test -f "$(basename "$file")"; done
 libs=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
       -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3
       -l:libuno_sal.so.3)
+if [[ ${6:-} == values ]]; then
+    c++ "${flags[@]}" -DSST251_COMPARE_VALUES -no-pie "$here/check-filter-discovery251.cxx" ./*.o "${libs[@]}" -o test-values
+    CONFIGURATION_LAYERS="xcsxcu:file://$4 res:file://$4" UBSAN_OPTIONS=halt_on_error=1 ./test-values >values.bin
+    test -s values.bin
+    exit 0
+fi
 if [[ ${6:-} == names ]]; then
     mode=()
     if grep -q 'Data::name251' "$tree/configmgr/source/valueparser.cxx"; then

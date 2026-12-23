@@ -18999,3 +18999,61 @@ fixture comparisons showed 7262 initial requests on both sides and
 475896 versus 475880 initial live bytes. The existing request reduction
 gate failed. Keep the production allocator unchanged. No guest result
 or reduction in paging is claimed.
+
+### Reusing frozen configuration defaults (475)
+
+Start with the 456 configuration tree and the 472 package inputs.
+Run config-node-build251.sh with config-reuse, then the paired
+document-link251.py procedure from 456, keeping the 469 filters.
+Build both at the same path. Compare all four control links with 456,
+and every other library between runs. Copy the new configuration
+control to inputs/libraries as well as runtime/documents/control.
+The first stage correctly rejected the 456 copy left in libraries.
+All 71 generated headers and sources matched the cross-build.
+The ordered SPARC provider added 213 text bytes. Data and BSS were
+unchanged. Both placement models used 53 pages and 790 phase pages.
+
+Packed schema fields now check the same typed, nillable and layer-aware
+slot as ordinary properties before constructing a node. An unpublished
+template clone freezes its private fields directly and retains already
+frozen defaults. The usual iterator would detach them on dereference.
+Both XCU paths use this operation. Normal edits and external descriptor
+reads still pass through their existing ownership checks.
+
+Run the 456 discovery, schema and access tests. For each build link the
+values fixture with check-schema-branches251.sh using arguments lists,
+the directory containing that build's 31 native sanitizer objects,
+the reference registry, the common registry, a dash and values.
+Pass bench-filter-fields251.py --reuse the two test-discovery paths,
+common registry and both test-values paths, control first in each pair.
+Use the same absolute registry path for all observations.
+
+The original --groups comparison rejected the changed physical property
+counts as designed. Keep that check for layout changes. The --reuse
+comparison additionally requires different binaries, equal nonempty
+typed field streams and repeatable reductions at both property samples.
+All 2673 filter fields and 1850 type fields matched including order,
+names and values. Both 261-path passes, 1724 access records, sibling
+edits, failed provider reads, listener callbacks, malformed schemas,
+50000 directory operations and repeat lookups passed.
+
+| Native sanitizer fixture, ten alternating observations | 456 | 475 |
+| --- | ---: | ---: |
+| Initial requests | 7262 | 7256 |
+| Initial live bytes | 476592 | 464380 |
+| After discovery and repeat | 620456 | 608244 |
+| After expansion | 869924 | 865872 |
+| Initial properties | 903 | 655 |
+| Expanded properties | 3455 | 3324 |
+| Discovery requests | 3787 | 3787 |
+
+A separate diagnostic incremented counters in the PropertyNode
+constructor and clone method, reporting at each properties() call.
+Initial construction calls fell from 334 to 268 and clones from
+882 to 544. Discovery CPU ranges overlapped. These native observations
+include fixture memory and do not establish Solaris residency or paging.
+
+The integrated SS2 package verified 3227 SHA-256 entries. Only
+libreoffice/program/libconfigmgrlo.so changed against 472. Launch
+contracts, standalone diagnostics and failure propagation passed on
+the host. No new guest or physical qualification in this step.

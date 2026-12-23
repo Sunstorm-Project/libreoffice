@@ -103,6 +103,9 @@ public:
 #include "check-config-access251.inc"
 #endif
 
+#ifdef SST251_COMPARE_VALUES
+#include "check-default-values251.inc"
+#endif
 int main(int argc, char**)
 try {
     rtl::Reference<MissingProvider> missing(new MissingProvider);
@@ -118,6 +121,11 @@ try {
         u"/org.openoffice.TypeDetection.Types/Types"_ustr, u"en-US"_ustr, false),
         {u"PreferredFilter"_ustr, u"DetectService"_ustr, u"URLPattern"_ustr,
          u"Extensions"_ustr, u"Preferred"_ustr, u"ClipboardFormat"_ustr}, {}};
+#ifdef SST251_COMPARE_VALUES
+    checkRecords251(filters, 243);
+    checkRecords251(types, 185);
+    return std::fflush(stdout) || std::ferror(stdout);
+#endif
     if (argc == 3) {
         auto writer = filters.open(u"writer8"_ustr);
         for (int i = 0; i != 2; ++i) {
