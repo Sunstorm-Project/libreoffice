@@ -18916,3 +18916,62 @@ Host package checks covered 60 bound clients, 168 unchanged libraries,
 launcher selection, diagnostic failures and 3227 hashes and modes.
 Manifest SHA256
 05d4cfd8cd7972db2b55b360bc5b74b5fdd68ba6e9ae62e47d4ab4b9201c6210.
+
+### Live allocation page coverage across the shared desktop (473)
+
+Repeat 311–313 with the 472 package, the unchanged 405 guest helper
+and a rebuilt private heap-events251 plugin. Use the plugin headers
+for the SS2 test emulator (QEMU 10.2.50, plugin API 6). This diagnostic
+runs separately from the production installation.
+
+At every marker the host sorts observed live blocks by address and
+removes gaps of complete unused 8192-byte regions. It emits an
+anonymous position prefixed by @ and a dense8192 marker. Ordinals
+restart at each snapshot. Never use them to track page identity
+between phases. Neither absolute allocation addresses nor guest data
+are recorded. The existing size, birth marker and PC fields remain.
+
+Use heap-report251.py with --pages to require this format. Without
+the flag it detects the first phase and still accepts legacy traces.
+In pages.tsv compare each width independently. The [all] row is the
+union of occupied pages. A group row counts only pages attributed to
+that single group. A page containing several groups appears once in
+[shared]. Blocks up to 64 bytes count as small. Mixed age means both
+startup and later allocations on a page. Quarter occupancy includes
+the boundary. Zero-size requests cover no bytes. Overlap is the sum
+of requested lengths minus their union and may indicate stale probe
+records. Always report unmatched frees and replacements alongside it.
+
+Uncovered space includes allocator headers, alignment and allocations
+outside the probe. Occupancy cannot identify residency, dirty state
+or the number of pages that could be returned to Solaris. SAL backing
+chunks can themselves contain multiple strings. Do not add byte totals
+from this report to RSS or treat them as independent memory savings.
+
+The host C replay with ASan and UBSan exercised gaps, address order,
+overlap, zero length and overflow. The Python test compares ranges
+with independent byte sets at 4096 and 8192 bytes. An unbooted QEMU
+plugin load and exit produced end 0 0 0. Replaying 405 with the legacy
+reader reproduced all 25 phase summary rows. No page counts can be
+derived from that earlier trace.
+
+The 64 MiB emulated SS2 completed all six launches and 25 samples.
+Saved content and all seven Draw preview comparisons passed against
+464. Of 25 frames, 24 matched exactly. Writer open differed only at
+x=256..257 and y=220..235, a solid black rectangle on white consistent
+with a blinking caret. Deferred service checks passed. The first setup
+used the wrong login helper directory. A subsequent attempt lacked
+executed markers. Discard both attempts. The pairing guard now rejects
+that incomplete diagnostic before boot and passed six host cases.
+
+| Open | Live requested B (405 to 473) | Occupied 4 KiB regions | At most 25% covered | Overlap B | Unmatched / replaced |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 2205605 to 1913161 | 519 | 5 | 48 | 2 / 47 |
+| Writer | 2084685 to 1781916 | 479 | 0 | 252 | 1 / 50 |
+| Draw | 2944971 to 2491557 | 676 | 3 | 1930 | 5 / 158 |
+
+405 and 473 used different packages and window geometry. All 25 live
+request totals decreased. This comparison cannot isolate any change.
+SAL 2032-byte chunks and configuration were the largest groups in
+each open sample. Investigate their retention before allocator tuning.
+The probe provides no evidence of a paging improvement at 16 MiB.

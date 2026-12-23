@@ -168,8 +168,71 @@ def write_cohorts(stream, checkpoints, index, previous, current):
         print(checkpoints[index], checkpoints[born], bucket, size, blocks, sep='\t', file=stream)
 
 
-def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=None):
+def occupied(rows, width):
+    """Count the union of requested ranges, including overlapping probe records."""
+    previous, limit = -1, 0
+    pages = {}
+    for base, size, startup, group in rows:
+        end = base + max(1, size)
+        if (base <= previous or base // 8192 > limit or end > 1 << 32
+                or size < 0 or width not in (4096, 8192)):
+            raise ValueError('invalid compact allocation range')
+        previous = base
+        limit = max(limit, (end + 8191) // 8192)
+        if not size:
+            continue
+        for number in range(base // width, (end-1) // width + 1):
+            lo = max(base, number * width)
+            hi = min(end, (number + 1) * width)
+            used, right, origin, owner, small = pages.get(number, (0, 0, startup, group, True))
+            pages[number] = (used + max(0, hi - max(lo, right)), max(right, hi),
+                             origin if origin == startup else None,
+                             owner if owner == group else None, small and size <= 64)
+    return pages
+
+
+def page_report(tag, rows, stream):
+    # An exclusive page has just one observed subsystem, even if several
+    # distinct allocation sites contribute. Shared pages appear only once.
+    live = sum(size for _, size, _, _ in rows)
+    for width in (4096, 8192):
+        pages = occupied(rows, width)
+        stats = {}
+        for used, _, startup, owner, small in pages.values():
+            for label in ('[all]', owner if owner is not None else '[shared]'):
+                a = stats.setdefault(label, [0]*8)
+                a[0] += 1
+                a[1] += used
+                a[2] += width - used
+                a[3] += 4 * used <= width
+                a[4] += small
+                a[5] += startup is True
+                a[6] += startup is False
+                a[7] += startup is None
+        total = stats.setdefault('[all]', [0]*8)
+        if total[1] > live or sum(total[5:]) != len(pages):
+            raise ValueError('inconsistent page union')
+        for label, values in sorted(stats.items()):
+            print(tag, width, label, *values, live-total[1] if label == '[all]' else '-',
+                  sep='\t', file=stream)
+
+
+def coordinates(row):
+    if len(row) < 3 or not row[2].startswith('@'):
+        raise ValueError('missing compact allocation position')
+    base = int(row.pop(2)[1:], 16)
+    if base < 0:
+        raise ValueError('negative compact allocation position')
+    return base
+
+
+def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=None, pages=None):
     tokens = next(trace).split()
+    positions = []
+    if pages is not None and tokens[-1:] == ['dense8192']:
+        tokens.pop()
+    elif pages is not None:
+        raise ValueError('need page-enabled heap trace')
     if len(tokens) != 10 or tokens[0] != 'phase':
         raise ValueError(f'{tag}: {tokens}')
     launch, actual, live, blocks, high, calls, churn, missed, replaced = map(int, tokens[1:])
@@ -189,6 +252,8 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
         filters, stream = frames
     for _ in range(blocks):
         row = next(trace).split()
+        if pages is not None:
+            base = coordinates(row)
         if not 2 <= len(row) <= 12:
             raise ValueError('bad stack')
         born, size = map(int, row[:2])
@@ -210,6 +275,8 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
         caller_site = next((pos for name,pos in stack if name == caller), 'none')
         key = group, caller, direct, site, caller_site
         bucket = subsystem(caller, direct, size)
+        if pages is not None:
+            positions.append((base, size, born == start, bucket))
         retained = cohorts.setdefault((born - start, bucket), [0, 0])
         retained[0] += size
         retained[1] += 1
@@ -236,6 +303,8 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
         for queries in filters.values():
             for query, _ in queries:
                 print(tag, query, sizes_by_frame[query], hits[query], sep='\t', file=stream)
+    if pages is not None:
+        page_report(tag, positions, pages)
     if totals is not None:
         for label,stats in sorted(groups.items(), key=lambda r: (-r[1][0],r[0])):
             print(tag, label, *stats, sep='\t', file=totals)
@@ -246,7 +315,7 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
     return launch, owners, sites, small, cohorts
 
 
-def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifetimes, frames=None):
+def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifetimes, frames=None, pages=None):
     _, objects = core['layout']((program/'soffice.bin').read_bytes(), link)
     groups, tags = phases()
     if (vm/'tags52').read_text().splitlines() != [f'{i} {tag}' for i,tag in enumerate(tags, 1)]:
@@ -259,6 +328,10 @@ def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifet
     if frames:
         print('tag', 'frame', 'live_B', 'blocks', sep='\t', file=frames[1])
     print('tag', 'birth_interval', 'group', 'live_B', 'blocks', sep='\t', file=lifetimes)
+    if pages is not None:
+        print('tag', 'width', 'group', 'pages', 'covered_B', 'uncovered_B',
+              'quarter_or_less', 'small_only', 'startup_only', 'later_only',
+              'mixed_age', 'overlap_B', sep='\t', file=pages)
     with tracefile.open() as trace:
         for seq,(app, mode, first, checkpoints) in enumerate(groups, 1):
             folder = vm / ('results' if app == 'calc' else 'warm-'+app)
@@ -269,7 +342,7 @@ def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifet
             previous = {}
             for phase,tag in enumerate(checkpoints,first):
                 number, owners, sites, small, current = summarize(
-                    trace, first, phase, resolve, tag, details, totals, frames)
+                    trace, first, phase, resolve, tag, details, totals, frames, pages)
                 if number != seq:
                     raise ValueError(f'unexpected process {number}')
                 write_cohorts(lifetimes, checkpoints, phase - first, previous, current)
@@ -279,9 +352,15 @@ def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifet
                         print(tag, label, n, name, sep='\t', file=paths)
         # After Draw's final reopen, the plugin also snapshots process teardown.
         last = next(trace).split()
-        if last[:3] != ['phase','6','31']:
+        if pages is not None:
+            if last[-1:] != ['dense8192']:
+                raise ValueError('missing final page marker')
+            last.pop()
+        if len(last) != 10 or last[:3] != ['phase','6','31']:
             raise ValueError('missing final phase')
         final = [next(trace).split() for _ in range(int(last[4]))]
+        if pages is not None:
+            occupied([(coordinates(row), int(row[1]), False, '') for row in final], 8192)
         if (sum(int(row[1]) for row in final) != int(last[3]) or
                 next(trace).split() != ['end','6','1','0'] or trace.read()):
             raise ValueError('invalid end of trace')
@@ -295,16 +374,27 @@ if __name__ == '__main__':
     parser.add_argument('--frame', action='append', default=[], metavar='OBJECT[=SYMBOL_FRAGMENT]',
                         help='Match an exact reported object at any stack depth. Optional symbol '
                              'substring needs --symbols for that library. Totals may overlap.')
+    parser.add_argument('--pages', action='store_true',
+                        help='Require dense8192 records and write live allocation coverage')
     args = parser.parse_args()
     symbols = {p.name: functions(args.program, p) for p in args.symbols}
     filters = frame_filters(args.frame, symbols)
+    # Always report coverage for new diagnostics. --pages also rejects
+    # legacy traces when a caller explicitly needs the coverage columns.
+    with args.trace.open() as probe:
+        next(probe)
+        dense = next(probe).split()[-1:] == ['dense8192']
+    if args.pages and not dense:
+        raise ValueError('need page-enabled heap trace')
     args.report.mkdir()
+    from contextlib import nullcontext
     with ((args.report/'sites.tsv').open('x') as details,
           (args.report/'paths.tsv').open('x') as paths,
           (args.report/'groups.tsv').open('x') as totals,
-          (args.report/'lifetimes.tsv').open('x') as lifetimes):
+          (args.report/'lifetimes.tsv').open('x') as lifetimes,
+          ((args.report/'pages.tsv').open('x') if dense else nullcontext()) as pages):
         def report(frames=None):
-            analyze(args.vm, args.program, args.link, details, paths, totals, args.trace, symbols, lifetimes, frames)
+            analyze(args.vm, args.program, args.link, details, paths, totals, args.trace, symbols, lifetimes, frames, pages)
 
         if filters:
             with (args.report/'frames.tsv').open('x') as stream:

@@ -37,6 +37,31 @@ int main(void)
     send_event(6, 0, 0, 0, 9);
     send_event(1, 0, 16, 32, 8);
     assert(failures == 2);
+    // Page positions are local to one marker. Exercise unsigned ordering,
+    // holes, overlap, crossing 8 KiB and the last byte of the address space.
+    g_hash_table_remove_all(blocks);
+    long offset = ftell(out);
+    assert(offset >= 0);
+    send_event(1, 0, 0xffffff00, 256, 9);
+    send_event(1, 0, 0x101ff0, 32, 9);
+    send_event(1, 0, 0x102008, 8, 9);
+    send_event(1, 0, 0x202000, 0, 9);
+    snapshot();
+    assert(fseek(out, offset, SEEK_SET) == 0);
+    char line[160];
+    assert(fgets(line, sizeof(line), out));
+    assert(!strcmp(line, "phase 2 9 296 4 296 4 296 0 0 dense8192\n"));
+    const char *expected[] = {"9 32 @1ff0 10020\n", "9 8 @2008 10020\n",
+                              "9 0 @4000 10020\n", "9 256 @7f00 10020\n"};
+    for (unsigned i = 0; i < G_N_ELEMENTS(expected); ++i) {
+        assert(fgets(line, sizeof(line), out));
+        assert(!strcmp(line, expected[i]));
+    }
+    assert(!fgets(line, sizeof(line), out));
+    assert(fseek(out, 0, SEEK_END) == 0);
+    send_event(1, 0, 0xfffffff8, 9, 9);
+    snapshot();
+    assert(failures == 3);
     g_hash_table_destroy(blocks);
     fclose(out);
     puts("heap events checked lifetime, resize, address reuse, phase gaps, reset and failures");

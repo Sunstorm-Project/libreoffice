@@ -21,6 +21,15 @@ esac
 grep -qx "ram_MiB=$ram" "$vm/test-mode.txt"
 grep -qx "role=$role" "$vm/test-mode.txt"
 grep -qx disk_bytes_per_second=4194304 "$vm/test-mode.txt"
+# phase52 is the host plugin's one-byte marker. Check the pairing
+# before typing a command or creating any per-editor results.
+if [[ -e "$vm/phase52" || ${SST251_EXECUTED:-0} == 1 ]]; then
+    if [[ ${SST251_EXECUTED:-0} != 1 || ! -f "$vm/phase52" || ! -w "$vm/phase52" ]] ||
+       [[ $(wc -c <"$vm/phase52") -ne 1 ]]; then
+        echo "SS2 phase tracing requires SST251_EXECUTED=1 and a writable one-byte phase52" >&2
+        exit 2
+    fi
+fi
 mkdir "$dest"
 out=$dest/$app
 type_text(){ python3 keys.py "$vm" "$1" 2; }

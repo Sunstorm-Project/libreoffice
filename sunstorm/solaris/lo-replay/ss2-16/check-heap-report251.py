@@ -83,3 +83,39 @@ for old, new in [(cohorts, [81, 1]), (cohorts, [80, 2]), ({}, [0, 1])]:
         continue
     raise AssertionError('an earlier cohort grew')
 print('heap trace reader checked 6 launches, 25 checkpoints, cohorts, call chains and malformed inputs')
+
+# Compare against an independent byte-level union, including a record
+# replaced without a matching free. An empty allocation covers no bytes.
+dense = ['phase 3 12 296 4 296 4 296 0 1 dense8192',
+         '11 32 @1ff0 1', '12 8 @2008 3', '12 0 @4000 3', '12 256 @7f00 3']
+pages = StringIO()
+with redirect_stdout(StringIO()):
+    api['summarize'](iter(dense), 11, 12, stack.__getitem__, 'writer-edit',
+                     StringIO(), pages=pages)
+assert pages.getvalue().splitlines() == [
+    'writer-edit\t4096\t[all]\t3\t288\t12000\t3\t2\t1\t1\t1\t8',
+    'writer-edit\t4096\t[shared]\t1\t16\t4080\t1\t1\t0\t0\t1\t-',
+    'writer-edit\t4096\tlibsc\t1\t16\t4080\t1\t1\t1\t0\t0\t-',
+    'writer-edit\t4096\tother.so\t1\t256\t3840\t1\t0\t0\t1\t0\t-',
+    'writer-edit\t8192\t[all]\t3\t288\t24288\t3\t2\t1\t1\t1\t8',
+    'writer-edit\t8192\t[shared]\t1\t16\t8176\t1\t1\t0\t0\t1\t-',
+    'writer-edit\t8192\tlibsc\t1\t16\t8176\t1\t1\t1\t0\t0\t-',
+    'writer-edit\t8192\tother.so\t1\t256\t7936\t1\t0\t0\t1\t0\t-']
+for width in (4096, 8192):
+    for pairs in ([], [(0, 0)], [(0, 8192)], [(8, 16384), (32, 88), (16000, 2048)],
+                  [(256, 64), (320, 64), (4500, 1), (8191, 129), (8192, 1024)]):
+        occupied = api['occupied']([(pos,n,True,'a') for pos,n in pairs],width)
+        seen = set().union(*(range(pos,pos+n) for pos,n in pairs))
+        assert {k:row[0] for k,row in occupied.items()} == {
+            k:sum(x//width == k for x in seen) for k in {x//width for x in seen}}
+for bad in (edit, dense[:1]+dense[2:3]+dense[1:2]+dense[3:],
+            *[[line.replace('@2008', value) for line in dense]
+              for value in ('@1ff0', '@-1', '@ffffffff', '@abcdef', '2008')]):
+    try:
+        with redirect_stdout(StringIO()):
+            api['summarize'](iter(bad), 11, 12, stack.__getitem__, 'writer-edit',
+                             StringIO(), pages=StringIO())
+    except ValueError:
+        continue
+    raise AssertionError('invalid positions accepted')
+print('page union, sparse pages, cohorts, mixed owners and malformed positions passed')

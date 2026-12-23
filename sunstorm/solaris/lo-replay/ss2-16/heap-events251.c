@@ -18,21 +18,36 @@ static GByteArray *buf;
 static unsigned current, ready, tests, starts, failures, unknown, replaced;
 static guint64 live, high, calls, churn;
 
+static gint address_order(gconstpointer left, gconstpointer right)
+{
+    guint a = GPOINTER_TO_UINT(left), b = GPOINTER_TO_UINT(right);
+    return (a > b) - (a < b);
+}
+
 static void snapshot(void)
 {
-    fprintf(out, "phase %u %u %llu %u %llu %llu %llu %u %u\n", starts, current,
+    fprintf(out, "phase %u %u %llu %u %llu %llu %llu %u %u dense8192\n", starts, current,
             (unsigned long long)live, g_hash_table_size(blocks), (unsigned long long)high,
             (unsigned long long)calls, (unsigned long long)churn, unknown, replaced);
-    GHashTableIter it;
-    gpointer p;
-    g_hash_table_iter_init(&it, blocks);
-    while (g_hash_table_iter_next(&it, NULL, &p)) {
-        struct allocation *a = p;
-        fprintf(out, "%u %u", a->born, a->size);
+    /* Sort only on the host. Drop every unoccupied 8 KiB region,
+     * retaining offsets for both 4 KiB and 8 KiB accounting. The
+     * resulting coordinates are local to this single snapshot. */
+    GList *keys = g_list_sort(g_hash_table_get_keys(blocks), address_order);
+    guint64 limit = 0, skipped = 0;
+    for (GList *item = keys; item; item = item->next) {
+        struct allocation *a = g_hash_table_lookup(blocks, item->data);
+        guint64 base = GPOINTER_TO_UINT(item->data);
+        guint64 page = base / 8192;
+        guint64 end = base + (a->size ? a->size : 1);
+        if (end > (G_GUINT64_CONSTANT(1) << 32)) ++failures;
+        if (page > limit) skipped += page - limit;
+        limit = MAX(limit, (end + 8191) / 8192);
+        fprintf(out, "%u %u @%x", a->born, a->size, (guint32)(base - skipped * 8192));
         for (unsigned i = 0; i < 10 && a->pc[i]; ++i)
             fprintf(out, " %x", a->pc[i]);
         fputc('\n', out);
     }
+    g_list_free(keys);
     fflush(out);
 }
 
