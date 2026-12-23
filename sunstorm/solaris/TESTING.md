@@ -19100,3 +19100,70 @@ the host launcher and failure checks. The desktop transition checked
 60 bound clients and 168 unchanged libraries, accounting for 18085
 calls, 20217 read-only data relocations and 51 GOT changes. Actual
 guest memory, UI behaviour and paging remain unqualified for 476.
+
+### Page placement across multiple operation lengths (477)
+
+Use the 418 reference desktop/profile and linked directories with the
+original SS2 64 MiB emulation trace, and the 476 desktop/profile and
+linked directories for the build inputs. Keep body, the portable and
+expanded order.ld files, trial/exec.map and trial/soffice.bin. Include
+the control map and binary for verification. Run from media251.
+
+    python3 -IB check-desktop-runs251.py
+    python3 -IB desktop-runs251.py arrange "$reference" "$current" "$guest" "$work/order.ld"
+
+Repeat the 476 desktop link with the new order.ld as the only profile
+change. Verify both final maps before the plain and integrated stages.
+
+    python3 -IB desktop-runs251.py verify "$current" "$new"
+
+The generated order.ld SHA-256 was
+c5c2520d0de898b21486e45281a1f00796934a31d6cbd8be00ef52648ae8a2da.
+The trial binary before staging was
+2cd45520e86c77d8d9da381c8d7f5bd4e9238e822ee28b3e66bc1fd7b4795c15.
+
+The trace matched the original executable at 208719 translated block
+locations over 7056 intervals. Transfer only equal-sized, identically
+named input sections. This covers 20857 of 21245 observed contributions.
+Neither the selector nor its length proves identical code. These are
+training results. Unobserved execution, data, other libraries, storage
+read-ahead and Solaris page replacement are outside this model.
+
+Exchange runs of up to three inputs with equal total size. Hold split
+sections fixed, charging their observed offsets to the appropriate
+pages. Include pinned neighbors in the paired 8 KiB cost. Compare
+the intersection of pages before and after each exchange, since their
+union is invariant. Never increase the number of pages visited in any
+sample, group of 4, 16, 64, 256 or 1024 samples aligned within each
+operation, complete operation or application. Recount independently
+from original offsets after six passes. The first experiment omitted
+the operation constraint and increased launch coverage. Protecting
+whole operations alone still increased 40 four-sample windows at
+4 KiB. Reject both layouts.
+
+| Desktop page visits, 4 KiB | 476 | 477 |
+| --- | ---: | ---: |
+| Calc | 92749 | 91650 |
+| Writer | 58980 | 58237 |
+| Draw | 193282 | 191530 |
+| Total | 345011 | 341417 |
+
+At 8 KiB the corresponding total changed from 255062 to 252520.
+At 4 KiB 2457 intervals improved and none regressed. At 8 KiB 1794
+improved and none regressed. Distinct pages per open and reopen
+were unchanged for all three editors at both sizes. Repeated visits
+to a page need not incur disk I/O. No new SPARC timing or paging
+measurement follows from this comparison.
+
+Both maps moved 733 section addresses. Verified 73842 control and
+73864 trial contributions, including exported and weak function
+addresses, ELF section extents, entry point and dynamic metadata.
+Trial text, data and BSS sizes were unchanged. Synthetic cases cover
+unequal numbers of sections, a protected rare operation and pinned
+and split sections under randomized access.
+
+Only the two executables and names.order changed among 3573 package
+inputs. The installed manifest and mode checks passed for 3227 files.
+The transition verifier checked 60 bound clients, 168 unchanged
+libraries, 433 adjusted calls and 143 adjusted data references.
+Host launcher diagnostics passed. Guest qualification remains pending.

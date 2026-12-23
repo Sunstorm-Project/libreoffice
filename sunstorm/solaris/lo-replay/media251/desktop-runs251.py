@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Exchange equal-byte runs of hot sections without moving intervening code."""
+from collections import defaultdict
+from pathlib import Path
+import runpy
+import sys
+
+
+def refine(rows, order, activity, blocks, fixed, count):
+    # Interval sets on both affected pages have a constant union. A change
+    # in the intersection therefore gives the exact change in page visits.
+    positions = defaultdict(list)
+    pages = defaultdict(int)
+    base = rows[0][0]
+    for slot, item in enumerate(order):
+        end = base + rows[item][1]
+        page = base // 4096
+        if item not in fixed and activity.get(item) and (end-1)//4096 == page:
+            positions[page].append(slot)
+        for delta, mask in blocks.get(item, {}).items():
+            pages[(base+delta)//4096] |= mask
+        base = end
+
+    # Keep straddling and pinned inputs in the cost of their actual pages.
+    pinned = defaultdict(int)
+    base = rows[0][0]
+    for slot, item in enumerate(order):
+        if slot not in positions.get(base//4096, ()):
+            for delta, mask in blocks.get(item, {}).items():
+                pinned[(base+delta)//4096] |= mask
+        base += rows[item][1]
+
+    buckets = defaultdict(list)
+    for page, slots in positions.items():
+        for index, start in enumerate(slots):
+            size = mask = 0
+            for step, last in enumerate(slots[index:index+count]):
+                if last != start + step:
+                    break
+                item = order[last]
+                size += rows[item][1]
+                mask |= activity[item]
+                buckets[size].append((page,start,last+1,mask))
+
+    def without(page, start, end):
+        mask = pinned[page]
+        for slot in positions[page]:
+            if not start <= slot < end:
+                mask |= activity[order[slot]]
+        return mask
+
+    changes = []
+    for peers in buckets.values():
+        if len(peers) < 2:
+            continue
+        peers = [(p,l,h,t,without(p,l,h)) for p,l,h,t in peers]
+        for i, (a, lo, hi, left, x) in enumerate(peers):
+            for b, first, last, right, y in peers[i+1:i+49]:
+                if a == b or left == right:
+                    continue
+                old = pages[a] & pages[b]
+                new = (x | right) & (y | left)
+                if new & ~old:
+                    continue
+                score = old.bit_count() - new.bit_count()
+                if a//2 != b//2:
+                    p, q = pages[a^1], pages[b^1]
+                    old = (pages[a] | p) & (pages[b] | q)
+                    new = (x | right | p) & (y | left | q)
+                    if new & ~old:
+                        continue
+                    score += 2 * (old.bit_count() - new.bit_count())
+                if score:
+                    changes.append((-score,a,b,lo,hi,first,last))
+    # Select disjoint page pairs. Rebuild by slot index since the two
+    # equal-byte runs need not contain equal numbers of sections.
+    replacements = {}
+    taken = set()
+    for _,a,b,lo,hi,first,last in sorted(changes):
+        if a//2 in taken or b//2 in taken:
+            continue
+        taken.update((a//2,b//2))
+        replacements[lo] = (hi,order[first:last])
+        replacements[first] = (last,order[lo:hi])
+    result = []
+    i = 0
+    while i < len(order):
+        if i in replacements:
+            i, items = replacements[i]
+            result.extend(items)
+        else:
+            result.append(order[i])
+            i += 1
+    return result
+
+
+def augment(rows, blocks, phases):
+    # Include each operation and complete application as additional
+    # intervals, so even their distinct-page totals cannot increase.
+    scopes = list(phases.values())
+    for start, end in ((1,10),(11,22),(23,31)):
+        scopes.append(sum(phases[i] for i in range(start,end+1)))
+    # Protect longer periods too. Group consecutive samples within
+    # each operation, so a batch never spans e.g. a save and a reopen.
+    windows = []
+    for mask in phases.values():
+        first = (mask & -mask).bit_length()-1
+        end = mask.bit_length()
+        if mask != (1 << end) - (1 << first):
+            raise ValueError('noncontiguous operation')
+        for size in (4,16,64,256,1024):
+            if size >= end-first:
+                break
+            for i in range(first,end,size):
+                windows.append((1 << min(i+size,end)) - (1 << i))
+    scopes.extend(windows)
+
+    def tags(mask):
+        tag = 0
+        for i, scope in enumerate(scopes):
+            if mask & scope:
+                tag |= 1 << i
+        return (mask << len(scopes)) | tag
+
+    enriched = {}
+    activity = {}
+    for i, values in blocks.items():
+        # Every accepted exchange preserves page boundaries outside
+        # its runs. Only originally straddling inputs need entry offsets.
+        start, size = rows[i][:2]
+        mask = 0
+        for bits in values.values():
+            mask |= bits
+        activity[i] = tags(mask)
+        if start//4096 == (start+size-1)//4096:
+            enriched[i] = {0:activity[i]}
+        else:
+            pages = defaultdict(int)
+            for off,bits in values.items():
+                pages[(start+off)//4096] |= bits
+            enriched[i] = {max(0,page*4096-start):tags(bits) for page,bits in pages.items()}
+    return enriched, activity
+
+
+here = Path(__file__).resolve().parent
+desktop = runpy.run_path(str(here/'desktop-windows251.py'))
+model = desktop['model']
+check = model['check']
+
+
+def inventory(root, mode='trial'):
+    return desktop['inventory'](root/'linked',root/'desktop/profile',mode)
+
+
+def validate(rows, order, blocks, phases):
+    # Recompute independently from original offsets, without augmented
+    # tags, including all pinned and split inputs.
+    def table(sequence, width):
+        pages = defaultdict(int)
+        pos = rows[0][0]
+        for item in sequence:
+            for delta, mask in blocks.get(item, {}).items():
+                pages[(pos+delta)//width] |= mask
+            pos += rows[item][1]
+        return pages.values()
+
+    original = list(range(len(rows)))
+    check(sorted(order) == original, 'not a permutation')
+    before = model['pages'](rows, original, blocks, phases)
+    after = model['pages'](rows, order, blocks, phases)
+    for key, values in before.items():
+        print(key, values, after[key])
+        check(after[key][0] < values[0] and all(x <= y for x,y in
+              zip(after[key], values, strict=True)), 'application regression')
+    for width in (4096,8192):
+        prior, result = table(original,width), table(order,width)
+        for size in (1,4,16,64,256,1024):
+            old = new = improved = 0
+            for scope in phases.values():
+                first = (scope & -scope).bit_length()-1
+                end = scope.bit_length()
+                for start in range(first,end,size):
+                    window = (1 << min(start+size,end)) - (1 << start)
+                    a = sum(bool(mask & window) for mask in prior)
+                    b = sum(bool(mask & window) for mask in result)
+                    check(b <= a, ('window regression',width,start,size,a,b))
+                    old += a
+                    new += b
+                    improved += b < a
+            print(width, size, old, new, improved)
+
+
+def arrange(reference, current, guest, output):
+    old, names, offset, _ = inventory(reference)
+    rows, keys, _, _ = inventory(current)
+    tags = guest/'tags52'
+    expected = runpy.run_path(str(here.parent/'ss2-16/heap-report251.py'))['phases']()[1]
+    check(tags.read_text().splitlines() == [f'{i} {tag}' for i,tag in
+          enumerate(expected,1)], 'unexpected operations')
+    verified, groups = model['windows']['read'](
+        reference/'linked/trial/soffice.bin',guest/'blocks52',guest/'visits327',tags)
+    raw, _, phases = model['masks'](old,offset,verified,groups)
+    check(set(phases) == set(range(1,32)), 'missing operations')
+    # A matching selector and size are a prediction only. Never treat a
+    # transferred profile as an execution measurement of the new image.
+    lookup = {key:i for i,key in enumerate(keys)}
+    blocks = {}
+    for i, values in raw.items():
+        j = lookup.get(names[i])
+        if j is not None and old[i][1] == rows[j][1]:
+            blocks[j] = values
+    print('matched',len(blocks),'of',len(raw),'observed inputs')
+    plan, tail = desktop['place']['plan'](current/'desktop/profile/order.ld')
+    idx = {key:i for i,key in enumerate(plan)}
+    check(len(idx) == len(plan), 'ambiguous selectors')
+    active = [idx[key] for key in keys if key in idx]
+    check(active == sorted(active), 'unexpected input order')
+    fixed = {i for i,key in enumerate(keys) if key not in idx}
+    enriched, activity = augment(rows, blocks, phases)
+    order = list(range(len(rows)))
+    for _ in range(6):
+        order = refine(rows, order, activity, enriched, fixed, 3)
+    validate(rows, order, blocks, phases)
+    # Keep absent selectors in their original positions for future builds.
+    for slot,item in enumerate(order):
+        if item != slot:
+            plan[idx[keys[slot]]] = keys[item]
+    with output.open('x') as stream:
+        print('.text : {',file=stream)
+        for key in plan:
+            print('  '+key,file=stream)
+        stream.write('}'+tail)
+
+
+def verify(old, new):
+    plan = desktop['place']['plan']
+    prior, tail = plan(old/'desktop/profile/order.ld')
+    after, rest = plan(new/'desktop/profile/order.ld')
+    check(tail == rest and sorted(prior) == sorted(after)
+          and len(set(after)) == len(after), 'changed selector set or data order')
+    check((old/'desktop/profile/body').read_bytes() ==
+          (new/'desktop/profile/body').read_bytes(), 'changed link inputs')
+    expected = dict(zip(prior,after,strict=True))
+    for mode in ('control','trial'):
+        def read(root):
+            rows,keys,_,_ = inventory(root,mode)
+            elf = desktop['place']['ops']['Executable'](
+                (root/'linked'/mode/'soffice.bin').read_bytes())
+            return elf,{k:(r[0],r[1]) for k,r in zip(keys,rows,strict=True)}
+        x,a = read(old)
+        y,b = read(new)
+        check([expected.get(key,key) for key in a] == list(b), 'wrong linked order')
+        desktop['place']['verify_text'](x,y,a,b,lambda name:name)
+
+
+if __name__ == '__main__':
+    {'arrange':arrange,'verify':verify}[sys.argv[1]](*map(Path,sys.argv[2:]))
