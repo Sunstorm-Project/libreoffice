@@ -18108,3 +18108,80 @@ Retained the disk traces, reports and 25 application captures.
 Removed both private overlays, the cloned installation disk and ISO.
 The launch times still preclude a 16 MiB usability claim. Physical
 SPARC performance remains unverified.
+
+### Read selected model arguments directly in the shared desktop (459)
+
+The 457 trace includes 1430 KiB of repeated text overlapping
+sfxbasemodel.o after the first editor-library fetch across six
+launches. This includes read-ahead. It does not establish execution
+counts. The command state callers in Writer, Calc and Draw use the
+document lock helpers from sfx2/source/doc/objmisc.cxx. These call
+XModel3::getArgs2 for a single property. Frame and controller setup
+also query Hidden or ViewOnly with PluginMode.
+
+For one or two requests drawn from the ten supported additional
+fields, read live medium items directly with the same non-parent
+lookup and conversion as TransformItems. Collapse duplicate requests.
+XModel3 permits returning just the requested properties. Do not cache
+lock decisions or change the shell checks and policy overrides.
+Keep the general conversion for other requests. SuggestedSaveAsName
+has two possible sources and FilterName follows formal slot handling.
+Do not reconstruct cached inputs for a selective request. For a full
+request only rebuild the retained argument sequence when removing
+entries. Allocate its final length once and preserve order, duplicates,
+handles, states and the last value in the returned map.
+
+Use model-arguments.py before media-arguments.py in apply-source.sh.
+The incremental desktop path applies the same transformation in
+config-demand251.py after the existing print listener change.
+Regenerate from the original source and from the pre-459 print
+overlay. Check the input method, item types, names and conversions.
+A change in the cache predicate must stop generation. Use a disposable
+copy for the two in-place commands.
+
+    python3 -IB model-arguments.py "$copy"
+    python3 -IB media-arguments.py "$copy"
+    python3 -IB media251/config-demand251.py --sources "$src" "$out"
+    python3 -IB media251/check-model-arguments251.py "$src"
+    python3 -IB media251/check-media-arguments251.py "$src" "$copy"
+
+The host fixture compiles both extracted methods, substituting
+unchanged geometry and title operations and using stand-ins for UNO,
+slots, items, the shell and conversions. Use the original appuno
+assignment branches for the direct-field reference. Compare selected
+results, general queries and cached arguments, including missing
+items, explicit false, parent-only values, signed PluginMode edges,
+slot absence, shutdown and repeated changes. ASan and UBSan passed
+4413 cases and 2000 additional live changes. Direct queries made one
+item lookup per distinct field and no descriptor transformations.
+For 100 cached inputs with 66 retained, the original sequence grew
+66 times. The candidate made one sized construction. Both 428
+conversion checks passed with 4502 names and 8192 pairs each.
+
+Repeat the 455 paired SPARC desktop build with just the speed+split
+sfx2/source/doc/sfxbasemodel object from the generated config tree.
+The base matched the original object byte for byte. Reject the
+prototype that dropped a weak string-view set lookup from the dynamic
+interface. The final general path retains the original set lookup.
+Both desktop links matched the original dynamic symbol contracts,
+17835 and 17844 entries. The trial text section grew 2944 bytes,
+read-only data 48 and unwind and exception sections 56 combined.
+The installed executable remained 48999824 bytes.
+
+Use the 457 input tree and the 455 desktop order as the reference for
+desktop-names251.py refresh. Only the two executable inputs and the
+name order changed among 3573 input files. Run the ss2 stage, launcher
+checks, full manifest and interface comparison. All 3227 files and
+modes verified. Besides the executable, the 60 libraries with fixed
+class bindings changed. Check the old and new SPARC call instructions
+against the corresponding target from resident-calls251.py slots.
+Match changed data words to the same named desktop symbol with an
+unchanged offset of zero or eight. Replacing those 19747 calls, 20903
+read-only-after-relocation words and 51 GOT entries reproduced each
+candidate library byte for byte. All remaining files matched 457.
+Manifest SHA256
+4edc1c387e54db227862229c02e2ca2fca29711e1af16226b3abb5701df3b085.
+
+Measure the combined changes on the next SS2 workload. Exercise
+locked and unlocked documents and title and controller updates.
+No runtime RAM, paging, CPU or hardware result for 459 yet.

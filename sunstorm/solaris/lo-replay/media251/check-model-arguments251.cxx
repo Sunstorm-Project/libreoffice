@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: MPL-2.0
+// Stand-ins for the model's UNO boundary, medium and unchanged geometry.
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <map>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+using sal_Int16 = std::int16_t;
+using sal_Int32 = std::int32_t;
+struct OUString : std::u16string {
+    using std::u16string::u16string;
+    bool operator==(const char* s) const {
+        return std::equal(begin(), end(), s, s + std::char_traits<char>::length(s));
+    }
+    bool operator==(const OUString& s) const {return compare(s)==0;}
+};
+struct Any {
+    std::variant<std::monostate,bool,sal_Int16,OUString> v;
+    template<class T> void operator<<=(T value){v=value;}
+    bool hasValue() const {return v.index()!=0;}
+    bool operator==(const Any&) const=default;
+};
+static int growth, reads, transforms, inputs;
+template<class T> struct Sequence : std::vector<T> {
+    using std::vector<T>::vector;
+    sal_Int32 getLength() const {return this->size();}
+    bool hasElements() const {return !this->empty();}
+    void realloc(sal_Int32 n){++growth; this->resize(n);}
+    T* getArray(){return this->data();}
+};
+namespace beans {
+struct PropertyValue {
+    OUString Name;
+    Any Value;
+    int Handle=0, State=0;
+    bool operator==(const PropertyValue&) const=default;
+};
+}
+using Props=Sequence<beans::PropertyValue>;
+using Names=Sequence<OUString>;
+namespace comphelper {
+struct SequenceAsHashMap : std::map<OUString,Any> {
+    Props getAsConstPropertyValueList() const {
+        Props result;
+        for (auto& [key,value]:*this)result.push_back({key,value});
+        return result;
+    }
+};
+}
+struct SfxSlot {
+    bool method=true;
+    bool IsMode(int) const {return method;}
+};
+namespace SfxSlotMode {constexpr int METHOD=0;}
+struct Pool {
+    bool present=true;
+    SfxSlot slot;
+    SfxSlot* GetSlot(int){return present ? &slot : nullptr;}
+} pool;
+#define SFX_SLOTPOOL() pool
+#define SAL_CALL
+#define SAL_WARN(a,b) ((void)0)
+struct SfxModelGuard {template<class T> explicit SfxModelGuard(T&) {}};
+struct SfxApplication {static inline bool exists=true; static bool Get(){return exists;}};
+constexpr int SID_OPENDOC=0;
+
+template<class T> struct Item {T value{}; T GetValue() const {return value;}};
+using SfxBoolItem=Item<bool>;
+using SfxUInt16Item=Item<std::uint16_t>;
+using SfxStringItem=Item<OUString>;
+template<class T> struct Slot {int n;};
+@SLOTS@
+struct SfxItemSet {
+    std::map<int,std::variant<SfxBoolItem,SfxUInt16Item,SfxStringItem>> fields;
+    comphelper::SequenceAsHashMap extra;
+    const SfxItemSet* parent=nullptr;
+    template<class T> const T* GetItemIfSet(Slot<T> slot, bool inherit) const {
+        ++reads;
+        auto pos=fields.find(slot.n);
+        if(pos!=fields.end())return &std::get<T>(pos->second);
+        return inherit && parent ? parent->GetItemIfSet(slot,false) : nullptr;
+    }
+};
+struct SfxAllItemSet : SfxItemSet {explicit SfxAllItemSet(int){}};
+struct Shell {
+    bool active=true;
+    SfxItemSet items;
+    bool is() const {return active;}
+    Shell* operator->(){return this;}
+    Shell* GetMedium(){return this;}
+    const SfxItemSet& GetItemSet() const {return items;}
+    int GetPool() const {return 0;}
+};
+struct Data {Shell m_pObjectShell; Props m_seqArguments;};
+using Map=comphelper::SequenceAsHashMap;
+void TransformParameters(int,const Props& input,SfxAllItemSet& out) {
+    ++inputs;
+    for(auto& arg:input) if(arg.Name=="Known") out.extra[arg.Name]=arg.Value;
+}
+Map TransformItems(int,const SfxItemSet& rSet) {
+    ++transforms;
+    if (!pool.present) return {};
+    Map aSequ=rSet.extra;
+    if(pool.slot.method) {
+@ORIGINAL@
+    }
+    return aSequ;
+}
+struct Model {
+    Data d;
+    Data* m_pData=&d;
+    Props old(const Names&);
+    Props now(const Names&);
+};
+@METHODS@
+static Map unpack(const Props& p) {
+    Map result;
+    for(auto& arg:p) {
+        assert(!result.contains(arg.Name));
+        result[arg.Name]=arg.Value;
+    }
+    return result;
+}
+int main() {
+    Names keys={@KEYS@};
+    SfxItemSet inherited;
+    int cases=0;
+    auto test=[&](const Names& names,int mask, std::uint16_t mode, bool enabled, bool direct) {
+        Model old,now;
+        auto& items=old.d.m_pObjectShell.items;
+        items.parent=&inherited;
+        items.extra[u"Unrelated"]<<=true;
+        items.extra[u"SuggestedSaveAsName"]<<=OUString(u"formal");
+@VALUES@
+        Any v; v<<=false;
+        old.d.m_seqArguments={{u"Known",v,3,1},{u"Extra",v,8,1},{u"Extra",v,9,2}};
+        old.d.m_seqArguments.back().Value<<=true;
+        now.d=old.d;
+        auto expected=old.old(names);
+        reads=transforms=inputs=growth=0;
+        auto observed=now.now(names);
+        assert(old.d.m_seqArguments==now.d.m_seqArguments);
+        if(direct) {
+            assert(!transforms && !inputs && growth<=1);
+            assert(reads==(names.size()==2 && names[0]!=names[1] ? 2 : 1));
+            auto want=unpack(expected);
+            std::erase_if(want,[&](const auto& p){
+                return std::find(names.begin(),names.end(),p.first)==names.end();});
+            assert(want==unpack(observed));
+            for(const auto& prop:observed)assert(prop.Handle==0 && prop.State==0);
+        } else {
+            assert(expected==observed);
+            assert(names.empty() || inputs==0);
+        }
+        ++cases;
+    };
+    for(auto key:keys){
+        for(int mask:{0,1,0x155,0x2aa,0x3ff}){
+            for(unsigned mode:{0u,32767u,32768u,65535u}){
+                for(bool enabled:{true,false}) {
+                    test({key},mask,mode,enabled,true);
+                    for(auto other:keys)test({key,other},mask,mode,enabled,true);
+                }
+            }
+        }
+    }
+    for(Names names:std::vector<Names>{{},{u"WinExtent"},{u"DocumentBorder",u"LockSave"},
+            {u"PreusedFilterName"},{u"DocumentTitle",u"SuggestedSaveAsName"},
+            {u"FilterName",u"NoAutoSave"},{u"LockEditDoc",u"Hidden",u"ViewOnly"},
+            {OUString(u"LockSave\0X",10)},{u"lockPrint"},{u"Other",u"PluginMode"}})
+        test(names,1023,65535,false,false);
+    pool.present=false;
+    test({u"LockEditDoc"},1023,1,true,false);
+    pool.present=true;pool.slot.method=false;
+    test({u"PluginMode"},1023,1,true,false);
+    pool.slot.method=true;SfxApplication::exists=false;
+    test({u"LockPrint"},1023,1,true,false);
+    SfxApplication::exists=true;
+    Model a,b;
+    a.d.m_pObjectShell.active=false;
+    b.d.m_pObjectShell.active=false;
+    assert(a.old({u"Hidden"})==b.now({u"Hidden"}));
+    a.d.m_pObjectShell.active=b.d.m_pObjectShell.active=true;
+    for(int i=0;i<100;i++){
+        Any v; v<<=sal_Int16(i);
+        a.d.m_seqArguments.push_back({i%3?u"X":u"Known",v,i,1});
+    }
+    b.d=a.d;
+    growth=0;
+    auto result=a.old({});
+    int oldGrowth=growth;
+    growth=0;
+    assert(result==b.now({}) && growth==0 && a.d.m_seqArguments==b.d.m_seqArguments);
+    assert(a.old({})==b.now({}) && a.d.m_seqArguments==b.d.m_seqArguments);
+    b.d.m_seqArguments.clear();
+    inputs=0;b.now({});assert(!inputs);
+    for(int i=0;i<1000;i++){
+        auto& fields=b.d.m_pObjectShell.items.fields;
+        fields[SID_LOCK_SAVE.n]=SfxBoolItem{bool(i%2)};
+        auto r=b.now({u"LockSave"});
+        assert(r.size()==1 && std::get<bool>(r.front().Value.v)==bool(i%2));
+        fields.clear();
+        assert(b.now({u"LockSave"}).empty());
+    }
+    std::cout<<cases<<" descriptor cases and 2000 live changes, old cache growth calls "
+             <<oldGrowth<<", new fixed-size cache, ok\n";
+}

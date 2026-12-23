@@ -131,6 +131,9 @@ change(model, anchor, anchor+'''
             printable->forwardJob251(rBC, rHint);
         }''')
 
+arguments = runpy.run_path(str(Path(__file__).resolve().parents[1]/'model-arguments.py'))
+units[model] = arguments['transform'](units[model], (src/arguments['media']).read_text())
+
 batch = runpy.run_path(str(Path(__file__).with_name('config-batch251.py')))
 units[config] = batch['permissions'](units[config])
 for name, content in units.items():

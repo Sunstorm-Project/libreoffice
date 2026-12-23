@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Compare both XModel3 implementations against the pinned TransformItems branches."""
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+recipe = runpy.run_path(str(here.parent/'model-arguments.py'))
+src = Path(sys.argv[1])
+old = (src/recipe['unit']).read_text()
+app = (src/recipe['media']).read_text()
+new = recipe['transform'](old, app)
+for a, b in [(new, app), (old+old, app),
+             (old.replace('!seqArgsOld.contains', 'seqArgsOld.contains'), app),
+             (old, app.replace('SID_LOCK_SAVE, false', 'SID_LOCK_SAVE, true')),
+             (old, app.replace('static_cast<sal_Int16>(pItem->GetValue())', 'pItem->GetValue()'))]:
+    try:
+        recipe['transform'](a, b)
+    except ValueError:
+        continue
+    raise ValueError('accepted stale model inputs')
+
+
+def extract(text, name):
+    start = text.index('Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2(')
+    method = text[start:text.index('\n}', start)+2].replace('SfxBaseModel::getArgs2', 'Model::'+name)
+    # Substitutions only for unchanged screen, title and view helpers.
+    for key in ('WinExtent', 'PreusedFilterName', 'DocumentBorder'):
+        a = method.index('\n        {', method.index('u"'+key+'"'))
+        b = method.index('\n        }', a)+10
+        assert method[a:b] in old and method[a:b] in new
+        method = method[:a]+'\n            seqArgsNew[u"'+key+'"] <<= true;'+method[b:]
+    return method
+
+
+fields = recipe['fields']
+slots, originals, values = [], [], []
+for i,key in enumerate(fields):
+    rule = (r'if \( const (Sfx\w+Item) \*pItem = rSet.GetItemIfSet\( (SID_\w+), false\) \)\s*'
+            r'\{\s*aSequ\[s'+key+r'\] <<= [^;]+;\s*\}')
+    match, = list(re.finditer(rule, app))
+    kind, slot = match.groups()
+    slots.append('constexpr Slot<'+kind+'> '+slot+'{'+str(i)+'};')
+    originals.append(match[0].replace('aSequ[s'+key+']', 'aSequ[u"'+key+'"]'))
+    value = {'SfxStringItem':'OUString(enabled ? u"Name" : u"")',
+             'SfxBoolItem':'enabled', 'SfxUInt16Item':'mode'}[kind]
+    values.append(f'inherited.fields[{i}]={kind}{{{value}}}; '
+                  f'if(mask&{1<<i})items.fields[{i}]={kind}{{{value}}};')
+helper = new[new.index('static bool readArgument251('):new.index('Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2(')]
+source = (here/'check-model-arguments251.cxx').read_text()
+for key, value in dict(SLOTS='\n'.join(slots), ORIGINAL='\n'.join(originals),
+                       VALUES='\n'.join(values), KEYS=','.join('u"'+s+'"' for s in fields),
+                       METHODS=helper+extract(old, 'old')+'\n'+extract(new, 'now')).items():
+    source = recipe['one'](source,'@'+key+'@',value)
+with tempfile.TemporaryDirectory() as tmp:
+    binary = Path(tmp)/'check'
+    subprocess.run(['c++','-std=c++20','-O1','-Wall','-Werror','-fsanitize=address,undefined',
+                    '-fno-sanitize-recover=all','-x','c++','-','-o',binary],
+                   input=source,text=True,check=True)
+    subprocess.run([binary],check=True)
