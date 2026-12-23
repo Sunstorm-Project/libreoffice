@@ -257,6 +257,7 @@ def rebuild(pack, src, build, out, jobs):
         raise ValueError('saved object in source pack')
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
+    runpy.run_path(str(here/'script-runs251.py'))['apply'](src, generated)
     # Older profile archives contain the previous Motif pixel reader.
     for header in ('canvas-owned251.hxx', 'canvas-read251.hxx'):
         shutil.copyfile(here/header, generated/header)

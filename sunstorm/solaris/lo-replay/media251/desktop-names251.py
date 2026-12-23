@@ -309,7 +309,7 @@ def generate(program,source,guest,path):
     check(place(elf,runs,path).b==after.b, 'name replay differs')
 
 
-def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=False):
+def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=False, script_runs=False):
     # Retain the relative order of surviving spellings outside the new
     # lookup prefix. Check the old profile and both executable digests.
     def load(program):
@@ -319,18 +319,20 @@ def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=
     before, original = load(prior)
     place(before, original, order)
     after, runs = load(current)
-    # Each migration accepts exactly its own weak private functions.
-    check(not (same_symbols and metadata_slots), 'conflicting desktop transitions')
-    expected = 'metadata_exports' if metadata_slots else 'word_exports'
-    removed = set() if same_symbols else {
-        name.encode() for name in probes['stage'][expected]()}
-    for image in (before, after):
-        for i, (name, row) in enumerate(zip(image.names, image.sy, strict=True)):
-            if name in removed:
-                check(row[3:5] == (0x22, 0) and row[5] != 0 and
-                      probes['stage']['version'](image, i) == 1, 'unexpected template binding')
-    check(Counter(before.names) == Counter(after.names) + Counter(removed) and
-          removed.isdisjoint(after.names), 'unexpected desktop spelling change')
+    check(sum((same_symbols, metadata_slots, script_runs)) <= 1, 'conflicting desktop transitions')
+    if script_runs:
+        probes['stage']['script_transition'](before,after)
+    else:
+        expected = 'metadata_exports' if metadata_slots else 'word_exports'
+        removed = set() if same_symbols else {
+            name.encode() for name in probes['stage'][expected]()}
+        for image in (before, after):
+            for i, (name, row) in enumerate(zip(image.names, image.sy, strict=True)):
+                if name in removed:
+                    check(row[3:5] == (0x22, 0) and row[5] != 0 and
+                          probes['stage']['version'](image, i) == 1, 'unexpected template binding')
+        check(Counter(before.names) == Counter(after.names) + Counter(removed) and
+              removed.isdisjoint(after.names), 'unexpected desktop spelling change')
     limit = prefix(after, runs)
     tail = {after.names[i]: i for i in range(limit, len(after.names))}
     check(len(tail) == len(after.names)-limit, 'ambiguous desktop spelling')
@@ -348,8 +350,8 @@ def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] in (['rebind'], ['refresh'], ['metadata']):
+    if sys.argv[1:2] in (['rebind'], ['refresh'], ['metadata'], ['scripts']):
         rebind(*map(Path, sys.argv[2:]), same_symbols=sys.argv[1] == 'refresh',
-               metadata_slots=sys.argv[1] == 'metadata')
+               metadata_slots=sys.argv[1] == 'metadata', script_runs=sys.argv[1] == 'scripts')
     else:
         generate(*map(Path,sys.argv[1:]))

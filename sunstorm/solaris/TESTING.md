@@ -17755,3 +17755,103 @@ launches, standalone diagnostics and failure propagation. Manifest
 SHA256 c80163554ce4c61eb8117b18bf71e50412196ce3a449067af0845d1d76e40eaa.
 No new guest measurements or physical SPARC results. Compare the next
 integrated workload against the 452 run documented in 453.
+
+### Share short script runs and simplify font eviction (455)
+
+Use the profile and desktop objects from 454. Rebuild TextLayoutCache,
+CommonSalLayout and fontcache with the gbuild commands from 367.
+desktop-objects251.py calls script-runs251.py after unpacking the
+overlay sources. It regenerates all three from the pinned upstream
+sources, cache-budget.py and layout-storage251.py, and requires the
+same LRU accounting header. The other desktop inputs and the portable
+data and code orders stay unchanged.
+
+The script cache holds only start, end and Unicode script. A nonempty
+ASCII string of up to 64 code units has a single Common run if it
+contains no letters, or a single Latin run otherwise. Paired ASCII
+punctuation cannot introduce a second strong script. Key these by
+length and script without retaining the string. All other inputs keep
+the text and the bounded hash and full comparison. Charge both copies
+of the larger key and retain the 24576 byte limit. The actual input
+still goes through the original script analysis on misses. This key
+must never be used to cache glyphs or shape results.
+
+Use a local subrun for a single horizontal script or an existing
+single Graphite range. Keep the vector path for vertical subdivision
+and multiple scripts. Request the language on the first shaped range
+and use the same HarfBuzz handle for later ranges in this layout.
+Keep font features, both directions, clipping and remapping. Normal
+font eviction now stops deleting when below the limit without throwing.
+The LRU can still traverse the remaining entries. It does no further
+bound removals and does not dereference those font instances.
+
+From the build container, give the baseline and candidate folders
+their three generated sources and matching include/o3tl/lru_map.hxx.
+Use the staged share/registry directory for the command label corpus.
+
+    python3 -IB "$media/script-runs251.py" "$src" "$candidate"
+    python3 -IB "$media/check-script-runs251.py" native "$src" "$baseline" "$candidate" "$registry"
+
+Repeat the 154 HarfBuzz comparison with candidate CommonSalLayout.cxx
+in the working directory, 13 staged fonts under truetype and system
+DejaVu Sans available.
+
+    python3 -IB "$media/check-layout-storage251.py"
+
+The native fixture uses the pinned ScriptRun implementation, cache
+and LRU methods, run division, language selection and eviction blocks.
+String views, font ownership, language conversion, vertical orientation
+inputs and the backing allocator are test stand-ins. Compare each
+cached result with freshly analyzed text, including all 16384 ASCII
+pairs, lengths around 64, combining marks, mixed scripts, surrogates
+and differing long suffixes. Separately compare emitted subruns, both
+directions, vertical layout and 4352 eviction cases. The reference
+assumes the same set of pinned instances and checks bound cleanup.
+
+| Native fixture | Previous | New |
+| --- | ---: | ---: |
+| Script analyses for 17250 texts with immediate repeats | 17234 | 594 |
+| Divisions using vector storage out of 137888 | 137888 | 34478 |
+| Language resolutions for empty, single and repeated ranges | 216 | 24 |
+| Analyses for two passes of 4096 five-digit values | 8192 | 1 |
+| Analyses for 2809 installed command labels and tips | 2651 | 79 |
+| Command corpus entries retained | 212 | 79 |
+| Command corpus charged bytes | 24504 | 9712 |
+
+All reference decisions matched. The separate HarfBuzz comparison
+matched glyphs, positions, remaps and draw decisions in 13580 cases
+covering 96717 glyphs. It exercises the mapper and clipping algorithms.
+The command corpus includes optional commands offline. These counts
+are neither live application call frequencies nor measurements of
+SPARC memory, CPU time or throughput.
+
+All three unchanged objects reproduced the 454 inputs byte for byte.
+Run both independent desktop links as in 454 with the three candidate
+objects, refresh the plain lookup stage and then use the scripts
+transition for the first name order only. Use refresh for later
+builds retaining that contract. The ss2 preset includes --script-runs.
+Omit it when reproducing 454 using individual options.
+
+    python3 -IB "$media/check-script-runs251.py" raw "$old" "$new"
+    python3 -IB "$media/desktop-names251.py" scripts "$old/newplain/tree/libreoffice/program" "$old/inputs/desktop/names.order" "$new/newplain/tree/libreoffice/program" "$out"
+    cp "$out" "$new/inputs/desktop/names.order"
+    python3 -IB "$media/stage-integrated251.py" ss2 "$new/inputs" "$new/install" "${sdk[@]}"
+    python3 -IB "$media/check-launch251.py" "$new/install/tree"
+    python3 -IB "$media/check-script-runs251.py" packages "$old" "$new"
+
+The strict comparison detected two removals. Require exactly the weak
+list clearing method for the old private OUString cache type and the
+strong undefined std::exception::what import from limit_exception.
+Check both raw links and both staged pairs. No client referenced or
+defined the retired helper in either set of 228 libraries. Missing
+and substituted transitions were rejected. Raw control records went
+from 17837 to 17835 and trial records from 17846 to 17844. Trial
+.text fell 292 bytes and .rodata fell 120. Installed soffice.bin
+fell 48 bytes after alignment. Non-PLT relocations fell from 753 to
+752, still on 56 pages at 4 KiB. The six host launch cases, diagnostics,
+error propagation, 230 office images, 16 SDK dependencies and 3227
+file hashes and modes passed. Manifest SHA256
+b9d816d51a095e03f932eb7bf35fe3eacaa552dd08f979bd1734cdda3a27d7dc.
+
+Check rendered output, paging and CPU in the next integrated 16 MiB
+workload. No new guest or physical SPARC results.

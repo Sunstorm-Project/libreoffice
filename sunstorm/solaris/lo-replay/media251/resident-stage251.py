@@ -167,10 +167,33 @@ def metadata_exports():
 
 
 
-def check_private_exports(program, missing, metadata_slots):
+# The script cache no longer instantiates the OUString list and font
+# eviction no longer needs the inherited std::exception::what method.
+script_list = ('_ZNSt7__cxx1110_List_baseISt4pairIN3rtl8OUStringESt10shared_ptrIKN3vcl4text'
+               '15TextLayoutCacheEEENSt3pmr21polymorphic_allocatorISA_EEE8_M_clearEv')
+font_exception = '_ZNKSt9exception4whatEv'
+
+
+def script_contract():
+    return Counter({(script_list.encode(),34,0,True,1):1,
+                    (font_exception.encode(),18,0,False,1):1})
+
+
+def script_transition(before, after):
+    def records(image):
+        return Counter((name, row[3], row[4], bool(row[5]), version(image,i))
+                       for i,(name,row) in enumerate(zip(image.names,image.sy,strict=True)))
+    expected = script_contract()
+    check(records(before) == records(after) + expected and
+          set(after.names).isdisjoint(k[0] for k in expected), 'unexpected text cache ABI change')
+
+
+def check_private_exports(program, missing, metadata_slots, script_runs=False):
     expected = word_exports()
     if metadata_slots:
         expected |= metadata_exports()
+    if script_runs:
+        expected.add(script_list)
     check(missing == expected, 'unexpected removed desktop definition')
     old = Elf((program/core).read_bytes())
     weak = [n.decode() for n, row in zip(old.names, old.sy, strict=True)
@@ -184,12 +207,14 @@ def check_private_exports(program, missing, metadata_slots):
 
 
 def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False,
-            metadata_slots=False):
+            metadata_slots=False, script_runs=False):
     old, new = Image(program/core), Image((prior or source)/main)
+    check(not script_runs or metadata_slots, 'script cache requires the metadata desktop')
     if metadata_slots or old.defs - new.defs:
-        check_private_exports(program, old.defs - new.defs, metadata_slots)
+        check_private_exports(program, old.defs - new.defs, metadata_slots, script_runs)
     check(new.needed == old.needed | {core}
-          and old.refs <= new.refs, 'core ABI changed')
+          and old.refs - new.refs == ({font_exception} if script_runs else set())
+          and (not script_runs or font_exception not in new.weak_refs), 'core ABI changed')
     check(new.defs-old.defs == {'__wrap_main','__wrap_soffice_main','_start','main',
                                 'sst_register_core251','__bss_start'}, 'unexpected export')
     if prior is not None:
