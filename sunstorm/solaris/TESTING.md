@@ -18532,3 +18532,75 @@ add-in session remains untested.
 Mixed layouts, incorrect memory roles and scrolled Calc cells were
 rejected. These are emulated display checks. No timing or memory
 saving is inferred from this UI control.
+
+### Interrupted SS2 workload for 459 through 463 (465)
+
+The first 16 MiB attempt passed Calc save and reopen, then stopped
+during the Writer phase checks after saving. Between samples 228 and
+229 the Solaris process system CPU counter decreased from 5603 to
+5595 ms. User time went from 10428 to 10446 ms. Neither fault count
+changed. Replaying phase-cost251.py on the original capture reproduced
+the rejection. Keep the split-counter check and retain the raw samples.
+The interrupted run does not establish a suite comparison. A new run
+must start at Calc on a fresh overlay of the verified setup disk.
+Do not merge samples from the two guests.
+
+### Resolve individual framework settings on demand (466)
+
+WindowStateConfiguration and UICommandDescription used to enumerate
+every installed factory and convert each configuration entry to a full
+UNO descriptor. The merged desktop can instead ask its local module
+manager for one field from the live configuration. Keep the public
+descriptor and its synthetic module identifier intact. An external
+manager supplies its own descriptor. Preserve the first matching
+property for resource files and map semantics for titles and icons.
+There is no second attempt through another provider on error.
+
+Load only the requested command, category or window file mapping.
+An explicit request for the complete list still enumerates the modules.
+Share resources by file, and command instances by UI language as well.
+Resolve a missing mapping outside the consumer mutex and recheck the
+cache on return. Do not cache failed resource construction. Empty
+command names and missing window names have different contracts.
+Apply the same single-field access to the existing module UI supplier
+after the 462 changes. Delay the layout manager's URL transformer
+until a merged in-place menu actually needs it.
+
+From lo-replay using the upstream tree and the installed registry, run
+
+    python3 -IB media251/check-factory-fields251.py "$src" "$package/tree/libreoffice/share/registry"
+
+The host comparison compiles the two consumer implementations with
+counting providers. The 21 module names and three resource fields per
+module come from the staged XCDs. The two control constructors issued
+two enumerations and requested 42 descriptors covering 126 synthetic
+field reads. Both trial constructors recorded zero for all three.
+The first Writer queries read two fields without constructing resources.
+One hundred repeat accesses reused the two resources. All 21 mappings
+agreed, including the expected test overrides. The check also exercises
+alias sharing, category and language selection, explicit enumeration,
+absent providers, failure and retry, missing properties and duplicate
+properties of an external provider. This measures the fixture only.
+
+Use desktop-objects251.py with the same source pack and framework
+flags as 463. Generate layoutmanager.cxx from motif-layout251.py
+and regenerate the indexed command unit with command_sources. This
+keeps the private accessor out of the standalone command object.
+All seven control objects matched 463 byte for byte. Follow 463 for
+both links, stages and check-desktop-transition251.py. Dynamic symbol
+inventories remained 17835 and 17844. The trial .text grew 1008 bytes
+and .rodata grew 208. The installed executable grew 32 bytes.
+
+Only the two desktop executables and names.order changed in the 3573
+stage inputs. The transition check reconstructed 60 clients with 19466
+call changes, 30441 .data.rel.ro changes and 289 GOT changes. Another
+168 libraries were unchanged. The launcher, dependency, relocation,
+ABI, file digest and mode checks passed for 230 office images, 16 SDK
+dependencies and 3227 files. Manifest SHA256
+b5f9f399283a925a5fb0396fa1d13fd5cb9b571f5e0f5aa7ca2ad583daa58337.
+
+Include ordinary launch, title and icon selection, saved geometry,
+command lists, category lookup, changed UI language and merged menu
+first use and repeat use in the next framework qualification. Verify
+provider errors and overrides. Guest and physical memory, paging and
+time savings remain unmeasured for these changes.

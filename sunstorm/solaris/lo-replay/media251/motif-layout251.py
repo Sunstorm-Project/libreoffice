@@ -13,6 +13,14 @@ def change(s, old, new='', count=1):
 
 
 def edit(s):
+    # Only an embedded object's merged menu consumes this reference.
+    if s.count('m_xURLTransformer') != 2:
+        raise ValueError('review layout URL transformer consumers')
+    s = change(s, '        , m_xURLTransformer( URLTransformer::create(xContext) )\n')
+    menu = '        VclPtr<MenuBar> pMenuBar = VclPtr<MenuBar>::Create();'
+    s = change(s, menu, '''        if (!m_xURLTransformer.is())
+            m_xURLTransformer = URLTransformer::create(m_xContext);
+''' + menu)
     s = change(s, '''    if (!comphelper::LibreOfficeKit::isActive())
     {
         m_xToolbarManager = new ToolbarLayoutManager( xContext, Reference<XUIElementFactory>(m_xUIElementFactoryManager, UNO_QUERY_THROW), this );

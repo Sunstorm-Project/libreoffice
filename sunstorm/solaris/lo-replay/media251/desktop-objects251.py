@@ -211,6 +211,10 @@ def check_changed(rewritten, units):
                 'framework/source/fwe/classes/addonsoptions', 'sot/source/base/exchange',
                 'framework/source/services/substitutepathvars', 'sfx2/source/doc/SfxDocumentMetaData',
                 'sfx2/source/appl/appuno',
+                'framework/source/services/modulemanager',
+                'framework/source/fwe/helper/titlehelper',
+                'framework/source/helper/titlebarupdate',
+                'framework/source/uiconfiguration/windowstateconfiguration',
                 'framework/source/uiconfiguration/moduleuicfgsupplier',
                 'framework/source/uiconfiguration/moduleuiconfigurationmanager',
                 'framework/source/uiconfiguration/uiconfigurationmanager',
@@ -240,7 +244,8 @@ def check_changed(rewritten, units):
 def changed_sources(src, changed):
     for recipe in ('addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
                    'config-batch251.py', 'control-demand251.py', 'dispatch-work251.py',
-                   'selection-label251.py', 'ui-storage251.py', 'document-events251.py'):
+                   'selection-label251.py', 'ui-storage251.py', 'document-events251.py',
+                   'factory-fields251.py'):
         runpy.run_path(str(here/recipe))['apply'](src, changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
@@ -262,9 +267,20 @@ def changed_sources(src, changed):
         target.write(commands251['provider']((src/provider).read_text()))
 
 
+def command_sources(src, generated):
+    runpy.run_path(str(here/'command-index251.py'))['generate'](generated, src)
+    # The private factory accessor belongs to the merged desktop only.
+    resolve = runpy.run_path(str(here/'factory-fields251.py'))['commands']
+    unit = generated/'command-index251.cxx'
+    unit.write_text(resolve(unit.read_text()))
+
+
 def refresh_motif(src, generated):
     # A captured source pack may predate the current form model.
     runpy.run_path(str(here/'selection-label251.py'))['check_builder'](src)
+    layout = src/'framework/source/layoutmanager/layoutmanager.cxx'
+    edit = runpy.run_path(str(here/'motif-layout251.py'))['edit']
+    (generated/'layoutmanager.cxx').write_text(edit(layout.read_text()))
     for header in ('canvas-owned251.hxx', 'canvas-read251.hxx', 'motif-builder251.hxx',
                    'owned251.hxx', 'commands-owned251.hxx', 'size-model251.inc'):
         shutil.copyfile(here/header, generated/header)
@@ -280,7 +296,7 @@ def rebuild(pack, src, build, out, jobs):
     runpy.run_path(str(here/'script-runs251.py'))['apply'](src, generated)
     refresh_motif(src, generated)
     # Use the packaged command data with the current framework implementation.
-    runpy.run_path(str(here/'command-index251.py'))['generate'](generated, src)
+    command_sources(src, generated)
     subprocess.run([sys.executable, here/'rdf-demand251.py',
                     src/'sfx2/source/doc/DocumentMetadataAccess.cxx',
                     generated/'DocumentMetadataAccess.cxx'], check=True)
