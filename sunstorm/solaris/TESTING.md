@@ -18677,3 +18677,61 @@ Host checks passed for the launcher, 60 bound clients, 168 unchanged
 libraries, dynamic symbols, dependencies and all 3227 hashes and modes.
 Manifest SHA256
 5accddc32888ce33121156a1014bf3da276fc2447b23393529064936fed5183b.
+
+### Compact file extension registrations (469)
+
+The 468 registry contains 266 extension entries across 185 indexed
+type records, with 188 distinct lower-case keys. Keep extension and
+type strings in a single vector with one-based links. Allocate on first
+registration with a capacity hint of 1.5 times the type count. The
+128 bucket heads are private to the cache. Keys colliding in a bucket
+are compared in full. Preserve first registration of a duplicate pair,
+prepend new preferred types and append ordinary types. Wildcard URL
+patterns keep the prior map and iteration order. Read both UNO
+sequences through const iterators to avoid writable array requests.
+
+For this catalogue the vector requests 277 slots once. The preceding
+map needed a node and a nonempty vector per populated key plus bucket
+storage. This only addresses extension registration. Complete discovery
+still reads the standard properties for all filters and types. The
+synthetic storage comparison does not measure guest heap or paging.
+
+Use the 370 and 377 procedures with the updated filter-detect251.py.
+The 468 control reproduced the 399072-byte unlocalized library and
+all four document layouts. The first candidate correctly stopped at
+the dynamic contract check. It no longer exported one weak libstdc++
+unordered_map helper ending in _M_find_before_nodeEjRS3_j.
+All other dynamic names and kinds, ordered dependencies and SONAME
+matched. Among 246 installed and 629 input ELF images the name occurred
+only in the filter library variants. The reviewed raw library SHA256
+b16b58f44c901e25cef716d3f877544bb4ded3c820dbcf0dae4a17dfffb6ee2f
+reproduced byte for byte (399728 bytes). Keep the contract and binary
+comparison enabled. The SPARC size tool reports 496 more BSS bytes,
+675 more text bytes and 24 fewer data bytes on this raw link.
+
+    python3 -IB "$media/check-filter-extensions251.py" "$registry" >cases
+    python3 -B "$media/check-filter-named251.py" "$work/filter"
+    SST251_EXTENSION_TEST="$PWD/cases" bash "$media/check-filter-entry251.sh" "$work/filter"
+
+Native ASan and UBSan checks used LibreOffice strings. The old map and
+the new index agreed on every ordered list across 719 keys including
+case variants, duplicates, mixed preference, empty keys, growth and
+independent copies. Provider checks, snapshots, packing and overrides
+passed. The test feeds registrations in fixture order. It does not
+perform real document detection. Include explicit filters, matching
+URL patterns, shared extensions, modified registrations, absent
+providers, failed queries and repeated loads in guest qualification.
+
+The phase layout comparison covered 175 control and 173 candidate
+functions. Counts of estimated pages summed over phases changed from
+501/474/282 to 528/471/282 for the three link layouts. The last layout
+is used in the package. These estimates do not establish a speedup.
+
+The previous pair digest rejected the new library. After comparing the
+shared, sectioned and ordered links, pin the reviewed shared plus ordered
+pair in shared-unwind251.py. Only libfilterconfiglo.so changed in the
+3227-file SS2 package (371000 to 371384 bytes). The installed image
+lost only the same weak helper. Inventory, hashes, modes, dependencies,
+launcher, diagnostics and failure handling passed. Manifest SHA256
+90bcfa386ed61c29fcf703e709e3f357d0be138e0c569270ff42528925f8ff8b.
+No guest or physical savings measured for this checkpoint.

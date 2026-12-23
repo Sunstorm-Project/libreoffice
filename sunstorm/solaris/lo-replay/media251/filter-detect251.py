@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Build one type candidate list per descriptor, retaining the upstream priorities."""
 from pathlib import Path
+import runpy
 import sys
 
 folder = Path(sys.argv[1])/'filter/source/config/cache'
@@ -105,5 +106,6 @@ tc = replace(tc, '''        std::stable_sort(lFlatTypes.begin(), lFlatTypes.end(
              '''        for (auto& candidate : lFlatTypes)
             candidate.rank251 = static_cast<sal_uInt8>(getFlatTypeRank(candidate.sType));
         std::sort(lFlatTypes.begin(), lFlatTypes.end(), SortByPriority());''')
+fh, fc = runpy.run_path(str(Path(__file__).with_name('filter-extensions251.py')))['adapt'](fh, fc)
 for path, source in zip(paths, (fh, fc, ih, th, tc), strict=True):
     path.write_text(source)

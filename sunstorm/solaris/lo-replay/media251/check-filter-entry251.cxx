@@ -39,8 +39,11 @@ static void compare(const StoredItem251& row, const CacheItem& expected)
         }
 }
 
+#include "check-filter-extensions251.inc"
+
 int main()
 {
+    checkExtensions251();
     const OUString key = u"writer8"_ustr;
     const Sequence<OUString> typeKeys{ PROPNAME_PREFERREDFILTER, PROPNAME_DETECTSERVICE,
         PROPNAME_URLPATTERN, PROPNAME_EXTENSIONS, PROPNAME_PREFERRED, PROPNAME_CLIPBOARDFORMAT };
