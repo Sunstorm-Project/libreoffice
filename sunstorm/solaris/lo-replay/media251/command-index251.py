@@ -135,7 +135,12 @@ void ConfigurationAccess_UICommand::ensureLoaded251()
     key = 'void UICommandDescription::ensureGenericUICommandsForLanguage('
     once(key, '''// Only a local indexed provider can answer from immutable metadata.
 // Keep configured and external XNameAccess implementations on their UNO contract.
-std::optional<bool> commandFlag251(XNameAccess* source, const OUString& url,
+bool localCommands251(XNameAccess* source)
+{
+    return source && typeid(*source) == typeid(UICommandDescription);
+}
+
+std::optional<bool> commandFlag251(css::uno::XInterface* source, const OUString& url,
                                    SstCommandCatalog::Flag which)
 {
     auto* access = dynamic_cast<ConfigurationAccess_UICommand*>(source);
@@ -266,7 +271,8 @@ def provider(text):
     key = 'namespace vcl::CommandInfoProvider {'
     once(key, '''#include "command-index251.hxx"
 namespace framework {
-std::optional<bool> commandFlag251(css::container::XNameAccess*, const OUString&,
+bool localCommands251(css::container::XNameAccess*);
+std::optional<bool> commandFlag251(css::uno::XInterface*, const OUString&,
                                    SstCommandCatalog::Flag);
 }
 
@@ -280,15 +286,48 @@ std::optional<bool> commandFlag251(css::container::XNameAccess*, const OUString&
     once(key, '''                if (auto bit = framework::commandFlag251(xUICommandLabels.get(), rsCommandName, which))
                     return *bit;
 ''' + key)
+    signature = 'bool IsExperimental(const OUString& rsCommandName, const OUString& rModuleName)'
+    once(signature, '''static bool experimental251(const OUString& rsCommandName, const OUString& rModuleName,
+                            Reference<XInterface>* branch)''')
+    start = text.index('static bool experimental251(')
+    pos = text.index('            Reference<container::XNameAccess> xNameAccess(GetCommandDescription());', start)
+    text = text[:pos] + '''            if (branch && branch->is())
+            {
+                if (auto bit = framework::commandFlag251(branch->get(), rsCommandName,
+                                                         SstCommandCatalog::Flag::Experimental))
+                    return *bit;
+                branch->clear();
+            }
+''' + text[pos:]
     key = '''            if (xNameAccess->getByName( rModuleName ) >>= xUICommandLabels )
                 xUICommandLabels->getByName(rsCommandName) >>= aProperties;'''
     once(key, '''            if (xNameAccess->getByName( rModuleName ) >>= xUICommandLabels )
             {
                 if (auto bit = framework::commandFlag251(xUICommandLabels.get(), rsCommandName,
                                                          SstCommandCatalog::Flag::Experimental))
+                {
+                    if (branch && framework::localCommands251(xNameAccess.get()))
+                        *branch = xUICommandLabels;
                     return *bit;
+                }
                 xUICommandLabels->getByName(rsCommandName) >>= aProperties;
             }''')
+    key = 'OUString GetModuleIdentifier('
+    once(key, signature + '''
+{
+    return experimental251(rsCommandName, rModuleName, nullptr);
+}
+
+''' + key)
+    text += '''
+namespace framework {
+bool menuExperimental251(const OUString& cmd, const OUString& module,
+                         css::uno::Reference<css::uno::XInterface>& policy)
+{
+    return vcl::CommandInfoProvider::experimental251(cmd, module, &policy);
+}
+}
+'''
     return text
 
 

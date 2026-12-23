@@ -2,6 +2,7 @@
 """Generate SAX fixtures and independent expected preorder IDs from the installed menus."""
 from pathlib import Path
 import sys
+import runpy
 from xml.etree import ElementTree as ET
 import json
 
@@ -61,3 +62,10 @@ assert 'plan->reserve(' in fill and 'menuRead251(' in fill
 Path('plan251.inc').write_text(decl + '\n};\n' + body + '\n' + fill)
 for name in ('swriter', 'scalc', 'sdraw'):
     emit(Path(sys.argv[1]), name)
+
+# Exercise the actual branch dispatch with real UNO references and a counted provider.
+source = Path('/src/vcl/source/helper/commandinfoprovider.cxx')
+provider = runpy.run_path(str(here/'command-index251.py'))['provider'](source.read_text())
+body = provider[provider.index('static bool experimental251('):provider.index('OUString GetModuleIdentifier(')]
+bridge = provider[provider.rindex('bool menuExperimental251('):provider.rindex('}')]
+Path('policy251.inc').write_text(body + '\n}\n' + bridge)

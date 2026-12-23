@@ -10,6 +10,8 @@ extern "C" __attribute__((no_sanitize_address)) void __sanitizer_malloc_hook(
 }
 
 #ifndef MENU_UPSTREAM
+#include "command-index251.hxx"
+#include <com/sun/star/container/XNameAccess.hpp>
 namespace framework
 {
 constexpr OUStringLiteral aCmdHelpMenu = u".uno:HelpMenu";
@@ -17,13 +19,61 @@ constexpr OUStringLiteral aSpecialWindowCommand = u".uno:WindowList";
 constexpr OUStringLiteral aCmdToolsMenu = u".uno:ToolsMenu";
 static bool allow, addons;
 static unsigned policyCalls;
-namespace vcl::CommandInfoProvider
+static unsigned resolutions, alive, flagQueries;
+static bool localProvider = true, missing, indexed = true;
+class Labels251 final : public cppu::WeakImplHelper<css::container::XNameAccess>
 {
-bool IsExperimental(const OUString& cmd, const OUString&)
+public:
+    Labels251() { ++alive; }
+    ~Labels251() override { --alive; }
+    css::uno::Type SAL_CALL getElementType() override { return {}; }
+    sal_Bool SAL_CALL hasElements() override { return true; }
+    css::uno::Sequence<OUString> SAL_CALL getElementNames() override { return {}; }
+    sal_Bool SAL_CALL hasByName(const OUString&) override { return true; }
+    css::uno::Any SAL_CALL getByName(const OUString& name) override
+    {
+        if (name == "menu-test")
+        {
+            ++resolutions;
+            if (missing) throw css::uno::RuntimeException();
+            return css::uno::Any(css::uno::Reference<css::container::XNameAccess>(new Labels251));
+        }
+        assert(!indexed);
+        css::uno::Sequence<css::beans::PropertyValue> values(1);
+        values.getArray()[0].Name = "IsExperimental";
+        values.getArray()[0].Value <<= true;
+        return css::uno::Any(values);
+    }
+};
+bool localCommands251(css::container::XNameAccess*) { return localProvider; }
+std::optional<bool> commandFlag251(css::uno::XInterface*, const OUString& cmd, SstCommandCatalog::Flag)
 {
     ++policyCalls;
+    ++flagQueries;
+    if (!indexed) return std::nullopt;
     return cmd.startsWith(".uno:Open") || cmd == ".uno:TemplateMenu";
 }
+namespace vcl::CommandInfoProvider
+{
+using namespace css;
+using namespace css::uno;
+static Reference<container::XNameAccess> GetCommandDescription() { return new Labels251; }
+#include "policy251.inc"
+
+void testProvider251()
+{
+    css::uno::Reference<css::uno::XInterface> state;
+    auto query = [&] { return menuExperimental251(u".uno:Save"_ustr, u"menu-test"_ustr, state); };
+    missing = true;
+    assert(!query() && !state.is() && !alive);
+    missing = false;
+    localProvider = false;
+    assert(!query() && !query() && !state.is() && !alive && resolutions == 3);
+    localProvider = true;
+    assert(!query() && !query() && state.is() && alive == 1 && resolutions == 4);
+    indexed = false;
+    assert(query() && !state.is() && !alive && resolutions == 5);
+    indexed = true;
 }
 namespace officecfg::Office::Common::Misc
 {
@@ -152,6 +202,8 @@ void schedule(const Container& root, const Node* nodes, unsigned count, bool fil
     std::vector<unsigned> deferred;
     sal_Int32 index = 0;
     deferred.reserve(root->getCount());
+    const auto initial = resolutions;
+    const auto flags = flagQueries;
     const auto before = __sanitizer_get_current_allocated_bytes();
     for (unsigned i = 0; i < count; i = nodes[i].end)
     {
@@ -164,8 +216,10 @@ void schedule(const Container& root, const Node* nodes, unsigned count, bool fil
         const sal_uInt16 after = filtered ? n.afterFiltered : n.end + 1;
         const bool dynamic = cmd == ".uno:HelpMenu" || cmd == ".uno:WindowList"
                              || (hasAddons && cmd == ".uno:ToolsMenu");
+        auto prior = resolutions;
         const bool reserved = plan.reserve(next, child, u"menu-test"_ustr, cmd);
         assert(reserved != dynamic);
+        assert(!alive && resolutions - prior <= 1);
         if (reserved)
             deferred.push_back(i);
         else
@@ -189,6 +243,9 @@ void schedule(const Container& root, const Node* nodes, unsigned count, bool fil
     if (!activate)
     {
         auto retained = __sanitizer_get_current_allocated_bytes() - before;
+        assert(resolutions > initial && flagQueries - flags > resolutions - initial);
+        std::printf("  indexed provider: %u flag requests, %u module resolutions\n",
+                    flagQueries - flags, resolutions - initial);
         std::printf("  unused plan: %zu deferred, %zu extra live bytes\n",
                     deferred.size(), retained);
         return;

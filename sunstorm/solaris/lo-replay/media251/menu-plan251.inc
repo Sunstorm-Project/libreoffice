@@ -6,13 +6,17 @@ bool menuRead251(const Reference<XIndexAccess>&, sal_Int32, OUString&,
 Reference<XIndexAccess> menuSnapshot251(const Reference<XIndexAccess>&, sal_uInt16);
 sal_uInt16 menuFirst251(const Reference<XIndexAccess>&);
 sal_uInt16 menuReserve251(const Reference<XIndexAccess>&, const OUString&, sal_uInt16,
-                          bool (*)(const OUString&, const OUString&));
+                          css::uno::Reference<css::uno::XInterface>&,
+                          bool (*)(const OUString&, const OUString&, css::uno::Reference<css::uno::XInterface>&));
+bool menuExperimental251(const OUString&, const OUString&, css::uno::Reference<css::uno::XInterface>&);
 
 namespace {
-bool includeRow251(const OUString& aCommandURL, const OUString& rModuleIdentifier)
+bool includeRow251(const OUString& aCommandURL, const OUString& rModuleIdentifier,
+                   css::uno::Reference<css::uno::XInterface>* policy = nullptr)
 {
     if (!aCommandURL.isEmpty()
-        && vcl::CommandInfoProvider::IsExperimental(aCommandURL, rModuleIdentifier)
+        && (policy ? menuExperimental251(aCommandURL, rModuleIdentifier, *policy)
+                   : vcl::CommandInfoProvider::IsExperimental(aCommandURL, rModuleIdentifier))
         && !officecfg::Office::Common::Misc::ExperimentalMode::get())
         return false;
     return aCommandURL != ".uno:SafeMode"
@@ -25,7 +29,12 @@ bool includeRow251(const OUString& aCommandURL, const OUString& rModuleIdentifie
 sal_uInt16 reserveRows251(const Reference<XIndexAccess>& rows, const OUString& module,
                           sal_uInt16 first)
 {
-    return menuReserve251(rows, module, first, includeRow251);
+    // One immutable branch, one module. Keep no provider past this walk.
+    css::uno::Reference<css::uno::XInterface> policy;
+    return menuReserve251(rows, module, first, policy,
+        [](const OUString& cmd, const OUString& id, css::uno::Reference<css::uno::XInterface>& state) {
+            return includeRow251(cmd, id, &state);
+        });
 }
 
 void traceRows251(const char* step, sal_uInt16 first, sal_uInt16 next)

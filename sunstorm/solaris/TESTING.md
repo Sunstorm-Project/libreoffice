@@ -18832,3 +18832,43 @@ Host checks covered 60 bound clients, 168 unchanged libraries, the
 launcher, diagnostics and all 3227 installed hashes and modes.
 Manifest SHA256
 71225d40540e67bd4c60102ba9b715145d2779487f686ee7bdc771afa947b24d.
+
+### Scope module lookups to a frozen menu branch (471)
+
+The private Solaris reader resolves command metadata while assigning
+IDs to a frozen branch. Each nonempty command previously went through
+GetCommandDescription and a module getByName. Reuse a reference only
+after an indexed answer from the local UICommandDescription. Continue
+checking each command, including the generic catalogue, and respect the
+current experimental and safe mode policies. No provider is stored on
+the menu or plan. Eager menus and arbitrary UNO providers retain their
+per-command lookup behavior.
+
+Run check-menu-rows251.sh with the installed modules and manager as in
+470. The host test extracts the generated provider dispatch and uses
+counted UNO test doubles for the module and command catalogue. With all
+deferred branches unopened, the installed menu fixtures produced:
+
+| Menu | Flag queries | Module resolutions |
+| --- | ---: | ---: |
+| Writer | 533 | 9 |
+| Calc | 463 | 9 |
+| Draw | 387 | 8 |
+
+The test fails if a reservation resolves the indexed module twice or
+retains a reference after the walk. It also covers a missing module,
+an external provider, loss of indexed access, ordinary property lists
+and repeated activation. ASan and UBSan passed. The 352 and 470 source
+fragments regenerated identical sources on both passes. Four modified
+fragments were rejected.
+
+The four SPARC V7 control objects matched 470. The unstripped trial
+grew by 584 bytes of text and 4 bytes of data with unchanged BSS.
+The fixture counts describe local lookups only. Measure actual calls,
+CPU, memory and paging on the next integrated SS2 run, including
+first use, repeated activation and configuration changes.
+
+Integrated package checks covered 60 bound clients, 168 unchanged
+libraries, the launcher, diagnostics and all 3227 file modes and hashes.
+Manifest SHA256
+8dc806a35f718e2bf1b71cd802cae800de624eb13caeeb607654e4f66326f57a.

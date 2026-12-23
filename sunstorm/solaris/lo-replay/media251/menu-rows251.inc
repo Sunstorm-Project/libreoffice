@@ -123,14 +123,15 @@ public:
     // Only used before the new snapshot is published. The live tree
     // detaches on mutation. Never call command policy under its mutex.
     sal_uInt16 reserveIds(const OUString& module, sal_uInt16 next,
-                          bool (*include)(const OUString&, const OUString&))
+                          css::uno::Reference<css::uno::XInterface>& policy,
+                          bool (*include)(const OUString&, const OUString&, css::uno::Reference<css::uno::XInterface>&))
     {
         if (!frozen)
             throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
         std::vector<sal_Int32> excluded;
         for (sal_Int32 i = 0; i < sal_Int32(rows->size()); ++i)
         {
-            if (!include((*rows)[i].command, module))
+            if (!include((*rows)[i].command, module, policy))
             {
                 excluded.push_back(i);
                 continue;
@@ -144,7 +145,7 @@ public:
                 auto* sub = dynamic_cast<MenuRows251*>(children[i].get());
                 if (!sub)
                     throw css::uno::RuntimeException(u"Invalid frozen menu descriptor"_ustr);
-                next = sub->reserveIds(module, next, include);
+                next = sub->reserveIds(module, next, policy, include);
             }
         }
         for (auto i = excluded.rbegin(); i != excluded.rend(); ++i)
@@ -281,10 +282,11 @@ sal_uInt16 menuFirst251(const Reference<XIndexAccess>& rows)
 }
 
 sal_uInt16 menuReserve251(const Reference<XIndexAccess>& rows, const OUString& module,
-                          sal_uInt16 first, bool (*include)(const OUString&, const OUString&))
+                          sal_uInt16 first, css::uno::Reference<css::uno::XInterface>& policy,
+                          bool (*include)(const OUString&, const OUString&, css::uno::Reference<css::uno::XInterface>&))
 {
     auto* menu = dynamic_cast<MenuRows251*>(rows.get());
     if (!menu)
         throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
-    return menu->reserveIds(module, first, include);
+    return menu->reserveIds(module, first, policy, include);
 }

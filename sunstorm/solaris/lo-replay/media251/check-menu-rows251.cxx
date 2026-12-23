@@ -154,13 +154,14 @@ static void exercise()
     assert(props(live, 1).getLength() == 1 && props(live, 1)[0].Name == "Type");
     assert(props(live, 1)[0].Value == Any(css::ui::ItemType::SEPARATOR_LINE));
 
-    auto keep = [](const OUString&, const OUString&) { return true; };
-    reject<css::uno::RuntimeException>([&] { menuReserve251(root, {}, 1, keep); });
-    reject<css::uno::RuntimeException>([&] { menuReserve251(live, {}, 1, keep); });
+    css::uno::Reference<css::uno::XInterface> state;
+    auto keep = [](const OUString&, const OUString&, css::uno::Reference<css::uno::XInterface>&) { return true; };
+    reject<css::uno::RuntimeException>([&] { menuReserve251(root, {}, 1, state, keep); });
+    reject<css::uno::RuntimeException>([&] { menuReserve251(live, {}, 1, state, keep); });
     auto full = menuSnapshot251(live, 1);
-    assert(menuReserve251(full, {}, 1, keep) == 5);
-    reject<css::uno::RuntimeException>([&] { menuReserve251(full, {}, SAL_MAX_UINT16-3, keep); });
-    assert(menuReserve251(full, {}, SAL_MAX_UINT16-4, keep) == SAL_MAX_UINT16);
+    assert(menuReserve251(full, {}, 1, state, keep) == 5);
+    reject<css::uno::RuntimeException>([&] { menuReserve251(full, {}, SAL_MAX_UINT16-3, state, keep); });
+    assert(menuReserve251(full, {}, SAL_MAX_UINT16-4, state, keep) == SAL_MAX_UINT16);
     Access view = menuSnapshot251(live, 57);
     Access second = menuSnapshot251(live, 17);
     assert(menuFirst251(view) == 57 && menuFirst251(second) == 17);
@@ -228,6 +229,9 @@ int main()
     comphelper::setProcessServiceFactory(
         Reference<XMultiServiceFactory>(context->getServiceManager(), UNO_QUERY_THROW));
 #ifdef MENU_INSTALLED
+#ifndef MENU_UPSTREAM
+    framework::testProvider251();
+#endif
     installedMenus();
 #endif
 #ifndef MENU_UPSTREAM

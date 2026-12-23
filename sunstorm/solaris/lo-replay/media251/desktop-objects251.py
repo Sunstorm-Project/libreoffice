@@ -282,11 +282,13 @@ def command_sources(src, generated):
 def refresh_menus(generated):
     # The desktop source pack can contain the original 352 menu bodies.
     # Only replace those exact fragments. Reject any unreviewed variant.
-    for unit, part, stop, digest in (
+    for unit, part, stop, digest, previous in (
             ('menubarmanager251.cxx', 'menu-plan251.inc', 'MenuBarManager::MenuBarManager(',
-             '96486338dde0b89c8a8f6beb9f0f6ea6fe4307118f3b62a1a55aa9db5a86b984'),
+             '96486338dde0b89c8a8f6beb9f0f6ea6fe4307118f3b62a1a55aa9db5a86b984',
+             '44a9c1f19a940539747e61c6b93ecd0dec9f9bb457e42743c593c67dcade414c'),
             ('menudocumenthandler.cxx', 'menu-rows251.inc', 'void ReadMenuDocumentHandlerBase::initPropertyCommon(',
-             '1d523001501a7471520d622016404353affc1fe93f2578fe2436ab3bcbeb8141')):
+             '1d523001501a7471520d622016404353affc1fe93f2578fe2436ab3bcbeb8141',
+             'e927254e251c6c3546d009a0239b214b86929f1053b93b3141c199b4e2cfbca9')):
         path = generated/unit
         source = path.read_text()
         current = (here/part).read_text()
@@ -297,7 +299,7 @@ def refresh_menus(generated):
         end = source.index('\n'+stop, start)
         prior = source[start:end]
         if prior != current:
-            if sha256(prior.encode()).hexdigest() != digest:
+            if sha256(prior.encode()).hexdigest() not in (digest, previous):
                 raise ValueError(('unexpected menu fragment', unit))
             path.write_text(source[:start] + current + source[end:])
 
