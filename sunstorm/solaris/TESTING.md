@@ -17566,3 +17566,107 @@ diagnostics and error handling. Installation manifest SHA256
 No 16 MiB or hardware measurement for this package. Check the
 read-only table traffic and swap on the next combined guest run.
 The native observations do not establish a CPU or RSS improvement.
+
+### SS2 integrated run of command, formatting and configuration changes (453)
+
+Use the 452 manifest, the test procedure from 449 and the 448 run
+as reference. ISO SHA256 was
+9509255844e62ac3c745d7492aed4ba25061c437af21cc3e45b4e66fae2ba9be.
+Verified 3227 files both on the ISO and in the halted 64 MiB install.
+On a private child disk, QEMU SPARCstation 2 and Solaris 2.5.1
+reported 16 MiB with 1152 by 900 eight-plane GX under CDE. The
+virtual disk cap was 4194304 bytes/s. Run the three editors separately.
+
+The saved spreadsheet kept 21, its formula and 42. Writer kept both
+paragraphs. Draw kept the edited label and all 24 pages. Saved property
+comparisons, navigation, 17 content probes and seven thumbnail strips
+passed. All eight Calc and seven Draw frames matched 448 exactly. Five
+of ten Writer frames matched exactly and the other differences fit in
+2 by 16 pixel caret regions. Both Writer second-page checks matched
+the original expected region. Full desktop captures still show part of
+the bottom status bar beyond the visible area. The workload exercises
+ordinary commands and formatting. It does not test every menu group,
+inherited style, dialog or optional provider. The ordinary workload,
+deferred service and launch-context checks passed.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 429 | 1175.613 | 253.570 | 191.458 | 94.642 | 139337 | 9640 | 3872 |
+| 448 | 1185.122 | 252.566 | 192.398 | 196.061 | 139037 | 9484 | 3784 |
+| 452 | 1170.896 | 248.797 | 189.082 | 99.826 | 137523 | 9664 | 3744 |
+| Calc | 384.113 | 77.414 | 61.604 | 30.150 | 45109 | 9664 | 3040 |
+| Writer | 385.709 | 80.359 | 57.610 | 31.406 | 45217 | 9376 | 3000 |
+| Draw | 401.073 | 91.023 | 69.868 | 38.270 | 47197 | 9336 | 3744 |
+
+Disk counts cover the guest including swap, read-ahead and transitions.
+CPU and major faults come from the office process. RSS and heap extent
+are sampled maxima and can peak at different times. Six launch windows
+including automation took 806.79 s with 786.838 MiB of reads. Editing
+and navigation read 148.721 MiB, saving 83.698 and exit 150.584.
+Relative to 448 the 14.226 MiB overall drop includes a 5.300 MiB
+increase in interaction reads. Peak RSS rose 180 KiB.
+
+Using visual-nav251.py, recurring Down and Back matches were first
+seen at 2.02 and 1.53 seconds in Calc, 0.52 and 0.51 in Writer and
+1.03 and 0.51 in Draw. Sampling is roughly half-secondly. Writer
+reopen used 11.089 CPU seconds with 16066 major faults versus 41.273
+and 16044 in 448. Median host polling cost for that window fell from
+31.579 to 7.481 ms. QEMU had zero process page-ins during launch
+windows. Host swap-outs during those windows totaled 286.125 MiB,
+all during Calc reopen. The large 448 CPU observation did not recur
+under these conditions. Do not attribute the difference to the patch.
+
+#### Separating new reads from rereads after launch
+
+Run from ss2-16 for each completed guest with its own UFS map.
+
+    python3 -IB check-phase-reuse251.py "$vm" "$map"
+    python3 -IB phase-reuse251.py "$vm" "$map"
+    python3 -IB table-reads251.py "$tree" "$map" "$vm"
+
+Add --legacy-words to the last command for 448. Launch reads
+overlapping the literal table in libconfigmgrlo.so rose from 1373032
+to 2141436 bytes. All launch reads of this provider increased by
+1.777 MiB. This warrants checking the table layout and generated
+code as well as the retained string space in the next memory pass.
+
+Identify installation sectors by path and 512-byte file offset.
+Start with an empty history at each open and reopen. Count newly
+encountered offsets separately for files first seen during this step
+and files seen earlier. For each reread identify the previous step
+as launch, another action or the same step. The also_at_launch column
+overlaps those counts. It includes every fetch of a sector previously
+seen at launch in this process window. Exclude swap and the rest of the
+system from these categories. Keep End after Writer reopen in scrolling.
+Validate all per-file totals against compare-cost251.py, per-file
+launch repeats against startup-reuse251.py and both launch partitions
+against the total and distinct launch bytes. Synthetic overlap, process
+reset, file offset and invalid range checks and both real traces passed.
+
+| 452 operation | Guest read MiB | Installation MiB | New files MiB | New offsets in earlier files MiB | Also at launch MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Editing | 103.668 | 63.109 | 0.880 | 5.113 | 52.948 |
+| Scrolling | 45.053 | 22.356 | 0.043 | 0.918 | 20.235 |
+| Saving | 83.698 | 51.912 | 0.514 | 4.168 | 43.805 |
+| Exit | 150.584 | 67.938 | 0.031 | 4.637 | 59.633 |
+
+Editing, scrolling and saving together fetched 116.988 MiB from
+installation sectors already read at launch, 85.16 percent of their
+137.378 MiB of installation reads. Of this overlap 41.51 MiB came
+from soffice.bin. Within the six launches themselves there were
+342.262 MiB of repeated installation reads out of 473.391 MiB,
+including 174.14 MiB of repeated text.
+
+For the three initial opens only, sum the unique and total launch
+columns by first later activity. Of 63.116 MiB of distinct installation
+sectors summed across these opens, 29.861 MiB appeared again during
+editing or navigation, 7.685 first returned on save, 2.922 first
+returned at exit and 22.648 did not return in the trace. These groups
+accounted for 143.811, 29.107, 9.881 and 42.825 MiB of initial launch
+traffic respectively. Reopens have a much shorter follow-up workload.
+Lack of a later read does not establish lack of use. A page can remain
+resident and an observed fetch can include unused data from read-ahead.
+
+Retained the trace and phase reports and 25 full application frames.
+Retired the private overlays, cloned installation disk and ISO after
+verification. No 16 MiB usability or physical SPARC qualification.

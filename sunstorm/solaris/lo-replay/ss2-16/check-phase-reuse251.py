@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Check read history at process and operation boundaries, including real launch totals."""
+from collections import Counter, defaultdict
+from pathlib import Path
+import runpy
+import sys
+
+here = Path(__file__).resolve().parent
+ops = runpy.run_path(str(here/'phase-reuse251.py'))
+Access, group = ops['Access'], ops['group']
+reuse = runpy.run_path(str(here/'startup-reuse251.py'))
+
+
+def check(ok, label):
+    if not ok:
+        raise ValueError(label)
+
+
+def fixtures():
+    # Unordered and discontiguous offsets, different files sharing an
+    # offset, and a partly overlapping range in the same operation.
+    proc = Access()
+    launch = defaultdict(Counter)
+    proc.add('open', 'a', 1024, 1536, launch['a'])
+    proc.add('open', 'a', 0, 1536, launch['a'])
+    proc.add('open', 'b', 0, 512, launch['b'])
+    check(launch['a'] == {'new_file': 2560, 'within': 512}, 'launch overlap')
+    step = Counter()
+    proc.add('first', 'a', 1024, 512, step)
+    proc.add('first', 'a', 1024, 512, step)
+    proc.add('first', 'b', 512, 512, step)
+    proc.add('first', 'c', 0, 1024, step)
+    check(step == {'from_launch': 512, 'within': 512, 'new_range': 512,
+                   'new_file': 1024, 'also_at_launch': 1024}, 'first edit')
+    step = Counter()
+    proc.add('formula', 'a', 1024, 512, step)
+    proc.add('formula', 'c', 0, 1024, step)
+    check(step == {'from_action': 1536, 'also_at_launch': 512}, 'second edit')
+    proc.add('down', 'a', 0, 512, Counter())
+    proc.add('save', 'a', 512, 1024, Counter())
+    proc.add('open-exit', 'a', 1536, 512, Counter())
+    proc.finish(launch)
+    check(launch['a'] == {'new_file': 2560, 'within': 512,
+                          'interaction_unique': 1024, 'interaction_total': 1536,
+                          'save_unique': 512, 'save_total': 512, 'exit_unique': 512,
+                          'exit_total': 512, 'no_later_read_unique': 512,
+                          'no_later_read_total': 512}, 'ordered attribution')
+    check(launch['b']['no_later_read_total'] == 512, 'file identity')
+    new = Access()
+    launch = defaultdict(Counter)
+    new.add('reopen', 'a', 1024, 512, launch['a'])
+    new.add('end', 'a', 1024, 512, Counter())
+    new.finish(launch)
+    check(launch['a'] == {'new_file': 512, 'interaction_unique': 512,
+                          'interaction_total': 512}, 'fresh process')
+    for pos, length in [(-512, 512), (1, 512), (512, 1), (0, 0), (0, -512)]:
+        try:
+            new.add('end', 'a', pos, length, Counter())
+        except ValueError:
+            continue
+        raise ValueError('accepted invalid sector')
+    check(group('end') == 'scroll' and group('reopen-start') == 'between'
+          and group('reopen-exit') == 'exit', 'phase boundary')
+    print('Process windows, file identities, overlaps and five invalid ranges passed')
+
+
+def verify(vm, blockmap):
+    # Independent launch-only counter uses one mapped extent per sector.
+    files = reuse['measure'](blockmap, vm, launch_only=True)
+    _, rows = ops['measure'](vm, blockmap)
+    totals = defaultdict(Counter)
+    for name, records in files.items():
+        if name.startswith(ops['prefix']):
+            for (app, phase, _), size in records.items():
+                totals[app+'-'+phase][name] += size - 512
+    for app in reuse['apps']:
+        for mode in ops['launches']:
+            tag = app+'-'+mode
+            hits = Counter({k: v['within'] for k,v in rows[tag].items()})
+            check(set(hits) == set(totals[tag]) and hits == totals[tag], tag)
+    print('All six independent per-file launch comparisons passed')
+
+
+if __name__ == '__main__':
+    fixtures()
+    if len(sys.argv) > 1:
+        verify(*map(Path, sys.argv[1:]))
