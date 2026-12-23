@@ -19342,3 +19342,60 @@ configuration library and seven XCD files changed among 3227 entries.
 All modes matched. The host launcher and failure simulations passed.
 The integrated SS2 manifest SHA256 is
 `06fd7f2c1940f4ab32eeecb03a5f11f2291de3b1d0c86a5ce701c27ca8410398`.
+
+### Integrated SS2 run of 466 through 481 (482)
+
+Rebuilt the private installation from the 481 manifest on a clean
+Solaris 2.5.1 CDE overlay. The macOS Bash 3.2 disk budget check failed
+with one overlay and no matching media because nounset rejected the
+empty array. Replayed the accounting block in isolated directories with
+zero, one or two matching entries including spaces. Disk-only and
+media-only failed before the change. Empty, disk-only, media-only,
+one pair and two pairs all reported correct counts and allocated MiB
+after it. No pruning was added to the launcher.
+
+Use package-ufs251.py --iso, a 64 MiB setup boot with b disk -r, the
+162 extraction and 310 font setup. After sync and halt, qemu-img check
+and --installed verified the disk and all 3227 files. The 82099-row
+map from ufs-map251.py --qcow2 used SST251_UFS_PREFIX=/export/home/lo37/.
+On a separate private overlay with no CD run boot.sh with SS2_TEST_RAM=16,
+SS2_DISK_CAP=4, SS2_READ_TRACE=1 and the verified SS2_UFS_BASE.
+Run host-watch251.py for the QEMU PID and paired-ufs251.sh for Calc,
+Writer and Draw in sequence with fresh profiles, SST251_PHASE_MARKS=1,
+SST251_CURVE_RAM=16 and SST251_CHECK_DEPTH=1 for Calc. Solaris reported
+16 MiB and eight root planes. The disk limit was 4194304 bytes/s.
+
+Use the checksum-verified 465 maximized captures as navigation and
+preview references. All 17 content probes and seven Draw preview
+comparisons passed. Of 25 full 1152 by 900 frames, 22 matched exactly.
+Only Writer edit, break and second differed, each by a black versus
+white 2 by 16 rectangle at the caret. Saved content, document metadata
+checks, Calc reopen values, Writer navigation and Draw's 24 pages
+passed. The older raw documents and VM counters were no longer present.
+Cross-run metadata equality and a fresh analysis of the old raw trace
+remain unverified. Compare the archived 465 reports with the new
+phase-cost251.py --marked, suite-files251.py, check-compare-cost251.py,
+cpu-windows251.py --host-context and launch-intervals251.py results.
+
+| Run | Guest read MiB | Swap read MiB | Guest write MiB | Office CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 465 | 1111.003 | 234.355 | 181.958 | 171.656 | 130538 | 9308 | 3712 |
+| 482 | 1132.296 | 242.352 | 183.701 | 105.506 | 133362 | 9572 | 3688 |
+| Calc | 392.223 | 82.531 | 63.157 | 32.338 | 46081 | 9376 | 2992 |
+| Writer | 379.973 | 78.285 | 55.918 | 36.890 | 44818 | 8948 | 2936 |
+| Draw | 360.101 | 81.535 | 64.626 | 36.278 | 42463 | 9572 | 3688 |
+
+Swap is included in reads. All 31 phases and 267 file records reconciled.
+Six launch windows including harness waits ranged from 95.87 to 147.95 s.
+Host-wide swap-out occurred during both Writer windows. QEMU recorded
+zero page-ins in all six. No speedup can be attributed to the batch.
+Of 457.954 MiB read from the LibreOffice installation during launches,
+328.704 MiB were repeat reads including read-ahead. The final menu
+interval accounted for 13.13 MiB of the 21.29 MiB launch increase.
+These file landmarks do not attribute execution to a caller.
+
+Both guests halted and exited. Retained a 23 MiB local capture with
+104 checksummed files including the raw disk trace, map, profiles of
+resource use, saved documents and frames. Retired the temporary guest
+disks and ISO. This QEMU result misses the usability goal. Physical
+SPARC testing remains outstanding.

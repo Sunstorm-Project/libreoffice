@@ -17,7 +17,8 @@ esac
     used=0
     if (( ${#disks[@]} + ${#media[@]} )); then
         set -o pipefail
-        used=$(du -sk "${disks[@]}" "${media[@]}" | awk '{sum+=$1} END {print sum+0}')
+        # macOS Bash 3.2 treats an empty array as unset under nounset.
+        used=$(du -sk ${disks[@]+"${disks[@]}"} ${media[@]+"${media[@]}"} | awk '{sum+=$1} END {print sum+0}')
     fi
     free=$(df -Pk . | awk 'END {print $4}')
     echo "LibreOffice SS2 scratch: ${#disks[@]} disks, ${#media[@]} media/stages, $((used/1024)) MiB allocated, $((free/1024)) MiB free" >&2
