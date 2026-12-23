@@ -244,6 +244,7 @@ def check_changed(rewritten, units):
                 'unotools/source/config/lingucfg', 'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',
                 'unotools/source/misc/fontdefs', 'xmloff/source/core/xmlimp',
                 'vcl/headless/CairoCommon', 'vcl/source/bitmap/BitmapTools',
+                'vcl/source/font/PhysicalFontCollection',
                 'vcl/source/helper/commandinfoprovider'}
     usable = {s for s, f, _ in units.values() if not f}
     if rewritten != expected or not rewritten <= usable:

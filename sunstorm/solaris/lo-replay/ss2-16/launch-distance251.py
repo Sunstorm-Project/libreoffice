@@ -49,7 +49,7 @@ def sweep(stream, active_only):
         last[key] = i
 
 
-def distances(stream):
+def distances(stream, offsets=None):
     hist = Counter()
     for _, prev, n in sweep(stream, False):
         if prev:
@@ -61,7 +61,9 @@ def distances(stream):
     # this is its first appearance. A mark is active only when that
     # sector has another occurrence. The two sums must agree exactly.
     files = Counter()
-    for (name, _), _, n in sweep(stream, True):
+    for (name, offset), _, n in sweep(stream, True):
+        if offsets is not None and n:
+            offsets.setdefault(name, Counter())[offset, sector] += n*sector
         files[name] += n*sector
     if sum(files.values()) != sum(k*(v//sector) for k, v in hist.items()):
         raise ValueError('inconsistent interval attribution')
@@ -85,7 +87,31 @@ def collect(blockmap, vm):
     return streams
 
 
-def report(streams):
+def sections(root, offsets):
+    core = runpy.run_path(str(Path(__file__).with_name('core-traffic251.py')))
+    result = Counter()
+    root = root.resolve()
+    for name, counts in offsets.items():
+        path = (root/name[len(prefix):]).resolve()
+        if not name.startswith(prefix) or root not in path.parents:
+            raise ValueError(('outside installation', name))
+        data = path.read_bytes()
+        # UFS can read the full last allocation, including tail padding.
+        limit = (len(data)+8191)//8192*8192
+        if any(pos < 0 or pos+size > limit for pos, size in counts):
+            raise ValueError(('offset outside file', name))
+        if not data.startswith(b'\x7fELF'):
+            rows = [(0, len(data), '[non-ELF]')]
+        else:
+            rows = sorted(core['sections'](data))
+        if any(a[1] > b[0] for a, b in zip(rows, rows[1:])):
+            raise ValueError(('overlapping sections', name))
+        result.update(core['attribute'](rows, counts))
+    return result
+
+
+def report(streams, root=None):
+    offsets = {} if root is not None else None
     cuts = [n*mib//2 for n in (1, 2, 4, 8, 12, 16, 24, 32)]
     print('launch read_B repeat_B', *('below_'+str(n//1024)+'KiB' for n in cuts))
     combined = Counter()
@@ -98,7 +124,7 @@ def report(streams):
 
     for tag in labels:
         stream = streams[tag]
-        hist, spans = distances(stream)
+        hist, spans = distances(stream, offsets)
         files.update(spans)
         size = len(stream)*sector
         show(tag, size, hist)
@@ -110,7 +136,16 @@ def report(streams):
         print('mean_intervening_KiB', round(sum(files.values())/count/1024, 2))
         for name, size in files.most_common(12):
             print(round(size/count/1024, 2), name[len(prefix):])
+        if offsets is not None:
+            groups = sections(root, offsets)
+            if sum(groups.values()) != sum(files.values()):
+                raise ValueError('inconsistent section attribution')
+            print('mean_intervening_KiB_by_section')
+            for key, value in groups.most_common():
+                print(round(value/count/1024, 2), key)
 
 
 if __name__ == '__main__':
-    report(collect(*map(Path, sys.argv[1:])))
+    if len(sys.argv) not in (3, 4):
+        sys.exit('usage: launch-distance251.py map.tsv capture [tree/libreoffice]')
+    report(collect(*map(Path, sys.argv[1:3])), Path(sys.argv[3]) if len(sys.argv) == 4 else None)

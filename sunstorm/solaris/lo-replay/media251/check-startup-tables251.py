@@ -11,13 +11,13 @@ from tempfile import TemporaryDirectory
 root = Path(__file__).resolve().parents[1]
 code = runpy.run_path(str(root/'startup-tables.py'))
 src, changed = map(Path, sys.argv[1:])
-font, xml = code['units']
+font, xml, families = code['units']
 for file, render in code['units'].items():
     original = (src/file).read_text()
     generated = (changed/file).read_text()
     if render(original) != generated:
         raise ValueError(('unmatched overlay', file))
-    key = 'FontNameDictionary' if file == font else 'mapTokenToNamespace('
+    key = {font: 'FontNameDictionary', xml: 'mapTokenToNamespace(', families: 'aMetricCompatibleMap'}[file]
     for invalid in (generated, original.replace(key, 'other', 1)):
         try:
             render(invalid)

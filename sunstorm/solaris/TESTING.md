@@ -19546,3 +19546,57 @@ size tool reported 6,394 fewer bytes across text and read-only
 sections, with unchanged data and BSS. No new Solaris or hardware
 measurements. Package manifest SHA-256
 aae50cc0d692abf59d4177515c5c2a3ec015c4dbdb2520765b81b627ad87b6d5.
+
+### SS2 font search and metric substitution (487)
+
+With a clean upstream tree, the generated desktop sources and the
+matching gbuild host tools, run from lo-replay
+
+    python3 -IB media251/check-font-search251.py "$src" "$changed" "$build"
+    python3 -IB media251/check-startup-tables251.py "$src" "$changed"
+
+Compared 69,658 normalized names using host SAL, including every UTF-16
+code unit, and 36 metric substitution paths. The unmatched fixture
+dropped from 12 calls to GetEnglishSearchFontName to zero in the metric
+loop. This excludes normalization of the input name. The alias and XML
+checks covered 155 aliases, 153 distinct keys and 78 XML registrations.
+The pinned input checks require review if upstream changes the source
+of the generated substitutions or the normalization rules.
+
+Reproduced both control objects from 486 before replacing them in a
+private copy of the SPARC profile. The two objects shrank by 232 text
+and 72 data bytes combined. After linking, size reported 52 more text
+bytes, 48 fewer data bytes and unchanged BSS in the trial executable.
+This is a CPU allocation optimization with no demonstrated RAM or
+paging reduction. Both libsofficeapp.so outputs matched 486 byte for byte.
+
+Refreshed the name offsets against plain486. Only the control and trial
+executables and names.order changed among 3,769 inputs. Verified the
+3,227 staged files and modes and the host launcher including failure
+propagation. The 486 to 487 desktop transition check accounted for
+20,904 calls, 26,768 data.rel.ro slots, 1,820 GOT entries and 249 data
+slots. Only the executable and 60 bound clients changed. The other
+168 libraries matched. No guest run of 487 is claimed.
+
+### Section attribution between repeated sector reads
+
+From lo-replay/ss2-16 use the installation matching the captured disk
+
+    python3 -IB check-launch-distance251.py "$vm/map.tsv" "$vm"
+    python3 -IB launch-distance251.py "$vm/map.tsv" "$vm" "$stage/tree/libreoffice"
+
+The optional third argument adds a section breakdown. Validate the
+stage against the original package before use. Offsets alone cannot
+identify a different build. Checked 9,841 sequences by enumeration,
+allocation padding, invalid offsets and paths, and the sector counts
+of all six launches in QEMU capture 482 (build 481, 16 MiB). The
+existing report matched byte for byte before the additional rows.
+
+Of 344,671,232 repeated installation bytes at open and reopen, 38,344,704
+had less than 4 MiB of distinct intervening installation reads. Mean
+intervening volume was 8,183.31 KiB, including 4,282.38 KiB of .text,
+1,218.03 KiB of .rodata and 796.67 KiB of .dynstr. Each interval counts
+a given intervening sector once. The same sector can contribute to
+multiple intervals. This includes read-ahead and excludes swap, other
+filesystems outside the installation and resident hits. It cannot
+predict RAM savings or the memory threshold for usable operation.

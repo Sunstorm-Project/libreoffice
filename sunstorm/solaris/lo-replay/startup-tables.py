@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Keep the original localized font aliases and XML namespace registration order."""
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -7,7 +8,58 @@ import runpy
 import sys
 
 
+def normalize(source):
+    first = source.index('//return true if the character is stripped')
+    last = source.index('    OUString rNameStr =', first)
+    if sha256(source[first:last].encode()).hexdigest() != 'd160d495b9c1da5003f39c6745c639906a35c1cd15f592958498c7115248d96d':
+        raise ValueError('review search font normalization and metric keys')
+    return source[:first]+'''OUString GetEnglishSearchFontName(std::u16string_view rInName)
+{
+    OUStringBuffer rName(rInName);
+    bool bNeedTranslation = false;
+    // Compact in place. Stripping one character at a time moves the
+    // remaining suffix repeatedly, including for full-width punctuation.
+    sal_Int32 used = 0;
+    for (sal_Unicode c : rInName)
+    {
+        if (c >= 0xFF00 && c <= 0xFF5E)
+            c -= 0xFF00 - 0x0020;
+        if (c > 127)
+            bNeedTranslation = true;
+        else if (c >= 'A' && c <= 'Z')
+            c += 'a' - 'A';
+        else if (!(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9')
+                 && c != ';' && c != '(' && c != ')')
+            continue;
+        rName[used++] = c;
+    }
+    if (used != rName.getLength())
+        rName.truncate(used);
+'''+source[last:]
+
+
+def metric_names(source):
+    # Precompute only the built-in metric substitutions. The incoming
+    # pattern still follows the full substitution and feature path.
+    start = source.index('constexpr std::pair<std::u16string_view, std::u16string_view> aMetricCompatibleMap')
+    end = source.index('PhysicalFontFamily* PhysicalFontCollection::FindFontFamily(FontSelectPattern&', start)
+    body = source[start:end]
+    if sha256(body.encode()).hexdigest() != 'd38bf5c17f742e586758179b284d79f9d786024ff464c6962512dc4bf2721f90':
+        raise ValueError('review built-in metric substitutions')
+    def row(match):
+        key, value = (name.lower().replace(' ', '') for name in match.groups())
+        return f'{{ u"{key}", u"{value}"_ustr }}'
+    body, count = re.subn(r'\{ u"([a-zA-Z ]+)", +u"([a-zA-Z ]+)" \}', row, body)
+    if count != 12:
+        raise ValueError('review metric font name alphabet')
+    body = body.replace('std::u16string_view> aMetricCompatibleMap', 'OUString> aMetricCompatibleMap')
+    body = body.replace('GetEnglishSearchFontName(font)', 'font')
+    body = body.replace('GetEnglishSearchFontName(metric_compatible_font)', 'metric_compatible_font')
+    return source[:start]+body+source[end:]
+
+
 def aliases(source):
+    source = normalize(source)
     begin = '        typedef std::unordered_map<OUString, OUString> FontNameDictionary;'
     table = '        static FontNameDictionary const aDictionary = {'
     end = '''        FontNameDictionary::const_iterator it = aDictionary.find( rNameStr );
@@ -95,7 +147,8 @@ def namespaces(source):
 
 
 units = {Path('unotools/source/misc/fontdefs.cxx'): aliases,
-         Path('xmloff/source/core/xmlimp.cxx'): namespaces}
+         Path('xmloff/source/core/xmlimp.cxx'): namespaces,
+         Path('vcl/source/font/PhysicalFontCollection.cxx'): metric_names}
 
 
 length_header = Path('include/o3tl/unit_conversion.hxx')
