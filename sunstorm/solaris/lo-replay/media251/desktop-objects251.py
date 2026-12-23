@@ -208,6 +208,7 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 def check_changed(rewritten, units):
     expected = {'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
                 'framework/source/loadenv/loadenv', 'framework/source/services/pathsettings',
+                'framework/source/fwe/classes/addonsoptions', 'sot/source/base/exchange',
                 'sfx2/source/appl/appuno',
                 'editeng/source/editeng/eerdll', 'editeng/source/items/textitem',
                 'svl/source/items/itempool', 'svx/source/svdraw/svdattr',
@@ -222,6 +223,8 @@ def check_changed(rewritten, units):
 
 
 def changed_sources(src, changed):
+    for recipe in ('addon-demand251.py', 'exchange-demand251.py'):
+        runpy.run_path(str(here/recipe))['apply'](src, changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'alpha-rows.py'))['apply'](src, changed)

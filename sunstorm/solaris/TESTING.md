@@ -16675,3 +16675,67 @@ and error propagation. Manifest SHA256
 c4d0c0aede9ced61c2f583832d3b303e5fc35cd44e66ba1d406ed810f05e000e.
 No new ISO, guest or physical measurement. Compare the next integrated
 workload with 429 and 440.
+
+### Add-on UI configuration and clipboard formats on demand (442)
+
+In the historical 418 trace at 64 MiB, the six launch windows reached
+all ten AddonUI readers. Public callers in those windows used the menu,
+menu bar, help, menu merge and status merge paths. The same windows
+covered 12716 of 12736 instruction bytes in the format initializer.
+These are observations of executed code, not counts of disk reads or
+measurements of the current package.
+
+The SPARC overlay keeps the existing notification and locking paths.
+Cache each add-on section, including an empty section, on first demand.
+A posted configuration update discards the cached results. Assign the
+property names only when there are rows. When creating popup IDs,
+honor the order of earlier popup producers. Search image sources in
+the existing priority order even if the groups were requested in a
+different order. The clipboard directory uses constant names and type
+tags for the 151 predefined formats. Request the matching UNO type
+when returning a complete data flavor. Dynamic registrations retain
+the upstream path.
+
+Run against the pinned source and the staged package.
+
+    python3 -IB "$media/check-addon-demand251.py" "$src" "$package/tree/libreoffice/share/registry"
+    python3 -IB "$media/check-exchange-demand251.py" "$src"
+    python3 -IB "$media/../.."/verify-source.py
+
+The sanitizer fixtures use generated C++ with observable readers and
+stand-ins for UNO values. The empty startup sequence queried five sets
+once each, with no row readers, image maps or property assignments.
+Tests covered all ten installed roots, 512 image source combinations,
+popup order, invalidation and retries after failures in the toolbar
+and two merge readers. Three changed inputs were rejected. First
+registration by name went from 151 type requests to zero. Both
+implementations agreed on first and repeat results for all 151 rows,
+MIME parameters, aliases, dynamic formats and unregistered IDs.
+
+Use the 434 profile with the 438 stream consolidation. Rebuild
+framework/source/fwe/classes/addonsoptions and sot/source/base/exchange
+with the configured fwk and sot commands from desktop-objects251.py.
+The gbuild dry run reported missing Git metadata in the source copy.
+Both unaltered objects reproduced byte for byte. Check the full
+20-unit overlay inventory and replace the pair together. Relink both
+desktop images with class-runtime251.sh, checking the control first.
+The first add-on prototype added four weak exports and was rejected.
+The revised merge readers clear partial results on failure and rethrow.
+Both final symbol inventories match 441, with 17842 and 17851 records.
+Both links retained 152 constructors in order after consolidation.
+
+Refresh the desktop name offsets between pre-order packages using
+desktop-names251.py refresh and the previous names.order. Keep the
+441 SDK and other inputs. Stage the ss2 profile and run check-launch251.py.
+All 3227 file hashes and modes were checked, including 230 office
+images and 16 SDK dependencies. The host launcher simulations,
+diagnostics and failure propagation passed. The executable changed
+along with 60 libraries whose dependency and symbol inventories were
+unchanged. Compared with 441, executable text fell by 12356 bytes,
+BSS by 1824 and GOT by 1116, while data.rel.ro grew by 1760.
+Installed soffice.bin shrank from 49046408 to 49038816 bytes. Manifest
+SHA256 1aa017f716a5f8904ae0c117de355befeab0ad035d431426fdc0958ab5590557.
+
+No new guest or hardware results. Check actual menu updates and
+clipboard exchange with CDE on first and repeat use in the next
+integrated workload. Compare paging and CPU with 429 and 440.
