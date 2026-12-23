@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import re
+import runpy
 import sys
 
 
@@ -129,3 +130,10 @@ if __name__ == '__main__':
     root = Path(sys.argv[1])
     apply(root, root)
     length_overlay(root, root)
+    # Apply the same edits as the incremental desktop and Writer recipes.
+    # A clean gbuild must see the header in every translation unit.
+    media = Path(__file__).resolve().parent/'media251'
+    for name in ('addon-demand251.py','exchange-demand251.py','xml-enums251.py'):
+        recipe = runpy.run_path(str(media/name))
+        file = root/recipe['unit']
+        file.write_text(recipe['edit'](file.read_text()))

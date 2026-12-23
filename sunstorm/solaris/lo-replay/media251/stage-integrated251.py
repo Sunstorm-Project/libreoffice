@@ -53,7 +53,7 @@ def type_layout251(program_dir, prepared):
 def arguments(argv):
     """The complete SS2 build and diagnostic comparisons share one option list."""
     flags = (
-        'shared-streams', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
+        'shared-streams', 'constant-xml', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
         'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
         'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
         'shared-classes', 'desktop-records', 'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
@@ -150,7 +150,8 @@ def link_desktop(args, out, paths):
     # Each pass consumes the exact output of its predecessor. Fixed-call
     # destinations and name placement must precede the final address checks.
     apply(resident['prepare'](root, args.resident_core, args.class_runtime,
-                              shared_streams=args.shared_streams).items())
+                              shared_streams=args.shared_streams,
+                              constant_xml=args.constant_xml).items())
     apply(calls['prepare'](root))
     placed = probes['place'](root, executable((root/main).read_bytes()),
                              args.desktop_name_order, args.desktop_probe_reference)
@@ -204,6 +205,8 @@ def assemble(args):
             'shared runtime indexes require --bound-layout')
     require(not args.bound_layout or args.desktop_addresses,
             'bound layout requires --desktop-addresses')
+    require(not args.constant_xml or args.shared_streams,
+            'constant XML tables require the reviewed desktop and editor links')
     require(not args.shared_streams or args.class_runtime,
             'shared streams require both class runtime links')
     require(not args.class_runtime or args.resident_core,

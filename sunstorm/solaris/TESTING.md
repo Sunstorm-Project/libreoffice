@@ -16739,3 +16739,89 @@ SHA256 1aa017f716a5f8904ae0c117de355befeab0ad035d431426fdc0958ab5590557.
 No new guest or hardware results. Check actual menu updates and
 clipboard exchange with CDE on first and repeat use in the next
 integrated workload. Compare paging and CPU with 429 and 440.
+
+### Constant initialization of ODF conversion tables (443)
+
+The 418 execution trace recorded all 44 of the removed shared XML
+startup functions in all six launch windows. Their covered instruction
+ranges totaled 19236 bytes. This is historical coverage at 64 MiB.
+It does not measure disk traffic or memory saved.
+
+Use the upstream token and string map constructors unchanged apart
+from constexpr. The casts, field widths, enum values, string lengths,
+ordering and sentinels remain in the upstream definitions. A new
+source export gets the header through the existing startup-tables.py
+step of apply-source.sh. That step now applies the 442 add-on and
+clipboard edits as well. The original three files matched the pinned
+bed95d99799e source blobs. Ran the startup step on a disposable subset.
+Compared the generated header, add-on and clipboard sources and the
+previous font and namespace edits with the actual cross-build inputs.
+This did not exercise a clean gbuild of the entire suite.
+
+For the incremental replay, use the unchanged configured source and
+442 desktop profile, the generated and changed source directories
+under the profile source root, the 415 narrow desktop and editor
+headers and the 434 ordered Writer input list. Use an empty output.
+
+    python3 -IB "$media/check-xml-enums251.py" "$src"
+    python3 -IB "$media/build-xml-enums251.py" "$src" "$build" "$profile" "$sources" "$narrow" "$writer_list" "$out" 4
+
+The host sanitizer fixture checked both header versions using integer
+stand-ins of the declared widths. It covered the complete 16-bit
+signed and unsigned ranges, boolean and enum values, names, lengths
+and sentinels. Three changed declarations or duplicate applications
+were rejected. The dry run reported missing Git metadata in the
+source export. All 50 gbuild controls reproduced byte for byte and
+the two builds of all 50 changed objects agreed. The compiler accepted
+constinit on all 189 definitions in a separate syntax pass against
+the selected source files. Only the header needs to change in a
+fresh build.
+
+Use the output object list to replace the 49 corresponding inputs in
+a private desktop profile. Substitute the Writer xmlithlp.o in both
+its list and ordering script. Repeat the 442 desktop link and the 438
+Writer raw and private links. Use each new unspecialized Writer map
+for stream-init251.py prepare and verify. Check both desktop variants
+and both Writer variants against 442 and the matching 438 editor links.
+
+    python3 -IB "$media/check-xml-initializers251.py" "$src" "$previous_desktop" "$desktop" "$previous_editors" "$editors"
+
+The four SPARC constructor lists lost only the expected XML entries.
+Other constructors retained their original order. Both termination
+lists and all dynamic symbol contracts matched. The desktop control
+and trial retained 17842 and 17851 dynamic records. The SS2 profile
+now requires --constant-xml with --shared-streams. The shared desktop
+ABI reference still has 192 constructors before stream consolidation.
+
+| Link measurement | 442 | 443 |
+| --- | ---: | ---: |
+| Fixed desktop constructors | 152 | 108 |
+| Writer constructors | 32 | 31 |
+| Desktop text bytes | 35784812 | 35760568 |
+| Desktop read-only data bytes | 4355368 | 4361160 |
+| Desktop BSS bytes | 151560 | 144464 |
+| Desktop data.rel.ro bytes | 1899348 | 1900572 |
+
+Recomputed 438 lookup placement, matching the control before replacing
+Writer. Refreshed 3435 name offsets from the 442 pre-order package.
+The intermediate desktop had 1856 dynamic relocations in both builds.
+After final binding, compare the non-PLT relocations by target section,
+type, symbol and non-relative addend. All 753 desktop records matched.
+Writer lost one relative relocation. At 4 KiB the final desktop targets
+span 58 pages versus 56, and Writer 56 versus 55. At 8 KiB the counts
+remain 33 and 36 respectively. These are page locations, not fault
+counts. Check the extra 4 KiB page exposure in the next integrated run.
+
+Staged the ss2 profile and ran check-launch251.py and verify-source.py.
+All 3227 files, modes and checksums passed with 230 office images, 16
+SDK dependencies, six host launcher simulations and error propagation.
+The source checks covered 91 replay and four initial inputs plus Python
+and shell syntax. External build archives were outside this check.
+Compared with 442, soffice.bin shrank by 22728 bytes and libswlo.so by
+584. The other 59 changed libraries retained identical text. All changed
+images retained their dynamic contracts. Installation manifest SHA256
+f520af0be2dabe777cf321046887678f2670ff48e6592f8512ace42bc66f2a7e.
+
+No new guest or hardware measurement. Recheck field codes, style and
+animation import and export, Writer table formatting and the usual
+16 MiB workload with the next combined package.

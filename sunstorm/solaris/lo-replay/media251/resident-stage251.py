@@ -166,7 +166,7 @@ def check_word_exports(program, missing):
                   ('removed AutoCorrect consumer', path.name))
 
 
-def prepare(program, source, prior=None, *, shared_streams=False):
+def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False):
     old, new = Image(program/core), Image((prior or source)/main)
     if old.defs - new.defs:
         check_word_exports(program, old.defs - new.defs)
@@ -178,14 +178,18 @@ def prepare(program, source, prior=None, *, shared_streams=False):
         runpy.run_path(str(here/'check-class-runtime251.py'))['verify'](program, prior, source)
     exe = Executable((source/main).read_bytes())
     original = len(Elf((program/core).read_bytes()).bytes('.ctors'))
+    check(not constant_xml or shared_streams, 'invalid XML table profile')
     if shared_streams:
         # The original shared desktop is the ABI reference. The two fixed
         # desktop links and both visibility variants of each editor use
         # stream-init251.py. Check the reviewed counts plus CRT markers.
-        expected = {'libswlo.so':32, 'libsclo.so':19, 'libsdlo.so':14}
+        # The constant table profile removes 44 XML initializers from the
+        # desktop and one from Writer. The ABI reference stays unchanged.
+        expected = {'libswlo.so':31 if constant_xml else 32, 'libsclo.so':19, 'libsdlo.so':14}
+        desktop_count = 108 if constant_xml else 152
         check(original == (192+2)*4 and prior is not None and
               len(Executable((prior/main).read_bytes()).bytes('.ctors')) ==
-              len(exe.bytes('.ctors')) == (152+2)*4,
+              len(exe.bytes('.ctors')) == (desktop_count+2)*4,
               'review desktop stream initializers')
         for name,count in expected.items():
             check(len(Elf((program/name).read_bytes()).bytes('.ctors')) == (count+2)*4,
