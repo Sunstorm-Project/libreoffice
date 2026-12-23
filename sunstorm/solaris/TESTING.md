@@ -19209,3 +19209,28 @@ and soffice.bin changed. Launcher differences were confined to .hash,
 .dynsym and .dynstr with the same 17,844 symbol records by name and value.
 Manifest SHA256
 `571a1b549df648bd31f143ba1603aaa7e7a637b94ca09086e9d4864b6c9f515b`.
+
+### Automatic document colors on CDE (479)
+
+The SS2 packaging profile now ships only the automatic scheme used by
+cde-only251.py. The generic set splitter still checks all three upstream
+presets. The package transformation pins the complete split input so
+changes to defaults require review. The schema supplies 92 empty groups.
+Keep the explicit CalcHiddenColRow visibility default. The profile never
+rewrites user files.
+
+For the host test copy a complete unmodified split registry and replace
+only org.openoffice.Office.UI.ColorScheme.ColorSchemes.set251 in the copy
+with the output of cde_colors in stage-integrated251.py. Run
+
+    bash check-schema-branches251.sh "$lists" "$native" "$original" "$copy" - cde-colors
+
+The sanitized configuration provider compared the automatic scheme
+recursively, including child order, layer, types and values. All 94 groups
+and 102 properties matched. The additional layer returned 0x123456 for
+DocColor on both accesses. Changing the pinned Calc visibility value
+was rejected. The defaults file shrank from 9,552 to 537 bytes. The host
+allocator reported 51,066 versus 29,178 bytes retained across the first
+scheme lookup in the paired process. This is a host diagnostic with
+the control first. Integrated staging, SPARC memory, paging and visual
+checks remain pending after loss of the temporary 478 assembly.

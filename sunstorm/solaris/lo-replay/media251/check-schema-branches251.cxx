@@ -201,6 +201,46 @@ static void templateCopies251()
 int main(int argc, char** argv)
 try
 {
+    if (argc == 5 && std::string_view(argv[1]) == "--cde-colors")
+    {
+        rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);
+        auto automatic = [](Components& c, unsigned expected) {
+            auto set = lookup(c, "component org.openoffice.Office.UI ColorScheme ColorSchemes");
+            auto bytes = __sanitizer_get_current_allocated_bytes();
+            auto scheme = set->getMember(u"COLOR_SCHEME_LIBREOFFICE_AUTOMATIC"_ustr);
+            auto retained = __sanitizer_get_current_allocated_bytes() - bytes;
+            assert(scheme.is());
+            unsigned count = 0;
+            for (auto const& item : set->getMembers())
+                ++count;
+            assert(count == expected);
+            assert(scheme == set->getMember(u"COLOR_SCHEME_LIBREOFFICE_AUTOMATIC"_ustr));
+            std::printf("%u schemes, %zu retained bytes on first access\n", count, retained);
+            return scheme;
+        };
+        layers(argv[2]);
+        Components before(context(left.get()));
+        auto prior = automatic(before, 3);
+        layers(argv[3]);
+        Components after(context(right.get()));
+        auto current = automatic(after, 1);
+        compare(before, after, prior, current);
+        assert(groups == 94 && props == 102);
+        OUString url = "file://" + OUString::fromUtf8(argv[3]);
+        rtl::Bootstrap::set(u"CONFIGURATION_LAYERS"_ustr,
+            "xcsxcu:" + url + " res:" + url + " res:file://" + OUString::fromUtf8(argv[4]));
+        Components edited(context(right.get()));
+        for (int pass = 0; pass != 2; ++pass)
+        {
+            auto node = lookup(edited, "component org.openoffice.Office.UI ColorScheme ColorSchemes "
+                               "COLOR_SCHEME_LIBREOFFICE_AUTOMATIC DocColor Color");
+            assert(node->kind() == Node::KIND_PROPERTY);
+            assert(static_cast<PropertyNode*>(node.get())->getValue(edited) == Any(sal_Int32(1193046)));
+        }
+        assert(left->requests.empty() && right->requests.empty());
+        std::puts("Automatic scheme and layered document color verified");
+        return 0;
+    }
     templateCopies251();
     if (argc >= 5 && std::string_view(argv[1]) == "--cost")
         return branchCosts251(argv);

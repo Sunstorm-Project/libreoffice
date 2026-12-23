@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
@@ -50,6 +51,17 @@ def type_layout251(program_dir, prepared):
     return result
 
 
+def cde_colors(data):
+    # cde-only251.py fixes the UI to the automatic scheme. Leave empty
+    # groups to the template and keep explicit document settings intact.
+    require(sha256(data).hexdigest() ==
+            '3ab4b545314550a432e22ca0246f31c934248148beb71b058829154b2c1a7f55',
+            'review CDE color defaults')
+    end = data.index(b'<node oor:name="COLOR_SCHEME_LIBREOFFICE_LIGHT"')
+    automatic = re.sub(rb'<node oor:name="[^"]+"/>', b'', data[:end])
+    return automatic + b'</node></node></oor:component-data>'
+
+
 def arguments(argv):
     """The complete SS2 build and diagnostic comparisons share one option list."""
     flags = (
@@ -94,6 +106,7 @@ def arguments(argv):
         parser.add_argument(Path(folder).name, type=Path)
     parser.add_argument('destination', type=Path)
     parser.add_argument('sdk', type=Path, nargs='+')
+    parser.set_defaults(cde_palette=argv[:1] == ['ss2'])
     if argv[:1] == ['ss2']:
         full = argparse.ArgumentParser(prog='stage-integrated251.py ss2')
         full.add_argument('inputs', type=Path)
@@ -737,6 +750,8 @@ def assemble(args):
             registry = Path('libreoffice/share/registry')
             for leaf, body in split['plan'](out/registry).items():
                 rel = registry/leaf
+                if args.cde_palette and leaf == 'org.openoffice.Office.UI.ColorScheme.ColorSchemes.set251':
+                    body = cde_colors(body)
                 if rel.suffix == '.xcd':
                     require(digest(out/rel) == paths[rel], rel)
                     (out/rel).write_bytes(body)

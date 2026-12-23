@@ -60,6 +60,20 @@ if [[ ${6:-} == access ]]; then
     exit 0
 fi
 c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches
+if [[ ${6:-} == cde-colors ]]; then
+    fixture=$(mktemp -d "$out/colors.XXXXXXXX")
+    mkdir -p "$fixture/override/res"
+    cat >"$fixture/override/res/test.xcd" <<'XML'
+<oor:data xmlns:oor="http://openoffice.org/2001/registry">
+<oor:component-data oor:package="org.openoffice.Office" oor:name="UI">
+<node oor:name="ColorScheme"><node oor:name="ColorSchemes">
+<node oor:name="COLOR_SCHEME_LIBREOFFICE_AUTOMATIC">
+<node oor:name="DocColor"><prop oor:name="Color"><value>1193046</value></prop></node>
+</node></node></node></oor:component-data></oor:data>
+XML
+    UBSAN_OPTIONS=halt_on_error=1 ./test-branches --cde-colors "$3" "$4" "$fixture/override"
+    exit 0
+fi
 if [[ -f $tree/configmgr/source/registry-words251.hxx ]]; then
     mode=()
     if grep -q 'Data::name251' "$tree/configmgr/source/valueparser.cxx"; then
