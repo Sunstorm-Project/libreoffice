@@ -66,9 +66,12 @@ tc = region(tc, '    // Get all filters that we have.', '    // Mark pre-selecte
         utl::MediaDescriptor::PROP_TYPENAME, OUString());
     FlatDetection matches;
     GetTheFilterCache().detectFlatForURL(aParsedURL, matches);
-    // URL matches outrank all other types unless preselection can
-    // change match flags. In that case retain the complete ordering.
-    bool delayed = !matches.empty() && selected.isEmpty() && sSelectedType.isEmpty();
+    // A type hint only changes flags on its own candidate. If that
+    // candidate is already a URL match it stays in the first group.
+    // A service hint can affect multiple candidates across both groups.
+    bool delayed = !matches.empty() && selected.isEmpty()
+        && (sSelectedType.isEmpty()
+            || std::find_if(matches.begin(), matches.end(), FindByType(sSelectedType)) != matches.end());
     if (!delayed && !filterCandidates251(selected, rFlatTypes))
         return false;
     for (const auto& match : matches)
@@ -82,8 +85,6 @@ tc = region(tc, '    // Get all filters that we have.', '    // Mark pre-selecte
             it->bMatchByExtension |= match.bMatchByExtension;
         }
     }
-    if (delayed)
-        return true;
 
 ''')
 tc = replace(tc, '    OUString sSelectedType = rDescriptor.getUnpackedValueOrDefault(utl::MediaDescriptor::PROP_TYPENAME, OUString());\n', '')
@@ -105,7 +106,7 @@ tc = region(tc, '    // Mark all types preferred by the current document service
             candidate.bPreselectedByDocumentService = false;
             impl_getPreselectionForType(rGuard, candidate.sType, aParsedURL, rFlatTypes, true);
         }
-    return false;''')
+    return delayed;''')
 ih = replace(ih, '    bool bPreselectedByDocumentService;', '''    bool bPreselectedByDocumentService;
     sal_uInt8 rank251 = 0;''')
 tc = replace(tc, '    size_t n =  std::size(ranks);', '''    constexpr size_t n = std::size(ranks);

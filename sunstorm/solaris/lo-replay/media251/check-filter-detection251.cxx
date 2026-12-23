@@ -144,7 +144,9 @@ static void run(const char* label, const OUString& service, const OUString& url,
                  requests-before,1000.0*ticks/CLOCKS_PER_SEC);
 #ifdef SST251_URL_STAGE
     if (cache.fail) std::abort();
-    checkURL251(parsed, desc, lFlatTypes, service.isEmpty() && preferred.isEmpty() && !cache.urlMatches.empty());
+    checkURL251(parsed, desc, lFlatTypes, service.isEmpty() && !cache.urlMatches.empty()
+                && (preferred.isEmpty() || std::any_of(cache.urlMatches.begin(), cache.urlMatches.end(),
+                    [&](const auto& match) { return match.sType == preferred; })));
 #endif
     for (auto const& row : lFlatTypes)
         std::printf("%s %s %d%d%d\n",label,OUStringToOString(row.sType,RTL_TEXTENCODING_UTF8).getStr(),
@@ -174,6 +176,10 @@ int main() {
             auto& match = cache.urlMatches.emplace_back();
             match.sType = key;
             match.bMatchByExtension = true;
+            desc[utl::MediaDescriptor::PROP_TYPENAME] <<= OUString();
+            assert(impl_getAllFormatTypes(lock, url, desc, candidates));
+            assert(candidates.size()==1 && candidates.front().sType==key);
+            desc[utl::MediaDescriptor::PROP_TYPENAME] <<= key;
             assert(impl_getAllFormatTypes(lock, url, desc, candidates));
             assert(candidates.size()==1 && candidates.front().sType==key);
             assert(!cache.calls && !cache.discovery && cache.filters.empty());
@@ -205,6 +211,7 @@ int main() {
         row.bMatchByExtension=true;
         run("unselected", {}, u"file:///a"_ustr);
         run("preferred", {}, u"file:///a"_ustr, key);
+        run("different", {}, u"file:///a"_ustr, key == "writer8" ? u"calc8"_ustr : u"writer8"_ustr);
         if (key=="writer8") run("writer",writer,u"file:///a.ODT"_ustr);
         if (key=="calc8") run("calc",calc,u"file:///b.ods"_ustr,key);
         if (key=="draw8") run("draw",draw,u"file:///c.odg"_ustr);

@@ -19425,3 +19425,26 @@ Ordered text grew by 2,700 bytes. Data and BSS sizes stayed constant.
 Only libfilterconfiglo.so changed among 3,227 staged files compared with
 481. Host launcher and source checks passed. No guest or hardware savings
 have been measured for 483.
+
+### 484 — Use the URL group for matching type hints
+
+A type hint can change flags only on its own candidate. Validate the
+hint normally and delay enumeration if that candidate is already in
+the URL group and no document service was supplied. Service selection
+and conflicting hints retain full ordering.
+
+Ran check-filter-discovery251.sh in detection mode against the original
+and regenerated sources. The six alternating comparisons matched 3,167
+candidate records including conflicting hints. The host fixture reached
+Writer, Calc and Draw candidates with and without matching hints before
+reading any filter rows. Actual detector services and application-level
+paging remain untested for this change.
+
+The ten-object SPARC build reproduced exactly with filter-named-build251.py.
+Use the same output directory for document-link251.py comparisons. Two
+UTF-16 diagnostic paths in filglob and filtask changed the ordered file
+provider when the scratch directory name changed. With identical paths,
+all unrelated libraries matched in all four modes. Ordered filter text
+grew by 672 bytes with unchanged data and BSS. Verified 3,769 inputs,
+ran stage-integrated251.py ss2 and check-launch251.py and compared all
+3,227 staged entries with 483. Only libfilterconfiglo.so changed.
