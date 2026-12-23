@@ -18452,3 +18452,83 @@ saved view state, navigation, first and repeated event notification,
 disabled and missing providers and binding changes with existing
 trust restrictions. Compare CPU, reads, paging and RSS. No guest or
 hardware savings have been established for these changes.
+
+### Independent dtwm frame reference (464)
+
+For this UI control, start from a copy of 457's stage inputs and
+replace only native/libvclplug_genlo.so with the native plugin from
+460. Use the 457 stage procedure, including its table and link inputs.
+Only the installed libvclplug_genlo.so changed. Use manifest SHA256
+ad5dd92528e167bce5521b05c53129d9b1876a3bfd5236dada2d7c597762540d
+and ISO SHA256
+28848b28ead610cdd58099c492c04c539d338526f7a8ba8224f22b12444b1462.
+All 3227 files verified on the image and on the installed private disk.
+Use the 458 fixtures with SS2_TEST_RAM and SST251_CURVE_RAM set to 64,
+8-bit GX at 1152 by 900, SS2_DISK_CAP=4, phase marks and the normal
+settled captures. Leave SST251_NAV_REFERENCE unset for the independent
+control only. The previous screen geometry cannot supply timing targets.
+
+The clipped frame in 457 left the bottom of the status bar off screen.
+On 464 the screen border reaches all four corners, with the lower
+active border at y=896 and 897 on first launch and on reopen. Check the
+border separately from page contents. Calc's 20 by 28 cell patch moved
+from (100,174) to (96,151). The new grid check uses the full RGB
+digest from 173 for both save and reopen and uses the same displacement
+for optional add-in rows. The historical grid checks are unchanged.
+
+Writer's paper at y=310 moved from x=181..945 to 185..950. The
+centered text has different antialiasing. Use the 464 first paragraph
+at (258,217,344,242) and second at (258,633,332,655). The first patch
+recurred on Home, Back, Save and Reopen. The second recurred after
+insertion, Down and End. Compare margins and scrollbar movement
+separately. The saved package retained both paragraphs. A simulated
+missed Page Down failed both movement checks.
+
+Draw's content moved four pixels right and 23 up. Its thumbnail strip
+moved four pixels left and 23 up. Calc and the edited first Draw
+page retain the 173 content digests. On Draw page two exactly two
+outline pixels of 16146 differed after translation, at screen positions
+(450,238) and (745,288). Retain the complete 464 patch including
+both pixels. Compare all seven Draw page strips to 457 with
+--from-historical and check the five visible green rectangles in
+each strip. Retain all 25 images, the saved fixtures and the
+test-mode, UFS, provenance and phase records.
+
+From ss2-16, use the following for the independent UI reference.
+The control must pass the complete phase sequence at 64 MiB and
+the same document and display checks used for the new geometry.
+
+    python3 -IB check-saved-properties251.py "$vm457" "$vm464"
+    python3 -IB check-preview-pixels251.py --from-historical "$vm457" "$vm464"
+    python3 -IB - "$vm464" <<'PY'
+    import runpy, sys
+    from pathlib import Path
+    from PIL import Image
+    suite = runpy.run_path('compare-suite251.py')
+    vm = Path(sys.argv[1])
+    suite['counters'](vm, curve_ram=64)
+    suite['check_render'](vm, True)
+    for app, (folder, ext, phases) in suite['apps'].items():
+        for phase in phases.split():
+            with Image.open(vm/folder/f'{app}-{phase}.png') as image:
+                assert suite['is_maximized'](image.convert('RGB'))
+    PY
+
+For the next combined 16 MiB workload export SST251_NAV_REFERENCE
+pointing to the 464 guest directory. Keep 457 as the performance
+reference. Use --ui-reference only for comparing screen pixels
+between different memory roles. Both performance inputs still
+require 16 MiB and the 4194304 byte/s disk limit.
+
+    python3 -IB compare-suite251.py "$vm457" "$candidate" --maximized --ui-reference "$vm464"
+    python3 -IB check-preview-pixels251.py --maximized "$vm464" "$candidate"
+    python3 -IB check-saved-properties251.py "$vm457" "$candidate"
+
+Running the historical probes on the 11 measured batches from 416
+through 457 reproduced all previous results, including the exact
+Writer failures in 419 and 444. The historical Calc pairs and all eight
+cell results in the 393 add-in captures passed. A new maximized
+add-in session remains untested.
+Mixed layouts, incorrect memory roles and scrolled Calc cells were
+rejected. These are emulated display checks. No timing or memory
+saving is inferred from this UI control.

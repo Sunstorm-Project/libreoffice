@@ -43,12 +43,12 @@ def check_display(results):
     """Match the six additional results in the two supported Calc layouts."""
     cells = runpy.run_path(str(Path(__file__).with_name('check-cells251.py')))
     saved, reopened = results/'calc-save.png', results/'calc-reopen.png'
-    x, y = cells['verify'](saved, reopened)
+    (sx, sy), (x, y) = cells['positions'](saved, reopened)
     before, after = map(cells['bitmap'], (saved, reopened))
     for row in range(2, 8):
         # A3:A8 include both left-aligned strings and right-aligned numbers.
-        top = 174 + row * 16
-        expected = before.crop((42, top, 122, top + 13))
+        top = sy + row * 16
+        expected = before.crop((sx - 58, top, sx + 22, top + 13))
         top = y + row * 16
         actual = after.crop((x - 58, top, x + 22, top + 13))
         if expected.histogram()[0] < 10 or expected.tobytes() != actual.tobytes():

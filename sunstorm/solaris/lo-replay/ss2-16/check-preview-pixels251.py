@@ -6,15 +6,19 @@ from PIL import Image, ImageChops
 import sys
 
 
-def check(old, new, phase):
-    dx, dy = (5,-23) if phase == 'reopen' else (0,0)
-    rect = (43+dx,150+dy,163+dx,857+dy)
-    def pane(vm):
+def check(old, new, phase, maximized=False, historical_reference=False):
+    legacy = (5, -23) if phase == 'reopen' else (0, 0)
+    current = (-4, -23) if maximized else legacy
+    prior = legacy if historical_reference else current
+
+    def pane(vm, dx, dy):
+        rect = (43+dx,150+dy,163+dx,857+dy)
         with Image.open(vm/'warm-draw'/('draw-'+phase+'.png')) as im:
             if im.size != (1152,900):
                 raise ValueError((phase, im.size))
             return im.crop(rect).convert('RGB')
-    a,b = pane(old),pane(new)
+
+    a, b = pane(old, *prior), pane(new, *current)
     diff = ImageChops.difference(a,b).getbbox()
     if diff:
         raise ValueError((phase,'changed page strip',diff))
@@ -61,8 +65,13 @@ def roundtrip(folder):
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--roundtrip':
         roundtrip(Path(sys.argv[2]))
-    elif len(sys.argv) == 3:
-        for name in ('open','select','home','down','back','save','reopen'):
-            check(Path(sys.argv[1]),Path(sys.argv[2]),name)
     else:
-        raise SystemExit('OLD NEW or --roundtrip FOLDER')
+        args = sys.argv[1:]
+        historical = args[:1] == ['--from-historical']
+        maximized = historical or args[:1] == ['--maximized']
+        if maximized:
+            args = args[1:]
+        if len(args) != 2:
+            raise SystemExit('[--maximized|--from-historical] OLD NEW or --roundtrip FOLDER')
+        for name in ('open','select','home','down','back','save','reopen'):
+            check(Path(args[0]), Path(args[1]), name, maximized, historical)

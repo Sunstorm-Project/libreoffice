@@ -32,15 +32,43 @@ probes = {
 }
 
 
-def writer_navigation(vm):
+# The corrected dtwm frame spans the screen on both open and reopen.
+# Keep the 173 RGB patches wherever the content is only translated.
+is_maximized = runpy.run_path(str(Path(__file__).with_name('check-cells251.py')))['maximized']
+
+
+def translated(box, dx, dy):
+    a, b, c, d = box
+    return a+dx, b+dy, c+dx, d+dy
+
+
+# Recentered document text and two 8-bit outline pixels on Draw page 2
+# differ from 173. Keep strict RGB digests from the independent 464 run.
+maximized_probes = {
+    'calc': tuple((translated(box, -4, -23), digest) for box, digest in probes['calc']),
+    'writer': (
+        ((258, 217, 344, 242), '914990bfdb1c2cfc8f38aa21763e59b44c85d0ce9ac9671767284f7a6bc9337e'),
+        ((258, 633, 332, 655), '9794bf7d400993eedb908ddcf05d74acecf8778024403f8ea31027a8a28b0d94')),
+    'draw': (
+        (translated(probes['draw'][0][0], 4, -23), probes['draw'][0][1]),
+        ((449, 237, 748, 291), '18868c18bbc2bc72f0aac11d9862fb814f389ae7527a48d117e13a7b618cfd76')),
+}
+
+
+def writer_navigation(vm, maximized=False):
     # Compare within one session so palette changes do not affect the test.
     # The left paper margin includes the page boundary but excludes text,
-    # caret, mouse pointer and spelling decorations. Reopen moves the window.
+    # caret, mouse pointer and spelling decorations.
+    margin = (190, 154, 210, 650)
+    thumb = (1120, 145, 1134, 626)
+    if maximized:
+        margin = translated(margin, 4, -23)
+        thumb = translated(thumb, 13, -23)
     positions = {}
     for phase in ('edit', 'second', 'home', 'down', 'back', 'save'):
         with Image.open(vm/'warm-writer'/f'writer-{phase}.png') as image:
             positions[phase] = tuple(image.crop(box).convert('RGB').tobytes() for box in
-                                     ((190, 154, 210, 650), (1120, 145, 1134, 626)))
+                                     (margin, thumb))
     failures = []
     for i, part in enumerate(('page margin', 'scrollbar')):
         # Inserting a page changes thumb length. Compare the thumb only
@@ -55,28 +83,30 @@ def writer_navigation(vm):
     return failures
 
 
-def check_render(vm):
-    failures = writer_navigation(vm)
+def check_render(vm, maximized=False):
+    failures = writer_navigation(vm, maximized)
+    table = maximized_probes if maximized else probes
     for app, (folder, _, _) in apps.items():
         phases = ['home', 'down', 'back', 'save', 'reopen']
         if app == 'writer':
             phases.extend(['second', 'end'])
         for phase in phases:
-            box, expected = probes[app][phase in ('down', 'second', 'end')]
-            # CDE places the reopened window five pixels right and 23 up.
-            if phase in ('reopen', 'end'):
-                a, b, c, d = box
-                box = a+5, b-23, c+5, d-23
+            box, expected = table[app][phase in ('down', 'second', 'end')]
+            if not maximized and phase in ('reopen', 'end'):
+                # In the historical captures dtwm displaced the reopened window.
+                box = translated(box, 5, -23)
             path = vm/folder/f'{app}-{phase}.png'
             with Image.open(path) as im:
                 if im.size != (1152, 900):
                     raise ValueError((path, im.size))
+                if maximized and not is_maximized(im.convert('RGB')):
+                    failures.append((path.name, 'clipped or inactive window'))
                 actual = sha256(im.crop(box).convert('RGB').tobytes()).hexdigest()
             if actual != expected:
                 failures.append((path.name, box, actual))
     if failures:
         raise ValueError(('render probe mismatches', failures))
-    print(vm.name, 'all 17 content probes matched batch 173')
+    print(vm.name, 'all 17 content probes matched', 'maximized control' if maximized else 'batch 173')
 
 
 def counters(vm, *, curve_ram=16):
@@ -165,8 +195,15 @@ def samples(path):
     return max(row[1] for row in rows), sum(rows[-1][4:6]), rows[-1][-1]
 
 
-def compare(reference, candidate):
+def compare(reference, candidate, frame_reference=None, maximized=False):
     runs = [(vm, counters(vm)) for vm in (reference, candidate)]
+    if frame_reference is not None:
+        # A separate UI control may supply pixels only. All performance
+        # counters above still require two qualification guests.
+        counters(frame_reference, curve_ram=64)
+        print('frame reference', frame_reference.name)
+    else:
+        frame_reference = reference
     for app, (folder, ext, phases) in apps.items():
         for vm, io in runs:
             root = vm/folder
@@ -180,11 +217,13 @@ def compare(reference, candidate):
         for phase in phases.split():
             name = f'{app}-{phase}.png'
             frames = []
-            for vm, _ in runs:
+            for vm in (frame_reference, candidate):
                 with Image.open(vm/folder/name) as im:
                     if im.size != (1152, 900):
                         raise ValueError((vm, name, im.size))
                     frames.append(im.convert('RGB'))
+                    if maximized and not is_maximized(frames[-1]):
+                        raise ValueError((vm, name, 'clipped or inactive window'))
             rect = ImageChops.difference(*frames).getbbox()
             if rect:
                 print('review', name, rect)
@@ -199,7 +238,11 @@ if __name__ == '__main__':
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--check-render', action='store_true',
                         help='require exact settled content probes on the candidate')
+    parser.add_argument('--maximized', action='store_true',
+                        help='require a complete dtwm frame at every step and use its probe offsets')
+    parser.add_argument('--ui-reference', type=Path,
+                        help='compare frames only with a separate 64 MiB UI run')
     args = parser.parse_args()
-    compare(args.reference, args.candidate)
-    if args.check_render:
-        check_render(args.candidate)
+    compare(args.reference, args.candidate, args.ui_reference, args.maximized)
+    if args.check_render or args.maximized:
+        check_render(args.candidate, args.maximized)
