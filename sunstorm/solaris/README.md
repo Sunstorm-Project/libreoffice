@@ -63,6 +63,12 @@ Use `class-runtime251.sh` for the desktop. Run `stream-init251.py`
 on both editor visibility variants before placement as described in
 section 438. Keep the original linker maps for these checks.
 
+For the SS2 desktop data order, use `desktop-tables251.py arrange`
+with the archived word trace and its matching map as described in
+section 454. Keep the original control and trial links. Relink from
+the new portable order and run `desktop-tables251.py verify` against
+both pairs before refreshing the lookup profile and staging the package.
+
 For the integrated SS2 package, use `media251/stage-integrated251.py ss2`
 from lo-replay with the compiled inputs and Solaris SDK paths described in
 the testing notes. This stage assembles an existing build.

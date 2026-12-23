@@ -17670,3 +17670,88 @@ resident and an observed fetch can include unused data from read-ahead.
 Retained the trace and phase reports and 25 full application frames.
 Retired the private overlays, cloned installation disk and ISO after
 verification. No 16 MiB usability or physical SPARC qualification.
+
+### Default desktop constants and pointer tables (454)
+
+The 452 guest trace includes 27.525 MiB of repeated soffice.bin
+.rodata reads and 13.426 MiB in .data.rel.ro during six launches.
+These are sector intersections including read-ahead. The earlier data
+order covers only a prefix of each section. Small inputs left to the
+linker's default order share pages with larger tables.
+
+Start with the 451 desktop links used by 452. Use the 329 reads329,
+tags52 and matching 328 soffice.bin from inputs/desktop/lookup, and the
+328 GNU link map containing both data regions. The archived map extract
+from .rodata through the .eh_frame_hdr header and from .data.rel.ro
+through the .dynamic header has SHA256
+12613fbd4bcf4c24af2902dd1a856999f03bb57b72f57d6faa6e814f8a0aef4d.
+Both the prior and new roots contain desktop/profile and linked with
+its order.ld and control and trial subdirectories. From media251 run
+
+    python3 -IB check-desktop-tables251.py "$prior"
+    python3 -IB desktop-tables251.py arrange "$lookup" "$map328" "$prior" "$scratch/tables.ld"
+
+Keep the 418 text order and existing data selectors. Match historical
+inputs by unique object basename including archive member, section
+name and length in both builds. This is a placement hint, with no
+assumption that the same bytes or reads will recur in a later build.
+Use full observed four-byte words only. Skip ambiguous matches,
+merged strings and constants, and new selections over 4096 bytes.
+The first prototype exposed overlapping function-local string pools
+in the map and was discarded. Reject any remaining overlap.
+Rank orders using 907 intervals and conservative eight-byte alignment.
+Only ordinary GNU linker input selectors are added. The recipe needs
+no additional runtime file, allocation or preloading.
+
+Reproduce both 451 links with unchanged objects under a separate root.
+Install tables.ld as desktop/profile/order.ld there, regenerate
+control.sha256 from the independent control and run class-runtime251.sh
+as in 418. The portable order SHA256 is
+fdc22a849aad62eb30a269c385c2b9795a58823894a5671db2a3071b52a49f0f.
+Check the final map addresses including actual padding and the
+unmoved matched inputs before the 451 name refresh and ss2 staging.
+
+    python3 -IB desktop-tables251.py verify "$lookup" "$map328" "$prior" "$new"
+    python3 -IB stage-integrated251.py ss2 "$inputs" "$package" "${sdk[@]}"
+    python3 -IB check-launch251.py "$package/tree"
+
+Added 690 constant inputs (45714 bytes) and 687 pointer table inputs
+(47012 bytes). The linked trial changed by +32 bytes in .rodata and
+-4 bytes in .data.rel.ro. Both links retained executable entry, text
+bounds, constructor and destructor sequences and dynamic symbol
+contracts. Check functions by address, table exports by input and
+offset, and nonzero undefined functions by SPARC procedure linkage
+slot. The linker moved the trial procedure linkage table by four bytes.
+The negative checks exercise coalesced pools, map bounds, duplicate
+and reordered inputs, page regressions, functions, imports and data
+addresses. Repeating the portable order generation matched byte for byte.
+
+| Trial, matched inputs only | Calc before / after | Writer before / after | Draw before / after |
+| --- | ---: | ---: | ---: |
+| First launch 4 KiB pages, constants | 140 / 89 | 135 / 86 | 156 / 92 |
+| First launch 4 KiB pages, pointer tables | 134 / 95 | 128 / 92 | 146 / 101 |
+| Reopen 4 KiB pages, constants | 157 / 100 | 150 / 95 | 164 / 96 |
+| Reopen 4 KiB pages, pointer tables | 148 / 104 | 136 / 96 | 148 / 104 |
+| Sum over intervals, constants, 4 KiB | 4617 / 4039 | 3703 / 3244 | 9242 / 7356 |
+| Sum over intervals, pointer tables, 4 KiB | 5491 / 4380 | 4533 / 3653 | 10432 / 8056 |
+
+Both links passed the interval, distinct, phase, first launch and
+reopen comparisons for each region at 4 and 8 KiB. These counts model
+only matched inputs using the training trace. They exclude unobserved
+words, unrelated data, swap, kernel read-ahead and eviction policy.
+
+Compare the complete package with 452 after checking both manifests.
+
+    python3 -IB check-desktop-tables251.py "$prior" "$package452" "$package"
+
+Only soffice.bin and 60 private clients changed. Replacing 9718
+slots for the same 329 exported data symbols, including C++ class
+addresses, reproduced all changed clients byte for byte. Do not mix
+these clients with a previous desktop. The installed executable has
+753 dynamic relocations touching the same number of pages as 452
+(56 at 4 KiB and 32 at 8 KiB). All 3227 files and modes checked,
+including 230 office images, 16 SDK dependencies, six simulated
+launches, standalone diagnostics and failure propagation. Manifest
+SHA256 c80163554ce4c61eb8117b18bf71e50412196ce3a449067af0845d1d76e40eaa.
+No new guest measurements or physical SPARC results. Compare the next
+integrated workload against the 452 run documented in 453.
