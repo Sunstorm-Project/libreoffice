@@ -22,10 +22,15 @@ case ${3:-standard} in
                 python3 "$recipes/demand-trees251.py" configmgr/source
             fi
         fi ;;
-    registry-text|member-directory|schema-groups|discovery|fields|branches|defaults|group-storage|sequences|discovery-keys|branch-data|registry-words|config-access|config-pages|schema-scalars|config-listeners|config-paths|config-names|config-slots|config-reuse|factory-records)
+    registry-text|member-directory|schema-groups|discovery|fields|branches|defaults|group-storage|sequences|discovery-keys|branch-data|registry-words|config-access|config-pages|schema-scalars|config-listeners|config-paths|config-names|config-slots|config-reuse|factory-records|xml-storage)
         mkdir configmgr/source/xmlreader
         cp "$base/configmgr/source/xmlreader/xmlreader.hxx" configmgr/source/xmlreader/
-        if [[ $3 == registry-text ]]; then
+        if [[ -f "$base/configmgr/source/xmlreader/pad.hxx" ]]; then
+            cp "$base/configmgr/source/xmlreader/pad.hxx" configmgr/source/xmlreader/
+        fi
+        if [[ $3 == xml-storage ]]; then
+            python3 "$recipes/xml-storage251.py" /src configmgr/source
+        elif [[ $3 == registry-text ]]; then
             python3 "$recipes/registry-text251.py" configmgr/source
         elif [[ $3 == member-directory ]]; then
             python3 "$recipes/member-directory251.py" configmgr/source
@@ -89,7 +94,7 @@ case ${3:-standard} in
         if [[ $3 == filter-leaves ]]; then
             python3 "$recipes/filter-leaves251.py" configmgr/source
         fi ;;
-    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels demand-trees registry-text member-directory schema-groups discovery, fields, branches, defaults, group-storage, sequences, discovery-keys, branch-data, registry-words, config-access, config-pages, schema-scalars, config-listeners, config-paths, config-names config-slots config-reuse or factory-records tree' >&2; exit 2 ;;
+    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels demand-trees registry-text member-directory schema-groups discovery, fields, branches, defaults, group-storage, sequences, discovery-keys, branch-data, registry-words, config-access, config-pages, schema-scalars, config-listeners, config-paths, config-names config-slots config-reuse factory-records or xml-storage tree' >&2; exit 2 ;;
 esac
 export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
 python3 - "$base" "$recipes" <<'PY'

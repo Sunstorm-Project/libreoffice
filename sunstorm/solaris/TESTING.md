@@ -19600,3 +19600,79 @@ a given intervening sector once. The same sector can contribute to
 multiple intervals. This includes read-ahead and excludes swap, other
 filesystems outside the installation and resident hits. It cannot
 predict RAM savings or the memory threshold for usable operation.
+
+### SS2 retained string traces and XML parser storage (488)
+
+Keep the 480 SAL allocator. Build bench-string-pages251.cxx as in 480.
+Use the original single-file invocation for each event file, then pass
+--retain followed by Calc.events, Common.events, Discovery.events,
+Draw.events and Writer.events from the same build and URL variant.
+This synthetic stress case holds the strings live at each final
+observation through subsequent replays. Independent configuration
+tests can duplicate common data. This does not model five simultaneous
+applications. Each input is checked through its teardown, even though
+the combined replay stops each stream at the last observation.
+
+Replayed the 20 traces from 480 and four retained combinations.
+Verified the combined totals against separately renumbered streams.
+Rejected a duplicate release after the last marker, a partial record,
+an unknown release, missing markers and trailing garbage. An experiment
+with 1440-byte chunks and one reusable empty chunk reduced peak backing
+by 1145 to 8920 bytes on individual traces. On the retained old trial
+the peak increased from 616951 to 621086 bytes. Across 20 candidate
+sizes from 1280 to 2000 bytes all increased at least one peak. No pool
+or SAL binary change ships with 488.
+
+Use the 481 lists directory and config-node-build251.sh with the new
+xml-storage mode. Generate a private Pad header for the configuration
+library. Borrow single XML spans, with zero initial buffer capacity.
+Append still owns ephemeral and multi-span content. Component names
+start at 48 bytes and grow with the original OStringBuffer operations.
+Run bash check-xml-storage251.sh "$lists" "$fresh" for the upstream
+and generated headers. Both passed address and undefined behavior
+checks with the original pad.cxx, including empty and repeated clear,
+borrowed text, embedded NULs, overwritten temporary input and 8 KiB
+fragments.
+
+Use the staged 487 registry for both sides. The initial attempt using
+an intermediate registry from 481 failed with an unexpected record
+template. Discard that run. Use check-filter-discovery251.sh in fields
+mode, check-schema-branches251.sh in values and factories modes,
+and string-trace251.sh with matching objects on both sides.
+For factories use the pre-index registry from 479 as the reference.
+The 343200-byte values dumps matched for 2673 filter and 1850 type
+fields. All 428 records expanded. Invalid data, retries, missing
+providers, overrides, finalized services and unrelated reads passed.
+Initial allocation requests fell from 7056 to 6868 and discovery
+requests from 3787 to 3359. The native discovery fixture held 447878
+bytes initially and 591742 after lookup on both sides.
+
+| Host trace with trial URL | String allocations before / after | Cumulative requested bytes before / after | Peak backing bytes before / after |
+| --- | ---: | ---: | ---: |
+| Calc | 4009 / 3807 | 352876 / 265234 | 98582 / 97522 |
+| Common | 3970 / 3772 | 351075 / 264909 | 101198 / 100668 |
+| Discovery | 8561 / 6615 | 909826 / 360440 | 144324 / 143794 |
+| Draw | 3925 / 3728 | 348350 / 262241 | 98582 / 97522 |
+| Writer | 4243 / 4030 | 365898 / 275133 | 99696 / 98901 |
+
+Peak backing uses the 480 host replay including large requests.
+Combined retained peak fell from 464345 to 463550 bytes. The final
+418615 live bytes and 315 chunk creations matched. These measurements
+show reduced allocation traffic. They do not establish editor RSS,
+SPARC CPU time or paging savings.
+
+All 31 SPARC units built. Use the paired 481 document links with the
+same 469 filter inputs. The four controls matched the prior stage and
+the other linked libraries matched between builds. The ordered provider
+lost eight text bytes. Data and BSS matched. Placement remained at
+53 pages and 790 phase pages. Refresh the shared plus ordered digest
+only after these checks. Update both copies of the control library
+and the other three configuration links as in 475.
+
+Checked 3769 input and SDK digests. Only the five configuration inputs
+changed. The SS2 stage verified 230 office images and 16 SDK dependencies.
+All 3227 file paths and modes matched 487. Only program/libconfigmgrlo.so
+changed. Six simulated launches, diagnostics and failure propagation
+passed. The manifest SHA256 is
+`0b2255a141cd0dbdf5f23c4a6f6a8a38e4ab132c87294393193f35cce584d5e5`.
+No new guest or hardware result is included.

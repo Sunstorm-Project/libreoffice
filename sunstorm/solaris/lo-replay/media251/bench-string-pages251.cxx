@@ -7,6 +7,7 @@
 #include <ctime>
 #include <fstream>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -64,23 +65,44 @@ void replay(const std::vector<Event>& events, std::vector<Entry>& entries, bool 
 }
 
 int main(int argc, char** argv) {
-    check(argc == 2);
-    std::ifstream input(argv[1]);
+    // Synthetic pressure case: preserve each trace up to its last
+    // observation, including its live strings, while replaying the next.
+    // Independent traces reuse IDs, so map them into disjoint ranges.
+    const bool retain = argc > 1 && std::string_view(argv[1]) == "--retain";
+    check(retain ? argc >= 4 : argc == 2);
     std::vector<Event> events;
-    std::size_t count = 0, markers = 0;
-    Event e;
-    while (input >> e.id) {
-        check(bool(input >> e.size));
-        if (!e.id) {
-            check(!e.size);
-            ++markers;
-        } else if (e.size) {
-            ++count;
-            check(e.id == count);
-        } else check(e.id <= count);
-        events.push_back(e);
+    std::size_t count = 0;
+    for (int arg = retain ? 2 : 1; arg < argc; ++arg) {
+        std::ifstream input(argv[arg]);
+        const auto base = count;
+        std::size_t last = 0, lastCount = 0;
+        std::vector<bool> live(1);
+        Event e;
+        while (input >> std::ws && !input.eof()) {
+            check(bool(input >> e.id >> e.size));
+            if (!e.id) {
+                check(!e.size);
+                last = events.size()+1;
+                lastCount = count;
+            } else {
+                if (e.size) {
+                    check(e.id == live.size());
+                    live.push_back(true);
+                    ++count;
+                } else {
+                    check(e.id < live.size() && live[e.id]);
+                    live[e.id] = false;
+                }
+                e.id += base;
+            }
+            events.push_back(e);
+        }
+        check(input.eof() && !input.bad() && count > base && last);
+        if (retain) {
+            events.resize(last);
+            count = lastCount;
+        }
     }
-    check(input.eof() && count && markers);
     std::vector<Entry> entries(count+1);
     replay(events, entries, true);
     std::vector<double> timings;
