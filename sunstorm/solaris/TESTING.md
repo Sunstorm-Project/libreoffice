@@ -16904,3 +16904,75 @@ cloning, user-defined fields, metadata round trips, path substitution
 and the prior UI and clipboard checks in the next combined workload.
 Check launch and first-use latency, allocations, CPU and paging against
 429 and 440 before attributing savings.
+
+### Integrated 16 MiB SS2 workload for 441 through 444 (445)
+
+Install the 444 manifest in a private 64 MiB QEMU overlay as for 440.
+The ISO SHA256 was
+98d1d8be9629f925d373dd4165f2d39792f81d7c8580f885f2a7aac301f40dde.
+All 3227 files verified on the ISO and installed UFS volume. After font
+setup and shutdown, use a separate overlay for the 16 MiB session.
+Solaris 2.5.1 reported 16 MiB, CDE used an eight-plane 1152 by 900 GX
+screen and QEMU limited the disk to 4194304 bytes/s. The guest ran one
+application at a time. No physical SPARC or physical SCSI measurements.
+
+Repeat the 440 checks with 440 as reference. Also run
+
+    python3 -IB "$u/check-saved-properties251.py" "$vm440" "$vm444"
+
+Require the complete properties tree of the standard fixtures, including
+generator, cycle count, namespaces and statistics. Validate both clock
+values separately. This also passed on 435 versus 440. Changing Writer's
+page count, cycle count, duration, date or root was rejected. The saved
+files retained Calc 21, its doubling formula and 42, both Writer paragraphs
+and the Draw edit and 24 pages. This exercises real serialization. Custom
+fields, metadata cloning and listeners still need separate coverage.
+
+**Rendering failed.** Keep the 173 probes and compare-suite251.py
+--check-render unchanged. Two of the 17 checks failed on Writer's second
+page after entry and Down. Both RGB regions at (254,656,328,678) matched
+419 exactly with SHA256
+cbe927755ec170281eb9de80872948829989b33ee6381dcecfed8276e0df04c3.
+Relative to 440 there were 78 and 77 new red pixels respectively under
+the word Second. The other differences fit the caret. The cause of the
+intermittent underline remains open. The lost first paragraph from 419
+did not recur. Navigation, margin and scrollbar checks and all seven
+Draw preview strips passed. All eight Calc frames, five of ten Writer
+frames and six of seven Draw frames matched 440 exactly.
+
+The aggregate comparison also rejected the render mismatch. For
+diagnosis retain the independent phase and file reports (31 phases,
+267 file records). Use measure, combine and metrics in compare-cost251.py
+as for 419 and run cpu-windows251.py --host-context, the deferred provider
+and launch-context checks independently. Guest I/O includes swap, read
+ahead and the interval between launches. CPU, faults and sampled peaks
+cover LibreOffice. The 444 rows are diagnostic only.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 429 | 1175.613 | 253.570 | 191.458 | 94.642 | 139337 | 9640 | 3872 |
+| 440 | 1187.355 | 254.664 | 196.248 | 103.266 | 141046 | 9796 | 3848 |
+| 444 | 1160.187 | 246.688 | 193.326 | 132.716 | 136506 | 9820 | 3848 |
+| Calc | 386.804 | 78.801 | 63.241 | 45.941 | 45116 | 9820 | 3096 |
+| Writer | 377.244 | 76.859 | 59.133 | 43.612 | 44299 | 9272 | 3296 |
+| Draw | 396.139 | 91.027 | 70.952 | 43.163 | 47091 | 9204 | 3848 |
+
+The six launch windows read 767.449 MiB versus 802.232 in 440.
+Installed-file reads fell from 482.396 to 463.048 MiB, including
+331.647 MiB repeated within a launch versus 350.480. Repeated code
+reads fell from 177.00 to 170.01 MiB. Repeated symbol record reads
+fell from 19.62 to 15.29 MiB. Interaction, save and exit reads grew
+from 149.604, 80.282 and 154.568 MiB to 150.121, 84.403 and 157.281.
+No reduction in overall peak RSS or heap extent. Writer heap extent
+grew by 176 KiB. The 429 run remains the passing performance reference.
+
+The six timed launch windows including automation took 866.99 s versus
+754.57 s in 440. Host swap-outs during those windows totaled 5023.56 MiB
+versus zero in 440. QEMU reported zero process page-ins in both. This
+does not isolate the cause of higher CPU or elapsed time. The first
+matching recurring Down and Back frames occurred at 1.53 and 1.54 s
+for Calc, 1.02 and 0.51 s for Writer and 1.01 and 0.51 s for Draw,
+sampled about twice a second. No speed or usability qualification.
+The ordinary, deferred provider and launch-context checks passed.
+The private overlays, installation disk copy and ISO were retired
+after capturing the results.
