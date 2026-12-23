@@ -30,7 +30,10 @@ def extract(text, name):
     method = text[start:text.index('\n}', start)+2].replace('SfxBaseModel::getArgs2', 'Model::'+name)
     # Substitutions only for unchanged screen, title and view helpers.
     for key in ('WinExtent', 'PreusedFilterName', 'DocumentBorder'):
-        a = method.index('\n        {', method.index('u"'+key+'"'))
+        flag = {'WinExtent':'wantExtent', 'PreusedFilterName':'wantFilter',
+                'DocumentBorder':'wantBorder'}[key]
+        marker = 'u"'+key+'"' if name == 'old' else 'if ('+flag+')'
+        a = method.index('\n        {', method.index(marker))
         b = method.index('\n        }', a)+10
         assert method[a:b] in old and method[a:b] in new
         method = method[:a]+'\n            seqArgsNew[u"'+key+'"] <<= true;'+method[b:]

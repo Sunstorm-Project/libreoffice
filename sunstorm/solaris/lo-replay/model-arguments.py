@@ -108,9 +108,18 @@ def transform(model, source):
             if (selectedArguments251(items, requestedArgsSeq, result))
                 return result;
         }
-        std::set<std::u16string_view> requestedArgs;
-        for (const auto& name : requestedArgsSeq)
-            requestedArgs.insert(name);
+        // Only the three computed properties use the selection here.
+        // Record their presence before calling into the document.
+        bool wantExtent = all, wantFilter = all, wantBorder = all;
+        for (std::u16string_view name : requestedArgsSeq)
+        {
+            if (name == u"WinExtent")
+                wantExtent = true;
+            else if (name == u"PreusedFilterName")
+                wantFilter = true;
+            else if (name == u"DocumentBorder")
+                wantBorder = true;
+        }
         auto seqArgsNew = TransformItems(SID_OPENDOC, items);
         comphelper::SequenceAsHashMap seqArgsOld;
         if (all && m_pData->m_seqArguments.hasElements())
@@ -121,6 +130,10 @@ def transform(model, source):
         }
 
 ''')
+    for key, flag in (('WinExtent', 'wantExtent'), ('PreusedFilterName', 'wantFilter'),
+                      ('DocumentBorder', 'wantBorder')):
+        model = one(model, 'if (requestedArgs.empty() || requestedArgs.count(u"'+key+'"))',
+                    'if ('+flag+')')
     a = model.index('        if (requestedArgs.empty())', model.index(start))
     b = model.index('        return seqArgsNew.getAsConstPropertyValueList();', a)
     old = model[a:b]

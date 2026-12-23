@@ -19448,3 +19448,51 @@ all unrelated libraries matched in all four modes. Ordered filter text
 grew by 672 bytes with unchanged data and BSS. Verified 3,769 inputs,
 ran stage-integrated251.py ss2 and check-launch251.py and compared all
 3,227 staged entries with 483. Only libfilterconfiglo.so changed.
+
+### 485 — Executable launch traffic and document model selections
+
+Run the following with the 482 QEMU capture, the executable from its
+481 package and the matched trial class.link from the desktop build.
+
+    for mode in --repeat --repeat-objects
+    do
+        python3 -IB lo-replay/ss2-16/core-traffic251.py "$vm/map.tsv" "$vm" "$exe" "$link" --launch-only "$mode"
+    done
+
+The executable matched 484 byte for byte. The code digest matched
+7fb61773ee8ecada4ed3b0c68512dae0adac4a13d4deed5855f7bfd7d06a022b.
+Excluding End navigation, the six open and reopen windows read
+193,671,168 bytes of soffice.bin, including 147,931,136 repeated
+within individual launches. Cross-checked the 512-byte counts against
+startup-reuse251.py with launch_only=True. All 1,248 objects with
+repeated reads reconciled to 76,888,128 text bytes. The original
+phase report stayed byte-identical. The largest contributions were
+sfxbasemodel.o (1,725,876), motif-builder251.o (1,046,488) and
+window.o (906,980). These include read-ahead and do not prove which
+functions ran.
+
+Rejected a desktop lookup experiment prioritizing only definitions
+needed after fixed calls. The combined Writer model regressed under
+full binding. The integrated service name placement also failed its
+lookup cost gate. Kept the prior ordering and all checks. Of the
+571 pending Calc requests in resident-probes251.py, only one had a
+desktop definition in that model. Earlier placement of definitions
+cannot eliminate searches for absent names.
+
+In the shared model, collect three computed-property flags in one
+pass over the requested names. Preserve direct property reads, full
+query behavior and the ordinary item transformation. Run the fixture
+with the pinned source tree.
+
+    python3 -IB lo-replay/media251/check-model-arguments251.py "$src"
+
+The sanitizer fixture passed 5,301 descriptor cases and 2,000 live
+changes, including all eight flag combinations with duplicate names
+and near matches. It substitutes the unchanged geometry and title
+helpers. Regenerated both variants with config-demand251.py and the
+472 object recipe. The SPARC control reproduced the measured desktop
+object exactly. Text changed from 246,951 to 245,962 bytes, data
+from 25,248 to 25,200 and BSS stayed at 627. getArgs2 changed from
+6,176 to 5,976 bytes. This is an object checkpoint pending integrated
+link, package and guest verification. No measured memory or paging
+saving is attributed to it.

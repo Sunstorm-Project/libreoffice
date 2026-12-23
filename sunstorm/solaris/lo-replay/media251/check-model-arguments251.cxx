@@ -255,6 +255,18 @@ int main() {
             {u"FilterName",u"NoAutoSave"},{u"LockEditDoc",u"Hidden",u"ViewOnly"},
             {OUString(u"LockSave\0X",10)},{u"lockPrint"},{u"Other",u"PluginMode"}})
         test(names,2047,65535,false,false);
+    for (unsigned mask=0; mask<8; ++mask) {
+        Names mixed{u"Unrelated", u"winExtent", OUString(u"DocumentBorder\0X",16)};
+        unsigned bit=1;
+        for (auto key : {u"WinExtent",u"PreusedFilterName",u"DocumentBorder"}) {
+            if (mask & bit) {
+                mixed.push_back(key);
+                mixed.push_back(key);
+            }
+            bit <<= 1;
+        }
+        test(mixed,2047,65535,false,false);
+    }
     pool.present=false;
     test({u"LockEditDoc"},2047,1,true,false);
     pool.present=true;pool.slot.method=false;

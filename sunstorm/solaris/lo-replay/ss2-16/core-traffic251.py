@@ -108,7 +108,7 @@ def concentration(spans, counts):
                                     for n in (16, 32, 64, 128)), sep='\t')
 
 
-def measure(path, vm, data, link, *, repeat=False, heat=False, repeat_objects=False):
+def measure(path, vm, data, link, *, repeat=False, heat=False, repeat_objects=False, launch_only=False):
     spans, objects = layout(data, link)
     name_in_map = 'soffice.bin' if struct.unpack_from('>H', data, 16)[0] == 2 else 'libsofficeapp.so'
     offsets = {}
@@ -132,8 +132,24 @@ def measure(path, vm, data, link, *, repeat=False, heat=False, repeat_objects=Fa
         for p in range(start, end, 512):
             blocks.append((p, p+512, (offsets[start]+p-start, 512)))
     apps = ('calc', 'writer', 'draw')
-    ref = traffic['report'](vm, ranges, apps, False, emit=False)
-    totals = traffic['report'](vm, blocks, apps, False, emit=False)
+    def report(extents):
+        launches = {}
+        def checkpoint(tag, values):
+            app, phase = tag.split('-', 1)
+            if phase in ('open', 'reopen'):
+                if (app, phase) in launches:
+                    raise ValueError(('duplicate launch', tag))
+                launches[app, phase] = values
+        totals = traffic['report'](vm, extents, apps, False, emit=False,
+                                   on_checkpoint=checkpoint if launch_only else None)
+        if not launch_only:
+            return totals
+        if set(launches) != {(a, p) for a in apps for p in ('open', 'reopen')}:
+            raise ValueError('incomplete launch windows')
+        return launches
+
+    ref = report(ranges)
+    totals = report(blocks)
     if heat:
         combined = Counter()
     else:
@@ -184,6 +200,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('ufs', 'vm', 'core', 'link'):
         parser.add_argument(arg, type=Path)
+    parser.add_argument('--launch-only', action='store_true',
+                        help='only open and reopen through the ready markers, excluding End navigation')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--repeat-objects', action='store_true',
                       help='split text object traffic into first and repeated reads per app and phase')
@@ -192,4 +210,4 @@ if __name__ == '__main__':
                         help='split section traffic into first and repeated sector reads per app and phase')
     args = parser.parse_args()
     measure(args.ufs, args.vm, args.core.read_bytes(), args.link, repeat=args.repeat, heat=args.heat,
-            repeat_objects=args.repeat_objects)
+            repeat_objects=args.repeat_objects, launch_only=args.launch_only)
