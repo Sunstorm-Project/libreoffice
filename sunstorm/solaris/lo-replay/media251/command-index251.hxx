@@ -29,21 +29,27 @@ struct SstCommandCatalog
 
     const Entry* find(std::u16string_view name) const
     {
-        unsigned lo = 0, hi = unique;
-        while (lo < hi)
+        if (!order || name.empty() || name.size() > 65535)
+            return nullptr;
+        // Match lookup() in command-index251.py. Low hash bits select a
+        // bucket. Spare high bits reject collisions before touching keys.
+        unsigned hash = 0;
+        for (char16_t c : name)
+            hash = hash * 31 + c;
+        hash = (hash ^ (hash >> 16)) & 65535;
+        const unsigned bucket = 2 + (hash & order[0]), mask = order[1];
+        for (unsigned pos = order[bucket]; pos < order[bucket + 1]; ++pos)
         {
-            unsigned mid = lo + (hi - lo) / 2;
-            const Entry& item = entries[order[mid]];
+            const unsigned slot = order[pos];
+            if ((slot ^ hash) & ~mask)
+                continue;
+            const Entry& item = entries[slot & mask];
             const char* key = keys + item.key;
             std::size_t n = 0;
             while (n < name.size() && key[n] && name[n] == static_cast<unsigned char>(key[n]))
                 ++n;
             if (n == name.size() && !key[n])
                 return &item;
-            if (n == name.size() || name[n] < static_cast<unsigned char>(key[n]))
-                hi = mid;
-            else
-                lo = mid + 1;
         }
         return nullptr;
     }

@@ -255,6 +255,9 @@ def rebuild(pack, src, build, out, jobs):
         raise ValueError('saved object in source pack')
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
+    # Older profile archives contain the previous Motif pixel reader.
+    for header in ('canvas-owned251.hxx', 'canvas-read251.hxx'):
+        shutil.copyfile(here/header, generated/header)
     # Use the packaged command data with the current framework implementation.
     runpy.run_path(str(here/'command-index251.py'))['generate'](generated, src)
     subprocess.run([sys.executable, here/'rdf-demand251.py',

@@ -152,8 +152,9 @@ static void verifyFlagPrecedence()
 {
     using Flag = SstCommandCatalog::Flag;
     const SstCommandCatalog::Entry entry{0, 0, 2, 0};
-    const unsigned short order = 0;
-    const SstCommandCatalog local{"key", nullptr, &entry, &order, 1, 1};
+    // One bucket and no fingerprint bits. Even a collision compares all bytes.
+    const unsigned short order[] = {0, 65535, 4, 5, 0};
+    const SstCommandCatalog local{"key", nullptr, &entry, order, 1, 1};
     auto unused = []() -> bool { std::abort(); };
     auto configured = [] { return std::optional<bool>{}; };
     assert(local.flag(u"key", Flag::Experimental, unused) == false);
@@ -195,6 +196,15 @@ static void verify(Module module)
                 names[mask].push_back(key);
     }
     assert(rows == catalog.count && expected.size() == catalog.unique);
+    const unsigned buckets = catalog.order[0] + 1;
+    assert(catalog.order[2] == 3 + buckets);
+    assert(catalog.order[2 + buckets] == 3 + buckets + catalog.unique);
+    for (unsigned i = 2; i < 2 + buckets; ++i)
+    {
+        assert(catalog.order[i] <= catalog.order[i + 1]);
+        for (unsigned j = catalog.order[i]; j < catalog.order[i + 1]; ++j)
+            assert((catalog.order[j] & catalog.order[1]) < catalog.count);
+    }
     // Enumeration and misses must work even when labels are inaccessible.
     auto metadata = catalog;
     metadata.values = nullptr;
@@ -218,6 +228,22 @@ static void verify(Module module)
         std::u16string query(key.begin(), key.end());
         const auto* entry = metadata.find(query);
         assert(entry && entry == catalog.find(query));
+        auto check = [&](const std::u16string& text) {
+            auto found = metadata.find(text);
+            auto it = expected.find(std::string(text.begin(), text.end()));
+            assert((it != expected.end()) == (found != nullptr));
+            if (found)
+                assert(std::string_view(metadata.keys + found->key) == it->first);
+        };
+        for (std::size_t i = 0; i < query.size(); ++i)
+        {
+            auto changed = query;
+            changed[i] ^= 1;
+            check(changed);
+            changed[i] = 0;
+            assert(!metadata.find(changed));
+            check(query.substr(0, i));
+        }
         unsigned decodes = 0;
         auto build = [&] {
             ++decodes;
@@ -242,6 +268,7 @@ static void verify(Module module)
 
 int main()
 {
+    assert(!SstCommandCatalog{}.find(u"key"));
     checkSlots();
     verifyFlagPrecedence();
     verify({u".GenericCommands/UserInterface/Commands"});

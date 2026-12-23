@@ -1,13 +1,13 @@
+#include "canvas-read251.hxx"
 struct Surface251 {
     canvas251 callbacks{};
     FactoryFunction testFactory;
     void* testController=nullptr;
     OUString name;
     Bitmap bitmap;
-    std::unique_ptr<BitmapScopedReadAccess> access;
+    std::unique_ptr<CanvasRead251> reader;
     bool fit=false,mirror=false;
     Point offset;
-    Size pixels;
     std::function<void(int,int,int,int,int,int)> draw;
     std::function<int(int,int,int,int,int)> mouse;
     // The Solaris plugin paints these marks with the widget's own pixels.
@@ -32,27 +32,19 @@ struct Surface251 {
                 if(s.draw) s.draw(w,h,x,y,dx,dy);
                 if(s.callbacks.symbol) return 1;
                 if(s.bitmap.IsEmpty()) return 0;
-                s.pixels=s.bitmap.GetSizePixel();
-                s.access=std::make_unique<BitmapScopedReadAccess>(s.bitmap);
-                if(!*s.access) {s.access.reset();return 0;}
+                s.reader=std::make_unique<CanvasRead251>(s.bitmap,s.callbacks.width,s.fit);
+                if(!s.reader->access) {s.reader.reset();return 0;}
                 return 1;
-            } catch(...) {s.access.reset();return 0;}
+            } catch(...) {s.reader.reset();return 0;}
         };
         callbacks.pixel=[](void* opaque,int x,int y)->unsigned long {
             auto& s=*static_cast<Surface251*>(opaque);
-            x-=s.offset.X();y-=s.offset.Y();
-            if(s.fit) {
-                x=x*s.pixels.Width()/s.callbacks.width;
-                y=y*s.pixels.Height()/s.callbacks.height;
-                if(s.mirror) x=s.pixels.Width()-1-x;
-            }
-            if(x<0 || y<0 || x>=s.pixels.Width() || y>=s.pixels.Height()) return 0;
-            auto c=(*s.access)->GetColor(y,x);
-            return (static_cast<unsigned long>(c.GetAlpha())<<24)|(c.GetRed()<<16)|(c.GetGreen()<<8)|c.GetBlue();
+            return s.reader->pixel(x-s.offset.X(),y-s.offset.Y(),s.callbacks.width,
+                                   s.callbacks.height,s.fit,s.mirror);
         };
         callbacks.end=[](void* opaque){
             auto& s=*static_cast<Surface251*>(opaque);
-            s.access.reset();
+            s.reader.reset();
             if(s.draw) s.bitmap=Bitmap();
         };
     }

@@ -17254,3 +17254,127 @@ half-second granularity. The 429 performance reference remains in use.
 No 16 MiB usability or physical SPARC qualification. Retired the two
 private disks, cloned installation disk and ISO after retaining the
 phase reports, launch samples, traces and 25 application captures.
+
+### Bounded command lookup and Motif scanlines (450)
+
+#### Distinguishing host cost from guest work
+
+Compare the archived host-context output of cpu-windows251.py for
+429, 435, 440, 444 and 448. For each of the 24 later launches divide
+Solaris application CPU milliseconds by the corresponding 429 value.
+Do the same independently for median Mac host-watch251.py poll cost.
+Pearson correlation of those ratios was 0.978, or 0.948 excluding the
+448 Writer reopen. Polling includes running ps and vm_stat on the host.
+Both measures may respond to host load. These data cannot establish
+causation or calibrate guest CPU.
+
+Read the two Writer reopen watch streams with phase-cost251.py counts,
+ending at the serial marker from report(marked=True). Split at the
+first complete sample at or above 10000 cumulative major faults and
+the first sample at the final marked count. Samples may cross a
+boundary by many faults. These are progress markers, not code regions.
+
+| Writer reopen | First marker | CPU through marker | Remaining CPU to final fault count | CPU after that sample |
+| --- | ---: | ---: | ---: | ---: |
+| 440 | 10184 | 6.773 s | 3.961 s | 0.115 s |
+| 448 | 10071 | 11.920 s | 29.037 s | 0.316 s |
+
+Thus 25.076 of the extra 30.424 CPU seconds were in the later
+fault-bearing interval. The QEMU CPU brackets overlap, while host
+median poll cost increased from 6.895 to 31.579 ms. Keep the raw
+regression open. Compare under similar host conditions at the next
+integrated run. Do not divide the measured CPU by the poll ratios.
+
+#### Shared interface work
+
+Using executed251.py on the 418 diagnostic, match desktop block
+positions and full fingerprints to the 416 text. Select entries
+with at least one open-start or reopen-start bit. The command
+catalog find function accounted for 1681284 block entries, all
+confined to launch bits. The Surface251 pixel callback accounted
+for 10961603 entries on blocks with a launch bit. The latter includes
+other phases. These counts describe block entries. They do not measure
+instructions, per-phase CPU time or individual function calls.
+
+Generate command-table251.inc with command-table251.py from the staged
+share/registry. Generate command-index251.inc using command-index251.py
+catalog on that file. Retain enumeration order, first-definition wins,
+default and override precedence and lazy decoding. Bucket and tag hits
+still compare the entire key. The four read-only directories cost 792
+extra bytes in total. The preliminary linear probing variant required
+more space and was discarded.
+
+With both generated includes in the working directory and media251 as
+the recipe directory, run the following against the old and new catalog
+pairs. The canvas fixture uses only the new reader.
+
+    clang++ -std=c++20 -Os -I. -Wall -Wextra -Werror "$recipe/check-command-index251.cxx" -o catalog
+    ./catalog
+    clang++ -std=c++20 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined "$recipe/check-canvas-read251.cxx" -o pixels
+    ./pixels
+
+The original and revised command tests agreed on 2231 rows, 2230
+distinct keys across the four separate tables and all 5196 merged
+flag triples. The revised checks include prefixes, one-bit mutations,
+embedded zeroes, bucket coverage and a forced key collision. They also
+passed address and undefined behavior sanitizers. Count one key
+comparison for each original binary search midpoint or revised
+matching tag, including unsuccessful exact comparisons. Search once
+per input row, then repeat after appending an exclamation mark to
+each key. Both searches returned the same row or absence in each case.
+
+| Catalog | Hit comparisons before / after | Miss comparisons before / after |
+| --- | ---: | ---: |
+| Generic | 8957 / 1053 | 9944 / 119 |
+| Writer | 4417 / 566 | 4950 / 29 |
+| Calc | 2918 / 392 | 3289 / 17 |
+| Draw | 2294 / 319 | 2598 / 11 |
+
+This excludes hashing and directory probes. The bitmap reader retains
+a scanline only during a paint and advances a quotient and remainder
+for consecutive scaled columns. Keep the native callback contract
+and use the original bitmap access for row direction and palette
+conversion. The surface loses its persistent Size. The temporary
+reader gains a row pointer and six integers. The bottom-up fixture
+passed 1188540 comparisons, including clips, jumps, repeated columns,
+mirroring, downscaling and upscaling. In a separate host fixture the
+original and final begin, pixel and end callback bodies matched over
+102240 pixels with zero, negative and positive offsets. Neither test
+exercises Motif, a live X colormap or a physical display.
+
+#### Cross-build
+
+Use the 448 profile and SDK. Regenerate the framework command source
+and includes as in 400. Use desktop-objects251.py native flags for
+command-index and motif-builder, including -ffunction-sections on
+motif-builder. Refresh canvas-owned251.hxx and canvas-read251.hxx
+in the archived source overlay. Use the same private headers and
+gbuild flags as 448 for vcl/source/helper/commandinfoprovider.
+The baseline reproduced all three SPARC objects byte for byte.
+The provider still reproduced with the revised include. The new
+command object grew by 896 text and read-only bytes combined.
+The Motif object grew by 436 text and read-only bytes and lost
+24 writable bytes.
+
+Repeat the 448 control and class-runtime251.sh links. Both dynamic
+symbol inventories matched at 17837 and 17846 entries respectively,
+including name, type, binding, visibility, definition and version.
+The trial .text grew by 556 bytes, .rodata by 776 and unwind sections
+shrank by 32 combined. Writable data and BSS totals stayed unchanged.
+Refresh the name order against the previous plain image and run the
+ss2 staging profile. The refresh moved 3431 offsets and passed its
+static comparisons.
+
+The image audit covered 230 office images and 16 SDK dependencies.
+All 3227 paths, modes and hashes were checked. The executable and 60
+shared libraries changed content without changing installed file
+sizes. The dynamic interfaces and dependencies checked by
+the staging and ABI audits passed. The desktop had the same 753
+dynamic relocations across 56 writable 4 KiB target pages. Six host
+launcher cases, diagnostic and failure handling checks and
+verify-source.py passed. SHA256 of the installation manifest was
+0c94d8f45bd7285acda3056229f1c7b26306f3914a14742ca88db8e50b00572f.
+
+No guest or physical system run for this package. Include the menu,
+toolbar, scaled and mirrored images with the next combined Writer,
+Calc and Draw test. CPU, peak memory and paging gains remain unverified.

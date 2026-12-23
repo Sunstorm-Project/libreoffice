@@ -10,6 +10,27 @@ def literal(data):
                          else '\\%03o' % b for b in data) + '"'
 
 
+def lookup(first, count):
+    # One 16-bit word per distinct command plus a short directory. The
+    # longest possible catalog has 32767 rows (nonempty NUL-terminated keys).
+    mask = (1 << (count - 1).bit_length()) - 1
+    size = 1 << max(0, (len(first) - 1).bit_length() - 3)
+    buckets = [[] for _ in range(size)]
+    for key, index in first.items():
+        h = 0
+        for c in key:
+            h = (h * 31 + c) & 0xffffffff
+        h = (h ^ (h >> 16)) & 65535
+        buckets[h & (size - 1)].append((h & ~mask) | index)
+    start = size + 3
+    table = [size - 1, mask, start]
+    for bucket in buckets:
+        table.append(table[-1] + len(bucket))
+    if table[-1] > 65535:
+        raise ValueError('command directory exceeds 16 bits')
+    return table + [slot for bucket in buckets for slot in bucket]
+
+
 def catalog(source):
     modules = []
     lines = iter(source.splitlines())
@@ -51,7 +72,7 @@ def catalog(source):
                     'static constexpr char values[] =', *values, ';',
                     'static constexpr SstCommandCatalog::Entry entries[] = {', *entries, '};',
                     'static constexpr unsigned short order[] = {',
-                    ','.join(str(first[k]) for k in sorted(first)), '};',
+                    ','.join(map(str, lookup(first, len(entries)))), '};',
                     'return {keys, values, entries, order, '+str(len(entries))+', '+str(len(first))+'};', '}'])
     if modules != ['GenericCommands', 'WriterCommands', 'CalcCommands', 'DrawImpressCommands']:
         raise ValueError(modules)
