@@ -59,6 +59,26 @@ int main() {
         assert(sst_strings::slotFor(stride) == slot);
         assert(stride % sst_strings::alignment == 0);
     }
+#ifdef SST251_STRING_BANDS
+    // Cross the 64-byte stride boundary. A borrower can outlive the
+    // original owner, but must neither skip a class nor displace an exact fit.
+    {
+        auto large = make(72, 1, false);
+        auto borrowed = make(64, 2, false);
+        assert(sst_strings::pool.count == 1);
+        large.dispose();
+        auto small = make(56, 3, false);
+        assert(sst_strings::pool.count == 2);
+        auto adjacent = make(80, 4, false);
+        auto exact = make(72, 5, false);
+        assert(exact.p == large.p);
+        borrowed.dispose();
+        exact.dispose();
+        small.dispose();
+        adjacent.dispose();
+        empty();
+    }
+#endif
     // Free almost all of every other chunk after making the retained
     // chunks partially available. New strings should leave the sparse
     // chunks free to drain when their last original owner goes away.

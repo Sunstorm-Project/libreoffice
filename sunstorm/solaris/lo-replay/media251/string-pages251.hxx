@@ -170,6 +170,11 @@ static void* allocate(std::size_t size) {
     Page* page = nullptr;
     for (unsigned i = bands; i && !page; --i)
         page = pool.available[slot][i-1];
+    // Before buying a chunk, try just the next class (at most 8 extra
+    // bytes). The owning page supplies the stride on both paths.
+    if (!page && slot < slotFor(limit))
+        for (unsigned i = bands; i && !page; --i)
+            page = pool.available[slot+1][i-1];
 #else
     Page* page = pool.available[slot][1];
     if (!page)

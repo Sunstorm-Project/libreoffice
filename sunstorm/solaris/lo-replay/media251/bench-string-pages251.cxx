@@ -19,7 +19,7 @@ void check(bool ok) {
 }
 
 void replay(const std::vector<Event>& events, std::vector<Entry>& entries, bool measure) {
-    std::size_t live = 0, large = 0, peak = 0, cumulative = 0, mark = 0;
+    std::size_t live = 0, large = 0, peak = 0, cumulative = 0, mark = 0, chunksCreated = 0;
     auto backing = [] {
         return pool.count*chunk + (pool.table == pool.local ? 0 : pool.capacity*sizeof(Page*));
     };
@@ -33,9 +33,11 @@ void replay(const std::vector<Event>& events, std::vector<Entry>& entries, bool 
         auto& item = entries[e.id];
         if (e.size) {
             check(!item.ptr);
+            const auto before = measure ? pool.count : 0;
             item = {allocate(e.size), e.size};
             check(item.ptr);
             if (measure) {
+                chunksCreated += pool.count > before;
                 cumulative += e.size;
                 live += e.size;
                 if (e.size > limit) large += e.size;
@@ -51,6 +53,8 @@ void replay(const std::vector<Event>& events, std::vector<Entry>& entries, bool 
             item = {};
         }
     }
+    if (measure)
+        std::printf("chunks created %zu\n", chunksCreated);
     for (auto& item : entries) {
         if (item.ptr) release(item.ptr);
         item = {};

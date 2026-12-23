@@ -19259,3 +19259,35 @@ and 16 SDK dependencies. check-launch251.py passed six simulated
 launches and failure cases. check-usage-reports251.py passed ten host
 tests. The corrected integrated 479 manifest SHA256 is
 `6ec685de872f3572bef93f66178f7c76f28022924379250c2c8cb62a3beaab41`.
+
+### Reuse adjacent string slots on an exact miss (480)
+
+In the banded SAL pool search the exact class first, then at most one
+larger class before requesting another 2032 bytes. The page owns the
+stride. No empty chunk is retained. Compile string-pages-test251.cxx
+with C++17, -O1, -fsanitize=address,undefined and
+-fno-sanitize-recover=all for every subset of SST251_COMPACT_STRINGS,
+SST251_STRING_BANDS and SST251_STRING_STATS. All eight passed including
+borrower lifetime, exact preference, class boundary and teardown checks.
+
+Build bench-string-pages251.cxx twice with C++17 -O2 and both compact
+and banded flags. Use -I to select the 479 and 480 headers. Replay
+the five configuration fixtures from 452 with both schema versions
+and both URL variants. Compare each file with itself, then reverse
+binary order. The benchmark counts new chunks on the measured pass
+only. Across 20 paired host traces, chunk creations fell from 2883
+to 2165. Peak backing including large requests fell by 1767 to 8128
+bytes per trace. Final pool occupancy ranged from four fewer chunks
+to one more (revised Common with trial URL). Median paired CPU time
+increased by 2.74% and 2.77% in the two orders. Include that tradeoff
+in the next integrated target comparison. These are configuration
+replays, not editor RSS, paging or SPARC CPU results.
+
+Rebuild SAL as in 439 with compact strings, string bands, sized
+buffers and read-only frames enabled. The control matched byte for
+byte and the candidate passed the ABI check at 456500 bytes.
+Before staging, verify all 3769 input and SDK digests separately.
+Of 3227 package entries only pipewake/libuno_sal.so.3 changed.
+Host launcher simulations and failure checks passed. The manifest
+SHA256 is
+`c7d6bc97994c6986a752c845a56eb801cef9624a834fb1896759feb1ef94114e`.

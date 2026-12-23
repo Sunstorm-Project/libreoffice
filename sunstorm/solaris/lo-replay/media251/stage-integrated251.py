@@ -135,7 +135,7 @@ def arguments(argv):
         # The older 4080-byte allocator has the same ABI but conflicts
         # with heap accounting for the 2032-byte banded pool.
         require(digest(root/'native/libuno_sal.so.3') ==
-                '15911991fe93fa46eda32fbb9cefcceae6ecbfc43f8bd5d72e187f6f952734e4',
+                '40fff31fa23bba6a15322194bb5c5c0cdaaeb4c421d2c5985449ca91ac599d64',
                 'review the SS2 string allocator')
         # Use the new installation for the SS2 visibility audit. Explicit
         # --private-tables comparisons still supply a separate control tree.
