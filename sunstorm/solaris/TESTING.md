@@ -19735,3 +19735,30 @@ includes three requests outside the word constructor in each save.
 Use --frame libsclo.so=ScFunctionList, --frame libsclo.so=catalog251
 and --frame libsclo.so=GetInputHandlerFunctionNames for Calc. These
 stack queries overlap. Never sum them. No hardware qualification.
+
+### Supplementary UTF-8 sizing in SAL (490)
+
+The UTF-8 estimate in rtl_ImplGetFastUTF8UnicodeLen counted one
+unit per scalar. For a single supplementary character the converter
+ran out of space, retried with eight extra UTF-16 units and kept seven
+unused units. Count the surrogate pair in the initial estimate.
+The converter owns validation and error handling as before.
+
+Run check-string-utf8251.py with upstream sal/rtl/ustring.cxx and the
+staged share/autocorr directory. The host compiled the patched sizing
+function and compared batches covering all Unicode scalar values,
+embedded NUL, mixed widths and 167546 packaged values against UTF-16.
+Of 4946 US English DocumentList attributes, 1069 contain one
+supplementary scalar each. The sizing model predicts 14966 fewer
+requested bytes for those attributes before importer filtering.
+This is an estimate. It does not cover pool rounding or page reuse.
+
+Use the plain 439 SAL recipe with sized buffers enabled and no trace
+helper. The SPARC control matched 488. Text grew by 20 bytes. Data
+and BSS matched. Checked 3769 inputs including the SDK. Only
+native/libuno_sal.so.3 changed. The integrated stage verified 230
+office images and 16 SDK dependencies. All 3227 paths and modes
+matched 488. Only pipewake/libuno_sal.so.3 changed. Host launcher
+checks passed including failure propagation. Manifest SHA256 is
+119cb71d2cee5d79072e14d436b46e059434ab876bbf46081ac0d37427a7cd9f.
+The 489 guest used the earlier sizing. No runtime savings claim.

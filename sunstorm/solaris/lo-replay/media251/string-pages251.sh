@@ -76,7 +76,8 @@ for unit in sys.argv[1:]:
         raise ValueError(unit)
     args[i] = str(Path.cwd()/(unit+'.o'))
     objects[objects.index(old)] = args[i]
-    if unit in ('strimp', 'bootstrap', 'uri', 'file', 'file_url'):
+    if (unit in ('strimp', 'bootstrap', 'uri', 'file', 'file_url')
+            or (unit == 'ustring' and os.environ.get('SST251_SIZED_BUFFERS') == '1')):
         args[args.index('/src/'+path+'.cxx')] = str(Path.cwd()/(unit+'.cxx'))
         args.append('-I'+str(Path('/src',path).parent))
     if unit == 'strimp':
