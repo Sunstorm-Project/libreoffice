@@ -60,6 +60,20 @@ if [[ ${6:-} == access ]]; then
     exit 0
 fi
 c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches
+if [[ ${6:-} == factories ]]; then
+    fixture=$(mktemp -d "$out/factories.XXXXXXXX")
+    mkdir -p "$fixture/res"
+    cat >"$fixture/res/test.xcd" <<'XML'
+<oor:data xmlns:oor="http://openoffice.org/2001/registry">
+<oor:component-data oor:package="org.openoffice" oor:name="Setup">
+<node oor:name="Office"><node oor:name="Factories"><node oor:name="com.sun.star.text.TextDocument">
+<prop oor:name="ooSetupFactoryDefaultFilter"><value>Override481</value></prop>
+<prop oor:name="ooSetupFactoryDocumentService"><value>Invalid481</value></prop>
+</node></node></node></oor:component-data></oor:data>
+XML
+    UBSAN_OPTIONS=halt_on_error=1 ./test-branches --factories "$3" "$4" "$fixture"
+    exit 0
+fi
 if [[ ${6:-} == cde-colors ]]; then
     fixture=$(mktemp -d "$out/colors.XXXXXXXX")
     mkdir -p "$fixture/override/res"

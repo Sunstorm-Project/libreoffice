@@ -201,6 +201,52 @@ static void templateCopies251()
 int main(int argc, char** argv)
 try
 {
+    if (argc == 5 && std::string_view(argv[1]) == "--factories")
+    {
+        rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);
+        auto read = [](Components& c, bool deferred) {
+            auto set = lookup(c, "component org.openoffice.Setup Office Factories");
+            auto start = live();
+            std::printf("factory initial %zu %zu\n", start, __sanitizer_get_current_allocated_bytes());
+            auto writer = set->getMember(u"com.sun.star.text.TextDocument"_ustr);
+            assert(writer.is() && start == live());
+            auto key = u"ooSetupFactoryDocumentService"_ustr;
+            auto field = writer->getMember(key);
+            assert(field.is());
+            auto loaded = live();
+            assert(deferred ? loaded > start : loaded == start);
+            assert(field == writer->getMember(key) && live() == loaded);
+            std::printf("factory Writer %zu %zu\n", loaded, __sanitizer_get_current_allocated_bytes());
+            return set;
+        };
+        layers(argv[2]);
+        Components before(context(left.get()));
+        auto prior = read(before, false);
+        auto base = live();
+        layers(argv[3]);
+        Components after(context(right.get()));
+        auto current = read(after, true);
+        assert(live() - base < base);
+        for (int pass = 1; pass <= 2; ++pass) {
+            compare(before, after, prior, current);
+            assert(groups == 21*pass && props == 357*pass);
+        }
+        OUString url = "file://" + OUString::fromUtf8(argv[3]);
+        rtl::Bootstrap::set(u"CONFIGURATION_LAYERS"_ustr,
+            "xcsxcu:" + url + " res:" + url + " res:file://" + OUString::fromUtf8(argv[4]));
+        Components edited(context(right.get()));
+        auto writer = lookup(edited, "component org.openoffice.Setup Office Factories com.sun.star.text.TextDocument");
+        auto value = [&](OUString const& key) {
+            auto node = writer->getMember(key);
+            assert(node.is() && node->kind() == Node::KIND_PROPERTY);
+            return static_cast<PropertyNode*>(node.get())->getValue(edited);
+        };
+        assert(value(u"ooSetupFactoryDefaultFilter"_ustr) == Any(u"Override481"_ustr));
+        assert(value(u"ooSetupFactoryDocumentService"_ustr) == Any(u"com.sun.star.text.TextDocument"_ustr));
+        assert(left->requests.empty() && right->requests.empty());
+        std::puts("Factory identities, fields, overrides and finalized service verified");
+        return 0;
+    }
     if (argc == 5 && std::string_view(argv[1]) == "--cde-colors")
     {
         rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);

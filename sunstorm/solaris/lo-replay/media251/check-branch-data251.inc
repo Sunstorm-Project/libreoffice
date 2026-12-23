@@ -91,7 +91,9 @@ static int branchCosts251(char** argv)
     layers(argv[2]);
     std::vector<Ref> branches;
     branches.reserve(8);
-    std::string prefix = "component org.openoffice.Office."+std::string(argv[3])+" ";
+    std::string prefix = std::string_view(argv[3]) == "Setup"
+        ? "component org.openoffice.Setup Office Factories "
+        : "component org.openoffice.Office."+std::string(argv[3])+" ";
     auto start = std::clock();
     Components c(context(provider.get()));
     for (int i = 4; argv[i]; ++i)

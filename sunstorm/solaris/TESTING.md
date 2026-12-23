@@ -19291,3 +19291,54 @@ Of 3227 package entries only pipewake/libuno_sal.so.3 changed.
 Host launcher simulations and failure checks passed. The manifest
 SHA256 is
 `c7d6bc97994c6986a752c845a56eb801cef9624a834fb1896759feb1ef94114e`.
+
+### Defer application factory properties (481)
+
+Keep the ordered Setup/Office/Factories identities visible. For packaged
+replacement records reuse the existing configuration record reader
+and schema snapshot. Materialize properties on first use. Other layers
+continue through ordinary XCU processing. This postpones configuration
+work for 21 factories, seven from base.xcd. No provider is removed.
+
+Use config-node-build251.sh with the 475 lists directory, a new lists
+directory and factory-records. All 31 translation units cross-built,
+the control matched and the ABI comparison passed. Repeat the paired
+document-link251.py checks from 475. The four configuration controls
+matched and the other libraries were identical across the pair. The
+ordered candidate added 520 text and four data bytes. The placement
+model stayed at 53 pages and 790 phase pages. Refresh the verified
+shared and ordered pair digest in shared-unwind251.py.
+
+Run check-factory-records251.py on 480 and 481 share/registry.
+All 21 spans, XML preservation, order and damaged input checks passed.
+Use check-schema-branches251.sh with the candidate lists directory,
+native sanitizer object directory, prior and current registry directories,
+a dash and factories. Recompile xcuparser.o with the candidate source
+when reusing the otherwise identical 475 sanitizer objects. Compare all
+21 groups and 357 properties twice. A later layer changed Writer's default
+filter and respected its finalized document service. The missing-service
+fixture received no requests. All 15 fixture XCD files matched 481.
+
+Run test-branches --cost with a fixed registry pathname, Setup and
+the full com.sun.star module identifier in separate processes in
+control, trial, trial, control order. Each row measures the entire host
+configuration fixture. Read one module per run.
+
+| Live allocated bytes | 480 | 481 |
+| --- | ---: | ---: |
+| Factory identity only | 464329 | 448199 |
+| text.TextDocument | 468425 | 452809 |
+| sheet.SpreadsheetDocument | 468425 | 452605 |
+| drawing.DrawingDocument | 468425 | 452619 |
+
+Live properties went from 655 to 419 before first access and 432 after.
+First access took 0.076 to 0.097 ms on the sanitizer host compared
+with 0 to 0.001 ms for the eager control. Repeating left counts and
+bytes unchanged. These measurements do not establish GUI startup
+savings, SPARC timings or a change in paging.
+
+All 3769 source package and SDK inputs passed digest checks. Only the
+configuration library and seven XCD files changed among 3227 entries.
+All modes matched. The host launcher and failure simulations passed.
+The integrated SS2 manifest SHA256 is
+`06fd7f2c1940f4ab32eeecb03a5f11f2291de3b1d0c86a5ce701c27ca8410398`.
