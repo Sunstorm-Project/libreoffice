@@ -22,8 +22,18 @@ desktop_adapter() {
 desktop_binary() {
     local dir=$1 exports=$2 main=$3
     shift 3
+    # The per-module manager cache may outline this libstdc++ helper on
+    # SPARC. Keep the private insertion operation out of both dynamic ABIs.
+    local private_map="$dir/desktop-private.map"
+    if [[ $(head -n 1 "$exports") != '{ local:' ]]; then
+        echo "Review desktop version script: $exports" >&2
+        return 1
+    fi
+    sed '1a\
+  _ZNSt10_HashtableI*30XModuleUIConfigurationManager2*21_M_insert_unique_node*;
+' "$exports" >"$private_map" || return 1
     "$cc" "${shared[@]}" -no-pie -Wl,-E,--gc-sections,--wrap=main,--wrap=soffice_main,--wrap=_Unwind_Resume \
-        -Wl,-T,"$frames",--section-ordering-file="$dir/order.ld",--version-script="$exports" \
+        -Wl,-T,"$frames",--section-ordering-file="$dir/order.ld",--version-script="$private_map" \
         -L"$u/lib" -L"$u/openwin/lib" -Wl,-rpath-link,"$u/lib:$u/openwin/lib:$o" \
         "${mutex_flags[@]}" -Wl,--wrap=sem_trywait \
         "$(crt crt1)" "$(crt crti)" "$(crt crtbegin)" "${pool_args[@]}" \

@@ -18329,3 +18329,61 @@ menu twice, change modes and compare the visible help text, checked row
 and Calc exclusions. Include scrolling, tab buttons, the formula bar
 and dialogs with list selection and size groups. Record first and repeat
 cost separately. No guest or hardware savings measured for this batch.
+
+### Resolve module and document UI storage on demand (462)
+
+In the merged SS2 desktop, the module UI supplier used to enumerate
+every factory and allocate a hash node for each one. It now asks the
+module manager for the requested factory under the existing lock,
+reads the same short name and caches only a successfully created
+manager. Unknown names, missing properties and disposed suppliers
+raise NoSuchElementException. A failed creation remains retryable.
+
+The module manager retains the menu preset for the shared roots,
+commit target and open mode. Connect other presets on the first
+request for each element type under the Solar mutex. The user layer
+can satisfy an individual request without listing defaults. A full
+inventory still visits both layers. Keep the original storage exception
+handlers. In the document manager defer each of the seven substorage
+opens, separately from the settings cache, and release old references
+on storage replacement. A full reset resolves all folders before
+removing any entries. Leave the document macro scan and permission
+checks intact. Avoid a 1024-character path buffer per preset connection.
+
+From lo-replay with the upstream source checkout, run
+
+    python3 -IB media251/check-ui-storage251.py "$src"
+
+The extracted C++ with counting provider doubles passed all 128
+document type subsets, writable to read-only rebinding, detached and
+absent storage, user precedence, default lookup, first and repeated
+requests, failed creation and retry, and missing module cases. The
+host check inspects reset ordering and macro scan traversal in source.
+It does not run the document trust UI or a real storage provider.
+
+Rebuild the four ui-storage251.py units with the existing framework
+gbuild and split flags, private headers and desktop speed list. The
+unmodified SPARC objects reproduced the 461 profile byte for byte.
+An initial link exposed a new weak libstdc++ hash insertion helper.
+Keep this module cache implementation detail local in desktop-link251.sh.
+Both final symbol inventories matched 461 (17835 and 17844). Trial
+.text grew by four bytes and unwind and exception sections by 124.
+
+Follow 461 for the plain and SS2 stages and check-desktop-transition251.py.
+Of 3573 inputs, only the two desktop executables and names.order
+changed. The old scratch assumption that every bound client must
+change was incorrect. Reconstruct each client from the old image and
+the named relocation targets. All 60 matched, including libanimcorelo.so
+whose targets stayed unchanged. The other 168 libraries also matched.
+There were 17530 changes to calls, 18747 to .data.rel.ro and 33 to
+the GOT. Launcher, dependency, relocation, symbol, mode and digest
+checks passed for 230 office images, 16 SDK dependencies and 3227 files.
+Manifest SHA256
+928a70e7b8b0dbf5be6505aec7dfed6a64b1376a320f46bbf3895159140da5a5.
+
+On the next integrated guest run, compare ordinary open, editing and
+save with first and repeat popup and toolbar use. Trace preset and
+storage requests separately from file reads. Check a user override,
+a document with custom UI, explicit reset, read-only and Save As,
+missing providers and existing macro restrictions. Measure latency,
+CPU, paging and RSS. No guest or physical savings established here.
