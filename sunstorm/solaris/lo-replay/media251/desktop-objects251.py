@@ -213,6 +213,8 @@ def check_changed(rewritten, units):
                 'sfx2/source/appl/appuno',
                 'editeng/source/editeng/eerdll', 'editeng/source/items/textitem',
                 'svx/source/form/fmview', 'toolkit/source/helper/property',
+                'sfx2/source/control/msgpool', 'sfx2/source/control/objface',
+                'svl/source/items/itemprop', 'svl/source/items/itemset',
                 'svl/source/items/itempool', 'svx/source/svdraw/svdattr',
                 'svx/source/svdraw/svdmodel', 'svx/source/unodraw/unoshtxt',
                 'unotools/source/config/lingucfg', 'unotools/source/config/pathoptions', 'unotools/source/i18n/resmgr',
@@ -226,7 +228,7 @@ def check_changed(rewritten, units):
 
 def changed_sources(src, changed):
     for recipe in ('addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
-                   'config-batch251.py', 'control-demand251.py'):
+                   'config-batch251.py', 'control-demand251.py', 'dispatch-work251.py'):
         runpy.run_path(str(here/recipe))['apply'](src, changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)

@@ -17378,3 +17378,89 @@ verify-source.py passed. SHA256 of the installation manifest was
 No guest or physical system run for this package. Include the menu,
 toolbar, scaled and mirrored images with the next combined Writer,
 Calc and Draw test. CPU, peak memory and paging gains remain unverified.
+
+### Shared command enumeration, properties and formatting (451)
+
+The app and view dispatch providers call SeekGroup and FirstSlot for
+every group. RegisterInterface appended all inherited group IDs again
+for each interface. NextSlot also compared a child index with the parent
+group count. These indices can differ even for the same group.
+
+Merge unique IDs in first-seen order with Intern first. Keep distinct
+commands within a group, including commands from different interfaces.
+Look up the matching parent group by ID when starting enumeration.
+Each pool iterates its parent first, then its own slots. Preserve the
+public API and the first name match. GetSlot uses a view and strips
+one literal .uno: per inheritance level as in the original recursion.
+
+SfxItemPropertyMap uses a sorted vector with unique UTF-16 names.
+Stop searching on equality and skip only prefixes shared by both
+bounds. No additional dictionary is retained. In SfxItemSet, keep
+explicit, invalid and disabled items authoritative. HasItem only asks
+whether the result is SET, so its helper can skip default-range probes.
+Keep the access tracker inside the helper. Deep Set traverses range
+intersections in order and checks whether an empty chain still requires
+tracking before skipping it. Keep the shallow path and the original
+pool insertion logic.
+
+Run from media251 with the configured source tree. The host test
+compiles both versions of the actual method bodies with fixture
+dependencies, address sanitizer and undefined behavior sanitizer.
+
+    python3 -IB check-dispatch-work251.py "$src"
+
+The baseline returned ten group entries for six distinct groups.
+The revision returned six with all eight commands once in the expected
+order. Additional checks covered a third inheritance level, a null
+interface, late addition of parent groups, repeated enumeration,
+literal prefix and case rules, property prefixes, embedded zeroes and
+non-ASCII keys. Formatting cases covered disjoint and overlapping
+ranges, inherited items, disabled and invalid values, reused output
+pointers, tracking and a range ending at 65535. The largest boundary
+case deliberately spans the whole ID space. Its iteration counts do
+not represent typical documents. Each of the nine separately mutated
+method bodies was rejected by the source overlay.
+
+A separate host comparison used all 2231 installed command keys in
+catalog order, each also queried with an exclamation mark appended.
+Both versions returned the same slot IDs. Calls to the substring
+copy operation fell from 4458 to zero. An additional 35848 altered
+UTF-16 lookups agreed with a set of unique names. For 4000 generated
+formatting cases (mt19937 seed 451, three source levels), the ordered
+copied IDs and three access logs matched byte for byte. This measures
+fixture behavior, not memory or time on Solaris.
+
+Rebuild with the 450 profile. The changed_sources inventory increased
+from 25 to 29. All four original SPARC objects reproduced exactly.
+Use gbuild -Os with function sections for msgpool, objface and itemprop
+and retain the private header selection for itemprop. Use the existing
+speed settings for itemset. Replace these objects together, then
+repeat the control and class-runtime251.sh links and name refresh.
+
+| SPARC object | Text and read-only bytes before | After | Writable data before | After |
+| --- | ---: | ---: | ---: | ---: |
+| msgpool | 4854 | 4188 | 448 | 400 |
+| objface | 2732 | 2599 | 752 | 748 |
+| itemprop | 14051 | 13935 | 2636 | 2636 |
+| itemset | 16823 | 16351 | 1888 | 1888 |
+
+The final trial link lost 1280 bytes of .text, eight of .rodata and
+84 of unwind and exception tables. Writable data and BSS stayed the
+same. The control and trial dynamic inventories retained 17837 and
+17846 symbols respectively with unchanged name, type, binding,
+visibility, definition and version. The refresh moved 3431 offsets
+and passed the static comparisons.
+
+Stage the integrated ss2 profile and run check-launch251.py and
+verify-source.py. All 3227 paths, modes and file hashes passed.
+The image audit covered 230 office images and 16 SDK dependencies.
+The desktop and 60 libraries changed without changing installed
+sizes or dependency and symbol inventories. The desktop retained
+753 dynamic relocations across 56 writable 4 KiB pages. Six host
+launcher cases, standalone diagnostics, failure handling and source
+verification passed. The SHA256 of the installation manifest is
+ec3c85e3d8814963a3b17f4d9eca3be8cf883f9eb22e3c4989ffc5c31b659896.
+
+No guest or physical measurements for this package. Include group
+enumeration, menu commands and inherited formatting in the next
+combined test. No runtime CPU, paging or RAM reduction is established.
