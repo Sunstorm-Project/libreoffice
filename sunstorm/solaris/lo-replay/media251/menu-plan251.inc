@@ -5,7 +5,8 @@ bool menuRead251(const Reference<XIndexAccess>&, sal_Int32, OUString&,
                  Reference<XIndexAccess>&, OUString&, sal_Int16&, bool&);
 Reference<XIndexAccess> menuSnapshot251(const Reference<XIndexAccess>&, sal_uInt16);
 sal_uInt16 menuFirst251(const Reference<XIndexAccess>&);
-void menuExclude251(const Reference<XIndexAccess>&, sal_Int32);
+sal_uInt16 menuReserve251(const Reference<XIndexAccess>&, const OUString&, sal_uInt16,
+                          bool (*)(const OUString&, const OUString&));
 
 namespace {
 bool includeRow251(const OUString& aCommandURL, const OUString& rModuleIdentifier)
@@ -24,31 +25,7 @@ bool includeRow251(const OUString& aCommandURL, const OUString& rModuleIdentifie
 sal_uInt16 reserveRows251(const Reference<XIndexAccess>& rows, const OUString& module,
                           sal_uInt16 first)
 {
-    auto next = first;
-    std::vector<sal_Int32> excluded;
-    const auto count = rows->getCount();
-    for (sal_Int32 i = 0; i < count; ++i)
-    {
-        OUString command, label;
-        Reference<XIndexAccess> child;
-        sal_Int16 style = 0;
-        bool separator = false;
-        if (!menuRead251(rows, i, command, child, label, style, separator))
-            throw css::uno::RuntimeException(u"Invalid frozen menu descriptor"_ustr);
-        if (!includeRow251(command, module))
-        {
-            excluded.push_back(i);
-            continue;
-        }
-        if (next == SAL_MAX_UINT16)
-            throw css::uno::RuntimeException(u"Menu command ID overflow"_ustr);
-        ++next;
-        if (child.is())
-            next = reserveRows251(child, module, next);
-    }
-    for (auto i = excluded.rbegin(); i != excluded.rend(); ++i)
-        menuExclude251(rows, *i);
-    return next;
+    return menuReserve251(rows, module, first, includeRow251);
 }
 
 void traceRows251(const char* step, sal_uInt16 first, sal_uInt16 next)

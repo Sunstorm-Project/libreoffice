@@ -120,6 +120,38 @@ public:
         return snapshotLocked(start);
     }
 
+    // Only used before the new snapshot is published. The live tree
+    // detaches on mutation. Never call command policy under its mutex.
+    sal_uInt16 reserveIds(const OUString& module, sal_uInt16 next,
+                          bool (*include)(const OUString&, const OUString&))
+    {
+        if (!frozen)
+            throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
+        std::vector<sal_Int32> excluded;
+        for (sal_Int32 i = 0; i < sal_Int32(rows->size()); ++i)
+        {
+            if (!include((*rows)[i].command, module))
+            {
+                excluded.push_back(i);
+                continue;
+            }
+            if (next == SAL_MAX_UINT16)
+                throw css::uno::RuntimeException(u"Menu command ID overflow"_ustr);
+            ++next;
+            if (!children.empty() && children[i].is())
+            {
+                // snapshotLocked constructs every child as a MenuRows251.
+                auto* sub = dynamic_cast<MenuRows251*>(children[i].get());
+                if (!sub)
+                    throw css::uno::RuntimeException(u"Invalid frozen menu descriptor"_ustr);
+                next = sub->reserveIds(module, next, include);
+            }
+        }
+        for (auto i = excluded.rbegin(); i != excluded.rend(); ++i)
+            exclude(*i);
+        return next;
+    }
+
     void exclude(sal_Int32 i)
     {
         ShareGuard lock(mutex);
@@ -248,10 +280,11 @@ sal_uInt16 menuFirst251(const Reference<XIndexAccess>& rows)
     return menu ? menu->firstId() : 0;
 }
 
-void menuExclude251(const Reference<XIndexAccess>& rows, sal_Int32 index)
+sal_uInt16 menuReserve251(const Reference<XIndexAccess>& rows, const OUString& module,
+                          sal_uInt16 first, bool (*include)(const OUString&, const OUString&))
 {
     auto* menu = dynamic_cast<MenuRows251*>(rows.get());
     if (!menu)
         throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
-    menu->exclude(index);
+    return menu->reserveIds(module, first, include);
 }

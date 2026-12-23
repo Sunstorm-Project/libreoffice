@@ -279,6 +279,29 @@ def command_sources(src, generated):
     unit.write_text(resolve(unit.read_text()))
 
 
+def refresh_menus(generated):
+    # The desktop source pack can contain the original 352 menu bodies.
+    # Only replace those exact fragments. Reject any unreviewed variant.
+    for unit, part, stop, digest in (
+            ('menubarmanager251.cxx', 'menu-plan251.inc', 'MenuBarManager::MenuBarManager(',
+             '96486338dde0b89c8a8f6beb9f0f6ea6fe4307118f3b62a1a55aa9db5a86b984'),
+            ('menudocumenthandler.cxx', 'menu-rows251.inc', 'void ReadMenuDocumentHandlerBase::initPropertyCommon(',
+             '1d523001501a7471520d622016404353affc1fe93f2578fe2436ab3bcbeb8141')):
+        path = generated/unit
+        source = path.read_text()
+        current = (here/part).read_text()
+        marker = current.splitlines()[1]
+        if source.count(marker) != 1:
+            raise ValueError(('review menu fragment', unit))
+        start = source.index(marker) - len(current.splitlines(keepends=True)[0])
+        end = source.index('\n'+stop, start)
+        prior = source[start:end]
+        if prior != current:
+            if sha256(prior.encode()).hexdigest() != digest:
+                raise ValueError(('unexpected menu fragment', unit))
+            path.write_text(source[:start] + current + source[end:])
+
+
 def refresh_motif(src, generated):
     # A captured source pack may predate the current form model.
     runpy.run_path(str(here/'selection-label251.py'))['check_builder'](src)
@@ -299,6 +322,7 @@ def rebuild(pack, src, build, out, jobs):
     shutil.copytree(pack/'sources', generated)
     runpy.run_path(str(here/'script-runs251.py'))['apply'](src, generated)
     refresh_motif(src, generated)
+    refresh_menus(generated)
     # Use the packaged command data with the current framework implementation.
     command_sources(src, generated)
     subprocess.run([sys.executable, here/'rdf-demand251.py',

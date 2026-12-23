@@ -18,6 +18,17 @@
 #endif
 
 using namespace framework;
+#ifndef MENU_UPSTREAM
+void menuExclude251(const Reference<XIndexAccess>& rows, sal_Int32 index)
+{
+    auto* menu = dynamic_cast<MenuRows251*>(rows.get());
+    if (!menu)
+        throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
+    menu->exclude(index);
+}
+
+#endif
+
 
 namespace
 {
@@ -143,6 +154,13 @@ static void exercise()
     assert(props(live, 1).getLength() == 1 && props(live, 1)[0].Name == "Type");
     assert(props(live, 1)[0].Value == Any(css::ui::ItemType::SEPARATOR_LINE));
 
+    auto keep = [](const OUString&, const OUString&) { return true; };
+    reject<css::uno::RuntimeException>([&] { menuReserve251(root, {}, 1, keep); });
+    reject<css::uno::RuntimeException>([&] { menuReserve251(live, {}, 1, keep); });
+    auto full = menuSnapshot251(live, 1);
+    assert(menuReserve251(full, {}, 1, keep) == 5);
+    reject<css::uno::RuntimeException>([&] { menuReserve251(full, {}, SAL_MAX_UINT16-3, keep); });
+    assert(menuReserve251(full, {}, SAL_MAX_UINT16-4, keep) == SAL_MAX_UINT16);
     Access view = menuSnapshot251(live, 57);
     Access second = menuSnapshot251(live, 17);
     assert(menuFirst251(view) == 57 && menuFirst251(second) == 17);

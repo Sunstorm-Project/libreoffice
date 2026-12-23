@@ -18789,3 +18789,46 @@ from 12.343 to 30.099 s. The observations cannot isolate host load
 from a possible regression. Keep all measurements and repeat with
 heavy host work stopped before crediting any improvement. Physical
 hardware remains untested.
+
+### Walk frozen menu commands directly during startup (470)
+
+The 465 traces marked editor and menu intervals by the first fetch of
+an editor library and menubar.xml respectively. They include unrelated
+code, read-ahead and swap traffic. They do not measure the cost of
+constructing a menu. The six earlier 64 MiB launch traces (418) had
+95 intervals containing reserveRows251 and 95 containing menuRead251
+out of 3142 launch intervals. Counts describe coverage, not call counts.
+
+Each launch in 465 reserved 633, 559 and 475 rows respectively for
+Writer, Calc and Draw, with no activation of the deferred branches.
+The reservation walk now visits the private snapshot before publication.
+A row no longer needs a separate general descriptor read, lock, checked
+cast or label copy for numbering. Command policy still runs without the
+tree mutex. A concurrent live edit must detach from the shared storage.
+Apply exclusions in reverse index order as before. Retain depth-first
+IDs, the public descriptor API and normal activation behavior.
+
+For the 352 recipe regenerate the manager with the original pre-deferral
+source for check-menu-demand251.py and the deferred source for
+menu-plan251.py. Run check-menu-rows251.sh with the installed modules
+and generated manager. The current source pack also accepts the two
+exact 352 fragment digests. Reapplying the update was idempotent and
+four changed fragments were rejected. No other overlay file changed.
+
+The regenerated manager and reader matched the sources used for the
+SPARC comparison. Native sanitizer checks covered the installed Writer,
+Calc and Draw menus (664, 589 and 505 rows), nested edits, hidden
+branches, policy changes, unactivated panes, repeated activation,
+reverse order, dynamic menus, unsupported views and ID overflow.
+Both SPARC V7 control objects matched 468, which supplies the unchanged
+desktop in 469. Linked size grew by 20 bytes with unchanged data and
+BSS. No credit for the memory difference between the original upstream
+XML representation and the earlier compact reader belongs to this step.
+Include keyboard activation, repeat use, profile overrides and changes
+to live menus in the next integrated run. Target CPU, memory and paging
+effects remain unmeasured.
+
+Host checks covered 60 bound clients, 168 unchanged libraries, the
+launcher, diagnostics and all 3227 installed hashes and modes.
+Manifest SHA256
+71225d40540e67bd4c60102ba9b715145d2779487f686ee7bdc771afa947b24d.
