@@ -213,6 +213,9 @@ def check_changed(rewritten, units):
                 'sfx2/source/appl/appuno',
                 'framework/source/services/modulemanager',
                 'framework/source/fwe/helper/titlehelper',
+                'editeng/source/editeng/editdoc',
+                'editeng/source/editeng/impedit5',
+                'editeng/source/editeng/ContentNode',
                 'framework/source/helper/titlebarupdate',
                 'framework/source/uiconfiguration/windowstateconfiguration',
                 'framework/source/uiconfiguration/moduleuicfgsupplier',
@@ -245,7 +248,7 @@ def changed_sources(src, changed):
     for recipe in ('addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
                    'config-batch251.py', 'control-demand251.py', 'dispatch-work251.py',
                    'selection-label251.py', 'ui-storage251.py', 'document-events251.py',
-                   'factory-fields251.py'):
+                   'factory-fields251.py', 'format-items251.py'):
         runpy.run_path(str(here/recipe))['apply'](src, changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)

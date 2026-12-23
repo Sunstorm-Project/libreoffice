@@ -18604,3 +18604,34 @@ command lists, category lookup, changed UI language and merged menu
 first use and repeat use in the next framework qualification. Verify
 provider errors and overrides. Guest and physical memory, paging and
 time savings remain unmeasured for these changes.
+
+### Reuse resolved EditEngine attributes (467)
+
+The archived 64 MiB diagnostic (418) maps CreateFont to intervals in
+both launches of each application. Counts of intervals with a matching
+block were 10 and 93 for Calc, 2 and 2 for Writer and 302 and 314 for
+Draw. These counts describe code coverage over time across the trace.
+They cannot establish call counts, process identity or paging costs.
+
+The merged desktop recipe format-items251.py resolves explicit font
+overrides once per field while retaining the base default lookup.
+It also reuses resolved items in selection, attribute conversion,
+application and spelling paths. No persistent cache is added.
+
+Run python3 -IB check-format-items251.py /path/to/source from media251
+against the original sources. The host comparison matched 3456 selection
+outcomes and 3072 synthetic setter streams. Fully populated overrides
+needed 21 probes instead of 42. Base passes retained 21 probes.
+These checks do not exercise actual script shaping or screen rendering.
+
+The three SPARC V7 control objects matched the previous inputs. Against
+466 the control and trial dynamic symbol sets remained unchanged at
+17835 and 17844 respectively. Trial text shrank by 544 bytes and unwind
+sections grew by 32 bytes. Host checks covered 60 bound clients, 168
+unchanged libraries, launcher handling and all 3227 installed files.
+Manifest SHA256
+1845872959845b8e7ee86e180fdf58ffec8a9e11ec159acb5f5a0feaae674178.
+
+Include inherited styles, mixed selections, script changes, direct
+formatting, spelling, undo and save/reopen in integrated qualification.
+No guest or hardware time, memory or paging savings established here.
