@@ -180,9 +180,28 @@ static void mandatoryLayers251()
     }
 }
 
+static void templateCopies251()
+{
+    rtl::Reference<SetNode> initial(new SetNode(1, u"org.example:Base"_ustr, OUString()));
+    assert(initial->isValidTemplate(u"Base"_ustr));
+    assert(!initial->isValidTemplate(u"Extra"_ustr));
+    auto empty = initial->clone(true);
+    initial->getAdditionalTemplateNames().push_back(u"org.example:Extra"_ustr);
+    assert(!static_cast<SetNode*>(empty.get())->isValidTemplate(u"Extra"_ustr));
+    auto copy = initial->clone(false);
+    initial->getAdditionalTemplateNames().clear();
+    auto* set = static_cast<SetNode*>(copy.get());
+    assert(set->isValidTemplate(u"Base"_ustr));
+    assert(set->isValidTemplate(u"Extra"_ustr));
+    assert(set->isValidTemplate(u"org.example:Extra"_ustr));
+    assert(!set->isValidTemplate(u"org.other:Extra"_ustr));
+    assert(!initial->isValidTemplate(u"Extra"_ustr));
+}
+
 int main(int argc, char** argv)
 try
 {
+    templateCopies251();
     if (argc >= 5 && std::string_view(argv[1]) == "--cost")
         return branchCosts251(argv);
     if (argc == 7 && std::string_view(argv[1]) == "--defaults")

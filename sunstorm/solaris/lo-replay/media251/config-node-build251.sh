@@ -22,13 +22,16 @@ case ${3:-standard} in
                 python3 "$recipes/demand-trees251.py" configmgr/source
             fi
         fi ;;
-    registry-text|member-directory|schema-groups|discovery|fields|branches|defaults|group-storage|sequences|discovery-keys|branch-data|registry-words|config-access|config-pages|schema-scalars|config-listeners|config-paths|config-names)
+    registry-text|member-directory|schema-groups|discovery|fields|branches|defaults|group-storage|sequences|discovery-keys|branch-data|registry-words|config-access|config-pages|schema-scalars|config-listeners|config-paths|config-names|config-slots)
         mkdir configmgr/source/xmlreader
         cp "$base/configmgr/source/xmlreader/xmlreader.hxx" configmgr/source/xmlreader/
         if [[ $3 == registry-text ]]; then
             python3 "$recipes/registry-text251.py" configmgr/source
         elif [[ $3 == member-directory ]]; then
             python3 "$recipes/member-directory251.py" configmgr/source
+        elif [[ $3 == config-slots ]]; then
+            grep -q 'static OUString name251' configmgr/source/data.hxx
+            python3 "$recipes/config-slots251.py" configmgr/source
         elif [[ $3 == config-names ]]; then
             test "$#" = 4 && [[ $4 = /* ]] && test -d "$4/res" || exit 2
             grep -q 'resolve251' configmgr/source/access.hxx
@@ -81,7 +84,7 @@ case ${3:-standard} in
         if [[ $3 == filter-leaves ]]; then
             python3 "$recipes/filter-leaves251.py" configmgr/source
         fi ;;
-    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels demand-trees registry-text member-directory schema-groups discovery, fields, branches, defaults, group-storage, sequences, discovery-keys, branch-data, registry-words, config-access, config-pages, schema-scalars, config-listeners, config-paths or config-names tree' >&2; exit 2 ;;
+    *) echo 'expected standard, compact, font-groups, shared-text, filter-leaves, filter-records native-panels demand-trees registry-text member-directory schema-groups discovery, fields, branches, defaults, group-storage, sequences, discovery-keys, branch-data, registry-words, config-access, config-pages, schema-scalars, config-listeners, config-paths, config-names or config-slots tree' >&2; exit 2 ;;
 esac
 export PYTHONPATH="$recipes" SST251_LOCAL_CALLS=1 STRICT=1
 python3 - "$base" "$recipes" <<'PY'

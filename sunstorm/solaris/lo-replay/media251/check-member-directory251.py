@@ -12,6 +12,7 @@ setup = r'''
 #include "member-directory251.hxx"
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
 #include <random>
 #include <string>
 #include <stdexcept>
@@ -66,8 +67,87 @@ struct Failing {
     ~Failing(){--live;}
 };
 
+#if __has_include("member-slots251.hxx")
+struct Probe {
+    static inline size_t calls=0,active=0;
+    static inline bool fail=false;
+    int** allocate(size_t n) {
+        if (fail) throw std::bad_alloc();
+        ++calls;
+        active+=n;
+        return std::allocator<int*>().allocate(n);
+    }
+    void deallocate(int** data,size_t n) noexcept {
+        assert(active>=n);
+        active-=n;
+        std::allocator<int*>().deallocate(data,n);
+    }
+};
+static void slots() {
+    using Rows=MemberSlots251<int,Probe>;
+    static_assert(sizeof(Rows)==3*sizeof(void*));
+    Rows rows, other;
+    int values[9]={};
+    rows.insert(0,values+1,0);
+    rows.insert(0,values,0);
+    assert(Probe::calls==0 && rows[0]==values && rows[1]==values+1);
+    for (size_t n=2;n<9;++n) {
+        if (n==2 || n==4 || n==8) {
+            Probe::fail=true;
+            try { rows.insert(0,values+n,0); assert(false); } catch (const std::bad_alloc&) {}
+            assert(rows.size()==n);
+            for (size_t j=0;j<n;++j) assert(rows[j]==values+j);
+            Probe::fail=false;
+        }
+        rows.insert(n,values+n,0);
+    }
+    assert(Probe::calls==3 && Probe::active==16);
+    other.insert(0,values+7,0);
+    rows.swap(other);
+    assert(rows.size()==1 && rows[0]==values+7 && other.size()==9);
+    while(other.size()>3) other.erase(1);
+    other.erase(1);
+    assert(!Probe::active && other[0]==values && other[1]==values+8);
+    other.swap(rows);
+    assert(other.size()==1 && rows.size()==2);
+    rows.insert(1,values+4,7);
+    assert(Probe::active==7 && rows[1]==values+4);
+    other.swap(rows);
+    assert(rows.size()==1 && other.size()==3);
+    for (size_t i=0;i<3;++i) {
+        other.erase(i);
+        assert(!Probe::active && other.size()==2);
+        other.insert(i,values+4*i,0);
+    }
+}
+#endif
+
 int main() {
+#if __has_include("member-slots251.hxx")
+    slots();
+    assert(!Probe::active);
+    std::puts("inline storage, failed promotion and growth, swap and return passed");
+#endif
     using Index=MemberDirectory251<int,Failing,std::less<int>>;
+    {
+        Index pair;
+        pair[10]; pair[20];
+        auto pin=pair.find(20);
+        auto* address=&*pin;
+        Failing::budget=0;
+        try { pair[15]; assert(false); } catch (const std::runtime_error&) {}
+        assert(pair.find(15)==pair.end() && Failing::live==2);
+        Failing::budget=500;
+        pair[15];
+        assert(&*pin==address && (--pin)->first==15);
+        ++pin;
+        pair.erase(10);
+        assert(&*pin==address && (--pin)->first==15);
+        ++pin;
+        pair.erase(15);
+        assert(pin==pair.begin() && &*pin==address);
+    }
+    assert(!Failing::live);
     {
         Index src;
         for(int i=0;i<100;++i) src[i];

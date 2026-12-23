@@ -17855,3 +17855,77 @@ b9d816d51a095e03f932eb7bf35fe3eacaa552dd08f979bd1734cdda3a27d7dc.
 
 Check rendered output, paging and CPU in the next integrated 16 MiB
 workload. No new guest or physical SPARC results.
+
+### Inline configuration directories and optional set lists (456)
+
+Start from the 452 config-names source tree and the 455 package.
+The config-slots recipe replaces the pointer vector in the generated
+MemberDirectory251 with two inline pointers or a heap array and its
+capacity. Both forms occupy three words including the count. A third
+sibling promotes the array, with a length hint when cloning a directory.
+Removing the third returns the array. Only pointers move. Keep the
+separate stable entry pool, iterator repair and lazy write barrier.
+The default set template stays in the node. Allocate the additional
+template list when the parser or another caller requests the list.
+Lookup without a list needs no allocation. Copy the list on clone.
+
+Run from the cross-build container with absolute paths. Use one
+registry directory for both test-discovery processes. As in 452 the
+native fixture includes paths, so compare within the same run.
+
+    bash "$media/config-node-build251.sh" "$prior/lists" "$work/lists" config-slots
+    bash "$media/member-directory-size251.sh" "$prior/lists" "$work/lists"
+    mkdir "$work/native"
+    bash "$media/check-filter-discovery251.sh" "$work/lists" "$work/native" "$registry" fields
+    for tree in "$prior" "$work"; do
+        python3 -IB "$media/check-member-directory251.py" "$tree/lists/configmgr/source"
+    done
+    python3 -IB "$media/bench-filter-fields251.py" --groups "$prior/native/test-discovery" "$work/native/test-discovery" "$registry"
+
+Ten alternating Linux sanitizer observations per build gave identical
+counts within each build. Live byte totals include the fixture.
+
+| Native observation | 452 | 456 |
+| --- | ---: | ---: |
+| Initial allocation requests | 7399 | 7262 |
+| Initial live bytes | 485756 | 476824 |
+| Discovery requests | 3787 | 3787 |
+| Discovery and repeat live bytes | 629620 | 620688 |
+| Expanded live bytes | 883117 | 870129 |
+
+Both populations held 903 properties at discovery and 3455 after
+expansion. Median discovery CPU times were 5.94 and 6.03 ms with
+overlapping ranges. The directory test checks 50000 randomized
+operations, surviving references and cursors, clone failure, lazy
+lookup retry and transfer. The inline fixture forces allocation failure
+on promotion and both subsequent growths, exchanges both representations
+and releases the index on shrink and destruction.
+
+Repeat the 452 schema, access and names tests with both providers for
+the access comparison. The extra set tests exercise empty and populated
+clones, independent edits and short and fully qualified template names.
+All 1724 access records agreed. Both 261-path passes, listener checks,
+overrides, deferred filters, missing providers, repeat errors, 981
+literal keys and 971 equal-hash substitutions passed.
+
+Rebuild all 31 SPARC objects. SetNode fell from 60 to 52 bytes.
+NodeMap remained 20 bytes, GroupNode 44, PropertyNode 28 and cursor
+12. Repeat the 452 paired document links at the same destination,
+saving the first directory before the second invocation. Compare all
+four configuration controls with 452, all other document libraries
+between runs, and verify the interfaces before updating the shared
+and ordered pair digest. The ordered provider's text, data and BSS
+reported by size fell by 1207, 8 and 16 bytes respectively. The
+stripped ordered file fell by only 8 bytes after alignment. The
+ordered training model still used 53 pages, with summed phase counts
+789 and 790 across the same 910 selected functions.
+
+Use the 455 ss2 stage, launcher and source checks. Compare the
+complete manifests, file modes and dynamic interfaces. Only
+libreoffice/program/libconfigmgrlo.so changed among the 3227 files.
+Manifest SHA256
+c7072d850d0b5cfda7eb15d24a76c4ad8b1318aadac8bb455d799fcbab16a7e0.
+
+Keep 452 as the 16 MiB QEMU reference. Measure the combined changes
+at the next guest run. No SPARC RAM, paging or CPU saving is inferred
+from native allocation counts or linker estimates.
