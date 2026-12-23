@@ -17059,3 +17059,62 @@ Keep the 445 screen checks, dictionary and automatic spelling enabled
 for the next combined SS2 workload. The 444 guest has no per-word
 timing trace proving a timeout. Actual rendering, first-use latency,
 resident memory, CPU and paging effects remain unmeasured on the target.
+
+### Configuration paths and linguistic settings on demand (447)
+
+Apply the config-paths step of config-node-build251.sh to the 435
+config-listeners output. Retain its generated registry inputs and the
+446 spelling pair. Rebuild the four document service links, replace
+only libconfigmgrlo.so in each group and its control copy in libraries.
+Use config-demand251.py and desktop-objects251.py to regenerate the
+two unotools consumers. Refresh the desktop order against 444 with
+desktop-names251.py refresh. The spelling-only change in 446 did not
+affect that executable or order.
+
+Run the access comparison in separate directories containing each
+provider's native objects. Set SST251_RUN_PATHS=1 for both and
+SST251_CHECK_PATHS=1 only for the new one. Use the same registry
+and group data for both.
+
+    bash "$media/check-schema-branches251.sh" "$lists" "$native" "$reference" "$registry" "$groups" access current
+    python3 -IB "$media/check-config-batch251.py" "$src"
+
+The first test uses the real configuration provider. Both ordered key
+lists matched across 1,724 lines. For two shared drawing defaults,
+two hierarchical presence tests and two scalar reads made eight
+allocation requests originally and zero after the change. Repeating
+the four operations 100 times made 800 and zero requests respectively.
+The original detached two defaults. Both remained shared in the new
+provider until modification. Checks include absolute paths, malformed
+paths, missing properties, multi-property errors, pending edits and
+commit. Filter discovery still covered 243 filters and 185 types.
+Overrides, a missing provider, repeated errors and unrelated reads
+passed independently.
+
+The second test compiles the original and generated consumer methods
+with a counting stand-in for the property service. Thirty paths needed
+eight parent lookups while all 30 live attributes were read. It checks
+failed lookups, reordered notifications, late overrides, retry and
+a single subscription. Tree-only callers can skip the option values
+and listener. The first option access still requests all 30 properties.
+The counts apply only to those host operations.
+
+The original desktop objects and all four original configuration links
+reproduced. Both new desktop links retained their dynamic symbol
+interfaces. The trial had 17,846 dynamic entries in both builds.
+Desktop text grew 596 bytes plus 152 bytes of exception data. The
+ordered configuration library grew by 32 bytes on disk. Neither
+change establishes a RAM or paging improvement.
+
+The package passed both launcher modes and source verification.
+All 3,227 file hashes and modes were checked. Of 61 changed images,
+only libconfigmgrlo.so changed size. The executable retained 753
+non-PLT relocations on the same 55 4 KiB pages by count, with 32
+8 KiB pages. Its relocation records and those of libswlo.so matched
+by section, type, name and non-relative addend. Package manifest SHA256
+33735e92edc63e8e5c89c20f0e6925a31ad06b6f251d4704ab6c5c85e87b2fe9.
+
+The 446 and 447 changes still need a combined guest run. Retain the
+original Writer screenshot checks, test first and repeated access to
+language options and overrides, and compare launch, edit, save, reopen
+and exit with 429 and 440. Record host paging separately.

@@ -1,6 +1,7 @@
 """Rebuild the paired EditEngine and configuration overlay from a suite build."""
 from pathlib import Path
 import argparse
+import runpy
 import shlex
 import subprocess
 
@@ -130,6 +131,8 @@ change(model, anchor, anchor+'''
             printable->forwardJob251(rBC, rHint);
         }''')
 
+batch = runpy.run_path(str(Path(__file__).with_name('config-batch251.py')))
+units[config] = batch['permissions'](units[config])
 for name, content in units.items():
     target = out/name
     target.parent.mkdir(exist_ok=True, parents=True)

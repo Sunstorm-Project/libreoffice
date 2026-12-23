@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "check-config-listeners251.inc"
+#include "check-config-paths251.inc"
 
 // Run against both complete providers and compare the ordered UTF-8 keys.
 static int checkAccess251(Components& components, Collection& filters, Collection& types,
@@ -95,6 +96,7 @@ static int checkAccess251(Components& components, Collection& filters, Collectio
         assert(properties() == prior && members.defaultField251(x) == frozen
                && members.defaultField251(y) == frozen);
     }
+    if (std::getenv("SST251_RUN_PATHS")) checkPaths251(*drawing, x, y);
     report(keys);
     drawing->setPropertyValue(x,Any(false));
     assert(drawing->hasPendingChanges() && drawing->getPropertyValue(x) == Any(false));
