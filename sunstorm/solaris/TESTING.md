@@ -16553,3 +16553,125 @@ ce9421e4e084e0b7badab00a733befe8f35cfca6b9878fd0b0529ed5d6b91c1e.
 No guest or physical results from this change. Include the 437 through
 440 package in the next integrated 16 MiB run. Recheck both Writer
 shutdown counters, service and configuration use and interaction costs.
+
+### Integrated SS2 comparison for 437 through 440 (441)
+
+Repeat the 436 procedure with the 435 and 440 manifests. The installer
+ran in a private 64 MiB QEMU guest. The first 16 MiB attempt stopped
+before login and supplied no measurements. On the completed run the
+Solaris 2.5.1 guest reported 16384 KiB in each launch. Use CDE on the
+SPARCstation 2 with eight X planes and the same 4194304 byte/s limit.
+This test does not establish physical hardware or SCSI timings.
+
+The reports agreed on 31 phases and 268 file records. All 17 content
+probes and seven Draw preview strips passed. Calc retained 21, the
+doubling formula and 42. Writer kept two paragraphs across two pages.
+Draw retained its edit and all 24 pages. Eight of eight Calc frames,
+four of ten Writer frames and six of seven Draw frames matched 435.
+The six Writer differences each fit a 2 by 16 rectangle. The Draw
+selection differed in a 2 by 17 rectangle. Both match caret dimensions.
+
+Include the interval before reopening. Reads and writes cover the
+guest, including read-ahead and swap. CPU, major faults and sampled
+peaks cover LibreOffice. The last three rows are the 440 sessions.
+
+| Run | Read MiB | Swap read MiB | Write MiB | CPU s | Major faults | Peak RSS KiB | Heap extent KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 429 | 1175.613 | 253.570 | 191.458 | 94.642 | 139337 | 9640 | 3872 |
+| 435 | 1181.974 | 252.426 | 191.643 | 96.818 | 139432 | 9612 | 3864 |
+| 440 | 1187.355 | 254.664 | 196.248 | 103.266 | 141046 | 9796 | 3848 |
+| Calc | 395.364 | 81.613 | 64.529 | 31.045 | 46373 | 9492 | 3096 |
+| Writer | 394.921 | 83.395 | 60.860 | 31.457 | 46733 | 9540 | 3120 |
+| Draw | 397.070 | 89.656 | 70.858 | 40.764 | 47940 | 9796 | 3848 |
+
+The six launch windows read 802.232 MiB. Interaction, save and exit
+read 149.604, 80.282 and 154.568 MiB. Installed files accounted for
+482.396 MiB of launch reads with 350.480 MiB repeated within a launch.
+Of these repeats 177.00 MiB covered code, 55.54 MiB read-only data
+and 69.61 MiB symbol names, records, hashes and version information.
+The 10421 KiB of sectors repeated in every launch accounted for
+281.736 MiB of repeated reads including 142.871 MiB in soffice.bin.
+Choosing 429 as the performance reference retains the lowest read
+total of these three runs. No whole-suite paging or CPU win in 440.
+
+The six wall windows including automation totaled 754.57 s compared
+with 679.23 s in 435. No host swap-out or QEMU page-ins were recorded
+in the six 440 windows. The 435 Writer reopen had host swap-out.
+Solaris available KiB before launches were 936 and 800 for Calc, 944
+and 592 for Writer and 708 and 996 for Draw. First matching recurring
+frames on Down and Back were seen at 1.55 and 1.55 s for Calc, 0.53
+and 0.53 s for Writer and 1.03 and 0.52 s for Draw. These observations
+have roughly half-second resolution.
+
+The ordinary, deferred and launch-context checks passed. Both Writer
+shutdown logs now contain both default counts missing in 435. Writer
+constructed 87 then 7 of 249 drawing defaults and 39 then 30 of 60
+EditEngine defaults. Calc constructed 88 then 14 and 56 then 57.
+Draw constructed 118 then 48 and 51 then 36. After verifying the
+reports and screenshots, retire the three private disk overlays.
+
+### Remaining executable lookups across Writer, Calc and Draw (441)
+
+The executable alone accounted for 22.06 MiB of repeated symbol names,
+10.39 MiB of records and 4.14 MiB of hash data in the 440 launch
+windows. In the static common eager stream, the desktop defines only
+nine of 257 distinct requested names. Unsuccessful searches also visit
+hash chains, symbol records and names. After the fixed calls and class
+bindings, the remaining names and the records they identify used
+different lookup orders.
+
+The ss2 profile now includes --desktop-records. Keep the dynamic
+strings in their current positions. Place records for surviving eager
+requests and pending calls first. Include both source and probed
+records in the desktop. Follow with common eager and call probes, then
+optional eager probes. For the remaining records, keep optional call
+probes and full binding in request order within two groups. Use the
+404 profile and match the complete spelling of each symbol observed in
+the 329 symbol table or corresponding chain slot. Count an interval
+once even if several fields were read. Group records seen in at least
+14 of 907 intervals before less frequent records. This threshold was
+selected on this profile. Keep all locals, lookup precedence, versions,
+relocation order, fixed calls and exported addresses unchanged.
+The build reads the provider inventory offline. It adds no application
+startup code, data file or preload.
+
+Use the unchanged 440 inputs and SDK. The control for the isolated
+comparison is 440. To reproduce it with individual switches, omit
+--desktop-records. For the pre-class comparison also omit --service-reads
+and --shared-classes. Use separate empty destinations.
+
+    python3 -IB "$media/stage-integrated251.py" ss2 "$inputs" "$package" "${sdk[@]}"
+    python3 -IB "$media/check-launch251.py" "$package/tree"
+    python3 -IB "$media/check-desktop-names251.py" records "$package440" "$package" "$inputs/desktop/lookup"
+    python3 -IB "$media/check-shared-classes251.py" --desktop-records --service-reads "$inputs/desktop/lookup" "$preclass" "$package" "${sdk[@]}"
+
+Comparing the installed packages, only soffice.bin changed. Reversing
+the index permutation recovered every byte of 440. Corruptions of a
+symbol value, hash link, version, eager relocation, call relocation
+and instruction were rejected. Both page walks matched across 17647
+observed symbols. The table counts symbol record and chain pages
+visited per interval, summed across each editor's complete session.
+It excludes the fixed bucket heads and unchanged string pool.
+
+| Editor | 4 KiB visits before / after | 8 KiB visits before / after | Distinct 4 KiB pages before / after |
+| --- | ---: | ---: | ---: |
+| Calc | 4637 / 4214 | 2856 / 2452 | 88 / 88 |
+| Writer | 4143 / 3843 | 2555 / 2221 | 88 / 88 |
+| Draw | 4332 / 4167 | 2728 / 2448 | 88 / 88 |
+
+The separate static model had fewer misses in all 252 combined editor
+cases and 50 desktop probe cases compared with 440. With 64 pages of
+4 KiB and desktop-first eager lookup, Writer went from 104 to 64,
+Calc from 105 to 62 and Draw from 85 to 59. In the separate desktop
+probe streams the common eager result went from 55 to 51 and common
+calls from 490 to 244. A prototype that omitted the full-binding
+group improved the interval results but increased misses in 30 of the
+252 cases and was rejected. These are placement models. Neither the
+old trace nor the static streams demonstrate a guest paging reduction.
+
+All 3227 files and modes checked. The package checks covered 230
+office images, 16 SDK dependencies, six simulated launches, diagnostics
+and error propagation. Manifest SHA256
+c4d0c0aede9ced61c2f583832d3b303e5fc35cd44e66ba1d406ed810f05e000e.
+No new ISO, guest or physical measurement. Compare the next integrated
+workload with 429 and 440.

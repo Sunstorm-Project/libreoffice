@@ -157,13 +157,15 @@ def editor_names(image, desktop, funcs):
     return bound['place'](image, bound['streams'](image,funcs), desktop, final=True)
 
 
-def desktop_names(program, desktop, funcs, service_reads=None):
+def desktop_names(program, desktop, funcs, service_reads=None, desktop_records=False):
     # Read the staged editors only after their class relocations have
     # been removed. Group surviving probes by when they can first occur.
     # Preserve prior string order within each editor group and cold tail.
     editors = [stage['Elf']((program/n).read_bytes()) for n in stage['apps']]
     refs = {obj:bound['streams'](obj,funcs) for obj in editors}
+    check(not desktop_records or service_reads is not None, 'desktop records require service reads')
     order = dict.fromkeys(range(desktop.ds[7]))
+    probes = order.copy()
     def offset(i):
         return desktop.sy[i][0]
     for mode in ('eager','pending','all'):
@@ -172,9 +174,12 @@ def desktop_names(program, desktop, funcs, service_reads=None):
             ids = bound['reuse']['requests'](desktop,section)
             for i,_ in bound['probes'](desktop,ids):
                 if i is not None:
-                    order[i] = None
+                    order[i] = probes[i] = None
         names = (obj.names[i] for obj in editors for i in refs[obj][mode])
-        hits = set(bound['lookup']['walk'](desktop,names))
+        hits = dict.fromkeys(bound['lookup']['walk'](desktop,names))
+        probes.update(hits)
+        if mode == 'pending':
+            pending = list(probes)
         order.update(dict.fromkeys(sorted(hits,key=offset)))
     protected = set(order)
     order.update(dict.fromkeys(sorted(range(len(desktop.sy)),key=offset)))
@@ -182,10 +187,11 @@ def desktop_names(program, desktop, funcs, service_reads=None):
     if service_reads is None:
         return packed
     names = runpy.run_path(str(here/'desktop-names251.py'))
-    return names['service_names'](program,packed,protected,service_reads)
+    records = (pending,list(probes)) if desktop_records else None
+    return names['service_names'](program,packed,protected,service_reads,records)
 
 
-def prepare(tree, sdk, service_reads=None):
+def prepare(tree, sdk, service_reads=None, desktop_records=False):
     program, cohort, exe, excluded, targets = select(tree,sdk)
     _, funcs = calls['inventory'](program)
     totals = Counter()
@@ -212,5 +218,5 @@ def prepare(tree, sdk, service_reads=None):
             trial = editor_names(trial,desktop,funcs)
         yield name,trial.b
     check(totals['files'] and totals['names'], 'no shared class bindings')
-    yield main,desktop_names(program,desktop,funcs,service_reads).b
+    yield main,desktop_names(program,desktop,funcs,service_reads,desktop_records).b
     print('shared class totals', dict(totals))

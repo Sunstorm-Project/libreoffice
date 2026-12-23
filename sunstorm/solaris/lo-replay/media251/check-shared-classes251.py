@@ -232,7 +232,7 @@ def restore_names(before, after):
     return type(before)(bytes(data))
 
 
-def verify(control, candidate, *sdk, service_reads=None):
+def verify(control, candidate, *sdk, service_reads=None, desktop_records=False):
     manifest = ops['addr']['audit']['manifest']
     a,b = map(manifest,(control,candidate))
     check(a.keys() == b.keys() and all(a[k][1] == b[k][1] for k in a),
@@ -258,9 +258,9 @@ def verify(control, candidate, *sdk, service_reads=None):
             continue
         y = cls((new/name).read_bytes())
         if name in (main, *stage['apps']):
-            original = y if name == main else restore_symbols(x,y)
+            original = y if name == main and not desktop_records else restore_symbols(x,y)
             placed = restore_names(x,original)
-            expected = (ops['desktop_names'](new,placed,funcs,service_reads) if name == main else
+            expected = (ops['desktop_names'](new,placed,funcs,service_reads,desktop_records) if name == main else
                         ops['editor_names'](placed,desktop,funcs))
             check(expected.b == y.b, 'desktop or editor lookup placement drift')
             y = placed
@@ -285,6 +285,7 @@ if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument('--service-reads',type=Path)
+    parser.add_argument('--desktop-records',action='store_true')
     parser.add_argument('paths',nargs='+',type=Path)
     args = parser.parse_args()
-    verify(*args.paths,service_reads=args.service_reads)
+    verify(*args.paths,service_reads=args.service_reads,desktop_records=args.desktop_records)

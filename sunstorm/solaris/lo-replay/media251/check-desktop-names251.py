@@ -45,6 +45,10 @@ def pages(groups,before,after,offsets,*,matched_only=False):
                         continue
                     for size in (4,8):
                         pages[size,phase,j].add((after.ss[3]+offsets.get(off,off))//(1024*size))
+    return totals(pages)
+
+
+def totals(pages):
     counts = {}
     for name,start,second,end in [('calc',1,9,10),('writer',11,20,22),('draw',23,30,31)]:
         for size in (4,8):
@@ -109,7 +113,46 @@ def service_tally(groups, source, elf):
     return pages(groups,source,elf,offsets,matched_only=True)
 
 
-def services(control, candidate, path):
+def record_tally(groups, source, elf):
+    # Walk addresses directly, without using the packer's bit masks,
+    # permutations or section arithmetic for individual chain indices.
+    def entries(obj):
+        end = obj.sec['.hash'][3]+obj.sec['.hash'][5]
+        start = end-4*len(obj.sy)
+        return {name:(obj.ds[3]+16*i,start+4*i)
+                for i,name in enumerate(obj.names) if name}
+    old,new = entries(source),entries(elf)
+    addresses = {}
+    for name in old.keys() & new.keys():
+        (rec,link),(dest,chain) = old[name],new[name]
+        addresses[link] = chain
+        for j in range(0,16,4):
+            addresses[rec+j] = dest+j
+    pages = defaultdict(set)
+    for j,(phase,words) in enumerate(groups):
+        for word in words:
+            if word in addresses:
+                for size in (4,8):
+                    pages[size,phase,j].add(addresses[word]//(1024*size))
+    return totals(pages)
+
+
+def check_records(audit,before,after):
+    def verify(elf):
+        check(audit['restore_symbols'](before,elf).b == before.b,
+              'unrelated desktop change')
+    verify(after)
+    check(before.names != after.names and before.t == after.t, 'unchanged record order')
+    # Changing a symbol value, a hash link, a version, a relocation or an
+    # instruction must survive the inverse permutation and fail comparison.
+    for section,delta in (('.dynsym',16*after.ds[7]+7),('.hash',11),
+                          ('.gnu.version',3),('.rela.dyn',3),('.rela.plt',3),('.text',0)):
+        data = bytearray(after.b)
+        data[after.sec[section][4]+delta] ^= 1
+        reject(lambda:verify(type(after)(bytes(data))), 'unrelated desktop change')
+
+
+def services(control, candidate, path, records=False):
     audit = runpy.run_path(str(Path(__file__).with_name('check-shared-classes251.py')))
     manifest = audit['ops']['addr']['audit']['manifest']
     a,b = map(manifest,(control,candidate))
@@ -119,19 +162,29 @@ def services(control, candidate, path):
           and a[key][1]==b[key][1], 'expected only the desktop to change')
     before,after = [ops['probes']['stage']['Executable']((p/'tree'/key).read_bytes())
                     for p in (control,candidate)]
-    check(audit['restore_names'](before,after).b==before.b,'unrelated desktop change')
-    audit['compare'](control/'tree'/root,candidate/'tree'/root,unchanged=True)
+    if records:
+        check_records(audit,before,after)
+    else:
+        check(audit['restore_names'](before,after).b==before.b,'unrelated desktop change')
+    audit['compare'](control/'tree'/root,candidate/'tree'/root,unchanged=not records)
     runs = ops['probes']['streams'](control/'tree'/root,before)
     old,new = [ops['probes']['measure'](x,runs) for x in (before,after)]
     ops['validate'](old,new)
     for tag in runs:
         print(tag,old[tag],new[tag])
     source, groups = ops['profile']['read'](path/'soffice.bin',path)
-    matched, phases, ranges, _ = ops['service_reads'](before,path)
+    matched, phases, ranges, _, *history = ops['service_reads'](before,path,records)
     results = []
     for elf in (before,after):
-        row = service_tally(groups,source,elf)
-        check(row == ops['visits'](elf,matched,phases,ranges),'inconsistent service replay')
+        if records:
+            row = record_tally(groups,source,elf)
+            indices = {n:i for i,n in enumerate(before.names)}
+            order = [indices[n] for n in elf.names]
+            check(row == ops['record_visits'](elf,history[0],phases,order),
+                  'inconsistent record replay')
+        else:
+            row = service_tally(groups,source,elf)
+            check(row == ops['visits'](elf,matched,phases,ranges),'inconsistent service replay')
         results.append(row)
         print(row)
     ops['validate'](*results)
@@ -141,11 +194,11 @@ def services(control, candidate, path):
         (bad/'reads329').write_bytes((path/'reads329').read_bytes()[:-4])
         reject(lambda:ops['service_reads'](before,bad),'wrong SS2 service trace')
     print(sum(x!=y for x,y in zip(before.sy,after.sy,strict=True)),
-          'offsets moved, independent service walks and negative cases passed')
+          'entries changed, independent service walks and negative cases passed')
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['services']:
-        services(*map(Path,sys.argv[2:]))
+    if sys.argv[1:2] in (['services'],['records']):
+        services(*map(Path,sys.argv[2:]),records=sys.argv[1]=='records')
     else:
         test(*map(Path,sys.argv[1:]))

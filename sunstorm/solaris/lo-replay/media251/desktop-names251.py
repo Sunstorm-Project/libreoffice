@@ -148,7 +148,85 @@ def place(elf,runs,path):
     return after
 
 
-def service_reads(elf, path):
+def record_activity(source, groups, elf):
+    # Read the historical object with its own virtual addresses. Associate
+    # each 16-byte record and the corresponding SysV chain word with the
+    # complete spelling. Bucket heads have fixed addresses and never move.
+    def directory(obj):
+        names = {n:i for i,n in enumerate(obj.names) if n}
+        check(len(names) == len(obj.sy)-1 and not obj.names[0],
+              'ambiguous desktop symbol')
+        return names
+
+    current = directory(elf)
+    index = {i:current[n] for n,i in directory(source).items() if n in current}
+    probes['stage']['index']['index'](source)
+    symbols = source.ds[3]
+    chains = source.sec['.hash'][3]+8+4*source.word(source.sec['.hash'][4])
+    active = defaultdict(int)
+    for j,(_,items) in enumerate(groups):
+        bit = 1 << j
+        for pos in items:
+            if symbols <= pos < symbols+source.ds[5]:
+                i,delta = divmod(pos-symbols,16)
+            elif chains <= pos < chains+4*len(source.sy):
+                i,delta = (pos-chains)//4,16
+            else:
+                continue
+            if i in index:
+                active[index[i],delta] |= bit
+    check(active, 'missing desktop record reads')
+    return active
+
+
+def record_visits(elf, active, phases, order):
+    inverse = {old:new for new,old in enumerate(order)}
+    symbols = elf.ds[3]
+    chains = elf.sec['.hash'][3]+8+4*elf.word(elf.sec['.hash'][4])
+    entries = {}
+    for (i,delta),bits in active.items():
+        j = inverse[i]
+        pos = chains+4*j if delta == 16 else symbols+16*j+delta
+        entries[pos] = bits
+    return model['pages']([(0,len(elf.b),None,None)],[0],{0:entries},phases)
+
+
+def service_records(elf, records, priority, active, phases, runs):
+    # Fixed PLT clients normally need only the first two request lists.
+    # Give the remaining service probes precedence over full PLT binding.
+    # Include unsuccessful probes, without changing any chain's order.
+    pending, complete = records
+    front = dict.fromkeys(pending)
+    tail = {}
+    for i,(group,_) in priority.items():
+        if group < 3:
+            front[i] = None
+        else:
+            tail[i] = None
+    original = range(len(elf.sy))
+    tail.update(dict.fromkeys(complete))
+    tail.update(dict.fromkeys(original))
+    masks = defaultdict(int)
+    for (i,_),bits in active.items():
+        masks[i] |= bits
+    # The pinned SS2 workload has 907 intervals. A stable split at 14
+    # keeps frequently revisited records together within the cold tail.
+    order = list(front) + sorted((i for i in tail if i not in front),
+                                 key=lambda i:masks[i].bit_count() < 14)
+    result,inverse = lookup['permute'](elf,order)
+    check(result.b != elf.b and lookup['permute'](result,inverse)[0].b == elf.b,
+          'desktop record round trip')
+    check(probes['stage']['targets'](elf) == probes['stage']['targets'](result),
+          'fixed desktop destinations changed')
+    validate(probes['measure'](elf,runs),probes['measure'](result,runs))
+    before,after = [record_visits(elf,active,phases,o) for o in (original,order)]
+    validate(before,after)
+    check(all(after[k][0] < v[0] for k,v in before.items()), 'no desktop record gain')
+    print('matched desktop records',len({i for i,_ in active}),'before',before,'after',after)
+    return result
+
+
+def service_reads(elf, path, records=False):
     # Only the reference desktop owns these addresses. Match entire pool
     # strings by spelling, never by old index, layout or shared suffix.
     check(sha256((path/'reads329').read_bytes()).hexdigest() ==
@@ -171,14 +249,15 @@ def service_reads(elf, path):
                 mask |= bits
             active[i] = mask
     check(active, 'missing service reads')
-    return matched, phases, {k:ranges[k] for k in matched}, active
+    data = matched, phases, {k:ranges[k] for k in matched}, active
+    return (*data, record_activity(source,groups,elf)) if records else data
 
 
-def service_names(program, elf, protected, path):
+def service_names(program, elf, protected, path, records=None):
     # The final editor and desktop requests own the prefix. This includes
     # unsuccessful probes and the complete eager-binding alternative.
     limit = max(elf.sy[i][0] for i in protected)
-    matched, phases, ranges, active = service_reads(elf,path)
+    matched, phases, ranges, active, *history = service_reads(elf,path,records is not None)
     starts = [phases[n] for n in (1,9,11,20,23,30)]
     runs = probes['streams'](program,elf)
     priority = {}
@@ -213,6 +292,8 @@ def service_names(program, elf, protected, path):
     validate(before,after)
     check(all(after[k][0] < v[0] for k,v in before.items()), 'no service locality gain')
     print('matched service names',len(active),'before',before,'after',after)
+    if records is not None:
+        return service_records(trial,records,priority,history[0],phases,runs)
     return trial
 
 
