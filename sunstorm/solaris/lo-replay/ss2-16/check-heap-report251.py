@@ -119,3 +119,27 @@ for bad in (edit, dense[:1]+dense[2:3]+dense[1:2]+dense[3:],
         continue
     raise AssertionError('invalid positions accepted')
 print('page union, sparse pages, cohorts, mixed owners and malformed positions passed')
+
+# A logical 2032-byte string must never be classified as a pool chunk.
+sal = api['resolver']([(0x10000,0x20000,0,'libuno_sal.so.3'),
+                       (0x20000,0x30000,0,'libconfigmgrlo.so')], [])
+rows = ['phase 1 2 2052 2 2052 2 2052 0 0', '1 2032 10110 20100', '2 20 10110 20200']
+with redirect_stdout(StringIO()):
+    *_, strings = api['summarize'](iter(rows), 1, 2, sal, 'calc-first', StringIO(), strings=True)
+assert strings == {(0, 'libconfigmgrlo'): [2032, 1], (1, 'libconfigmgrlo'): [20, 1]}
+for bad in ['2 20 20100', '2 0 10110 20200']:
+    try:
+        api['summarize'](iter(rows[:2]+[bad]), 1, 2, sal, 'calc-first', StringIO(), strings=True)
+    except ValueError as error:
+        assert 'missing SAL' in str(error)
+    else:
+        raise AssertionError('unexpected logical string record')
+print('string caller, size and backing allocation separation passed')
+for header in ['phase 1 2 0 0 0 0 0 0 0', rows[0][:-3] + '1 0', rows[0][:-3] + '0 1']:
+    try:
+        api['summarize'](iter([header] + rows[1:]), 1, 2, sal, 'calc-first',
+                         StringIO(), strings=True)
+    except ValueError as error:
+        assert 'incomplete string lifetime' in str(error)
+    else:
+        raise AssertionError('accepted incomplete string trace')

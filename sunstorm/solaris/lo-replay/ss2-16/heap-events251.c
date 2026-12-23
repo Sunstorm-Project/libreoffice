@@ -15,7 +15,7 @@ static FILE *out;
 static volatile unsigned char *phase;
 static GHashTable *blocks;
 static GByteArray *buf;
-static unsigned current, ready, tests, starts, failures, unknown, replaced;
+static unsigned strings, current, ready, tests, starts, failures, unknown, replaced;
 static guint64 live, high, calls, churn;
 
 static gint address_order(gconstpointer left, gconstpointer right)
@@ -55,12 +55,14 @@ static void consume(guint32 *req, unsigned n)
 {
     unsigned op = req[1], size = req[4];
     gpointer old = GUINT_TO_POINTER(req[2]), key = GUINT_TO_POINTER(req[3]);
-    if (!n || n > 31 || req[0] != 0x53535400 || op < 1 || op > 6) {
+    if (!n || n > 31 || req[0] != 0x53535400 || op < 1 || op > 8) {
         if (++failures < 5) fprintf(out, "bad %u %x %u\n", n, req[0], op);
         return;
     }
     if (op == 4) {
         if (starts && !ready) ++failures;
+        if (size > 1 || (starts && strings != size)) ++failures;
+        strings = size;
         ++starts;
         ready = tests = unknown = replaced = 0;
         live = high = calls = churn = 0;
@@ -69,6 +71,15 @@ static void consume(guint32 *req, unsigned n)
         return;
     }
     if (!starts || n < current) { ++failures; return; }
+    /* Never mix backing malloc requests with their logical occupants.
+     * Both modes run the original allocator self-test before readiness. */
+    if ((op >= 7 && (!strings || !ready)) ||
+        (strings && ready && op <= 3) ||
+        (op == 7 && (old || !key || !size)) ||
+        (op == 8 && (!old || key || size))) {
+        ++failures;
+        return;
+    }
     while (n > current) {
         snapshot();
         ++current;
@@ -86,7 +97,8 @@ static void consume(guint32 *req, unsigned n)
         if (ready || tests != 2 || live || g_hash_table_size(blocks)) ++failures;
         ready = 1;
         high = calls = churn = 0;
-        fprintf(out, "begin %u %u %u\n", starts, current, failures);
+        fprintf(out, "begin %u %u %u%s\n", starts, current, failures,
+                strings ? " strings" : "");
         fflush(out);
         return;
     }

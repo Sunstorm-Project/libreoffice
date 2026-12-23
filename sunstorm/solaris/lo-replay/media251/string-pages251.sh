@@ -30,6 +30,10 @@ else
     BUILDDIR=$PWD make -f /src/Makefile.gbuild -j3 nodep=1 -n verbose=t "${args[@]}" Library_sal >"$trial/commands" 2>"$trial/make.log"
 fi
 cp "$recipes/string-pages251.hxx" "$trial/"
+if [[ -n ${SST251_STRING_TRACE_HELPER:-} ]]; then
+    test -s "$SST251_STRING_TRACE_HELPER"
+    cp "$recipes/string-events251.hxx" "$trial/"
+fi
 cd "$trial"
 if [[ ${SST251_SIZED_BUFFERS:-0} == 1 ]]; then
     python3 "$recipes/string-capacity251.py" /src/sal/rtl
@@ -41,12 +45,15 @@ from pathlib import Path
 import os, shlex, subprocess, sys
 p = Path('/src/sal/rtl/strimp.cxx')
 code = p.read_text()
+trace = os.environ.get('SST251_STRING_TRACE_HELPER')
+if trace:
+    code = code.replace('#include "strimp.hxx"', '#include "strimp.hxx"\n#include "string-events251.hxx"')
 for name, old, new in [('rtl_allocateString', 'malloc', 'allocate'),
                        ('rtl_freeString', 'free', 'release')]:
     pattern = name+' = '+old+';'
     if code.count(pattern) != 2:
         raise ValueError(pattern)
-    code = code.replace(pattern, name+' = sst_strings::'+new+';')
+    code = code.replace(pattern, name+' = sst_strings::'+('tracked_' if trace else '')+new+';')
 code = code.replace('#include "strimp.hxx"', '#include "strimp.hxx"\n#include "string-pages251.hxx"')
 Path('strimp.cxx').write_text(code)
 lines = Path('commands').read_text().splitlines()
@@ -94,6 +101,9 @@ for variant in control candidate; do
     if [[ $variant == candidate && ${SST251_READONLY_FRAMES:-0} == 1 ]]; then
         extra+=("-Wl,-T,$recipes/readonly-frames251.ld")
     fi
+    if [[ $variant == candidate && -n ${SST251_STRING_TRACE_HELPER:-} ]]; then
+        deps=("$SST251_STRING_TRACE_HELPER" "${deps[@]}")
+    fi
     "$cc" "${link[@]}" "${extra[@]}" -Wl,--wrap=dlsym -shared -Wl,-soname,libuno_sal.so.3,-z,defs,-z,text,--version-script=/src/sal/util/sal.map \
         "$(crt crti)" "$(crt crtbeginS)" @"$objects" /tmp/check/workdir/LinkTarget/StaticLibrary/libzlib.a \
         "${deps[@]}" "$(crt crtendS)" "$(crt crtn)" -o "$variant.so"
@@ -102,9 +112,16 @@ done
 cmp control.so "${SST251_CONTROL:?}"
 python3 - "$recipes" <<'PY'
 from pathlib import Path
-import runpy, sys
+import os, runpy, sys
 contract = runpy.run_path(str(Path(sys.argv[1])/'module-private251.py'))['contract']
 a, b = contract('control.so'), contract('candidate.so')
+if os.environ.get('SST251_STRING_TRACE_HELPER'):
+    added = [line for line in b[0] if line.endswith('Shared library: [/mnt/heap251.so]')]
+    expected = ('sst_string_event251', 'FUNC', 'GLOBAL', 'DEFAULT', True, '')
+    if len(added) != 1 or b[1][expected] != 1 or a[1][expected]:
+        raise ValueError('diagnostic must import the string event hook and private helper')
+    b[0].remove(added[0])
+    del b[1][expected]
 if a != b:
     raise ValueError((a[0]==b[0],a[1]-b[1],b[1]-a[1]))
 for name in ('control.so','candidate.so'):

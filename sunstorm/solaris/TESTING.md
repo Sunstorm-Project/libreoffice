@@ -19676,3 +19676,62 @@ changed. Six simulated launches, diagnostics and failure propagation
 passed. The manifest SHA256 is
 `0b2255a141cd0dbdf5f23c4a6f6a8a38e4ab132c87294393193f35cce584d5e5`.
 No new guest or hardware result is included.
+
+### SS2 logical string lifetimes (489)
+
+Use the 488 package as the immutable control. Build heap251.sh with
+an output pathname and the second argument strings. Reproduce the
+plain 439 SAL build first, with compact strings, bands, sized buffers
+and read-only frames. Repeat with SST251_STRING_TRACE_HELPER pointing
+to the absolute path of the private helper. Use the scripts at this
+checkpoint for the pinned pair. For the second build only, allow the
+extra import sst_string_event251 and the /mnt/heap251.so dependency.
+Supply the helper to heap-stage251.py and the private SAL via --strings.
+The stage inventory must differ only at heap251.so, office-run.sh and
+pipewake/libuno_sal.so.3. Reject mixed controls and diagnostics.
+
+Build the heap-events251 plugin against the running emulator's plugin
+header. Run check-heap-events251.c and check-heap-report251.py. Use
+the normal paired phase markers, heap plugin and map capture. Pass
+--pages --strings to heap-report251.py with the matching program tree,
+desktop link map and heap-events.log. Supply an unstripped libsclo.so
+via --symbols only after checking its text. Use the captured addresses
+and matching desktop symbols to disambiguate shared conversion helpers.
+The guest sends allocation and release events for logical requests,
+including those outside the pool. The host retains the live set.
+The report rejects mixed scopes, missing SAL frames, unmatched frees
+and replacements. Logical request bytes include unused capacity.
+Do not add them to malloc totals or interpret coverage as RSS.
+
+On the 64 MiB QEMU SS2 development guest with 8-bit X and the 4 MiB/s
+disk limit, Calc entered 21 and =A1*2 and saved 42 as the result.
+The first Calc reopen capture preceded paint completion. A second
+capture of the same window passed the saved-cell comparison. Exclude
+that early phase boundary from fully painted comparisons. Allow 75
+seconds instead of 35 before the Writer and Draw captures. Writer
+saved both paragraphs and reopened the two-page document.
+
+| SS2 trace point | Open (B) | After edit (B) | Save (B) | Created during edit and live at save (B) |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 385437 | 477913 | 534380 | 80092 |
+| Writer | 383997 | 541431 | 599321 | 158716 |
+| Draw | 376091 | 520402 | 540441 | 138652 |
+
+Use calc-formula after calc-first (398373 B), writer-edit after
+writer-open, and draw-home after draw-select (382390 B). The last
+column counts surviving requests born in each interval. It differs
+from net growth because earlier strings can be freed during the edit.
+At both Writer and Draw save, 4944 requests totaling 122798 B from
+the edit passed through SvXMLWordContext. Each application runs alone.
+Calc includes function descriptions, input completion and add-in
+catalog strings even on this simple formula. These figures measure
+neither total heap size nor potential paging savings.
+
+Draw saved the edited 24-page fixture and reopened it. The final
+report accepted 31 markers, 25 live snapshots, all six process maps
+and teardown. All snapshots had zero unmatched or replaced requests.
+The broader editeng/source/misc/SvXMLAutoCorrectImport.o frame also
+includes three requests outside the word constructor in each save.
+Use --frame libsclo.so=ScFunctionList, --frame libsclo.so=catalog251
+and --frame libsclo.so=GetInputHandlerFunctionNames for Calc. These
+stack queries overlap. Never sum them. No hardware qualification.

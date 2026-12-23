@@ -59,6 +59,20 @@ static __attribute__((noinline)) void record(unsigned op, void *old, void *ptr, 
     errno = saved;
 }
 
+#ifdef SST251_STRING_TRACE
+static pid_t string_target;
+
+/* Separate diagnostic SAL only. The regular malloc hooks run only for
+ * the startup self-test, so the backing pages cannot be counted twice. */
+void sst_string_event251(void *p, size_t n, int allocating)
+{
+    if (p && string_target && string_target == getpid()) {
+        if (allocating) record(7, NULL, p, n);
+        else record(8, p, NULL, 0);
+    }
+}
+#endif
+
 void *malloc(size_t n)
 {
     if (!allocate) resolve();
@@ -128,7 +142,11 @@ void start_heap(void)
         }
         return;
     }
+#ifdef SST251_STRING_TRACE
+    record(4, NULL, NULL, 1);
+#else
     record(4, NULL, NULL, 0);
+#endif
     target = getpid();
     void *p = calloc(29, 137);
     if (!p) _exit(92);
@@ -138,5 +156,9 @@ void start_heap(void)
     record(5, p, NULL, 8123);
     free(p);
     record(6, NULL, NULL, 0);
+#ifdef SST251_STRING_TRACE
+    string_target = target;
+    target = 0;
+#endif
     if (thr_create(NULL, 0, images, NULL, THR_DETACHED, NULL)) _exit(94);
 }

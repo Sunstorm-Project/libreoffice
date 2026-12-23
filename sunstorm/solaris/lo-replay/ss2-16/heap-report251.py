@@ -1,6 +1,6 @@
 """Cross-check 31 SS2 driver markers and attribution for all six launches.
 
-Amounts are live requested bytes seen via the malloc family, excluding
+Amounts are live requested bytes from malloc or the separate SAL string probe, excluding
 allocator overhead and unobserved allocation paths. A frame is evidence
 of a caller, not necessarily an owner. Never compare instrumented timings.
 """
@@ -226,7 +226,7 @@ def coordinates(row):
     return base
 
 
-def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=None, pages=None):
+def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=None, pages=None, strings=False, checkpoints=None):
     tokens = next(trace).split()
     positions = []
     if pages is not None and tokens[-1:] == ['dense8192']:
@@ -239,6 +239,8 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
     if (actual != phase or min(live, blocks, high, calls, churn, missed, replaced) < 0
             or high < live or blocks > 1000000):
         raise ValueError(f'{tag}: inconsistent header')
+    if strings and (not blocks or missed or replaced):
+        raise ValueError(f'{tag}: incomplete string lifetime accounting')
     sites = Counter()
     sizes = Counter()
     owners = Counter()
@@ -272,9 +274,13 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
         caller = owner(stack)
         direct, site = stack[0] if stack else ('[empty]', 'none')
         group = 'startup' if born == start else 'later'
+        if strings and checkpoints is not None:
+            group = checkpoints[born-start]
         caller_site = next((pos for name,pos in stack if name == caller), 'none')
         key = group, caller, direct, site, caller_site
-        bucket = subsystem(caller, direct, size)
+        if strings and (not size or not any(name.startswith('libuno_sal.so') for name, _ in stack)):
+            raise ValueError(f'{tag}: missing SAL allocation frame or size')
+        bucket = subsystem(caller, '' if strings else direct, size)
         if pages is not None:
             positions.append((base, size, born == start, bucket))
         retained = cohorts.setdefault((born - start, bucket), [0, 0])
@@ -315,14 +321,14 @@ def summarize(trace, start, phase, resolve, tag, details, totals=None, frames=No
     return launch, owners, sites, small, cohorts
 
 
-def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifetimes, frames=None, pages=None):
+def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifetimes, frames=None, pages=None, strings=False):
     _, objects = core['layout']((program/'soffice.bin').read_bytes(), link)
     groups, tags = phases()
     if (vm/'tags52').read_text().splitlines() != [f'{i} {tag}' for i,tag in enumerate(tags, 1)]:
         raise ValueError('unexpected phase sequence')
     print('tag', 'live_B', 'blocks', 'startup_B', 'peak_B', 'calls',
           'requested_B', 'small_blocks', 'unmatched', 'replaced', sep='\t')
-    print('tag', 'cohort', 'caller', 'direct', 'site', 'caller_site', 'live_B', 'blocks', sep='\t', file=details)
+    print('tag', 'birth_interval' if strings else 'cohort', 'caller', 'direct', 'site', 'caller_site', 'live_B', 'blocks', sep='\t', file=details)
     print('tag','group','live_B','blocks','startup_B','small_blocks','small_B','large_B',
           'roundup8_B',sep='\t',file=totals)
     if frames:
@@ -337,12 +343,12 @@ def analyze(vm, program, link, details, paths, totals, tracefile, symbols, lifet
             folder = vm / ('results' if app == 'calc' else 'warm-'+app)
             resolve = resolver(mappings(folder, app, mode), objects, symbols)
             begin = next(trace).split()
-            if begin != ['begin', str(seq), str(first), '0']:
+            if begin != ['begin', str(seq), str(first), '0'] + (['strings'] if strings else []):
                 raise ValueError(f'failed allocator check {begin}')
             previous = {}
             for phase,tag in enumerate(checkpoints,first):
                 number, owners, sites, small, current = summarize(
-                    trace, first, phase, resolve, tag, details, totals, frames, pages)
+                    trace, first, phase, resolve, tag, details, totals, frames, pages, strings, checkpoints)
                 if number != seq:
                     raise ValueError(f'unexpected process {number}')
                 write_cohorts(lifetimes, checkpoints, phase - first, previous, current)
@@ -374,6 +380,8 @@ if __name__ == '__main__':
     parser.add_argument('--frame', action='append', default=[], metavar='OBJECT[=SYMBOL_FRAGMENT]',
                         help='Match an exact reported object at any stack depth. Optional symbol '
                              'substring needs --symbols for that library. Totals may overlap.')
+    parser.add_argument('--strings', action='store_true',
+                        help='Require logical RTL string requests, excluding backing mallocs')
     parser.add_argument('--pages', action='store_true',
                         help='Require dense8192 records and write live allocation coverage')
     args = parser.parse_args()
@@ -382,11 +390,14 @@ if __name__ == '__main__':
     # Always report coverage for new diagnostics. --pages also rejects
     # legacy traces when a caller explicitly needs the coverage columns.
     with args.trace.open() as probe:
-        next(probe)
+        if (next(probe).split()[-1:] == ['strings']) != args.strings:
+            raise ValueError('wrong trace scope for --strings')
         dense = next(probe).split()[-1:] == ['dense8192']
     if args.pages and not dense:
         raise ValueError('need page-enabled heap trace')
     args.report.mkdir()
+    if args.strings:
+        (args.report/'scope.txt').write_text('Logical SAL string requests only. Excludes allocator backing.\n')
     from contextlib import nullcontext
     with ((args.report/'sites.tsv').open('x') as details,
           (args.report/'paths.tsv').open('x') as paths,
@@ -394,7 +405,7 @@ if __name__ == '__main__':
           (args.report/'lifetimes.tsv').open('x') as lifetimes,
           ((args.report/'pages.tsv').open('x') if dense else nullcontext()) as pages):
         def report(frames=None):
-            analyze(args.vm, args.program, args.link, details, paths, totals, args.trace, symbols, lifetimes, frames, pages)
+            analyze(args.vm, args.program, args.link, details, paths, totals, args.trace, symbols, lifetimes, frames, pages, args.strings)
 
         if filters:
             with (args.report/'frames.tsv').open('x') as stream:
