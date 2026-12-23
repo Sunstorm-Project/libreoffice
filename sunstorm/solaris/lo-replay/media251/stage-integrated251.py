@@ -132,6 +132,11 @@ def arguments(argv):
         require(digest(root/'native/watch251') ==
                 'c5c5043a8e4450d9959f05807f0f023e66a49b4ff2c4398b6f282f618d389102',
                 'review the SS2 phase watcher')
+        # The older 4080-byte allocator has the same ABI but conflicts
+        # with heap accounting for the 2032-byte banded pool.
+        require(digest(root/'native/libuno_sal.so.3') ==
+                '15911991fe93fa46eda32fbb9cefcceae6ecbfc43f8bd5d72e187f6f952734e4',
+                'review the SS2 string allocator')
         # Use the new installation for the SS2 visibility audit. Explicit
         # --private-tables comparisons still supply a separate control tree.
         parser.set_defaults(private_tables=(None, root/'engine/visible'))

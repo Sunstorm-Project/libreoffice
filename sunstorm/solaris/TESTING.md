@@ -19242,18 +19242,20 @@ word_exports, metadata_exports and script_contract. Rebind surviving
 names outside the current lookup prefix, validate probe costs and replay
 the output permutation against its executable and result hashes.
 
-Using the same recovered inputs, the 478 recipe at b05898873 produced
-manifest b0382a0f98f1545ed1d59252deab4e0a1a114e0d31cbcc615c78bea7b71979c3.
-This differs from the historical 478 digest. The underlying difference
-has not been fully isolated. Use the paired rebuild for comparisons.
-The 479 recipe changed only the automatic scheme file. The archived
-watcher lacked the available251 sample expected by the launch context
-test. Rebuild with watch251.sh as in 422 and require the digest of
-the resulting private SPARC binary. The SS2 argument check accepted
-the rebuild and rejected the old input. This second change affected only
-watch251. All 3,227 installed file modes matched in the three builds.
-The final stage checked 230 office images and 16 SDK dependencies.
-check-launch251.py passed six simulated launches and failure cases.
-check-usage-reports251.py passed ten host tests. The integrated 479
-manifest SHA256 is
-`fec3adb59b7fdf2d58b33cb666df9e98249734735d26e1ac9ced6efc28979cbe`.
+Two archived inputs need replacement before the historical package
+can be reproduced. Rebuild the watcher as in 422 for the available251
+sample and the private SAL as in 439 for the banded 2032-byte pool.
+The SAL build reproduced the 456500-byte candidate exactly, including
+the file URL and line reader changes. The older allocator had a compatible
+ABI but different chunk accounting. The SS2 argument checks rejected
+each stale input independently and accepted the rebuilt pair.
+
+With the corrected inputs, the 478 stage at b05898873 reproduced the
+original manifest digest recorded in 478. Repeat the current SS2 stage
+with the same inputs. Both manifests passed the complete file checks.
+The only change was org.openoffice.Office.UI.ColorScheme.ColorSchemes.set251.
+All 3227 modes matched. The integrated stage verified 230 office images
+and 16 SDK dependencies. check-launch251.py passed six simulated
+launches and failure cases. check-usage-reports251.py passed ten host
+tests. The corrected integrated 479 manifest SHA256 is
+`6ec685de872f3572bef93f66178f7c76f28022924379250c2c8cb62a3beaab41`.
