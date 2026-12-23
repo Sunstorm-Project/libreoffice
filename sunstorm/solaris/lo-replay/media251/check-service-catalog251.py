@@ -174,8 +174,8 @@ int main(){
         ix.slots.resize(65534);
         assert(ix.insert(u"one", 1, {}, false));
         ix.append(u"alias", C::Service);
-        ix.order(true);
-        assert(ix.slot(65534).next==65536 && ix.slot(65535).next==0);
+        assert(ix.slot(65534).next==65536 && ix.slot(65535).next==65535);
+        assert(ix.firstSlot(0)==65534);
         assert(ix.first(boundary,u"alias")->name==u"one");
         assert(!ix.insert(u"one",2,{},false));
         assert(ix.rows.size()==1 && ix.slots.size()==65536);
@@ -186,6 +186,34 @@ int main(){
         assert(result.size()==2 && result[0]->name==u"one" && result[1]->name==u"two");
         assert(ix.retire(u"one"));
         assert(ix.first(boundary,u"alias")->name==u"two");
+        assert(ix.firstSlot(1)==65536);
+        assert(ix.slot(65537).next==65535 && ix.slot(65535).next==65537);
+        assert(ix.insert(u"one",3,{},false));
+        ix.append(u"alias",C::Service);
+        boundary.namedImplementations.erase(u"one");
+        assert(ix.first(boundary,u"one")->origin==3);
+        D::Providers later;
+        ix.enumerate(boundary,u"alias",later);
+        assert(later.size()==2 && later[0]->origin==2 && later[1]->origin==3);
+    }
+    {
+        D data;
+        C ix;
+        ix.slots.resize(65535);
+        assert(ix.insert(u"large",4,{},false));
+        ix.append(u"s",C::Service);
+        assert(ix.firstSlot(0)==65535 && ix.first(data,u"s")->origin==4);
+        for(unsigned j=0;j<90;++j){
+            OUString name(u"extension");
+            name.push_back(char16_t(j+65));
+            assert(ix.insert(name,j+5,{},false));
+            for(unsigned n=0;n<j%7;++n) ix.append(name,C::Service);
+        }
+        for(size_t j=0;j<ix.rows.size();++j){
+            auto pos=ix.firstSlot(j);
+            assert(ix.slot(pos).row()==j && ix.slot(pos).kind()==C::Named);
+            assert(ix.open(data,j)->origin==j+4);
+        }
     }
     {
         D bad;
@@ -332,9 +360,9 @@ int main(){
 '''
 # Force every live entry into the same chain without changing the
 # immutable dictionary lookup. The XML tests exercise the real distribution.
-if source.count('heads[bucket(name)]') != 3 or source.count('heads[b]') != 1:
+if source.count('tails[bucket(name)]') != 3 or source.count('tails[b]') != 1:
     raise ValueError('review collision fixture')
-collision = source.replace('heads[bucket(name)]','heads[0]').replace('heads[b]', 'heads[0]')
+collision = source.replace('tails[bucket(name)]','tails[0]').replace('tails[b]', 'tails[0]')
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp)/'catalog'
     subprocess.run(['c++','-std=c++20','-O1','-fsanitize=address,undefined',
@@ -344,6 +372,8 @@ with tempfile.TemporaryDirectory() as tmp:
                    text=True,check=True)
 print('Registry lookup, service order, collisions, missing names, repeat use and expansion passed')
 
-if sys.argv[2:] == ['--bench']:
+if sys.argv[2:] == ['--bench'] or (len(sys.argv)==4 and sys.argv[2]=='--bench'):
+    previous = (runpy.run_path(sys.argv[3])['catalog'](Path(sys.argv[1]))
+                if len(sys.argv)==4 else (root/'service-catalog.inc').read_text())
     runpy.run_path(str(root/'media251/bench-service-catalog251.py'))['compare'](
-        program,source,(root/'service-catalog.inc').read_text(),records)
+        program,source,previous,records)

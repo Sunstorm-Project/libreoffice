@@ -127,22 +127,51 @@ def catalog(program):
         return sizeof(bytes) + wide.size()-1;
     }
 ''')
-    replace('    Index heads[2048] = {};', '    Index heads[1024] = {};')
-    section('    static unsigned bucket(OUString', '    // Prepend during', '')
-    for method in ('bool equal(Name key, ', 'bool append(', 'bool insert('):
+    replace('    Index heads[2048] = {};', '    Index tails[1024] = {};')
+    section('    struct Row {', '    static constexpr unsigned char bytes', '''    struct Row {
+        Implementation::Origin origin;
+        Index detail;
+        unsigned short first;
+        Implementation::Form form;
+        bool single : 1;
+        bool retired : 1;
+        bool opened : 1;
+    };
+#if defined(SPARC)
+    static_assert(sizeof(Row) == 12);
+#endif
+
+''')
+    section('    static unsigned bucket(OUString', '    Row* named(',
+            (here/'service-chains251.inc').read_text())
+    for method in ('bool equal(Name key, ', 'bool insert('):
         replace(method+'OUString const& name', method+'std::u16string_view name')
     replace('n+m != name.getLength()', 'static_cast<std::size_t>(n+m) != name.size()')
-    replace('Index& head = heads[bucket(name)];',
-            'const auto b = bucket(name);\n        Index& head = heads[b];')
-    replace('save(name) : key', 'save(name, b) : key')
+    replace('rows.push_back({slots.size(), origin, 0, Implementation::Form::Explicit, single, false, false});',
+            '''const auto first = static_cast<unsigned short>(std::min<Index>(slots.size(), 65535));
+        rows.push_back({origin, 0, first, Implementation::Form::Explicit, single, false, false});''')
+    replace('auto id = text(slot(row.first).name);',
+            'const Index begin = firstSlot(index);\n        auto id = text(slot(begin).name);')
+    replace('std::move(symbol), row.single);', 'std::move(symbol), bool(row.single));')
+    replace('Index i = row.first+1', 'Index i = begin+1')
+    replace('''for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
+            const Slot& s = slot(i-1);''',
+            '''for (auto it = chain(tails[bucket(name)]); it.current;) {
+            const Slot s = it.take();''')
+    for before, after, count in (
+            ('        order(true);\n', '', 3),
+            ('for (Index i = heads[bucket(name)]; i;) {\n            auto s = slot(i-1);',
+             'for (auto it = chain(tails[bucket(name)]); it.current;) {\n            auto s = it.take();', 2),
+            ('            i = s.next;\n        }\n        if (auto it = data.services',
+             '        }\n        if (auto it = data.services', 2)):
+        if text.count(before) != count:
+            raise ValueError('review catalog chain consumer '+before)
+        text = text.replace(before, after)
     for suffix in (';', ' == name;'):
         replace('if (key & 1)\n            return wide[key >> 1]'+suffix+'\n        Index at = key >> 1;',
                 'if (key >= sizeof(bytes))\n            return wide[key-sizeof(bytes)]'+suffix+
                 '\n        Index at = key;')
-    replace('if (item.links == 3)\n                    extended[item.key].next = previous;',
-            'if (item.owner == 3)\n                    extended[item.extension()].next = previous;')
-    replace('cell(item.key, item.links & 65535, previous)', 'cell(item.key, item.owner, previous)')
-    replace('storage251 %s %lu %lu %lu %lu %lu %lu', 'storage251 %s %lu %lu %lu 0 %lu %lu')
+    replace('storage251 %s %lu %lu %lu %lu %lu %lu', 'storage251 %s %lu %lu %lu 0 %lu %lu ordered')
     replace('static_cast<unsigned long>(bytes.size()),', 'static_cast<unsigned long>(sizeof(bytes)),')
     replace('                static_cast<unsigned long>(bytes.capacity()),\n','')
     return text

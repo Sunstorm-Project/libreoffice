@@ -12,6 +12,19 @@ width = runpy.run_path(str(here/'request-width251.py'))
 
 
 class LaunchContext(unittest.TestCase):
+    def test_registration_rows(self):
+        verify = runpy.run_path(str(here/'check-service-startup251.py'))['verify_storage']
+        for ordered in (False, True):
+            count = 10752 if ordered else 14336
+            marker = ['ordered'] if ordered else []
+            rows = [['storage251', phase, '35413', '125', '0', '0', '12288', str(count)] + marker
+                    for phase in ('init', 'dispose')]
+            verify('fixture', rows, 59271, True, True, ordered)
+            for bad in (rows[:1], rows[::-1], [r[:7]+['500']+r[8:] for r in rows],
+                        [rows[0], rows[1][:7]+['1']+rows[1][8:]]):
+                self.assertRaises(ValueError, verify, 'invalid', bad, 59271, True, True, ordered)
+            self.assertRaises(ValueError, verify, 'cross', rows, 59271, True, True, not ordered)
+
     def test_drawing_values(self):
         read = runpy.run_path(str(here/'check-service-startup251.py'))['drawing_values']
         absent = 'drawing251 unregistered possible=249'

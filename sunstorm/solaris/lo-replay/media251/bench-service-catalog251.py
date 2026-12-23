@@ -27,7 +27,7 @@ int main(){
                 if(!cat.insert(row.id,1,row.symbol,row.single)) return 1;
             } else cat.append(row.id,row.kind=='T'?C::Singleton:C::Service);
         }
-        cat.order(true);
+        // ORDER_REGISTRATIONS
         auto indexed=std::clock();
         assert(cat.rows.size()==871 && data.namedImplementations.empty());
         cat.singletons(data);
@@ -71,8 +71,11 @@ def compare(program, source, original, records):
         cases = {}
         for name, code in [('control',original), ('bank',source)]:
             path = Path(tmp)/name
+            # The prior catalog reverses its chains at the end of registration.
+            order = 'cat.order(true);' if 'void order(bool forward)' in code else ''
+            test = body.replace('// ORDER_REGISTRATIONS', order)
             subprocess.run(['c++','-std=c++20','-Os','-x','c++','-','-o',path],
-                           text=True, input=prefix.replace(source,code)+body, check=True)
+                           text=True, input=prefix.replace(source,code)+test, check=True)
             cases[path] = []
         counts = set()
         for n in range(10):

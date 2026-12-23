@@ -17929,3 +17929,80 @@ c7072d850d0b5cfda7eb15d24a76c4ad8b1318aadac8bb455d799fcbab16a7e0.
 Keep 452 as the 16 MiB QEMU reference. Measure the combined changes
 at the next guest run. No SPARC RAM, paging or CPU saving is inferred
 from native allocation counts or linker estimates.
+
+### Maintain UNO service order during registration (457)
+
+Use the 440 service and helper inputs with service-chains251.inc
+beside service-bank251.py. Keep the same spelling bank and parser.
+The catalog now links each bucket in XML order, with its newest slot
+pointing to the oldest. A lookup starts at the oldest and stops after
+visiting the newest. Registration still checks for a duplicate live
+implementation and can share a spelling with a previous entry.
+The catalog no longer reverses all live chains at the first lookup
+or when a late registration follows a lookup.
+
+Keep full-width constructor keys and active instance indexes. Store
+the first slot directly below 65535. At or above this sentinel find
+the first slot by binary search in the append-only slot array. Its
+owners are nondecreasing, including retired records. Check the original
+link order, retirement, replacement and enumeration around this boundary.
+The 32-bit SPARC build requires a 12-byte Row. The unchanged 896-row
+reserve now requests 10752 bytes instead of 14336. The slot, name
+and constructor reservations are unchanged.
+
+Repeat the 440 registry-unwind251.sh build with the same compiler
+commands and XML. All 26 originals reproduced. Only servicemanager.o
+changed among the trial objects. Repeat the helper literal check
+for 337 types and 592 direct members and run the following. Use the
+440 service-bank251.py and its companion files for the timing control.
+
+    export CPLUS_INCLUDE_PATH=/tmp/check/workdir_for_build/UnpackedTarball/boost
+    python3 -IB "$media/check-service-catalog251.py" "$program" --bench "$oldMedia/service-bank251.py"
+    unset CPLUS_INCLUDE_PATH
+    bash "$media/check-service-xml251.sh" "$helper" "$program" "$previous/servicemanager.cxx" "$work/servicemanager.cxx" "$out"
+
+The forced collision test passed, including slots starting exactly
+at 65535 and 90 further registrations with varying child counts.
+On the actual XML, both native builds produced identical 1363722-byte
+dumps, including constructor symbols and provider order. All 1963
+slots and 871 implementations were present with zero opened by
+registration and 29 opened for singletons. The indexed and mutable
+cases agreed across overrides, duplicates, invalid and missing files.
+
+| Native median | 440 | 457 |
+| --- | ---: | ---: |
+| XML allocation requests | 430 | 430 |
+| XML cumulative requested bytes | 167869 | 160693 |
+| XML additional live bytes | 134610 | 127434 |
+| XML registration CPU microseconds | 2323.5 | 2367 |
+| Decoded registration CPU microseconds | 270 | 253 |
+| Singleton access | 40 | 40 |
+| First probe pass | 77 | 77 |
+| Ten repeat passes | 125 | 126 |
+| 1000 missing probes | 73 | 64 |
+
+The XML observations use the native 64-bit sanitizer build with
+20 observations after warmup. Decoded timings are microseconds from
+ten alternating batches of 100 iterations on host stand-ins. Each
+opened 114 implementations including singleton owners. Treat the CPU
+results as mixed. Both comparisons ran alongside other host work.
+
+Check the four helper links against 440. The original matched, while
+the shared helper grew 436 bytes. The exported contracts, dependencies
+and strong and weak imports agreed for each corresponding pair. Reject
+damage to each individual link and substitution of the old shared
+helper. Update only the helper digest in shared-unwind251.py.
+
+Use check-usage-reports251.py and replay the archived 452 startup check
+with --check-deferred --check-launch-context. The output reproduced
+exactly. For the new helper the storage trace requires the ordered
+marker and the revised row reservation at both initialization and
+disposal. Incorrect counts and mismatched versions were rejected.
+
+Repeat the 456 ss2 package, launch, source and manifest checks.
+Only libreoffice/program/libuno_cppuhelpergcc3.so.3 changed.
+Manifest SHA256
+ce45ef68ee94dee10823e9cfa6e95d85dc2b3bbdb23b8bf6395ea1e0ebfd3cd7.
+
+Verify the new trace, first use, repeat use, CPU and paging with the
+next combined guest workload. No new guest or hardware measurements.

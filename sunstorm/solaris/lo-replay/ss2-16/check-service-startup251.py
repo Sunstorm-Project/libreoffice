@@ -74,13 +74,18 @@ def default_uses(spans, raw):
     return [f.removesuffix('.tree251')+'/'+spans[f,n] for f,n in uses]
 
 
-def verify_storage(key, storage, size, indexed, bank):
+def verify_storage(key, storage, size, indexed, bank, ordered):
+    if ordered:
+        if not bank or any(row[-1:] != ['ordered'] for row in storage):
+            raise ValueError((key, 'missing ordered service trace'))
+        storage = [row[:-1] for row in storage]
     if [row[1] for row in storage] != ['init','dispose'] or storage[0][2:] != storage[1][2:]:
         raise ValueError((key, 'changed catalog storage', storage))
     packed_size,prefixes,wide,capacity,slots,rows = map(int,storage[0][2:])
     if bank:
         # The fourth number counts private name storage only.
-        if not indexed or (packed_size,prefixes,wide,capacity,slots,rows) != (35413,125,0,0,12288,14336):
+        expected_rows = 896 * (12 if ordered else 16)
+        if not indexed or (packed_size,prefixes,wide,capacity,slots,rows) != (35413,125,0,0,12288,expected_rows):
             raise ValueError((key, 'unexpected service name bank', storage))
     else:
         capacities = (36864,16384,14336) if indexed else (36864,24576,21504)
@@ -206,7 +211,9 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False
     indexed = b'factory251 %s' in helper
     if indexed and not packed:
         raise ValueError('missing name index')
-    bank = b'storage251 %s %lu %lu %lu 0 %lu %lu' in helper
+    marker = b'storage251 %s %lu %lu %lu 0 %lu %lu'
+    bank = marker in helper
+    ordered = marker + b' ordered' in helper
     spans = default_spans(program)
     if packed:
         available = inventory(program)
@@ -271,7 +278,7 @@ def check(tree, install, vm, ufs, *, curve_ram=16, deferred=False, context=False
                 raise ValueError((key,init,end))
             if packed:
                 storage = [line.split() for line in raw.splitlines() if line.startswith('storage251 ')]
-                verify_storage(key, storage, size, indexed, bank)
+                verify_storage(key, storage, size, indexed, bank, ordered)
                 if indexed:
                     verify_factories(key, raw, init[1], opened)
                 observed = Counter()
