@@ -57,7 +57,12 @@ case "$4" in
 esac
 if test "$4" = fields;then
     grep -Fx 'discovery251 indexed=428' trace.log
-    cp -R "$3" damaged
+    # A registry argument may itself be a symlink. Copy its contents,
+    # then verify the mutation target is private before injecting damage.
+    mkdir damaged
+    cp -R "$3/." damaged/
+    test -f damaged/writer.xcd && test ! -L damaged/writer.xcd &&
+        test ! damaged/writer.xcd -ef "$3/writer.xcd" || exit 1
     python3 - <<'PY'
 from pathlib import Path
 import re

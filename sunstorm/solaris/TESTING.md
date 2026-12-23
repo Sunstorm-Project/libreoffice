@@ -18975,3 +18975,27 @@ request totals decreased. This comparison cannot isolate any change.
 SAL 2032-byte chunks and configuration were the largest groups in
 each open sample. Investigate their retention before allocator tuning.
 The probe provides no evidence of a paging improvement at 16 MiB.
+
+### Registry allocation comparison and fixture isolation (474)
+
+Repeat 456 using a directory symlink to a private copy of its registry
+for the fields check. Verify writer.xcd against the original after the
+negative test. An earlier cp -R copied the symlink and the injected
+invalid length reached the control fixture. Verified the exact 335 to
+65535 edit before restoring the fixture from the identical 456 package
+input. The test now copies the contents into a new directory and
+rejects a linked mutation target. Repeating against unmodified 456
+preserved both inputs. All 428 definitions, two invalid reads, unrelated
+reads, overrides and missing provider cases passed. A symlink in place
+of writer.xcd was separately rejected. Match the Node class declaration
+in the host fixture to the generated friend declaration for Clang.
+The sanitizer replay passed 50000 registry operations.
+
+Rejected an experiment sharing equal-width configuration pools while
+retaining separate PropertyNode counts. The SPARC widths were 8, 28,
+36, 44 and 52 bytes with only 28 repeated across the property boundary.
+Both stripped libraries measured 597200 bytes. Ten alternating native
+fixture comparisons showed 7262 initial requests on both sides and
+475896 versus 475880 initial live bytes. The existing request reduction
+gate failed. Keep the production allocator unchanged. No guest result
+or reduction in paging is claimed.

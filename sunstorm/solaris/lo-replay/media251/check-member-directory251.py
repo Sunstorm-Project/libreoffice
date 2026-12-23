@@ -25,7 +25,8 @@ public:
 };
 }
 namespace configmgr {
-struct Node {
+class Node {
+public:
     int layer; bool frozen;
     Node(int n,bool f=false):layer(n),frozen(f) {}
     rtl::Reference<Node> clone(bool) const {return rtl::Reference<Node>(new Node(layer));}
