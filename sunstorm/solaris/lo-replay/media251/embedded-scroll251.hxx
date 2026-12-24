@@ -10,7 +10,7 @@ class ScrollHost251 final : public SystemChildWindow {
 public:
     ScrollHost251(vcl::Window* parent,Part251& p,void* key,Notify cb,int width)
         :SystemChildWindow(parent,0),sync(reinterpret_cast<Sync>(
-            dlsym(FormModel251::plugin(),"sst251_embedded_scroll_v1"))),
+            FormModel251::embedded_scrollHook251())),
          owner(key),notify(cb),part(p),thickness(width) {
         set_hexpand(true);
         set_vexpand(true);

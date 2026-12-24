@@ -26,25 +26,35 @@ struct paint_cache251 {
     XColor colors[256];
     unsigned long keys[256],pixels[256];
     int ready;
+    Pixel background,foreground;
+    GC gc;
+    XImage *image;
 };
+static void begin_paint251(struct paint_cache251 *cache,Widget w) {
+    cache->ready=0;
+    cache->gc=NULL;
+    cache->image=NULL;
+    XtVaGetValues(w,XmNbackground,&cache->background,XmNforeground,&cache->foreground,NULL);
+}
+static void end_paint251(struct paint_cache251 *cache) {
+    if(cache->image) XDestroyImage(cache->image);
+    if(cache->gc) XFreeGC(display,cache->gc);
+}
 /* 12x12 symbolic masks. Use existing CDE foreground and background
    pixels directly, including on a full 8-bit colormap. */
-static int paint_symbol251(Widget w,Drawable dest,struct canvas251 *c,
+static int paint_symbol251(struct paint_cache251 *cache,Drawable dest,struct canvas251 *c,
                             int x,int y,int width,int height,int dx,int dy) {
 #include "symbol-masks251.inc"
     XPoint points[24*24];
     int count=0;
-    Pixel fg,bg;
+    Pixel fg=cache->foreground,bg=cache->background;
     int i,j,side,left,top;
-    GC gc;
+    GC gc=cache->gc;
     if(c->symbol<1 || c->symbol>(int)XtNumber(marks)) return 0;
     side=c->width<c->height?c->width:c->height;
     if(side>24) side=24;
     if(side<1) return 0;
     left=(c->width-side)/2;top=(c->height-side)/2;
-    XtVaGetValues(w,XmNforeground,&fg,XmNbackground,&bg,NULL);
-    gc=XCreateGC(display,dest,0,NULL);
-    if(!gc) return 0;
     XSetForeground(display,gc,bg);
     XFillRectangle(display,dest,gc,dx,dy,width,height);
     XSetForeground(display,gc,fg);
@@ -58,42 +68,52 @@ static int paint_symbol251(Widget w,Drawable dest,struct canvas251 *c,
         }
     }
     if(count) XDrawPoints(display,dest,gc,points,count,CoordModeOrigin);
-    XFreeGC(display,gc);
     return 1;
 }
-static int paint_at251(Widget w,Drawable dest,struct canvas251 *c,XWindowAttributes attr,
+static int paint_at251(Drawable dest,struct canvas251 *c,const XWindowAttributes *attr,
                            int x,int y,int width,int height,int dx,int dy,struct paint_cache251 *cache) {
     XColor *colors=cache->colors;
     unsigned long *keys=cache->keys,*pixels=cache->pixels;
     XImage *image;
-    GC gc;
     int i,j,n,bg;
-    Pixel background;
-    if(c->symbol) return paint_symbol251(w,dest,c,x,y,width,height,dx,dy);
-    n=attr.visual->map_entries;
+    Pixel background=cache->background;
+    if(width<1 || height<1) return 0;
+    if(!cache->gc) cache->gc=XCreateGC(display,dest,0,NULL);
+    if(!cache->gc) return 0;
+    if(c->symbol) return paint_symbol251(cache,dest,c,x,y,width,height,dx,dy);
+    n=attr->visual->map_entries;
     if(n<1 || n>256) return 0;
-    XtVaGetValues(w,XmNbackground,&background,NULL);
     bg=background<(Pixel)n?(int)background:0;
     if(!cache->ready) {
         for(i=0;i<n;i++) colors[i].pixel=i;
-        if(!XQueryColors(display,attr.colormap,colors,n)) return 0;
+        if(!XQueryColors(display,attr->colormap,colors,n)) return 0;
         memset(keys,0,sizeof(cache->keys));
         cache->ready=1;
     }
-    image=XCreateImage(display,attr.visual,8,ZPixmap,0,NULL,width,8,8,0);
-    if(!image) return 0;
-    image->data=calloc(8,image->bytes_per_line);
-    if(!image->data) {XDestroyImage(image);return 0;}
-    gc=XCreateGC(display,dest,0,NULL);
-    if(!gc) {XDestroyImage(image);return 0;}
+    /* Reuse one eight-line strip across all cells of this expose.
+       Validate the packed 8-bit format before writing individual bytes. */
+    image=cache->image;
+    if(!image || image->width<width) {
+        if(image) XDestroyImage(image);
+        cache->image=NULL;
+        image=XCreateImage(display,attr->visual,8,ZPixmap,0,NULL,width,8,8,0);
+        if(!image) return 0;
+        if(image->bits_per_pixel!=8 || image->bytes_per_line<width) {
+            XDestroyImage(image);return 0;
+        }
+        image->data=calloc(8,image->bytes_per_line);
+        if(!image->data) {XDestroyImage(image);return 0;}
+        cache->image=image;
+    }
     for(j=0;j<height;j++) {
         int row=j%8;
+        unsigned char *out=(unsigned char *)image->data+row*image->bytes_per_line;
         for(i=0;i<width;i++) {
             unsigned long pixel=c->pixel(c->data,x+i,y+j);
             int a=(pixel>>24)&255;
             int r=(pixel>>16)&255,g=(pixel>>8)&255,b=pixel&255;
             int slot=(r*17+g*7+b*3+a)&255;
-            if(!a) {XPutPixel(image,i,row,background);continue;}
+            if(!a) {out[i]=(unsigned char)background;continue;}
             if(keys[slot]!=pixel) {
                 int k,best=200000;
                 if(a!=255) {
@@ -108,20 +128,21 @@ static int paint_at251(Widget w,Drawable dest,struct canvas251 *c,XWindowAttribu
                 }
                 keys[slot]=pixel;
             }
-            XPutPixel(image,i,row,pixels[slot]);
+            out[i]=(unsigned char)pixels[slot];
         }
         if(row==7 || j==height-1)
-            XPutImage(display,dest,gc,image,0,0,dx,dy+j-row,width,row+1);
+            XPutImage(display,dest,cache->gc,image,0,0,dx,dy+j-row,width,row+1);
     }
-    XFreeGC(display,gc);
-    XDestroyImage(image);
     return 1;
 }
 static int paint_pixels251(Widget w,Drawable dest,struct canvas251 *c,XWindowAttributes attr,
                            int x,int y,int width,int height) {
     struct paint_cache251 cache;
-    cache.ready=0;
-    return paint_at251(w,dest,c,attr,x,y,width,height,x,y,&cache);
+    int ok;
+    begin_paint251(&cache,w);
+    ok=paint_at251(dest,c,&attr,x,y,width,height,x,y,&cache);
+    end_paint251(&cache);
+    return ok;
 }
 static void expose_canvas251(Widget w,XtPointer data,XtPointer event) {
     struct canvas_binding251 *binding=(struct canvas_binding251 *)data;

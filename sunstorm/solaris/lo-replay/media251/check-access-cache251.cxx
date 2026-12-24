@@ -19,6 +19,13 @@ struct Parent {
 template<std::size_t N> int exercise(int expected16=0, int expected32=0) {
     using Ref = std::shared_ptr<Parent>;
     sst251::AccessCache<std::string, Ref, N> cache;
+    auto first = cache.leaf(std::string_view("alpha"));
+    for (std::size_t length = 0; length <= 80; ++length) {
+        std::string input(length, 'a');
+        assert(cache.leaf(std::string_view(input)) == input);
+        assert(cache.leaf(std::string_view(input)) == input);
+    }
+    assert(first == "alpha");
     std::vector<std::string> model;
     int misses = 0;
     auto resolve = [&](std::string const& key) {

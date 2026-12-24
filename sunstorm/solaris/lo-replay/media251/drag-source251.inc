@@ -16,8 +16,7 @@ int beginDrag251(int x,int y,int button) {
     if(token.expired() || !dragData251.is() || !dragActions251) return 0;
     using Source=css::datatransfer::dnd::XDragSource;
     using Create=Source* (*)();
-    auto* lib=FormModel251::plugin();
-    auto create=lib?reinterpret_cast<Create>(dlsym(lib,"sst251_drag_source_v1")):nullptr;
+    auto create=reinterpret_cast<Create>(FormModel251::drag_sourceHook251());
     if(!create) fail251(model->file,part.id,__func__);
     auto target=get_drop_target();
     css::uno::Reference<Source> source(create(),SAL_NO_ACQUIRE);

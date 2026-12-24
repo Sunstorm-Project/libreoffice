@@ -15,7 +15,7 @@ class StripHost251 final : public SystemChildWindow {
 public:
     StripHost251(vcl::Window* parent,FormModel251& m)
         :SystemChildWindow(parent,0),model(m),
-         sync(reinterpret_cast<Sync>(dlsym(FormModel251::plugin(),"sst251_strip_v1"))) {
+         sync(reinterpret_cast<Sync>(FormModel251::stripHook251())) {
         set_hexpand(true);set_vexpand(true);
     }
     ~StripHost251() override {disposeOnce();}

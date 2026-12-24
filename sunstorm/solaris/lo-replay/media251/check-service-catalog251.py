@@ -133,10 +133,17 @@ int main(){
         assert(only.wide.empty() && only.rows.size()==1);
     }
     assert(cat.asciiBytes==59271 && cat.wide.empty() && cat.slots.size()==1963);
+    assert(sizeof(cat.tails.compact)==2048 && cat.tails.large.empty());
     assert(cat.slots.capacity()==2048 && cat.rows.capacity()==896);
-    assert(cat.constructors.size()==5868 && cat.constructors.capacity()==6144);
+    // All installed explicit names must decode from the read-only bank.
+    for (const auto& [name, symbol] : symbols) {
+        auto row = cat.named(name);
+        assert(row && !row->opened);
+        if (row->form == D::Implementation::Form::Explicit)
+            assert(cat.restore(row->detail,name)==symbol);
+    }
     assert(cat.literals.empty() && cat.active.empty() && cat.extended.empty());
-    std::cout<<cat.constructors.size()<<" explicit constructor bytes before first use\n";
+    std::cout<<(sizeof(cat.factoryBytes)+sizeof(cat.factoryStarts))<<" read-only factory bytes before first use\n";
     {
         C extra;
         std::vector<std::pair<C::Index,OString>> refs;
@@ -173,10 +180,14 @@ int main(){
         C ix;
         ix.slots.resize(65534);
         assert(ix.insert(u"one", 1, {}, false));
+        assert(ix.tails.large.empty());
         ix.append(u"alias", C::Service);
+        assert(ix.tails.large.size()==1024);
         assert(ix.slot(65534).next==65536 && ix.slot(65535).next==65535);
         assert(ix.firstSlot(0)==65534);
         assert(ix.first(boundary,u"alias")->name==u"one");
+        assert(ix.first(boundary,u"alias")->name==u"one");
+        assert(ix.hits==1);
         assert(!ix.insert(u"one",2,{},false));
         assert(ix.rows.size()==1 && ix.slots.size()==65536);
         assert(ix.insert(u"two",2,{},false));
@@ -271,8 +282,14 @@ int main(){
     add(u"test.two",{},false);bind(u"test.two");bind(u"shared",true);
     add(u"test.\u03a9",{},false);bind(u"méthode");
     add(OUString(u"a\0b",3),{},false);bind(OUString(u"s\0v",3));
-    D::ImplementationMap names;
-    cat.keys(data,names);
+    auto available = [](const C& index, const D& owner) {
+        std::vector<OUString> out(index.keys(owner,nullptr));
+        assert(index.keys(owner,out.data())==out.size());
+        std::map<OUString,bool> unique;
+        for (auto const& name:out) assert(unique.emplace(name,true).second);
+        return unique;
+    };
+    auto names=available(cat,data);
     assert(names.size()==services.size() && data.namedImplementations.empty());
     assert(!cat.first(data,u"absent"));
     D::Providers missing;
@@ -334,8 +351,7 @@ int main(){
     mix.services[u"remote"].push_back(ext);
     assert(ix.named(u"remote") && !ix.named(u"late") && !ix.opened);
     assert(ix.first(mix,u"late")==ext && ix.first(mix,u"remote")==ext && !ix.opened);
-    D::ImplementationMap keys;
-    ix.keys(mix,keys);
+    auto keys=available(ix,mix);
     assert(keys.size()==5 && keys.count(u"remote") && !ix.opened);
     auto chosen=ix.first(mix,u"shared");
     assert(chosen->name==u"local" && ix.opened==1);
@@ -346,6 +362,8 @@ int main(){
     assert(!ix.first(mix,u"gone") && !ix.named(u"unused"));
     assert(ix.retire(u"local") && !ix.retire(u"local"));
     mix.namedImplementations.erase(u"local");
+    auto remaining=available(ix,mix);
+    assert(remaining.count(u"shared") && !remaining.count(u"gone"));
     assert(ix.first(mix,u"shared")==ext && !ix.first(mix,u"local"));
     assert(ix.retire(u"spare") && !ix.first(mix,u"spareAlias"));
     assert(ix.opened==1 && ix.removed==3 && ix.named(u"remote"));
@@ -360,9 +378,10 @@ int main(){
 '''
 # Force every live entry into the same chain without changing the
 # immutable dictionary lookup. The XML tests exercise the real distribution.
-if source.count('tails[bucket(name)]') != 3 or source.count('tails[b]') != 1:
+if source.count('tails.get(bucket(name))') != 3 or source.count('tails.get(b)') != 1 or source.count('tails.set(b, next)') != 1 or source.count('tails.get(bucket(item.first))') != 1:
     raise ValueError('review collision fixture')
-collision = source.replace('tails[bucket(name)]','tails[0]').replace('tails[b]', 'tails[0]')
+collision = source.replace('tails.get(bucket(name))','tails.get(0)').replace('tails.get(b)', 'tails.get(0)').replace('tails.set(b, next)', 'tails.set(0, next)')
+collision = collision.replace('tails.get(bucket(item.first))', 'tails.get(0)')
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp)/'catalog'
     subprocess.run(['c++','-std=c++20','-O1','-fsanitize=address,undefined',

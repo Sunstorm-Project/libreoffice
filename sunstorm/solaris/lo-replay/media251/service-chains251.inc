@@ -14,9 +14,9 @@
     Chain chain(Index tail) const {
         return {*this, tail, tail ? slot(tail-1).next : 0};
     }
-    bool append(std::u16string_view name, Kind kind) {
-        const auto b = bucket(name);
-        Index& tail = tails[b];
+    bool append(std::u16string_view name, Kind kind, unsigned prepared = 1024) {
+        const auto b = prepared < 1024 ? prepared : bucket(name);
+        const Index tail = tails.get(b);
         Name key = Index(-1);
         const Index next = slots.size()+1;
         const Index first = tail ? slot(tail-1).next : next;
@@ -36,6 +36,7 @@
         if (key == Index(-1)) key = save(name, b);
         // Prepare any wide cells before publishing either link. A vector
         // reallocation must never leave a pointer into the old storage.
+        tails.prepare(next);
         Cell previous{};
         if (tail && slots[tail-1].owner != 3) {
             auto c = slots[tail-1];
@@ -47,7 +48,7 @@
             if (c.owner == 3) extended[c.extension()].next = next;
             else c = previous;
         }
-        tail = next;
+        tails.set(b, next);
         return true;
     }
 

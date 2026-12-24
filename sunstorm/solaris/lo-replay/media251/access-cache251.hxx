@@ -17,11 +17,25 @@ class AccessCache {
     std::array<unsigned char, Capacity> order{};
     std::array<unsigned char, Capacity> tags{};
     std::size_t count = 0;
+    // Repeated generated configuration reads split the same path on every
+    // call. Retain only short, owned leaf names, never values or child nodes.
+    std::array<Key, 16> leaves{};
 
 public:
     // LRU stack distance also predicts smaller caches for the same
     // successful request stream, without holding duplicate references.
     unsigned long queries = 0, misses16 = 0, misses32 = 0, misses = 0, evictions = 0;
+
+    template<class View>
+    Key leaf(View name) {
+        if (name.empty() || name.size() > 48)
+            return Key(name);
+        auto& key = leaves[(name.size() ^ name.front() ^ (static_cast<unsigned>(name.back()) << 1)) & 15];
+        if (!(key == name))
+            key = Key(name);
+        // The caller keeps an owning copy across any reentrant UNO call.
+        return key;
+    }
 
     template<class View, class Resolve>
     const Ref& lookup(View name, Resolve resolve, Ref& retired) {

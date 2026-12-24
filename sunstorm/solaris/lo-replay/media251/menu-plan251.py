@@ -6,6 +6,21 @@ import sys
 here = Path(__file__).resolve().parent
 
 
+def scope_policy(s):
+    # A recursive fill has its own module. Keep the provider local to that
+    # call and release it before the next activation.
+    marker = 'void MenuPlan251::fill('
+    old = 'includeRow251(aCommandURL, rModuleIdentifier)'
+    new = 'includeRow251(aCommandURL, rModuleIdentifier, policy251)'
+    decl = '    css::uno::Reference<css::uno::XInterface> policy251;'
+    if s.count(marker) != 1:
+        raise ValueError('review menu fill')
+    if s.count(new) == 1 and s.count(decl) == 1 and old not in s:
+        return s
+    body = s.index('{', s.index(marker)) + 1
+    return once(s[:body] + '\n' + decl + s[body:], old, new)
+
+
 def once(s, before, after):
     if s.count(before) != 1:
         raise ValueError(('review menu source', before))
@@ -178,6 +193,7 @@ void MenuPlan251::fill(sal_uInt16& nId, Menu* pMenu, const OUString& rModuleIden
              '''        MenuPlan251 plan251;
         MenuPlan251::configure(nId, m_pVCLMenu, m_aModuleIdentifier, rItemContainer,
                                m_xURLTransformer, m_bHasMenuBar && !m_bDeleteMenu ? &plan251 : nullptr);''')
+    s = scope_policy(s)
     return once(s, '        FillMenuManager( m_pVCLMenu, xFrame, xDispatchProvider, m_aModuleIdentifier, false );',
                 '        FillMenuManager( m_pVCLMenu, xFrame, xDispatchProvider, m_aModuleIdentifier, false, &plan251 );')
 

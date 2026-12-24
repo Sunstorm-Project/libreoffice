@@ -167,21 +167,40 @@ public:
                 next = sub->reserveIds(module, next, policy, include);
             }
         }
-        for (auto i = excluded.rbegin(); i != excluded.rend(); ++i)
-            exclude(*i);
+        if (!excluded.empty())
+            exclude(excluded);
         return next;
     }
 
-    void exclude(sal_Int32 i)
+    // The depth-first walk collects indices in ascending order. Compact
+    // the snapshot and its parallel child references together, once.
+    void exclude(const std::vector<sal_Int32>& excluded)
     {
         ShareGuard lock(mutex);
         if (!frozen)
             throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
-        check(i);
+        if (excluded.empty())
+            return;
+        check(excluded.front());
+        check(excluded.back());
         Rows& data = detach();
-        data.erase(data.begin() + i);
+        auto skip = excluded.begin();
+        size_t write = excluded.front();
+        for (size_t read = write; read < data.size(); ++read)
+        {
+            if (skip != excluded.end() && read == size_t(*skip))
+            {
+                ++skip;
+                continue;
+            }
+            data[write] = std::move(data[read]);
+            if (!children.empty())
+                children[write] = std::move(children[read]);
+            ++write;
+        }
+        data.resize(write);
         if (!children.empty())
-            children.erase(children.begin() + i);
+            children.resize(write);
     }
 
     void append(const OUString& command, const OUString& help,

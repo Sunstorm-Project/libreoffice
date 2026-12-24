@@ -108,16 +108,17 @@ static void hint251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
     XmStringFree(text);
 }
 /* Use the CDE widget resources, never allocate application theme cells. */
-static Pixel desktop_ink251(Widget w,Pixel fg,Pixel bg,int rgb) {
+static int read_ink251(Widget w,Pixel fg,Pixel bg,XColor colors[5]) {
     Colormap map;
-    XColor colors[5];
-    Pixel best=fg;
-    int score=1000000,i;
     colors[0].pixel=fg;
     colors[4].pixel=bg;
     XtVaGetValues(w,XmNcolormap,&map,XmNhighlightColor,&colors[1].pixel,
         XmNbottomShadowColor,&colors[2].pixel,XmNtopShadowColor,&colors[3].pixel,NULL);
-    if(!XQueryColors(display,map,colors,5)) return fg;
+    return XQueryColors(display,map,colors,5);
+}
+static Pixel choose_ink251(const XColor colors[5],int rgb) {
+    Pixel best=colors[0].pixel;
+    int score=1000000,i;
     for(i=0;i<4;i++) {
         int r=colors[i].red>>8,g=colors[i].green>>8,b=colors[i].blue>>8;
         int contrast=abs(3*(r-(colors[4].red>>8))+6*(g-(colors[4].green>>8))+b-(colors[4].blue>>8));
@@ -126,6 +127,10 @@ static Pixel desktop_ink251(Widget w,Pixel fg,Pixel bg,int rgb) {
         if((!i || contrast>=800) && cost<score) {score=cost;best=colors[i].pixel;}
     }
     return best;
+}
+static Pixel desktop_ink251(Widget w,Pixel fg,Pixel bg,int rgb) {
+    XColor colors[5];
+    return read_ink251(w,fg,bg,colors)?choose_ink251(colors,rgb):fg;
 }
 static int style_widget251(struct widget_binding251 *b) {
     struct style251 *s=b->state->style;

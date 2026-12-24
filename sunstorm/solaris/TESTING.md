@@ -20130,3 +20130,31 @@ repeats across editor and menu intervals moved from 214.001 to
 One paired run cannot isolate allocator, registry or layout changes.
 The working set remains too large for responsive use at 16 MiB.
 Hardware qualification remains pending.
+
+### Shared startup and Motif work in progress (500)
+
+This source checkpoint has no build or runtime result. Use 498 as the
+control and run 499 as the last integrated guest measurement. Rebuild the
+desktop, native plugin, configuration manager, filter cache and UNO helper
+together before updating the package manifest or attributing savings.
+
+The configuration changes share validated field descriptors only within
+one immutable schema context. The type index can skip a traversal when
+only other provider sets change. Exercise named updates, removals,
+clones, failed loads and extensions with overlapping patterns. Compare
+the full property dumps and list boundary cases with the prior build.
+
+The service catalog uses compact bucket links, a bounded index of recent
+service slots and read-only constructor fragments. XML still supplies
+the live registrations. Compare the complete provider dumps, aliases,
+retirements, custom spellings and dynamic insertions. The public list of
+available service names follows catalog buckets then dynamic additions.
+Compare the unique name set and verify that provider order for each name
+is unchanged. Check that listing names opens no services. The factory251
+trace now reports immutable table bytes and zero reserved constructor
+buffer bytes in the first two numeric fields.
+
+Include native menus, icons, row selection, text colors, scrolling,
+partial canvas redraw, dialogs, drag and drop, and desktop color changes
+in the combined UI review. Keep the test disk and memory limits identical
+to run 499. Report whole-guest reads, swap and office CPU separately.

@@ -65,6 +65,15 @@ int main()
             ++cases;
         }
     }
+    for (int n : {7, 8, 9, 10, 4096}) {
+        std::string raw;
+        for (int i = 0; i < n; ++i)
+            raw += i % 2 ? "::" : "abc::";
+        auto values = read(TYPE_STRING_LIST, raw, "::").get<Sequence<OUString>>();
+        assert(values.getLength() == n + 1 && values[n].isEmpty());
+        for (int i = 0; i < n; ++i)
+            assert(values[i] == (i % 2 ? u""_ustr : u"abc"_ustr));
+    }
     assert(words[3] == u"x"_ustr);
     std::printf("%u separator cases, seven list types and six rejected values passed\n", cases);
 }

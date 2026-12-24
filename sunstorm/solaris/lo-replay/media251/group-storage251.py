@@ -146,6 +146,40 @@ GroupNode::~GroupNode() {}'''))
             raise ValueError('unconverted record access in '+name)
         path.write_text(text)
 
+    # The shared field plan requires the schema-owning record context.
+    # Keep the earlier standalone field decoder independent of this stage.
+    path = root/'xcuparser.cxx'
+    text = path.read_text()
+    start = text.index('    PropertyNode const* defaults[6];', text.index('static bool standardFields251('))
+    end = text.index('    std::string_view xml(part.span.begin', start)
+    if text[start:end].count('record.first.context->schema->getMembers()') != 1:
+        raise ValueError('review field schema lifetime')
+    edit(root, 'xcuparser.cxx',
+         (text[start:end], """    auto const& part = record.first;
+    auto& plan = part.context->fields;
+    // discovery251 has checked the exact names and order. The two
+    // projections differ in length and never share a template.
+    if (!plan) {
+        auto& schema = part.context->schema->getMembers();
+        auto candidate = std::make_unique<RecordContext251::Fields>();
+        candidate->count = keys.getLength();
+        for (sal_Int32 i = 0; i < candidate->count; ++i) {
+            auto node = schema.defaultField251(keys[i]);
+            if (!node || node->kind() != Node::KIND_PROPERTY) return false;
+            auto prop = static_cast<PropertyNode const*>(node);
+            Type expected = candidate->count == 4
+                ? (i == 3 ? TYPE_STRING_LIST : TYPE_STRING)
+                : (i == 2 || i == 3 ? TYPE_STRING_LIST : i == 4 ? TYPE_BOOLEAN : TYPE_STRING);
+            if (!prop->localValue251() || prop->getStaticType() != expected) return false;
+            candidate->defaults[i] = prop;
+        }
+        plan = std::move(candidate);
+    }
+    if (plan->count != keys.getLength()) return false;
+"""),
+         ('auto prop = defaults[i];',
+          'auto prop = static_cast<PropertyNode const*>(plan->defaults[i]);'))
+
 
 if __name__ == '__main__':
     apply(Path(sys.argv[1]))

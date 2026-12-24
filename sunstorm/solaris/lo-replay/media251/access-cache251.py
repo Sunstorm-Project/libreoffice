@@ -22,10 +22,10 @@ def render(text):
     static Parents parents;
     const auto idx = path.rfind('/');
     assert(idx != std::u16string_view::npos);
-    const OUString childName(path.substr(idx+1));
     // The last release can re-enter configuration. Drop it after unlocking.
     AccessRef retired;
     std::scoped_lock aGuard(gMutex);
+    const auto childName = parents.leaf(path.substr(idx+1));
     const auto& parent = parents.lookup(path.substr(0, idx), [this](const OUString& key) {
         return AccessRef(access_->getByHierarchicalName(key), css::uno::UNO_QUERY_THROW);
     }, retired);

@@ -1,17 +1,27 @@
-static void draw_cell_text251(Widget w,XmFontList font,const char *text,int align,
-    int x,int y,int width,int height,struct rowstyle251 *style) {
-    XGCValues values;
-    Pixel bg,fg;
+/* Scope all borrowed CDE colors and drawing resources to this traversal.
+   Another expose must observe a changed desktop palette immediately. */
+struct row_paint251 {
+    GC gc;
+    Pixel fg,bg;
+    XColor ink[5];
+    int haveInk;
+};
+static void draw_cell_text251(struct row_paint251 *paint,Widget w,XmFontList font,
+    const char *text,int align,int x,int y,int width,int height,struct rowstyle251 *style) {
+    Pixel bg=paint->bg,fg=paint->fg;
     GC gc;
     XmString label;
     XRectangle clip;
     if(!text || !font || width<1 || height<1) return;
-    XtVaGetValues(w,XmNforeground,&fg,XmNbackground,&bg,NULL);
     if(style->selected) {Pixel tmp=bg;bg=fg;fg=tmp;}
-    else if(style->rgb>=0) fg=desktop_ink251(w,fg,bg,style->rgb);
-    values.foreground=bg;
-    gc=XCreateGC(display,XtWindow(w),GCForeground,&values);
+    else if(style->rgb>=0) {
+        if(!paint->haveInk) paint->haveInk=read_ink251(w,fg,bg,paint->ink);
+        if(paint->haveInk) fg=choose_ink251(paint->ink,style->rgb);
+    }
+    if(!paint->gc) paint->gc=XCreateGC(display,XtWindow(w),0,NULL);
+    gc=paint->gc;
     if(!gc) return;
+    XSetForeground(display,gc,bg);
     XFillRectangle(display,XtWindow(w),gc,x,y,width,height);
     if(!style->custom && *text) {
         int alignment=align==2?XmALIGNMENT_END:align==1?XmALIGNMENT_CENTER:XmALIGNMENT_BEGINNING;
@@ -23,7 +33,7 @@ static void draw_cell_text251(Widget w,XmFontList font,const char *text,int alig
             XmStringDraw(display,XtWindow(w),font,label,gc,x+1,y,width,alignment,XmSTRING_DIRECTION_L_TO_R,&clip);
         XmStringFree(label);
     }
-    XFreeGC(display,gc);
+    XSetClipMask(display,gc,None);
 }
 /* Defer until XmList finishes its own expose. A single pending redraw
    covers a batch of input, scrollbar and expose events. */
@@ -36,20 +46,20 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
     XmFontList fonts=NULL;
     XWindowAttributes attrs;
     struct paint_cache251 cache;
+    struct row_paint251 paint={0};
     int haveAttrs=0;
-    cache.ready=0;
     b->artTimer=0;
     if(!w || !ops || !ops->art || !XtIsRealized(w) || !XtIsManaged(w)) return;
     for(i=0;i<b->form->count;i++) if(b->form->widgets[i]==w) break;
     if(i==b->form->count) return;
     l=b->form->layout+i;
     XtVaGetValues(w,XmNtopItemPosition,&top,XmNitemCount,&count,XmNvisibleItemCount,&visible,
-        XmNfontList,&fonts,NULL);
+        XmNfontList,&fonts,XmNforeground,&paint.fg,XmNbackground,&paint.bg,NULL);
     cols=l->ncols?l->ncols:1;
     for(i=top;i<=count && i<top+visible;i++) {
         Position x,y;
         Dimension width,height;
-        int offset=0,size,prefix=0;
+        int offset=0,size,prefix=0,selected;
         struct treehit251 *hit=l->hits?l->hits+i-1:NULL;
         const char *cell=hit?hit->row:NULL;
         if(!XmListPosToBounds(w,i,&x,&y,&width,&height)) continue;
@@ -60,6 +70,7 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
             if(l->ncols) cell+=strlen(cell)+1;
             else cell+=prefix;
         }
+        selected=XmListPosSelected(w,i);
         for(j=0;j<cols;j++) {
             struct canvas251 *c;
             struct rowstyle251 style={0};
@@ -76,20 +87,24 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
             if(!j && prefix && fonts) dx+=prefix_width251(fonts,hit->row,prefix);
             style.width=offset-dx;style.height=height;style.rgb=-1;
             if(style.width<1) continue;
-            style.selected=XmListPosSelected(w,i);
+            style.selected=selected;
             c=ops->art(ops->artOwner,i-1,j,size,&style);
             if(style.custom || style.bold || style.rgb>=0)
-                draw_cell_text251(w,fonts,text,align,x+dx,y,style.width,height,&style);
+                draw_cell_text251(&paint,w,fonts,text,align,x+dx,y,style.width,height,&style);
             if(!c) continue;
             if(!haveAttrs) {
-                if(!XGetWindowAttributes(display,XtWindow(w),&attrs) || attrs.depth!=8) return;
+                if(!XGetWindowAttributes(display,XtWindow(w),&attrs) || attrs.depth!=8) goto done;
+                begin_paint251(&cache,w);
                 haveAttrs=1;
             }
             if(!c->begin(c->data,c->width,c->height,0,0,c->width,c->height)) continue;
-            paint_at251(w,XtWindow(w),c,attrs,0,0,c->width,c->height,x+dx,y+(height-c->height)/2,&cache);
+            paint_at251(XtWindow(w),c,&attrs,0,0,c->width,c->height,x+dx,y+(height-c->height)/2,&cache);
             c->end(c->data);
         }
     }
+done:
+    if(paint.gc) XFreeGC(display,paint.gc);
+    if(haveAttrs) end_paint251(&cache);
 }
 static void hide_row_tip251(struct widget_binding251 *b) {
     if(b->tipTimer) {XtRemoveTimeOut(b->tipTimer);b->tipTimer=0;}

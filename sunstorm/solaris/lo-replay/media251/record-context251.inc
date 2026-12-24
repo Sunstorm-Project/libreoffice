@@ -6,6 +6,13 @@ struct RecordContext251 final : salhelper::SimpleReferenceObject {
     rtl::Reference<Node> const schema;
     rtl::Reference<RecordSource251> const source;
     int const layer;
+    // Bound to the immutable schema above. No row or UNO client owns
+    // these borrowed pointers. Only indexed discovery allocates the table.
+    struct Fields {
+        sal_Int32 count;
+        Node const* defaults[6];
+    };
+    std::unique_ptr<Fields> fields;
 
     RecordContext251(Data& d, rtl::Reference<Node> const& seed, RecordSource251* file, int n):
         data(&d), schema(seed), source(file), layer(n) {}

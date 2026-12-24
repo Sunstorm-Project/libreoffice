@@ -61,9 +61,15 @@ static void manage_entries251(Widget pane,Cardinal first) {
     WidgetList kids;
     Cardinal i,n;
     Dimension widest=0;
-    /* Reuse metrics within this negotiation only. Font changes on later
-       activations must be reflected. Larger panes retain the same layout. */
-    Dimension widths[64],heights[64];
+    /* Keep only insensitive captions until the accelerator column is
+       known. Re-read the actual CDE resources on each activation. */
+    struct caption251 {
+        Widget widget;
+        XmString label,acc;
+        XmFontList font;
+        Dimension width,height;
+    } local[12],*captions=local;
+    Cardinal used=0;
     Pixel bg,shadow,light,fg;
     int depth=0;
     GC gc=NULL;
@@ -77,32 +83,41 @@ static void manage_entries251(Widget pane,Cardinal first) {
        reserves the accelerator column twice. */
     XtManageChildren(kids+first,n-first);
     for(i=first;i<n;++i)
-        if(!XtIsSensitive(kids[i]) && !XmIsSeparatorGadget(kids[i])) break;
-    if(i==n) goto finished;
-    for(i=first;i<n;++i) {
-        XmString text=NULL;
-        XmFontList font=NULL;
-        Dimension width=0,height=0;
-        if(XmIsSeparatorGadget(kids[i])) continue;
-        XtVaGetValues(kids[i],XmNfontList,&font,XmNlabelString,&text,NULL);
-        if(text && font) XmStringExtent(font,text,&width,&height);
-        if(text) XmStringFree(text);
-        if(i-first<64) {widths[i-first]=width;heights[i-first]=height;}
-        if(width>widest) widest=width;
-    }
+        if(!XtIsSensitive(kids[i]) && !XmIsSeparatorGadget(kids[i])) ++used;
+    if(!used) goto finished;
+    if(used>XtNumber(local))
+        captions=(struct caption251 *)XtCalloc(used,sizeof(*captions));
+    used=0;
     for(i=first;i<n;++i) {
         Widget w=kids[i];
-        XmString label=NULL,acc=NULL;
+        XmString text=NULL,acc=NULL;
         XmFontList font=NULL;
-        Dimension tw=0,th=0,aw=0,ah=0,width,height;
+        Dimension width=0,height=0;
+        int sensitive;
+        if(XmIsSeparatorGadget(w)) continue;
+        sensitive=XtIsSensitive(w);
+        if(sensitive)
+            XtVaGetValues(w,XmNfontList,&font,XmNlabelString,&text,NULL);
+        else
+            XtVaGetValues(w,XmNfontList,&font,XmNlabelString,&text,XmNacceleratorText,&acc,NULL);
+        if(text && font) XmStringExtent(font,text,&width,&height);
+        if(width>widest) widest=width;
+        if(sensitive) {
+            if(text) XmStringFree(text);
+        } else {
+            struct caption251 *slot=&captions[used++];
+            slot->widget=w;slot->font=font;slot->label=text;slot->acc=acc;
+            slot->width=width;slot->height=height;
+        }
+    }
+    for(i=0;i<used;++i) {
+        const struct caption251 *slot=&captions[i];
+        Widget w=slot->widget;
+        XmString label=slot->label,acc=slot->acc;
+        XmFontList font=slot->font;
+        Dimension tw=slot->width,th=slot->height,aw=0,ah=0,width,height;
         Pixmap pix;
         int pass;
-        if(XtIsSensitive(w) || XmIsSeparatorGadget(w)) continue;
-        XtVaGetValues(w,XmNfontList,&font,XmNlabelString,&label,XmNacceleratorText,&acc,NULL);
-        if(label && font) {
-            if(i-first<64) {tw=widths[i-first];th=heights[i-first];}
-            else XmStringExtent(font,label,&tw,&th);
-        }
         if(acc && font) XmStringExtent(font,acc,&aw,&ah);
         if(!tw || !th || tw>8192 || aw>8192 || th>1024 || ah>1024) goto release;
         width=tw+1;
@@ -132,6 +147,7 @@ release:
         if(acc) XmStringFree(acc);
     }
 finished:
+    if(captions!=local) XtFree((char *)captions);
     if(gc) XFreeGC(display,gc);
     if(getenv("SST251_MENU_TRACE"))
         fprintf(stderr,"menu managed rows=%u disabled_pixels=%lu\n",(unsigned)(n-first),bytes);

@@ -24,7 +24,7 @@ void menuExclude251(const Reference<XIndexAccess>& rows, sal_Int32 index)
     auto* menu = dynamic_cast<MenuRows251*>(rows.get());
     if (!menu)
         throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
-    menu->exclude(index);
+    menu->exclude({index});
 }
 
 #endif

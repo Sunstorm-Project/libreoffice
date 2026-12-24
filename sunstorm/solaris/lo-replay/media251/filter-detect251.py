@@ -148,5 +148,77 @@ tc = replace(tc, '''    for (auto const& flatTypeInfo : lFlatTypes)
         }
         const auto& flatTypeInfo = lFlatTypes[index];''')
 fh, fc = runpy.run_path(str(Path(__file__).with_name('filter-extensions251.py')))['adapt'](fh, fc)
+# The extension and pattern indices depend on types alone. Loading filters,
+# frame loaders or handlers must still validate the configuration and select
+# the current default loader, but need not replay every type registration.
+decl = '        void impl_validateAndOptimize();'
+fh = replace(fh, decl, '''        bool m_typesChanged251 = true;
+''' + decl)
+for marker in ('    rList.erase(pItem);', '    rList[sItem] = std::move(aItem);'):
+    fc = replace(fc, marker, '''    if (eType == E_TYPE)
+        m_typesChanged251 = true;
+''' + marker)
+fc = replace(fc, '        m_lTypes = rClone.m_lTypes;', '''    {
+        m_typesChanged251 = true;
+        m_lTypes = rClone.m_lTypes;
+    }''')
+marker = '            impl_loadSet(xTypes, E_TYPE,'
+if fc.count(marker) != 2:
+    raise ValueError('review standard and full type loads')
+fc = fc.replace(marker, '            m_typesChanged251 = true;\n' + marker)
+marker = '        (*pList)[sItem] = impl_loadItem(xSet, eType, sItem, E_READ_ALL);'
+fc = replace(fc, marker, '''        auto loaded = impl_loadItem(xSet, eType, sItem, E_READ_ALL);
+        if (eType == E_TYPE)
+            m_typesChanged251 = true;
+        (*pList)[sItem] = std::move(loaded);''')
+fc = replace(fc, '            pList->erase(pItemInCache);', '''        {
+            if (eType == E_TYPE)
+                m_typesChanged251 = true;
+            pList->erase(pItemInCache);
+        }''')
+marker = '    for (auto const& elem : m_lTypes)'
+fc = replace(fc, marker, '''    // Debug builds also validate references to newly loaded filters.
+#if OSL_DEBUG_LEVEL == 0
+    if (m_typesChanged251)
+#endif
+    {
+''' + marker)
+marker = '    // create dependencies between the global default frame loader'
+fc = replace(fc, marker, '''        m_typesChanged251 = false;
+    }
+
+''' + marker)
+# The default loader usually stands alone. Write the ordered names directly
+# into the UNO sequence instead of building and copying a temporary vector.
+marker = '    // a) get list of all well known types'
+stop = '    OUString sLogOut = sLog.makeStringAndClear();'
+first, last = fc.index(marker), fc.index(stop, fc.index(marker))
+old = fc[first:last]
+if old.count('getItemNames(E_TYPE)') != 1 or old.count('containerToSequence(lTypes)') != 1:
+    raise ValueError('review loader type exclusions')
+split = old.index('    CacheItem& rDefaultLoader')
+body = old[:split].rstrip()
+fc = replace(fc, old, '''    css::uno::Sequence<OUString> loaderTypes251;
+    if (m_lFrameLoaders.empty() ||
+        (m_lFrameLoaders.size() == 1 && m_lFrameLoaders.begin()->first == sDefaultFrameLoader))
+    {
+        loaderTypes251.realloc(static_cast<sal_Int32>(m_lTypes.size()));
+        auto out = loaderTypes251.getArray();
+        for (const auto& entry : m_lTypes)
+            *out++ = entry.first;
+    }
+    else
+    {
+''' + '\n'.join('    '+line if line else '' for line in body.splitlines()) + '''
+        loaderTypes251 = comphelper::containerToSequence(lTypes);
+    }
+
+''' + old[split:].replace('comphelper::containerToSequence(lTypes)', 'loaderTypes251'))
+# Public callers already hold the cache mutex. Both overloads only dispatch
+# to a member and return its reference, which requires the outer lock.
+for suffix in (' const', ''):
+    begin = 'FilterCache::impl_getItemList(EItemType eType)' + suffix + '\n{'
+    fc = region(fc, begin, '    switch(eType)', ['osl::MutexGuard aLock(m_aMutex);'],
+                begin + '\n    // Caller holds m_aMutex through use of the returned list.\n')
 for path, source in zip(paths, (fh, fc, ih, th, tc), strict=True):
     path.write_text(source)

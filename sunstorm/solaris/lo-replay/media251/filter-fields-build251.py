@@ -29,8 +29,9 @@ def apply(root):
 
 css::uno::Any ValueParser::field251(Type type, xmlreader::Span const& value, bool semicolon)
 {
-    const char mark = 59;
-    return parseValue(semicolon ? OString(&mark, 1) : OString(), value, type, *this);
+    if (type == TYPE_STRING)
+        return css::uno::Any(shareValue(value));
+    return parseValue(semicolon ? ";"_ostr : OString(), value, type, *this);
 }'''))
     edit('xcuparser.hxx', ('bool deferRecord251(xmlreader::XmlReader&, sal_Int32,',
                            'bool deferRecord251(xmlreader::XmlReader&, sal_Int32, bool,'))

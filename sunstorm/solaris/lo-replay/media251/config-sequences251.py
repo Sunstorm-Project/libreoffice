@@ -6,43 +6,64 @@ import sys
 
 lists = '''// Count non-overlapping separators. An empty span represents no items,
 // while a trailing separator introduces a final empty item.
-sal_Int32 listSize251(xmlreader::Span text, xmlreader::Span sep)
-{
-    if (!text.length)
-        return 0;
-    sal_Int32 count = 1;
-    for (;;) {
-        sal_Int32 i = rtl_str_indexOfStr_WithLength(text.begin, text.length, sep.begin, sep.length);
-        if (i < 0)
-            return count;
-        if (count == SAL_MAX_INT32)
-            throw css::uno::RuntimeException(u"configuration list too large"_ustr);
-        ++count;
-        text.begin += i + sep.length;
-        text.length -= i + sep.length;
+class ListCursor251 {
+    xmlreader::Span rest;
+    xmlreader::Span sep;
+    // Keep the first eight boundaries on the stack. Longer lists still
+    // allocate only their final sequence, independent of input length.
+    static constexpr sal_Int32 capacity = 8;
+    sal_Int32 lengths[capacity];
+
+    sal_Int32 find(xmlreader::Span text) const {
+        return rtl_str_indexOfStr_WithLength(text.begin, text.length, sep.begin, sep.length);
     }
-}
+
+public:
+    ListCursor251(xmlreader::Span text, OString const& separator)
+        : rest(text), sep(separator.isEmpty() ? xmlreader::Span(RTL_CONSTASCII_STRINGPARAM(" "))
+                                              : xmlreader::Span(separator.getStr(), separator.getLength()))
+    {}
+
+    sal_Int32 count() {
+        auto text = rest;
+        if (!text.length)
+            return 0;
+        sal_Int32 n = 0;
+        for (;;) {
+            auto len = find(text);
+            if (n == SAL_MAX_INT32)
+                throw css::uno::RuntimeException(u"configuration list too large"_ustr);
+            if (len < 0)
+                return n + 1;
+            if (n < capacity)
+                lengths[n] = len;
+            ++n;
+            text.begin += len + sep.length;
+            text.length -= len + sep.length;
+        }
+    }
+
+    xmlreader::Span next(sal_Int32 index, sal_Int32 count) {
+        if (index == count - 1)
+            return rest;
+        auto len = index < capacity ? lengths[index] : find(rest);
+        assert(len >= 0);
+        xmlreader::Span token(rest.begin, len);
+        rest.begin += len + sep.length;
+        rest.length -= len + sep.length;
+        return token;
+    }
+};
 
 template< typename T > css::uno::Any parseListValue(
     OString const & separator, xmlreader::Span const & text, ValueParser & parser)
 {
-    auto sep = separator.isEmpty() ? xmlreader::Span(RTL_CONSTASCII_STRINGPARAM(" "))
-                                   : xmlreader::Span(separator.getStr(), separator.getLength());
-    auto count = listSize251(text, sep);
+    ListCursor251 cursor(text, separator);
+    auto count = cursor.count();
     css::uno::Sequence<T> seq(count);
     auto out = seq.getArray();
-    xmlreader::Span rest(text);
-    for (sal_Int32 n = 0; n < count; ++n) {
-        bool last = n == count - 1;
-        sal_Int32 len = last ? rest.length : rtl_str_indexOfStr_WithLength(
-            rest.begin, rest.length, sep.begin, sep.length);
-        assert(len >= 0);
-        out[n] = parsed251<T>(xmlreader::Span(rest.begin, len), parser);
-        if (!last) {
-            rest.begin += len + sep.length;
-            rest.length -= len + sep.length;
-        }
-    }
+    for (sal_Int32 n = 0; n < count; ++n)
+        out[n] = parsed251<T>(cursor.next(n, count), parser);
     return css::uno::Any(seq);
 }
 

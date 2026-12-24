@@ -36,10 +36,11 @@ static int paint_icon251(Widget w,struct canvas251 *c,Pixmap *owned,int caption)
     Pixmap next=None;
     if(!XmIsLabel(w)) return 0;
     if(c) {
-        XWindowAttributes attr;
+        XWindowAttributes attr={0};
         Window root=RootWindowOfScreen(XtScreen(w));
         int ok;
-        if(!XGetWindowAttributes(display,root,&attr) || attr.depth!=8) return 0;
+        if(DefaultDepthOfScreen(XtScreen(w))!=8) return 0;
+        attr.visual=DefaultVisualOfScreen(XtScreen(w));
         XtVaGetValues(w,XmNcolormap,&attr.colormap,NULL);
         if(!c->begin(c->data,c->width,c->height,0,0,c->width,c->height)) return 0;
         next=XCreatePixmap(display,root,c->width,c->height,8);

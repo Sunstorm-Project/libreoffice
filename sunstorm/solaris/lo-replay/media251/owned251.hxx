@@ -283,7 +283,7 @@ struct FormModel251 {
     void indicator(Part251& p) {
         if(!running || !owner) return;
         using Update=void(*)(void*,int,int);
-        static auto update=reinterpret_cast<Update>(dlsym(plugin(),"sst251_indicator_v1"));
+        static auto update=reinterpret_cast<Update>(indicatorHook251());
         auto it=std::find(rows.begin(),rows.end(),&p);
         if(update && it!=rows.end()) {
             int index=it-rows.begin();
@@ -453,7 +453,7 @@ struct FormModel251 {
             else if(n.type==u"GtkRadioButton") p.kind=RADIO251;
             else if(n.type==u"GtkCheckButton") p.kind=CHECK251;
             else if(n.type==u"GtkToggleButton" || n.type==u"GtkProgressBar" || n.type==u"GtkLevelBar") {
-                if(!plugin() || !dlsym(plugin(),"sst251_meter_toggle_v1") ||
+                if(!meter_toggleHook251() ||
                    (n.type!=u"GtkToggleButton" && props.count(u"image"_ustr)) || props.count(u"text"_ustr) ||
                    props.count(u"min-value"_ustr) || props.count(u"max-value"_ustr) ||
                    property251(props,u"orientation"_ustr)==u"vertical") return false;
@@ -461,7 +461,7 @@ struct FormModel251 {
                 if(p.kind==METER251) p.percent=100.0*property251(props,n.type==u"GtkLevelBar"?u"value"_ustr:u"fraction"_ustr).toDouble();
             }
             else if(n.type==u"GtkSpinButton") {
-                if(!plugin() || !dlsym(plugin(),"sst251_spin_v1")) return false;
+                if(!spinHook251()) return false;
                 p.spinState251().wrapSpin=property251(props,u"wrap"_ustr)==u"True";
                 if(property251(props,u"editable"_ustr)==u"False") {
                     p.edit=std::make_unique<edit251>();p.ops.edit=p.edit.get();
@@ -518,16 +518,16 @@ struct FormModel251 {
                 }
             }
             else if(n.type==u"GtkCalendar") {
-                if(!plugin() || !dlsym(plugin(),"sst251_calendar_v1") ||
+                if(!calendarHook251() ||
                    props.count(u"year"_ustr) || props.count(u"month"_ustr) || props.count(u"day"_ustr)) return false;
                 p.kind=CALENDAR251;p.setDate(Date(Date::SYSTEM));
             }
             else if(n.type==u"GtkSpinner") {
-                if(!plugin() || !dlsym(plugin(),"sst251_indicator_v1")) return false;
+                if(!indicatorHook251()) return false;
                 p.kind=BUSY251;
             }
             else if(n.type==u"GtkScale" || n.type==u"GtkScrollbar") {
-                if(!plugin() || !dlsym(plugin(),"sst251_range_v1")) return false;
+                if(!rangeHook251()) return false;
                 p.kind=n.type==u"GtkScale"?RANGE251:SCROLL251;
                 p.rangeState251().vertical=property251(props,u"orientation"_ustr)==u"vertical";
                 p.rangeState251().reverse=property251(props,u"inverted"_ustr)==u"True";
@@ -545,7 +545,7 @@ struct FormModel251 {
                 } else if(!property251(props,u"adjustment"_ustr).isEmpty()) return false;
             }
             else if(n.type==u"GtkTextView") {
-                if(!plugin() || !dlsym(plugin(),"sst251_multiline_v1")) return false;
+                if(!multilineHook251()) return false;
                 if(props.count(u"buffer"_ustr)) {
                     auto* buffer=tree.buffer251(property251(props,u"buffer"_ustr));
                     if(!buffer) return false;
@@ -1037,6 +1037,57 @@ struct FormModel251 {
     static void* plugin(){
         static void* value=dlopen("libvclplug_genlo.so",RTLD_LAZY);
         return value;
+    }
+    // The module handle above lives for the process. Resolve each operation
+    // once on first use, across all generated Weld adapters. Keep the
+    // missing-symbol decision at the caller that knows the widget and form.
+    static void* resolve251(const char* name) {
+        auto* module=plugin();
+        return module?dlsym(module,name):nullptr;
+    }
+    static void* meter_toggleHook251() {
+        static void* const address=resolve251("sst251_meter_toggle_v1");
+        return address;
+    }
+    static void* spinHook251() {
+        static void* const address=resolve251("sst251_spin_v1");
+        return address;
+    }
+    static void* calendarHook251() {
+        static void* const address=resolve251("sst251_calendar_v1");
+        return address;
+    }
+    static void* indicatorHook251() {
+        static void* const address=resolve251("sst251_indicator_v1");
+        return address;
+    }
+    static void* rangeHook251() {
+        static void* const address=resolve251("sst251_range_v1");
+        return address;
+    }
+    static void* multilineHook251() {
+        static void* const address=resolve251("sst251_multiline_v1");
+        return address;
+    }
+    static void* embedded_scrollHook251() {
+        static void* const address=resolve251("sst251_embedded_scroll_v1");
+        return address;
+    }
+    static void* stripHook251() {
+        static void* const address=resolve251("sst251_strip_v1");
+        return address;
+    }
+    static void* drag_sourceHook251() {
+        static void* const address=resolve251("sst251_drag_source_v1");
+        return address;
+    }
+    static void* drop_targetHook251() {
+        static void* const address=resolve251("sst251_drop_target_v1");
+        return address;
+    }
+    static void* resize_popupHook251() {
+        static void* const address=resolve251("sst251_resize_popup");
+        return address;
     }
     int result(int index){
         if(index<fields || size_t(index)>=rows.size()) return -1;

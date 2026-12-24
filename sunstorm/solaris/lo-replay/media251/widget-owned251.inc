@@ -105,8 +105,7 @@ css::uno::Reference<css::datatransfer::dnd::XDropTarget> get_drop_target() overr
     using Create=Target* (*)(void**);
     model->materialize251(part);
     if(!part.dropTarget.is()) {
-        auto* lib=FormModel251::plugin();
-        auto create=lib?reinterpret_cast<Create>(dlsym(lib,"sst251_drop_target_v1")):nullptr;
+        auto create=reinterpret_cast<Create>(FormModel251::drop_targetHook251());
         if(!create) fail251(model->file,part.id,__func__);
         part.dropTarget=css::uno::Reference<Target>(create(&part.ops.target),SAL_NO_ACQUIRE);
         if(!part.dropTarget.is()) fail251(model->file,part.id,__func__);

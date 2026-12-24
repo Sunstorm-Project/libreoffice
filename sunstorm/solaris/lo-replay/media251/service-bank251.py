@@ -51,7 +51,39 @@ def dictionary(program):
     return data, offsets, starts
 
 
+def factory_prefixes(program):
+    """Only spelling fragments are shared. XML still selects the constructor."""
+    buckets = [set() for _ in range(128)]
+    suffix = b'_get_implementation'
+    for part in ('services.rdb', 'services/services.rdb'):
+        for component in ET.parse(program/part).getroot():
+            for impl in component:
+                symbol = impl.get('constructor', '').encode('utf-8')
+                name = impl.attrib['name'].replace('.', '_').encode('ascii')
+                if not symbol or symbol in (name, name+suffix):
+                    continue
+                prefix = symbol.removesuffix(suffix)
+                n = 0
+                while n < min(len(prefix), len(name), 127) and prefix[-1-n] == name[-1-n]:
+                    n += 1
+                prefix = prefix[:len(prefix)-n]
+                if len(prefix) <= 255:
+                    tag = (len(prefix) ^ prefix[-1] ^ (prefix[0] << 1)) & 127 if prefix else 0
+                    buckets[tag].add(prefix)
+    data, starts = bytearray(), []
+    for bucket in buckets:
+        starts.append(len(data))
+        for prefix in sorted(bucket):
+            data.append(len(prefix))
+            data.extend(prefix)
+    starts.append(len(data))
+    if not data or len(data) > 65535:
+        raise ValueError('review factory prefix table')
+    return data, starts
+
+
 def tables(program):
+    factory, factory_starts = factory_prefixes(program)
     data, offsets, starts = dictionary(program)
 
     def array(t, name, values):
@@ -59,7 +91,8 @@ def tables(program):
         return '\n'.join(['    static constexpr unsigned '+t+' '+name+'[] = {', *body, '    };'])
 
     return '\n'.join([array('char', 'bytes', data), array('short', 'prefixes', offsets),
-                      array('short', 'starts', starts), ''])
+                      array('short', 'starts', starts), array('char', 'factoryBytes', factory),
+                      array('short', 'factoryStarts', factory_starts), ''])
 
 
 def catalog(program):
@@ -106,10 +139,11 @@ def catalog(program):
     replace('        bytes.reserve(36864);\n', '')
     section('    unsigned prefix(', '    OUString text(Name key)', '''    // The immutable dictionary and the mutable registry use one hash.
     // Only a full comparison can identify an entry in either table.
+    static unsigned fold251(unsigned h) { return (h ^ (h >> 16)) & 1023; }
     static unsigned bucket(std::u16string_view value) {
         unsigned h = static_cast<unsigned>(value.size());
         for (char16_t c : value) h = 31*h + c;
-        return (h ^ (h >> 16)) & 1023;
+        return fold251(h);
     }
     Name save(std::u16string_view value, unsigned b) {
         if (value.size() <= 255) {
@@ -127,7 +161,28 @@ def catalog(program):
         return sizeof(bytes) + wide.size()-1;
     }
 ''')
-    replace('    Index heads[2048] = {};', '    Index tails[1024] = {};')
+    replace('    Index heads[2048] = {};', '''    // Bootstrap links are one-based. Promote before publishing a link
+    // that cannot fit in 16 bits. Failed allocations leave all links intact.
+    struct Directory {
+        unsigned short compact[1024] = {};
+        std::vector<Index> large;
+        Index get(unsigned b) const {
+            return large.empty() ? compact[b] : large[b];
+        }
+        void prepare(Index next) {
+            if (next > 65535 && large.empty())
+                large.assign(compact, compact + 1024);
+        }
+        void set(unsigned b, Index next) {
+            if (large.empty())
+                compact[b] = static_cast<unsigned short>(next);
+            else
+                large[b] = next;
+        }
+    } tails;
+    // A successful service lookup may reuse its slot while the row lives.
+    // Never shortcut a named implementation, a dynamic provider or a miss.
+    Index recent251[32] = {};''')
     section('    struct Row {', '    static constexpr unsigned char bytes', '''    struct Row {
         Implementation::Origin origin;
         Index detail;
@@ -146,6 +201,9 @@ def catalog(program):
             (here/'service-chains251.inc').read_text())
     for method in ('bool equal(Name key, ', 'bool insert('):
         replace(method+'OUString const& name', method+'std::u16string_view name')
+    replace('std::string_view symbol, bool single) {',
+            'std::string_view symbol, bool single, unsigned prepared = 1024) {')
+    replace('if (!append(name, Named))', 'if (!append(name, Named, prepared))')
     replace('n+m != name.getLength()', 'static_cast<std::size_t>(n+m) != name.size()')
     replace('rows.push_back({slots.size(), origin, 0, Implementation::Form::Explicit, single, false, false});',
             '''const auto first = static_cast<unsigned short>(std::min<Index>(slots.size(), 65535));
@@ -156,21 +214,126 @@ def catalog(program):
     replace('Index i = row.first+1', 'Index i = begin+1')
     replace('''for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
             const Slot& s = slot(i-1);''',
-            '''for (auto it = chain(tails[bucket(name)]); it.current;) {
+            '''for (auto it = chain(tails.get(bucket(name))); it.current;) {
             const Slot s = it.take();''')
     for before, after, count in (
             ('        order(true);\n', '', 3),
             ('for (Index i = heads[bucket(name)]; i;) {\n            auto s = slot(i-1);',
-             'for (auto it = chain(tails[bucket(name)]); it.current;) {\n            auto s = it.take();', 2),
+             'for (auto it = chain(tails.get(bucket(name))); it.current;) {\n            auto s = it.take();', 2),
             ('            i = s.next;\n        }\n        if (auto it = data.services',
              '        }\n        if (auto it = data.services', 2)):
         if text.count(before) != count:
             raise ValueError('review catalog chain consumer '+before)
         text = text.replace(before, after)
+    replace('auto id = text(slot(begin).name);', '''const Name idKey = slot(begin).name;
+        auto id = text(idKey);''')
+    # append interns every spelling, including names outside the fixed bank.
+    replace('equal(child.name, entry->name)', 'child.name == idKey')
+    replace('        Index implementation = 0;', '''        const std::u16string_view query(name);
+        const auto tag = query.empty() ? 0 :
+            (query.size() ^ query.back() ^ (unsigned(query[query.size()/2]) << 1)) & 31;
+        Index& saved = recent251[tag];
+        if (saved) {
+            const Slot prior = slot(saved-1);
+            const auto& row = rows[prior.row()];
+            if (!row.retired && equal(prior.name, query)) {
+                ++hits;
+                return active[row.detail];
+            }
+        }
+        Index implementation = 0;''')
+    replace('''            auto s = it.take();
+            if (!rows[s.row()].retired && equal(s.name, name)) {
+                if (s.kind() == Service)
+                    return open(data, s.row());''', '''            const Index current = it.current;
+            auto s = it.take();
+            if (!rows[s.row()].retired && equal(s.name, name)) {
+                if (s.kind() == Service) {
+                    auto entry = open(data, s.row());
+                    saved = current;
+                    return entry;
+                }''')
     for suffix in (';', ' == name;'):
         replace('if (key & 1)\n            return wide[key >> 1]'+suffix+'\n        Index at = key >> 1;',
                 'if (key >= sizeof(bytes))\n            return wide[key-sizeof(bytes)]'+suffix+
                 '\n        Index at = key;')
+    # getAvailableServiceNames requests names only. Walk the existing
+    # ordered chains without building another map of empty provider lists.
+    section('    void keys(Data const& data, ImplementationMap& values)',
+            '    void trace(Data const& data,', '''    Index keys(Data const& data, OUString* emit) const {
+        Index count = 0;
+        for (unsigned group = 0; group < 1024; ++group) {
+            const auto start = chain(tails.get(group));
+            for (auto it = start; it.current;) {
+                const auto current = it.current;
+                auto s = it.take();
+                if (s.kind() != Service || rows[s.row()].retired)
+                    continue;
+                // Interned names are exact even for custom UTF-16 keys.
+                // First live provider wins, regardless of retired aliases.
+                bool seen = false;
+                for (auto prior = start; prior.current != current;) {
+                    auto p = prior.take();
+                    if (p.kind() == Service && p.name == s.name && !rows[p.row()].retired) {
+                        seen = true;
+                        break;
+                    }
+                }
+                if (!seen) {
+                    if (emit) emit[count] = text(s.name);
+                    ++count;
+                }
+            }
+        }
+        for (auto const& item : data.services) {
+            bool seen = false;
+            for (auto it = chain(tails.get(bucket(item.first))); it.current;) {
+                auto s = it.take();
+                if (s.kind() == Service && !rows[s.row()].retired && equal(s.name, item.first)) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) {
+                if (emit) emit[count] = item.first;
+                ++count;
+            }
+        }
+        return count;
+    }
+''')
+    # The caller still classifies every live XML entry. The low bit selects
+    # exact owned overrides. Other keys encode a one-based constant offset,
+    # seven shared tail bits and the optional standard factory suffix.
+    replace('    std::vector<unsigned char> constructors;\n', '')
+    replace('        constructors.reserve(6144);\n', '')
+    section('        if (prefix.size() > 255 || constructors.size()', '    OString restore(',
+            '''        if (prefix.size() <= 255) {
+            const unsigned tag = prefix.empty() ? 0 :
+                (prefix.size() ^ static_cast<unsigned char>(prefix.back()) ^
+                 (static_cast<unsigned char>(prefix.front()) << 1)) & 127;
+            for (Index at = factoryStarts[tag]; at < factoryStarts[tag+1];
+                 at += 1 + factoryBytes[at]) {
+                if (prefix.size() == factoryBytes[at] &&
+                    prefix == std::string_view(reinterpret_cast<const char*>(
+                        factoryBytes + at + 1), prefix.size()))
+                    return ((at+1) << 9) | (n << 1) | (suffix ? 256 : 0);
+            }
+        }
+        // A custom spelling may contain arbitrary bytes or exceed the
+        // packaged length bound. Own the original, including embedded NULs.
+        literals.emplace_back(symbol.data(), static_cast<sal_Int32>(symbol.size()));
+        return ((literals.size()-1) << 1) | 1;
+    }
+''')
+    replace('auto p = constructors.data() + ((key >> 1)-1);',
+            'auto p = factoryBytes + ((key >> 9)-1);')
+    replace('const auto n = p[1] & 127u;', 'const auto n = (key >> 1) & 127u;')
+    replace('static_cast<char>(p[2+i])', 'static_cast<char>(p[1+i])')
+    replace('if (p[1] & 128)', 'if (key & 256)')
+    replace('static_cast<unsigned long>(constructors.size()),',
+            'static_cast<unsigned long>(sizeof(factoryBytes) + sizeof(factoryStarts)),')
+    replace('static_cast<unsigned long>(constructors.capacity()),', '0ul,')
     replace('storage251 %s %lu %lu %lu %lu %lu %lu', 'storage251 %s %lu %lu %lu 0 %lu %lu ordered')
     replace('static_cast<unsigned long>(bytes.size()),', 'static_cast<unsigned long>(sizeof(bytes)),')
     replace('                static_cast<unsigned long>(bytes.capacity()),\n','')
@@ -193,7 +356,9 @@ def parser(text):
     replace('attrName = reader_.getAttributeValue(false).convertFromUtf8();',
             'attribute.read(reader_.getAttributeValue(false), bool(data_->catalog251));')
     replace('    currentName251_ = attrName;\n', '')
-    replace('catalog251->insert(attrName,', 'catalog251->insert(attribute.view(),')
+    prepared = 'attribute.length ? data_->catalog251->fold251(attribute.hash251) : 1024'
+    replace('catalog251->insert(attrName, origin_, symbol, attrSingleInstance)',
+            'catalog251->insert(attribute.view(), origin_, symbol, attrSingleInstance, '+prepared+')')
     replace('    } else {\n        implementation_ =\n',
             '    } else {\n        auto const& attrName = attribute.owned;\n        implementation_ =\n')
     replace('+ attrName\n', '+ OUString(attribute.view())\n')
@@ -205,7 +370,7 @@ def parser(text):
     }}''', f'''    RegistrationName251 attribute;
     getNameAttribute(attribute);
     if (data_->catalog251) {{
-        data_->catalog251->append(attribute.view(), cppuhelper::ServiceManager::Data::Catalog251::{kind});
+        data_->catalog251->append(attribute.view(), cppuhelper::ServiceManager::Data::Catalog251::{kind}, {prepared});
         return;
     }}
     auto const& name = attribute.owned;''')
@@ -225,15 +390,37 @@ def generate(program, source, target):
     original = (here.parent/'service-catalog.inc').read_text()
     if text.count(original) != 1:
         raise ValueError('review original service manager')
+    # The manager lock spans counting and copying. Neither pass opens
+    # components or invokes callbacks. Keep the original size exception.
+    old = '''    Data::ImplementationMap keys251;
+    if (data_.catalog251)
+        data_.catalog251->keys(data_, keys251);
+    auto const& available251 = data_.catalog251 ? keys251 : data_.services;
+    if (available251.size() > o3tl::make_unsigned(SAL_MAX_INT32)) {'''
+    result = '    return comphelper::mapKeysToSequence(available251);'
+    if text.count(old) != 1 or text.count(result) != 1:
+        raise ValueError('review service enumeration lock and result')
+    text = text.replace(old, '''    const auto count251 = data_.catalog251
+        ? data_.catalog251->keys(data_, nullptr) : data_.services.size();
+    if (count251 > o3tl::make_unsigned(SAL_MAX_INT32)) {''').replace(result, '''    if (!data_.catalog251)
+        return comphelper::mapKeysToSequence(data_.services);
+    css::uno::Sequence<OUString> names251(static_cast<sal_Int32>(count251));
+    if (count251) {
+        auto written = data_.catalog251->keys(data_, names251.getArray());
+        assert(written == count251);
+        (void)written;
+    }
+    return names251;''')
     target.write_text(parser(text.replace(original, catalog(program))))
 
 
 def verify(program):
-    """Check all three tables in the final SPARC image against the shipped XML."""
+    """Check the service and factory tables in the final SPARC image against the shipped XML."""
     import struct
     helper = (program/'libuno_cppuhelpergcc3.so.3').read_bytes()
     data, offsets, starts = dictionary(program)
-    for section in (data, *(struct.pack('>'+str(len(w))+'H', *w) for w in (offsets, starts))):
+    factory, factory_starts = factory_prefixes(program)
+    for section in (data, factory, *(struct.pack('>'+str(len(w))+'H', *w) for w in (offsets, starts, factory_starts))):
         if helper.count(section) != 1:
             raise ValueError('review installed service name bank')
     print(len(data), 'service name bytes,', len(offsets)-1, 'shared prefixes')

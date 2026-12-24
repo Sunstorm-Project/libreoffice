@@ -12,11 +12,10 @@ bool menuExperimental251(const OUString&, const OUString&, css::uno::Reference<c
 
 namespace {
 bool includeRow251(const OUString& aCommandURL, const OUString& rModuleIdentifier,
-                   css::uno::Reference<css::uno::XInterface>* policy = nullptr)
+                   css::uno::Reference<css::uno::XInterface>& policy)
 {
     if (!aCommandURL.isEmpty()
-        && (policy ? menuExperimental251(aCommandURL, rModuleIdentifier, *policy)
-                   : vcl::CommandInfoProvider::IsExperimental(aCommandURL, rModuleIdentifier))
+        && menuExperimental251(aCommandURL, rModuleIdentifier, policy)
         && !officecfg::Office::Common::Misc::ExperimentalMode::get())
         return false;
     return aCommandURL != ".uno:SafeMode"
@@ -33,7 +32,7 @@ sal_uInt16 reserveRows251(const Reference<XIndexAccess>& rows, const OUString& m
     css::uno::Reference<css::uno::XInterface> policy;
     return menuReserve251(rows, module, first, policy,
         [](const OUString& cmd, const OUString& id, css::uno::Reference<css::uno::XInterface>& state) {
-            return includeRow251(cmd, id, &state);
+            return includeRow251(cmd, id, state);
         });
 }
 

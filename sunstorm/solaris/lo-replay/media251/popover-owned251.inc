@@ -18,7 +18,7 @@ void popdown() override {
 void resize_to_request() override {
     if(model->running) {
         using Resize=void(*)(void*);
-        auto resize=reinterpret_cast<Resize>(dlsym(model->plugin(),"sst251_resize_popup"));
+        auto resize=reinterpret_cast<Resize>(FormModel251::resize_popupHook251());
         if(resize) resize(model.get());
     }
 }

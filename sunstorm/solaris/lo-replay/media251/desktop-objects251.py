@@ -291,9 +291,11 @@ def refresh_menus(generated):
     # Only replace those exact fragments. Reject any unreviewed variant.
     for unit, part, stop, *accepted in (
             ('menubarmanager251.cxx', 'menu-plan251.inc', 'MenuBarManager::MenuBarManager(',
+             '4d5eec418429f297eb4de76476e5b4253f5640aed64f5724d945752ffdd0f12a',
              '96486338dde0b89c8a8f6beb9f0f6ea6fe4307118f3b62a1a55aa9db5a86b984',
              '44a9c1f19a940539747e61c6b93ecd0dec9f9bb457e42743c593c67dcade414c'),
             ('menudocumenthandler.cxx', 'menu-rows251.inc', 'void ReadMenuDocumentHandlerBase::initPropertyCommon(',
+             '94a607e28d3bb55deb52a76c78d4f9c9fd843959d21ed5bd01fb8e3517b337b5',
              '1d523001501a7471520d622016404353affc1fe93f2578fe2436ab3bcbeb8141',
              '88478c3dee7ef4da3a6ac3866dca9ea30829bae6992e53271608eebcada82343',
              'e927254e251c6c3546d009a0239b214b86929f1053b93b3141c199b4e2cfbca9')):
@@ -309,7 +311,12 @@ def refresh_menus(generated):
         if prior != current:
             if sha256(prior.encode()).hexdigest() not in accepted:
                 raise ValueError(('unexpected menu fragment', unit))
-            path.write_text(source[:start] + current + source[end:])
+            source = source[:start] + current + source[end:]
+        if unit == 'menubarmanager251.cxx':
+            # Fill is outside the embedded menu-plan fragment. Apply the
+            # same scoped policy to archived and freshly generated managers.
+            source = runpy.run_path(str(here/'menu-plan251.py'))['scope_policy'](source)
+        path.write_text(source)
 
 
 def refresh_motif(src, generated):
@@ -318,7 +325,12 @@ def refresh_motif(src, generated):
     layout = src/'framework/source/layoutmanager/layoutmanager.cxx'
     edit = runpy.run_path(str(here/'motif-layout251.py'))['edit']
     (generated/'layoutmanager.cxx').write_text(edit(layout.read_text()))
-    for header in ('canvas-owned251.hxx', 'canvas-read251.hxx', 'motif-builder251.hxx',
+    # Regenerate generated widget methods from the pinned Weld headers.
+    # An older capture can contain per-adapter dlsym calls.
+    subprocess.run([sys.executable, '-B', 'owned251.py', generated.resolve()],
+                   cwd=here, check=True)
+    for header in ('embedded-scroll251.hxx', 'embedded-strip251.hxx',
+                   'embedded-canvas251.inc', 'canvas-owned251.hxx', 'canvas-read251.hxx', 'motif-builder251.hxx',
                    'owned251.hxx', 'commands-owned251.hxx', 'size-model251.inc'):
         shutil.copyfile(here/header, generated/header)
 
