@@ -220,5 +220,8 @@ for suffix in (' const', ''):
     begin = 'FilterCache::impl_getItemList(EItemType eType)' + suffix + '\n{'
     fc = region(fc, begin, '    switch(eType)', ['osl::MutexGuard aLock(m_aMutex);'],
                 begin + '\n    // Caller holds m_aMutex through use of the returned list.\n')
-for path, source in zip(paths, (fh, fc, ih, th, tc), strict=True):
+base = folder/'basecontainer.cxx'
+fh, fc, tc, basecode = runpy.run_path(str(Path(__file__).with_name('filter-url251.py')))['apply'](
+    fh, fc, tc, base.read_text())
+for path, source in zip(paths + [base], (fh, fc, ih, th, tc, basecode), strict=True):
     path.write_text(source)

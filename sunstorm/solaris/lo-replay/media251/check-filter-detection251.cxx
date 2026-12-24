@@ -32,6 +32,10 @@ struct FilterCache {
         throw css::container::NoSuchElementException();
     }
     void load(int) { std::abort(); }
+    void ensureType251(const OUString& name) {
+        auto row = types.find(name);
+        assert(row == types.end() || row->second.lookup(PROPNAME_NAME));
+    }
     void prepareNamed251(EItemType,const OUString&,bool) { std::abort(); }
     unsigned discovery = 0;
     Collection* source = nullptr;

@@ -20254,3 +20254,35 @@ Leave the original relative prefix, PLT, imported names and exported symbol
 table unchanged. Record the new slot and name totals separately from the
 earlier fixed desktop bindings. Counts do not measure paging or latency.
 No cross-build, guest or hardware result is claimed for these changes.
+
+### Type directory and URL registration work in progress
+
+Run 501 read 185 standard type records on each launch. There was no
+second configuration reader in any of the six logs. Keep the on-demand
+filter list and separate four requests in the type cache.
+
+* For existence, query the live provider or an already registered name.
+* For names, build a directory with the same insertion order as the
+  provider. Preserve the original merge for legacy registrations.
+* For URL detection, index URLPattern, Extensions and Preferred. Decode
+  those three fields directly only on eligible immutable records. Validate
+  all six spans. Keep live, modified and external values on the normal
+  configuration path. Never publish half of a failed URL index.
+* Resolve a selected type's standard fields when examined. Keep full
+  metadata, property searches and writable snapshots available on request.
+
+Apply discovery-keys251.py after group-storage and filter-detect251.py
+after filter-entry as in the existing builds. Both now include the URL
+changes. With the same generated provider and registry as the handoff
+case, run the following in the combined native block with a fresh output
+directory and absolute input paths.
+
+    bash check-filter-discovery251.sh "$provider" "$out" "$registry" routes "$filter"
+
+Compare all 188 normalized suffixes and all wildcard match lists, including
+order, against full descriptors. Require a failed lookup followed by a
+successful retry, 185 projected reads, no stored descriptors during URL
+enumeration, and one selected row after two reads of the same name. Use
+the named-provider, candidate-order, compact and handoff fixtures as well.
+On Solaris compare urlFields251 and discovery251 markers by launch and
+retain the edit, save, reopen, CPU and paging gates. No new measurements yet.

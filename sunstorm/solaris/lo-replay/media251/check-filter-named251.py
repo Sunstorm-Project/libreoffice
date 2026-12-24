@@ -110,6 +110,10 @@ struct FilterCache {
     using CacheItemList = std::map<OUString,CacheItem>;
     CacheItemList m_lFilters;
     void loadDiscovery251();
+    void loadTypeNames251(){assert(m_eFillState & E_CONTAINS_STANDARD);}
+    void ensureType251(const OUString&){assert(m_eFillState & E_CONTAINS_STANDARD);}
+    void invalidateTypes251(){++invalidations;}
+    unsigned invalidations=0;
     bool loadMatching251(EItemType, std::span<const css::beans::NamedValue>);
     using Fields = std::map<int,std::vector<OUString>>;
     Fields m_aStandardProps{{E_READ_STANDARD,{u"Type",u"FilterService",u"DocumentService",u"Flags"}}};
@@ -167,7 +171,7 @@ int main(){
     cold.load(E_CONTAINS_TYPES);
     cold.load(E_CONTAINS_STANDARD);
     cold.load(E_CONTAINS_TYPES);
-    assert(cold.full==1 && cold.m_lTypes==1 && cold.validations==1);
+    assert(cold.full==1 && cold.m_lTypes==1 && cold.validations==1 && cold.invalidations==1);
     cold.load(E_CONTAINS_FILTERS);
     cold.load(E_CONTAINS_FILTERS);
     assert(cold.m_lTypes==1 && cold.filterSets==1 && cold.metadata==1);

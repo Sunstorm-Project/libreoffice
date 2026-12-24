@@ -16,6 +16,7 @@ class StoredItem251
 
 public:
     StoredItem251() = default;
+    bool pendingType251() const { return !m_item && !m_keys.hasElements(); }
     StoredItem251(const StoredItem251& other)
         : m_item(other.m_item ? std::make_unique<CacheItem>(*other.m_item) : nullptr)
         , m_keys(other.m_keys), m_values(other.m_values), m_extra(other.m_extra), m_columns(other.m_columns) {}

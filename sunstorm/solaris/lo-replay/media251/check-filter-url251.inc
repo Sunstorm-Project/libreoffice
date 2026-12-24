@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: MPL-2.0
+#include <com/sun/star/document/CorruptedFilterConfigurationException.hpp>
+#include <osl/mutex.hxx>
+#include <algorithm>
+#include <utility>
+using filter::config::CacheItemList;
+using filter::config::CacheItemRegistration;
+
+// The provider, registration loop, directory and row reader are the
+// production implementations. No implicit request for all types is allowed.
+struct URLProbe251 {
+    // EXTENSION251
+    using EFillState = int;
+    enum { E_CONTAINS_STANDARD=1, E_CONTAINS_METADATA251=32, E_TYPE_NAMES251=128,
+           E_URL_INDEX251=256, E_TYPE, E_PROVIDER_TYPES };
+    const OUString CFGSET_TYPES = u"Types"_ustr;
+    osl::Mutex m_aMutex;
+    int m_eFillState = E_CONTAINS_METADATA251;
+    unsigned m_typeRevision251 = 0, opens = 0, reads = 0;
+    Collection* source = nullptr;
+    Reference<css::container::XNameAccess> package;
+    CacheItemList m_lTypes;
+    ExtensionIndex251 m_lExtensions2Types;
+    CacheItemRegistration m_lURLPattern2Types;
+    bool m_typesChanged251 = true;
+    void impl_validateAndOptimize() { std::abort(); }
+    void load(int flag) { assert(flag == E_CONTAINS_METADATA251); }
+    auto impl_openConfig(int kind) {
+        assert(kind == E_PROVIDER_TYPES);
+        ++opens;
+        return package;
+    }
+    auto impl_standard251(const Reference<css::container::XNameAccess>&, int kind,
+                          const OUString& name) {
+        assert(kind == E_TYPE);
+        ++reads;
+        return readRow(*source, name, false);
+    }
+    auto getItemNames(int kind) {
+        assert(kind == E_TYPE);
+        std::vector<OUString> result;
+        for (auto const& row : m_lTypes) result.push_back(row.first);
+        return result;
+    }
+    // METHODS251
+};
+
+int main()
+{
+    // SETUP251
+    URLProbe251 cache;
+    cache.source = &types;
+    rtl::Reference<RootAccess> root(new RootAccess(components,
+        u"/org.openoffice.TypeDetection.Types"_ustr, u"en-US"_ustr, false));
+    assert(root->queryInterface(cppu::UnoType<css::container::XNameAccess>::get()) >>= cache.package);
+    assert(cache.package.is());
+    const auto base = properties();
+    const auto typeNames = types.root->getElementNames();
+    const auto absent = u"no-such-type-251"_ustr;
+    assert(typeNames.getLength() == 185);
+    assert(cache.hasType251(nullptr) && cache.hasType251(&typeNames[0]));
+    assert(!cache.hasType251(&absent) && cache.m_lTypes.empty() && cache.reads == 0);
+    const auto start = __sanitizer_get_current_allocated_bytes();
+    cache.loadTypeNames251();
+    assert(cache.m_lTypes.size() == 185 && cache.reads == 0);
+    // Force a provider failure before publication, then retry on the live set.
+    auto good = cache.package;
+    assert(filters.root->queryInterface(cppu::UnoType<css::container::XNameAccess>::get())
+           >>= cache.package);
+    try {
+        cache.loadURL251();
+        assert(false);
+    } catch (const css::document::CorruptedFilterConfigurationException&) {}
+    assert(!(cache.m_eFillState & URLProbe251::E_URL_INDEX251));
+    assert(cache.m_lURLPattern2Types.empty());
+    cache.package = good;
+    cache.loadURL251();
+    const auto retained = __sanitizer_get_current_allocated_bytes() - start;
+    const auto opened = cache.opens;
+    cache.loadTypeNames251();
+    cache.loadURL251();
+    assert(cache.opens == opened && properties() == base && cache.reads == 0);
+    for (const auto& entry : cache.m_lTypes) assert(entry.second.pendingType251());
+    const auto first = cache.m_lTypes.begin()->first;
+    cache.ensureType251(first);
+    cache.ensureType251(first);
+    assert(cache.reads == 1 && !cache.m_lTypes.at(first).pendingType251());
+    CacheItemList complete;
+    for (const auto& name : types.root->getElementNames())
+        complete.emplace(name, readRow(types, name, false));
+    CacheItemRegistration suffixes, patterns;
+    for (const auto& [name, row] : complete) {
+        auto preferred = row.getUnpackedValueOrDefault(PROPNAME_PREFERRED, false);
+        const OUString fields[] = {PROPNAME_EXTENSIONS, PROPNAME_URLPATTERN};
+        for (auto const& field : fields) {
+            Sequence<OUString> list;
+            row.getValue(field) >>= list;
+            for (auto const& key : std::as_const(list)) {
+                auto& matches = field == PROPNAME_EXTENSIONS ?
+                    suffixes[key.toAsciiLowerCase()] : patterns[key];
+                if (std::find(matches.begin(), matches.end(), name) == matches.end())
+                    matches.insert(preferred ? matches.begin() : matches.end(), name);
+            }
+        }
+    }
+    assert(suffixes.size() == 188 && patterns == cache.m_lURLPattern2Types);
+    auto actual = cache.m_lURLPattern2Types.begin();
+    for (const auto& pair : patterns) assert((actual++)->first == pair.first);
+    for (const auto& [ext, expected] : suffixes) {
+        std::vector<OUString> found;
+        cache.m_lExtensions2Types.each(ext, [&](auto const& key) { found.push_back(key); });
+        assert(found == expected);
+    }
+    std::printf("URL directory %zu bytes, %zu suffixes, %zu patterns, %u selected rows\n",
+                retained, suffixes.size(), patterns.size(), cache.reads);
+}

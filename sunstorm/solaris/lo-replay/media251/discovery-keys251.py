@@ -60,6 +60,7 @@ def apply(root):
             out[i] = parser.field251(prop->getStaticType(), xmlreader::Span(xml.data()+start, size),
                                      separator == ';');
         }'''))
+    runpy.run_path(str(here/'url-fields251.py'))['apply'](root)
 
 
 if __name__ == '__main__':

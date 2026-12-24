@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: MPL-2.0
+// A presence query needs neither the ordered directory nor any properties.
+// The metadata pass includes legacy registrations. Edits on private copies
+// still use BaseContainer's working cache instead of this provider.
+bool FilterCache::hasType251(const OUString* name)
+{
+    osl::MutexGuard lock(m_aMutex);
+    load(E_CONTAINS_METADATA251);
+    if (name ? m_lTypes.find(*name) != m_lTypes.end() : !m_lTypes.empty())
+        return true;
+    css::uno::Reference<css::container::XNameAccess> root(
+        impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
+    try
+    {
+        css::uno::Reference<css::container::XNameAccess> types(
+            root->getByName(CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
+        if (m_lTypes.empty() && !types->hasElements())
+            throw css::uno::Exception(u"The list of types is empty."_ustr, nullptr);
+        return !name || types->hasByName(*name);
+    }
+    catch (const css::uno::Exception& ex)
+    {
+        throw css::document::CorruptedFilterConfigurationException(
+            "filter configuration, caught: " + ex.Message, nullptr, ex.Message);
+    }
+}
+
+// Keep provider insertion order even if one type is opened before URL
+// detection. A directory entry without a payload is a name, not a descriptor.
+void FilterCache::loadTypeNames251()
+{
+    osl::MutexGuard lock(m_aMutex);
+    if (m_eFillState & (E_CONTAINS_STANDARD | E_TYPE_NAMES251))
+        return;
+    load(E_CONTAINS_METADATA251);
+    if (!m_lTypes.empty())
+    {
+        // Merge current registrations over legacy ones in the original order.
+        load(E_CONTAINS_STANDARD);
+        return;
+    }
+    css::uno::Reference<css::container::XNameAccess> root(
+        impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
+    CacheItemList directory;
+    try
+    {
+        css::uno::Reference<css::container::XNameAccess> types(
+            root->getByName(CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
+        for (const auto& name : types->getElementNames())
+            directory.try_emplace(name);
+        if (directory.empty())
+            throw css::uno::Exception(u"The list of types is empty."_ustr, nullptr);
+    }
+    catch (const css::uno::Exception& ex)
+    {
+        throw css::document::CorruptedFilterConfigurationException(
+            "filter configuration, caught: " + ex.Message, nullptr, ex.Message);
+    }
+    if (m_eFillState & (E_CONTAINS_STANDARD | E_TYPE_NAMES251))
+        return;
+    if (!m_lTypes.empty())
+    {
+        load(E_CONTAINS_STANDARD);
+        return;
+    }
+    m_lTypes.swap(directory);
+    m_eFillState = static_cast<EFillState>(m_eFillState | E_TYPE_NAMES251);
+}
+
+void FilterCache::loadURL251()
+{
+    osl::MutexGuard lock(m_aMutex);
+    loadTypeNames251();
+    if (m_eFillState & E_CONTAINS_STANDARD)
+    {
+        if (m_typesChanged251)
+            impl_validateAndOptimize();
+        return;
+    }
+    if (m_eFillState & E_URL_INDEX251)
+        return;
+    css::uno::Reference<css::container::XNameAccess> root(
+        impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
+    // No iterator across a provider call. Build both indexes off to the
+    // side so failed reads can be retried without partial registrations.
+    const auto names = getItemNames(E_TYPE);
+    ExtensionIndex251 extensions;
+    CacheItemRegistration patterns;
+    const css::uno::Sequence<OUString> keys{
+        PROPNAME_URLPATTERN, PROPNAME_EXTENSIONS, PROPNAME_PREFERRED};
+    const auto generation = m_typeRevision251;
+    try
+    {
+        css::uno::Reference<css::container::XNameAccess> types(
+            root->getByName(CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
+        for (const auto& name : names)
+        {
+            css::uno::Reference<css::beans::XMultiPropertySet> item(
+                types->getByName(name), css::uno::UNO_QUERY_THROW);
+            const auto values = item->getPropertyValues(keys);
+            if (values.getLength() != 3)
+                throw css::uno::RuntimeException(u"Bad type registration for "_ustr + name);
+            css::uno::Sequence<OUString> urls, suffixes;
+            bool preferred = false;
+            values[0] >>= urls;
+            values[1] >>= suffixes;
+            values[2] >>= preferred;
+            registerURL251(extensions, patterns, name, suffixes, urls, preferred, names.size());
+        }
+    }
+    catch (const css::uno::Exception& ex)
+    {
+        throw css::document::CorruptedFilterConfigurationException(
+            "filter configuration, caught: " + ex.Message, nullptr, ex.Message);
+    }
+    if (m_eFillState & (E_CONTAINS_STANDARD | E_URL_INDEX251))
+        return;
+    if (generation != m_typeRevision251)
+        throw css::uno::RuntimeException(u"Type registrations changed during URL discovery"_ustr);
+    m_lExtensions2Types = std::move(extensions);
+    m_lURLPattern2Types.swap(patterns);
+    m_eFillState = static_cast<EFillState>(m_eFillState | E_URL_INDEX251);
+}
