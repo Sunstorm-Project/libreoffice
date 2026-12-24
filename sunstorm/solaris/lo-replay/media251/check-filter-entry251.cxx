@@ -49,6 +49,25 @@ int main()
         PROPNAME_URLPATTERN, PROPNAME_EXTENSIONS, PROPNAME_PREFERRED, PROPNAME_CLIPBOARDFORMAT };
     const Sequence<OUString> filterKeys{ PROPNAME_TYPE, PROPNAME_FILTERSERVICE,
         PROPNAME_DOCUMENTSERVICE, PROPNAME_FLAGS };
+    // Include all-constant, dense and partially packed rows. Empty lists of
+    // another element type must never be canonicalized to string lists.
+    for (unsigned mask = 0; mask < 64; ++mask) {
+        Sequence<Any> data{Any(), Any(OUString()), Any(Sequence<OUString>{}),
+                           Any(Sequence<OUString>{}), Any(false), Any(OUString())};
+        CacheItem expected;
+        expected[PROPNAME_NAME] <<= key;
+        for (int i = 0; i != 6; ++i) {
+            if (mask & (1u << i))
+                data.getArray()[i] = i == 2 ? Any(Sequence<sal_Int32>{}) : Any(key);
+            expected[typeKeys[i]] = data.getConstArray()[i];
+        }
+        StoredItem251 row(typeKeys, data, Any(key));
+        auto clone = row;
+        data.getArray()[0] <<= sal_Int32(-1);
+        compare(clone, expected);
+        row.edit()[PROPNAME_PREFERRED] <<= true;
+        compare(clone, expected);
+    }
     for (int kind = 0; kind != 4; ++kind)
     {
         bool type = kind == 0;
@@ -81,7 +100,8 @@ int main()
                 values.realloc(4); // A void provider field is absent from the descriptor.
         }
         StoredItem251 entry(fields, values, extra);
-        assert(entry.lookup(fields.getConstArray()[0]) == &values.getConstArray()[0]);
+        if (!type)
+            assert(entry.lookup(fields.getConstArray()[0]) == &values.getConstArray()[0]);
         if (kind == 1) {
             Sequence<OUString> raw;
             assert((values.getConstArray()[3] >>= raw) && raw.getLength() == 2);

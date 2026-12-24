@@ -1,3 +1,56 @@
+// Share only exact typed constants. In particular a void property is
+// distinct from an empty list, an empty string and a false boolean.
+static const css::uno::Any* typeConstants251()
+{
+    static const css::uno::Any constants[] = {
+        css::uno::Any(), css::uno::Any(OUString()),
+        css::uno::Any(css::uno::Sequence<OUString>()),
+        css::uno::Any(false), css::uno::Any(true)
+    };
+    return constants;
+}
+
+void StoredItem251::compactType251()
+{
+    const auto* constants = typeConstants251();
+    const auto* values = m_values.getConstArray();
+    sal_uInt32 columns = 0;
+    sal_Int32 kept = 0;
+    for (sal_Int32 i = 0; i < 6; ++i)
+    {
+        const auto& v = values[i];
+        unsigned code;
+        switch (v.getValueTypeClass())
+        {
+            case css::uno::TypeClass_VOID: code = 8; break;
+            case css::uno::TypeClass_STRING: code = v == constants[1] ? 9 : 0; break;
+            case css::uno::TypeClass_SEQUENCE:
+                code = v.getValueType() == constants[2].getValueType() && v == constants[2] ? 10 : 0;
+                break;
+            case css::uno::TypeClass_BOOLEAN: code = v == constants[3] ? 11 : 12; break;
+            default: code = 0; break;
+        }
+        if (!code) code = ++kept;
+        columns |= code << (4*i);
+    }
+    if (kept > 4) return;
+    // The sequence can still be shared with a caller or an override.
+    // Copy just the retained values and leave that snapshot untouched.
+    css::uno::Sequence<css::uno::Any> packed(kept);
+    auto* out = packed.getArray();
+    for (sal_Int32 i = 0; i < 6; ++i)
+        if (!(columns & (8u << (4*i)))) *out++ = values[i];
+    m_values = std::move(packed);
+    m_columns = columns;
+}
+
+const css::uno::Any& StoredItem251::field251(sal_Int32 index) const
+{
+    if (!m_columns) return m_values[index];
+    const unsigned code = (m_columns >> (4*index)) & 15;
+    return code >= 8 ? typeConstants251()[code - 8] : m_values[code - 1];
+}
+
 const css::uno::Any* StoredItem251::lookup(const OUString& key) const
 {
     if (m_item)
@@ -9,9 +62,9 @@ const css::uno::Any* StoredItem251::lookup(const OUString& key) const
         return m_extra.getValueTypeClass() == css::uno::TypeClass_STRING ? &m_extra : nullptr;
     if (key == PROPNAME_FLAGS)
         return m_extra.getValueTypeClass() == css::uno::TypeClass_LONG ? &m_extra : nullptr;
-    for (sal_Int32 i = 0; i != m_values.getLength(); ++i)
+    for (sal_Int32 i = 0; i != m_keys.getLength(); ++i)
         if (key == m_keys[i])
-            return &m_values[i];
+            return &field251(i);
     return nullptr;
 }
 
@@ -34,10 +87,10 @@ CacheItem StoredItem251::snapshot() const
     // Preserve insertion order for the original hash and packed UNO sequences.
     if (const auto* name = lookup(PROPNAME_NAME))
         item[PROPNAME_NAME] = *name;
-    for (sal_Int32 i = 0; i != m_values.getLength(); ++i)
+    for (sal_Int32 i = 0; i != m_keys.getLength(); ++i)
     {
         if (m_keys[i] != PROPNAME_FLAGS)
-            item[m_keys[i]] = m_values[i];
+            item[m_keys[i]] = field251(i);
         else if (m_extra.hasValue())
             item[PROPNAME_FLAGS] = m_extra;
     }

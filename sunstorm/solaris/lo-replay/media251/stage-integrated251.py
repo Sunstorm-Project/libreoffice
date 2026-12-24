@@ -68,7 +68,7 @@ def arguments(argv):
         'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
         'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
         'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
-        'shared-classes', 'desktop-records', 'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
+        'shared-classes', 'local-classes', 'desktop-records', 'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
     )
     inputs = (
         ('extension-config', 'config_extensions.h'), ('type-layout', 'registry'),
@@ -156,6 +156,32 @@ def replace(out, paths, rel, data):
     paths[rel] = expected
 
 
+# The native bitmap callback changed signature without changing pointer
+# size. A mixed desktop/plugin pair must be rejected before installation.
+pixel_api = {'sst251_form_v30', 'sst251_begin_form_v30', 'sst251_popup_v4',
+             'sst251_embedded_canvas_v2'}
+span_api = {'sst251_form_v31', 'sst251_begin_form_v31', 'sst251_popup_v5',
+            'sst251_embedded_canvas_v3'}
+
+
+def motif_contract(old, new):
+    require(all(getattr(old, k) == getattr(new, k)
+                for k in ('needed', 'refs', 'weak_refs', 'soname')),
+            'Motif dependencies changed')
+    if old.defs != new.defs:
+        require(old.defs - new.defs == pixel_api and new.defs - old.defs == span_api,
+                'unexpected Motif export change')
+
+
+def check_canvas_pair(root, current):
+    exports = audit['Image'](root/'libvclplug_genlo.so').defs
+    desktop = (root/'soffice.bin').read_bytes()
+    known = pixel_api | span_api
+    requested = {key for key in known if key.encode('ascii') + b'\0' in desktop}
+    require(requested == exports & known and requested in (pixel_api, span_api)
+            and (not current or requested == span_api), 'mixed Motif canvas interfaces')
+
+
 def link_desktop(args, out, paths):
     require(args.direct_registrations and args.private_tables and args.relative_runs,
             'resident core requires a verified integrated control')
@@ -209,9 +235,14 @@ def link_desktop(args, out, paths):
     if args.shared_classes:
         classes = runpy.run_path(str(here/'shared-classes251.py'))
         apply(classes['prepare'](out, args.sdk, args.service_reads, args.desktop_records))
+    if args.local_classes:
+        local = runpy.run_path(str(here/'local-classes251.py'))
+        apply(local['prepare'](out, args.sdk))
 
 
 def assemble(args):
+    require(not args.local_classes or args.desktop_records,
+            'local class bindings require the final shared class layout')
     require(not args.desktop_records or args.service_reads,
             'desktop records require service reads')
     require(not args.service_reads or args.shared_classes,
@@ -630,8 +661,7 @@ def assemble(args):
             rel = program/'libvclplug_genlo.so'
             prior = out/rel
             old,new = (audit['Image'](path) for path in (prior,args.motif_metrics))
-            require(all(getattr(old,k)==getattr(new,k) for k in ('defs','needed','refs','weak_refs')),
-                    'Motif module interface changed')
+            motif_contract(old, new)
             replace(out, paths, rel, args.motif_metrics.read_bytes())
         # Relinking the signature provider restores its upstream curl dependency.
         curl = runpy.run_path(str(here/'curl-stage251.py'))
@@ -817,6 +847,8 @@ def assemble(args):
             replace(out, paths, rel, direct['resolve'](out/program, (out/rel).read_bytes()))
         if args.resident_core:
             link_desktop(args, out, paths)
+            if args.motif_metrics:
+                check_canvas_pair(out/program, args.local_classes)
         if args.registry_unwind:
             runpy.run_path(str(here/'service-bank251.py'))['verify'](out/program)
         if args.tag_demand:

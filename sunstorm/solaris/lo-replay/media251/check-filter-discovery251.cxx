@@ -185,6 +185,10 @@ try {
     auto loaded = __sanitizer_get_current_allocated_bytes();
     filters.repeat();
     types.repeat();
+#ifdef SST251_SECOND_READER
+    // The second scan admits type rows. The third must reuse all of them.
+    types.repeat();
+#endif
     assert(properties() == afterTypes);
     auto repeated = __sanitizer_get_current_allocated_bytes();
     std::printf("discovery requests %u CPU ticks %ld/%ld\n", scanRequests,
@@ -208,6 +212,10 @@ try {
     types.expand();
     filters.repeat();
     types.repeat();
+#ifdef SST251_SECOND_READER
+    // The second scan admits type rows. The third must reuse all of them.
+    types.repeat();
+#endif
     auto expanded = __sanitizer_get_current_allocated_bytes();
     std::printf("%zu\n", properties());
     std::printf("group storage initial requests %u expanded bytes %zu group bytes %zu\n",

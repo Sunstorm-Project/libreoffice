@@ -1,7 +1,7 @@
 #!/bin/bash
 # Link the actual generated configmgr objects against the native build libraries.
 set -euo pipefail
-# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields|sharing|detection [original shared]
+# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields|handoff|sharing|detection|compact [original shared]
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$(cd "$1" && pwd)
 out=$(cd "$2" && pwd)
@@ -29,8 +29,9 @@ libraries=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.s
 test -d "$3/res"
 export CONFIGURATION_LAYERS="xcsxcu:file://$3 res:file://$3"
 printf '%s\n' "${objects[@]/%.o/.cxx}" | xargs -P4 -n1 c++ "${flags[@]}" -c
-if [[ $4 == sharing || $4 == detection ]]; then
+if [[ $4 == sharing || $4 == detection || $4 == compact ]]; then
     check=$here/check-filter-${4}251.py
+    if [[ $4 == compact ]]; then check=$here/check-filter-sharing251.py; fi
     if [[ $4 == detection ]]; then libraries+=(-l:libtllo.so); fi
     for f in "${objects[@]}"; do test -f "${f##*/}"; done
     for pair in "original:$5" "shared:$6"; do
@@ -40,8 +41,20 @@ if [[ $4 == sharing || $4 == detection ]]; then
         c++ "${flags[@]}" -I"$cache" -no-pie "$name.cxx" "$cache/cacheitem.cxx" \
             ./*.o "${libraries[@]}" -o "test-$name"
     done
-    python3 "$check" --compare
+    if [[ $4 == compact ]]; then
+        python3 "$check" --compact
+    else
+        python3 "$check" --compare
+    fi
     exit 0
+fi
+if [[ $4 == handoff ]]; then
+    flags+=(-DSST251_SECOND_READER)
+    expected='filters=243 types=370 reuse=428 expanded=428 direct=0'
+    indexed=613
+else
+    expected='filters=243 types=185 reuse=428 expanded=428 direct=0'
+    indexed=428
 fi
 c++ "${flags[@]}" -no-pie "$here/check-filter-discovery251.cxx" ./*.o \
     "${libraries[@]}" -o test-discovery
@@ -51,12 +64,12 @@ case "$4" in
     prior) grep -Ex 'live properties ([0-9]+) [0-9]+ ([0-9]+) \2' counts.log
            test "$(grep -c '^record251 ' trace.log)" = 428
            if grep -q '^discovery251 ' trace.log; then exit 1; fi ;;
-    current|fields) grep -Ex 'live properties ([0-9]+) \1 \1 [0-9]+' counts.log
-             grep -Fx 'discovery251 filters=243 types=185 reuse=428 expanded=428 direct=0' trace.log ;;
+    current|fields|handoff) grep -Ex 'live properties ([0-9]+) \1 \1 [0-9]+' counts.log
+             grep -Fx "discovery251 $expected" trace.log ;;
     *) exit 2 ;;
 esac
-if test "$4" = fields;then
-    grep -Fx 'discovery251 indexed=428' trace.log
+if [[ $4 == fields || $4 == handoff ]];then
+    grep -Fx "discovery251 indexed=$indexed" trace.log
     # A registry argument may itself be a symlink. Copy its contents,
     # then verify the mutation target is private before injecting damage.
     mkdir damaged

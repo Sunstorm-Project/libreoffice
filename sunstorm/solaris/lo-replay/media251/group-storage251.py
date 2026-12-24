@@ -101,6 +101,13 @@ GroupNode::~GroupNode() {}'''))
          ('''    if (!record251_) return {};
     return record251_->standard;''', '''    pending = pending251();
     if (!pending) return {};
+    if (names.getLength() == 6 && state251_.fields && !state251_.scanned
+        && pending->standard.hasElements()) {
+        auto result = pending->standard;
+        pending->standard = css::uno::Sequence<css::uno::Any>();
+        state251_.scanned = true;
+        return result;
+    }
     return pending->standard;'''),
          ('''    if (!record251_) return;
     auto& record = *record251_;''', '''    auto* pending = pending251();
@@ -116,6 +123,7 @@ GroupNode::~GroupNode() {}'''))
          ('auto& record = static_cast<GroupNode*>(i->second.get())->record251_;',
           '''auto& group = *static_cast<GroupNode*>(i->second.get());
     auto* record = group.pending251();
+    group.state251_.scanned = false;
     auto& indexed = group.state251_.fields;'''),
          ('part->next.reset(new FilterPart251{sourceFile251, span, layer, {}});',
           '''part->next.reset(new FilterPart251{

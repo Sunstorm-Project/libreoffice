@@ -20223,3 +20223,34 @@ Run check-native251.py and the canvas and parent cache sanitizer fixtures
 with the combined batch. Check clipped, mirrored and bottom-up bitmaps,
 palette changes, symbolic icons, menu rebuilds, and cleanup on failure.
 Keep run 499 as the lower-read reference. No measurements for this source yet.
+
+### File type retention and local class bindings under development
+
+Each of the six archived run 501 office logs recorded 185 indexed type
+projections and zero reuse. The original filter cache shared the sequence,
+so removing the provider reference alone could not free the data. In the
+combined recipe hand off the first indexed type projection, cache on a
+second read and keep the original full-record path for edits. Store exact
+typed constants separately from ordinary fields. Keep custom values, key
+order and the distinction between void and typed empty lists.
+
+Use the group-storage transformation and the normal filter-named build.
+Run check-filter-entry251.sh and check-filter-discovery251.sh handoff,
+including the third type pass. Expect 613 indexed reads and 428 cache
+hits in the repeated-scan fixture. Run the latter script in compact mode
+with the preceding and current filter sources as arguments five and six
+against the same new provider. Charge all filter rows against first-scan
+type savings. Compare subsequent scans separately as they deliberately
+exercise a second reader. Repeat the complete value, edit and failure checks.
+
+The ss2 profile performs module-relative placement after shared classes.
+Use the same stage-integrated251.py ss2 profile with only
+local_classes set to False for the pre-local control. Disable local_classes
+also in diagnostic builds that stop before desktop_records. Verify the
+shared class stage against this control and run check-local-classes251.py
+CONTROL FINAL SDK... for the last step. No standalone tool, executable,
+external reference, adjusted address or duplicate definition is eligible.
+Leave the original relative prefix, PLT, imported names and exported symbol
+table unchanged. Record the new slot and name totals separately from the
+earlier fixed desktop bindings. Counts do not measure paging or latency.
+No cross-build, guest or hardware result is claimed for these changes.

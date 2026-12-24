@@ -54,6 +54,9 @@ public:
     // words in either state, including a shared context for pending data.
     bool loading = false;
     bool fields = false;
+    // The first type scan hands its sequence to the filter cache. Retain
+    // a configuration copy only after observing an actual second reader.
+    bool scanned = false;
     GroupState251() noexcept : members() {}
     GroupState251(GroupState251 const&) = delete;
     GroupState251& operator=(GroupState251 const&) = delete;
@@ -83,7 +86,7 @@ public:
         assert(pending);
         record.~FilterRecord251();
         ::new (static_cast<void*>(&members)) NodeMap();
-        pending = loading = fields = false;
+        pending = loading = fields = scanned = false;
         members.take251(complete);
     }
 };

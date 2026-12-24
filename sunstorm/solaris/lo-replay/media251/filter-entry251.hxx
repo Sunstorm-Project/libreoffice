@@ -9,12 +9,16 @@ class StoredItem251
     // Types add Name (string). Filters substitute Flags (long) for
     // the provider's list of names, or omit the field when it is void.
     css::uno::Any m_extra;
+    // Six four-bit selectors. Zero for an ordinary, uncompressed row.
+    sal_uInt32 m_columns = 0;
+    void compactType251();
+    const css::uno::Any& field251(sal_Int32 index) const;
 
 public:
     StoredItem251() = default;
     StoredItem251(const StoredItem251& other)
         : m_item(other.m_item ? std::make_unique<CacheItem>(*other.m_item) : nullptr)
-        , m_keys(other.m_keys), m_values(other.m_values), m_extra(other.m_extra) {}
+        , m_keys(other.m_keys), m_values(other.m_values), m_extra(other.m_extra), m_columns(other.m_columns) {}
     StoredItem251(StoredItem251&&) = default;
     StoredItem251& operator=(StoredItem251&&) = default;
     StoredItem251& operator=(const StoredItem251& other)
@@ -36,6 +40,8 @@ public:
         assert(m_values.getLength() == m_keys.getLength());
         assert(!m_extra.hasValue() || m_extra.getValueTypeClass() == css::uno::TypeClass_STRING
                || m_extra.getValueTypeClass() == css::uno::TypeClass_LONG);
+        if (m_values.getLength() == 6 && m_extra.getValueTypeClass() == css::uno::TypeClass_STRING)
+            compactType251();
     }
 
     const css::uno::Any* lookup(const OUString& key) const;

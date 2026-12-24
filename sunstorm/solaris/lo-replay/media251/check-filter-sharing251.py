@@ -86,7 +86,7 @@ def render(tree, target):
 ''')
 
 
-def compare():
+def compare(compact=False):
     runs = {}
     cases = ['original', 'shared']
     for _ in range(10):
@@ -106,6 +106,18 @@ def compare():
                 if len(values) != 10:
                     raise ValueError(values)
                 print(name, group, n+1, *(statistics.median(col) for col in zip(*values)))
+            if compact:
+                # Both consumers see the same provider. Charge the new
+                # filter row size against the first type scan savings.
+                if group == 'type' and n == 0:
+                    for case in cases:
+                        totals = [x[1]+y[1] for x, y in zip(runs[case,'filter',0],
+                                                           runs[case,'type',0], strict=True)]
+                        if case == 'original':
+                            control = min(totals)
+                        elif max(totals) >= control:
+                            raise ValueError('no first-scan working set reduction')
+                continue
             if group == 'filter':
                 if max(row[1] for row in b) >= min(row[1] for row in a):
                     raise ValueError('retained filter cost')
@@ -116,7 +128,9 @@ def compare():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['--compare']:
+    if sys.argv[1:] == ['--compact']:
+        compare(True)
+    elif sys.argv[1:] == ['--compare']:
         compare()
     else:
         render(*map(Path, sys.argv[1:]))
