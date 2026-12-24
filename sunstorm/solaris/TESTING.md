@@ -20312,3 +20312,36 @@ inputs before and after module-local binding verified 4,187 slots and
 Counts describe the installed set, not one application launch.
 Launcher and package checks passed. SHA256SUMS digest
 `700fafa29a8615c804671e26999587310892cf2bd6ab35b67c71684e32502df8`.
+
+### SS2 run 503, integrated package 502 (c8951832c)
+
+QEMU Solaris 2.5.1, 16 MiB total, 8-bit display, 4 MiB/s disk cap.
+Installation used a separate 64 MiB guest. The 16 MiB session opened,
+edited, navigated, saved and reopened Calc, Writer and Draw sequentially.
+All 3,240 installed files verified. The replay matched 31 phases, 271 file
+records and 17 content probes. Against 501, 22 of 25 frames were identical.
+Differences were confined to two-pixel-wide regions in Writer edit and
+break and Draw select, consistent with caret timing. All 104 archived
+checksums passed. No physical hardware measurement.
+
+| Run | Guest reads MiB | Included swap reads MiB | App CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 501 | 1127.649 | 237.555 | 88.605 | 132686 | 9644 | 3584 |
+| 503 | 1075.089 | 222.066 | 86.435 | 126221 | 9532 | 3576 |
+
+| App | Open 501 s | Open 503 s | Reopen 501 s | Reopen 503 s |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 107.91 | 107.98 | 112.70 | 132.74 |
+| Writer | 88.05 | 104.08 | 116.90 | 117.05 |
+| Draw | 116.73 | 132.72 | 132.73 | 104.71 |
+
+Startup accounted for 51.888 MiB of the net 52.560 MiB read reduction.
+Interaction reads increased 2.607 MiB. Repeated installed code and lookup
+reads fell by 12,432,720 and 8,225,269 bytes respectively with read-ahead.
+Launch wall time increased in aggregate. One paired run cannot attribute
+a change to a particular optimization or establish repeatability.
+
+All six launches still reported 185 indexed types and zero reuse.
+No urlFields251 marker appeared. Investigate the full enumeration caller
+before crediting URL projection with any guest savings. This remains a
+functional demonstration with heavy paging.
