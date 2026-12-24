@@ -87,8 +87,22 @@ int main()
         cache.m_lFrameLoaders.clear();
     }
     // Force a provider failure before publication, then retry on the live set.
+    const css::beans::NamedValue ods{PROPNAME_EXTENSIONS,
+        css::uno::Any(Sequence<OUString>{u"ods"_ustr})};
+    const css::beans::NamedValue clipboard{PROPNAME_CLIPBOARDFORMAT,
+        css::uno::Any(u"StarWriter 8"_ustr)};
+    const css::beans::NamedValue missingField{PROPNAME_CLIPBOARDFORMAT,
+        css::uno::Any(absent)};
+    const css::beans::NamedValue multiple{PROPNAME_EXTENSIONS,
+        css::uno::Any(Sequence<OUString>{u"ods"_ustr, absent})};
+    std::vector<OUString> matched{absent};
     auto good = cache.package;
     cache.package.set(static_cast<css::container::XNameAccess*>(filters.root.get()), css::uno::UNO_QUERY_THROW);
+    try {
+        cache.matchTypeField251(ods, matched);
+        assert(false);
+    } catch (const css::document::CorruptedFilterConfigurationException&) {}
+    assert(matched.size() == 1 && matched.front() == absent);
     try {
         cache.loadURL251();
         assert(false);
@@ -96,6 +110,18 @@ int main()
     assert(!(cache.m_eFillState & URLProbe251::E_URL_INDEX251));
     assert(cache.m_lURLPattern2Types.empty());
     cache.package = good;
+    auto checkFields = [&] {
+        std::vector<std::vector<OUString>> result;
+        for (auto const* query : {&ods, &clipboard, &missingField, &multiple}) {
+            assert(cache.matchTypeField251(*query, matched));
+            result.push_back(matched);
+        }
+        assert(!result[0].empty() && result[2].empty() && result[3].empty());
+        return result;
+    };
+    auto coldMatches = checkFields();
+    assert(cache.reads == 0 && properties() == base);
+    for (const auto& row : cache.m_lTypes) assert(row.second.pendingType251());
     cache.loadURL251();
     const auto retained = __sanitizer_get_current_allocated_bytes() - start;
     const auto openedCount = cache.opens;
@@ -108,9 +134,19 @@ int main()
     cache.ensureType251(first);
     assert(cache.opens == openedCount + 1);
     assert(cache.reads == 1 && !cache.m_lTypes.at(first).pendingType251());
+    assert(checkFields() == coldMatches && cache.reads == 1);
     CacheItemList complete;
     for (const auto& name : types.root->getElementNames())
         complete.emplace(name, readRow(types, name, false));
+    size_t index = 0;
+    for (auto const* query : {&ods, &clipboard, &missingField, &multiple}) {
+        std::vector<OUString> expected;
+        for (const auto& name : cache.getItemNames(URLProbe251::E_TYPE))
+            if (complete.at(name).matches(std::span(query, 1), true))
+                expected.push_back(name);
+        assert(expected == coldMatches.at(index++));
+    }
+    assert(checkFields() == coldMatches);
     CacheItemRegistration suffixes, patterns;
     for (const auto& [name, row] : complete) {
         auto preferred = row.getUnpackedValueOrDefault(PROPNAME_PREFERRED, false);

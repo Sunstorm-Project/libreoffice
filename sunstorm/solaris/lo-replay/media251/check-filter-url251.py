@@ -15,8 +15,8 @@ if query.count('loadURL251()') != 1 or query.count('detectFlatForURL(') != 1 or 
 fixture = runpy.run_path(str(here/'check-filter-sharing251.py'))['fixture'](cache)
 head, setup = fixture.split('int main()\n{')
 parts = []
-for method in ('hasType251', 'registerURL251', 'loadTypeNames251', 'loadURL251', 'ensureType251'):
-    start = source.index(('bool' if method == 'hasType251' else 'void')+' FilterCache::'+method+'(')
+for method in ('hasType251', 'matchTypeField251', 'registerURL251', 'loadTypeNames251', 'loadURL251', 'ensureType251'):
+    start = source.index(('bool' if method in ('hasType251', 'matchTypeField251') else 'void')+' FilterCache::'+method+'(')
     parts.append(source[start:source.index('\n}', start)+2].replace('FilterCache::', ''))
 start = source.index('    css::uno::Sequence<OUString> loaderTypes251;')
 end = source.index('    OUString sLogOut', start)

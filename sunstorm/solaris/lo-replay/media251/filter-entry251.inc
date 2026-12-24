@@ -68,6 +68,11 @@ const css::uno::Any* StoredItem251::lookup(const OUString& key) const
     return nullptr;
 }
 
+bool StoredItem251::matchesValue251(const css::uno::Any& request, const css::uno::Any& value)
+{
+    return isSubSet(request, value);
+}
+
 bool StoredItem251::matches(std::span<const css::beans::NamedValue> props, bool required) const
 {
     for (const auto& prop : props)

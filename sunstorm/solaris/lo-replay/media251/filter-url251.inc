@@ -129,3 +129,57 @@ void FilterCache::loadURL251()
     m_lURLPattern2Types.swap(patterns);
     m_eFillState = static_cast<EFillState>(m_eFillState | E_URL_INDEX251);
 }
+
+// SfxFilterMatcher asks for one clipboard format or extension. Preserve
+// directory order and UNO subset semantics, including multi-value requests.
+// Never publish a partially enumerated result across a provider callback.
+bool FilterCache::matchTypeField251(const css::beans::NamedValue& prop,
+                                    std::vector<OUString>& keys)
+{
+    if (prop.Name != PROPNAME_EXTENSIONS && prop.Name != PROPNAME_CLIPBOARDFORMAT)
+        return false;
+    osl::MutexGuard lock(m_aMutex);
+    loadTypeNames251();
+    if (m_eFillState & E_CONTAINS_STANDARD)
+        return false; // Full and legacy directories already own all fields.
+
+    const auto revision = m_typeRevision251;
+    auto names = getItemNames(E_TYPE);
+    const css::uno::Sequence<OUString> field{prop.Name};
+    std::vector<OUString> hits;
+    css::uno::Reference<css::container::XNameAccess> root(
+        impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
+    try
+    {
+        css::uno::Reference<css::container::XNameAccess> types(
+            root->getByName(CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
+        for (const auto& name : names)
+        {
+            {
+                auto row = m_lTypes.find(name);
+                if (row != m_lTypes.end() && !row->second.pendingType251())
+                {
+                    if (row->second.matches(std::span(&prop, 1), true))
+                        hits.push_back(name);
+                    continue;
+                }
+            }
+            css::uno::Reference<css::beans::XMultiPropertySet> item(
+                types->getByName(name), css::uno::UNO_QUERY_THROW);
+            const auto value = item->getPropertyValues(field);
+            if (value.getLength() != 1)
+                throw css::uno::RuntimeException(u"Bad type registration for "_ustr + name);
+            if (StoredItem251::matchesValue251(prop.Value, value[0]))
+                hits.push_back(name);
+        }
+    }
+    catch (const css::uno::Exception& ex)
+    {
+        throw css::document::CorruptedFilterConfigurationException(
+            "filter configuration, caught: " + ex.Message, nullptr, ex.Message);
+    }
+    if (revision != m_typeRevision251)
+        throw css::uno::RuntimeException(u"Type registrations changed during matching"_ustr);
+    keys.swap(hits);
+    return true;
+}

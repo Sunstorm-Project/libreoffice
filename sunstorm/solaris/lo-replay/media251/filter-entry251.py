@@ -19,6 +19,12 @@ ih = replace(ih, '#include <span>', '#include <span>\n#include <memory>\n#includ
 anchor = '/** @short  represent an item list'
 ih = replace(ih, anchor, (media/'filter-entry251.hxx').read_text() + '\n' + anchor)
 ih = replace(ih, 'CacheItem > CacheItemList;', 'StoredItem251 > CacheItemList;')
+# Mutable Sequence iterators detach shared UNO storage. The two inputs
+# here are read-only and often shared by every row in a type search.
+ic = '#include <utility>\n' + ic
+ic = replace(ic, 'uno_s2.begin()', 'std::as_const(uno_s2).begin()')
+ic = replace(ic, 'uno_s2.end()', 'std::as_const(uno_s2).end()')
+ic = replace(ic, 'elem : uno_s1)', 'elem : std::as_const(uno_s1))')
 anchor = 'bool CacheItem::haveProps('
 ic = replace(ic, anchor, (media/'filter-entry251.inc').read_text() + '\n' + anchor)
 fh = replace(fh, 'CacheItem& impl_getItem(', 'StoredItem251& impl_getItem(')

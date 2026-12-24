@@ -57,6 +57,7 @@ public:
         T result{};
         return value && (*value >>= result) ? result : def;
     }
+    static bool matchesValue251(const css::uno::Any&, const css::uno::Any&);
     bool matches(std::span<const css::beans::NamedValue> props, bool required) const;
     CacheItem snapshot() const;
     CacheItem& edit()

@@ -20473,3 +20473,21 @@ cold and already populated rows, retry after a failed complete read
 and removal during provider callbacks. Compare the six discovery
 counters and per-launch reads against run 505. These source changes
 do not establish which caller caused first-launch enumeration.
+
+### Single-field type discovery for extension and clipboard queries
+
+Pending integrated build and qualification. Rebuild both configmgr and
+filterconfig together. SfxFilterMatcher uses a single NamedValue for
+Extensions or ClipboardFormat. The shared cache now reads that column
+through the live provider, retains directory order and compares values
+with the same subset operator as full descriptors. The registry parser
+validates the complete field index and decodes only the requested value.
+Existing complete records and transactional views keep their own state.
+The counters predicateFields251, urlFields251 and discovery251 distinguish
+these reads from URL registration and complete standard rows.
+
+Include check-filter-url251.py in the combined provider fixture. Compare
+ordered results for cold, mixed and hydrated rows with the full 185-row
+reference. Include a missing field value, two-extension subset and
+provider exception before publication. Compare first launch and reopen
+separately across all three applications before attributing any savings.

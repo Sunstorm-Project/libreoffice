@@ -16,6 +16,7 @@ def apply(header, cache, detect, base):
     header = sub(header, '        void loadDiscovery251();', '''        void loadDiscovery251();
         bool hasType251(const OUString* name);
         void loadTypeNames251();
+        bool matchTypeField251(const css::beans::NamedValue&, std::vector<OUString>&);
         void loadURL251();''')
     header = sub(header, '        bool m_typesChanged251 = true;', '''        bool m_typesChanged251 = true;
         unsigned m_typeRevision251 = 0;
@@ -169,6 +170,12 @@ def apply(header, cache, detect, base):
         OUString name;
         if ((lProperties[0].Value >>= name) && GetTheFilterCache().hasType251(&name))
             lKeys.push_back(name);
+        aLock.unlock();
+        return new ::comphelper::OEnumerationByName(this, std::move(lKeys));
+    }
+    if (!m_pFlushCache && m_eType == FilterCache::E_TYPE && lProperties.getLength() == 1 &&
+        GetTheFilterCache().matchTypeField251(lProperties[0], lKeys))
+    {
         aLock.unlock();
         return new ::comphelper::OEnumerationByName(this, std::move(lKeys));
     }
