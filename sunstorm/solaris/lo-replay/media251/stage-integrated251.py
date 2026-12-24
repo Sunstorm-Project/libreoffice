@@ -761,7 +761,8 @@ def assemble(args):
         if b'org.openoffice.Setup.Migration.SupportedVersions.set251' in config_image:
             split = runpy.run_path(str(here/'demand-trees251.py'))
             registry = Path('libreoffice/share/registry')
-            for leaf, body in split['plan'](out/registry).items():
+            services = b'org.openoffice.Office.UI.WindowContentFactories' in config_image
+            for leaf, body in split['plan'](out/registry, service_trees=services).items():
                 rel = registry/leaf
                 if args.cde_palette and leaf == 'org.openoffice.Office.UI.ColorScheme.ColorSchemes.set251':
                     body = cde_colors(body)

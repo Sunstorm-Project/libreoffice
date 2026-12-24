@@ -74,6 +74,20 @@ XML
     UBSAN_OPTIONS=halt_on_error=1 ./test-branches --factories "$3" "$4" "$fixture"
     exit 0
 fi
+if [[ ${6:-} == service-trees ]]; then
+    fixture=$(mktemp -d "$out/trees.XXXXXXXX")
+    cp -R "$4" "$fixture/trial"
+    python3 -IB "$here/check-service-trees251.py" "$3" "$fixture/trial" "$fixture/reference"
+    mkdir -p "$fixture/overlay/res"
+    cat >"$fixture/overlay/res/test.xcd" <<'XML'
+<oor:data xmlns:oor="http://openoffice.org/2001/registry">
+<oor:component-data oor:package="org.openoffice.Office" oor:name="Chart">
+<node oor:name="ErrorProperties"><prop oor:name="ErrorRectangle"><value>true</value></prop></node>
+</oor:component-data></oor:data>
+XML
+    UBSAN_OPTIONS=halt_on_error=1 ./test-branches --service-trees "$fixture/reference" "$fixture/trial" "$fixture/overlay"
+    exit 0
+fi
 if [[ ${6:-} == toolbar ]]; then
     fixture=$(mktemp -d "$out/toolbar.XXXXXXXX")
     mkdir "$fixture/res"

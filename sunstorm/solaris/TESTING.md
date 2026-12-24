@@ -20003,3 +20003,48 @@ and 31,502 allocated bytes before, 14 and 7,090 after. Writer Default
 added six on first access and zero on repeat. This isolated sanitizer
 fixture measures allocations, not editor RSS. Full application callers
 may request more layouts. QEMU and physical results remain pending.
+
+### Defer 13 independent service configuration trees (497)
+
+From the 496 source tree run config-node-build251.sh in service-trees
+mode. Repeat the document links and ordered pair review from 496.
+The four controls reproduced 496. Only the configuration links changed.
+All 911 matched functions passed placement checks. Ordered text grew
+936 bytes, writable data and BSS were unchanged. With the same SDK,
+stage the 496 inputs with just those five configuration binaries
+replaced. Both sets of 3,769 digests passed. The 230 office images,
+16 SDK dependencies and six host launcher cases passed.
+
+Package SHA256SUMS digest
+083214a5bc28378ba05aa5e2cd1efbeb3165ee3973568f1c47d816367ec556c9.
+The package grew from 3,227 to 3,240 files. Only libconfigmgrlo.so,
+main.xcd and lingucomponent.xcd changed among existing files. Each
+additional file contains one component with its defaults in layer
+order. The startup main.xcd shrank from 143,087 to 127,346 bytes.
+Keep the dependency on main in the original linguistic module.
+
+Use the complete 496 and 497 registry directories. An initial macOS
+transfer introduced AppleDouble XML files and the parser rejected
+._draw.xcd. Discard that fixture. Transfer using tar --disable-copyfile
+--no-xattrs. The clean host fixture matched the final staged registry
+byte for byte. From media251 run
+
+    bash check-filter-discovery251.sh "$lists" "$native" "$after" fields
+    bash check-schema-branches251.sh "$lists" "$native" "$before" "$after" - service-trees
+
+The sanitizer run covered all 428 discovery rows, missing providers,
+bad fields and overrides. The independent registry comparison checked
+13 schemas and 12 component-data records. The Linux host test compared
+33 component and template paths, 87 groups and 106 properties against
+the eager XML. Inotify observed no opens of these trees through Common
+Misc, one open event per first component access and none on repeat.
+Chart failed when hidden, loaded after restoration and accepted an
+ErrorRectangle override in a later layer.
+
+Run each version's test-branches --cost "$bench" Common Misc with
+the same absolute bench symlink aimed at its corresponding registry.
+At the parent marker live properties fell from 419 to 381 and host
+sanitizer allocated bytes from 445,831 to 425,897. First and repeat
+were 449,927 and 429,993 respectively for the two builds, unchanged
+between passes. These are fixture results. Actual editor startup can
+request some of these trees. QEMU paging and physical tests pending.

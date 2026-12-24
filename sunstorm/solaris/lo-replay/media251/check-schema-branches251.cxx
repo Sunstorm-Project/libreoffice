@@ -21,6 +21,11 @@
 #include <fstream>
 #include <sstream>
 #include <vector>
+#ifdef __linux__
+#include <sys/inotify.h>
+#include <unistd.h>
+#include <cerrno>
+#endif
 
 using namespace configmgr;
 using Ref = rtl::Reference<Node>;
@@ -247,6 +252,85 @@ try
         std::puts("Factory identities, fields, overrides and finalized service verified");
         return 0;
     }
+#ifdef __linux__
+    if (argc == 5 && std::string_view(argv[1]) == "--service-trees")
+    {
+        rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);
+        layers(argv[2]);
+        Components prior(context(left.get()));
+        std::ifstream list(std::string(argv[2]) + "/keys");
+        std::vector<std::string> paths;
+        for (std::string line; std::getline(list,line);)
+            paths.push_back(line);
+        assert(paths.size() == 33);
+        int events = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+        assert(events >= 0 && inotify_add_watch(events,argv[3],IN_OPEN) >= 0);
+        auto checkOpen = [&](const std::string& expected) {
+            unsigned count = 0;
+            alignas(inotify_event) char buf[4096];
+            for (;;)
+            {
+                auto n = ::read(events,buf,sizeof buf);
+                if (n == -1 && errno == EAGAIN) break;
+                assert(n > 0);
+                for (ssize_t i = 0; i < n;)
+                {
+                    auto event = reinterpret_cast<const inotify_event*>(buf+i);
+                    assert(!(event->mask & IN_Q_OVERFLOW));
+                    if (event->len)
+                        for (const auto& path : paths)
+                            if (path.starts_with("component ") && path.substr(10)+".tree251" == event->name)
+                            {
+                                assert(expected == event->name);
+                                ++count;
+                            }
+                    i += sizeof(*event) + event->len;
+                }
+            }
+            assert(expected.empty() ? !count : count == 1);
+        };
+        layers(argv[3]);
+        Components trial(context(right.get()));
+        auto read = [](Components& c, const std::string& path) -> Ref {
+            if (path.starts_with("templates ")) return lookup(c,path);
+            return c.resolvePathRepresentation("/" + OUString::fromUtf8(path.substr(10)),
+                                               nullptr, nullptr, nullptr);
+        };
+        // Only the scratch registry can be modified by this test.
+        std::string file = std::string(argv[3]) + "/org.openoffice.Office.Chart.tree251";
+        auto saved = file + ".saved";
+        assert(std::rename(file.c_str(),saved.c_str()) == 0);
+        assert(lookup(trial,"component org.openoffice.Office.Common Misc").is());
+        checkOpen({});
+        bool failed = false;
+        try { read(trial,"component org.openoffice.Office.Chart"); }
+        catch (css::uno::Exception const&) { failed = true; }
+        assert(std::rename(saved.c_str(),file.c_str()) == 0 && failed);
+        std::string last;
+        for (const auto& path : paths)
+        {
+            auto a = read(prior,path);
+            auto b = read(trial,path);
+            auto key = path.substr(10);
+            if (path.starts_with("templates ")) key.resize(key.find(' '));
+            checkOpen(key == last ? "" : key + ".tree251");
+            last = key;
+            compare(prior,trial,a,b);
+            assert(b == read(trial,path));
+            checkOpen({});
+        }
+        close(events);
+        OUString url = "file://" + OUString::fromUtf8(argv[3]);
+        rtl::Bootstrap::set(u"CONFIGURATION_LAYERS"_ustr,
+            "xcsxcu:" + url + " res:" + url + " res:file://" + OUString::fromUtf8(argv[4]));
+        Components edited(context(right.get()));
+        auto flag = lookup(edited,"component org.openoffice.Office.Chart ErrorProperties ErrorRectangle");
+        assert(static_cast<PropertyNode*>(flag.get())->getValue(edited) == Any(true));
+        assert(left->requests.empty() && right->requests.empty());
+        std::printf("%zu paths, %u groups and %u properties matched\n",paths.size(),groups,props);
+        return 0;
+    }
+#endif
     if (argc == 3 && std::string_view(argv[1]) == "--invalid-toolbar")
     {
         rtl::Reference<MissingProvider> provider(new MissingProvider);

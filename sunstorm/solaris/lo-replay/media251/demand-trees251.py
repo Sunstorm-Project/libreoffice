@@ -121,33 +121,63 @@ def project(node, raw, header, output):
     return raw
 
 
-def plan(root):
-    pieces = {k: [] for k in sorted(deferred)}
+# Private trees with no outside template consumers. The linguistic
+# overlay has a single explicit dependency on the main registry.
+linguistic = office+'Linguistic'
+services = {office+k for k in (
+    'Chart', 'Events', 'ExtensionDependencies', 'Java', 'Labels',
+    'Scripting', 'UI.GlobalSettings', 'UI.WindowContentFactories', 'Views',
+)} | {linguistic, 'org.openoffice.TypeDetection.UISort',
+     'org.openoffice.ucb.Hierarchy', 'org.openoffice.ucb.Store'}
+
+
+def extend(src):
+    path = src/'components.cxx'
+    text = path.read_text()
+    count = len(trees['sources'])+len(deferred)
+    allowed = ' || '.join('key=="'+k+'"' for k in sorted(deferred))
+    extra = ' || '.join('key=="'+k+'"' for k in sorted(services))
+    for old,new in [(allowed,allowed+' || '+extra),
+                    (f'treeCount251 != {count} ||',f'treeCount251 != {count+len(services)} ||')]:
+        require(text.count(old) == 1, old)
+        text = text.replace(old,new)
+    path.write_text(text)
+
+
+def plan(root, *, service_trees=False):
+    selected = deferred | services if service_trees else deferred
+    pieces = {k: [] for k in sorted(selected)}
     result = {}
     existing = {f.name for f in root.glob('*.tree251')}
     require(existing == {k+'.tree251' for k in trees['sources']}, 'review input component set')
     for x in root.iterdir():
         if x.suffix in ('.optional', '.lazy', '.tree251', '.panels251', '.set251'):
-            require(x.stem not in deferred, x)
+            require(x.stem not in selected, x)
             for node in ET.parse(x).iter():
-                require(node.get(ns+'component') not in deferred, x)
+                require(node.get(ns+'component') not in selected, x)
     for f in sorted(root.rglob('*.xcd'), key=lambda x: (x.name != 'main.xcd', x)):
         raw = f.read_bytes()
         tree = ET.fromstring(raw)
         header = trees['root_tag'](raw)
         for node in tree.iter():
-            require(node.get(ns+'component') not in deferred, ('cross-component', f))
+            require(node.get(ns+'component') not in selected, ('cross-component', f))
 
         def move(match):
             rec = match[0]
             node, = ET.fromstring(header+rec+b'</oor:data>')
             key = trees['key'](node)
-            if key in deferred:
+            if key in selected:
                 if f.parent != root:
                     require(node.tag == data and not len(node) and not (node.text or '').strip()
                             and set(node.attrib) == {name, ns+'package'}, ('localized data', key))
                 else:
-                    require(f.name == 'main.xcd' or key == embedding, ('changed layers', key))
+                    if key == linguistic:
+                        require(f.name in ('main.xcd','lingucomponent.xcd'), ('linguistic layer',f))
+                        if f.name == 'lingucomponent.xcd':
+                            require([d.attrib for d in tree.findall('dependency')] == [{'file':'main'}],
+                                    'linguistic dependencies')
+                    else:
+                        require(f.name == 'main.xcd' or key == embedding, ('changed layers', key))
                     pieces[key].append((f.name, header, rec, node))
                 return b''
             if node.tag == data and key in {k[0] for k in branches}:
@@ -164,7 +194,7 @@ def plan(root):
         expected = []
         for node in tree:
             key = trees['key'](node)
-            if key in deferred:
+            if key in selected:
                 continue
             if node.tag == data:
                 for path in branches:
@@ -180,6 +210,9 @@ def plan(root):
     for k, rows in pieces.items():
         require(rows and rows[0][0] == 'main.xcd' and rows[0][3].tag == schema
                 and all(n.tag == data for _, _, _, n in rows[1:]), k)
+        if k == linguistic:
+            require([row[0] for row in rows] == ['main.xcd']+['lingucomponent.xcd']*4,
+                    'linguistic layer order')
         if k == embedding:
             # Cross-module order is irrelevant only for disjoint replacements.
             used = set()
@@ -205,4 +238,7 @@ def plan(root):
 
 
 if __name__ == '__main__':
-    patch(Path(sys.argv[1]))
+    if sys.argv[1:] and sys.argv[1] == '--services':
+        extend(Path(sys.argv[2]))
+    else:
+        patch(Path(sys.argv[1]))
