@@ -20541,3 +20541,40 @@ for class objects, interior pointers, guards and storage. The checker
 compares the original symbol and addend with the relative result and
 challenges ownership and addend errors for each category. Compare final
 startup and reopen behavior to 505 separately. Pending combined validation.
+
+### Integrated build 506
+
+Combined the post-505 lookup, configuration, instrumentation and SPARC
+binding changes. The MIME reader writes through Sequence::getArray and
+uses bounded scans to retain the original libc import set. The named
+fixture has separate cold lookup state and the route fixture includes
+the complete NamedValue declaration.
+
+Rebuilt the private registry and ten filter objects. Repeating the
+filter recipe reproduced the 421,448-byte library. The handoff,
+override, missing-provider, invalid-field retry, named and route
+fixtures passed. Full logical output for 243 filters (2,673 values)
+and 185 types (1,850 values) matched the 502 registry control used
+by 504. SHA256 of the logical output
+
+    730910a24fb70af2e97beef9f4a62fb17c9b522811788cca6336ab536525f046
+
+The route fixture exercised 189 suffixes and 12 patterns, selecting
+one standard row before bulk comparison. Each of the four timed
+categories reached 185 reads in the host fixture. Only compare SAL
+times within a process. Host fixture time origins differ from soffice.
+
+Replaced the two document library families in the 504 inputs and
+refreshed the desktop name order. All 3,769 input checks passed.
+Control and candidate used identical inputs. The final comparison
+verified 4,230 class slots, 120 storage slots, 47 initialization
+guards and 88 vtable interior pointers. Across 52 libraries the total
+rose from 4,187 to 4,485 slots and 2,066 to 2,276 names. This counts
+the whole package, including providers that may remain unused.
+
+All 3,240 paths and modes matched 504. The exercise selector changed
+only by the four additional trace labels. The other 22 changes were
+within the permitted program cohort. Launcher checks, source checks
+and installation image verification passed. SHA256SUMS digest
+
+    640e0a4cfd5de20ef5d7818c534973ff6a3508fee32ba4f16dfe65d7a24acdb2

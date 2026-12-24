@@ -271,17 +271,17 @@ int main(){
     missing.entries.empty=false;
     missing.load(E_CONTAINS_FILTERS);
     assert(missing.filterSets==2 && !missing.m_lTypes && !missing.validations);
-    FilterCache cold;
-    cold.types.try_emplace(n);
-    cold.fail=true;
-    try {cold.prepareNamed251(E_TYPE,n,true);assert(false);}
+    FilterCache coldDescriptor;
+    coldDescriptor.types.try_emplace(n);
+    coldDescriptor.fail=true;
+    try {coldDescriptor.prepareNamed251(E_TYPE,n,true);assert(false);}
     catch(const css::document::CorruptedFilterConfigurationException&){}
-    assert(cold.types.at(n).pendingType251());
-    cold.fail=false;
-    cold.prepareNamed251(E_TYPE,n,true);
-    cold.prepareNamed251(E_TYPE,n,true);
-    assert(cold.reads==2 && cold.types.at(n).at(u"Extensions")==9);
-    assert(cold.types.at(n).at(PROPNAME_MEDIATYPE)==42);
+    assert(coldDescriptor.types.at(n).pendingType251());
+    coldDescriptor.fail=false;
+    coldDescriptor.prepareNamed251(E_TYPE,n,true);
+    coldDescriptor.prepareNamed251(E_TYPE,n,true);
+    assert(coldDescriptor.reads==2 && coldDescriptor.types.at(n).at(u"Extensions")==9);
+    assert(coldDescriptor.types.at(n).at(PROPNAME_MEDIATYPE)==42);
     FilterCache c;
     c.types[n][u"Extensions"]=7;
     c.prepareNamed251(E_TYPE,n,false);

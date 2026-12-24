@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+#include <com/sun/star/beans/NamedValue.hpp>
 #include <com/sun/star/document/CorruptedFilterConfigurationException.hpp>
 #include <osl/mutex.hxx>
 #include <comphelper/sequence.hxx>

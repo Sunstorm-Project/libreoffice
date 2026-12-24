@@ -13,28 +13,34 @@ static css::uno::Sequence<css::uno::Any> mediaField251(FilterRecord251& record)
 
     std::string_view body(part.span.begin, part.span.length);
     constexpr std::string_view key = R"(<prop oor:name="MediaType")";
-    auto pos = body.find(key);
+    // Keep the same libc imports as the SPARC registry reader.
+    while (!body.empty() && !body.starts_with(key)) body.remove_prefix(1);
+    if (!body.empty()) body.remove_prefix(key.size());
     auto layer = part.context->layer;
     auto finalLayer = prop->getFinalized();
     css::uno::Sequence<css::uno::Any> result(1);
-    if (pos == std::string_view::npos || body.substr(pos + key.size()).starts_with("/>")
+    if (body.empty() || body.starts_with("/>")
         || prop->getLayer() > layer || (finalLayer != Data::NO_LAYER && finalLayer <= layer))
     {
-        result[0] = *prop->localValue251();
+        result.getArray()[0] = *prop->localValue251();
     }
     else
     {
-        body.remove_prefix(pos + key.size());
         constexpr std::string_view prefix = "><value>";
         if (!body.starts_with(prefix)) badFields251();
         body.remove_prefix(prefix.size());
-        auto size = body.find_first_of("<&\r\n\t");
+        size_t size = 0;
+        while (size < body.size() && body[size] != '<')
+        {
+            char c = body[size++];
+            if (c == '&' || c == '\r' || c == '\n' || c == '\t') badFields251();
+        }
         if (size > 65535 || !body.substr(size).starts_with("</value></prop>"))
             badFields251();
         ValueParser parser(layer);
         auto& pool = part.context->data->recordText251;
         parser.text251 = pool.take();
-        result[0] = parser.field251(TYPE_STRING,
+        result.getArray()[0] = parser.field251(TYPE_STRING,
             xmlreader::Span(body.data(), static_cast<sal_Int32>(size)), false);
         pool.put(std::move(parser.text251));
     }
