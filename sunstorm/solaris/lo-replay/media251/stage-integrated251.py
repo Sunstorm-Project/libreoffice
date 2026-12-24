@@ -495,8 +495,11 @@ def assemble(args):
                 groups.append('schema251')
                 if args.resident_core and b'menurows251 %s ' in (args.resident_core/'soffice.bin').read_bytes():
                     groups.append('menurows251')
-                if b'discovery251 filters=' in selected[program/'libconfigmgrlo.so'].read_bytes():
-                    groups.append('discovery251')
+                config_trace = selected[program/'libconfigmgrlo.so'].read_bytes()
+                for label in ('discovery251', 'urlFields251', 'predicateFields251',
+                              'mediaField251', 'typeRead251'):
+                    if label.encode() + b' ' in config_trace:
+                        groups.append(label)
                 text = text.replace(original, '^('+'|'.join(groups)+')')
                 target.write_text(text)
                 subprocess.run(['bash', '-n', target], check=True)

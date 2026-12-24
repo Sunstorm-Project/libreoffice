@@ -46,12 +46,25 @@ static void checkRecords251(Collection& group, sal_Int32 expected) {
     for (auto const& key : keys) {
         emitText251(key);
         auto item = group.open(key);
+        Sequence<Any> media, extensions, clipboard;
+        if (expected == 185) {
+            media = item->getPropertyValues({u"MediaType"_ustr});
+            extensions = item->getPropertyValues({u"Extensions"_ustr});
+            clipboard = item->getPropertyValues({u"ClipboardFormat"_ustr});
+        }
         Reference<css::container::XNameAccess> access(item, UNO_QUERY_THROW);
         auto names = access->getElementNames();
         assert(names.hasElements());
         auto values = item->getPropertyValues(names);
         assert(values.getLength() == names.getLength());
         assert(item->getPropertyValues(names) == values);
+        if (expected == 185) {
+            assert(media.getLength() == 1 && extensions.getLength() == 1 && clipboard.getLength() == 1);
+            auto full = item->getPropertyValues(
+                {u"MediaType"_ustr, u"Extensions"_ustr, u"ClipboardFormat"_ustr});
+            assert(full.getLength() == 3 && full[0] == media[0] &&
+                   full[1] == extensions[0] && full[2] == clipboard[0]);
+        }
         for (sal_Int32 i = 0; i < names.getLength(); ++i) {
             emitText251(names[i]);
             emitValue251(values[i]);

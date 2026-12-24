@@ -110,13 +110,17 @@ int main()
     assert(!(cache.m_eFillState & URLProbe251::E_URL_INDEX251));
     assert(cache.m_lURLPattern2Types.empty());
     cache.package = good;
+    const css::beans::NamedValue mime{PROPNAME_MEDIATYPE,
+        css::uno::Any(u"application/vnd.oasis.opendocument.text"_ustr)};
+    const css::beans::NamedValue mimeAbsent{PROPNAME_MEDIATYPE, css::uno::Any(absent)};
     auto checkFields = [&] {
         std::vector<std::vector<OUString>> result;
-        for (auto const* query : {&ods, &clipboard, &missingField, &multiple}) {
+        for (auto const* query : {&ods, &clipboard, &missingField, &multiple, &mime, &mimeAbsent}) {
             assert(cache.matchTypeField251(*query, matched));
             result.push_back(matched);
         }
         assert(!result[0].empty() && result[2].empty() && result[3].empty());
+        assert(!result[4].empty() && result[5].empty());
         return result;
     };
     auto coldMatches = checkFields();
@@ -146,6 +150,16 @@ int main()
                 expected.push_back(name);
         assert(expected == coldMatches.at(index++));
     }
+    assert(checkFields() == coldMatches);
+    // Requesting UIName forces the ordinary layered record reader. Compare
+    // MIME matches with that path, independently of the projected fields.
+    std::vector<OUString> expectedMedia;
+    for (const auto& name : cache.getItemNames(URLProbe251::E_TYPE)) {
+        auto fields = types.open(name)->getPropertyValues({PROPNAME_MEDIATYPE, u"UIName"_ustr});
+        assert(fields.getLength() == 2);
+        if (fields[0] == mime.Value) expectedMedia.push_back(name);
+    }
+    assert(expectedMedia == coldMatches[4]);
     assert(checkFields() == coldMatches);
     CacheItemRegistration suffixes, patterns;
     for (const auto& [name, row] : complete) {

@@ -32,6 +32,8 @@ with TemporaryDirectory() as folder:
         # stands in for the serial device. Other writes truncate that file.
         if name=='exercise251.sh':
             marked = 'export SST251_UI_TRACE=1' in text
+            config = recipes/'libreoffice/program/libconfigmgrlo.so'
+            capture_types = config.is_file() and b'typeRead251 ' in config.read_bytes()
             text = ''.join(line.replace('>'+str(root/'serial'), '>>'+str(root/'trace'))
                            if line.lstrip().startswith("egrep '^(pending251|") else line
                            for line in text.splitlines(keepends=True))
@@ -62,6 +64,12 @@ case "$target" in
     *.odg) echo "editdefaults251 created=60 possible=60" ;;
 esac
 echo "editdefaults251other ignored"
+echo "discovery251 indexed=185"
+echo "typeRead251 standard 2 4175"
+echo "urlFields251 185"
+echo "mediaField251 185"
+echo "predicateFields251 185"
+echo "typeRead251extra ignored"
 echo "$PWD $target" >> "$ROOT/targets"
 /bin/sleep 0.1
 test "$FAIL" != office || exit 5''')
@@ -81,9 +89,15 @@ test "$FAIL" != office || exit 5''')
     if marked:
         for_count = ['unregistered', 'created=0', 'created=60']
         trace = (root/'trace').read_text().splitlines()
+        extra = []
+        if capture_types:
+            extra = ['discovery251 indexed=185', 'typeRead251 standard 2 4175',
+                     'urlFields251 185', 'mediaField251 185', 'predicateFields251 185']
+        elif 'discovery251' in (recipes/'exercise251.sh').read_text():
+            extra = ['discovery251 indexed=185']
         assert trace == [line for state in for_count for _ in range(2)
                          for line in ('drawing251 created=88 possible=249',
-                                      f'editdefaults251 {state} possible=60')], trace
+                                      f'editdefaults251 {state} possible=60', *extra)], trace
     assert len((root/'reports').read_text().splitlines())==15
     subprocess.run([media/'office-run.sh','writer'],env=env,check=True,stdout=subprocess.PIPE,timeout=8)
     assert (root/'samples').read_text().splitlines()[-1]=='5 6'

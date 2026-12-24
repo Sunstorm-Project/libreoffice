@@ -34,8 +34,13 @@ if [[ $4 == routes ]]; then
     python3 "$here/check-filter-url251.py" "$cache" routes.cxx
     c++ "${flags[@]}" -I"$cache" -no-pie routes.cxx "$cache/cacheitem.cxx" \
         ./*.o "${libraries[@]}" -o test-routes
-    SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-routes 2>trace.log || { tail -32 trace.log;exit 1; }
+    SST251_PHASE_MARKS=1 SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-routes 2>trace.log || { tail -32 trace.log;exit 1; }
     grep -Fx 'urlFields251 185' trace.log
+    for kind in url predicate media standard; do
+        grep -Ex "typeRead251 $kind 185 [0-9]+" trace.log
+    done
+    grep -E '^predicateFields251 [1-9][0-9]*$' trace.log
+    grep -E '^mediaField251 [1-9][0-9]*$' trace.log
     exit 0
 fi
 if [[ $4 == sharing || $4 == detection || $4 == compact ]]; then

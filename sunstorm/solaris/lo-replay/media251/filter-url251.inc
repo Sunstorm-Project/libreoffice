@@ -130,18 +130,19 @@ void FilterCache::loadURL251()
     m_eFillState = static_cast<EFillState>(m_eFillState | E_URL_INDEX251);
 }
 
-// SfxFilterMatcher asks for one clipboard format or extension. Preserve
+// SfxFilterMatcher asks for one MIME type, clipboard format or extension. Preserve
 // directory order and UNO subset semantics, including multi-value requests.
 // Never publish a partially enumerated result across a provider callback.
 bool FilterCache::matchTypeField251(const css::beans::NamedValue& prop,
                                     std::vector<OUString>& keys)
 {
-    if (prop.Name != PROPNAME_EXTENSIONS && prop.Name != PROPNAME_CLIPBOARDFORMAT)
+    if (prop.Name != PROPNAME_EXTENSIONS && prop.Name != PROPNAME_CLIPBOARDFORMAT
+        && prop.Name != PROPNAME_MEDIATYPE)
         return false;
     osl::MutexGuard lock(m_aMutex);
     loadTypeNames251();
     if (m_eFillState & E_CONTAINS_STANDARD)
-        return false; // Full and legacy directories already own all fields.
+        return false; // Preserve standard and legacy directory merge rules.
 
     const auto revision = m_typeRevision251;
     auto names = getItemNames(E_TYPE);
@@ -159,9 +160,13 @@ bool FilterCache::matchTypeField251(const css::beans::NamedValue& prop,
                 auto row = m_lTypes.find(name);
                 if (row != m_lTypes.end() && !row->second.pendingType251())
                 {
-                    if (row->second.matches(std::span(&prop, 1), true))
-                        hits.push_back(name);
-                    continue;
+                    // Standard rows lack MediaType until their optional fields load.
+                    if (const auto* current = row->second.lookup(prop.Name))
+                    {
+                        if (StoredItem251::matchesValue251(prop.Value, *current))
+                            hits.push_back(name);
+                        continue;
+                    }
                 }
             }
             css::uno::Reference<css::beans::XMultiPropertySet> item(

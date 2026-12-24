@@ -20491,3 +20491,31 @@ ordered results for cold, mixed and hydrated rows with the full 185-row
 reference. Include a missing field value, two-extension subset and
 provider exception before publication. Compare first launch and reopen
 separately across all three applications before attributing any savings.
+
+### MIME matching and capture correction after 505
+
+The staged exercise selector through build 504 forwarded discovery251
+but omitted urlFields251. The missing URL marker in runs 503 and 505
+does not establish whether projection ran. The indexed=185 and indexed=1
+counts cover each process lifetime, including save where exercised.
+They cannot by themselves locate the scan in startup.
+
+Pending combined validation. Regenerate the config source after group
+storage and discovery keys, including media-field251.inc. The packaged
+type encoder checks the original XML scalar spelling and permits only
+label overlays. A single MediaType query now reads that scalar without
+constructing localized fields. Live edits, completed rows and unindexed
+records still use their provider state. Compare all 185 projected MIME,
+extension and clipboard values to hydrated values with the default-value
+fixture. Run the routes fixture with phase markers, including present
+and absent MIME queries in cold and mixed directories.
+
+Run check-launch251.py against the staged tree. Allow the exercise251.sh
+trace selector change in the package comparison only after verifying
+its generated groups. Inspect the six run logs for discovery251,
+urlFields251, predicateFields251 (extensions and clipboard), mediaField251
+and typeRead251. The last records the category, cumulative read count
+and SAL timer milliseconds at reads 1, 2 and 185. A count is not a
+unique-type count. Compare times against guest launch and phase intervals
+with sampling uncertainty. Do not use serial arrival time because the
+launcher exports the application log at exit.
