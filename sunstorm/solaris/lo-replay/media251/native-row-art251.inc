@@ -21,19 +21,19 @@ static void draw_cell_text251(struct row_paint251 *paint,Widget w,XmFontList fon
     if(!paint->gc) paint->gc=XCreateGC(display,XtWindow(w),0,NULL);
     gc=paint->gc;
     if(!gc) return;
+    clip.x=x;clip.y=y;clip.width=width;clip.height=height;
+    XSetClipRectangles(display,gc,0,0,&clip,1,Unsorted);
     XSetForeground(display,gc,bg);
     XFillRectangle(display,XtWindow(w),gc,x,y,width,height);
     if(!style->custom && *text) {
         int alignment=align==2?XmALIGNMENT_END:align==1?XmALIGNMENT_CENTER:XmALIGNMENT_BEGINNING;
         label=XmStringCreateLtoR((char *)text,XmFONTLIST_DEFAULT_TAG);
-        clip.x=x;clip.y=y;clip.width=width;clip.height=height;
         XSetForeground(display,gc,fg);
         XmStringDraw(display,XtWindow(w),font,label,gc,x,y,width,alignment,XmSTRING_DIRECTION_L_TO_R,&clip);
         if(style->bold)
             XmStringDraw(display,XtWindow(w),font,label,gc,x+1,y,width,alignment,XmSTRING_DIRECTION_L_TO_R,&clip);
         XmStringFree(label);
     }
-    XSetClipMask(display,gc,None);
 }
 /* Defer until XmList finishes its own expose. A single pending redraw
    covers a batch of input, scrollbar and expose events. */

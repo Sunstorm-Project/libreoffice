@@ -20131,12 +20131,27 @@ One paired run cannot isolate allocator, registry or layout changes.
 The working set remains too large for responsive use at 16 MiB.
 Hardware qualification remains pending.
 
-### Shared startup and Motif work in progress (500)
+### Shared startup and Motif cross-build (500)
 
-This source checkpoint has no build or runtime result. Use 498 as the
-control and run 499 as the last integrated guest measurement. Rebuild the
-desktop, native plugin, configuration manager, filter cache and UNO helper
-together before updating the package manifest or attributing savings.
+Built the desktop, native plugin, configuration manager, filter cache and
+UNO helper together for Solaris SPARC V7. Against 498 the staged tree
+retains all 3,240 paths and modes. The 62 changed files are confined to
+the executable, the linked cohort and the four updated libraries.
+Six launcher cases, diagnostics and failure propagation passed.
+The SHA256SUMS digest is
+`caaded1fb8212ebb890d71ac2615a95441a5b1bb3e820a95a9234198ad7392ee`.
+Executable text grew 1,016 bytes and BSS grew 240 bytes. Data was unchanged.
+The plugin uses the existing XSetClipRectangles import for clip reset.
+
+Host checks matched 2,673 filter and 1,850 type fields byte for byte.
+Sequence tests covered 16,384 separator cases and seven list types.
+Filter checks included 533 extensions, overrides and cloning. Menu checks
+covered eager and deferred construction, editing and overflow. Service
+tests included collisions, removal, overrides and dynamic registration.
+The host registration fixture retained 115,402 requested bytes compared
+with 127,434 before. Median time for 1,000 absent lookups rose from 65
+to 74 microseconds. These are host fixture results only. Run 499 remains
+the guest baseline pending measurement of this package.
 
 The configuration changes share validated field descriptors only within
 one immutable schema context. The type index can skip a traversal when
