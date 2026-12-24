@@ -15,6 +15,26 @@ void emit(OUString const& text) {
     std::printf("%d:", bytes.getLength());
     std::fwrite(bytes.getStr(), 1, bytes.getLength(), stdout);
 }
+// Count directly from XML slots before using the advertised count to
+// allocate the output. Older control builds returned a provider map.
+template<class Registry>
+void verifyNames251(Registry& catalog, Data& data) {
+    if constexpr (requires { catalog.keys(data, nullptr); }) {
+        auto opened = catalog.opened;
+        std::map<OUString, unsigned> expected;
+        for (std::size_t j = 0; j != catalog.slots.size(); ++j) {
+            auto slot = catalog.slot(j);
+            if (slot.kind() == Catalog::Service)
+                expected.emplace(catalog.text(slot.name), 0);
+        }
+        assert(catalog.keys(data, nullptr) == expected.size());
+        std::vector<OUString> names(expected.size());
+        assert(catalog.keys(data, names.data()) == expected.size());
+        for (auto const& name : names)
+            assert(++expected.at(name) == 1);
+        assert(catalog.opened == opened);
+    }
+}
 void dump(Data& data) {
     std::map<OUString, std::shared_ptr<Data::Implementation>> all(
         data.namedImplementations.begin(), data.namedImplementations.end());
@@ -60,7 +80,9 @@ int main(int argc, char** argv) {
             if (indexed) {
                 auto& c = *data.catalog251;
                 assert(c.opened == 0 && data.namedImplementations.empty());
+                if (!i) verifyNames251(c, data);
                 c.singletons(data);
+                if (!i) verifyNames251(c, data);
                 if (suite) {
                     assert(c.rows.size()==871 && c.slots.size()==1963 && c.opened==29);
                     assert(c.wide.empty() && c.extended.empty());

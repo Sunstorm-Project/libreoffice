@@ -34,6 +34,9 @@ int main(){
         auto init=std::clock();
         auto first=cat.opened;
         assert(first==29);
+        // ENUMERATE_NAMES
+        auto listed=std::clock();
+        assert(cat.opened==first);
         auto probe=[&](){
             for(unsigned n=0; n<100; ++n) {
                 auto const& row=input[(n*89)%input.size()];
@@ -51,7 +54,7 @@ int main(){
         for(int j=0;j<1000;++j) assert(!cat.first(data,absent));
         auto miss=std::clock();
         assert(count==cat.opened);
-        std::cout<<count<<" "<<indexed-begin<<" "<<init-indexed<<" "<<opened-init<<" "
+        std::cout<<count<<" "<<indexed-begin<<" "<<init-indexed<<" "<<listed-init<<" "<<opened-listed<<" "
                  <<repeat-opened<<" "<<miss-repeat<<" "<<CLOCKS_PER_SEC<<'\n';
     }
 }
@@ -74,6 +77,11 @@ def compare(program, source, original, records):
             # The prior catalog reverses its chains at the end of registration.
             order = 'cat.order(true);' if 'void order(bool forward)' in code else ''
             test = body.replace('// ORDER_REGISTRATIONS', order)
+            if all('Index keys(Data const& data, OUString* emit)' in c
+                   for c in (source, original)):
+                test = test.replace('// ENUMERATE_NAMES', '''
+        std::vector<OUString> names(cat.keys(data,nullptr));
+        assert(!names.empty() && cat.keys(data,names.data())==names.size());''')
             subprocess.run(['c++','-std=c++20','-Os','-x','c++','-','-o',path],
                            text=True, input=prefix.replace(source,code)+test, check=True)
             cases[path] = []
@@ -91,5 +99,5 @@ def compare(program, source, original, records):
             raise ValueError('first-use count changed')
         print('Opened', counts.pop(), 'of 871, including 29 singleton owners')
         for path, rows in cases.items():
-            print(path.name, 'CPU us, register singleton first repeat-x10 absent-x1000',
+            print(path.name, 'CPU us, register singleton list-if-supported first repeat-x10 absent-x1000',
                   *(median(col) for col in zip(*rows,strict=True)))

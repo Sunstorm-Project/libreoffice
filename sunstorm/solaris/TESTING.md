@@ -20366,3 +20366,24 @@ and reuse of the open type set. Exercise exact Name queries and edits
 through the UNO container as well as file detection, save and reopen.
 Compare the indexed, direct, expanded and urlFields251 counts from
 each guest launch separately. A projection hit still performs work.
+
+### UNO catalogue scans after 503, pending integrated verification
+
+All six launches retained 871 registered rows, of which 91 to 104 were
+opened. ServiceManager still needs to preserve the remaining registrations
+for first use. Track the number of distinct service spellings while
+inserting XML aliases. Only use that count with no retirement and no
+dynamic service map. For a changed catalogue, count directly from live
+providers. Keep XML priority and interning for non-ASCII names. Mark the
+singleton owners in the existing row flags and reuse each implementation's
+ordered singleton names when building the singleton map.
+
+For the combined verification, use the registry and UNO helper from 502
+as control. Run check-service-catalog251.py with --bench and the 502
+service-bank251.py and run check-service-xml251.sh for both managers.
+Compare the count and emitted names against independently enumerated
+slots before and after singleton creation. Exercise colliding names,
+retirement and reinsertion, multiple singleton owners, mutable services,
+and mixed registries. Record registration, singleton setup, service list,
+first, repeat and missing lookup costs separately. Verify SPARC exports,
+package and guest behaviour together with the pending catalogue changes.

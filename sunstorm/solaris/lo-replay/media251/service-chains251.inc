@@ -14,20 +14,28 @@
     Chain chain(Index tail) const {
         return {*this, tail, tail ? slot(tail-1).next : 0};
     }
+    // Counts XML service spellings, not implementations or singletons.
+    // After any retirement the live chain defines the count instead.
+    Index serviceNames251 = 0;
     bool append(std::u16string_view name, Kind kind, unsigned prepared = 1024) {
         const auto b = prepared < 1024 ? prepared : bucket(name);
         const Index tail = tails.get(b);
         Name key = Index(-1);
+        bool newService = kind == Service && !removed;
         const Index next = slots.size()+1;
         const Index first = tail ? slot(tail-1).next : next;
         // Try the latest spelling first. Several services often share it.
         for (Index i = tail; i;) {
             auto s = slot(i-1);
-            if (equal(s.name, name)) {
+            // Registration interns exact spellings. Once found, a key
+            // comparison suffices for other owners in the same chain.
+            if (key == Index(-1) ? equal(s.name, name) : key == s.name) {
                 if (kind == Named && s.kind() == Named && !rows[s.row()].retired)
                     return false;
                 key = s.name;
-                if (kind != Named)
+                if (s.kind() == Service)
+                    newService = false;
+                if (kind != Named && !newService)
                     break;
             }
             if (s.next == tail) break;
@@ -49,6 +57,10 @@
             else c = previous;
         }
         tails.set(b, next);
+        if (newService)
+            ++serviceNames251;
+        if (kind == Singleton)
+            rows.back().hasSingleton = true;
         return true;
     }
 

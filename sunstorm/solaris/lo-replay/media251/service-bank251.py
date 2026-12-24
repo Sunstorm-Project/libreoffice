@@ -191,6 +191,7 @@ def catalog(program):
         bool single : 1;
         bool retired : 1;
         bool opened : 1;
+        bool hasSingleton : 1;
     };
 #if defined(SPARC)
     static_assert(sizeof(Row) == 12);
@@ -207,7 +208,7 @@ def catalog(program):
     replace('n+m != name.getLength()', 'static_cast<std::size_t>(n+m) != name.size()')
     replace('rows.push_back({slots.size(), origin, 0, Implementation::Form::Explicit, single, false, false});',
             '''const auto first = static_cast<unsigned short>(std::min<Index>(slots.size(), 65535));
-        rows.push_back({origin, 0, first, Implementation::Form::Explicit, single, false, false});''')
+        rows.push_back({origin, 0, first, Implementation::Form::Explicit, single, false, false, false});''')
     replace('auto id = text(slot(row.first).name);',
             'const Index begin = firstSlot(index);\n        auto id = text(slot(begin).name);')
     replace('std::move(symbol), row.single);', 'std::move(symbol), bool(row.single));')
@@ -257,10 +258,45 @@ def catalog(program):
         replace('if (key & 1)\n            return wide[key >> 1]'+suffix+'\n        Index at = key >> 1;',
                 'if (key >= sizeof(bytes))\n            return wide[key-sizeof(bytes)]'+suffix+
                 '\n        Index at = key;')
+    # Singleton providers need a materialized implementation anyway.
+    # The row flag avoids visiting every alias and open() already decodes
+    # the singleton strings. Iterate owners and aliases in XML order.
+    section('    void singletons(Data& data)', '    void keys(Data const& data, ImplementationMap& values) const {',
+            '''    void singletons(Data& data) {
+        ImplementationMap values;
+        for (Index i = 0; i < rows.size(); ++i) {
+            if (!rows[i].hasSingleton || rows[i].retired)
+                continue;
+            auto entry = open(data, i);
+            for (const auto& name : entry->singletons)
+                values[name].push_back(entry);
+        }
+        data.singletons.swap(values);
+    }
+''')
+    # Provider enumerations can share the first exact key across all
+    # remaining aliases without decoding or comparing the spelling again.
+    replace('''    void enumerate(Data& data, OUString const& name, Providers& result) {
+        for (auto it = chain(tails.get(bucket(name))); it.current;) {
+            auto s = it.take();
+            if (s.kind() == Service && !rows[s.row()].retired && equal(s.name, name))
+                result.push_back(open(data, s.row()));''',
+            '''    void enumerate(Data& data, OUString const& name, Providers& result) {
+        Name key = Index(-1);
+        for (auto it = chain(tails.get(bucket(name))); it.current;) {
+            auto s = it.take();
+            if (s.kind() != Service || rows[s.row()].retired)
+                continue;
+            if (key == Index(-1) ? equal(s.name, name) : key == s.name) {
+                key = s.name;
+                result.push_back(open(data, s.row()));
+            }''')
     # getAvailableServiceNames requests names only. Walk the existing
     # ordered chains without building another map of empty provider lists.
     section('    void keys(Data const& data, ImplementationMap& values)',
             '    void trace(Data const& data,', '''    Index keys(Data const& data, OUString* emit) const {
+        if (!emit && !removed && data.services.empty())
+            return serviceNames251;
         Index count = 0;
         for (unsigned group = 0; group < 1024; ++group) {
             const auto start = chain(tails.get(group));

@@ -289,6 +289,45 @@ int main(){
         for (auto const& name:out) assert(unique.emplace(name,true).second);
         return unique;
     };
+    // Shared spellings can be an implementation, a singleton and
+    // several services. Neither the count nor emission may open them.
+    {
+        D owner;
+        C ix;
+        assert(ix.insert(u"same",1,{},false));
+        ix.append(u"same",C::Singleton);
+        assert(!ix.keys(owner,nullptr));
+        ix.append(u"same",C::Service);
+        ix.append(u"same",C::Service);
+        ix.append(u"second",C::Singleton);
+        assert(ix.insert(u"other",2,{},false));
+        ix.append(u"same",C::Singleton);
+        ix.append(u"same",C::Service);
+        ix.append(u"other",C::Service);
+        assert(ix.insert(u"third",3,{},false));
+        ix.append(u"other",C::Service);
+        assert(ix.serviceNames251==2 && available(ix,owner).size()==2 && !ix.opened);
+        ix.singletons(owner);
+        assert(ix.opened==2 && owner.singletons.size()==2);
+        assert(owner.singletons.at(u"same").size()==2);
+        assert(owner.singletons.at(u"same")[0]->origin==1);
+        assert(owner.singletons.at(u"same")[1]->origin==2);
+        assert(owner.singletons.at(u"second")[0]==owner.singletons.at(u"same")[0]);
+        assert(ix.retire(u"same"));
+        owner.namedImplementations.erase(u"same");
+        ix.singletons(owner);
+        assert(owner.singletons.size()==1 && owner.singletons.at(u"same").size()==1);
+        assert(owner.singletons.at(u"same")[0]->origin==2);
+        assert(available(ix,owner).size()==2);
+        assert(ix.retire(u"other"));
+        owner.namedImplementations.erase(u"other");
+        assert(available(ix,owner).size()==1);
+        assert(ix.insert(u"late",4,{},false));
+        ix.append(u"same",C::Service);
+        assert(available(ix,owner).size()==2);
+        assert(ix.first(owner,u"same")->origin==4);
+    }
+    assert(cat.serviceNames251==services.size());
     auto names=available(cat,data);
     assert(names.size()==services.size() && data.namedImplementations.empty());
     assert(!cat.first(data,u"absent"));
@@ -300,6 +339,9 @@ int main(){
     assert(data.namedImplementations.size()==1);
     cat.singletons(data);
     assert(data.namedImplementations.size()<origins.size());
+    auto materialized=cat.opened;
+    cat.singletons(data);
+    assert(cat.opened==materialized && available(cat,data)==names);
     auto check = [&](auto const& expected, D::Providers const& actual){
         assert(expected.size()==actual.size());
         for(size_t j=0;j<expected.size();++j)
