@@ -20085,3 +20085,48 @@ relocation slots and 38 GOT slots. Text grew by 548 bytes and unwind
 data by 96 bytes. Six host launcher cases passed. SHA256SUMS digest
 08f733e0f0a99ced886586f0905c9e465cacf3c424e602fe719136ade237cf46.
 No SPARC allocator, RAM or paging improvement is inferred.
+
+### Combined 16 MiB SS2 measurement of build 498 (499)
+
+Use the 498 manifest and repeat the 493 private UFS procedure. Verify
+3,240 files on the ISO and on disk and five font caches with 43 records
+including 13 bundled. The stopped UFS map had 82,110 rows. The setup
+guest used 64 MiB. The second SS2 had 16 MiB reported by Solaris
+2.5.1, an eight-plane X root, no CD and a 4,194,304 byte/s disk cap.
+Both guests encountered the existing level 10 firmware diagnostic,
+booted, synced, halted and exited. Removed both overlays and the ISO.
+
+Verify the 104 capture checksums twice. Run compare-cost251.py against
+493 with --maximized, cpu-windows251.py --host-context, the 493 render,
+metadata and preview checks, and the 494 launch attribution procedure
+with the 498 class.link. All 31 phase records and 274 file totals
+reconciled. All 40 section totals and 3,339 object totals matched.
+All 17 content probes and seven preview comparisons passed. Compared
+with the 465 navigation reference, 20 of 25 frames matched exactly.
+The other five differed only in 2 by 16 solid black versus white
+Writer carets. Against 493, 22 frames matched. Saved and reopened
+documents retained Calc 21 and 42 with the doubling formula, both
+Writer paragraphs and the first-page edit in the 24-page Draw file.
+
+| Scope | Reads MiB | Swap reads MiB | Writes MiB | Major faults | Peak RSS KiB | Peak brk KiB | Guest office CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 364.821 | 72.613 | 58.637 | 42469 | 9600 | 2912 | 28.711 |
+| Writer | 368.285 | 74.629 | 55.437 | 43485 | 9228 | 2832 | 27.989 |
+| Draw | 367.660 | 82.734 | 64.551 | 44460 | 9164 | 3592 | 33.454 |
+| Total including gaps | 1100.767 | 229.977 | 178.624 | 130414 | 9600 | 3592 | 90.154 |
+
+Reads cover the whole guest and include swap. The maxima are separate
+samples across sequential editors. Host launch windows passed and
+reported zero emulator page-ins and zero host swap-out bytes. First
+open and reopen wall windows in seconds were 107.83 and 136.75 for
+Calc, 100.21 and 120.86 for Writer, 104.69 and 124.74 for Draw.
+They include driver waits and observation delays. The 493 host timing
+gate failed, so no CPU or latency improvement can be inferred.
+
+Against 493, startup reads fell 13.710 MiB and shutdown reads fell
+3.952 MiB. Interaction and save grew 3.937 and 2.402 MiB. Shared
+repeats across editor and menu intervals moved from 214.001 to
+213.201 MiB. Writer reads grew 13.909 MiB despite lower peak RSS.
+One paired run cannot isolate allocator, registry or layout changes.
+The working set remains too large for responsive use at 16 MiB.
+Hardware qualification remains pending.
