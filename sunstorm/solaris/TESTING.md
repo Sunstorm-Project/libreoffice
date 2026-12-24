@@ -19850,3 +19850,54 @@ failure handling. All 3227 paths and modes matched. Only the installed
 libsclo.so changed. Manifest SHA256 is
 fac299cd00d4a51da96f74aa642d6ebdfe3fe146273c2b3e1c8256ef3f21b5f2.
 These host checks establish no target memory or paging savings.
+
+### Combined SS2 measurement of build 492 (493)
+
+Repeat the 482 procedure with the 492 manifest. Verified 3227 files
+on the ISO and again on the stopped UFS installation, including execute
+bits. Font setup and verification reported five caches, 43 records,
+13 bundled. The extent map had 82099 rows. The private setup overlay
+used 64 MiB and b disk -r. The separate test overlay had no CD, an
+emulated disk capped at 4194304 bytes/s, 16 MiB reported by Solaris
+2.5.1 and eight root planes. Use fresh profiles and one editor at a
+time. The known emulated level 10 firmware diagnostic still occurred.
+
+The 104-file capture verified twice. All 31 phase records and 269 file
+records reconciled. The 17 maximized content checks and seven Draw
+preview comparisons passed. Saved Calc retained 21 and 42 with the
+doubling formula. Writer retained both paragraphs and Draw the changed
+first page and remaining 23 pages. Checked saved metadata and reopening.
+Against the 465 navigation reference 19 of 25 full frames matched.
+The only differences were five 2 by 16 Writer caret rectangles and
+one 2 by 17 Draw selection caret. Against 482, 20 frames matched.
+
+Run compare-cost251.py with the 482 capture and map, the 493 capture
+and map and --maximized. Use pressure-curve251.py measure at 16 with
+the matching build492 tree and launch-intervals251.py on the new map.
+Reads and writes cover the guest. Swap reads are part of reads.
+RSS and brk are independent sampled process maxima in KiB.
+
+| Scope | Reads MiB | Swap reads MiB | Writes MiB | Major faults | Peak RSS | Peak brk | Guest office CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 384.758 | 78.355 | 61.320 | 45284 | 9424 | 2912 | 65.480 |
+| Writer | 354.376 | 71.027 | 55.562 | 41510 | 9644 | 2872 | 51.869 |
+| Draw | 373.203 | 85.004 | 69.344 | 44115 | 9408 | 3624 | 89.729 |
+| Combined | 1112.337 | 234.387 | 186.227 | 130909 | 9644 | 3624 | 207.078 |
+| Previous 482 | 1132.296 | 242.352 | 183.701 | 133362 | 9572 | 3688 | 105.506 |
+
+The host CPU comparison failed. cpu-windows251.py --host-context
+rejected the capture for host clock discontinuity. One of 504 samples
+exceeded the 100 ms wall-minus-monotonic offset tolerance, reaching
+156 ms. Keep that rejection and the unmodified sample stream. Host
+swap activity was substantial. Do not infer launch CPU brackets or
+a speed change from these runs. The guest CPU counter increased sharply.
+A single pair cannot distinguish timing noise from a regression.
+
+Startup and reopen accounted for 743.578 MiB. The intervals beginning
+at the editor and menu file landmarks accounted for 576.581 MiB of
+that amount, including 294.595 MiB of repeat installed-sector reads.
+These are disk landmarks including read-ahead, not execution attribution.
+Total reads fell 19.959 MiB and swap reads fell 7.965 MiB, but Draw
+reads grew 13.103 MiB. Peak brk fell 64 KiB while peak RSS rose 72 KiB.
+This misses the usability goal. Both guests halted and exited, and
+both temporary disks and the ISO were retired. No physical tests.
