@@ -20173,3 +20173,35 @@ Include native menus, icons, row selection, text colors, scrolling,
 partial canvas redraw, dialogs, drag and drop, and desktop color changes
 in the combined UI review. Keep the test disk and memory limits identical
 to run 499. Report whole-guest reads, swap and office CPU separately.
+
+### Combined 16 MiB SS2 measurement of build 500 (501)
+
+Repeated the 499 setup and measurement procedure in QEMU with a 64 MiB
+installer and a separate Solaris 2.5.1 SS2 limited to 16 MiB, 8-bit X
+and 4 MiB/s disk. Verified all 3,240 files after installation, the font
+cache (5 directories, 43 records, 13 bundled), 82,112 map rows and 104
+capture checksums. Both guests halted and exited. Removed the overlays
+and ISO. No physical SPARC measurement.
+
+Compared against 499 with compare-cost251.py --maximized. All 31 phase
+records and 274 file totals reconciled. All 17 content probes matched.
+Four Writer screenshots differed from the visual reference within 2 by
+16 pixel caret rectangles. Saved files retained Calc's doubling formula,
+both Writer paragraphs and Draw's first-page edit across 24 pages.
+The sequence does not exercise every dialog or desktop color change.
+
+| Scope | Reads MiB | Swap reads MiB | Writes MiB | Major faults | Peak RSS KiB | Peak brk KiB | Guest office CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calc | 377.031 | 75.258 | 59.887 | 44052 | 9644 | 2904 | 27.967 |
+| Writer | 371.806 | 75.758 | 55.080 | 43890 | 9176 | 2824 | 27.534 |
+| Draw | 378.812 | 86.539 | 65.786 | 44744 | 9356 | 3584 | 33.104 |
+| Total including gaps | 1127.649 | 237.555 | 180.753 | 132686 | 9644 | 3584 | 88.605 |
+
+Whole-guest reads include swap. Opening and reopening took 107.91/112.70 s
+for Calc, 88.05/116.90 s for Writer and 116.73/132.73 s for Draw.
+Launch windows recorded zero emulator page-ins and host swap-out bytes.
+Startup reads rose 31.760 MiB while interaction reads fell 3.894 MiB.
+Across the workload, repeated executable reads rose by 8,099,852 bytes
+and repeated lookup reads rose by 3,684,547 bytes including read-ahead.
+The single paired observation cannot isolate a cause or establish a
+repeatable CPU gain. Keep 499 as the lower-read reference.
