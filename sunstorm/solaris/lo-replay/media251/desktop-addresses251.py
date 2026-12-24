@@ -117,7 +117,9 @@ def sequence_type(name):
     return name.startswith(b'_ZN3com3sun4star3uno8SequenceI') and name.endswith(b'E7s_pTypeE')
 
 
-def slots(e, targets, *, shared_classes=False):
+def slots(e, targets, *, shared_classes=False, module_objects=False):
+    check(not module_objects or (not shared_classes and e.image_type == 3),
+          'private objects require a module')
     seen = set()
     headers = loads(e)
     for v,info,addend in struct.iter_unpack('>III',e.bytes('.rela.dyn')):
@@ -131,7 +133,23 @@ def slots(e, targets, *, shared_classes=False):
             continue
         address, typ = targets[name]
         pointer = shared_classes and name in abi['tables']
-        if pointer:
+        if module_objects:
+            # Targets must be approved by the closed-package ownership
+            # pass. Ordinary storage is addressed only through its GOT.
+            _, base, size, binding, other, section = e.sy[index]
+            if (typ != 1 or base != address or not section or other
+                    or binding not in (17, 33) or not size):
+                continue
+            if addend:
+                # A secondary vtable address point must still name a
+                # complete, aligned word inside this exact definition.
+                if (kind != 3 or not name.startswith(b'_ZTV') or binding != 33
+                        or addend % 4 or addend < 8 or addend + 4 > size):
+                    continue
+                address += addend
+            elif kind != 20 and not name.startswith((b'_ZTV', b'_ZTI', b'_ZTS')):
+                continue
+        elif pointer:
             # Only the three matched GCC class descriptors have an audited
             # nonzero displacement. Keep the executable's GOT dynamic.
             if e.image_type == 2:

@@ -12,7 +12,7 @@ bound = runpy.run_path(str(here/'bound-layout251.py'))
 stage, audit, main, check = (ops[k] for k in ('stage','audit','main','check'))
 
 
-def resolve(exe, name):
+def resolve(exe, name, *, local_object=False):
     # Independent SysV ELF hash walk in the first image searched. No
     # target dictionary, iteration order or symbol from the changed file.
     value = 0
@@ -28,7 +28,8 @@ def resolve(exe, name):
         seen.add(i)
         key, addr, size, info, other, index = exe.unpack('IIIBBH',exe.ds[4]+16*i)
         if exe.t[key:exe.t.index(0,key)] == name:
-            check(index and addr and size and info == 33 and not other and
+            check(index and addr and size and (info == 33 or
+                  (local_object and exe.image_type == 3 and info == 17)) and not other and
                   stage['version'](exe,i) == 1, 'ambiguous class resolution')
             return addr
         i = exe.word(base+8+4*(buckets+i))

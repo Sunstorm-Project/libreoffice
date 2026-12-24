@@ -20519,3 +20519,25 @@ and SAL timer milliseconds at reads 1, 2 and 185. A count is not a
 unique-type count. Compare times against guest launch and phase intervals
 with sampling uncertainty. Do not use serial arrival time because the
 launcher exports the application log at exit.
+
+### Closed-module storage and virtual table address points after 505
+
+launch-sources251.py on run 505 with the staged 504 soffice.bin and
+its trial class.link attributes 17,590,600 shared repeated launch bytes
+to .dynstr, 6,401,176 to .dynsym and 2,513,440 to .hash. These totals
+include read-ahead. They are not a savings estimate for this pass.
+
+For the combined SS2 stage, repeat the local_classes control and final
+comparison described above. The prior exclusion of all adjusted pointers
+now has one exception. Accept an aligned address point at least two words
+into a uniquely owned weak vtable if the entire addressed word remains
+inside that definition. Convert the complete symbolic run or none of it.
+Private C++ storage may use base-relative GOT slots only. The object,
+guard protocol, TLS, sequence pointer specializations, public symbol tables,
+pre-existing relative prefix and standalone programs must remain unchanged.
+
+Run check-local-classes251.py CONTROL FINAL SDK... and require coverage
+for class objects, interior pointers, guards and storage. The checker
+compares the original symbol and addend with the relative result and
+challenges ownership and addend errors for each category. Compare final
+startup and reopen behavior to 505 separately. Pending combined validation.

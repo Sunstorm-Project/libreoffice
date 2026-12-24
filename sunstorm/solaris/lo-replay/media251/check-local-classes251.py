@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Compare the complete SS2 package with the same links before local binding."""
+from collections import Counter
 from pathlib import Path
 import runpy
 import sys
@@ -18,6 +19,8 @@ def compare(control, candidate, *sdk):
     program, cohort, private = ops['owners'](control/'tree', sdk)
     changes = {k for k in left if left[k] != right[k]}
     checked = set()
+    coverage = Counter()
+    flip, reject = audit['flip'], audit['reject']
     for name in cohort:
         rel = Path('libreoffice/program')/name
         old = stage['rel']['read_image'](program, name)
@@ -27,18 +30,45 @@ def compare(control, candidate, *sdk):
         new = stage['rel']['read_image'](candidate/'tree'/rel.parent, name)
         count, symbols = ops['verify'](old, new, private)
         if not checked:
-            # A wrong addend, a text edit and a newly competing provider
-            # must each fail even when the ELF and all sizes are valid.
-            flip, reject = audit['flip'], audit['reject']
-            offset = old.sec['.rela.dyn'][4] + 12*prefix + 11
-            reject(lambda: ops['verify'](old, flip(new, offset), private),
-                   'incorrect base-relative class address')
             reject(lambda: ops['verify'](old, flip(new, old.sec['.text'][4]), private),
                    'changed outside local class relocations')
-            key = next(iter(slots.values()))[1]
-            reject(lambda: ops['verify'](old, new, private - {key}), 'local class count')
+        # Independently reconstruct each new address from the named
+        # definition and the original relocation. Challenge each kind
+        # once with a competing provider and a changed addend.
+        actual = {v:(j, d) for j, (v, _, d) in enumerate(
+            ops['records'](new)[prefix:prefix + count], prefix)}
+        for v, info, addend in ops['records'](old)[prefix:]:
+            if v not in actual:
+                continue
+            i = info >> 8
+            key = old.names[i]
+            _, value, size, binding, other, section = old.sy[i]
+            j, result = actual[v]
+            check(section and not other and binding in (17, 33) and key in private
+                  and result == value + addend and addend < size,
+                  'unexpected local object resolution')
+            if addend:
+                kind = 'vtable-interior'
+                check(key.startswith(b'_ZTV') and info & 255 == 3
+                      and addend % 4 == 0 and 8 <= addend <= size - 4,
+                      'misplaced address point')
+            elif key.startswith((b'_ZTV', b'_ZTS', b'_ZTI')):
+                kind = 'class'
+            else:
+                kind = 'guard' if key.startswith(b'_ZGVZ') else 'storage'
+                check(info & 255 == 20 and not addr['sequence_type'](key),
+                      'non-GOT storage binding')
+            if not coverage[kind]:
+                reject(lambda: ops['verify'](old, new, private - {key}), 'local class count')
+                offset = old.sec['.rela.dyn'][4] + 12*j + 11
+                reject(lambda: ops['verify'](old, flip(new, offset), private),
+                       'incorrect base-relative class address')
+            coverage[kind] += 1
         checked.add(rel)
         print(name, count, symbols)
+    print('verified private module slots', dict(coverage))
+    check({'vtable-interior', 'storage', 'guard', 'class'} == set(coverage),
+          'incomplete private object coverage')
     check(checked and checked == changes, 'unexpected private class package delta')
 
 

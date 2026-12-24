@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Resolve module-private SPARC class addresses in the closed SS2 package."""
+"""Resolve private SPARC class and storage addresses in the closed SS2 package."""
 from collections import Counter
 from pathlib import Path
 import runpy
@@ -29,14 +29,57 @@ def owners(tree, sdk):
                                      if key and n == 1 and key not in outside}
 
 
+def storage(image, private):
+    # A globally visible name can still have exactly one user and
+    # definition in this closed package. Do not bind runtime helpers,
+    # UNO sequence slots, class metadata or non-C++ data by this rule.
+    _, _, chains = stage['index']['index'](image)
+    sections = list(image.sec)
+    owned = private.intersection(image.names)
+    headers = addr['loads'](image)
+    for chain in chains.values():
+        for i in chain:
+            key = image.names[i]
+            if (key not in owned or not key.startswith((b'_ZN', b'_ZZ', b'_ZGVZ'))
+                    or addr['sequence_type'](key)):
+                continue
+            # Keep local statics and their initialization guards in the
+            # same ownership domain. The loader still writes only the GOT.
+            if key.startswith(b'_ZGVZ') and b'_Z' + key[4:] not in owned:
+                continue
+            if key.startswith(b'_ZZ') and b'_ZGV' + key[2:] not in owned:
+                continue
+            _, value, size, info, other, idx = image.sy[i]
+            if (not value or not size or info not in (17, 33) or other
+                    or not 0 < idx < len(sections) or stage['version'](image, i) != 1):
+                continue
+            name = sections[idx]
+            if name not in ('.bss', '.data', '.rodata', '.data.rel.ro'):
+                continue
+            section = image.sec[name]
+            zero = name == '.bss'
+            offset = section[4] + value - section[3]
+            flags = 4 if name == '.rodata' else 6
+            check(section[1] == (8 if zero else 1) and section[2] == (2 if flags == 4 else 3)
+                  and section[3] <= value and value + size <= section[3] + section[5]
+                  and any(t == 1 and bits & flags == flags and va <= value
+                          and value + size <= va + mem
+                          and (value >= va + length if zero else
+                               offset - pos == value - va and offset + size <= pos + length)
+                          for t, pos, va, _, length, mem, bits, _ in headers),
+                  ('unmapped module storage', key))
+            yield key, (value, 1)
+
+
 def eligible(image, private):
     exported, blocked = classes['inventory'](image)
     targets = {key:(value, 1) for key, (value, _) in exported.items()
                if key in private and key not in blocked and not addr['sequence_type'](key)}
-    # Convert only whole runs. In particular, a vtable address point with
-    # a nonzero adjustment keeps its original loader semantics.
+    targets.update(storage(image, private))
+    # Convert only whole symbolic runs, including the GOT and all
+    # secondary address points of the same private vtable.
     slots = {v:(value, key) for v, _, value, key in
-             addr['slots'](image, targets, shared_classes=True)}
+             addr['slots'](image, targets, module_objects=True)}
     prefix, runs = stage['rel']['groups'](image)
     changes = {}
     for index, run in runs.items():
@@ -73,9 +116,17 @@ def verify(before, after, private):
         if v not in changes:
             continue
         key = before.names[info >> 8]
-        check(not addend and info & 255 in (3, 20) and key in private,
-              'nonlocal class reference')
-        expected[v] = resolve(before, key)
+        kind = info & 255
+        check(kind in (3, 20) and key in private, 'nonlocal class reference')
+        base = resolve(before, key, local_object=True)
+        if addend:
+            size = before.sy[info >> 8][2]
+            check(kind == 3 and key.startswith(b'_ZTV') and
+                  8 <= addend <= size - 4 and addend % 4 == 0,
+                  'invalid private vtable displacement')
+        elif kind == 3:
+            check(key.startswith((b'_ZTV', b'_ZTI', b'_ZTS')), 'non-GOT private storage')
+        expected[v] = base + addend
     actual = new[prefix:prefix+len(changes)]
     check(all(info == 22 for _, info, _ in actual)
           and {v:d for v, _, d in actual} == expected
