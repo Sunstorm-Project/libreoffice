@@ -65,12 +65,119 @@ struct Shortcut251 {
         return key(a) == key(b);
     }
 };
-using AutocorrWordHashType = std::unordered_set<Entry251, Shortcut251, Shortcut251>;'''
+// One arena per noncopyable list. The hash table owns all individual
+// lifetimes, including extracted nodes. Rehashing never moves a word.
+// Bucket arrays keep their ordinary allocator and are released separately.
+class WordPages251 {
+    struct Link { Link* next; };
+    struct Page {
+        Page* previous;
+        alignas(void*) unsigned char bytes[2016];
+    };
+    Page* head = nullptr;
+    Link* free = nullptr;
+    size_t used = sizeof(Page::bytes);
+    size_t live = 0;
+    // libstdc++ stores the next pointer and the word. libc++ also
+    // stores the hash. A new node layout needs a build-time review.
+#ifdef _LIBCPP_VERSION
+    static constexpr size_t stride = sizeof(Entry251) + 2 * sizeof(void*);
+#else
+    static constexpr size_t stride = sizeof(Entry251) + sizeof(void*);
+#endif
+#ifdef __sparc__
+    static_assert(stride == 16);
+#endif
+
+public:
+    WordPages251() = default;
+    WordPages251(const WordPages251&) = delete;
+    WordPages251& operator=(const WordPages251&) = delete;
+    ~WordPages251() { assert(!live && !head); }
+
+    template<class T> T* take()
+    {
+        static_assert(alignof(T) <= alignof(Page) && sizeof(T) == stride
+                      && stride <= sizeof(Page::bytes) && stride % alignof(Link) == 0);
+        if (free)
+        {
+            auto p = free;
+            free = p->next;
+            ++live;
+            return reinterpret_cast<T*>(p);
+        }
+        if (used + sizeof(T) > sizeof(Page::bytes))
+        {
+            auto page = new Page;
+            page->previous = head;
+            head = page;
+            used = 0;
+        }
+        auto result = head->bytes + used;
+        used += sizeof(T);
+        ++live;
+        return reinterpret_cast<T*>(result);
+    }
+
+    void put(void* p) noexcept
+    {
+        assert(live);
+        if (--live)
+            free = ::new(p) Link{free};
+        else
+        {
+            while (head)
+            {
+                auto page = head;
+                head = head->previous;
+                delete page;
+            }
+            used = sizeof(Page::bytes);
+            free = nullptr;
+        }
+    }
+};
+
+template<class T> struct WordAlloc251 {
+    using value_type = T;
+    WordPages251* pages;
+    explicit WordAlloc251(WordPages251& owner) noexcept : pages(&owner) {}
+    template<class U> WordAlloc251(const WordAlloc251<U>& other) noexcept : pages(other.pages) {}
+    template<class U> bool operator==(const WordAlloc251<U>& other) const noexcept
+    { return pages == other.pages; }
+    T* allocate(size_t n)
+    {
+        if constexpr (!std::is_pointer_v<T> && !std::is_same_v<T, Entry251>)
+        {
+            if (n == 1) return pages->take<T>();
+        }
+        return std::allocator<T>().allocate(n);
+    }
+    void deallocate(T* p, size_t n) noexcept
+    {
+        if constexpr (!std::is_pointer_v<T> && !std::is_same_v<T, Entry251>)
+        {
+            if (n == 1) return pages->put(p);
+        }
+        std::allocator<T>().deallocate(p,n);
+    }
+};
+using AutocorrWordHashType = std::unordered_set<Entry251, Shortcut251, Shortcut251,
+                                                WordAlloc251<Entry251>>;'''
 
 
 def words(s):
-    s = once(s, '#include <unordered_map>', '#include <unordered_set>')
+    s = once(s, '#include <unordered_map>', '#include <unordered_set>\n#include <type_traits>')
     s = once(s, 'typedef std::unordered_map<OUString, SvxAutocorrWord> AutocorrWordHashType;', storage)
+    s = once(s, '    mutable AutocorrWordHashType maHash; // key is \'Short\'', '''    mutable WordPages251 pages;
+    mutable AutocorrWordHashType maHash{WordAlloc251<Entry251>(pages)};
+
+    void releaseHash251() const
+    {
+        AutocorrWordHashType empty(maHash.get_allocator());
+        maHash.swap(empty);
+    }''')
+    s = once(s, '        maHash.clear();', '        releaseHash251();')
     s = once(s, ' : mHashIter->second;', ' : mHashIter->get();')
     s = once(s, ' : &mHashIter->second;', ' : &mHashIter->get();')
     s = once(s, '''        OUString aShort = aWord.GetShort();
@@ -91,7 +198,8 @@ def words(s):
             auto node = mpImpl->maHash.extract(mpImpl->maHash.begin());
             node.value().word.expand();
             tmp.emplace_back(std::move(node.value().word));
-        }''')
+        }
+        mpImpl->releaseHash251();''')
     s = once(s, '    // then do binary search on sorted vector',
              '''    if (mpImpl->maSortedVector.empty())
         return false;

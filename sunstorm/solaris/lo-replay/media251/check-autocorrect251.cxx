@@ -69,6 +69,7 @@ static CollatorWrapper& GetCollatorWrapper() {
     static CollatorWrapper c;
     return c;
 }
+static size_t blocks251, requests251;
 #include "words.inc"
 
 using List=SvxAutocorrWordList;
@@ -145,6 +146,39 @@ static void imported() {
     assert(query(patterns,u"bluefox",0,7)>=1);
     assert(query(patterns,u"redbird ",0,7)>=1);
 }
+static void churn251() {
+    List list;
+    std::vector<OUString> keys;
+    for (unsigned i=0;i<4096;++i) {
+        auto text = std::to_string(i);
+        keys.emplace_back(text.begin(),text.end());
+    }
+    for (int round=0;round<2;++round) {
+        auto first=list.Insert(Word(keys.front(),u"original"));
+        assert(first);
+        for (size_t i=1;i<keys.size();++i)
+            list.LoadEntry(keys[i],u"x",true);
+        assert(first->GetShort()==keys.front() && first->GetLong()==u"original");
+        size_t allocated=requests251;
+        for (size_t i=1;i<keys.size();i+=2) {
+            Word key(keys[i],u"");
+            auto removed=list.FindAndRemove(&key);
+            assert(removed && removed->GetLong()==u"x");
+        }
+        for (size_t i=1;i<keys.size();i+=2)
+            list.LoadEntry(keys[i],u"y",true);
+        assert(requests251==allocated && first->GetLong()==u"original");
+#ifdef CHECK_PACKED251
+        assert(blocks251 && blocks251 < keys.size()/8);
+#endif
+        if (round) {
+            assert(list.getSortedContent().size()==keys.size());
+            assert(!blocks251);
+        }
+        list.DeleteAndDestroyAll();
+        assert(!blocks251 && list.empty());
+    }
+}
 static void cases() {
     imported();
     List list;
@@ -195,6 +229,7 @@ static OUString readString(std::istream& in) {
 }
 int main(int argc,char** argv) {
     cases();
+    churn251();
     for(int a=1;a<argc;++a) {
         std::ifstream in(argv[a],std::ios::binary);
         List list;

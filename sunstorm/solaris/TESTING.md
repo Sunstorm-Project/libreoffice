@@ -20048,3 +20048,40 @@ sanitizer allocated bytes from 445,831 to 425,897. First and repeat
 were 449,927 and 429,993 respectively for the two builds, unchanged
 between passes. These are fixture results. Actual editor startup can
 request some of these trees. QEMU paging and physical tests pending.
+
+### AutoCorrect hash storage and release (498)
+
+Repeat the 491 EditEngine build from the 491 profile. The 497 desktop
+still uses this object. Check the control before changing the single
+profile object. SHA256 values for the SPARC units follow.
+
+    1f4079c11cea148fa11c2d7179ed14a032fc83e988396867d8fb29c4f6290f68  control.o
+    5172388a2b30ef7ed79e5552a72ac30dc0ca0c5513a376e5d524d508325cbe74  next.o
+
+Use the list's private owner for single hash nodes. Leave bucket arrays
+on their regular allocator. The free list uses only dead nodes. Blocks
+stay allocated while the list has any live hash nodes, including
+extracted nodes. Sorting and clearing return the hash buckets as well.
+The SPARC compile checks the 16-byte node stride. Disassembly confirms
+a 2,020-byte allocation with 126 slots. At 2,473 en-US entries, 20
+blocks would supply the live nodes in place of 2,473 individual node
+allocations. They request 40,400 bytes versus 39,568 before allocator
+overhead. This excludes duplicates, strings, bucket arrays, list
+metadata and allocator rounding. Sparse lists can cost more.
+
+Use check-autocorrect251.py as in 491 against the 497 packaged lists
+on both macOS libc++ and Linux libstdc++ with ASan and UBSan. Both
+matched the original list outputs in all four locales. The additional
+4,096-key test checks stable pointers across growth, alternating
+extraction and reinsertion without allocating another block, full
+release on clearing and sorting, and reset to the empty bucket count.
+
+Refresh the desktop name order against plain491 with the 497 inputs
+as in 491. Check both 3,769-entry input manifests. Run the integrated
+SS2 stage, check-launch251.py and check-desktop-transition251.py with
+497 and 498. All 3,240 paths retained their modes. The executable
+and 60 bound clients changed. Checked 11,568 calls, 17,054 read-only
+relocation slots and 38 GOT slots. Text grew by 548 bytes and unwind
+data by 96 bytes. Six host launcher cases passed. SHA256SUMS digest
+08f733e0f0a99ced886586f0905c9e465cacf3c424e602fe719136ade237cf46.
+No SPARC allocator, RAM or paging improvement is inferred.

@@ -46,6 +46,14 @@ with tempfile.TemporaryDirectory() as tmp:
             assert snippet.count(gate) == 1
             snippet = '#define CHECK_PACKED251 1\n' + snippet.replace(
                 gate, '        ++expanded;\n        expandedBytes += value > 0xffff ? 14 : 12;\n' + gate)
+            swap = 'maHash.swap(empty);'
+            assert snippet.count(swap) == 1
+            snippet = snippet.replace(swap, 'auto minimum = empty.bucket_count(); ' + swap
+                                      + ' assert(maHash.bucket_count() == minimum);')
+            for marker, counter in [('auto page = new Page;', '++blocks251; ++requests251;'),
+                                    ('delete page;', '--blocks251;')]:
+                assert snippet.count(marker) == 1
+                snippet = snippet.replace(marker,marker+' '+counter)
         (root/'words.inc').write_text(snippet)
         subprocess.run([os.environ.get('CXX','clang++'), '-std=c++20', '-O1', '-g',
                         '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
