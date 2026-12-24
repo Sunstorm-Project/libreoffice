@@ -34,7 +34,7 @@ def tally(groups,before,after):
     return pages(groups,before,after,offsets)
 
 
-def pages(groups,before,after,offsets,*,matched_only=False):
+def pages(groups,before,after,offsets,*,matched_only=False,observed=None):
     pages = defaultdict(set)
     base = before.ss[3]
     for j,(phase,words) in enumerate(groups):
@@ -45,6 +45,8 @@ def pages(groups,before,after,offsets,*,matched_only=False):
                         continue
                     for size in (4,8):
                         pages[size,phase,j].add((after.ss[3]+offsets.get(off,off))//(1024*size))
+    if observed is not None:
+        observed.update(pages)
     return totals(pages)
 
 
@@ -92,7 +94,7 @@ def test(program,source,guest,path):
     print('Checked both page walks and seven negative cases')
 
 
-def service_tally(groups, source, elf):
+def service_tally(groups, source, elf, observed=None):
     # Map individual sampled bytes through full names. The first symbol
     # referring to a source pool entry must own its complete spelling.
     symbols = {name:s[0] for name,s in zip(elf.names,elf.sy,strict=True)}
@@ -110,7 +112,7 @@ def service_tally(groups, source, elf):
         if dest and not elf.t[dest-1]:
             for pos in range(root,stop+1):
                 offsets[pos] = dest+pos-root
-    return pages(groups,source,elf,offsets,matched_only=True)
+    return pages(groups,source,elf,offsets,matched_only=True,observed=observed)
 
 
 def record_tally(groups, source, elf):
@@ -152,7 +154,7 @@ def check_records(audit,before,after):
         reject(lambda:verify(type(after)(bytes(data))), 'unrelated desktop change')
 
 
-def services(control, candidate, path, records=False):
+def services(control, candidate, path, records=False, clustered=False):
     audit = runpy.run_path(str(Path(__file__).with_name('check-shared-classes251.py')))
     manifest = audit['ops']['addr']['audit']['manifest']
     a,b = map(manifest,(control,candidate))
@@ -174,7 +176,15 @@ def services(control, candidate, path, records=False):
         print(tag,old[tag],new[tag])
     source, groups = ops['profile']['read'](path/'soffice.bin',path)
     matched, phases, ranges, _, *history = ops['service_reads'](before,path,records)
+    if clustered:
+        pinned = before.now | before.plt
+        for names in runs.values():
+            pinned.update(ops['lookup']['walk'](before,names))
+        check(all(before.sy[i]==after.sy[i] for i in pinned),'moved request')
+        check([len(n) for n in before.t.split(b'\0')]==[len(n) for n in after.t.split(b'\0')],
+              'changed string boundaries')
     results = []
+    intervals = {}
     for elf in (before,after):
         if records:
             row = record_tally(groups,source,elf)
@@ -183,7 +193,12 @@ def services(control, candidate, path, records=False):
             check(row == ops['record_visits'](elf,history[0],phases,order),
                   'inconsistent record replay')
         else:
-            row = service_tally(groups,source,elf)
+            observed = {}
+            row = service_tally(groups,source,elf,observed)
+            if clustered and results:
+                check(intervals.keys()==observed.keys() and
+                      all(v<=intervals[k] for k,v in observed.items()),'new interval page')
+            intervals = observed
             check(row == ops['visits'](elf,matched,phases,ranges),'inconsistent service replay')
         results.append(row)
         print(row)
@@ -198,7 +213,8 @@ def services(control, candidate, path, records=False):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] in (['services'],['records']):
-        services(*map(Path,sys.argv[2:]),records=sys.argv[1]=='records')
+    if sys.argv[1:2] in (['services'],['records'],['clustered']):
+        services(*map(Path,sys.argv[2:]),records=sys.argv[1]=='records',
+                 clustered=sys.argv[1]=='clustered')
     else:
         test(*map(Path,sys.argv[1:]))

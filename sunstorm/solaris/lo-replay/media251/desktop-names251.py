@@ -253,6 +253,87 @@ def service_reads(elf, path, records=False):
     return (*data, record_activity(source,groups,elf)) if records else data
 
 
+def cluster_service_names(elf, protected, runs, active):
+    # Pin every statically modeled probe, all direct imports, and strings
+    # with suffix aliases. Only exchange entire equal-sized pool entries.
+    pinned = set(protected) | elf.now | elf.plt
+    for names in runs.values():
+        pinned.update(lookup['walk'](elf,names))
+    page = {}
+    users = defaultdict(list)
+    for i,sym in enumerate(elf.sy):
+        start = sym[0]
+        root = elf.t.rfind(b'\0',0,start)+1
+        users[root].append(i)
+    fixed = {elf.t.rfind(b'\0',0,x)+1 for x in elf.pinned()}
+    slots = defaultdict(list)
+    order = sorted(range(len(elf.sy)),key=lambda i:elf.sy[i][0])
+    positions = {i:j for j,i in enumerate(order)}
+    segment = 0
+    start = 0
+    while start < len(elf.t):
+        end = elf.t.index(0,start)+1
+        entries = users[start]
+        if not entries or start in fixed:
+            segment += 1
+        elif len(entries)==1:
+            i = entries[0]
+            lo = (elf.ss[3]+start)//4096
+            if (i not in pinned and elf.sy[i][0]==start and
+                    lo == (elf.ss[3]+end-1)//4096):
+                slots[segment,end-start].append((positions[i],lo))
+        start = end
+    # Count single-page names only. Straddling names stay fixed. An
+    # exchange can retire those visits only when its replacement does
+    # not require them. Never expand either page's interval set.
+    members = defaultdict(dict)
+    for i,mask in active.items():
+        pos = elf.ss[3]+elf.sy[i][0]
+        if pos//4096 == (pos+len(elf.names[i]))//4096:
+            members[pos//4096][i] = mask
+
+    def update(p):
+        seen = repeated = 0
+        for bits in members[p].values():
+            repeated |= seen & bits
+            seen |= bits
+        page[p] = seen
+        unique[p] = seen & ~repeated
+
+    unique = {}
+    for p in members:
+        update(p)
+    swaps = 0
+    for group in slots.values():
+        for a,(u,p) in enumerate(group):
+            i = order[u]
+            own = active.get(i,0)
+            best = 0
+            for b in range(a+1,len(group)):
+                v,q = group[b]
+                j = order[v]
+                other = active.get(j,0)
+                if p == q or own == other or own & ~page.get(q,0) or other & ~page.get(p,0):
+                    continue
+                gain = ((own & unique.get(p,0) & ~other).bit_count() +
+                        (other & unique.get(q,0) & ~own).bit_count())
+                if gain > best:
+                    best,choice = gain,b
+            if best:
+                v,q = group[choice]
+                j = order[v]
+                order[u],order[v] = j,i
+                for dest,old,new in ((p,i,j),(q,j,i)):
+                    members[dest].pop(old,None)
+                    members[dest][new] = active.get(new,0)
+                    update(dest)
+                swaps += 1
+    print('service name exchanges',swaps)
+    result = elf.pack({i:-j for j,i in enumerate(order)})
+    check(all(elf.sy[i]==result.sy[i] for i in pinned),'moved a protected lookup')
+    return result
+
+
 def service_names(program, elf, protected, path, records=None):
     # The final editor and desktop requests own the prefix. This includes
     # unsuccessful probes and the complete eager-binding alternative.
@@ -293,7 +374,11 @@ def service_names(program, elf, protected, path, records=None):
     check(all(after[k][0] < v[0] for k,v in before.items()), 'no service locality gain')
     print('matched service names',len(active),'before',before,'after',after)
     if records is not None:
-        return service_records(trial,records,priority,history[0],phases,runs)
+        grouped = cluster_service_names(trial,protected,runs,active)
+        clustered = visits(grouped,matched,phases,ranges)
+        validate(after,clustered)
+        print('clustered service visits',clustered)
+        return service_records(grouped,records,priority,history[0],phases,runs)
     return trial
 
 

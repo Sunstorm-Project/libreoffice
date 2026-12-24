@@ -19931,3 +19931,34 @@ and 10.254 MiB of configmgr. These are cumulative reads including
 read-ahead. They do not establish execution, savings or unique RAM.
 This analysis reuses the existing capture and leaves the timing
 rejection in 493 in effect.
+
+### Cluster service names outside protected lookup streams (495)
+
+Use the unmodified 492 inputs and SDK from 493. From media251 run
+
+    python3 -IB stage-integrated251.py ss2 "$inputs" "$candidate" "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+    python3 -IB check-launch251.py "$candidate/tree"
+    python3 -IB check-desktop-names251.py clustered "$control" "$candidate" "$inputs/desktop/lookup"
+
+Here control is build 492. All 3,769 input digests matched. The 3,227
+package paths, 230 office images, 16 SDK dependencies and six host
+launcher simulations passed. Candidate SHA256SUMS digest was
+d2ca032d1316d2902ded5769718d043b34fda16f0fc4b456bbf12239e7bdd029.
+
+After grouping service strings and before ordering records, exchange
+equal-length names only within a movable pool segment. Retain direct
+imports, modeled probes, protected editor requests, aliases and
+page-crossing names. Use the existing 907-interval reference profile.
+The independent byte walk checks every matched interval's page set,
+string boundaries and protected requests. Reversing the improvement
+and truncating the profile both failed as expected. Restoring just
+the string pool and symbol name offsets reproduced the original
+executable. All other package files matched.
+
+An exploratory pass on the final executable found 111 exchanges.
+The canonical stage also pins the earlier editor request set, leaving
+57 exchanges and 114 changed records. Modeled 4 KiB page visits fell
+from 7,028 to 6,965 for Calc, 6,432 to 6,378 for Writer and 6,476 to
+6,419 for Draw. At 8 KiB the combined count fell from 13,129 to
+13,062. Distinct page counts stayed flat. No guest or physical test
+was run for this layout. RAM and disk savings remain unmeasured.
