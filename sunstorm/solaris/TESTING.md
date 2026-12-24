@@ -19901,3 +19901,33 @@ Total reads fell 19.959 MiB and swap reads fell 7.965 MiB, but Draw
 reads grew 13.103 MiB. Peak brk fell 64 KiB while peak RSS rose 72 KiB.
 This misses the usability goal. Both guests halted and exited, and
 both temporary disks and the ISO were retired. No physical tests.
+
+### Cross-editor launch reads by interval and source (494)
+
+Replayed the six QEMU launches from 493 with the build 492 executable
+and the matching 491 class.link. From lo-replay/ss2-16 run
+
+    python3 -IB check-launch-intervals251.py "$capture/map.tsv" "$capture"
+    python3 -IB launch-sources251.py "$capture/map.tsv" "$capture" "$image" "$link" > sources.tsv
+    for mode in repeat repeat-objects; do
+        python3 -IB core-traffic251.py "$capture/map.tsv" "$capture" "$image" "$link" --launch-only --"$mode" > "$mode"
+    done
+    python3 -IB check-launch-sources251.py sources.tsv repeat repeat-objects
+
+All 36 non-text section and 3,331 text object totals by application
+matched the separate core traffic reports. The linker map checks the
+text digest. For each launch, exclude the first fetch of each installed
+sector. Group later fetches by whether the previous fetch was within
+the interval or earlier. Pool open and reopen by editor only after this
+classification. Shared rows require repeats at the same file offset,
+in the same interval and category, in each editor.
+
+Of 294.595 MiB fetched repeatedly in the editor and menu intervals,
+214.001 MiB met this shared criterion. 128.044 MiB recurred within
+an interval and 85.957 MiB returned from earlier intervals. Shared
+reads included 17.325 MiB of executable .rodata, 15.252 MiB of .dynstr,
+5.496 MiB of .dynsym, 2.346 MiB of .hash, 10.555 MiB of cppuhelper
+and 10.254 MiB of configmgr. These are cumulative reads including
+read-ahead. They do not establish execution, savings or unique RAM.
+This analysis reuses the existing capture and leaves the timing
+rejection in 493 in effect.

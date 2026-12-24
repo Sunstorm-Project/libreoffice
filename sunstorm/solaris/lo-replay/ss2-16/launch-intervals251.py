@@ -52,13 +52,15 @@ class Launch:
         if previous is None:
             row['first'] += size
             return
-        row['within' if previous == self.index else 'return'] += size
+        reason = 'within' if previous == self.index else 'return'
+        row[reason] += size
         if name in (prefix+'program/soffice.bin', prefix+'program/libsofficeapp.so'):
             row['core_repeat'] += size
         elif name == self.files[1]:
             row['editor_repeat'] += size
         else:
             row['other_repeat'] += size
+        return reason
 
     def finish(self):
         if self.index != len(self.files):
@@ -66,12 +68,15 @@ class Launch:
         return self.rows
 
 
-def measure(blockmap, vm):
+def measure(blockmap, vm, *, on_repeat=None):
     launches = {a+'-'+p: Launch(a) for a, p in shared['launches']}
 
     def record(tag, kind, start, size):
         if tag in launches:
-            launches[tag].record(kind, start, size)
+            launch = launches[tag]
+            reason = launch.record(kind, start, size)
+            if reason and on_repeat is not None:
+                on_repeat(tag, launch.index, reason, kind, size)
 
     reuse['traffic']['report'](vm, reuse['sector_ranges'](blockmap), shared['apps'],
                                False, emit=False, on_span=record)
