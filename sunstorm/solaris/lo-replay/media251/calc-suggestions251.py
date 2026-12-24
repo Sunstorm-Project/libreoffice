@@ -10,6 +10,28 @@ def once(text, before, after):
     return text.replace(before, after)
 
 
+def alphabet(text):
+    # Commit only a complete alphabet. The existing locale map and reset
+    # path own its lifetime. The full index is still required for LOK.
+    text = once(text, """    if (currentInputHandlerFunctionNames.maFunctionData.empty())
+    {
+        const OUString aParenthesesReplacement( cParenthesesReplacement);""",
+                """    const bool sparse = deferSignatures251();
+    if (sparse ? currentInputHandlerFunctionNames.maFunctionChar.empty()
+               : currentInputHandlerFunctionNames.maFunctionData.empty())
+    {
+        decltype(currentInputHandlerFunctionNames.maFunctionChar) alphabet;
+        const OUString aParenthesesReplacement( cParenthesesReplacement);""")
+    text = once(text, '                if (deferSignatures251()) continue;\n', '')
+    text = once(text, '                    currentInputHandlerFunctionNames.maFunctionChar.insert(aFuncName[j]);',
+                """                    alphabet.insert(aFuncName[j]);
+                if (sparse)
+                    continue;""")
+    return once(text, '    }\n    if (traceSignatures251())', """        currentInputHandlerFunctionNames.maFunctionChar.swap(alphabet);
+    }
+    if (traceSignatures251())""")
+
+
 def adapt(text, source):
     doc = (source/'sc/source/core/data/documen3.cxx').read_text()
     body = doc.split('void ScDocument::GetFormulaEntries(',1)[1].split('\n}',1)[0]
@@ -17,15 +39,12 @@ def adapt(text, source):
         raise ValueError('check document suggestion types')
     if body.count('rStrings.insert(') != 3:
         raise ValueError('check document suggestion insertion')
-    # LOK also needs random access by index in the complete function list.
     marker = '    *pFormulaData     = rFunctionNames.maFunctionData;'
-    text = once(text, marker, '''    if (comphelper::LibreOfficeKit::isActive())
-        *pFormulaData = rFunctionNames.maFunctionData;''')
+    text = once(text, marker, """    if (!deferSignatures251())
+        *pFormulaData = rFunctionNames.maFunctionData;""")
     marker = 'void ScInputHandler::UseFormulaData()'
-    text = once(text, marker, r'''// Shared names are sorted. The handler owns its MRU entries and document
-// names, and only the matching standard entries for the current search.
-// Never retain pointers into a global catalogue across locale changes.
-static void matchFunctions251(ScTypedCaseStrSet& local, const ScTypedCaseStrSet& shared,
+    text = once(text, marker, r'''// Query current descriptors each time. Locale changes can invalidate them.
+static void matchFunctions251(ScTypedCaseStrSet& local, const ScFunctionList& functions,
                               const OUString& prefix)
 {
     static_assert(ScTypedStrData::MRU < ScTypedStrData::Standard
@@ -38,20 +57,26 @@ static void matchFunctions251(ScTypedCaseStrSet& local, const ScTypedCaseStrSet&
     while (pos != local.end() && pos->GetStringType() == ScTypedStrData::Standard)
         pos = local.erase(pos);
     auto& match = ScGlobal::GetTransliteration();
-    for (const auto& item : shared)
+    const OUString marker(cParenthesesReplacement);
+    const bool marked = prefix.indexOf(cParenthesesReplacement) >= 0;
+    const auto count = functions.GetCount();
+    for (sal_uInt32 i = 0; i < count; ++i)
     {
-        if (!match.isMatch(prefix, item.GetString()))
+        const auto* desc = functions.GetFunction(i);
+        if (!desc->mxFuncName || (!marked && !match.isMatch(prefix, *desc->mxFuncName)))
             continue;
-        if (local.find(ScTypedStrData(item.GetString(), 0.0, 0.0, ScTypedStrData::MRU))
-                == local.end())
-            local.insert(pos, item);
+        OUString entry = *desc->mxFuncName + marker;
+        if (marked && !match.isMatch(prefix, entry))
+            continue;
+        if (local.find(ScTypedStrData(entry, 0.0, 0.0, ScTypedStrData::MRU)) == local.end())
+            local.emplace(std::move(entry), 0.0, 0.0, ScTypedStrData::Standard);
     }
 }
 
 ''' + marker)
     marker = '        miAutoPosFormula = findTextAll(*pFormulaData, miAutoPosFormula, aText, aNewVec, false);'
-    text = once(text, marker, '''        if (!comphelper::LibreOfficeKit::isActive())
-            matchFunctions251(*pFormulaData, ScGlobal::GetInputHandlerFunctionNames().maFunctionData, aText);
+    text = once(text, marker, '''        if (deferSignatures251())
+            matchFunctions251(*pFormulaData, *ScGlobal::GetStarCalcFunctionList(), aText);
 ''' + marker)
     marker = '        bFormulaMode = false;'
     if text.count(marker) != 4:

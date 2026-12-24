@@ -19814,3 +19814,39 @@ repeat including all six launches, standalone diagnostics and failure
 propagation. The cause of the timeout is undetermined. The manifest
 SHA256 is 78cc4e502db5496cda70fbf4632c78be5df580ce2ecd544b25fd526ee68943c4.
 No guest or physical RAM reduction has been measured for this build.
+
+### Calc function completion storage (492)
+
+Build the paired global cache and input handler with the 257 recipe.
+The same live spelling folder contains formula-global251.cxx. Identify
+its dialog-adjusted object from the base list. Require a byte-identical
+control for both translation units before replacing either. For the
+434 list and section order, replace the 257 fixed input.o and the 206
+0-67-formula-global251.o together. Repeat the 438 constructor checks
+on both raw and visible links. Both original stripped libraries matched
+the 491 inputs. The canonical fixed objects matched those used to link.
+
+    b9495a1917948f97337715ea2b4046a08fa560c81bd931ab5f6272f143e30dde  input.o
+    eae53db334084ecb25eddeb053ce570bd3b7a7b6b3ac71d09cff3a3eb084235e  0-67-formula-global251.o
+
+With SST251_FORMULA_DEMAND enabled in desktop Calc, cache only the
+completed locale alphabet for tokenization. Read the current function
+descriptors for each prefix. Append the completion marker to matches
+and preserve recent-function priority and document suggestions.
+The descriptor list itself and add-in discovery remain live.
+LibreOfficeKit retains its full index.
+
+Run check-calc-suggestions251.py on fixed/formula-inputhdl251.cxx with
+the paired global source next to it. The host sanitizer runs passed
+14336 forward and reverse search comparisons and checked the extracted
+alphabet loop with mock locale and descriptor providers. Cases cover
+missing descriptors, duplicates, marked input, eager indexing, repeat
+use, reset and an exception during alphabet creation followed by retry.
+
+Repeat the 409 lookup passes. Check the 491 control placement and
+replace only the three Calc inputs under engine. Verified 3769 inputs,
+230 office images, 16 SDK dependencies and six simulated launches with
+failure handling. All 3227 paths and modes matched. Only the installed
+libsclo.so changed. Manifest SHA256 is
+fac299cd00d4a51da96f74aa642d6ebdfe3fe146273c2b3e1c8256ef3f21b5f2.
+These host checks establish no target memory or paging savings.
