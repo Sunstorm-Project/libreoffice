@@ -24,7 +24,8 @@ static void detach_canvas251(Widget w) {
    installed colormap without allocating cells or dithering UI colors. */
 struct paint_cache251 {
     XColor colors[256];
-    unsigned long keys[256],pixels[256];
+    unsigned long keys[256];
+    unsigned char pixels[256];
     int ready;
     Pixel background,foreground;
     GC gc;
@@ -73,7 +74,8 @@ static int paint_symbol251(struct paint_cache251 *cache,Drawable dest,struct can
 static int paint_at251(Drawable dest,struct canvas251 *c,const XWindowAttributes *attr,
                            int x,int y,int width,int height,int dx,int dy,struct paint_cache251 *cache) {
     XColor *colors=cache->colors;
-    unsigned long *keys=cache->keys,*pixels=cache->pixels;
+    unsigned long *keys=cache->keys;
+    unsigned char *pixels=cache->pixels;
     XImage *image;
     int i,j,n,bg;
     Pixel background=cache->background;
@@ -108,27 +110,34 @@ static int paint_at251(Drawable dest,struct canvas251 *c,const XWindowAttributes
     for(j=0;j<height;j++) {
         int row=j%8;
         unsigned char *out=(unsigned char *)image->data+row*image->bytes_per_line;
-        for(i=0;i<width;i++) {
-            unsigned long pixel=c->pixel(c->data,x+i,y+j);
-            int a=(pixel>>24)&255;
-            int r=(pixel>>16)&255,g=(pixel>>8)&255,b=pixel&255;
-            int slot=(r*17+g*7+b*3+a)&255;
-            if(!a) {out[i]=(unsigned char)background;continue;}
-            if(keys[slot]!=pixel) {
-                int k,best=200000;
-                if(a!=255) {
-                    r=(r*a+(colors[bg].red>>8)*(255-a))/255;
-                    g=(g*a+(colors[bg].green>>8)*(255-a))/255;
-                    b=(b*a+(colors[bg].blue>>8)*(255-a))/255;
+        int base=0;
+        while(base<width) {
+            unsigned long span[64];
+            int count=width-base>64?64:width-base;
+            c->span(c->data,x+base,y+j,count,span);
+            for(i=0;i<count;i++) {
+                unsigned long pixel=span[i];
+                int a=(pixel>>24)&255;
+                int r=(pixel>>16)&255,g=(pixel>>8)&255,b=pixel&255;
+                int slot=(r*17+g*7+b*3+a)&255;
+                if(!a) {out[base+i]=(unsigned char)background;continue;}
+                if(keys[slot]!=pixel) {
+                    int k,best=200000;
+                    if(a!=255) {
+                        r=(r*a+(colors[bg].red>>8)*(255-a))/255;
+                        g=(g*a+(colors[bg].green>>8)*(255-a))/255;
+                        b=(b*a+(colors[bg].blue>>8)*(255-a))/255;
+                    }
+                    for(k=0;k<n;k++) {
+                        int dr=r-(colors[k].red>>8),dg=g-(colors[k].green>>8),db=b-(colors[k].blue>>8);
+                        int score=dr*dr+dg*dg+db*db;
+                        if(score<best) {best=score;pixels[slot]=k;if(!score) break;}
+                    }
+                    keys[slot]=pixel;
                 }
-                for(k=0;k<n;k++) {
-                    int dr=r-(colors[k].red>>8),dg=g-(colors[k].green>>8),db=b-(colors[k].blue>>8);
-                    int score=dr*dr+dg*dg+db*db;
-                    if(score<best) {best=score;pixels[slot]=k;if(!score) break;}
-                }
-                keys[slot]=pixel;
+                out[base+i]=(unsigned char)pixels[slot];
             }
-            out[i]=(unsigned char)pixels[slot];
+            base+=count;
         }
         if(row==7 || j==height-1)
             XPutImage(display,dest,cache->gc,image,0,0,dx,dy+j-row,width,row+1);
@@ -203,7 +212,7 @@ static Widget make_canvas251(Widget parent,struct canvas251 *c) {
 
 /* Embedded custom widgets share the same paint and input paths as dialogs.
    No modal shell registration, grab or top-level placement is needed. */
-int sst251_embedded_canvas_v2(void **slot,unsigned long parent,struct canvas251 *c,
+int sst251_embedded_canvas_v3(void **slot,unsigned long parent,struct canvas251 *c,
                               int width,int height,int enabled) {
     Widget shell=(Widget)*slot;
     if(!parent) {

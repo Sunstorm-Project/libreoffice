@@ -20205,3 +20205,21 @@ Across the workload, repeated executable reads rose by 8,099,852 bytes
 and repeated lookup reads rose by 3,684,547 bytes including read-ahead.
 The single paired observation cannot isolate a cause or establish a
 repeatable CPU gain. Keep 499 as the lower-read reference.
+
+### Combined changes under development after 501
+
+Run 501 recorded 5,986 generated configuration requests across the six
+launches. The 64-slot cache resolved 229 parents. The measured LRU stack
+distances predict 233 resolutions at 32 slots, with both additional pairs
+in Draw. Limit retention to 32 and preserve live leaf reads. The fourth
+numeric parents251 field now counts actual 32-slot misses. Exercise nested
+resolution, replacement, failure and last-reference release before staging.
+
+Rebuild the desktop and Motif plugin together. Refresh form251.h on both
+sides. Form v31, popup v5 and embedded canvas v3 pass up to 64 pixels per
+callback. The independent text-only form v2 entry points are unchanged.
+Review the corresponding four exported name changes in the ABI comparison.
+Run check-native251.py and the canvas and parent cache sanitizer fixtures
+with the combined batch. Check clipped, mirrored and bottom-up bitmaps,
+palette changes, symbolic icons, menu rebuilds, and cleanup on failure.
+Keep run 499 as the lower-read reference. No measurements for this source yet.

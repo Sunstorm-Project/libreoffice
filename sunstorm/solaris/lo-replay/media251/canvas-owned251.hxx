@@ -37,9 +37,9 @@ struct Surface251 {
                 return 1;
             } catch(...) {s.reader.reset();return 0;}
         };
-        callbacks.pixel=[](void* opaque,int x,int y)->unsigned long {
+        callbacks.span=[](void* opaque,int x,int y,int count,unsigned long* out) {
             auto& s=*static_cast<Surface251*>(opaque);
-            return s.reader->pixel(x-s.offset.X(),y-s.offset.Y(),s.callbacks.width,
+            s.reader->span(x-s.offset.X(),y-s.offset.Y(),count,out,s.callbacks.width,
                                    s.callbacks.height,s.fit,s.mirror);
         };
         callbacks.end=[](void* opaque){

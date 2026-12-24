@@ -58,15 +58,14 @@ int main()
     unsigned checks = 0;
     for (int w : {1, 2, 9, 16, 37})
         for (int h : {1, 7, 12})
-            for (int width : {1, 2, 11, 16, 39})
+            for (int width : {1, 2, 11, 16, 39, 65, 129})
                 for (int height : {1, 5, 12, 17})
                     for (bool fit : {false, true})
                         for (bool mirror : {false, true})
                         {
                             Bitmap source(w, h);
                             CanvasRead251 tested(source, width, fit);
-                            auto check = [&](int x, int y) {
-                                auto got = tested.pixel(x, y, width, height, fit, mirror);
+                            auto reference = [&](int x, int y) {
                                 if (fit)
                                 {
                                     x = x * w / width;
@@ -77,15 +76,28 @@ int main()
                                 unsigned expected = 0;
                                 if (x >= 0 && x < w && y >= 0 && y < h)
                                     expected = source.bytes[(h - 1 - y) * (w + 3) + x] * 0x1020305u;
-                                assert(got == expected);
-                                ++checks;
+                                return expected;
                             };
+                            auto checkSpan = [&](int x, int y, int count) {
+                                unsigned long buf[66] = {};
+                                buf[0] = buf[count + 1] = 123;
+                                tested.span(x, y, count, buf + 1, width, height, fit, mirror);
+                                assert(buf[0] == 123 && buf[count + 1] == 123);
+                                for (int i = 0; i < count; ++i)
+                                {
+                                    assert(buf[i + 1] == reference(x + i, y));
+                                    ++checks;
+                                }
+                            };
+                            auto check = [&](int x, int y) { checkSpan(x, y, 1); };
                             for (int y = 0; y < height; ++y)
-                                for (int x = 0; x < width; ++x)
-                                    check(x, y);
+                                for (int x = 0; x < width; x += 64)
+                                    checkSpan(x, y, width - x > 64 ? 64 : width - x);
                             assert(tested.access.rows == unsigned(fit || height < h ? height : h));
                             for (int y = height + 1; y >= -height; --y)
                             {
+                                checkSpan(-3, y, 64);
+                                checkSpan(width - 2, y, 5);
                                 for (int x = width + 2; x >= -width; --x)
                                     check(x, y);
                                 for (int x = 2; x < width; ++x)

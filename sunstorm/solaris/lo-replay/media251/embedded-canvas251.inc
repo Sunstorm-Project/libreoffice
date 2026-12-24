@@ -13,7 +13,7 @@
     int positionEditor(Size size) {
         auto& area=*model.stripCanvas;
         auto& view=*model.stripView;
-        static auto mount=reinterpret_cast<Mount>(dlsym(FormModel251::plugin(),"sst251_embedded_canvas_v2"));
+        static auto mount=reinterpret_cast<Mount>(dlsym(FormModel251::plugin(),"sst251_embedded_canvas_v3"));
         static auto bar=reinterpret_cast<Adjust>(FormModel251::embedded_scrollHook251());
         if(!mount || !bar) fail251(model.file,area.id,"embedded canvas plugin");
         auto& c=area.surface->callbacks;

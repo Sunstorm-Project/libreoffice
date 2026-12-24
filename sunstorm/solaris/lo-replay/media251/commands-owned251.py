@@ -73,7 +73,7 @@ if menu or button:
     void closePopup251() override {if(cancelPopup251) cancelPopup251->cancelled=1;}
     int showCommands251(unsigned long window,int x,int y) {
         using Popup=int(*)(unsigned long,int,int,command251*,int,int*);
-        static auto fn=model->plugin()?reinterpret_cast<Popup>(dlsym(model->plugin(),"sst251_popup_v4")):nullptr;
+        static auto fn=model->plugin()?reinterpret_cast<Popup>(dlsym(model->plugin(),"sst251_popup_v5")):nullptr;
         auto keep=part.commands;
         if(!fn || !keep->pack()) fail251(model->file,part.id,__func__);
         auto cancel=cancelPopup251=std::make_shared<PopupState251>();

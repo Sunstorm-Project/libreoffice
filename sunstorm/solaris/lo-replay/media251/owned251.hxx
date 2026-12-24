@@ -1119,7 +1119,7 @@ struct FormModel251 {
     }
     int run(){
         using Fn=int(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,layout251*);
-        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_form_v30")):nullptr;
+        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_form_v31")):nullptr;
         while(fn && prepare()){
             running=true;
             if(trace()) std::fprintf(stderr,"owned251 sync %s fields=%d\n",OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr(),fields);
@@ -1171,7 +1171,7 @@ struct FormModel251 {
     }
     bool begin(std::shared_ptr<void> keep,const std::function<void(sal_Int32)>& cb){
         using Fn=drop251(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,finish251,layout251*);
-        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_begin_form_v30")):nullptr;
+        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_begin_form_v31")):nullptr;
         if(!keep || !fn || !prepare()) return false;
         drop=fn(popupWindow?popupWindow:handle(),caption.getStr(),items.data(),fields,items.size(),def,cancel,change,this,finish,layout.data());
         if(!drop) return false;

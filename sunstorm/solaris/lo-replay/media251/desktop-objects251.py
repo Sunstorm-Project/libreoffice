@@ -329,7 +329,7 @@ def refresh_motif(src, generated):
     # An older capture can contain per-adapter dlsym calls.
     subprocess.run([sys.executable, '-B', 'owned251.py', generated.resolve()],
                    cwd=here, check=True)
-    for header in ('embedded-scroll251.hxx', 'embedded-strip251.hxx',
+    for header in ('form251.h', 'embedded-scroll251.hxx', 'embedded-strip251.hxx',
                    'embedded-canvas251.inc', 'canvas-owned251.hxx', 'canvas-read251.hxx', 'motif-builder251.hxx',
                    'owned251.hxx', 'commands-owned251.hxx', 'size-model251.inc'):
         shutil.copyfile(here/header, generated/header)

@@ -10,10 +10,26 @@ static void menu_pick251(Widget w,XtPointer data,XtPointer event) {
 static void menu_close251(Widget w,XtPointer data,XtPointer event) {
     ((struct choice_menu251 *)data)->closed=1;
 }
+/* Limit palette, strip and GC reuse to a single synchronous pane operation.
+   Nothing survives the return to Xt or a later CDE palette change. */
+struct icon_batch251 {
+    struct paint_cache251 paint;
+    Screen *screen;
+    Colormap map;
+};
+static void init_icons251(struct icon_batch251 *batch) {
+    batch->screen=NULL;
+    batch->paint.gc=NULL;
+    batch->paint.image=NULL;
+    batch->paint.ready=0;
+}
+static int batch_icon251(Widget,struct command251 *,struct icon_batch251 *);
 static int command_icon251(Widget,struct command251 *);
 static Widget build_commands251(Widget pane,struct command251 *rows,int count,
                                 XtCallbackProc callback,XtPointer data) {
     int i;
+    struct icon_batch251 batch;
+    init_icons251(&batch);
     for(i=0;i<count;i++) {
         struct command251 *row=&rows[i];
         Widget w;
@@ -28,15 +44,45 @@ static Widget build_commands251(Widget pane,struct command251 *rows,int count,
                 XmNset,row->active,XmNindicatorType,row->kind==3?XmONE_OF_MANY:XmN_OF_MANY,NULL);
         else w=XtVaCreateWidget("command",xmPushButtonWidgetClass,pane,NULL);
         label251(w,row->text);
-        if(row->visible && row->icon && !command_icon251(w,row)) return NULL;
+        if(row->visible && row->icon && !batch_icon251(w,row,&batch)) {
+            end_paint251(&batch.paint);
+            return NULL;
+        }
         if(row->visible) XtManageChild(w);
         XtSetSensitive(w,row->enabled);
         XtVaSetValues(w,XmNuserData,i+1,NULL);
         XtAddCallback(w,row->kind>=2?XmNvalueChangedCallback:XmNactivateCallback,callback,data);
     }
+    end_paint251(&batch.paint);
     return pane;
 }
-int sst251_popup_v4(unsigned long window,int x,int y,struct command251 *rows,int count,int *cancel) {
+static int refresh_commands251(Widget pane,struct command251 *commands,int length) {
+    struct icon_batch251 batch;
+    init_icons251(&batch);
+    WidgetList children=NULL;
+    Cardinal count=0,k;
+    XtVaGetValues(pane,XmNchildren,&children,XmNnumChildren,&count,NULL);
+    for(k=0;k<count;k++) {
+        int index=0;
+        struct command251 *row;
+        XtVaGetValues(children[k],XmNuserData,&index,NULL);
+        if(index<=0 || index>length) continue;
+        row=&commands[index-1];
+        XtSetSensitive(children[k],row->enabled);
+        if(row->kind>=2) XmToggleButtonSetState(children[k],row->active,False);
+        if(row->kind!=1) {
+            if(row->visible && row->redraw && row->icon) label251(children[k],row->text);
+            if(row->visible && row->redraw && !batch_icon251(children[k],row,&batch)) {
+                end_paint251(&batch.paint);return 0;
+            }
+            if(!row->icon) label251(children[k],row->text);
+        }
+        if(row->visible) XtManageChild(children[k]);else XtUnmanageChild(children[k]);
+    }
+    end_paint251(&batch.paint);
+    return 1;
+}
+int sst251_popup_v5(unsigned long window,int x,int y,struct command251 *rows,int count,int *cancel) {
     struct choice_menu251 *state;
     int result;
     Widget shell,anchor,pane;

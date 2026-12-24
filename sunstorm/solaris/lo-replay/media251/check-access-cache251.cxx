@@ -76,7 +76,30 @@ template<std::size_t N> int exercise(int expected16=0, int expected32=0) {
     return misses;
 }
 
+static void nested() {
+    using Ref = std::shared_ptr<Parent>;
+    sst251::AccessCache<std::string, Ref, 2> cache;
+    auto create = [](const std::string& key) { return std::make_shared<Parent>(key); };
+    Ref retired;
+    auto resolve = [&](const std::string& key) {
+        Ref dropped;
+        cache.lookup(std::string_view("inner"), create, dropped)->value = 7;
+        return create(key);
+    };
+    assert(cache.lookup(std::string_view("outer"), resolve, retired)->name == "outer");
+    assert(!retired && cache.lookup(std::string_view("inner"), create, retired)->value == 7);
+    auto same = [&](const std::string& key) {
+        Ref dropped;
+        cache.lookup(std::string_view(key), create, dropped)->value = 9;
+        return create(key);
+    };
+    assert(cache.lookup(std::string_view("new"), same, retired)->value == 9);
+    assert(retired && retired->name == "new" && cache.evictions == 1);
+}
+
 int main() {
+    nested();
+    assert(!Parent::live);
     exercise<1>();
     assert(!Parent::live);
     int shortRun = exercise<16>();

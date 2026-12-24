@@ -102,9 +102,9 @@ void sst251_indicator_v1(void *model,int index,int value) {
     if (f->items[index].kind==BUSY251) busy_state251(f->widgets[index],value);
 }
 static void form_change251(Widget,XtPointer,XtPointer);
-#include "native-command251.inc"
 #include "native-calendar251.inc"
 #include "native-canvas251.inc"
+#include "native-command251.inc"
 #include "native-select251.inc"
 #include "native-tree251.inc"
 #include "native-columns251.inc"
@@ -239,30 +239,13 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
         }
         if (a->kind==TOOLS251 || a->kind==MENU251) {
             Widget pane=f->widgets[i];
-            WidgetList children=NULL;
-            Cardinal count=0,k;
             XtSetSensitive(pane,a->enabled);
             if(a->kind==MENU251) {
                 label251(pane,a->text);
                 XtVaGetValues(pane,XmNsubMenuId,&pane,NULL);
             }
-            XtVaGetValues(pane,XmNchildren,&children,XmNnumChildren,&count,NULL);
-            for(k=0;k<count;k++) {
-                int index=0;
-                struct command251 *row;
-                XtVaGetValues(children[k],XmNuserData,&index,NULL);
-                if(index<=0 || index>a->length) continue;
-                row=&f->layout[i].commands[index-1];
-                XtSetSensitive(children[k],row->enabled);
-                if(row->kind>=2) XmToggleButtonSetState(children[k],row->active,False);
-                if(row->kind!=1) {
-                    if(row->visible && row->redraw && row->icon) label251(children[k],row->text);
-                    if(row->visible && row->redraw && !command_icon251(children[k],row)) {
-                        f->result=-1;return;
-                    }
-                    if(!row->icon) label251(children[k],row->text);
-                }
-                if(row->visible) XtManageChild(children[k]);else XtUnmanageChild(children[k]);
+            if(!refresh_commands251(pane,f->layout[i].commands,a->length)) {
+                f->result=-1;return;
             }
             continue;
         }
@@ -882,7 +865,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     return s;
 }
 
-int sst251_form_v30(unsigned long parent,const char *title,struct item251 *items,
+int sst251_form_v31(unsigned long parent,const char *title,struct item251 *items,
                 int fields,int count,int def,int cancel,change251 change,void *model,struct layout251 *layout) {
     int answer;
     struct form_session251 *s=make_form251(parent,title,items,fields,count,def,cancel,change,model,layout);
@@ -896,7 +879,7 @@ int sst251_form_v30(unsigned long parent,const char *title,struct item251 *items
     return answer;
 }
 
-drop251 sst251_begin_form_v30(unsigned long parent,const char *title,struct item251 *items,
+drop251 sst251_begin_form_v31(unsigned long parent,const char *title,struct item251 *items,
                 int fields,int count,int def,int cancel,change251 change,void *model,finish251 done,struct layout251 *layout) {
     struct form_session251 *next;
     if (pending_prompt251 || !done) return NULL;
@@ -911,8 +894,8 @@ drop251 sst251_begin_form_v30(unsigned long parent,const char *title,struct item
 }
 
 int sst251_form_v2(unsigned long p,const char *t,struct item251 *a,int n,int c,int d,int x,change251 cb,void *m) {
-    return sst251_form_v30(p,t,a,n,c,d,x,cb,m,NULL);
+    return sst251_form_v31(p,t,a,n,c,d,x,cb,m,NULL);
 }
 drop251 sst251_begin_form_v2(unsigned long p,const char *t,struct item251 *a,int n,int c,int d,int x,change251 cb,void *m,finish251 done) {
-    return sst251_begin_form_v30(p,t,a,n,c,d,x,cb,m,done,NULL);
+    return sst251_begin_form_v31(p,t,a,n,c,d,x,cb,m,done,NULL);
 }

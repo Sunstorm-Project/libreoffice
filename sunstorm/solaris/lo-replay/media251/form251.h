@@ -6,7 +6,7 @@ struct canvas251 {
     int width,height;
     void *data,*widget;
     int (*begin)(void *,int,int,int,int,int,int);
-    unsigned long (*pixel)(void *,int,int);
+    void (*span)(void *,int,int,int,unsigned long *);
     void (*end)(void *);
     int (*input)(void *,int,int,int,int,int);
     void (*refresh)(void *,int,int,int,int);

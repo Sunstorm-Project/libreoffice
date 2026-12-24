@@ -19,27 +19,47 @@ struct CanvasRead251
         }
     }
 
-    unsigned long pixel(int x, int y, int width, int height, bool fit, bool mirror)
+    bool selectRow(int y, int height, bool fit)
     {
-        const int w = access->Width(), h = access->Height();
-        if (fit && (width <= 0 || height <= 0))
-            return 0;
+        const int h = access->Height();
+        if (fit && height <= 0)
+            return false;
         if (!row || rowY != y)
         {
             int sy = y;
             if (fit && height != h)
             {
                 if (y >= height || y <= -height)
-                    return 0;
+                    return false;
                 sy = static_cast<long long>(y) * h / height;
             }
             if (sy < 0 || sy >= h)
-                return 0;
+                return false;
             rowY = y;
             row = access->GetScanline(sy);
             nextX = sourceX = remainder = 0;
         }
 
+        return true;
+    }
+
+    void span(int x, int y, int count, unsigned long* out, int width, int height,
+              bool fit, bool mirror)
+    {
+        if ((fit && width <= 0) || !selectRow(y, height, fit))
+        {
+            for (int i = 0; i < count; ++i)
+                out[i] = 0;
+            return;
+        }
+        const int w = access->Width();
+        for (int i = 0; i < count; ++i)
+            out[i] = column(x + i, w, width, fit, mirror);
+    }
+
+private:
+    unsigned long column(int x, int w, int width, bool fit, bool mirror)
+    {
         if (fit)
         {
             if (x >= width || x <= -width)

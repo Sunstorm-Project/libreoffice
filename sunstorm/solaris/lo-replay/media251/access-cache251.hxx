@@ -6,7 +6,7 @@
 // The caller serializes lookup and holds the returned access through getByName.
 // A miss resolves the parent before evicting anything. Never cache leaf values.
 namespace sst251 {
-template<class Key, class Ref, std::size_t Capacity = 64>
+template<class Key, class Ref, std::size_t Capacity = 32>
 class AccessCache {
     static_assert(Capacity > 0 && Capacity <= 256);
     struct Slot {
@@ -41,14 +41,27 @@ public:
     const Ref& lookup(View name, Resolve resolve, Ref& retired) {
         const unsigned char tag = static_cast<unsigned char>(
             name.size() ^ (name.empty() ? 0 : name.back()));
-        std::size_t i = 0;
-        while (i < count && (tags[order[i]] != tag || !(slots[order[i]].name == name)))
-            ++i;
-        const auto distance = i;
+        auto position = [&] {
+            std::size_t i = 0;
+            while (i < count && (tags[order[i]] != tag || !(slots[order[i]].name == name)))
+                ++i;
+            return i;
+        };
+        auto i = position();
         const bool missing = i == count;
         if (missing) {
             Key owned(name);
+            const auto before = queries;
             Ref next = resolve(owned);
+            // A resolver may have populated or reordered the cache through
+            // nested queries. Do not evict from a stale stack position.
+            if (queries != before) {
+                i = position();
+                if (i < count) {
+                    retired = std::move(next);
+                    return promote(i, true);
+                }
+            }
             if (count == Capacity) {
                 ++evictions;
                 --i;
@@ -59,9 +72,14 @@ public:
             tags[order[i]] = tag;
             slots[order[i]] = {std::move(owned), std::move(next)};
         }
+        return promote(i, missing);
+    }
+
+private:
+    const Ref& promote(std::size_t i, bool missing) {
         ++queries;
-        misses16 += missing || distance >= 16;
-        misses32 += missing || distance >= 32;
+        misses16 += missing || i >= 16;
+        misses32 += missing || i >= 32;
         misses += missing;
         if (i != 0) {
             auto hot = order[i];
