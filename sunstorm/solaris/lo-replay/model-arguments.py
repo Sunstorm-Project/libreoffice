@@ -295,7 +295,7 @@ def pair_consumers(src, out, *, layered=False):
         end = text.index('\n}', start)
         body = text[start:end]
         args, rest = body.split(';', 1)
-        if (not args.endswith('))') or body.count(local) != 3
+        if (not args.endswith('))') or len(re.findall(r'\b'+local+r'\b', body)) != 3
                 or rest.count(local+'.getUnpackedValueOrDefault(') != 2
                 or any(args.count('PROP_'+key) != 1 or rest.count('PROP_'+key) != 1 for key in fields)):
             raise ValueError('review selected properties: '+name)

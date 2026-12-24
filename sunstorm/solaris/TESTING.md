@@ -20412,3 +20412,29 @@ unrelated extra values. Retain the complete transform for general
 queries and nonstandard slot shapes. Check title and recovery on open,
 save-as and reopen in the combined guest pass. Measure the integrated
 desktop and workload before attributing any change to this code.
+
+### Combined SS2 build 504
+
+Combine the loader and filter projections, UNO registration changes
+and model argument queries above against build 502. Count whole local
+identifiers in the model source check so MediaDescriptor does not
+count as an additional aDescriptor. The model fixtures passed 5,427
+descriptor cases and 2,000 live changes. The URL fixture covered 185
+types, 189 suffixes and 12 patterns. Host service list and singleton
+medians fell from 196 to 164 and 43 to 35 microseconds respectively.
+Registration rose from 256 to 259. These are host timings only.
+
+Refresh only the filterconfig document family, cppuhelper registry
+family, desktop control and trial and the desktop name order. Keep
+the 502 file provider unchanged. A scratch relink embedded the new
+temporary directory in filglob and filtask diagnostics. Verify the
+3,769 inputs, refresh with desktop-names251.py, stage control and
+SS2 with stage-integrated251.py, run check-launch251.py and
+check-local-classes251.py and compare the package manifests with
+502. The 3,240 paths and modes matched. All 62 changes were within
+the lookup cohort and requested binaries. package-ufs251.py verified
+the installation image inputs. SHA256SUMS digest for this build
+
+    50c362071f20907fd8c4430f99105475dc0a82e9f47dfe92cb3ad4a85d31301b
+
+Guest measurements are separate from these build checks.
