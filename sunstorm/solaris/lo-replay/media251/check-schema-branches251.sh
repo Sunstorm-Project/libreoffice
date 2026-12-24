@@ -74,6 +74,31 @@ XML
     UBSAN_OPTIONS=halt_on_error=1 ./test-branches --factories "$3" "$4" "$fixture"
     exit 0
 fi
+if [[ ${6:-} == toolbar ]]; then
+    fixture=$(mktemp -d "$out/toolbar.XXXXXXXX")
+    mkdir "$fixture/res"
+    cat >"$fixture/res/test.xcd" <<'XML'
+<oor:data xmlns:oor="http://openoffice.org/2001/registry">
+<oor:component-data oor:package="org.openoffice.Office.UI" oor:name="ToolbarMode">
+<node oor:name="Applications"><node oor:name="Calc"><node oor:name="Modes">
+<node oor:name="Default"><prop oor:name="CommandArg"><value>Custom</value></prop></node>
+</node></node></node></oor:component-data></oor:data>
+XML
+    SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-branches --toolbar "$3" "$4" "$fixture" 2> "$fixture/trace" || { tail -25 "$fixture/trace";exit 1; }
+    test "$(grep -c '^record251 .*ToolbarMode.optional ' "$fixture/trace")" = 33
+    cp -R "$4" "$fixture/invalid"
+    python3 -IB - "$fixture/invalid/org.openoffice.Office.UI.ToolbarMode.optional" <<'PYTHON'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+body = p.read_bytes()
+tag = b'<prop oor:name="HasNotebookbar"><value>false</value>'
+assert tag in body
+p.write_bytes(body.replace(tag, tag.replace(b'false', b'bogus'), 1))
+PYTHON
+    UBSAN_OPTIONS=halt_on_error=1 ./test-branches --invalid-toolbar "$fixture/invalid"
+    exit 0
+fi
 if [[ ${6:-} == cde-colors ]]; then
     fixture=$(mktemp -d "$out/colors.XXXXXXXX")
     mkdir -p "$fixture/override/res"

@@ -791,6 +791,12 @@ def assemble(args):
             require(b'sst-record251' in config_image, 'missing registry record reader')
             for target, data in records['stage'](out/'libreoffice/share/registry', factories=True).items():
                 replace(out, paths, target.relative_to(out), data)
+        if b'sst-mode251' in config_image:
+            require(b'sst-factory251' in config_image, 'missing factory reader')
+            target = out/'libreoffice/share/registry/org.openoffice.Office.UI.ToolbarMode.optional'
+            data, entries = records['index'](target.read_bytes(), modes=True)
+            require(len(entries) == 32, 'incomplete toolbar mode index')
+            replace(out, paths, target.relative_to(out), data)
         if args.type_layout:
             for name, data in type_layout251(out/program, args.type_layout).items():
                 replace(out, paths, program/name, data)

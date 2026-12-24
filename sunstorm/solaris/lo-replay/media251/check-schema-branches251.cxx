@@ -247,6 +247,68 @@ try
         std::puts("Factory identities, fields, overrides and finalized service verified");
         return 0;
     }
+    if (argc == 3 && std::string_view(argv[1]) == "--invalid-toolbar")
+    {
+        rtl::Reference<MissingProvider> provider(new MissingProvider);
+        layers(argv[2]);
+        Components c(context(provider.get()));
+        auto modes = lookup(c, "component org.openoffice.Office.UI.ToolbarMode Applications Writer Modes");
+        auto bad = modes->getMember(u"Default"_ustr);
+        assert(bad.is());
+        auto count = live();
+        for (int retry = 0; retry != 2; ++retry)
+        {
+            try { bad->getMembers(); assert(false); }
+            catch (css::uno::RuntimeException const&) {}
+            assert(live() == count);
+        }
+        auto other = modes->getMember(u"Single"_ustr);
+        assert(other.is() && other->getMember(u"CommandArg"_ustr).is());
+        return 0;
+    }
+    if (argc == 5 && std::string_view(argv[1]) == "--toolbar")
+    {
+        rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);
+        auto open = [](Components& c, bool deferred) {
+            auto base = std::string("component org.openoffice.Office.UI.ToolbarMode Applications");
+            auto start = live();
+            auto bytes = __sanitizer_get_current_allocated_bytes();
+            auto apps = lookup(c, base);
+            auto modes = lookup(c, base + " Writer Modes");
+            auto count = live();
+            auto retained = __sanitizer_get_current_allocated_bytes() - bytes;
+            auto key = u"Default"_ustr;
+            auto mode = modes->getMember(key);
+            assert(mode.is() && live() == count);
+            auto name = mode->getMember(u"CommandArg"_ustr);
+            assert(name.is() && static_cast<PropertyNode*>(name.get())->getValue(c) == Any(key));
+            auto first = live();
+            assert(deferred ? first > count : first == count);
+            assert(mode->getMember(u"CommandArg"_ustr) == name && live() == first);
+            std::printf("toolbar initial %zu properties %zu bytes, first use %zu properties\n",
+                        count-start, retained, first-count);
+            return apps;
+        };
+        layers(argv[2]);
+        Components before(context(left.get()));
+        auto a = open(before, false);
+        layers(argv[3]);
+        Components after(context(right.get()));
+        auto b = open(after, true);
+        compare(before, after, a, b);
+        auto n = live();
+        compare(before, after, a, b);
+        assert(live() == n);
+        OUString url = "file://" + OUString::fromUtf8(argv[3]);
+        rtl::Bootstrap::set(u"CONFIGURATION_LAYERS"_ustr,
+            "xcsxcu:" + url + " res:" + url + " res:file://" + OUString::fromUtf8(argv[4]));
+        Components edited(context(right.get()));
+        auto overrideValue = lookup(edited, "component org.openoffice.Office.UI.ToolbarMode "
+                                    "Applications Calc Modes Default CommandArg");
+        assert(static_cast<PropertyNode*>(overrideValue.get())->getValue(edited) == Any(u"Custom"_ustr));
+        assert(left->requests.empty() && right->requests.empty());
+        return 0;
+    }
     if (argc == 5 && std::string_view(argv[1]) == "--cde-colors")
     {
         rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);

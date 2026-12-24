@@ -19962,3 +19962,44 @@ from 7,028 to 6,965 for Calc, 6,432 to 6,378 for Writer and 6,476 to
 6,419 for Draw. At 8 KiB the combined count fell from 13,129 to
 13,062. Distinct page counts stayed flat. No guest or physical test
 was run for this layout. RAM and disk savings remain unmeasured.
+
+### Load toolbar layout properties on demand (496)
+
+Use config-node-build251.sh with the 488 xml-storage tree, a new output
+directory and toolbar-records. Repeat both document-link251.py links
+from 488 with unchanged service, filter, package and locale inputs.
+All four control configuration links matched 488. Other document links
+were unchanged. The ordered configuration text grew 1,222 bytes. Data
+and BSS sizes matched. The 911-function layout check reported 792 summed
+ordered page visits against 790 before. The initial package attempt
+rejected the new pair as expected. Verify the old and new shared plus
+ordered digests against both independent copies before changing the
+configuration pair in shared-unwind251.py.
+
+Use the 492 inputs with only the four document links and the control
+library replaced. Repeat the integrated SS2 stage and launcher checks
+from 495. Only the configuration library and ToolbarMode.optional changed
+across 3,227 paths. The latter grew 576 bytes. SHA256SUMS digest
+3683013d9ac5c34f5e1de54b864a375b4f80b25c921b90712df8885050e4ac39.
+
+Compile the native sanitizer objects with check-filter-discovery251.sh
+in fields mode. All 428 records expanded, including the separate tests
+for invalid fields, retries, overrides and missing providers. Use the
+495 and 496 registry directories for the following comparison, or
+equal-length paths with the same contents as in the host run.
+
+    bash check-schema-branches251.sh "$lists" "$native" "$before" "$after" - toolbar
+
+The index keeps all six application groups, active settings and names.
+Only the 32 packaged replace operations on ModeEntry groups use delayed
+property parsing. The host comparison checked both traversals, including
+template identity, ordering, values and layers. The trace counted 32
+materializations plus one from the independent Calc override. A malformed
+Writer boolean failed on both attempts without retaining property nodes.
+The neighboring Single layout remained accessible.
+
+The host Applications and Writer Modes lookup added 249 live properties
+and 31,502 allocated bytes before, 14 and 7,090 after. Writer Default
+added six on first access and zero on repeat. This isolated sanitizer
+fixture measures allocations, not editor RSS. Full application callers
+may request more layouts. QEMU and physical results remain pending.

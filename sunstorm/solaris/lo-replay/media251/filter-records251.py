@@ -8,8 +8,10 @@ oor = '{http://openoffice.org/2001/registry}'
 name = oor+'name'
 
 
-def index(raw, factories=False):
+def index(raw, factories=False, *, modes=False):
     marker = 'sst-factory251' if factories else 'sst-record251'
+    if modes:
+        marker = 'sst-mode251'
     tree = ET.fromstring(raw)
     parser = expat.ParserCreate()
     starts, ends, stack = [], {}, []
@@ -25,11 +27,17 @@ def index(raw, factories=False):
     if any(marker in x.attrib for x in tree.iter()):
         raise ValueError('already indexed')
     edits = []
-    for component in tree:
+    for component in ([tree] if modes else tree):
         kind = component.get(name)
         if component.tag != oor+'component-data':
             continue
-        if factories:
+        if modes:
+            if kind != 'ToolbarMode' or component.get(oor+'package') != 'org.openoffice.Office.UI':
+                raise ValueError('unexpected toolbar root')
+            groups = component.findall(f"node[@{name}='Applications']/node/node[@{name}='Modes']")
+            if [len(g) for g in groups] != [9,8,8,5,1,1]:
+                raise ValueError('review packaged toolbar modes')
+        elif factories:
             if kind != 'Setup' or component.get(oor+'package') != 'org.openoffice':
                 continue
             groups = component.findall(f"node[@{name}='Office']/node[@{name}='Factories']")
@@ -44,7 +52,7 @@ def index(raw, factories=False):
             for item in group:
                 op = item.get(oor+'op', 'modify')
                 if (item.tag != 'node' or not item.get(name) or not len(item)
-                        or op not in ('replace', 'modify') or (factories and op != 'replace')
+                        or op not in ('replace', 'modify') or ((factories or modes) and op != 'replace')
                         or set(item.attrib)-{name,oor+'op',oor+'mandatory',oor+'finalized'}
                         or any(x.tag != 'prop' for x in item)):
                     raise ValueError(('unexpected registry record', item.attrib))
