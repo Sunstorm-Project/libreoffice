@@ -36,7 +36,7 @@ static void checkExtensions251()
             add(OUString::fromUtf8(key), OUString::number(type), preferred != 0);
             ++count;
         }
-        assert(input.eof() && count == 266 && reference.size() == 188);
+        assert(input.eof() && count == 269 && reference.size() == 189);
         check(index);
     }
     add(u"XML"_ustr, u"first"_ustr, false);

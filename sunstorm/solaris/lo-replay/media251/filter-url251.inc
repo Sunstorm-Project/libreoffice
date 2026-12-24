@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
+// Keep libstdc++'s newly outlined URL map clear() private on the SPARC ABI.
+// The filter rebuild compares the complete dynamic symbol set to its control.
+#if defined(__sparc__) && defined(__GNUC__)
+asm(".hidden _ZNSt10_HashtableIN3rtl8OUStringESt4pairIKS1_St6vectorIS1_SaIS1_EEESaIS7_"
+    "ENSt8__detail10_Select1stESt8equal_toIS1_ESt4hashIS1_ENS9_18_Mod_range_hashing"
+    "ENS9_20_Default_ranged_hashENS9_20_Prime_rehash_policyENS9_17_Hashtable_traitsILb1ELb0ELb1EEEE5clearEv");
+#endif
+
 // A presence query needs neither the ordered directory nor any properties.
 // The metadata pass includes legacy registrations. Edits on private copies
 // still use BaseContainer's working cache instead of this provider.

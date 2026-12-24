@@ -55,13 +55,19 @@ def apply(header, cache, detect, base):
     for (auto const& elem : m_lTypes)''')
     # A partial clone can be promoted by a write transaction. Never run
     # descriptor validation against a directory of names alone.
-    marker = '    // renew all dependencies and optimizations'
+    marker = '    // renew all dependencies and optimizations\n    // Because we'
     cache = sub(cache, marker, '''    if ((m_eFillState & E_TYPE_NAMES251) && !(m_eFillState & E_CONTAINS_STANDARD))
     {
         load(E_CONTAINS_STANDARD);
         return;
     }
 ''' + marker)
+    marker = '    // renew all dependencies and optimizations\n    impl_validateAndOptimize();'
+    cache = sub(cache, marker, '''    // A flush must still write modifications after promoting a partial clone.
+    if ((m_eFillState & E_TYPE_NAMES251) && !(m_eFillState & E_CONTAINS_STANDARD))
+        load(E_CONTAINS_STANDARD);
+    else
+        impl_validateAndOptimize();''')
     # Name-only probes do not fetch even the routing fields. Descriptors
     # retain the standard-then-update order of the original provider.
     cache = sub(cache, '''    if (!filter)

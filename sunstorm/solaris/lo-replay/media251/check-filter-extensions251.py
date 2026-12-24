@@ -18,9 +18,11 @@ for path in sorted(Path(sys.argv[1]).glob('*.xcd')):
             raise ValueError(name)
         types[name] = len(types)
         fields = {k.attrib['{urn:oor}name']: k.findtext('value', '') for k in root}
-        for key in fields['Extensions'].split():
+        value = root.find("prop[@{urn:oor}name='Extensions']/value")
+        separator = value.get('{urn:oor}separator') if value is not None else None
+        for key in fields['Extensions'].split(separator):
             rows.append((key, types[name], int(fields.get('Preferred') in ('true','1'))))
-if len(types) != 185 or len(rows) != 266 or len({e.lower() for e, _, _ in rows}) != 188:
+if len(types) != 185 or len(rows) != 269 or len({e.lower() for e, _, _ in rows}) != 189:
     raise ValueError(('review registry', len(types), len(rows)))
 for row in rows:
     print(*row)

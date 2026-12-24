@@ -20279,10 +20279,36 @@ directory and absolute input paths.
 
     bash check-filter-discovery251.sh "$provider" "$out" "$registry" routes "$filter"
 
-Compare all 188 normalized suffixes and all wildcard match lists, including
+Compare all 189 normalized suffixes and all wildcard match lists, including
 order, against full descriptors. Require a failed lookup followed by a
 successful retry, 185 projected reads, no stored descriptors during URL
 enumeration, and one selected row after two reads of the same name. Use
 the named-provider, candidate-order, compact and handoff fixtures as well.
 On Solaris compare urlFields251 and discovery251 markers by launch and
 retain the edit, save, reopen, CPU and paging gates. No new measurements yet.
+
+### Integrated package 502
+
+Combined the Motif canvas, configuration, filter and local class changes
+before guest qualification. When reusing the 500 desktop profile, replace
+the builder and configuration objects first, run
+`python3 canvas-pool251.py "$profile"` from media251 on that private copy
+and reassemble data-pool251.s for **both** desktop links. Reusing pool.o
+from 500 retains four old lookup strings. Keep the mixed API rejection.
+
+The XML reference previously treated uop;uof, uos;uof and uot;uof as
+single keys despite explicit separators. The corrected registry has
+269 entries and 189 distinct normalized suffixes. Full and projected
+providers agree on all suffixes and 12 patterns in order. The native
+sanitizer probe read 185 projections and one selected descriptor twice
+with one load, including a failed provider and retry before publication.
+All 4,523 filter/type fields matched 500. The SPARC filter library
+reproduced at 415,672 bytes with unchanged dynamic contract. The host
+canvas comparison covered 6,608,220 pixels. These are host results.
+
+The package has 3,240 files, 61 changed from 500. Comparing the same
+inputs before and after module-local binding verified 4,187 slots and
+2,066 fewer eager names in 52 libraries, including negative checks.
+Counts describe the installed set, not one application launch.
+Launcher and package checks passed. SHA256SUMS digest
+`700fafa29a8615c804671e26999587310892cf2bd6ab35b67c71684e32502df8`.

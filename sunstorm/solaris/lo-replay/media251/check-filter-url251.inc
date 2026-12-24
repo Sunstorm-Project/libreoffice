@@ -18,7 +18,7 @@ struct URLProbe251 {
     int m_eFillState = E_CONTAINS_METADATA251;
     unsigned m_typeRevision251 = 0, opens = 0, reads = 0;
     Collection* source = nullptr;
-    Reference<css::container::XNameAccess> package;
+    Reference<css::uno::XInterface> package;
     CacheItemList m_lTypes;
     ExtensionIndex251 m_lExtensions2Types;
     CacheItemRegistration m_lURLPattern2Types;
@@ -52,7 +52,7 @@ int main()
     cache.source = &types;
     rtl::Reference<RootAccess> root(new RootAccess(components,
         u"/org.openoffice.TypeDetection.Types"_ustr, u"en-US"_ustr, false));
-    assert(root->queryInterface(cppu::UnoType<css::container::XNameAccess>::get()) >>= cache.package);
+    cache.package.set(static_cast<css::container::XNameAccess*>(root.get()), css::uno::UNO_QUERY_THROW);
     assert(cache.package.is());
     const auto base = properties();
     const auto typeNames = types.root->getElementNames();
@@ -65,8 +65,7 @@ int main()
     assert(cache.m_lTypes.size() == 185 && cache.reads == 0);
     // Force a provider failure before publication, then retry on the live set.
     auto good = cache.package;
-    assert(filters.root->queryInterface(cppu::UnoType<css::container::XNameAccess>::get())
-           >>= cache.package);
+    cache.package.set(static_cast<css::container::XNameAccess*>(filters.root.get()), css::uno::UNO_QUERY_THROW);
     try {
         cache.loadURL251();
         assert(false);
@@ -103,7 +102,7 @@ int main()
             }
         }
     }
-    assert(suffixes.size() == 188 && patterns == cache.m_lURLPattern2Types);
+    assert(suffixes.size() == 189 && patterns == cache.m_lURLPattern2Types);
     auto actual = cache.m_lURLPattern2Types.begin();
     for (const auto& pair : patterns) assert((actual++)->first == pair.first);
     for (const auto& [ext, expected] : suffixes) {
