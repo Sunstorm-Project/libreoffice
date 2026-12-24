@@ -7,6 +7,11 @@ import sys
 here = Path(__file__).resolve().parent
 cache, out = map(Path, sys.argv[1:])
 source = (cache/'filtercache.cxx').read_text()
+detect = (cache/'typedetection.cxx').read_text()
+start = detect.index('TypeDetection::queryTypeByURL(')
+query = detect[start:detect.index('\n}', start)]
+if query.count('loadURL251()') != 1 or query.count('detectFlatForURL(') != 1 or 'E_CONTAINS_TYPES' in query:
+    raise ValueError('URL misses must not load optional type fields or repeat detection')
 fixture = runpy.run_path(str(here/'check-filter-sharing251.py'))['fixture'](cache)
 head, setup = fixture.split('int main()\n{')
 parts = []

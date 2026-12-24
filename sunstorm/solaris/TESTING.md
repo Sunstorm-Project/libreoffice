@@ -20460,3 +20460,16 @@ logged indexed=1, down from 185 in 503. No urlFields251 marker.
 Startup reads increased 40.289 MiB out of 43.380 MiB overall.
 The lower sampled peak did not translate into less paging.
 This comparison cannot isolate the effects of individual changes.
+
+### URL misses and named type reads after run 505
+
+Pending combined validation. Generate filter sources with
+filter-named-build251.py. Run check-filter-named251.py on that tree
+and include the URL fixture and detection checks in the combined
+pass. Verify that queryTypeByURL does one indexed lookup even on a
+miss. MediaType and localized UI names cannot add a suffix or URL
+pattern. Keep descriptor-based deep detection separate. Check both
+cold and already populated rows, retry after a failed complete read
+and removal during provider callbacks. Compare the six discovery
+counters and per-launch reads against run 505. These source changes
+do not establish which caller caused first-launch enumeration.

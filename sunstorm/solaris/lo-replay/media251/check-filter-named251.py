@@ -73,6 +73,7 @@ const OUString PROPNAME_NAME=u"Name";
 const OUString PROPNAME_ENABLED=u"Enabled", PROPNAME_MEDIATYPE=u"MediaType";
 struct CacheItem : std::map<OUString,int> {
     using std::map<OUString,int>::operator=;
+    bool pendingType251() const { return empty(); }
     const int* lookup(const OUString& k) const {
         auto it=find(k);
         return it==end()?nullptr:&it->second;
@@ -118,7 +119,6 @@ struct FilterCache {
             m_eFillState |= 128;
         }
     }
-    void ensureType251(const OUString&,const Ref* opened){assert(opened && opened->p==&entries);}
     void invalidateTypes251(){++invalidations;}
     unsigned invalidations=0;
     bool loadMatching251(EItemType, std::span<const css::beans::NamedValue>);
@@ -152,11 +152,12 @@ struct FilterCache {
     CacheItem impl_loadItem(Ref ref,int type,const OUString& name,int mode){
         assert(ref.p==&entries);
         ++reads;
-        assert(mode==(type==E_FILTER ? E_READ_ALL : E_READ_UPDATE));
+        assert(mode==((type==E_FILTER || types.at(name).empty()) ? E_READ_ALL : E_READ_UPDATE));
         if(fail) throw css::uno::Exception(u"failed",nullptr);
         if(remove) types.erase(name);
         CacheItem value;
-        if(type==E_FILTER) value[PROPNAME_NAME]=1;
+        if(mode==E_READ_ALL) value[PROPNAME_NAME]=1;
+        if(type==E_TYPE && mode==E_READ_ALL) value[u"Extensions"]=9;
         value[type==E_FILTER ? PROPNAME_ENABLED : PROPNAME_MEDIATYPE]=42;
         return value;
     }
@@ -270,6 +271,17 @@ int main(){
     missing.entries.empty=false;
     missing.load(E_CONTAINS_FILTERS);
     assert(missing.filterSets==2 && !missing.m_lTypes && !missing.validations);
+    FilterCache cold;
+    cold.types.try_emplace(n);
+    cold.fail=true;
+    try {cold.prepareNamed251(E_TYPE,n,true);assert(false);}
+    catch(const css::document::CorruptedFilterConfigurationException&){}
+    assert(cold.types.at(n).pendingType251());
+    cold.fail=false;
+    cold.prepareNamed251(E_TYPE,n,true);
+    cold.prepareNamed251(E_TYPE,n,true);
+    assert(cold.reads==2 && cold.types.at(n).at(u"Extensions")==9);
+    assert(cold.types.at(n).at(PROPNAME_MEDIATYPE)==42);
     FilterCache c;
     c.types[n][u"Extensions"]=7;
     c.prepareNamed251(E_TYPE,n,false);

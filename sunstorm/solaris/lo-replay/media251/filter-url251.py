@@ -68,20 +68,34 @@ def apply(header, cache, detect, base):
         load(E_CONTAINS_STANDARD);
     else
         impl_validateAndOptimize();''')
-    # Name-only probes do not fetch even the routing fields. Descriptors
-    # retain the standard-then-update order of the original provider.
+    # A cold descriptor needs all seven fields and UI names. Avoid two
+    # provider traversals. Preserve an already resident standard record.
     cache = sub(cache, '''    if (!filter)
         load(E_CONTAINS_STANDARD);''', '''    if (!filter)
         loadTypeNames251();''')
     cache = sub(cache, '''        CacheItem value = impl_loadItem(entries, type, name, filter ? E_READ_ALL : E_READ_UPDATE);''',
-                '''        if (!filter)
-            ensureType251(name, &entries);
-        CacheItem value = impl_loadItem(entries, type, name, filter ? E_READ_ALL : E_READ_UPDATE);''')
+                '''        bool cold = false;
+        if (!filter)
+        {
+            auto current = items.find(name);
+            if (current == items.end())
+                return;
+            cold = current->second.pendingType251();
+        }
+        CacheItem value = impl_loadItem(entries, type, name,
+                                        filter || cold ? E_READ_ALL : E_READ_UPDATE);''')
+    cache = sub(cache, '''            if (current != items.end())
+                current->second.update(value);''', '''            if (current != items.end())
+            {
+                if (cold && current->second.pendingType251())
+                    current->second = std::move(value);
+                else if (!cold || current->second.lookup(PROPNAME_MEDIATYPE) == nullptr)
+                    current->second.update(value);
+            }''')
     anchor = '        void impl_validateAndOptimize();'
-    header = sub(header, anchor, '        void ensureType251(const OUString& name, const css::uno::Reference<css::container::XNameAccess>* opened = nullptr);\n' + anchor)
+    header = sub(header, anchor, '        void ensureType251(const OUString& name);\n' + anchor)
     anchor = 'StoredItem251& FilterCache::impl_lookup251('
-    cache = sub(cache, anchor, '''void FilterCache::ensureType251(const OUString& name,
-    const css::uno::Reference<css::container::XNameAccess>* opened)
+    cache = sub(cache, anchor, '''void FilterCache::ensureType251(const OUString& name)
 {
     if (!(m_eFillState & E_TYPE_NAMES251) || (m_eFillState & E_CONTAINS_STANDARD))
         return;
@@ -90,15 +104,11 @@ def apply(header, cache, detect, base):
         if (found == m_lTypes.end() || !found->second.pendingType251())
             return;
     }
-    css::uno::Reference<css::container::XNameAccess> types;
-    if (!opened)
-    {
-        css::uno::Reference<css::container::XNameAccess> root(
-            impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
-        types.set(root->getByName(CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
-        opened = &types;
-    }
-    auto row = impl_standard251(*opened, E_TYPE, name);
+    css::uno::Reference<css::container::XNameAccess> root(
+        impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
+    css::uno::Reference<css::container::XNameAccess> types(
+        root->getByName(CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
+    auto row = impl_standard251(types, E_TYPE, name);
     auto found = m_lTypes.find(name);
     if (found != m_lTypes.end() && found->second.pendingType251())
         found->second = std::move(row);
@@ -106,12 +116,31 @@ def apply(header, cache, detect, base):
 
 ''' + anchor)
     start = cache.index(anchor)
-    pos = cache.index('    CacheItemList& rList = impl_getItemList(eType);', start)
-    cache = cache[:pos] + '''    if (eType == E_TYPE)
+    # Avoid a second hash lookup for every resident type. Reacquire
+    # the iterator only across the provider call for a pending row.
+    end = cache.index('\n}', start)
+    key = '    CacheItemList::iterator pIt = rList.find(sItem);'
+    cache = cache[:start] + sub(cache[start:end], key, key + '''
+    if (eType == E_TYPE && pIt != rList.end() && pIt->second.pendingType251())
+    {
         ensureType251(sItem);
-''' + cache[pos:]
+        pIt = rList.find(sItem);
+    }''') + cache[end:]
     detect = sub(detect, 'GetTheFilterCache().load(FilterCache::E_CONTAINS_STANDARD);',
                  'GetTheFilterCache().loadURL251();', 2)
+    # E_READ_UPDATE supplies MediaType and UI names only. Neither can
+    # change a suffix or pattern miss in the complete live URL index.
+    start = detect.index('    // set std types as minimum requirement first!', detect.index('TypeDetection::queryTypeByURL('))
+    end = detect.index('    // first item is guaranteed', start)
+    probe = detect[start:end]
+    if probe.count('cache.detectFlatForURL(aURL, lFlatTypes);') != 2 or probe.count('cache.load(FilterCache::E_CONTAINS_TYPES);') != 1:
+        raise ValueError('review URL-only type lookup')
+    detect = sub(detect, probe, '''    auto& cache = GetTheFilterCache();
+    FlatDetection lFlatTypes;
+    cache.loadURL251();
+    cache.detectFlatForURL(aURL, lFlatTypes);
+
+''')
     base = sub(base, 'GetTheFilterCache().load(FilterCache::E_CONTAINS_STANDARD);',
                'GetTheFilterCache().loadTypeNames251();', 2)
     start = base.index('BaseContainer::hasByName(')

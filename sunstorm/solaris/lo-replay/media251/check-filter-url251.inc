@@ -104,13 +104,9 @@ int main()
     assert(cache.opens == openedCount && properties() == base && cache.reads == 0);
     for (const auto& entry : cache.m_lTypes) assert(entry.second.pendingType251());
     const auto first = cache.m_lTypes.begin()->first;
-    Reference<css::container::XNameAccess> opened(
-        cache.package, css::uno::UNO_QUERY_THROW);
-    Reference<css::container::XNameAccess> entries(
-        opened->getByName(cache.CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
-    cache.ensureType251(first, &entries);
-    cache.ensureType251(first, nullptr);
-    assert(cache.opens == openedCount);
+    cache.ensureType251(first);
+    cache.ensureType251(first);
+    assert(cache.opens == openedCount + 1);
     assert(cache.reads == 1 && !cache.m_lTypes.at(first).pendingType251());
     CacheItemList complete;
     for (const auto& name : types.root->getElementNames())
