@@ -20438,3 +20438,25 @@ the installation image inputs. SHA256SUMS digest for this build
     50c362071f20907fd8c4430f99105475dc0a82e9f47dfe92cb3ad4a85d31301b
 
 Guest measurements are separate from these build checks.
+
+### SS2 run 505 with build 504
+
+Repeat the 503 six-launch QEMU workload with 13986f822, 16 MiB total,
+8-bit GX and 4 MiB/s disk cap. Installation only used 64 MiB. Verify
+all 3,240 installed files before booting the measurement overlay.
+Archive and compare against 503. All 104 capture checksums passed.
+No physical hardware result.
+
+| Run | Reads MiB | Swap reads included MiB | Writes MiB | Guest app CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 503 | 1075.089 | 222.066 | 176.322 | 86.435 | 126221 | 9532 | 3576 |
+| 505 | 1118.469 | 236.039 | 180.341 | 88.610 | 130344 | 9344 | 3560 |
+
+Launch wall seconds for open and reopen were 108.01 and 112.68
+for Calc, 88.14 and 120.83 for Writer, 116.72 and 152.77 for Draw.
+Calc reopened showing 21 and 42. All six launches completed.
+Each first launch logged discovery251 indexed=185. Each reopen
+logged indexed=1, down from 185 in 503. No urlFields251 marker.
+Startup reads increased 40.289 MiB out of 43.380 MiB overall.
+The lower sampled peak did not translate into less paging.
+This comparison cannot isolate the effects of individual changes.
