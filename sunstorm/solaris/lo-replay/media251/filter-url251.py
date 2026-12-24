@@ -75,12 +75,13 @@ def apply(header, cache, detect, base):
         loadTypeNames251();''')
     cache = sub(cache, '''        CacheItem value = impl_loadItem(entries, type, name, filter ? E_READ_ALL : E_READ_UPDATE);''',
                 '''        if (!filter)
-            ensureType251(name);
+            ensureType251(name, &entries);
         CacheItem value = impl_loadItem(entries, type, name, filter ? E_READ_ALL : E_READ_UPDATE);''')
     anchor = '        void impl_validateAndOptimize();'
-    header = sub(header, anchor, '        void ensureType251(const OUString& name);\n' + anchor)
+    header = sub(header, anchor, '        void ensureType251(const OUString& name, const css::uno::Reference<css::container::XNameAccess>* opened = nullptr);\n' + anchor)
     anchor = 'StoredItem251& FilterCache::impl_lookup251('
-    cache = sub(cache, anchor, '''void FilterCache::ensureType251(const OUString& name)
+    cache = sub(cache, anchor, '''void FilterCache::ensureType251(const OUString& name,
+    const css::uno::Reference<css::container::XNameAccess>* opened)
 {
     if (!(m_eFillState & E_TYPE_NAMES251) || (m_eFillState & E_CONTAINS_STANDARD))
         return;
@@ -89,11 +90,15 @@ def apply(header, cache, detect, base):
         if (found == m_lTypes.end() || !found->second.pendingType251())
             return;
     }
-    css::uno::Reference<css::container::XNameAccess> root(
-        impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
-    css::uno::Reference<css::container::XNameAccess> types(
-        root->getByName(CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
-    auto row = impl_standard251(types, E_TYPE, name);
+    css::uno::Reference<css::container::XNameAccess> types;
+    if (!opened)
+    {
+        css::uno::Reference<css::container::XNameAccess> root(
+            impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
+        types.set(root->getByName(CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
+        opened = &types;
+    }
+    auto row = impl_standard251(*opened, E_TYPE, name);
     auto found = m_lTypes.find(name);
     if (found != m_lTypes.end() && found->second.pendingType251())
         found->second = std::move(row);
@@ -124,4 +129,19 @@ def apply(header, cache, detect, base):
     block = base[start:end]
     base = sub(base, block, sub(block, '        GetTheFilterCache().loadTypeNames251();',
                                 '        return GetTheFilterCache().hasType251(nullptr);'))
+    base = sub(base, '#include <comphelper/enumhelper.hxx>',
+               '#include "constant.hxx"\n#include <comphelper/enumhelper.hxx>')
+    # A single Name condition matches the map key. Return the existing
+    # lazy enumeration so descriptors are read only by nextElement().
+    marker = '    if (m_pFlushCache || !GetTheFilterCache().loadMatching251('
+    base = sub(base, marker, '''    if (!m_pFlushCache && m_eType == FilterCache::E_TYPE &&
+        lProperties.getLength() == 1 && lProperties[0].Name == PROPNAME_NAME)
+    {
+        OUString name;
+        if ((lProperties[0].Value >>= name) && GetTheFilterCache().hasType251(&name))
+            lKeys.push_back(name);
+        aLock.unlock();
+        return new ::comphelper::OEnumerationByName(this, std::move(lKeys));
+    }
+''' + marker)
     return header, cache, detect, base

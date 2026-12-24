@@ -149,8 +149,8 @@ tc = replace(tc, '''    for (auto const& flatTypeInfo : lFlatTypes)
         const auto& flatTypeInfo = lFlatTypes[index];''')
 fh, fc = runpy.run_path(str(Path(__file__).with_name('filter-extensions251.py')))['adapt'](fh, fc)
 # The extension and pattern indices depend on types alone. Loading filters,
-# frame loaders or handlers must still validate the configuration and select
-# the current default loader, but need not replay every type registration.
+# frame loaders or handlers must not interpret type-name placeholders as
+# descriptors or clear an already published URL index.
 decl = '        void impl_validateAndOptimize();'
 fh = replace(fh, decl, '''        bool m_typesChanged251 = true;
 ''' + decl)
@@ -179,7 +179,7 @@ fc = replace(fc, '            pList->erase(pItemInCache);', '''        {
 marker = '    for (auto const& elem : m_lTypes)'
 fc = replace(fc, marker, '''    // Debug builds also validate references to newly loaded filters.
 #if OSL_DEBUG_LEVEL == 0
-    if (m_typesChanged251)
+    if (bSomeTypesShouldExist && m_typesChanged251)
 #endif
     {
 ''' + marker)

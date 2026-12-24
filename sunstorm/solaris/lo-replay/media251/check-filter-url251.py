@@ -13,6 +13,12 @@ parts = []
 for method in ('hasType251', 'registerURL251', 'loadTypeNames251', 'loadURL251', 'ensureType251'):
     start = source.index(('bool' if method == 'hasType251' else 'void')+' FilterCache::'+method+'(')
     parts.append(source[start:source.index('\n}', start)+2].replace('FilterCache::', ''))
+start = source.index('    css::uno::Sequence<OUString> loaderTypes251;')
+end = source.index('    OUString sLogOut', start)
+loader = source[start:end]
+if loader.count('rDefaultLoader[PROPNAME_TYPES]') != 1:
+    raise ValueError('review synthetic loader assignment')
+parts.append('void assignLoader(const OUString& sDefaultFrameLoader)\n{\n' + loader + '}')
 body = (here/'check-filter-url251.inc').read_text()
 out.write_text(head + body.replace('// EXTENSION251', (here/'filter-extensions251.inc').read_text())
                .replace('// METHODS251', '\n'.join(parts)).replace('// SETUP251', setup))

@@ -87,6 +87,8 @@ void FilterCache::loadDiscovery251()
     }
     if (type == E_FILTER)
         loadDiscovery251();
+    else if (props.empty())
+        loadTypeNames251();
     else
         load(E_CONTAINS_STANDARD);
     return true;
@@ -155,9 +157,21 @@ def adapt(root):
         m_eFillState = E_CONTAINS_METADATA251;''')
     cache = replace(cache, '    impl_load(eRequired);', '''    if (eRequired == E_CONTAINS_METADATA251)
         return;
-    // A full catalogue query or edit needs a consistent index and default
-    // loader. Include both sets in one validation when starting cold.
-    impl_load(static_cast<EFillState>(eRequired | E_CONTAINS_STANDARD));''')
+    // Only type requests need descriptors. Loader ownership is a set
+    // difference over names, even when there are custom frame loaders.
+#if OSL_DEBUG_LEVEL > 0
+    // Diagnostic builds also cross-check all type/filter references.
+    eRequired = static_cast<EFillState>(eRequired | E_CONTAINS_STANDARD);
+#endif
+    if (eRequired & E_CONTAINS_TYPES)
+        eRequired = static_cast<EFillState>(eRequired | E_CONTAINS_STANDARD);
+    if ((eRequired & E_CONTAINS_FRAMELOADERS) && !(eRequired & E_CONTAINS_STANDARD))
+    {
+        loadTypeNames251();
+        if ((m_eFillState & eRequired) == eRequired)
+            return;
+    }
+    impl_load(eRequired);''')
     cache = replace(cache, '    // a) The standard set of config value is needed.',
                     '''    const bool coldTypes251 = (eRequiredState & E_CONTAINS_TYPES)
         && !(m_eFillState & E_CONTAINS_STANDARD);
@@ -182,10 +196,33 @@ def adapt(root):
         m_eFillState = previous251;
         throw;
     }''')
+    # Read-only operations can stay partial. Promote before taking a
+    # write snapshot so a clone never publishes an incomplete catalogue.
+    anchor = '        m_pFlushCache = GetTheFilterCache().clone();'
+    base = replace(base, anchor, '''    {
+        auto& shared = GetTheFilterCache();
+        shared.load(FilterCache::E_CONTAINS_STANDARD);
+        m_pFlushCache = shared.clone();
+    }''')
+    # A filter-only load still rejects an empty set. Neither that load
+    # nor the content handler set changes loader ownership or URL routing.
+    anchor = '    const auto previous251 = m_eFillState;'
+    cache = replace(cache, anchor, '''#if OSL_DEBUG_LEVEL == 0
+    if (!(eRequiredState & (E_CONTAINS_STANDARD | E_CONTAINS_FRAMELOADERS)))
+    {
+        if ((eRequiredState & E_CONTAINS_FILTERS) && m_lFilters.empty())
+            throw css::document::CorruptedFilterConfigurationException(
+                u"filter configuration: the list of filters is empty"_ustr,
+                css::uno::Reference<css::uno::XInterface>(), u"The list of filters is empty."_ustr);
+        m_eFillState = static_cast<EFillState>(m_eFillState | eRequiredState);
+        return;
+    }
+#endif
+''' + anchor)
     # The frame loader factory calls getItem directly, bypassing BaseContainer.
     anchor = '    CacheItem aItem = impl_getItem(eType, sItem);'
     cache = replace(cache, anchor, '''    if (eType == E_FRAMELOADER)
-        load(E_CONTAINS_STANDARD);
+        load(E_CONTAINS_FRAMELOADERS);
 ''' + anchor)
     detect_path = folder / 'typedetection.cxx'
     detect = detect_path.read_text()

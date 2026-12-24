@@ -20345,3 +20345,24 @@ All six launches still reported 185 indexed types and zero reuse.
 No urlFields251 marker appeared. Investigate the full enumeration caller
 before crediting URL projection with any guest savings. This remains a
 functional demonstration with heavy paging.
+
+### Catalogue separation after 503, pending combined verification
+
+The prior load path unconditionally ORed E_CONTAINS_STANDARD into any
+request beyond metadata, including handlers, frame loaders and filter
+enumerations. This is a source-level dependency. Run 503 establishes
+185 indexed type reads per launch, but does not identify the first
+caller. A release-mode loader set can assign unclaimed type names
+without fetching the descriptors. Keep the diagnostic cross-checks,
+full type requests, edit snapshots and old-format merge intact.
+
+For the next integrated build, regenerate the filter tree through
+filter-named-build251.py. Run check-filter-named251.py on that tree
+and the routes mode of check-filter-discovery251.sh against the same
+provider and registry as 502. Cover both handler/loader orders, empty
+providers, repeated failure and retry, subsequent full requests,
+default-only and custom loader ownership, duplicate and unknown claims,
+and reuse of the open type set. Exercise exact Name queries and edits
+through the UNO container as well as file detection, save and reopen.
+Compare the indexed, direct, expanded and urlFields251 counts from
+each guest launch separately. A projection hit still performs work.

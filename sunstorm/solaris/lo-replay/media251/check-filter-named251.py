@@ -110,8 +110,15 @@ struct FilterCache {
     using CacheItemList = std::map<OUString,CacheItem>;
     CacheItemList m_lFilters;
     void loadDiscovery251();
-    void loadTypeNames251(){assert(m_eFillState & E_CONTAINS_STANDARD);}
-    void ensureType251(const OUString&){assert(m_eFillState & E_CONTAINS_STANDARD);}
+    unsigned directories=0;
+    void loadTypeNames251(){
+        if (!(m_eFillState & (E_CONTAINS_STANDARD | 128))){
+            load(E_CONTAINS_METADATA251);
+            ++directories;
+            m_eFillState |= 128;
+        }
+    }
+    void ensureType251(const OUString&,const Ref* opened){assert(opened && opened->p==&entries);}
     void invalidateTypes251(){++invalidations;}
     unsigned invalidations=0;
     bool loadMatching251(EItemType, std::span<const css::beans::NamedValue>);
@@ -231,11 +238,38 @@ int main(){
     for(int i=0;i<2;++i){
         try {retry.load(E_CONTAINS_FRAMELOADERS);assert(false);}
         catch(const std::runtime_error&){}
-        assert(retry.m_eFillState==E_CONTAINS_METADATA251);
+        assert(retry.m_eFillState==(E_CONTAINS_METADATA251|128));
     }
     retry.invalid=false;
     retry.load(E_CONTAINS_FRAMELOADERS);
-    assert(retry.standard==3 && retry.m_lFrameLoaders==3 && retry.metadata==1);
+    assert(!retry.standard && retry.m_lFrameLoaders==3 && retry.metadata==1);
+    assert(retry.directories==1 && retry.validations==3);
+    for (int first : {E_CONTAINS_CONTENTHANDLERS,E_CONTAINS_FRAMELOADERS}) {
+        FilterCache routes;
+        routes.m_eFillState=0;
+        routes.load(first);
+        assert(routes.directories==unsigned(first==E_CONTAINS_FRAMELOADERS));
+        for (int pass=0;pass<2;++pass) {
+            routes.load(E_CONTAINS_CONTENTHANDLERS);
+            routes.load(E_CONTAINS_FRAMELOADERS);
+            routes.load(E_CONTAINS_FILTERS);
+            assert(routes.loadMatching251(E_TYPE,{}));
+        }
+        assert(routes.m_lFrameLoaders==1 && routes.m_lContentHandlers==1);
+        assert(routes.filterSets==1 && routes.directories==1 && !routes.m_lTypes);
+        assert(routes.validations==1 && routes.metadata==1);
+        routes.load(E_CONTAINS_TYPES);
+        assert(routes.full==1 && routes.m_lTypes==1 && routes.validations==2);
+    }
+    FilterCache missing;
+    missing.m_eFillState=0;
+    missing.entries.empty=true;
+    try {missing.load(E_CONTAINS_FILTERS);assert(false);}
+    catch(const css::document::CorruptedFilterConfigurationException&){}
+    assert(missing.m_eFillState==E_CONTAINS_METADATA251 && !missing.directories);
+    missing.entries.empty=false;
+    missing.load(E_CONTAINS_FILTERS);
+    assert(missing.filterSets==2 && !missing.m_lTypes && !missing.validations);
     FilterCache c;
     c.types[n][u"Extensions"]=7;
     c.prepareNamed251(E_TYPE,n,false);

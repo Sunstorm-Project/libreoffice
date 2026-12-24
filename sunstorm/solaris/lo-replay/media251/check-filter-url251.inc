@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <com/sun/star/document/CorruptedFilterConfigurationException.hpp>
 #include <osl/mutex.hxx>
+#include <comphelper/sequence.hxx>
+using filter::config::CacheItem;
 #include <algorithm>
 #include <utility>
 using filter::config::CacheItemList;
@@ -19,7 +21,7 @@ struct URLProbe251 {
     unsigned m_typeRevision251 = 0, opens = 0, reads = 0;
     Collection* source = nullptr;
     Reference<css::uno::XInterface> package;
-    CacheItemList m_lTypes;
+    CacheItemList m_lTypes, m_lFrameLoaders;
     ExtensionIndex251 m_lExtensions2Types;
     CacheItemRegistration m_lURLPattern2Types;
     bool m_typesChanged251 = true;
@@ -63,6 +65,27 @@ int main()
     const auto start = __sanitizer_get_current_allocated_bytes();
     cache.loadTypeNames251();
     assert(cache.m_lTypes.size() == 185 && cache.reads == 0);
+    // The default loader receives every name except ones claimed by a
+    // custom loader. Neither branch needs a single type property.
+    {
+        const auto fallbackName = u"DefaultLoader"_ustr;
+        auto names = cache.getItemNames(URLProbe251::E_TYPE);
+        auto checkOwner = [&]() {
+            cache.assignLoader(fallbackName);
+            Sequence<OUString> actual;
+            assert(cache.m_lFrameLoaders.at(fallbackName).getValue(PROPNAME_TYPES) >>= actual);
+            assert(std::equal(names.begin(), names.end(), actual.begin(), actual.end()));
+            assert(cache.reads == 0 && properties() == base);
+        };
+        checkOwner();
+        checkOwner();
+        cache.m_lFrameLoaders[u"CustomLoader"_ustr].edit()[PROPNAME_TYPES]
+            <<= Sequence<OUString>{names[3], names[3], absent, names.back()};
+        names.pop_back();
+        names.erase(names.begin()+3);
+        checkOwner();
+        cache.m_lFrameLoaders.clear();
+    }
     // Force a provider failure before publication, then retry on the live set.
     auto good = cache.package;
     cache.package.set(static_cast<css::container::XNameAccess*>(filters.root.get()), css::uno::UNO_QUERY_THROW);
@@ -75,14 +98,19 @@ int main()
     cache.package = good;
     cache.loadURL251();
     const auto retained = __sanitizer_get_current_allocated_bytes() - start;
-    const auto opened = cache.opens;
+    const auto openedCount = cache.opens;
     cache.loadTypeNames251();
     cache.loadURL251();
-    assert(cache.opens == opened && properties() == base && cache.reads == 0);
+    assert(cache.opens == openedCount && properties() == base && cache.reads == 0);
     for (const auto& entry : cache.m_lTypes) assert(entry.second.pendingType251());
     const auto first = cache.m_lTypes.begin()->first;
-    cache.ensureType251(first);
-    cache.ensureType251(first);
+    Reference<css::container::XNameAccess> opened(
+        cache.package, css::uno::UNO_QUERY_THROW);
+    Reference<css::container::XNameAccess> entries(
+        opened->getByName(cache.CFGSET_TYPES), css::uno::UNO_QUERY_THROW);
+    cache.ensureType251(first, &entries);
+    cache.ensureType251(first, nullptr);
+    assert(cache.opens == openedCount);
     assert(cache.reads == 1 && !cache.m_lTypes.at(first).pendingType251());
     CacheItemList complete;
     for (const auto& name : types.root->getElementNames())
