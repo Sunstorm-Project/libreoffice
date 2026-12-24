@@ -24,6 +24,10 @@ struct OUString : std::u16string {
 struct Any {
     std::variant<std::monostate,bool,sal_Int16,OUString> v;
     template<class T> void operator<<=(T value){v=value;}
+    bool operator>>=(OUString& result) const {
+        if (auto text=std::get_if<OUString>(&v)) {result=*text;return true;}
+        return false;
+    }
     bool operator>>=(bool& result) const {
         if (auto flag=std::get_if<bool>(&v)) {result=*flag;return true;}
         return false;
@@ -58,7 +62,26 @@ struct SequenceAsHashMap : std::map<OUString,Any> {
     }
 };
 }
+using sal_uInt16 = std::uint16_t;
+constexpr sal_uInt16 SID_DEFAULTFILENAME=71, SID_FILTER_NAME=72;
+struct SfxPoolItem {
+    OUString name;
+    bool convertible=true;
+    bool QueryValue(Any& value) const {
+        if (!convertible) return false;
+        value <<= name;
+        return true;
+    }
+};
+struct FieldType {int nAttribs=0;};
+struct Argument {OUString aName; sal_uInt16 nSlotId; const FieldType* pType;};
+static FieldType simple;
+enum class SfxItemState {SET,UNKNOWN};
 struct SfxSlot {
+    Argument args[2]={{u"FilterName",SID_FILTER_NAME,&simple},
+                      {u"SuggestedSaveAsName",SID_DEFAULTFILENAME,&simple}};
+    sal_uInt16 GetFormalArgumentCount() const {return 2;}
+    const Argument& GetFormalArgument(unsigned n) const {return args[n];}
     bool method=true;
     bool IsMode(int) const {return method;}
 };
@@ -66,6 +89,7 @@ namespace SfxSlotMode {constexpr int METHOD=0;}
 struct Pool {
     bool present=true;
     SfxSlot slot;
+    int GetWhichIDFromSlotID(int id) const {return id+100;}
     SfxSlot* GetSlot(int){return present ? &slot : nullptr;}
 } pool;
 #define SFX_SLOTPOOL() pool
@@ -81,9 +105,20 @@ using SfxUInt16Item=Item<std::uint16_t>;
 using SfxStringItem=Item<OUString>;
 template<class T> struct Slot {int n;};
 @SLOTS@
+constexpr Slot<SfxStringItem> SID_SUGGESTEDSAVEASNAME{99};
 struct SfxItemSet {
     std::map<int,std::variant<SfxBoolItem,SfxUInt16Item,SfxStringItem>> fields;
     comphelper::SequenceAsHashMap extra;
+    std::map<int,SfxPoolItem> formal;
+    const Pool* GetPool() const {return &pool;}
+    template<class T> const T* GetItem(int which,bool inherit) const {
+        assert(!inherit);
+        auto it=formal.find(which);
+        return it==formal.end()?nullptr:&it->second;
+    }
+    SfxItemState GetItemState(int which) const {
+        return formal.count(which)?SfxItemState::SET:SfxItemState::UNKNOWN;
+    }
     const SfxItemSet* parent=nullptr;
     template<class T> const T* GetItemIfSet(Slot<T> slot, bool inherit) const {
         ++reads;
@@ -113,7 +148,13 @@ Map TransformItems(int,const SfxItemSet& rSet) {
     if (!pool.present) return {};
     Map aSequ=rSet.extra;
     if(pool.slot.method) {
+        for (const auto& arg:pool.slot.args) {
+            auto it=rSet.formal.find(pool.GetWhichIDFromSlotID(arg.nSlotId));
+            if(it!=rSet.formal.end()) it->second.QueryValue(aSequ[arg.aName]);
+        }
 @ORIGINAL@
+        if(auto p=rSet.GetItemIfSet(SID_SUGGESTEDSAVEASNAME,false))
+            aSequ[u"SuggestedSaveAsName"] <<= p->GetValue();
     }
     return aSequ;
 }
@@ -208,6 +249,18 @@ static void checkFlags() {
 }
 int main() {
     checkFlags();
+    {
+        Any text,enabled;
+        text <<= OUString(u"saved");
+        enabled <<= true;
+        const Props args251={{u"Name",enabled},{u"Flag",text},{u"Unknown",enabled},
+                             {u"Name",text},{u"Flag",enabled},{u"Invalid",text},{u"Invalid",enabled}};
+@PAIR@
+        assert(read251(OUString(u"Name"),OUString())=="saved");
+        assert(read251(OUString(u"Flag"),false));
+        assert(read251(OUString(u"Invalid"),OUString()).empty());
+        assert(!read251(OUString(u"Absent"),false));
+    }
     Names keys={@KEYS@};
     SfxItemSet inherited;
     int cases=0;
@@ -216,7 +269,8 @@ int main() {
         auto& items=old.d.m_pObjectShell.items;
         items.parent=&inherited;
         items.extra[u"Unrelated"]<<=true;
-        items.extra[u"SuggestedSaveAsName"]<<=OUString(u"formal");
+        items.formal[171]={u"formal"};
+        items.formal[172]={u"filter"};
 @VALUES@
         Any v; v<<=false;
         old.d.m_seqArguments={{u"Known",v,3,1},{u"Extra",v,8,1},{u"Extra",v,9,2}};
@@ -251,10 +305,37 @@ int main() {
         }
     }
     for(Names names:std::vector<Names>{{},{u"WinExtent"},{u"DocumentBorder",u"LockSave"},
-            {u"PreusedFilterName"},{u"DocumentTitle",u"SuggestedSaveAsName"},
-            {u"FilterName",u"NoAutoSave"},{u"LockEditDoc",u"Hidden",u"ViewOnly"},
+            {u"PreusedFilterName"},{u"LockEditDoc",u"Hidden",u"ViewOnly"},
             {OUString(u"LockSave\0X",10)},{u"lockPrint"},{u"Other",u"PluginMode"}})
         test(names,2047,65535,false,false);
+    for (unsigned mask=0;mask<32;++mask) {
+        Model ref,live;
+        auto& items=ref.d.m_pObjectShell.items;
+        items.extra[u"Unrelated"] <<= true;
+        if(mask&1) items.formal[171]={u"formal"};
+        if(mask&2) items.formal[172]={u"writer8"};
+        if(mask&4) items.fields[99]=SfxStringItem{mask&8 ? u"" : u"override"};
+        if(mask&16) items.fields[SID_DOCINFO_TITLE.n]=SfxStringItem{u"title"};
+        items.parent=&inherited;
+        live.d=ref.d;
+        for(const auto& pair : std::vector<Names>{{u"DocumentTitle",u"SuggestedSaveAsName"},
+                {u"FilterName",u"NoAutoSave"},{u"SuggestedSaveAsName",u"FilterName"},
+                {u"FilterName",u"FilterName"}}) {
+            auto want=unpack(ref.old(pair));
+            std::erase_if(want,[&](const auto& p){
+                return std::find(pair.begin(),pair.end(),p.first)==pair.end();});
+            transforms=inputs=0;
+            assert(unpack(live.now(pair))==want);
+            assert(!transforms && !inputs);
+            ++cases;
+        }
+    }
+    {
+        Model ref,live;
+        ref.d.m_pObjectShell.items.formal[172]={u"invalid",false};
+        live.d=ref.d;
+        assert(ref.old({u"FilterName"})==live.now({u"FilterName"}));
+    }
     for (unsigned mask=0; mask<8; ++mask) {
         Names mixed{u"Unrelated", u"winExtent", OUString(u"DocumentBorder\0X",16)};
         unsigned bit=1;

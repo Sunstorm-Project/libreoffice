@@ -20387,3 +20387,28 @@ retirement and reinsertion, multiple singleton owners, mutable services,
 and mixed registries. Record registration, singleton setup, service list,
 first, repeat and missing lookup costs separately. Verify SPARC exports,
 package and guest behaviour together with the pending catalogue changes.
+
+### Shared document queries after 503, pending integrated verification
+
+Using the 503 capture, the installed build 502 soffice.bin and its
+matching class.link, launch-sources251.py attributed 1,375,448 repeated
+shared launch bytes to sfxbasemodel.o, the largest individual text
+object by this measure. This includes adjacent read-ahead and cannot
+identify an executed method. The title helper requests DocumentTitle
+and SuggestedSaveAsName. Recovery registration requests FilterName and
+NoAutoSave. Neither needs the other media fields.
+
+Generate the three changed desktop inputs with config-demand251.py
+and desktop-objects251.py changed_sources. Apply the title query
+after the existing factory-field transformation. Use the unchanged
+502 inputs as controls. Check the same sources with
+
+    python3 -IB media251/check-model-arguments251.py "$src"
+
+The fixture uses a simulated slot pool with distinct slot and item IDs.
+Check formal and additional filename precedence, empty suggestions,
+absent items, malformed conversion, duplicate property names and
+unrelated extra values. Retain the complete transform for general
+queries and nonstandard slot shapes. Check title and recovery on open,
+save-as and reopen in the combined guest pass. Measure the integrated
+desktop and workload before attributing any change to this code.

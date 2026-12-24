@@ -218,7 +218,7 @@ def check_changed(rewritten, units):
                 'framework/source/services/substitutepathvars', 'sfx2/source/doc/SfxDocumentMetaData',
                 'sfx2/source/appl/appuno',
                 'framework/source/services/modulemanager',
-                'framework/source/fwe/helper/titlehelper',
+                'framework/source/fwe/helper/titlehelper', 'framework/source/services/autorecovery',
                 'editeng/source/editeng/editdoc',
                 'editeng/source/editeng/impedit5',
                 'editeng/source/editeng/ContentNode',
@@ -257,7 +257,9 @@ def changed_sources(src, changed):
                    'selection-label251.py', 'ui-storage251.py', 'document-events251.py',
                    'factory-fields251.py', 'format-items251.py', 'solar-depth251.py'):
         runpy.run_path(str(here/recipe))['apply'](src, changed)
-    runpy.run_path(str(here.parent/'model-arguments.py'))['consumers'](src, changed)
+    arguments = runpy.run_path(str(here.parent/'model-arguments.py'))
+    arguments['consumers'](src, changed)
+    arguments['pair_consumers'](src, changed, layered=True)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'alpha-rows.py'))['apply'](src, changed)

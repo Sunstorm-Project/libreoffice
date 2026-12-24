@@ -19,9 +19,8 @@ def one(text, old, new):
 
 
 def selected(source):
-    # Use only extra properties with a direct typed read and no alternate
-    # formal conversion. Keep slot-dependent fields such as FilterName in
-    # the ordinary TransformItems path.
+    # Ordinary extra properties have one unambiguous typed source.
+    # Validate the two slot-dependent strings separately below.
     out = source.split('comphelper::SequenceAsHashMap TransformItems(')[1]
     formal = source.split('constexpr SfxFormalArgument aFormalArgs[] = {')[1].split('};')[0]
     result = []
@@ -46,11 +45,54 @@ def selected(source):
         return true;
     }
 ''')
+    for key, sid in [('FilterName', 'SID_FILTER_NAME'), ('SuggestedSaveAsName', 'SID_DEFAULTFILENAME')]:
+        decl = 'aSfxStringItem_Impl), u"'+key+'"_ustr, '+sid+' }'
+        if formal.count(decl) != 1:
+            raise ValueError('review formal argument '+key)
+    markers = ['const SfxFormalArgument &rArg = pSlot->GetFormalArgument( nArg );',
+               'const SfxPoolItem* pItem = rSet.GetItem<SfxPoolItem>(nWhich, false);',
+               'if (!pItem->QueryValue(aSequ[rArg.aName]))',
+               'if ( const SfxStringItem *pItem = rSet.GetItemIfSet( SID_SUGGESTEDSAVEASNAME, false) )',
+               'aSequ[sSuggestedSaveAsName] <<= pItem->GetValue();']
+    out = out[out.index('    sal_uInt16 nFormalArgs = pSlot->GetFormalArgumentCount();'):]
+    if (any(out.count(marker) != 1 for marker in markers)
+            or sorted(markers, key=out.index) != markers or 'aSequ[sFilterName]' in out):
+        raise ValueError('review media output precedence')
     return '''// These direct fields have the same types and parent lookup rules as
 // TransformItems. Absence, false and an empty string are distinct values.
-static bool readArgument251(const SfxItemSet& rSet, const OUString& name, Any& value)
+static bool readArgument251(const SfxItemSet& rSet, const SfxSlot& slot,
+                            const OUString& name, Any& value)
 {
-'''+''.join(result)+'''    return false;
+'''+''.join(result)+'''    // The title helper asks for DocumentTitle and SuggestedSaveAsName.
+    // AutoRecovery pairs FilterName with NoAutoSave. TransformItems writes
+    // additional values last, including an explicitly empty suggestion.
+    const bool suggested = name == "SuggestedSaveAsName";
+    if (!suggested && name != "FilterName")
+        return false;
+    if (suggested)
+        if (auto item = rSet.GetItemIfSet(SID_SUGGESTEDSAVEASNAME, false))
+        {
+            value <<= item->GetValue();
+            return true;
+        }
+    // Follow the actual method slot, not the generic input parameter list.
+    // Do not manufacture a property for an absent or inherited item.
+    for (sal_uInt16 i = 0; i < slot.GetFormalArgumentCount(); ++i)
+    {
+        const auto& arg = slot.GetFormalArgument(i);
+        if (arg.aName != name)
+            continue;
+        if (arg.nSlotId != (suggested ? SID_DEFAULTFILENAME : sal_uInt16(SID_FILTER_NAME))
+            || arg.pType->nAttribs)
+            return false;
+        const auto which = rSet.GetPool()->GetWhichIDFromSlotID(arg.nSlotId);
+        const auto* item = rSet.GetItem<SfxPoolItem>(which, false);
+        if (!item)
+            return true;
+        return rSet.GetItemState(which) == SfxItemState::SET && item->QueryValue(value)
+            && value.hasValue();
+    }
+    return false;
 }
 
 static bool selectedArguments251(const SfxItemSet& items, const Sequence<OUString>& names,
@@ -64,8 +106,8 @@ static bool selectedArguments251(const SfxItemSet& items, const Sequence<OUStrin
         return false;
     const bool pair = names.getLength() == 2 && names[0] != names[1];
     Any values[2];
-    if (!readArgument251(items, names[0], values[0])
-        || (pair && !readArgument251(items, names[1], values[1])))
+    if (!readArgument251(items, *slot, names[0], values[0])
+        || (pair && !readArgument251(items, *slot, names[1], values[1])))
         return false;
     const sal_Int32 count = values[0].hasValue() + values[1].hasValue();
     if (count)
@@ -88,7 +130,7 @@ static bool selectedArguments251(const SfxItemSet& items, const Sequence<OUStrin
 
 def transform(model, source):
     model = one(model, '#include <svl/itemset.hxx>',
-                '#include <svl/itemset.hxx>\n#include <svl/intitem.hxx>\n#include <sfx2/msg.hxx>')
+                '#include <svl/itemset.hxx>\n#include <svl/intitem.hxx>\n#include <svl/itempool.hxx>\n#include <sfx2/msg.hxx>')
     start = 'Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2('
     pos = model.index(start)
     method = model[pos:model.index('\n}', pos)+2]
@@ -218,7 +260,53 @@ def consumers(src, out):
         dest.write_text(text)
 
 
+# getArgs2 may return unrelated properties. Read only the last occurrence
+# of each requested key, matching SequenceAsHashMap including type errors.
+pair_reader = """    const auto read251 = [&args251](const OUString& key, auto missing) {
+        for (sal_Int32 i = args251.getLength(); i > 0; --i)
+        {
+            const auto& arg = args251[i-1];
+            if (arg.Name == key)
+            {
+                decltype(missing) result{};
+                if (arg.Value >>= result)
+                    return result;
+                break;
+            }
+        }
+        return missing;
+    };"""
+
+
+def pair_consumers(src, out, *, layered=False):
+    for name, local, receiver, fields in (
+            ('fwe/helper/titlehelper', 'aDescriptor', 'xModel', ('DOCUMENTTITLE', 'SUGGESTEDSAVEASNAME')),
+            ('services/autorecovery', 'lDescriptor', 'xDocument', ('FILTERNAME', 'NOAUTOSAVE'))):
+        path = Path('framework/source')/(name+'.cxx')
+        dest = out/path
+        # factory-fields251 also edits the title helper in the SS2 overlay.
+        edited = layered and local == 'aDescriptor'
+        source = dest if edited else src/path
+        if dest.exists() and src != out and not edited:
+            raise ValueError('overlapping framework edit: '+name)
+        text = source.read_text()
+        marker = '    comphelper::SequenceAsHashMap '+local+'('
+        start = text.index(marker+('\n        ' if local == 'aDescriptor' else '')+receiver+'->getArgs2(')
+        end = text.index('\n}', start)
+        body = text[start:end]
+        args, rest = body.split(';', 1)
+        if (not args.endswith('))') or body.count(local) != 3
+                or rest.count(local+'.getUnpackedValueOrDefault(') != 2
+                or any(args.count('PROP_'+key) != 1 or rest.count('PROP_'+key) != 1 for key in fields)):
+            raise ValueError('review selected properties: '+name)
+        changed = ('    const auto args251 = '+args[len(marker):-1].strip()+';\n'+pair_reader
+                   + rest.replace(local+'.getUnpackedValueOrDefault(', 'read251('))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(one(text, body, changed))
+
+
 if __name__ == '__main__':
     root = Path(sys.argv[1])
     (root/unit).write_text(transform((root/unit).read_text(), (root/media).read_text()))
     consumers(root, root)
+    pair_consumers(root, root)

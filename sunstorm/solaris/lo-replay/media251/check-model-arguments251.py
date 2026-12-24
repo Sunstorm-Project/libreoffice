@@ -15,6 +15,9 @@ app = (src/recipe['media']).read_text()
 new = recipe['transform'](old, app)
 for a, b in [(new, app), (old+old, app),
              (old.replace('!seqArgsOld.contains', 'seqArgsOld.contains'), app),
+             (old, app.replace('SID_SUGGESTEDSAVEASNAME, false', 'SID_SUGGESTEDSAVEASNAME, true')),
+             (old, app.replace('u"FilterName"_ustr, SID_FILTER_NAME', 'u"FilterName"_ustr, SID_DEFAULTFILENAME')),
+             (old, app.replace('pItem->QueryValue(aSequ[rArg.aName])', 'false')),
              (old, app.replace('SID_PREVIEW, false', 'SID_PREVIEW, true')),
              (old, app.replace('SID_LOCK_SAVE, false', 'SID_LOCK_SAVE, true')),
              (old, app.replace('static_cast<sal_Int16>(pItem->GetValue())', 'pItem->GetValue()'))]:
@@ -55,13 +58,17 @@ for i,key in enumerate(fields):
                   f'if(mask&{1<<i})items.fields[{i}]={kind}{{{value}}};')
 helper = new[new.index('static bool readArgument251('):new.index('Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2(')]
 source = (here/'check-model-arguments251.cxx').read_text()
-for key, value in dict(READER=recipe['reader'], SLOTS='\n'.join(slots), ORIGINAL='\n'.join(originals),
+for key, value in dict(READER=recipe['reader'], PAIR=recipe['pair_reader'], SLOTS='\n'.join(slots), ORIGINAL='\n'.join(originals),
                        VALUES='\n'.join(values), KEYS=','.join('u"'+s+'"' for s in fields),
                        METHODS=helper+extract(old, 'old')+'\n'+extract(new, 'now')).items():
     source = recipe['one'](source,'@'+key+'@',value)
 with tempfile.TemporaryDirectory() as tmp:
     dest = Path(tmp)
     recipe['consumers'](src, dest)
+    recipe['pair_consumers'](src, dest)
+    for name in ('fwe/helper/titlehelper','services/autorecovery'):
+        body = (dest/'framework/source'/(name+'.cxx')).read_text()
+        assert body.count(recipe['pair_reader']) == 1 and body.count('read251(') == 2
     for name, (before, after) in recipe['callers'].items():
         file = dest/'framework/source'/(name+'.cxx')
         assert before not in file.read_text() and file.read_text().count(after) == 1
