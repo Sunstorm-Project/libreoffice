@@ -15,6 +15,10 @@ def scope_policy(s):
     decl = '    css::uno::Reference<css::uno::XInterface> policy251;'
     if s.count(marker) != 1:
         raise ValueError('review menu fill')
+    reserve = 'plan->reserve(nId, xIndexContainer, aModuleIdentifier, aCommandURL)'
+    scoped = reserve[:-1] + ',\n                                aModuleIdentifier == rModuleIdentifier ? &policy251 : nullptr)'
+    if s.count(scoped) != 1:
+        s = once(s, reserve, scoped)
     if s.count(new) == 1 and s.count(decl) == 1 and old not in s:
         return s
     body = s.index('{', s.index(marker)) + 1

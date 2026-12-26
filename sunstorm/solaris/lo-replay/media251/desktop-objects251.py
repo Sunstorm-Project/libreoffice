@@ -291,12 +291,20 @@ def command_sources(src, generated):
 def refresh_menus(generated):
     # The desktop source pack can contain the original 352 menu bodies.
     # Only replace those exact fragments. Reject any unreviewed variant.
+    plan = generated/'menu-plan251.hxx'
+    current_plan = (here/plan.name).read_bytes()
+    if plan.exists() and plan.read_bytes() != current_plan:
+        if sha256(plan.read_bytes()).hexdigest() != 'c2907c30fb50bb991f3d31478abd0a71dfc4961451a3df02840797aa441e5832':
+            raise ValueError('unexpected menu plan header')
+    plan.write_bytes(current_plan)
     for unit, part, stop, *accepted in (
             ('menubarmanager251.cxx', 'menu-plan251.inc', 'MenuBarManager::MenuBarManager(',
+             '05be5aaaa964d2a89ebc2ccbd336648159f772744083fab5b9ac0bbee6c60d26',
              '4d5eec418429f297eb4de76476e5b4253f5640aed64f5724d945752ffdd0f12a',
              '96486338dde0b89c8a8f6beb9f0f6ea6fe4307118f3b62a1a55aa9db5a86b984',
              '44a9c1f19a940539747e61c6b93ecd0dec9f9bb457e42743c593c67dcade414c'),
             ('menudocumenthandler.cxx', 'menu-rows251.inc', 'void ReadMenuDocumentHandlerBase::initPropertyCommon(',
+             'e7981099be84c19fe75cb84b2f991de4c977c1ef1ac0d32ca1f11a60467a70e7',
              '94a607e28d3bb55deb52a76c78d4f9c9fd843959d21ed5bd01fb8e3517b337b5',
              '1d523001501a7471520d622016404353affc1fe93f2578fe2436ab3bcbeb8141',
              '88478c3dee7ef4da3a6ac3866dca9ea30829bae6992e53271608eebcada82343',

@@ -20613,3 +20613,26 @@ cannot establish which phase made the old requests.
 Startup reads rose 1.969 MiB and shutdown reads rose 4.169 MiB. Save
 reads fell 0.913 MiB. The reduced descriptor count did not materially
 relieve paging. No per-change performance attribution from this pair.
+
+### Shared menu snapshots and fill-scoped command lookup after 507
+
+The 507 first sessions reserve nine top-level branches in Calc and
+Writer. The row counts describe ID reservation, not rendered widgets.
+Previously a single excluded entry detached the complete row vector,
+including optional labels and commands. Keep the immutable XML rows
+shared, recording only nested menus and hidden indices in each view.
+Live edits still detach from existing views. Reserve IDs using the same
+indexed command provider across sibling menus in one module, with an
+independent provider for a module override. No provider belongs to the
+pending plan after the fill.
+
+Pending combined validation. Regenerate the reader and manager together
+through desktop-objects251.py refresh_menus. Run check-menu-rows251.sh
+with installed modules and the generated manager as in 471. Check all
+eight subsets of leaf, separator and nested menu, repeated exclusions,
+cloning an already filtered snapshot, live edits, invalid indices and
+activation in reverse order. Compare both filtered and unfiltered plans.
+Count the retained XML tree as well as the pending plan. The local
+indexed fixture should resolve its module once per same-module walk,
+with unchanged flag queries. Compare package imports and the graphical
+menu cycle before reporting memory or CPU changes.

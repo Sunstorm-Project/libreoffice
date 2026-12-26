@@ -162,6 +162,44 @@ static void exercise()
     assert(menuReserve251(full, {}, 1, state, keep) == 5);
     reject<css::uno::RuntimeException>([&] { menuReserve251(full, {}, SAL_MAX_UINT16-3, state, keep); });
     assert(menuReserve251(full, {}, SAL_MAX_UINT16-4, state, keep) == SAL_MAX_UINT16);
+    // All combinations of a leaf, a separator and a nested menu.
+    // Filtering twice uses visible indices, including on a frozen copy.
+    for (unsigned mask = 0; mask != 8; ++mask)
+    {
+        Access subset = menuSnapshot251(live, 7);
+        auto* rows = dynamic_cast<MenuRows251*>(subset.get());
+        assert(rows);
+        std::vector<sal_Int32> hidden;
+        sal_uInt16 expected = 7;
+        for (sal_Int32 i = 0; i != 3; ++i)
+            if (mask & (1u << i))
+                hidden.push_back(i);
+            else
+                expected += i == 2 ? 2 : 1;
+        rows->exclude(hidden);
+        Access copy = menuSnapshot251(subset, 9);
+        assert(copy.is() && menuFirst251(copy) == 9);
+        assert(menuReserve251(subset, {}, 7, state, keep) == expected);
+        assert(menuReserve251(copy, {}, 9, state, keep) == expected + 2);
+        sal_Int32 visible = 0;
+        for (sal_Int32 i = 0; i != 3; ++i)
+        {
+            if (mask & (1u << i))
+                continue;
+            auto fields = props(copy, visible);
+            assert(fields.getLength() == (i == 1 ? 1 : 6));
+            if (i == 2)
+            {
+                assert(sub(copy, visible) != sub(subset, visible));
+                assert(props(sub(copy, visible), 0)[0].Value == Any(id));
+            }
+            menuExclude251(subset, 0);
+            ++visible;
+        }
+        assert(!subset->hasElements() && subset->getCount() == 0);
+        assert(copy->getCount() == visible && live->getCount() == 3);
+        reject<IndexOutOfBoundsException>([&] { copy->getByIndex(visible); });
+    }
     Access view = menuSnapshot251(live, 57);
     Access second = menuSnapshot251(live, 17);
     assert(menuFirst251(view) == 57 && menuFirst251(second) == 17);
@@ -179,7 +217,7 @@ static void exercise()
     menuExclude251(view, 1);
     menuExclude251(view, 0);
     assert(view->getCount() == 1 && second->getCount() == 3 && live->getCount() == 3);
-    // The exclusion detached this view. Its optional descriptor still
+    // Filtering changed only this view. Its optional descriptor still
     // has both strings, and an unlabelled separator clears prior output.
     assert(props(view, 0)[1].Value == Any(u"help-id"_ustr));
     assert(props(view, 0)[3].Value == Any(u"~Open…"_ustr));

@@ -10,7 +10,8 @@ struct MenuPlan251
     using Provider = css::uno::Reference<css::frame::XDispatchProvider>;
     std::vector<Rows> pending;
 
-    bool reserve(sal_uInt16&, const Rows&, const OUString&, const OUString&);
+    bool reserve(sal_uInt16&, const Rows&, const OUString&, const OUString&,
+                 css::uno::Reference<css::uno::XInterface>*);
     Rows take(sal_uInt16);
     static void open(Menu*, const OUString&, const Rows&, const Provider&);
     static void fill(sal_uInt16&, Menu*, const OUString&, const Rows&, const Provider&,

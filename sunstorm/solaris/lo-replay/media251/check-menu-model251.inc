@@ -202,6 +202,7 @@ void schedule(const Container& root, const Node* nodes, unsigned count, bool fil
     std::vector<unsigned> deferred;
     sal_Int32 index = 0;
     deferred.reserve(root->getCount());
+    css::uno::Reference<css::uno::XInterface> shared;
     const auto initial = resolutions;
     const auto flags = flagQueries;
     const auto before = __sanitizer_get_current_allocated_bytes();
@@ -217,9 +218,9 @@ void schedule(const Container& root, const Node* nodes, unsigned count, bool fil
         const bool dynamic = cmd == ".uno:HelpMenu" || cmd == ".uno:WindowList"
                              || (hasAddons && cmd == ".uno:ToolsMenu");
         auto prior = resolutions;
-        const bool reserved = plan.reserve(next, child, u"menu-test"_ustr, cmd);
+        const bool reserved = plan.reserve(next, child, u"menu-test"_ustr, cmd, &shared);
         assert(reserved != dynamic);
-        assert(!alive && resolutions - prior <= 1);
+        assert(alive == unsigned(shared.is()) && resolutions - prior <= 1);
         if (reserved)
             deferred.push_back(i);
         else
@@ -233,12 +234,15 @@ void schedule(const Container& root, const Node* nodes, unsigned count, bool fil
                 continue;
             }
             auto copy = menuSnapshot251(child, next);
-            auto last = reserveRows251(copy, u"menu-test"_ustr, next);
+            auto last = reserveRows251(copy, u"menu-test"_ustr, next, shared);
             verifyRows(copy, nodes, i + 1, n.end, next, filtered, true);
             assert(next == last);
         }
         assert(next == after);
     }
+    assert(shared.is() && resolutions == initial + 1);
+    shared.clear();
+    assert(!alive);
     assert(!deferred.empty() && plan.pending.size() == deferred.size());
     if (!activate)
     {
@@ -295,6 +299,7 @@ template<std::size_t N> void installed(const char* module, const Node (&nodes)[N
     assert(next == N + 1);
 #ifndef MENU_UPSTREAM
     schedule(root, nodes, N, false, false, false);
+    schedule(root, nodes, N, true, false, false);
     for (bool filtered : { false, true })
         for (bool hasAddons : { false, true })
         {
@@ -307,7 +312,7 @@ template<std::size_t N> void installed(const char* module, const Node (&nodes)[N
     MenuPlan251 invalid;
     sal_uInt16 id = SAL_MAX_UINT16;
     reject<css::uno::RuntimeException>([&] {
-        invalid.reserve(id, sub(root, 0), u"menu-test"_ustr, u".uno:PickList"_ustr);
+        invalid.reserve(id, sub(root, 0), u"menu-test"_ustr, u".uno:PickList"_ustr, nullptr);
     });
     assert(id == SAL_MAX_UINT16 && invalid.pending.empty());
 #endif

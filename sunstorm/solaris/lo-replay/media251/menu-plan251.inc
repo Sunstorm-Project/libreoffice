@@ -26,10 +26,8 @@ bool includeRow251(const OUString& aCommandURL, const OUString& rModuleIdentifie
 // Filtering is frozen now. A later change to experimental mode cannot
 // silently shift IDs into a neighbouring cascade.
 sal_uInt16 reserveRows251(const Reference<XIndexAccess>& rows, const OUString& module,
-                          sal_uInt16 first)
+                          sal_uInt16 first, css::uno::Reference<css::uno::XInterface>& policy)
 {
-    // One immutable branch, one module. Keep no provider past this walk.
-    css::uno::Reference<css::uno::XInterface> policy;
     return menuReserve251(rows, module, first, policy,
         [](const OUString& cmd, const OUString& id, css::uno::Reference<css::uno::XInterface>& state) {
             return includeRow251(cmd, id, state);
@@ -45,7 +43,8 @@ void traceRows251(const char* step, sal_uInt16 first, sal_uInt16 next)
 }
 
 bool MenuPlan251::reserve(sal_uInt16& next, const Reference<XIndexAccess>& rows,
-                          const OUString& module, const OUString& cmd)
+                          const OUString& module, const OUString& cmd,
+                          css::uno::Reference<css::uno::XInterface>* sharedPolicy)
 {
     // The help menu can receive additional entries from the frame.
     // The tools and window menus may also be populated before activation.
@@ -55,7 +54,11 @@ bool MenuPlan251::reserve(sal_uInt16& next, const Reference<XIndexAccess>& rows,
     auto snapshot = menuSnapshot251(rows, next);
     if (!snapshot.is())
         return false; // An arbitrary UNO model needs its full property list.
-    const sal_uInt16 last = reserveRows251(snapshot, module, next);
+    // A descriptor can override its parent's module. Only siblings
+    // from the same module may share the fill-local command provider.
+    css::uno::Reference<css::uno::XInterface> local;
+    const sal_uInt16 last = reserveRows251(snapshot, module, next,
+                                           sharedPolicy ? *sharedPolicy : local);
     pending.push_back(snapshot);
     traceRows251("reserve", next, last);
     next = last;
