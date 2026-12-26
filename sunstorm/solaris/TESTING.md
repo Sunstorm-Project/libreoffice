@@ -20578,3 +20578,38 @@ within the permitted program cohort. Launcher checks, source checks
 and installation image verification passed. SHA256SUMS digest
 
     640e0a4cfd5de20ef5d7818c534973ff6a3508fee32ba4f16dfe65d7a24acdb2
+
+### SS2 run 507 with build 506
+
+After the interruption reinstall f1fcf5fe0 from the saved ISO into a
+private 64 MiB setup guest. Check the halted UFS installation against
+all 3,240 package files and construct a fresh block map. Run the paired
+Calc, Writer and Draw workload in one 16 MiB Solaris 2.5.1 QEMU guest
+with 8-bit X and 4 MiB/s storage. Compare to run 505 with compare-cost251.py
+and recheck the archive (104 checksums). Both guests were shut down.
+No physical SPARC result.
+
+| Run | Reads MiB | Swap reads included MiB | Writes MiB | App CPU s | Major faults | Peak RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 505 | 1118.469 | 236.039 | 180.341 | 88.610 | 130344 | 9344 | 3560 |
+| 507 | 1124.033 | 235.750 | 178.199 | 89.980 | 132350 | 9476 | 3552 |
+
+Open and reopen wall seconds were Calc 95.20 and 100.42, Writer 99.89
+and 92.92, Draw 116.70 and 112.76. All completed. These are host wall
+intervals in emulation. Avoid interpreting them as real processor times.
+Calc saved the doubling formula and 21 and 42. Draw rendered the saved
+green rectangle, label and thumbnails on reopening its 24-page document.
+
+Each launch recorded 185 URL rows, one standard row and one media read.
+First to 185th URL reads spanned 48 to 400 guest timer milliseconds.
+Each editing session recorded 184 predicate reads. First predicates
+occurred at 339.379, 264.840 and 233.169 guest timer seconds respectively.
+The corresponding save intervals relative to first sample were 336–369,
+262–290 and 230–282 seconds. This timing is consistent with saving.
+None appeared on reopen. Compare within the sampling uncertainty of
+process start. Run 505 lacked predicate timing. Its full-session counts
+cannot establish which phase made the old requests.
+
+Startup reads rose 1.969 MiB and shutdown reads rose 4.169 MiB. Save
+reads fell 0.913 MiB. The reduced descriptor count did not materially
+relieve paging. No per-change performance attribution from this pair.
