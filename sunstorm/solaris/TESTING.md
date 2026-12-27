@@ -20929,3 +20929,53 @@ It does not identify which instructions ran during a particular disk
 request. The new selection rules still require a matching execution
 trace and link maps for a fresh text order, final link verification,
 full name placement checks and 16 MiB guest comparison.
+
+### Capturing a fresh desktop execution profile
+
+The saved 508 package, its input desktop and the trial link have the
+same 35,737,284 text bytes, SHA256
+2d9dd038b06cda2e2e286b7fde2fa95d7e585b2a7e1cb952b6015352be6aa3c9.
+The range is [0x186bec, 0x239bab0). Do not reuse earlier plugin bounds.
+
+Build executed251.c with the SS2 QEMU header as above. For the host
+check the header came from include/plugins/qemu-plugin.h in SS2 source
+2e2ae3f866a6063075ba96c8863e89e781e8ee8d. From ss2-16 run
+
+    python3 -IB check-text-profile251.py "$package" "$reference/linked/trial/soffice.bin" "$plugin"
+    python3 -IB check-windows251.py "$package/tree/libreoffice/program/soffice.bin"
+    python3 -IB ../media251/check-desktop-runs251.py
+
+Host checks passed with 508, including a synthetic map and disk bound to
+the real package manifest, eight negative evidence cases, ten damaged
+interval inputs and refusal of profiling options at 16 MiB. The plugin
+compiled on the Mac. This does not demonstrate runtime plugin loading.
+
+After package-ufs251.py checks the halted setup disk, keep map.tsv and
+provenance305.txt together. The proof must contain the SHA256SUMS,
+map.tsv and root.qcow2 hashes. Use absolute paths. From the ordinary
+SS2 launch directory run the diagnostic separately from qualification.
+
+    SS2_TEST_RAM=64 SS2_UFS_BASE="$base" SS2_DISK_CAP=4 SS2_READ_TRACE=1 \
+      SS2_TEXT_PACKAGE="$package" SS2_TEXT_PROOF="$proof" SS2_TEXT_PLUGIN="$plugin" \
+      bash "$ss2/boot.sh"
+
+Use SST251_EXECUTED=1 and SST251_CURVE_RAM=64 for paired-ufs251.sh.
+Collect all 31 markers and shut down normally. The plugin writes its
+trailer at emulator exit. Archive text-profile251.json, tags52, visits327,
+blocks52 and test-mode.txt with the guest evidence. Keep the reference
+link and profile. The 64 MiB diagnostic cannot establish 16 MiB costs.
+
+In media251 use the reference corresponding to the captured package
+and the current unmodified link as separate inputs.
+
+    python3 -IB desktop-runs251.py refresh "$reference" "$current" "$guest" "$work/order.ld"
+
+Keep order.ld.json with the proposed order and rebuild both links using
+that order alone. Verify both against their original links.
+
+    python3 -IB desktop-runs251.py verify "$current" "$new" "$work/order.ld.json"
+
+The receipt records the execution inputs and both order digests. A
+byte-identical selector sequence fails verification. Replaying older
+archives with the historical arrange command does not create a receipt.
+A fresh trace, reordered link, stage and 16 MiB run remain pending.

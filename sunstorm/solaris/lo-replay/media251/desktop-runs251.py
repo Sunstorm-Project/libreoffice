@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exchange equal-byte runs of hot sections without moving intervening code."""
 from collections import defaultdict
+import json
 from pathlib import Path
 import runpy
 import sys
@@ -154,6 +155,7 @@ here = Path(__file__).resolve().parent
 desktop = runpy.run_path(str(here/'desktop-windows251.py'))
 model = desktop['model']
 check = model['check']
+profile = runpy.run_path(str(here.parent/'ss2-16/text-profile251.py'))
 
 
 def inventory(root, mode='trial'):
@@ -240,10 +242,38 @@ def arrange(reference, current, guest, output):
         stream.write('}'+tail)
 
 
-def verify(old, new):
+def refresh(reference, current, guest, output):
+    # The executable that collected the trace and the link being
+    # rearranged can differ. Bind each to its own evidence.
+    evidence = profile['verify'](guest,reference/'linked/trial/soffice.bin')
+    digest = profile['digest']
+    receipt = output.with_name(output.name+'.json')
+    check(not receipt.exists(), 'existing layout receipt')
+    trace = {name:digest(guest/name) for name in ('blocks52','visits327','tags52')}
+    old = digest(current/'desktop/profile/order.ld')
+    arrange(reference,current,guest,output)
+    new = digest(output)
+    check(old != new, 'reused desktop order')
+    with receipt.open('x') as stream:
+        print(json.dumps(dict(profile=evidence,trace=trace,prior=old,selected=new,
+                              grids=model['grids']),sort_keys=True),file=stream)
+
+
+def check_order(old, new, receipt):
+    info = json.loads(receipt.read_text())
+    digest = profile['digest']
+    check(tuple(info['grids']) == model['grids'], 'different page grids')
+    check(info['prior'] == digest(old) and info['selected'] == digest(new)
+          and info['prior'] != info['selected'], 'unmatched layout receipt')
+
+
+def verify(old, new, receipt=None):
+    if receipt is not None:
+        check_order(old/'desktop/profile/order.ld',new/'desktop/profile/order.ld',receipt)
     plan = desktop['place']['plan']
     prior, tail = plan(old/'desktop/profile/order.ld')
     after, rest = plan(new/'desktop/profile/order.ld')
+    check(prior != after, 'reused desktop order')
     check(tail == rest and sorted(prior) == sorted(after)
           and len(set(after)) == len(after), 'changed selector set or data order')
     check((old/'desktop/profile/body').read_bytes() ==
@@ -262,4 +292,4 @@ def verify(old, new):
 
 
 if __name__ == '__main__':
-    {'arrange':arrange,'verify':verify}[sys.argv[1]](*map(Path,sys.argv[2:]))
+    {'arrange':arrange,'refresh':refresh,'verify':verify}[sys.argv[1]](*map(Path,sys.argv[2:]))

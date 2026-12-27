@@ -7,6 +7,15 @@ case ${SS2_TEST_RAM:-16} in
   64) ram=64; role=ui-development ;;
   *) echo 'SS2_TEST_RAM must be 16, 32, 48 or 64 (complete SS2 banks)' >&2; exit 2 ;;
 esac
+profile=
+if [[ -n ${SS2_TEXT_PACKAGE:-} || -n ${SS2_TEXT_PROOF:-} || -n ${SS2_TEXT_PLUGIN:-} ]]; then
+    if [[ $ram != 64 || ${SS2_DISK_CAP:-0} != 4 || -z ${SS2_UFS_BASE:-} ||
+          ${SS2_TEXT_PACKAGE:-} != /* || ${SS2_TEXT_PROOF:-} != /* || ${SS2_TEXT_PLUGIN:-} != /* ]]; then
+        echo 'Text profiling needs the capped 64 MiB UFS guest and absolute package, proof and plugin paths.' >&2
+        exit 2
+    fi
+    profile=$(cd "$(dirname "$0")" && pwd)/text-profile251.py
+fi
 # Count allocated blocks, including the unpacked copies beside the ISOs.
 # Never prune here. A stopped guest may still be another run's backing disk.
 (
@@ -39,6 +48,9 @@ if test -n "${SS2_UFS_BASE:-}"; then
     test -r "$SS2_UFS_BASE"
     base="$SS2_UFS_BASE"
 fi
+if [[ -n $profile ]]; then
+    plugin=$(python3 -IB "$profile" "$SS2_TEXT_PACKAGE" "$SS2_TEXT_PROOF" "$base" "$SS2_TEXT_PLUGIN")
+fi
 qemu-img create -q -f qcow2 -F qcow2 -b "$base" "$SS2_DISK"
 sed "s/-m 64M/-m ${ram}M/" "$lab/qemu-ss2/local-dev/ss2.sh" > private.sh
 grep -q -- "-m ${ram}M " private.sh
@@ -52,6 +64,9 @@ if [[ ${SS2_DISK_CAP:-0} == 4 ]]; then
 elif [[ ${SS2_DISK_CAP:-0} != 0 ]]; then exit 2
 fi
 set -- -monitor unix:monitor,server=on,wait=off -nic user,id=ssnet,model=lance,restrict=on,mac=02:00:20:12:34:66
+if [[ -n $profile ]]; then
+    set -- -plugin "$plugin" "$@"
+fi
 if [[ ${SS2_READ_TRACE:-0} == 1 ]]; then
     set -- -trace enable=blk_co_preadv,file="$vm/reads.trace" "$@"
 fi

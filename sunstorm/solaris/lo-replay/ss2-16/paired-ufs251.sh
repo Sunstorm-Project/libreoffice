@@ -23,7 +23,11 @@ grep -qx "role=$role" "$vm/test-mode.txt"
 grep -qx disk_bytes_per_second=4194304 "$vm/test-mode.txt"
 # phase52 is the host plugin's one-byte marker. Check the pairing
 # before typing a command or creating any per-editor results.
-if [[ -e "$vm/phase52" || ${SST251_EXECUTED:-0} == 1 ]]; then
+if [[ -e "$vm/text-profile251.json" && ( $ram != 64 || ! -f "$vm/visits327" || ! -f "$vm/blocks52" ) ]]; then
+    echo 'Incomplete 64 MiB execution profile' >&2
+    exit 2
+fi
+if [[ -e "$vm/text-profile251.json" || -e "$vm/phase52" || ${SST251_EXECUTED:-0} == 1 ]]; then
     if [[ ${SST251_EXECUTED:-0} != 1 || ! -f "$vm/phase52" || ! -w "$vm/phase52" ]] ||
        [[ $(wc -c <"$vm/phase52") -ne 1 ]]; then
         echo "SS2 phase tracing requires SST251_EXECUTED=1 and a writable one-byte phase52" >&2
