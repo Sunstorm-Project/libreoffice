@@ -66,7 +66,7 @@ def read(stream):
 
 
 def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=False, on_checkpoint=None,
-           on_span=None):
+           on_span=None, on_request=None):
     groups = stages
     if split_navigation:
         groups = {}
@@ -91,6 +91,8 @@ def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=Fa
             values = Counter()
             while index < ops:
                 off, length = read(stream)
+                if on_request is not None:
+                    on_request(tag, off, length)
                 index += 1
                 count += length
                 end = off+length

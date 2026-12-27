@@ -20860,3 +20860,35 @@ The registration gain comes with slower listing, repeats and misses in
 this fixture. These timings exclude XML parsing and application startup.
 The actual UNO XML comparison, cross-build, new package checks and SS2
 runtime measurements remain pending.
+
+### Request widths in archived SS2 runs 503, 505 and 507
+
+From lo-replay/ss2-16 run the following against the immutable archives.
+
+    python3 -IB check-request-pairs251.py "$root"/run{503,505,507}
+    python3 -IB request-pairs251.py "$root"/run{503,505,507}/capture
+
+Use only open and reopen checkpoints, excluding End navigation. Count
+reads under /export/home/lo37/libreoffice/ by original QEMU request
+before splitting into UFS spans. Join physically adjacent extents only
+when their file and file offsets are continuous. Other includes shorter,
+longer, unaligned or split requests. The shifted column is a subset of
+8 KiB reads beginning 4 KiB into an aligned 8 KiB file range.
+
+| Run | Installation MiB | 4 KiB | 8 KiB | Other | Shifted |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 503 | 438.178 | 88.344 | 284.648 | 65.186 | 132.172 |
+| 505 | 454.104 | 90.711 | 295.305 | 68.088 | 136.180 |
+| 507 | 459.377 | 91.254 | 299.875 | 68.248 | 138.867 |
+
+The mode and map checks passed for all three 16 MiB QEMU captures at
+4 MiB/s. Per-file totals across all measured operations reconciled with
+the prior reports for 160 files in each run after excluding gaps between
+processes. For run 507, 46.3% of paired launch traffic crossed an aligned
+8 KiB boundary. Use actual adjacent page pairs in layout analysis.
+Restricting pairs to aligned blocks misses nearly half of this traffic.
+The pair_neither, pair_one and pair_both columns classify pair bytes by
+whether either half was also fetched alone in the same operation group
+and process. They cannot identify demand faults, unused pages, the
+effect of changing read-ahead or potential RAM savings. Physical SPARC
+behavior remains unmeasured.
