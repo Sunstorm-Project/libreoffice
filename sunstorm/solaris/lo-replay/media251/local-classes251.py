@@ -13,20 +13,35 @@ relative_count = 0x6ffffff9
 
 
 def owners(tree, sdk):
-    program, cohort, _ = classes['clients'](tree, sdk)
-    # Even an undefined reference in another program or provider excludes
-    # a name. Include both SAL paths, standalone executables and SDK closure.
+    # Unlike a cross-image binding this needs no dependency on soffice.bin.
+    # A module shared with a standalone utility can use its own load base
+    # too. Never assume that the editor is present in that process.
+    program = tree/'libreoffice/program'
+    cohort = []
+    counts = Counter()
+    required = {'.rela.dyn','.rela.plt','.data.rel.ro','.data','.got','.ctors'}
+    for path in sorted(program.glob('*.so*')):
+        if not path.is_file() or path.name == 'libuno_sal.so.3':
+            continue
+        image = stage['Elf'](path.read_bytes())
+        if not required <= image.sec.keys():
+            continue
+        if not any(image.sy[i][3] in (17,33) and image.sy[i][-1]
+                   and image.names[i].startswith(b'_Z') for i in image.now):
+            continue
+        cohort.append(path.name)
+        counts.update(image.names)
+    # Count all spellings in the candidate libraries, including undefined
+    # references. Any second occurrence excludes that object everywhere.
+    # All other providers, both SAL copies, standalone tools, the editor
+    # and the transitive SDK closure remain exclusions.
     outside = addr['scope'](tree, sdk, compared=cohort, include_refs=True)
     _, utilities = classes['services']['utilities'](tree, program, include_refs=True)
     outside.update(utilities)
     outside.update(addr['Executable']((program/stage['main']).read_bytes()).names)
     outside.update(classes['tables'])
-    counts = Counter()
-    for name in sorted(cohort):
-        image = stage['rel']['read_image'](program, name)
-        counts.update(image.names)
-    return program, sorted(cohort), {key for key, n in counts.items()
-                                     if key and n == 1 and key not in outside}
+    return program, cohort, {key for key, n in counts.items()
+                             if key and n == 1 and key not in outside}
 
 
 def storage(image, private):

@@ -12,11 +12,44 @@ manifest = runpy.run_path(str(here/'check-program251.py'))['manifest']
 audit = ops['classes']['audit']
 
 
+def runtime_cost(desktop, old, new):
+    # This provider also runs in tools without the desktop. The model
+    # here is specifically the suite startup, with both lookup orders.
+    bound = runpy.run_path(str(here/'bound-layout251.py'))
+    def model(image):
+        requests = bound['reuse']['requests']
+        eager = requests(image,'.rela.dyn')
+        all_ids = list(dict.fromkeys(eager + requests(image,'.rela.plt')))
+        runs = {'eager':eager,'all':all_ids}
+        return {key:costs for reverse in (False,True)
+                for key,costs in bound['aligned'](desktop,image,runs,reverse)}
+    before,after = model(old),model(new)
+    check(before.keys()==after.keys() and len(before)==20,'runtime model coverage')
+    results = Counter()
+    for key,values in before.items():
+        for a,b in zip(values,after[key],strict=True):
+            check(b<=a,('runtime lookup regression',key,a,b))
+            results['fewer' if b<a else 'same'] += 1
+        if key[-2:]==('eager','desktop-first'):
+            print('runtime lookup pages',*key,values,after[key])
+    print('runtime lookup model',dict(results))
+
+
 def compare(control, candidate, *sdk):
     left, right = map(manifest, (control, candidate))
     check(left.keys() == right.keys() and all(left[k][1] == right[k][1] for k in left),
           'inventory or mode change')
     program, cohort, private = ops['owners'](control/'tree', sdk)
+    _, desktop_clients, _ = ops['classes']['clients'](control/'tree',sdk)
+    # Independently exclude every other image when checking the runtime.
+    # In particular a main-executable definition would preempt a weak
+    # object in the runtime, even if the library is also used standalone.
+    runtime = 'libstdc++.so.6'
+    elsewhere = addr['scope'](control/'tree',sdk,include_refs=True,compared={runtime})
+    elsewhere.update(ops['classes']['services']['utilities'](
+        control/'tree',program,include_refs=True)[1])
+    elsewhere.update(stage['Executable']((program/stage['main']).read_bytes()).names)
+    extra = Counter()
     shared = runpy.run_path(str(here/'check-shared-classes251.py'))
     _, funcs = ops['classes']['calls']['inventory'](program)
     desktop = stage['Executable']((program/stage['main']).read_bytes())
@@ -39,7 +72,18 @@ def compare(control, candidate, *sdk):
                   'unexpected final editor layout')
             new = restored
         count, symbols = ops['verify'](old, new, private)
-        if not checked:
+        if name not in desktop_clients:
+            extra.update(files=1,slots=count,names=symbols)
+        if name==runtime:
+            check(not elsewhere.intersection(key for _,key in slots.values()),
+                  'preemptible runtime object')
+            check(not set(ops['classes']['tables']).intersection(key for _,key in slots.values()),
+                  'shared class runtime table')
+            check(all(stage['version'](old,info>>8)==1 for v,info,_ in ops['records'](old)
+                      if v in slots),'versioned runtime object')
+            runtime_cost(desktop,old,new)
+            extra.update(runtime_slots=count,runtime_names=symbols)
+        if not checked or name==runtime:
             reject(lambda: ops['verify'](old, flip(new, old.sec['.text'][4]), private),
                    'changed outside local class relocations')
         # Independently reconstruct each new address from the named
@@ -90,6 +134,9 @@ def compare(control, candidate, *sdk):
             coverage[kind] += 1
         checked.add(rel)
         print(name, count, symbols)
+    check(extra['runtime_names'] and extra['names']>extra['runtime_names'],
+          'missing runtime or support library bindings')
+    print('verified additional self bindings', dict(extra))
     print('verified private module slots', dict(coverage))
     check({'vtable-interior', 'storage', 'guard', 'class', 'sequence', 'vtt'} == set(coverage),
           'incomplete private object coverage')

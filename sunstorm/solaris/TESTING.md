@@ -22067,3 +22067,50 @@ Check --demand for the relocated files on unused fresh and reused
 profiles. Exercise the Bibliography registration separately, including
 user overrides and missing data, then reopen it after an edit. No runtime
 saving is credited until those checks and the matched runs are complete.
+
+### Resolve private data within support libraries and the C++ runtime
+
+The final local-classes pass now considers the complete installed set of
+SPARC DSOs with suitable loader records and eager C++ data references.
+A library used from a standalone tool can address its own private data
+relative to its own base. No reference to a desktop address is introduced.
+Both SAL paths remain excluded. A second spelling anywhere in the
+candidate libraries, including an undefined reference, excludes a symbol.
+The desktop, standalone utilities, other providers, SDK closure and
+special class runtime tables remain exclusions. Only complete runs of
+eligible data relocations are converted. The original number of loader
+writes, exported symbols, instructions and object identities remain intact.
+
+The archived 508 host replay through the shared and local class passes
+verified 61 shared images and the following local changes. Use
+check-shared-classes251.py with the pre-class, shared and --final trees
+as above. The independent local check walks each original SysV hash
+chain and checks every changed word, the relocation count and the
+untouched suffix. It checks the runtime again against all other images,
+including other candidates, and rejects versioned or shared ABI objects.
+
+| Local binding scope | Changed libraries | Relative slots added | Eager symbol runs removed |
+| --- | ---: | ---: | ---: |
+| Previous desktop clients | 53 | 4,611 | 2,367 |
+| Additional libraries | 53 | 3,646 | 2,463 |
+| Total | 106 | 8,257 | 4,830 |
+
+Of the additional bindings, libstdc++.so.6 alone accounts for 1,024
+slots and 659 runs. Bootstrap accounts for 105 slots, UNO registry
+reading for 46 and stocservices for 78. Optional libraries incur no
+startup saving when unloaded. Counts across libraries are not distinct
+pages or observed runtime calls.
+
+The runtime comparison used the retained before and after images and
+the final executable from the same replay. It models the two images
+together, including source records, bucket and chain words, names,
+versions and symbol records. Across both search orders, eager and
+all-call streams, five alignment cases and seven capacities, 98 modeled
+miss counts fell and 42 stayed equal. With 32 cached 4 KiB pages,
+eager desktop-first misses fell from 5,592 to 2,488. The corresponding
+32-block 8 KiB results were 3,439–3,600 before and 1,457–1,533 after.
+The separate editor comparison passed all 630 cases against the
+pre-class baseline. This run used archived links. Neither the model nor
+the relocation counts establish Solaris RAM, elapsed time or paging
+savings. Check standalone helpers as well as all three editors on the
+next integrated guest run.
