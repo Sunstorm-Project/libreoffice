@@ -21445,3 +21445,35 @@ raw and visible relinks using the original altered directory for control
 and "$work/calc" for trial. Recheck the stream constructors, symbol
 contracts, dependencies, placement and package before the combined
 Solaris exercise. The host routing checks establish no runtime savings.
+
+### Shared UCP file rows and creation descriptors
+
+Run the 405 property check from media251 against the source checkout.
+
+```sh
+python3 -IB check-file-properties251.py "$up/ucb/source/ucp/file" "$up/include"
+```
+
+Both extracted versions passed the host ASan and UBSan run. The two
+getv overloads now share one row copier. Missing fields remain void in
+the fresh result. Tests covered empty requests, duplicates, order,
+absent fields, independent writes and 256 subsets of persistent defaults
+mixed with additional keys. The merge walks the sorted sets once on
+repeat and recognizes shared definitions independently of value changes.
+
+For file status updates under the manager lock, the creation descriptors
+are constant for directories and unknown types. Regular files still
+receive a typed empty sequence. A failed first construction left the
+cache empty. With 1,000 iterations of unknown type, directory and file,
+the extracted original attempted construction 2,001 times including the
+failure. The trial attempted it twice. The trial retains one sequence
+per manager after first use. The host uses stand-ins for UNO and status
+values and does not measure UNO copy-on-write or SPARC memory usage.
+
+Rebuild the entire file provider with document-objects251.py and
+document-link251.py because the private TaskManager layout changed.
+Use the same build path for paired compiles to keep the diagnostic
+strings comparable. Replace the ordered libucpfile1.so input before
+the integrated stage. Verify exports, imports and dependencies and
+exercise directory browsing, property overrides, document opening,
+saving and reopening in the combined Solaris run. No target results yet.

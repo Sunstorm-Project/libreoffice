@@ -37,6 +37,8 @@ def overlay(src, dest):
             css::uno::Any Value;
             css::beans::PropertyState State;
         public:
+            bool sharesDefinition251(const MyProperty& other) const noexcept
+            { return definition.get() == other.definition.get(); }
 ''')
     header = replace(header,'return PropertyName;', 'return definition->PropertyName;')
     header = replace(header,'        struct MyPropertyLess\n        {','''        struct MyPropertyLess
@@ -75,8 +77,22 @@ def overlay(src, dest):
         properties = PropertySet(m_aDefaultProperties);
         return;
     }
-    auto missing = std::count_if(m_aDefaultProperties.begin(), m_aDefaultProperties.end(),
-        [&properties](const MyProperty& p) { return properties.find(p) == properties.end(); });
+    // Both sets are sorted by name. A copied default still shares its
+    // definition after its value changes. Persistent definitions may
+    // instead have the same name and must keep their own metadata.
+    auto current = properties.begin();
+    std::size_t missing = 0;
+    for (const auto& prop : m_aDefaultProperties)
+    {
+        while (current != properties.end() && !current->sharesDefinition251(prop)
+               && current->getPropertyName() < prop.getPropertyName())
+            ++current;
+        if (current != properties.end() && (current->sharesDefinition251(prop)
+            || current->getPropertyName() == prop.getPropertyName()))
+            ++current;
+        else
+            ++missing;
+    }
     if (missing)
     {
         properties.reserve(properties.size() + missing);
@@ -96,6 +112,50 @@ def overlay(src, dest):
     body,n = re.subn(r'm_aContent.emplace\( aUnqPath, *UnqPathData\(\) \)', 'm_aContent.try_emplace( aUnqPath )', body)
     if n != 4:
         raise ValueError(('review file path insertion',n))
+    # Both getv overloads create a fresh sequence of void Anys. Copy
+    # successful values directly, leaving absent fields untouched.
+    first = body.index('        PropertySet& propset = it->second.properties;', body.index('TaskManager::getv('))
+    last = body.index('            });',first)+len('            });')
+    row = body[first:last]
+    if 'return it1->getValue();' not in row or 'return uno::Any();' not in row:
+        raise ValueError('review file row conversion')
+    body = replace(body,row,'        fillRow251(it->second.properties, properties, seq);',2)
+    marker = 'uno::Reference< sdbc::XRow >\nTaskManager::getv('
+    body = replace(body,marker,'''static void fillRow251(const TaskManager::PropertySet& values,
+                       const uno::Sequence<beans::Property>& requested,
+                       uno::Sequence<uno::Any>& result)
+{
+    auto* out = result.getArray();
+    for (const auto& field : requested)
+    {
+        auto found = values.find(field.Name);
+        if (found != values.end())
+            *out = found->getValue();
+        ++out;
+    }
+}
+
+'''+marker)
+    # TaskManager::commit runs under the manager mutex. Share the two
+    # immutable descriptors using UNO sequence copy-on-write. Destruction
+    # follows the manager, with no process-wide UNO static.
+    marker = '        PropertySet                                   m_aDefaultProperties;'
+    header = replace(header,marker,marker+'''
+        css::uno::Sequence<css::ucb::ContentInfo> creatable251_;
+''')
+    body = replace(body,'''        it1->setValue( uno::Any(
+            isDirectory || !aFileStatus.isValid( osl_FileStatus_Mask_Type )
+                ? queryCreatableContentsInfo()
+                : uno::Sequence< ucb::ContentInfo >() ) );''','''    {
+        if (isDirectory || !aFileStatus.isValid( osl_FileStatus_Mask_Type ))
+        {
+            if (!creatable251_.hasElements())
+                creatable251_ = queryCreatableContentsInfo();
+            it1->setValue(uno::Any(creatable251_));
+        }
+        else
+            it1->setValue(uno::Any(uno::Sequence<ucb::ContentInfo>()));
+    }''')
     sources.update({'filtask.hxx':header,'filinl.hxx':inline,'filtask.cxx':body})
     dest.mkdir(parents=True)
     for name,text in sources.items():

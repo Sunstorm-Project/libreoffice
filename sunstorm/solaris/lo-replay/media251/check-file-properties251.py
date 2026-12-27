@@ -21,6 +21,16 @@ def extract(src):
 
 def test(src, include, tmp, candidate):
     types, methods = extract(src)
+    body = (src/'filtask.cxx').read_text()
+    if candidate:
+        start = body.index('static void fillRow251(')
+        methods += '\n' + body[start:body.index('\n}',start)+2]
+        row = '    fillRow251(propset, properties, seq);'
+    else:
+        start = body.index('        std::transform(properties.begin(), properties.end(), seq.getArray(),')
+        row = body[start:body.index('            });',start)+len('            });')]
+    start = body.index('    it1 = properties.find( ', body.index('it1->setValue( uno::Any( aDateTime ) );'))
+    info = body[start:body.index('\n}',start)]
     code = r'''
 #include "o3tl/sorted_vector.hxx"
 #include "rtl/ref.hxx"
@@ -28,6 +38,7 @@ using oslInterlockedCount = int;
 #define osl_atomic_increment(p) __sync_add_and_fetch((p),1)
 #define osl_atomic_decrement(p) __sync_sub_and_fetch((p),1)
 #include <memory>
+#include <vector>
 #include <string>
 #include <mutex>
 #include <unordered_map>
@@ -36,7 +47,18 @@ using OUString = std::string;
 using sal_Int32 = int;
 using sal_Int16 = short;
 namespace css {
-namespace uno { using Type = std::string; using Any = std::string; }
+namespace ucb { using ContentInfo = int; }
+namespace uno {
+using Type = std::string;
+using Any = std::string;
+template<class T> struct Sequence: std::vector<T> {
+    using std::vector<T>::vector;
+    T* getArray() { return this->data(); }
+    bool hasElements() const { return !this->empty(); }
+    operator std::string() const { return this->empty() ? "empty" : "both"; }
+};
+}
+namespace beans { struct Property { OUString Name; }; }
 namespace beans { enum PropertyState { PropertyState_AMBIGUOUS_VALUE, Default, Direct }; }
 }
 using namespace css;
@@ -64,6 +86,31 @@ static auto find(const TaskManager::PropertySet& props, const OUString& name) {
     return props.find(P(name));
 #endif
 }
+static auto readRow(const TaskManager::PropertySet& propset, const uno::Sequence<beans::Property>& properties) {
+    uno::Sequence<uno::Any> seq(properties.size());
+    using MyProperty = P;
+    (void)sizeof(MyProperty);
+''' + row + r'''
+    return seq;
+}
+struct TestInfo {
+    using MyProperty = P;
+    int calls = 0;
+    bool fail = false;
+    uno::Sequence<ucb::ContentInfo> creatable251_;
+    uno::Sequence<ucb::ContentInfo> queryCreatableContentsInfo() {
+        ++calls;
+        if (fail) throw 1;
+        return {1,2};
+    }
+    void commit(TaskManager::PropertySet& properties, bool isDirectory, bool valid) {
+        const OUString CreatableContentsInfo("prop8");
+        const int osl_FileStatus_Mask_Type = 1;
+        struct Status { bool valid; bool isValid(int) const { return valid; } } aFileStatus{valid};
+        auto it1 = properties.end();
+''' + info + r'''
+    }
+};
 int main() {
     std::mutex lock;
     std::unique_lock guard(lock);
@@ -113,6 +160,46 @@ int main() {
 #else
     (void)initial;
 #endif
+    assert(readRow(custom,{}).empty());
+    auto row = readRow(custom,{{"prop9"},{"unknown"},{"custom"},{"prop9"}});
+    assert(row.size()==4 && row[0]=="saved" && row[1].empty() && row[2]=="saved" && row[3]=="saved");
+    row[0]="other";
+    assert(find(custom,"prop9")->getValue()=="saved");
+    TestInfo cache;
+    cache.commit(local,false,true);
+    assert(cache.calls==0 && find(local,"prop8")->getValue()=="empty");
+    cache.fail=true;
+    try { cache.commit(local,true,true); assert(false); } catch (int) {}
+    cache.fail=false;
+    for (int i=0;i<1000;++i) {
+        cache.commit(local,false,false);
+        cache.commit(custom,true,true);
+        cache.commit(local,false,true);
+        assert(find(custom,"prop8")->getValue()=="both" && find(local,"prop8")->getValue()=="empty");
+    }
+#ifdef TRIAL
+    assert(cache.calls==2);
+#else
+    assert(cache.calls==2001);
+#endif
+    std::cout << "descriptor builds including failed first use " << cache.calls << "\n";
+    for (int mask=0; mask<256; ++mask) {
+        auto& subset = t.m_aContent["subset"].properties;
+        subset.clear();
+        for (int j=0;j<8;++j)
+            if (mask & (1<<j))
+                subset.insert(P(false,"prop"+std::to_string(j),42,"other","saved",beans::Direct,1));
+        for (auto key : {"A","prop15","zz"})
+            subset.insert(P(false,key,99,"other","extra",beans::Direct,1));
+        for (int repeat=0;repeat<2;++repeat) {
+            t.insertDefaultProperties(guard,"subset");
+            assert(subset.size()==18);
+            for (int j=0;j<14;++j) {
+                auto value=find(subset,"prop"+std::to_string(j));
+                assert(value!=subset.end() && value->getHandle()==((mask & (1<<j))?42:-1));
+            }
+        }
+    }
     t.m_aContent["renamed"].properties = std::move(local);
     t.m_aContent.erase("b");
     defaults.clear();
