@@ -2,6 +2,7 @@
 """Private UCP file overlay. Keep mutable values and states per content."""
 from pathlib import Path
 import re
+import runpy
 import sys
 
 
@@ -11,7 +12,7 @@ def replace(s, old, new, n=1):
     return s.replace(old,new)
 
 
-def overlay(src, dest):
+def property_sources(src):
     sources = {f.name:f.read_text() for f in src.iterdir() if f.suffix in ('.hxx','.cxx')}
     header, inline, body = (sources[k] for k in ('filtask.hxx','filinl.hxx','filtask.cxx'))
     header = replace(header,'#include <mutex>', '#include <osl/interlck.h>\n#include <rtl/ref.hxx>\n#include <mutex>')
@@ -216,6 +217,12 @@ def overlay(src, dest):
                 r'(?:->|[.])getValue\s*\(\s*\)', text):
             raise ValueError(('review external file property reader', name))
     sources.update({'filtask.hxx':header,'filinl.hxx':inline,'filtask.cxx':body})
+    return sources
+
+
+def overlay(src, dest):
+    sources = property_sources(src)
+    runpy.run_path(str(Path(__file__).with_name('file-listing251.py')))['apply'](sources,replace)
     dest.mkdir(parents=True)
     for name,text in sources.items():
         (dest/name).write_text(text)

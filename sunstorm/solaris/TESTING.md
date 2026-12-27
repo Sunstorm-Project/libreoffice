@@ -22464,3 +22464,50 @@ map with one shareable RGB returned at another pixel, a map denying
 every request, shared references and detached display cleanup.
 The native paint and VCL/Cairo allocation probes passed. Cross-compile,
 actual server colors, first-paint time, paging and RAM remain unverified.
+
+### UCP directory scans and retained file properties
+
+The combined document recipe applies file-listing251.py through
+file-properties251.py to the complete UCP file provider. Use the same
+object set for both the unordered and ordered comparisons. Keep the
+original service link as the package control. Review the resulting
+libucpfile1.so pair digest before changing the stage pin.
+
+Compute the file status mask once per result set. Use a single target
+lookup for each symbolic link so filtering and returned properties
+describe the same observation. A subsequent scan resolves the link
+again. Keep refreshing paths already in the task manager, including
+those excluded by the requested mode. No persistent-property lookup
+or cached defaults are created for a previously unseen excluded entry
+or an entry with no requested columns. An error from a property provider
+that is never called is consequently deferred until a real request.
+A visible path, its values and its lazy identifier now occupy one vector
+entry. Zero-column results share one empty XRow per nonempty result set.
+Every getter checks bounds before changing the row's null state.
+
+    python3 -IB check-file-listing251.py "$up/ucb/source/ucp/file"
+    python3 -IB check-file-properties251.py "$up/ucb/source/ucp/file" "$up/include"
+
+The host sanitizer probe ran the prior and new directory loops against
+the same simulated 10,000 entries, including 1,000 failed status reads,
+5,000 links and two already observed paths. Each prior scan constructed
+9,000 rows, retained 9,000 paths and made 10,000 target lookups. Each
+new scan made 5,000 target lookups. Both versions returned the same
+ordered identifiers, counts and requested file classifications.
+
+| Request | Visible entries | New row objects | Retained paths |
+| --- | ---: | ---: | ---: |
+| All, four columns | 9,000 | 9,000 | 9,000 |
+| Documents, four columns | 3,000 | 3,000 | 3,001 |
+| Folders, four columns | 6,000 | 6,000 | 6,001 |
+| All, identifiers only | 9,000 | 1 | 2 |
+| Documents, identifiers only | 3,000 | 1 | 2 |
+| Folders, identifiers only | 6,000 | 1 | 2 |
+
+The fixture also checks failed and invalid link targets, repeat identifier
+access, existing path refresh, provider exceptions, row publication and
+directory errors. The sorted property tests cover default merges, mutable
+overrides, descriptor creation, copies and moves. Confirm the actual UNO
+and Solaris behavior with file pickers, repeated scans, link changes,
+subsequent property writes and document saves. The frequency of these
+scan modes at startup and savings in process memory remain unmeasured.

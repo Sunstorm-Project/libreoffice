@@ -15,7 +15,7 @@ def extract(src):
     types = header[header.index('        class MyProperty\n'):header.index('        class UnqPathData')]
     ctor = body[body.index('TaskManager::MyProperty::MyProperty('):body.index('#include "filinl.hxx"')]
     methods = inline[inline.index('inline const bool&'):]
-    start = body.index('void TaskManager::insertDefaultProperties( std::unique_lock')
+    start = body.rindex('\n',0,body.index('TaskManager::insertDefaultProperties( std::unique_lock'))+1
     return types, ctor+methods+body[start:body.index('\n}',start)+2]
 
 
@@ -100,7 +100,12 @@ public:
     }
     uno::Sequence<uno::Any> readRow(ContentMap::iterator, const uno::Sequence<beans::Property>&);
     void commit(ContentMap::iterator, bool, bool);
-    void insertDefaultProperties(std::unique_lock<std::mutex>&, const OUString&);
+#ifdef TRIAL
+    ContentMap::iterator
+#else
+    void
+#endif
+    insertDefaultProperties(std::unique_lock<std::mutex>&, const OUString&);
 };
 ''' + methods + r'''
 using P = TaskManager::MyProperty;
