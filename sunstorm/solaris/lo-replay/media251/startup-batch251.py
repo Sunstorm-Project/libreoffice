@@ -19,10 +19,11 @@ def coverage():
     registry.update(Path('runtime/registry')/mode/reader for mode in uno['modes'])
     registry.add(Path('libraries')/reader)
     documents = {doc['documents']/'ordered'/name for name in doc['active']}
-    for name in (doc['config'],doc['storage']):
+    documents.add(doc['documents']/'shared'/doc['small'])
+    for name in doc['relinked']:
         documents.update(doc['documents']/mode/name for mode in doc['modes'])
         documents.add(Path('libraries')/name)
-    require(len(registry)==10 and len(documents)==11 and registry.isdisjoint(documents),
+    require(len(registry)==10 and len(documents)==16 and registry.isdisjoint(documents),
             'startup coverage changed')
     return {'uno/overlay':registry,'documents/changes':documents}
 
@@ -55,15 +56,20 @@ def verify(out, inputs, *, installed, hashes=None):
         for key in sorted(keys):
             src = root/key
             dst = inputs/key
-            require(src.is_file() and not src.is_symlink() and src.resolve()==src and
-                    dst.is_file() and not dst.is_symlink() and dst.resolve()==dst, key)
+            added = key==doc['documents']/'shared'/doc['small']
+            require((key not in stock)==added and src.is_file() and not src.is_symlink()
+                    and src.resolve()==src and dst.resolve()==dst and not dst.is_symlink(),key)
             value = digest(src)
-            require(value!=stock[key] and digest(dst)==(value if installed else stock[key]),
-                    ('unexpected startup link',key))
+            if added and not installed:
+                require(not dst.exists(),key)
+            else:
+                require(dst.is_file() and value!=stock.get(key)
+                        and digest(dst)==(value if installed else stock[key]),
+                        ('unexpected startup link',key))
             lines.append(f'{value}  {key}')
             changes[key] = src
         require((root/'SHA256SUMS').read_text().splitlines()==lines,folder)
-    for name in (uno['idl'],doc['storage'],doc['config']):
+    for name in (uno['idl'],*doc['relinked']):
         group = 'registry' if name==uno['idl'] else 'documents'
         require(digest(changes[Path('libraries')/name])==
                 digest(changes[Path('runtime')/group/'control'/name]),name)
@@ -83,12 +89,12 @@ def verify(out, inputs, *, installed, hashes=None):
     return changes
 
 
-def build(ref, out, previous, reader, manager, commands, service, bases, package):
+def build(ref, out, previous, reader, manager, commands, service, bases, package, locale):
     out.mkdir()
     def run(script,*args):
         subprocess.run([sys.executable,'-IB',here/script,'build',*args],check=True)
     run('uno-batch251.py',ref/'uno508',out/'uno',reader,manager,commands,service,bases,previous)
-    run('document-batch251.py',ref/'docs508',out/'documents',previous/'config',package)
+    run('document-batch251.py',ref/'docs508',out/'documents',previous/'config',package,locale)
     subprocess.run([sys.executable,'-IB',here/'bibliography251.py',
                     ref/'uno508/inputs508/runtime/standard/shared',out/'bibliography'],check=True)
 
@@ -115,6 +121,7 @@ def staged(ref,out,inputs,tree):
     uno['staged'](ref/'uno508',out/'uno/overlay',tree)
     doc['reference'](ref/'docs508')
     doc['recipe']['verify'](inputs/doc['documents'],tree/uno['program'])
+    doc['demand']['verify'](tree/uno['program'])
     bib = runpy.run_path(str(here/'bibliography251.py'))
     provider = Path('bibliography/shared')/bib['name']
     require(digest(out/provider)==digest(inputs/'runtime'/provider),'wrong bibliography link')

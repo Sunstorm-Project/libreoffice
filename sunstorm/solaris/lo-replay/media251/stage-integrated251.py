@@ -490,6 +490,16 @@ def assemble(args):
         else:
             require(src.is_file(), src)
             selected.setdefault(src.relative_to(base), src)
+    locale_demand = runpy.run_path(str(here/'locale-demand251.py'))
+    if args.document_links:
+        small = locale_demand['small']
+        us_data = args.document_links/'shared'/small
+        needs_us = small.encode()+b'\0' in (args.document_links/'shared'/locale_demand['pool']).read_bytes()
+        require((needs_us or not args.cde_palette) and needs_us==us_data.is_file()
+                and program/small not in selected and not us_data.is_symlink(),
+                'unpaired locale service')
+        if needs_us:
+            selected[program/small] = us_data
     if args.bibliography:
         require(args.shared_unwind,'bibliography requires the shared database provider')
         bibliography = runpy.run_path(str(here/'bibliography251.py'))
@@ -913,6 +923,8 @@ def assemble(args):
                 check_canvas_pair(out/program, args.local_classes)
         if args.document_links:
             runpy.run_path(str(here/'document-link251.py'))['verify'](args.document_links,out/program)
+            if needs_us:
+                locale_demand['verify'](out/program)
         if args.registry_unwind:
             runpy.run_path(str(here/'service-bank251.py'))['verify'](out/program)
         if args.tag_demand:

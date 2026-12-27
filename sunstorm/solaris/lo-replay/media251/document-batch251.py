@@ -16,6 +16,9 @@ Elf = runpy.run_path(str(here/'check-readonly-frames251.py'))['Elf']
 modes = ('control', 'unwind', 'shared')
 config, storage, files = 'libconfigmgrlo.so', 'libxstor.so', 'libucpfile1.so'
 active = (config, storage, files)
+demand = runpy.run_path(str(here/'locale-demand251.py'))
+pool, small = demand['pool'],demand['small']
+relinked = (config,storage,pool)
 documents = Path('runtime/documents')
 provider = Path('runtime/standard/shared')
 service = Path('runtime/services/shared')
@@ -37,7 +40,7 @@ def members():
             yield documents/mode/name
     for name in recipe['ordered']:
         yield documents/'ordered'/name
-    for name in (config,storage):
+    for name in relinked:
         yield Path('libraries')/name
 
 
@@ -72,7 +75,7 @@ def reference(root, dest=None):
         return reference(dest)
     source = root/'inputs508'
     require(runtime['alias'] in Image(source/provider/'libstdc++.so.6').defs,'exception provider')
-    for name in (config,storage):
+    for name in relinked:
         require(digest(source/'libraries'/name)==digest(source/documents/'control'/name),name)
     runtime['verify_services'](source/documents,Image,require,recipe['docs'])
     recipe['verify'](source/documents,root/'program')
@@ -92,7 +95,7 @@ def interface(old,new,changed):
 
 def collect(ref,linked,dest):
     source = ref/'inputs508'
-    runtime['verify_services'](linked,Image,require,(config,storage))
+    runtime['verify_services'](linked,Image,require,relinked)
     changes = {}
     for name in active:
         if name==files:
@@ -112,7 +115,13 @@ def collect(ref,linked,dest):
         changes[rel] = placed
         # Print proposed pins for review. Never change the staging gate.
         print('review document pair',name,sha256(prior.read_bytes()+placed.read_bytes()).hexdigest())
-    require(len(changes)==11,'document batch coverage')
+    for mode in modes:
+        rel = documents/mode/pool
+        interface(source/rel,linked/mode/pool,True)
+        changes[rel] = linked/mode/pool
+    changes[Path('libraries')/pool] = linked/'control'/pool
+    changes[documents/'shared'/small] = linked/'shared'/small
+    require(len(changes)==16,'document batch coverage')
     dest.mkdir()
     with (dest/'SHA256SUMS').open('x') as out:
         for rel,path in sorted(changes.items()):
@@ -123,12 +132,12 @@ def collect(ref,linked,dest):
             print(digest(target),rel,sep='  ',file=out)
 
 
-def build(ref,out,base,package):
+def build(ref,out,base,package,locale):
     reference(ref)
     out.mkdir()
     subprocess.run(['bash',here/'config-node-build251.sh',base,out/'config','config-leaves',ref/'main.xcd'],check=True)
     sys.path.insert(0,str(here))
-    recipe['build'](out/'linked',ref/'inputs508'/provider,out/'config',None,package,None,
+    recipe['build'](out/'linked',ref/'inputs508'/provider,out/'config',None,package,locale,
                     overlays_only=True)
     collect(ref,out/'linked',out/'changes')
 

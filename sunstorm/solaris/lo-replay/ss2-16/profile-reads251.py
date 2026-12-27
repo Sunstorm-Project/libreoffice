@@ -85,6 +85,10 @@ def tree_report(vm, paths, totals):
 
 def report(vm, blockmap, shared, trees=False, demand=False):
     watched = {prefix+name for name in (
+        'program/liblocaledata_en.so',
+        'program/liblocaledata_es.so',
+        'program/liblocaledata_euro.so',
+        'program/liblocaledata_others.so',
         'share/calc/tablestyles.xml',
         'share/svx/tablestyles.xml',
         'program/libdeployment.so',
@@ -103,6 +107,11 @@ def report(vm, blockmap, shared, trees=False, demand=False):
             paths[int(off)] = name
     if demand:
         watched.update(samples)
+        us = prefix+'program/libsstlocaleus.so'
+        if us in paths.values():
+            watched.add(us)
+        else:
+            print(vm.name,'US-only provider absent from installation map')
         legacy = prefix+'presets/config/autotbl.fmt'
         if legacy in paths.values():
             watched.add(legacy)
@@ -160,6 +169,6 @@ if __name__ == '__main__':
     parser.add_argument('--trees', action='store_true',
                         help='compare configuration parser requests with mapped registry reads')
     parser.add_argument('--demand', action='store_true',
-                        help='show deployment, bibliography, table styles, Draw layout and WriterWeb reads through exit')
+                        help='show deployment, bibliography, locales, table styles, Draw layout and WriterWeb reads through exit')
     args = parser.parse_args()
     report(args.vm, args.map, args.shared, args.trees, args.demand)

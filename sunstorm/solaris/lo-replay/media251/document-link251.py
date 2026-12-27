@@ -72,6 +72,9 @@ def build(dest, provider, config, filters, package, locale, *, overlays_only=Fal
              'libxstor.so':dest/'objects/xstor-plain.list'}
     if overlays_only:
         place = ('libucpfile1.so', 'libxstor.so', 'libconfigmgrlo.so')
+        if locale is not None:
+            demand = runpy.run_path(str(media/'locale-demand251.py'))
+            lists[demand['pool']] = demand['prepare'](locale,dest/'locales',desk)
     else:
         lists.update({'libfilterconfiglo.so':filters/'objects.list',
                       'libpackage2.so':package/'package.list',
@@ -109,6 +112,10 @@ def build(dest, provider, config, filters, package, locale, *, overlays_only=Fal
             continue
         for mode in ('control', 'unwind', 'shared'):
             link(mode, name)
+    if overlays_only and locale is not None:
+        desk.flags = [*original, '-Wl,-T,'+str(media/'readonly-frames251.ld')]
+        desk.start = start
+        demand['link'](desk,dest/'locales',dest/'shared')
     weights = profiles()
     for name in place:
         if name == 'libucpfile1.so':

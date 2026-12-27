@@ -21875,7 +21875,7 @@ sources. Use a fresh output directory and the existing 508 configuration
 tree and stream-buffer list.
 
     python3 -IB "$media/document-batch251.py" select "$stage" "$reference"
-    python3 -IB "$media/document-batch251.py" build "$reference" "$work/documents" /tmp/shared508.VAK8Klc5/config /tmp/buff141.ihLCmDyN
+    python3 -IB "$media/document-batch251.py" build "$reference" "$work/documents" /tmp/shared508.VAK8Klc5/config /tmp/buff141.ihLCmDyN "$localeServices"
 
 The batch uses all 31 configuration, 14 file and nine storage units.
 Each has both a plain and a sectioned build. This leaves 55 unrelated
@@ -21889,7 +21889,7 @@ logs before updating shared-unwind251.py. For configuration and storage
 the first file in the pair is the new shared link. For libucpfile1.so
 it is the existing runtime/services/shared link. The second file is
 always the new ordered link. Check changes/SHA256SUMS in its own folder
-and merge the eleven listed files into a fresh copy of inputs508.
+and merge the sixteen listed files into a fresh copy of inputs508.
 The batch does not change staging pins. Run the integrated stage and the
 eight-library document-link251.py verify check on the actual program.
 
@@ -22009,12 +22009,12 @@ registration provider.
 
     python3 -IB "$media/startup-batch251.py" build "$ref" "$work" "$base508" \
         "$idl344/build/trial" "$forward362/trial" "$catalog413/commands" \
-        "$catalog310" "$types320" "$package141"
+        "$catalog310" "$types320" "$package141" "$localeServices"
 
 Transfer the uno/overlay and documents/changes subdirectories of the
 result together with bibliography/shared/libdbalo.so. On the Mac, place the new input directory alongside
 inputs508. This command checks the archive and both manifests before
-cloning and installing the 21 replacements. It reports the four link
+cloning and installing 25 replacements and one new locale provider. It reports the four link
 digests for independent review and leaves the staging pins unchanged.
 
     python3 -IB "$media/startup-batch251.py" stage "$work" "$stage/inputs508" "$stage/inputs511"
@@ -22030,7 +22030,7 @@ links and the installed UNO code and service tables together.
 
     python3 -IB "$media/startup-batch251.py" staged "$ref" "$work" "$stage/inputs511" "$tree"
 
-The Mac fixture check-startup-batch251.py verified the isolated 21-file
+The Mac fixture check-startup-batch251.py verified the isolated 26-file
 transfer and rejected a missing manifest entry, unrelated input drift
 and an existing destination. The archived 508 reader, helper and cppu
 shared text sections matched the shipped 508 package. These checks
@@ -22247,3 +22247,36 @@ confirmed the empty directory survived a USTAR round trip. For the next
 integrated run verify profile creation, Writer and Calc table formatting,
 save and reopen with both fresh and existing profiles. Confirm the old
 preset is absent from the new map. No RAM or paging reduction is credited.
+
+### Separate US locale loading and indexed locale dispatch
+
+The 507 QEMU capture attributed 5,001,216 bytes of UFS reads to
+liblocaledata_en.so across the complete workloads. It attributed zero
+bytes to the other three grouped providers. Read-ahead is included.
+The corresponding 506 English image has 7,159 dynamic RELA entries,
+including 7,154 relative ones. These observations do not identify the
+individual English locales requested.
+
+Use the original locale-services251.sh output directory containing
+main.list, impl.list and the promoted localedata.o as $localeServices
+in the combined command above. Regenerate docs508 to include the pool
+control. The build checks the original and promoted object, compiles
+the indexed dispatch and relinks all three pool variants. The US plug-in
+uses the original generated en_US object. The full English provider
+retains its ABI and data for other locales. Mixed English documents can
+therefore have both copies of US data mapped. The SS2 stage checks the
+19 US getters, dependency separation and relocation count reduction.
+
+    python3 -IB check-locale-demand251.py "$source" "$stage/build508/tree/libreoffice/program"
+    python3 -IB check-startup-batch251.py
+
+The host sanitizer fixture used the transformed dynamic lookup with
+instrumented module calls. It verified 284 names, all pairs of input and
+alternate names in both traversal orders, both English provider orders,
+repeated requests, unknown names and retry after a missing provider.
+The transfer fixture checked 25 replacements and one new provider.
+SPARC binary construction and real provider loading remain pending.
+Compare profile-reads251.py --demand and module mappings on unused,
+US-only and mixed-locale documents. Exercise dates, currency, numbering,
+locale enumeration and missing data. Check CPU, heap, paging and latency
+at first and repeated use before attributing any net benefit.

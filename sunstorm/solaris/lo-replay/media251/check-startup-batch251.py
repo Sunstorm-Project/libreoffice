@@ -29,7 +29,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for folder, keys in batch['coverage']().items():
         manifest = []
         for key in sorted(keys):
-            write(inputs/key,b'prior '+key.name.encode())
+            if key.name!=batch['doc']['small']:
+                write(inputs/key,b'prior '+key.name.encode())
             src = out/folder/key
             write(src,b'changed '+key.name.encode())
             manifest.append(f'{digest(src)}  {key}\n')
@@ -56,5 +57,6 @@ with tempfile.TemporaryDirectory() as tmp:
     reject(stage,out,inputs,target)
     assert all(digest(root/p)==h for p,h in files.items())
     assert (target/'other').read_bytes()==b'preserve'
-    assert sum(digest(target/p.relative_to('inputs508'))!=h for p,h in files.items())==21
-    print('verified isolated transfer of 21 inputs and rejection of incomplete, stale and duplicate staging')
+    assert sum(digest(target/p.relative_to('inputs508'))!=h for p,h in files.items())==25
+    assert (target/'runtime/documents/shared'/batch['doc']['small']).is_file()
+    print('verified isolated transfer of 25 replacements and one new provider and rejection of incomplete, stale and duplicate staging')
