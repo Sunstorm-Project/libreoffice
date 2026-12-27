@@ -82,18 +82,3 @@
             rows.back().hasSingleton = true;
         return true;
     }
-
-    // Slot owners increase in XML order. Large extension registries can
-    // recover the first slot without widening every ordinary record.
-    Index firstSlot(Index index) const {
-        Index lo = rows[index].first;
-        if (lo < 65535) return lo;
-        Index hi = count251();
-        while (lo < hi) {
-            Index mid = lo + (hi-lo)/2;
-            if (slot(mid).row() < index) lo = mid+1;
-            else hi = mid;
-        }
-        assert(lo < count251() && slot(lo).row() == index && slot(lo).kind() == Named);
-        return lo;
-    }

@@ -68,16 +68,17 @@ def factory_prefixes(program):
                     n += 1
                 prefix = prefix[:len(prefix)-n]
                 if len(prefix) <= 255:
-                    tag = (len(prefix) ^ prefix[-1] ^ (prefix[0] << 1)) & 127 if prefix else 0
-                    buckets[tag].add(prefix)
+                    tail = n | (128 if symbol.endswith(suffix) else 0)
+                    tag = (len(prefix) ^ prefix[-1] ^ (prefix[0] << 1)) if prefix else 0
+                    buckets[(tag ^ tail) & 127].add((prefix,tail))
     data, starts = bytearray(), []
     for bucket in buckets:
         starts.append(len(data))
-        for prefix in sorted(bucket):
-            data.append(len(prefix))
+        for prefix,tail in sorted(bucket):
+            data.extend((len(prefix),tail))
             data.extend(prefix)
     starts.append(len(data))
-    if not data or len(data) > 65535:
+    if not data or len(data) > 8191:
         raise ValueError('review factory prefix table')
     return data, starts
 
@@ -154,6 +155,7 @@ def catalog(program, collision=False):
             raise ValueError('review catalog section '+first)
         replace(text[text.index(first):text.index(last)], body)
 
+    replace('A row consumes more than four bytes', 'A row consumes four bytes')
     section('    // A bootstrap slot', '    // Until first use,', '''    // Most bootstrap records fit three 16-bit fields. Owner 3
     // cannot be a row and kind. In that case the two other fields
     // form a full index into the uncommon registration list.
@@ -282,14 +284,49 @@ def catalog(program, collision=False):
     // Never shortcut a named implementation, a dynamic provider or a miss.
     Index recent251[32] = {};''')
     section('    struct Row {', '    static constexpr unsigned char bytes', '''    struct Row {
-        Index detail;
-        unsigned short first;
-        Implementation::Form form;
+        unsigned detail : 14;
+        unsigned first : 12;
+        Implementation::Form form : 2;
         bool single : 1;
         bool retired : 1;
         bool opened : 1;
         bool hasSingleton : 1;
     };
+    static_assert(sizeof(Row) == 4);
+    // Slot numbers only grow. Once the first slot overflows, keep full
+    // coordinates for the remaining rows, indexed by their XML order.
+    static constexpr unsigned wideFirst251 = 4095;
+    struct WideRow { Index first, detail; };
+    std::vector<WideRow> wideRows;
+    // A compact row may first open after 16383 other implementations.
+    // Allocate this exception table only for such late materializations.
+    std::vector<Index> lateActive;
+    Index wideIndex251(Index index) const {
+        return index - (rows.size() - wideRows.size());
+    }
+    Index firstSlot(Index index) const {
+        const auto first = rows[index].first;
+        return first == wideFirst251 ? wideRows[wideIndex251(index)].first : first;
+    }
+    Index detail251(Row const& row) const {
+        if (row.first != wideFirst251)
+            return row.detail == 16383 ? lateActive[&row - rows.data()] : row.detail;
+        return wideRows[wideIndex251(&row - rows.data())].detail;
+    }
+    void setDetail251(Row& row, Index value) {
+        if (row.first == wideFirst251)
+            wideRows[wideIndex251(&row - rows.data())].detail = value;
+        else if (value >= 16383) {
+            const Index i = &row - rows.data();
+            if (i >= lateActive.size()) lateActive.resize(i+1);
+            lateActive[i] = value;
+            row.detail = 16383;
+        } else {
+            // Each compact row can own at most one literal. Installed
+            // constructor offsets and odd literal keys both fit 14 bits.
+            row.detail = value;
+        }
+    }
     // The parser creates one Registration per component. Keep one strong
     // reference for its consecutive implementations, even across vector
     // growth. Component identity includes the context, not just the URI.
@@ -306,7 +343,7 @@ def catalog(program, collision=False):
         return it->origin;
     }
 #if defined(SPARC)
-    static_assert(sizeof(Row) == 8 && sizeof(Component) == 8);
+    static_assert(sizeof(Component) == 8);
 #endif
 
 ''')
@@ -316,18 +353,28 @@ def catalog(program, collision=False):
         replace(method+'OUString const& name', method+'std::u16string_view name')
     replace('n+m != name.getLength()', 'static_cast<std::size_t>(n+m) != name.size()')
     replace('rows.push_back({slots.size(), origin, 0, Implementation::Form::Explicit, single, false, false});',
-            '''const auto first = static_cast<unsigned short>(std::min<Index>(count251(), 65535));
+            '''const Index pos = count251();
+        const auto first = static_cast<unsigned>(std::min<Index>(pos, wideFirst251));
+        if (first == wideFirst251 && wideRows.size() == wideRows.capacity())
+            wideRows.reserve(wideRows.empty() ? 1 : wideRows.size()*2);
         const bool start = components.empty() || components.back().origin != origin;
         // Allocate before publishing a name. Rejected duplicates must never
         // extend a range or retain the rejected component.
         if (start && components.size() == components.capacity())
             components.reserve(components.empty() ? 1 : components.size()*2);
         rows.push_back({0, first, Implementation::Form::Explicit, single, false, false, false});''')
-    replace('        auto& row = rows.back();', '''        if (start)
+    replace('        auto& row = rows.back();', '''        if (first == wideFirst251)
+            wideRows.push_back({pos, 0});
+        if (start)
             components.push_back({origin, rows.size()});
         else
             components.back().end = rows.size();
         auto& row = rows.back();''')
+    replace('row.detail = remember(name, symbol);', 'setDetail251(row, remember(name, symbol));')
+    replace('restore(row.detail, id)', 'restore(detail251(row), id)')
+    replace('row.detail = active.size();', 'setDetail251(row, active.size());')
+    replace('++opened;\n        return active[row.detail];', '++opened;\n        return active.back();')
+    replace('return active[row.detail];', 'return active[detail251(row)];')
     replace('std::move(id), row.origin,', 'std::move(id), originFor(index),')
     # The compact directory already owns the implementation name. Leave
     # namedImplementations for external registrations until full expansion.
@@ -353,7 +400,7 @@ def catalog(program, collision=False):
         auto row = named(name);
         if (!row) return false;
         if (row->opened) {
-            auto& entry = active[row->detail];
+            auto& entry = active[detail251(*row)];
             if (hold) *hold = std::move(entry);
             else entry.reset();
         }
@@ -369,7 +416,7 @@ def catalog(program, collision=False):
                     auto& row = rows[i];
                     if (row.retired) continue;
                     if (row.opened) {
-                        auto& entry = active[row.detail];
+                        auto& entry = active[detail251(row)];
                         release(entry);
                         entry.reset();
                     }
@@ -382,7 +429,8 @@ def catalog(program, collision=False):
     }
 ''')
     replace('static_cast<unsigned long>(rows.capacity()*sizeof(Row)));',
-            '''static_cast<unsigned long>(rows.capacity()*sizeof(Row)));
+            '''static_cast<unsigned long>(rows.capacity()*sizeof(Row)
+                    + wideRows.capacity()*sizeof(WideRow) + lateActive.capacity()*sizeof(Index)));
             std::fprintf(stderr, "components251 %s %lu %lu\\n", phase,
                 static_cast<unsigned long>(components.size()),
                 static_cast<unsigned long>(components.capacity()*sizeof(Component)));
@@ -448,7 +496,7 @@ def catalog(program, collision=False):
             const auto& row = rows[prior.row()];
             if (!row.retired && equal(prior.name, query)) {
                 ++hits;
-                return active[row.detail];
+                return active[detail251(row)];
             }
         }
         Index implementation = 0;''')
@@ -548,21 +596,23 @@ def catalog(program, collision=False):
     }
 ''')
     # The caller still classifies every live XML entry. The low bit selects
-    # exact owned overrides. Other keys encode a one-based constant offset,
-    # seven shared tail bits and the optional standard factory suffix.
+    # exact owned overrides. Even keys point to the complete spelling
+    # recipe, including both the normalized tail and the factory suffix.
     replace('    std::vector<unsigned char> constructors;\n', '')
     replace('        constructors.reserve(6144);\n', '')
     section('        if (prefix.size() > 255 || constructors.size()', '    OString restore(',
             '''        if (prefix.size() <= 255) {
-            const unsigned tag = prefix.empty() ? 0 :
+            const unsigned tail = n | (suffix ? 128 : 0);
+            const unsigned hash = prefix.empty() ? 0 :
                 (prefix.size() ^ static_cast<unsigned char>(prefix.back()) ^
                  (static_cast<unsigned char>(prefix.front()) << 1)) & 127;
+            const unsigned tag = (hash ^ tail) & 127;
             for (Index at = factoryStarts[tag]; at < factoryStarts[tag+1];
-                 at += 1 + factoryBytes[at]) {
-                if (prefix.size() == factoryBytes[at] &&
+                 at += 2 + factoryBytes[at]) {
+                if (prefix.size() == factoryBytes[at] && tail == factoryBytes[at+1] &&
                     prefix == std::string_view(reinterpret_cast<const char*>(
-                        factoryBytes + at + 1), prefix.size()))
-                    return ((at+1) << 9) | (n << 1) | (suffix ? 256 : 0);
+                        factoryBytes + at + 2), prefix.size()))
+                    return (at+1) << 1;
             }
         }
         // A custom spelling may contain arbitrary bytes or exceed the
@@ -572,10 +622,7 @@ def catalog(program, collision=False):
     }
 ''')
     replace('auto p = constructors.data() + ((key >> 1)-1);',
-            'auto p = factoryBytes + ((key >> 9)-1);')
-    replace('const auto n = p[1] & 127u;', 'const auto n = (key >> 1) & 127u;')
-    replace('static_cast<char>(p[2+i])', 'static_cast<char>(p[1+i])')
-    replace('if (p[1] & 128)', 'if (key & 256)')
+            'auto p = factoryBytes + ((key >> 1)-1);')
     replace('static_cast<unsigned long>(constructors.size()),',
             'static_cast<unsigned long>(sizeof(factoryBytes) + sizeof(factoryStarts)),')
     replace('static_cast<unsigned long>(constructors.capacity()),', '0ul,')

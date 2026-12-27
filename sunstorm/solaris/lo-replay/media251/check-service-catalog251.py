@@ -194,12 +194,35 @@ int main(){
     assert(cat.asciiBytes==59271 && cat.wide.empty() && cat.shared251==1963);
     assert(!cat.tails.compact.capacity() && cat.tails.large.empty());
     assert(cat.slots.capacity()==0 && cat.rows.capacity()==896);
+    static_assert(sizeof(C::Row)==4);
+    assert(!cat.wideRows.capacity() && !cat.lateActive.capacity());
+    std::cout<<sizeof(C::Row)*cat.rows.capacity()<<" row bytes before first use\n";
+    {
+        // A large extension may open earlier implementations last.
+        D reg;
+        C ix;
+        ix.slots.resize(4094);
+        assert(ix.insert(u"early",1,"custom.1",true));
+        assert(ix.insert(u"wide",2,"custom.2",false));
+        assert(!ix.insert(u"wide",3,"duplicate",false));
+        assert(ix.firstSlot(0)==4094 && ix.firstSlot(1)==4095);
+        assert(ix.wideRows.size()==1 && ix.lateActive.empty());
+        ix.active.resize(16383);
+        auto a=ix.first(reg,u"early");
+        auto b=ix.first(reg,u"wide");
+        assert(a && b && a->constructorName=="custom.1" && b->constructorName=="custom.2");
+        assert(a->isSingleInstance && !b->isSingleInstance);
+        assert(ix.detail251(ix.rows[0])==16383 && ix.detail251(ix.rows[1])==16384);
+        assert(ix.first(reg,u"early")==a && ix.first(reg,u"wide")==b);
+        assert(ix.retire(u"early") && ix.retire(u"wide"));
+        assert(!ix.active[16383] && !ix.active[16384]);
+    }
     // All installed explicit names must decode from the read-only bank.
     for (const auto& [name, symbol] : symbols) {
         auto row = cat.named(name);
         assert(row && !row->opened);
         if (row->form == D::Implementation::Form::Explicit)
-            assert(cat.restore(row->detail,name)==symbol);
+            assert(cat.restore(cat.detail251(*row),name)==symbol);
     }
     assert(cat.literals.empty() && cat.active.empty() && cat.extended.empty());
     std::cout<<(sizeof(cat.factoryBytes)+sizeof(cat.factoryStarts))<<" read-only factory bytes before first use\n";
@@ -453,7 +476,7 @@ int main(){
         for(size_t j=0;j<expected.size();++j){
             if(data.catalog251){
                 auto row=data.catalog251->named(expected[j]);
-                assert(row && row->opened && actual[j]==data.catalog251->active[row->detail]);
+                assert(row && row->opened && actual[j]==data.catalog251->active[data.catalog251->detail251(*row)]);
             } else assert(actual[j]==data.namedImplementations.at(expected[j]));
         }
     };

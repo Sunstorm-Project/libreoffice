@@ -22722,3 +22722,34 @@ missing streams, input/output failures and failed seeks, restored the
 position and then reused the binding for 4096 calls. These are host
 mocks. Rebuild all nine storage units and check the dependency files,
 then verify real document operations and paging in the combined run.
+
+### Compact service rows and delayed materialization
+
+The installed factory dictionary now stores the normalized tail length
+and suffix together with each prefix. A row uses 12 bits for the slot,
+14 for the constructor or active entry, and six for form and state.
+Only the immutable recipe comes from the installed dictionary. Live
+XML still chooses the provider, component boundaries, constructor,
+singleton names and registration order. A custom constructor keeps
+its own literal. Full-width storage starts with the first row whose
+slot is at least 4095. A compact row opened after 16383 other entries
+can also keep a full active index. No extension limit is imposed.
+
+Run check-service-catalog251.py with the archived uno508/program,
+--bench and the b8c08d2b0 service-bank251.py in its original directory.
+The host sanitizer fixtures checked 871 implementations, 1963 records,
+all published prefixes, forced collisions, overrides, retirement and
+expansion. They covered slot 4094 through 4095, 65535 through 65536
+and late active indices 16383 and 16384. The packaged registry used
+neither overflow allocation. Both benchmark variants opened 114
+implementations in the probe and 352 after provider enumeration.
+Median host registration CPU was 109 versus 112 microseconds and
+first lookup phase CPU was 35 versus 35 microseconds.
+
+With 896 reserved entries the expected SPARC row payload falls from
+7168 to 3584 bytes. Allow for two extra empty vector headers and the
+increase in read-only factory data from 4519 to 5428 bytes. Actual
+page traffic and heap savings remain unknown. Regenerate the helper
+and validate the new embedded factory bytes against the shipped XML.
+Run the real XML parser comparison and integrated target workloads
+before drawing conclusions about startup or paging.
