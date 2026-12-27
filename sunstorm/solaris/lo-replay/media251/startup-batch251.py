@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Build the common startup libraries together and check the integrated tree."""
+from pathlib import Path
+import argparse
+import runpy
+import subprocess
+import sys
+
+here = Path(__file__).resolve().parent
+uno = runpy.run_path(str(here/'uno-batch251.py'))
+doc = runpy.run_path(str(here/'document-batch251.py'))
+require, digest = uno['require'], uno['digest']
+
+
+def coverage():
+    reader = uno['idl']
+    registry = {Path('runtime')/group/mode/name
+                for group,name in uno['groups'].items() for mode in uno['modes']}
+    registry.update(Path('runtime/registry')/mode/reader for mode in uno['modes'])
+    registry.add(Path('libraries')/reader)
+    documents = {doc['documents']/'ordered'/name for name in doc['active']}
+    for name in (doc['config'],doc['storage']):
+        documents.update(doc['documents']/mode/name for mode in doc['modes'])
+        documents.add(Path('libraries')/name)
+    require(len(registry)==10 and len(documents)==11 and registry.isdisjoint(documents),
+            'startup coverage changed')
+    return {'uno/overlay':registry,'documents/changes':documents}
+
+
+def verify(out, inputs, *, installed, hashes=None):
+    # Always enumerate expected paths independently of the exported manifests.
+    # Check the original copy before staging and the installed copies afterwards.
+    from hashlib import sha256
+    hashes = hashes or inputs.parent/'inputs508.sha256'
+    require(digest(hashes)==uno['prior'][hashes.name], 'wrong package 508 input manifest')
+    stock = {Path(key).relative_to('inputs508'):h for h,key in
+             (line.split('  ',1) for line in hashes.read_text().splitlines())}
+    if not installed:
+        found = set()
+        for path in inputs.rglob('*'):
+            key = path.relative_to(inputs)
+            require(not path.is_symlink(),('unexpected archive link',key))
+            if path.is_file():
+                h = sha256()
+                with path.open('rb') as stream:
+                    for chunk in iter(lambda:stream.read(1024*1024),b''):
+                        h.update(chunk)
+                require(h.hexdigest()==stock.get(key),('archive changed',key))
+                found.add(key)
+        require(found==set(stock),'incomplete archive')
+    changes = {}
+    for folder,keys in coverage().items():
+        root = out/folder
+        lines = []
+        for key in sorted(keys):
+            src = root/key
+            dst = inputs/key
+            require(src.is_file() and not src.is_symlink() and src.resolve()==src and
+                    dst.is_file() and not dst.is_symlink() and dst.resolve()==dst, key)
+            value = digest(src)
+            require(value!=stock[key] and digest(dst)==(value if installed else stock[key]),
+                    ('unexpected startup link',key))
+            lines.append(f'{value}  {key}')
+            changes[key] = src
+        require((root/'SHA256SUMS').read_text().splitlines()==lines,folder)
+    for name in (uno['idl'],doc['storage'],doc['config']):
+        group = 'registry' if name==uno['idl'] else 'documents'
+        require(digest(changes[Path('libraries')/name])==
+                digest(changes[Path('runtime')/group/'control'/name]),name)
+    pairs = [(Path('runtime/registry'),uno['helper'],('baseline',*uno['modes']))]
+    for name in doc['active']:
+        first = 'services/shared' if name==doc['files'] else 'documents/shared'
+        pairs.append((Path('runtime'),name,(first,'documents/ordered')))
+    for folder,name,modes in pairs:
+        h = sha256()
+        for mode in modes:
+            key = folder/mode/name
+            if key not in changes:
+                require(digest(inputs/key)==stock[key],('wrong pair baseline',key))
+            h.update(changes.get(key,inputs/key).read_bytes())
+        if installed:
+            print('review',name,h.hexdigest())
+    return changes
+
+
+def build(ref, out, previous, reader, manager, commands, service, bases, package):
+    out.mkdir()
+    def run(script,*args):
+        subprocess.run([sys.executable,'-IB',here/script,'build',*args],check=True)
+    run('uno-batch251.py',ref/'uno508',out/'uno',reader,manager,commands,service,bases,previous)
+    run('document-batch251.py',ref/'docs508',out/'documents',previous/'config',package)
+
+
+def stage(out, inputs, target):
+    import shutil
+    import tempfile
+    require(inputs.name=='inputs508' and not target.exists() and not target.is_symlink()
+            and inputs.parent==target.parent,'use a fresh input directory')
+    changes = verify(out,inputs,installed=False)
+    # Keep the archive immutable. Clone the input tree on the Mac only once,
+    # then install all changes before making the new tree visible.
+    with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
+        copy = Path(scratch)/'inputs'
+        subprocess.run(['cp','-cR',inputs,copy],check=True)
+        for key,src in changes.items():
+            shutil.copyfile(src,copy/key)
+        verify(out,copy,installed=True,hashes=inputs.parent/'inputs508.sha256')
+        copy.rename(target)
+
+
+def staged(ref,out,inputs,tree):
+    verify(out,inputs,installed=True)
+    uno['staged'](ref/'uno508',out/'uno/overlay',tree)
+    doc['reference'](ref/'docs508')
+    doc['recipe']['verify'](inputs/doc['documents'],tree/uno['program'])
+
+
+if __name__=='__main__':
+    from inspect import signature
+    parser = argparse.ArgumentParser()
+    subs = parser.add_subparsers(required=True)
+    for action in (build,stage,staged):
+        sub = subs.add_parser(action.__name__)
+        sub.set_defaults(action=action)
+        for key in signature(action).parameters:
+            sub.add_argument(key,type=lambda p:Path(p).resolve())
+    args = vars(parser.parse_args())
+    args.pop('action')(**args)

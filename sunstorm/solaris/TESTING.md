@@ -21769,7 +21769,7 @@ trial objects only typemanager and servicemanager should change. Compare
 the XML parser against the prior generated manager. Verify the header
 hierarchy and directory, neighboring providers, frame links, interfaces
 and installed name banks. Review the reported helper digest before
-updating the registry pin in shared-unwind251.py. Copy only the six files
+updating the registry pin in shared-unwind251.py. Copy only the ten files
 listed in overlay/SHA256SUMS to the corresponding paths of a fresh input
 copy. Keep both baseline files unchanged. After normal integrated staging
 run the following against the resulting tree.
@@ -21998,3 +21998,35 @@ Two attempts at a truncated module both threw before publication.
 The original registry comparison and path allocation checks passed.
 The 508 reference inputs passed uno-batch251.py validate. Cross-linking,
 SPARC atomic code generation and machine-level savings remain unchecked.
+
+### Combined startup library build and transfer
+
+Place the two verified reference directories named uno508 and docs508 in
+one directory. Use the same cross-builder inputs as the individual
+commands above. The combined command runs both recipes in order with
+their original link, object and ABI checks.
+
+    python3 -IB "$media/startup-batch251.py" build "$ref" "$work" "$base508" \
+        "$idl344/build/trial" "$forward362/trial" "$catalog413/commands" \
+        "$catalog310" "$types320" "$package141"
+
+Transfer the uno/overlay and documents/changes subdirectories of the
+result together. On the Mac, place the new input directory alongside
+inputs508. This command checks the archive and both manifests before
+cloning and installing the 21 replacements. It reports the four link
+digests for independent review and leaves the staging pins unchanged.
+
+    python3 -IB "$media/startup-batch251.py" stage "$work" "$stage/inputs508" "$stage/inputs511"
+
+Apply the remaining editor, graphics and runtime changes to that new
+input tree. After integrated staging, verify the transfer, the document
+links and the installed UNO code and service tables together.
+
+    python3 -IB "$media/startup-batch251.py" staged "$ref" "$work" "$stage/inputs511" "$tree"
+
+The Mac fixture check-startup-batch251.py verified the isolated 21-file
+transfer and rejected a missing manifest entry, unrelated input drift
+and an existing destination. The archived 508 reader, helper and cppu
+shared text sections matched the shipped 508 package. These checks
+cover transfer mechanics and prior code identity only. The combined
+cross-build and guest run remain pending.
