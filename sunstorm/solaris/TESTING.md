@@ -21223,3 +21223,23 @@ opcode boundaries. These checks extract C++ fragments. Rebuild the
 Calc add-in trial for the next combined link and verify formula editing,
 function help and provider activation on Solaris. RAM and paging impact
 remain unmeasured.
+
+### Calc formula alphabet and locale caches
+
+Repeat the paired 492 build alongside the built-in catalogue changes.
+Compare input.o to the 492 digest above and verify that the new global
+object replaces the 492 object in both the list and section order.
+Retain the 492 controls for the combined Calc relink.
+
+The host ran check-calc-suggestions251.py on the generated handler
+and global source with ASan and UBSan. All 14336 search comparisons
+passed. The extracted locale cache paths reused list, manager and
+alphabet objects within a language and isolated two languages.
+An uppercase ASCII fixture including digits, dot and underscore made
+zero character service requests. A mixed-case and non-ASCII fixture
+acquired one service for two conversions. Failed conversion left the
+sparse alphabet unpublished and retry succeeded. Repeat access, reset
+and the full index were exercised with stand-ins. These counts cover
+alphabet construction only. The prefix search still uses the existing
+transliteration service. Verify real localized names, completion,
+memory and paging with the combined Solaris package.

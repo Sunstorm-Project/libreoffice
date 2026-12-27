@@ -11,6 +11,50 @@ def once(text, before, after):
 
 
 def alphabet(text):
+    for cache in ('xStarCalcFunctionList', 'xStarCalcFunctionMgr'):
+        text = once(text, '        return '+cache+'[lang].get();', '        return list->second.get();')
+    text = once(text, """    xStarCalcFunctionList.emplace(
+        lang, new ScFunctionList(mod->GetFormulaOptions().GetUseEnglishFuncName()));
+    return xStarCalcFunctionList[lang].get();""",
+                """    return xStarCalcFunctionList.emplace(lang, std::make_unique<ScFunctionList>(
+        mod->GetFormulaOptions().GetUseEnglishFuncName())).first->second.get();""")
+    text = once(text, """    xStarCalcFunctionMgr.emplace(lang, new ScFunctionMgr);
+
+    return xStarCalcFunctionMgr[lang].get();""",
+                """    return xStarCalcFunctionMgr.emplace(lang, std::make_unique<ScFunctionMgr>()).first->second.get();""")
+    text = once(text, """    if (maInputHandlerFunctionNames.find(lang) == maInputHandlerFunctionNames.end())
+    {
+        maInputHandlerFunctionNames.emplace(lang, InputHandlerFunctionNames());
+    }
+
+    InputHandlerFunctionNames& currentInputHandlerFunctionNames = maInputHandlerFunctionNames[lang];""",
+                """    auto& currentInputHandlerFunctionNames = maInputHandlerFunctionNames.try_emplace(lang).first->second;""")
+    text = once(text, """        const CharClass* pCharClass = (pFuncList->IsEnglishFunctionNames()
+                ? ScCompiler::GetCharClassEnglish()
+                : ScCompiler::GetCharClassLocalized());""",
+                """        const CharClass* pCharClass = nullptr;
+        bool seen[128] = {};""")
+    text = once(text, '                OUString aFuncName(pCharClass->uppercase(*(pDesc->mxFuncName)));',
+                """                const auto& name = *pDesc->mxFuncName;
+                bool canonical = true;
+                for (sal_Int32 j = 0; j < name.getLength(); ++j)
+                {
+                    const auto c = name[j];
+                    if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_'))
+                    {
+                        canonical = false;
+                        break;
+                    }
+                }
+                OUString converted;
+                if (!canonical)
+                {
+                    if (!pCharClass)
+                        pCharClass = pFuncList->IsEnglishFunctionNames()
+                            ? ScCompiler::GetCharClassEnglish() : ScCompiler::GetCharClassLocalized();
+                    converted = pCharClass->uppercase(name);
+                }
+                const auto& aFuncName = canonical ? name : converted;""")
     # Commit only a complete alphabet. The existing locale map and reset
     # path own its lifetime. The full index is still required for LOK.
     text = once(text, """    if (currentInputHandlerFunctionNames.maFunctionData.empty())
@@ -24,7 +68,16 @@ def alphabet(text):
         const OUString aParenthesesReplacement( cParenthesesReplacement);""")
     text = once(text, '                if (deferSignatures251()) continue;\n', '')
     text = once(text, '                    currentInputHandlerFunctionNames.maFunctionChar.insert(aFuncName[j]);',
-                """                    alphabet.insert(aFuncName[j]);
+                """                {
+                    const unsigned key = aFuncName[j];
+                    if (key < 128)
+                    {
+                        if (seen[key])
+                            continue;
+                        seen[key] = true;
+                    }
+                    alphabet.insert(aFuncName[j]);
+                }
                 if (sparse)
                     continue;""")
     return once(text, '    }\n    if (traceSignatures251())', """        currentInputHandlerFunctionNames.maFunctionChar.swap(alphabet);

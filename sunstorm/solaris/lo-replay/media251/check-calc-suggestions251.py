@@ -104,6 +104,11 @@ with tempfile.TemporaryDirectory() as d:
 global_source = Path(sys.argv[1]).with_name('formula-global251.cxx').read_text()
 start = global_source.index('    const bool sparse = deferSignatures251();')
 end = global_source.index('    if (traceSignatures251())', start)
+def lookup(name):
+    pos = global_source.index('    if (auto list = xStarCalcFunction'+name+'.find(lang)')
+    return global_source[pos:global_source.index('\n}', pos)]
+
+slot = global_source.index('    auto& currentInputHandlerFunctionNames = maInputHandlerFunctionNames.')
 cache = r'''
 #include <cassert>
 #include <cstdio>
@@ -111,6 +116,7 @@ cache = r'''
 #include <string>
 #include <stdexcept>
 #include <map>
+#include <memory>
 #include <optional>
 #include <vector>
 using sal_Int32=int;
@@ -128,20 +134,20 @@ struct ScTypedStrData {
     ScTypedStrData(OUString s,double,double,Type):value(s){}
     bool operator<(const ScTypedStrData& r) const {return value<r.value;}
 };
-static unsigned conversions, signatures;
+static unsigned conversions, signatures, services;
 static bool sparseMode=true, fail=false;
 bool deferSignatures251(){return sparseMode;}
 struct CharClass {
     char tag;
     OUString uppercase(const OUString& s) const {
         ++conversions;
-        if(fail && s=="SUM") throw std::runtime_error("unavailable");
+        if(fail && s=="Sum") throw std::runtime_error("unavailable");
         return s+tag;
     }
 };
 struct ScCompiler {
-    static const CharClass* GetCharClassEnglish(){static CharClass c{'E'};return &c;}
-    static const CharClass* GetCharClassLocalized(){static CharClass c{'L'};return &c;}
+    static const CharClass* GetCharClassEnglish(){++services;static CharClass c{'E'};return &c;}
+    static const CharClass* GetCharClassLocalized(){++services;static CharClass c{'L'};return &c;}
 };
 struct ScFuncDesc {
     std::optional<OUString> mxFuncName;
@@ -160,17 +166,57 @@ struct Names {
     std::set<char> maFunctionChar;
     std::set<ScTypedStrData> maFunctionData,maFunctionDataPara;
 };
+namespace localeCache {
+struct ScFunctionMgr {};
+struct ScFunctionList {
+    bool english;
+    explicit ScFunctionList(bool b):english(b){}
+};
+struct Options {
+    Options& GetFormulaOptions(){return *this;}
+    bool GetUseEnglishFuncName(){return true;}
+} options;
+std::map<std::string,std::unique_ptr<ScFunctionList>> xStarCalcFunctionList;
+std::map<std::string,std::unique_ptr<ScFunctionMgr>> xStarCalcFunctionMgr;
+std::map<std::string,Names> maInputHandlerFunctionNames;
+ScFunctionList* listFor(std::string lang){
+    auto* mod=&options;
+''' + lookup('List') + r'''
+}
+ScFunctionMgr* managerFor(std::string lang){
+''' + lookup('Mgr') + r'''
+}
+Names& slotFor(std::string lang){
+''' + global_source[slot:start] + r'''
+    return currentInputHandlerFunctionNames;
+}
+void check(){
+    assert(listFor("en")->english && listFor("en")==listFor("en"));
+    assert(listFor("en")!=listFor("de"));
+    assert(managerFor("en")==managerFor("en") && managerFor("en")!=managerFor("de"));
+    slotFor("en").maFunctionChar.insert('F');
+    assert(slotFor("en").maFunctionChar.contains('F') && slotFor("de").maFunctionChar.empty());
+}
+}
 void load(Names& currentInputHandlerFunctionNames){
 ''' + global_source[start:end] + r'''
 }
 int main(){
+    localeCache::check();
     Names en, local;
+    Names plain;
+    functions.data.push_back({OUString("A.A_9")});
+    load(plain);
+    assert(!services && !conversions && plain.maFunctionChar==std::set<char>({'A','B','S','U','M','.','_','9'}));
+    functions.data.pop_back();
+    functions.data.back().mxFuncName=OUString("Sum");
     fail=true;
     try {load(en);assert(false);} catch(const std::runtime_error&) {}
     assert(en.maFunctionChar.empty() && en.maFunctionData.empty());
     fail=false;
     load(en);
-    assert(en.maFunctionChar.contains('E') && en.maFunctionChar.contains('M'));
+    assert(en.maFunctionChar.contains('E') && en.maFunctionChar.contains('m'));
+    assert(conversions==2 && services==2);
     auto before=conversions;
     load(en);
     assert(conversions==before && signatures==0);
@@ -187,6 +233,12 @@ int main(){
     sparseMode=true;
     load(local);
     assert(local.maFunctionData.empty() && local.maFunctionDataPara.empty() && signatures==2);
+    functions.data.push_back({OUString("Å")});
+    local={};
+    before=conversions;
+    unsigned acquired=services;
+    load(local);
+    assert(conversions==before+2 && services==acquired+1);
     puts("alphabet, warm reuse, reset, eager index and failure/retry passed");
 }
 '''
