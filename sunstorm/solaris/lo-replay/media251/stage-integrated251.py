@@ -496,6 +496,8 @@ def assemble(args):
         bibliography['relocate'](selected)
     if args.runtime_only:
         runtime_only(selected)
+        presets = runpy.run_path(str(here/'table-presets251.py'))
+        presets['select'](selected)
     # The historical base includes the GL dispatch library. Reject any
     # remaining clients, including optional weak imports, before omitting it.
     selected.pop(program/'libepoxy.so', None)
@@ -924,6 +926,8 @@ def assemble(args):
                 graphics['verify_placement'](args.drawing_order/name, out/program/name)
             name = 'libfontconfig-lo.so.1.16.1'
             graphics['verify_placement'](args.installed_fonts/'ordered'/name, out/program/name)
+        if args.runtime_only:
+            presets['verify'](out,paths)
         audit['check'](out, args.sdk)
         (package/'SHA256SUMS').write_text(''.join(f'{v}  {k}\n' for k, v in paths.items()))
         audit['manifest'](package)

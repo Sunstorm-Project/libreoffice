@@ -22221,3 +22221,29 @@ extra read-only pages pay for themselves. Check the real RTL layout, user
 overrides and provider behavior in the combined build. Compare retained
 heap, resident pages and repeated reads across all three editors before
 crediting any improvement.
+
+### First-profile table styles
+
+The 507 QEMU UFS trace attributed 35,840 bytes to presets/config/autotbl.fmt
+in each of six launches, including read-ahead (215,040 bytes total).
+Neither share/calc/tablestyles.xml nor share/svx/tablestyles.xml had
+attributed reads. The replay uses fresh profiles. Existing user profiles
+need separate measurement. SvxAutoFormat::Load in svx/source/table/tableautofmt.cxx
+selects the XML resources by editor. The legacy binary is still packaged
+by extras/Package_cfgusr.mk and UserInstall copies the presets recursively.
+
+The runtime-only stage now excludes just that reviewed binary seed and
+preserves the config directory for profile creation. It checks both XML
+digests and the loader paths, and rejects literal references to the old
+name in program or share. The guard cannot detect a dynamically constructed
+name. Existing profiles and user data are untouched.
+
+    python3 -IB check-table-presets251.py "$stage/build508"
+    python3 -IB ../ss2-16/profile-reads251.py "$capture/map.tsv" "$capture" --demand
+
+The host fixture checked the linked 508 resources, rejected stale inputs,
+missing loader paths and old reader signatures in three encodings, and
+confirmed the empty directory survived a USTAR round trip. For the next
+integrated run verify profile creation, Writer and Calc table formatting,
+save and reopen with both fresh and existing profiles. Confirm the old
+preset is absent from the new map. No RAM or paging reduction is credited.

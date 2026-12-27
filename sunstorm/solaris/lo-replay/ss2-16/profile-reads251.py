@@ -85,6 +85,8 @@ def tree_report(vm, paths, totals):
 
 def report(vm, blockmap, shared, trees=False, demand=False):
     watched = {prefix+name for name in (
+        'share/calc/tablestyles.xml',
+        'share/svx/tablestyles.xml',
         'program/libdeployment.so',
         'program/libdeploymentmisclo.so',
         'share/config/soffice.cfg/simpress/layoutlist.xml',
@@ -101,6 +103,11 @@ def report(vm, blockmap, shared, trees=False, demand=False):
             paths[int(off)] = name
     if demand:
         watched.update(samples)
+        legacy = prefix+'presets/config/autotbl.fmt'
+        if legacy in paths.values():
+            watched.add(legacy)
+        else:
+            print(vm.name,'legacy table preset absent from installation map')
     if not {'bundled','resource','database','registry'} <= {file_class(p) for p in paths.values()}:
         raise ValueError('incomplete installation map')
     missing = watched.difference(paths.values())
@@ -153,6 +160,6 @@ if __name__ == '__main__':
     parser.add_argument('--trees', action='store_true',
                         help='compare configuration parser requests with mapped registry reads')
     parser.add_argument('--demand', action='store_true',
-                        help='show deployment, bibliography, Draw layout and WriterWeb reads through exit')
+                        help='show deployment, bibliography, table styles, Draw layout and WriterWeb reads through exit')
     args = parser.parse_args()
     report(args.vm, args.map, args.shared, args.trees, args.demand)
