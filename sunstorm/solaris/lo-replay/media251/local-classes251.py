@@ -10,6 +10,7 @@ classes = runpy.run_path(str(here/'shared-classes251.py'))
 addr, stage, check = (classes[k] for k in ('addr', 'stage', 'check'))
 resolve = runpy.run_path(str(here/'check-shared-classes251.py'))['resolve']
 relative_count = 0x6ffffff9
+runtime = 'libstdc++.so.6'
 
 
 def owners(tree, sdk):
@@ -26,7 +27,7 @@ def owners(tree, sdk):
         image = stage['Elf'](path.read_bytes())
         if not required <= image.sec.keys():
             continue
-        if not any(image.sy[i][3] in (17,33) and image.sy[i][-1]
+        if not any(image.sy[i][3] in (17,33,18,34) and image.sy[i][-1]
                    and image.names[i].startswith(b'_Z') for i in image.now):
             continue
         cohort.append(path.name)
@@ -91,6 +92,39 @@ def storage(image, private):
             yield key, (value, 1)
 
 
+def methods(image, private):
+    # Only pointers to functions defined in this DSO's executable text.
+    # A PLT entry can affect pointer identity. Exclude even unused stubs,
+    # special symbol types, versioned functions and non-method ABI hooks.
+    text = image.sec.get('.text')
+    if not text:
+        return
+    headers = addr['loads'](image)
+    for i in image.now - image.plt:
+        key = image.names[i]
+        _, value, size, info, other, section = image.sy[i]
+        if (key not in private or not key.startswith((b'_ZN', b'_ZTh', b'_ZTv'))
+                or info not in (18,34) or other or not size or not value or value%4
+                or stage['version'](image,i)!=1 or section!=list(image.sec).index('.text')):
+            continue
+        offset = text[4]+value-text[3]
+        check(text[1:3]==(1,6) and text[3]<=value and value+size<=text[3]+text[5]
+              and any(t==1 and flags==5 and pos<=offset and offset+size<=pos+length
+                      and value-va==offset-pos for t,pos,va,_,length,_,flags,_ in headers),
+              ('unmapped local method',key))
+        yield key,(value,2)
+
+
+def runtime_names(image, desktop):
+    # libstdc++ is shared by the tools and cannot assume a fixed desktop
+    # address. Keep its entire PLT pending and include executable probes.
+    bound = classes['bound']
+    requests = bound['reuse']['requests']
+    eager = requests(image,'.rela.dyn')
+    pending = list(dict.fromkeys(eager + requests(image,'.rela.plt')))
+    return bound['place'](image,{'eager':eager,'pending':pending},desktop)
+
+
 def eligible(image, private):
     exported, blocked = classes['inventory'](image)
     # Inventory also validates UNO sequence type slots as aligned,
@@ -98,6 +132,7 @@ def eligible(image, private):
     targets = {key:(value, 1) for key, (value, _) in exported.items()
                if key in private and key not in blocked}
     targets.update(storage(image, private))
+    targets.update(methods(image, private))
     # Convert only whole symbolic runs, including the GOT and all
     # secondary address points of the same private vtable.
     slots = {v:(value, key) for v, _, value, key in
@@ -140,8 +175,12 @@ def verify(before, after, private):
         key = before.names[info >> 8]
         kind = info & 255
         check(kind in (3, 20) and key in private, 'nonlocal class reference')
-        base = resolve(before, key, local_object=True)
-        if addend:
+        method = before.sy[info>>8][3] in (18,34)
+        base = resolve(before, key, local_object=not method, local_method=method)
+        if method:
+            check(kind==3 and not addend and info>>8 not in before.plt,
+                  'nonlocal method address')
+        elif addend:
             size = before.sy[info >> 8][2]
             check(kind == 3 and key.startswith(b'_ZTV') and
                   8 <= addend <= size - 4 and addend % 4 == 0,
@@ -185,10 +224,11 @@ def prepare(tree, sdk):
         result = bytes(data)
         converted_image = stage['Elf'](result)
         slots, names = verify(image, converted_image, private)
-        if name in stage['apps']:
+        if name in stage['apps'] or name==runtime:
             # Only the final relocation stream determines which names the
             # loader reads. Keep the desktop and other providers untouched.
-            placed = classes['editor_names'](converted_image,desktop,funcs)
+            placed = (runtime_names(converted_image,desktop) if name==runtime else
+                      classes['editor_names'](converted_image,desktop,funcs))
             verify_layout(converted_image, placed)
             result = placed.b
         totals.update(files=1, slots=slots, names=names)

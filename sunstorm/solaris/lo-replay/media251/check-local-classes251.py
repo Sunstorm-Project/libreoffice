@@ -44,7 +44,7 @@ def compare(control, candidate, *sdk):
     # Independently exclude every other image when checking the runtime.
     # In particular a main-executable definition would preempt a weak
     # object in the runtime, even if the library is also used standalone.
-    runtime = 'libstdc++.so.6'
+    runtime = ops['runtime']
     elsewhere = addr['scope'](control/'tree',sdk,include_refs=True,compared={runtime})
     elsewhere.update(ops['classes']['services']['utilities'](
         control/'tree',program,include_refs=True)[1])
@@ -64,12 +64,14 @@ def compare(control, candidate, *sdk):
         if not slots:
             continue
         new = stage['rel']['read_image'](candidate/'tree'/rel.parent, name)
-        if name in stage['apps']:
+        shipped = new
+        if name in stage['apps'] or name==runtime:
             # Infer both inverse permutations, keeping the candidate's
             # relocation values intact for the full ownership checks below.
             restored = shared['restore_names'](old,shared['restore_symbols'](old,new))
-            check(ops['classes']['editor_names'](restored,desktop,funcs).b == new.b,
-                  'unexpected final editor layout')
+            expected = (ops['runtime_names'](restored,desktop) if name==runtime else
+                        ops['classes']['editor_names'](restored,desktop,funcs))
+            check(expected.b==new.b,'unexpected final lookup layout')
             new = restored
         count, symbols = ops['verify'](old, new, private)
         if name not in desktop_clients:
@@ -81,7 +83,7 @@ def compare(control, candidate, *sdk):
                   'shared class runtime table')
             check(all(stage['version'](old,info>>8)==1 for v,info,_ in ops['records'](old)
                       if v in slots),'versioned runtime object')
-            runtime_cost(desktop,old,new)
+            runtime_cost(desktop,old,shipped)
             extra.update(runtime_slots=count,runtime_names=symbols)
         if not checked or name==runtime:
             reject(lambda: ops['verify'](old, flip(new, old.sec['.text'][4]), private),
@@ -98,10 +100,19 @@ def compare(control, candidate, *sdk):
             key = old.names[i]
             _, value, size, binding, other, section = old.sy[i]
             j, result = actual[v]
-            check(section and not other and binding in (17, 33) and key in private
+            check(section and not other and binding in (17, 33, 18, 34) and key in private
                   and result == value + addend and addend < size,
                   'unexpected local object resolution')
-            if addend:
+            if binding in (18,34):
+                kind = 'method'
+                data = old.sec['.data.rel.ro']
+                check(info & 255 == 3 and not addend and i not in old.plt
+                      and list(old.sec)[section]=='.text' and value%4==0
+                      and data[3]<=v<=data[3]+data[5]-4 and not old.word(data[4]+v-data[3])
+                      and sum(t==1 and flags==5 and va<=value and value+size<=va+length
+                              for t,_,va,_,length,_,flags,_ in addr['loads'](old))==1,
+                      'invalid private dispatch entry')
+            elif addend:
                 kind = 'vtable-interior'
                 check(key.startswith(b'_ZTV') and info & 255 == 3
                       and addend % 4 == 0 and 8 <= addend <= size - 4,
@@ -138,7 +149,7 @@ def compare(control, candidate, *sdk):
           'missing runtime or support library bindings')
     print('verified additional self bindings', dict(extra))
     print('verified private module slots', dict(coverage))
-    check({'vtable-interior', 'storage', 'guard', 'class', 'sequence', 'vtt'} == set(coverage),
+    check({'method','vtable-interior', 'storage', 'guard', 'class', 'sequence', 'vtt'} == set(coverage),
           'incomplete private object coverage')
     check(checked and checked == changes, 'unexpected private class package delta')
 

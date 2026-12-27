@@ -22114,3 +22114,42 @@ pre-class baseline. This run used archived links. Neither the model nor
 the relocation counts establish Solaris RAM, elapsed time or paging
 savings. Check standalone helpers as well as all three editors on the
 next integrated guest run.
+
+### Private dispatch pointers and runtime lookup placement
+
+The local binding pass now handles whole runs of R_SPARC_32 references
+from .data.rel.ro to private C++ functions and adjustment thunks in
+the same library. It requires an aligned entry in file-backed executable
+text, zero displacement and a zero destination word. A PLT reference,
+versioned definition, second provider or reference in another image
+disqualifies the method. No PLT instructions or function bodies change.
+The independent check resolves each original method by its SysV chain,
+checks the mapped entry and destination, and challenges the pass with
+a competing owner and a modified relative addend.
+
+The runtime table placement now uses the remaining eager relocations,
+then the pending PLT and desktop probes. It keeps the original lookup
+chains in order, including misses. The package checker reconstructs the
+inverse symbol and string permutations before checking the relative
+writes. Runtime lookup costs use the actual final table order.
+
+The complete archived 508 host replay verified 61 shared images and
+106 locally bound libraries. Compared with the data-only local pass,
+the additional 1,170 method pointers eliminated 1,156 eager symbol runs.
+Local totals reached 9,427 relative slots and 5,986 eliminated runs.
+The C++ runtime accounted for 1,159 slots and 786 runs. Optional format
+libraries contribute to these totals only when loaded.
+
+| Desktop and runtime model, eager desktop-first | Before local binding | Private data only | Private data, methods and placement |
+| --- | ---: | ---: | ---: |
+| 32 cached 4 KiB pages | 5,592 | 2,488 | 1,069 |
+| 32 cached 8 KiB blocks, four origin pairs | 3,439–3,600 | 1,457–1,533 | 579–610 |
+| Distinct 4 KiB lookup pages | 290 | 259 | 202 |
+
+All 140 runtime model cases improved against the shared stage. All
+630 separate editor model cases improved against the pre-class stage.
+The models share the desktop and cannot be added together. This checks
+link semantics and lookup locality on the host. The package uses the
+archived links and does not establish elapsed time, reads, paging or
+RAM savings on Solaris. The integrated cross-build still needs runtime
+checks of all three editors, C++ dispatch and standalone utilities.

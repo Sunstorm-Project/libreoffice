@@ -137,10 +137,19 @@ def slots(e, targets, *, shared_classes=False, module_objects=False):
             # Targets must be approved by the closed-package ownership
             # pass. Ordinary storage is addressed only through its GOT.
             _, base, size, binding, other, section = e.sy[index]
-            if (typ != 1 or base != address or not section or other
+            if typ == 2:
+                # An exact method entry in a private dispatch table. Never
+                # convert an imported address, GOT/PLT call or displacement.
+                if (kind != 3 or addend or index in e.plt or base != address
+                        or binding not in (18,34) or not section or other or not size):
+                    continue
+                h = e.sec['.data.rel.ro']
+                if not h[3] <= v <= h[3]+h[5]-4:
+                    continue
+            elif (typ != 1 or base != address or not section or other
                     or binding not in (17, 33) or not size):
                 continue
-            if addend:
+            elif addend:
                 # A secondary vtable address point must still name a
                 # complete, aligned word inside this exact definition.
                 if (kind != 3 or not name.startswith(b'_ZTV') or binding != 33
