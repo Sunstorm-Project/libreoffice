@@ -20636,3 +20636,26 @@ Count the retained XML tree as well as the pending plan. The local
 indexed fixture should resolve its module once per same-module walk,
 with unchanged flag queries. Compare package imports and the graphical
 menu cycle before reporting memory or CPU changes.
+
+### Component ownership in the bootstrap service catalogue after 507
+
+The packaged XML has 32 implementations in nine components and 839
+in another 122. The XML parser constructs a distinct Registration for
+each component. Share its strong reference across consecutive rows,
+including singletons. Resolve the owning range on first materialization
+and compare the registry URI once per range during retirement. Never
+merge components by URI. The packaged count is a capacity hint only.
+
+On 32-bit SPARC the planned vector payload changes from 896 × 12 to
+896 × 8 plus 131 × 8 bytes. That difference of 2,536 bytes excludes
+the vector header, allocator rounding, and any extra code pages.
+Check storage251 and components251 together for actual capacities.
+There is no measured paging or RSS result for this change yet.
+
+In the combined build run check-service-catalog251.py with --bench
+against the prior service-bank251.py. The fixture uses XML component
+boundaries for both timed registries. The collision fixture deliberately
+gives each implementation a distinct origin to force growth. Also check
+rejected duplicates, noncontiguous ranges, partial retirement and reuse.
+Run check-service-xml251.sh on both generated managers and compare the
+complete provider dumps, including override registries and errors.

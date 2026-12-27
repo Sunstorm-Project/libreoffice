@@ -15,6 +15,22 @@ void emit(OUString const& text) {
     std::printf("%d:", bytes.getLength());
     std::fwrite(bytes.getStr(), 1, bytes.getLength(), stdout);
 }
+// The two packaged registries have 9 and 122 nonempty components.
+// Compare every row to its XML registration in the ordinary output dump.
+template<class Registry>
+void verifyComponents251(Registry const& catalog) {
+    if constexpr (requires { catalog.components; }) {
+        assert(catalog.components.size()==131);
+        assert(catalog.components[8].end==32);
+        std::size_t begin=0;
+        for (auto const& group : catalog.components) {
+            assert(group.end>begin && group.end<=catalog.rows.size());
+            for (; begin<group.end; ++begin)
+                assert(catalog.originFor(begin)==group.origin);
+        }
+        assert(begin==catalog.rows.size());
+    }
+}
 // Count directly from XML slots before using the advertised count to
 // allocate the output. Older control builds returned a provider map.
 template<class Registry>
@@ -84,6 +100,7 @@ int main(int argc, char** argv) {
                 c.singletons(data);
                 if (!i) verifyNames251(c, data);
                 if (suite) {
+                    if (!i) verifyComponents251(c);
                     assert(c.rows.size()==871 && c.slots.size()==1963 && c.opened==29);
                     assert(c.wide.empty() && c.extended.empty());
                     if (i) std::fprintf(stderr, "%zu %zu %zu %.3f\n", allocations, requested,

@@ -136,7 +136,9 @@ def catalog(program):
             tables(program)+'''    Index asciiBytes = 0;
     static constexpr Index prefixCount = sizeof(prefixes)/sizeof(prefixes[0])-1;
 ''')
-    replace('        bytes.reserve(36864);\n', '')
+    component_count = sum(len(ET.parse(program/part).getroot())
+                          for part in ('services.rdb', 'services/services.rdb'))
+    replace('        bytes.reserve(36864);', f'        components.reserve({component_count});')
     section('    unsigned prefix(', '    OUString text(Name key)', '''    // The immutable dictionary and the mutable registry use one hash.
     // Only a full comparison can identify an entry in either table.
     static unsigned fold251(unsigned h) { return (h ^ (h >> 16)) & 1023; }
@@ -184,7 +186,6 @@ def catalog(program):
     // Never shortcut a named implementation, a dynamic provider or a miss.
     Index recent251[32] = {};''')
     section('    struct Row {', '    static constexpr unsigned char bytes', '''    struct Row {
-        Implementation::Origin origin;
         Index detail;
         unsigned short first;
         Implementation::Form form;
@@ -193,8 +194,23 @@ def catalog(program):
         bool opened : 1;
         bool hasSingleton : 1;
     };
+    // The parser creates one Registration per component. Keep one strong
+    // reference for its consecutive implementations, even across vector
+    // growth. Component identity includes the context, not just the URI.
+    struct Component {
+        Implementation::Origin origin;
+        Index end;
+    };
+    std::vector<Component> components;
+    Implementation::Origin const& originFor(Index index) const {
+        // Only materialization needs the origin. Hits return the active entry.
+        auto it = std::upper_bound(components.begin(), components.end(), index,
+            [](Index i, Component const& component) { return i < component.end; });
+        assert(it != components.end());
+        return it->origin;
+    }
 #if defined(SPARC)
-    static_assert(sizeof(Row) == 12);
+    static_assert(sizeof(Row) == 8 && sizeof(Component) == 8);
 #endif
 
 ''')
@@ -208,7 +224,39 @@ def catalog(program):
     replace('n+m != name.getLength()', 'static_cast<std::size_t>(n+m) != name.size()')
     replace('rows.push_back({slots.size(), origin, 0, Implementation::Form::Explicit, single, false, false});',
             '''const auto first = static_cast<unsigned short>(std::min<Index>(slots.size(), 65535));
-        rows.push_back({origin, 0, first, Implementation::Form::Explicit, single, false, false, false});''')
+        const bool start = components.empty() || components.back().origin != origin;
+        // Allocate before publishing a name. Rejected duplicates must never
+        // extend a range or retain the rejected component.
+        if (start && components.size() == components.capacity())
+            components.reserve(components.empty() ? 1 : components.size()*2);
+        rows.push_back({0, first, Implementation::Form::Explicit, single, false, false, false});''')
+    replace('        auto& row = rows.back();', '''        if (start)
+            components.push_back({origin, rows.size()});
+        else
+            components.back().end = rows.size();
+        auto& row = rows.back();''')
+    replace('std::move(id), row.origin,', 'std::move(id), originFor(index),')
+    section('    void retireUnused(', '    // Zero means no explicit constructor.', '''    void retireUnused(OUString const& uri) {
+        Index begin = 0;
+        for (auto const& component : components) {
+            if (component.origin->rdbFile == uri) {
+                for (Index i = begin; i < component.end; ++i) {
+                    auto& row = rows[i];
+                    if (!row.opened && !row.retired) {
+                        row.retired = true;
+                        ++removed;
+                    }
+                }
+            }
+            begin = component.end;
+        }
+    }
+''')
+    replace('static_cast<unsigned long>(rows.capacity()*sizeof(Row)));',
+            '''static_cast<unsigned long>(rows.capacity()*sizeof(Row)));
+            std::fprintf(stderr, "components251 %s %lu %lu\\n", phase,
+                static_cast<unsigned long>(components.size()),
+                static_cast<unsigned long>(components.capacity()*sizeof(Component)));''')
     replace('auto id = text(slot(row.first).name);',
             'const Index begin = firstSlot(index);\n        auto id = text(slot(begin).name);')
     replace('std::move(symbol), row.single);', 'std::move(symbol), bool(row.single));')

@@ -10,9 +10,13 @@ root = Path(__file__).resolve().parents[1]
 helpers = runpy.run_path(str(root/'service-names.py'))
 source = runpy.run_path(str(root/'media251/service-bank251.py'))['catalog'](Path(sys.argv[1]))
 records = []
+components = {}
+component = 0
 for part in ('services.rdb', 'services/services.rdb'):
     for node in ET.parse(Path(sys.argv[1])/part).getroot():
+        component += 1
         for impl in node:
+            components[impl.attrib['name']] = component
             records.append(('N', impl.attrib['name'], impl.get('constructor', ''),
                             impl.get('single-instance', 'false')))
             for child in impl:
@@ -118,6 +122,28 @@ int main(){
     assert(sizeof(cat.bytes)==35413 && cat.prefixCount==125);
     assert(sizeof(cat.bytes)+sizeof(cat.starts)+sizeof(cat.prefixes)==37715);
     assert(sizeof(C::Cell)==6 && cat.wide.capacity()==0);
+    {
+        D grouped;
+        C index;
+        assert(index.insert(u"early",10000,{},false));
+        assert(!index.insert(u"early",70,{},false));
+        assert(index.insert(u"stay",10000,{},false));
+        assert(index.insert(u"middle",7,{},false));
+        assert(index.insert(u"also",7,{},false));
+        assert(index.insert(u"last",10000,{},false));
+        assert(index.components.size()==3 && index.components[0].end==2
+               && index.components[1].end==4 && index.components[2].end==5);
+        auto live=index.first(grouped,u"stay");
+        assert(live && live->origin==10000);
+        index.retireUnused(u"stale");
+        index.retireUnused(u"stale");
+        assert(index.removed==2 && index.first(grouped,u"stay")==live);
+        assert(!index.first(grouped,u"early") && !index.first(grouped,u"last"));
+        assert(index.first(grouped,u"middle")->origin==7);
+        assert(index.first(grouped,u"also")->origin==7);
+        assert(index.insert(u"last",42,{},false));
+        assert(index.first(grouped,u"last")->origin==42);
+    }
     {
         // Spellings do not register providers. Resolve only the supplied XML.
         D partial;
@@ -437,4 +463,4 @@ if sys.argv[2:] == ['--bench'] or (len(sys.argv)==4 and sys.argv[2]=='--bench'):
     previous = (runpy.run_path(sys.argv[3])['catalog'](Path(sys.argv[1]))
                 if len(sys.argv)==4 else (root/'service-catalog.inc').read_text())
     runpy.run_path(str(root/'media251/bench-service-catalog251.py'))['compare'](
-        program,source,previous,records)
+        program,source,previous,records,components)

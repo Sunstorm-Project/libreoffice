@@ -10,12 +10,15 @@ body = r'''
 int main(){
     using D = cppuhelper::ServiceManager::Data;
     using C = D::Catalog251;
-    struct Input {char kind; OUString id; std::string symbol; bool single;};
+    struct Input {char kind; OUString id; std::string symbol; bool single; unsigned origin;};
     std::vector<Input> input;
     std::string kind, name, symbol, single;
     while(std::getline(std::cin,kind)){
         assert(std::getline(std::cin,name) && std::getline(std::cin,symbol) && std::getline(std::cin,single));
-        input.push_back({kind[0],OUString(name.data(),name.size(),0),symbol,single=="true"});
+        std::string component;
+        assert(std::getline(std::cin,component));
+        input.push_back({kind[0],OUString(name.data(),name.size(),0),symbol,single=="true",
+                         static_cast<unsigned>(std::stoul(component))});
     }
     assert(input.size()==1963);
     for(int r=0; r<100; ++r){
@@ -24,7 +27,7 @@ int main(){
         auto& cat=*(data.catalog251=std::make_shared<C>());
         for (auto const& row:input) {
             if(row.kind=='N'){
-                if(!cat.insert(row.id,1,row.symbol,row.single)) return 1;
+                if(!cat.insert(row.id,row.origin,row.symbol,row.single)) return 1;
             } else cat.append(row.id,row.kind=='T'?C::Singleton:C::Service);
         }
         // ORDER_REGISTRATIONS
@@ -61,7 +64,7 @@ int main(){
 '''
 
 
-def compare(program, source, original, records):
+def compare(program, source, original, records, components):
     # The correctness test forces every identifier into the same bucket.
     # Use the normal length-seeded RTL hash for this cost fixture.
     prefix = program[:program.index('int main(){')].replace(
@@ -69,7 +72,9 @@ def compare(program, source, original, records):
         'unsigned hashCode() const { unsigned h=size(); for(auto c:*this) h=37*h+c; return h; }')
     if prefix.count(source) != 1 or '37*h+c' not in prefix:
         raise ValueError('review catalog cost fixture')
-    data = ''.join('\n'.join(row)+'\n' for row in records)
+    # Preserve the real component boundaries for both catalog implementations.
+    data = ''.join('\n'.join((*row, str(components[row[1]] if row[0]=='N' else 0)))+'\n'
+                   for row in records)
     with tempfile.TemporaryDirectory() as tmp:
         cases = {}
         for name, code in [('control',original), ('bank',source)]:
