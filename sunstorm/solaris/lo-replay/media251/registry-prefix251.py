@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Reuse validated module ancestry on the private mapped UNOIDL reader."""
 from pathlib import Path
+from textwrap import indent
 import sys
 
 
@@ -26,8 +27,9 @@ def directory():
         raise ValueError('namespace offset overflow')
     return r"""
     // Each value belongs to this mapping only. Zero is unknown, one
-    // records absence. All other values encode the raw directory offset.
-    // Racing lookups compute the same word, with no other state to publish.
+    // records absence. A clear high bit encodes offset + 1. A set high
+    // bit carries a validated module offset and size in the same word.
+    // A race can drop a size hint but never combine parts of two maps.
     mutable std::atomic<sal_uInt32> children251[COUNT251]{};
     std::atomic<sal_uInt32>* child251(std::u16string_view key) const {
         static constexpr unsigned char ids[] = {IDS251};
@@ -56,6 +58,23 @@ def adapt(text):
             raise ValueError(old)
         text = text.replace(old, new)
 
+    # A component contains at most INT32_MAX code units. Preserve the wide
+    # extent check but keep the comparison loop native-width on SPARC V7.
+    change('if (off > file->size - 1) { // at least a trailing NUL',
+           'if (off >= file->size) { // at least a trailing NUL')
+    change('''    sal_uInt64 min = std::min(
+        static_cast< sal_uInt64 >(nameLength), file->size - off);
+    for (sal_uInt64 i = 0; i != min; ++i) {
+        sal_Unicode c1 = name[nameOffset + i];
+        sal_Unicode c2 = static_cast< unsigned char const * >(file->address)[
+            off + i];''','''    auto min = static_cast<sal_uInt32>(std::min(
+        static_cast<sal_uInt64>(nameLength), file->size - off));
+    auto bytes = static_cast<unsigned char const*>(file->address) + off;
+    for (sal_uInt32 i = 0; i != min; ++i) {
+        sal_Unicode c1 = name[nameOffset + i];
+        sal_Unicode c2 = bytes[i];''')
+    change('static_cast< unsigned char const * >(file->address)[off + min] == 0',
+           'bytes[min] == 0')
     change('#include <algorithm>', '#include <algorithm>\n#include <atomic>')
     anchor = '    explicit MappedFile(OUString fileUrl);'
     change(anchor, anchor + '''
@@ -94,17 +113,34 @@ def adapt(text):
             file_, current.begin, current.size, name, i, j - i);''','''        auto child = qualified && !cgroup && i == sal_Int32(prefix.size())
             ? file_->child251(std::u16string_view(name).substr(i, j-i)) : nullptr;
         sal_uInt32 cached = child ? child->load(std::memory_order_relaxed) : 0;
-        sal_Int32 off;
-        if (cached)
+        constexpr sal_uInt32 module251 = 0x80000000u;
+        constexpr sal_uInt32 offset251 = (1u << 21) - 1;
+        sal_uInt32 off;
+        if (cached & module251)
+            off = cached & offset251;
+        else if (cached)
             off = cached - 1;
         else {
             off = findInMap(file_, current.begin, current.size, name, i, j - i);
-            // Keep bounds, cycle and entity checks below on every hit.
-            // UINT32_MAX wraps to unknown and is always checked afresh.
-            if (child)
+            if (child && off < module251 - 1)
                 child->store(off + 1u, std::memory_order_relaxed);
         }''')
-    change('        i = j + 1;', '''        if (qualified && !cgroup && j == sal_Int32(prefix.size()) - 1)
+    start = text.index('        int v = file_->read8(off);',text.index('static sal_uInt32 findOffset251('))
+    end = text.index('        current.begin = reinterpret_cast< MapEntry const * >(',start)
+    block = text[start:end]
+    if block.count('current.size')!=2 or 'file_->size' not in block or '(v & 0x3F) == 7' not in block:
+        raise ValueError('review map validation')
+    change(block,'''        if (cached & module251)
+            current.size = (cached & ~module251) >> 21;
+        else {
+''' + indent(block,'    ') + '''        }
+''')
+    change('        i = j + 1;', '''        // Only publish immutable module headers after validating the extent
+        // and entering the ancestry. Constant groups have different semantics.
+        if (child && !(cached & module251) && !cgroup
+            && off <= offset251 && current.size < 1024)
+            child->store(module251 | (current.size << 21) | off, std::memory_order_relaxed);
+        if (qualified && !cgroup && j == sal_Int32(prefix.size()) - 1)
             path.publish251(*file_);
         i = j + 1;''')
     return text

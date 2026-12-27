@@ -22603,3 +22603,23 @@ driver with simulated linker passes. The normal and captured final bytes
 matched. Later writes preserved all three APFS copies, and out-of-order,
 duplicate and altered captures were rejected. Cross-linked inputs and
 the full class comparison are still required.
+
+### Retain validated UNO module sizes in the existing directory slots
+
+Generate the private reader from the 344 control reader with
+registry-prefix251.py. Run check-registry-path251.py with the generated
+reader and the archived 508 program directory. Repeat with the reader
+from d1bbc9499. The existing 33 atomic words per file now encode both
+the byte offset and count for validated modules below 2 MiB with fewer
+than 1,024 entries. Larger maps still use the checked header path.
+Constant groups never publish module counts. The reader checks ancestry
+on every visit. Name comparison retains the wide file extent check and
+uses a 32-bit counter within the bounded component.
+
+Both host traversals covered 5,376 leaves and 143 modules. Both avoided
+33,617 directory searches in the paired lookup fixture. The warm side
+made 10,844 calls to read32 for map headers, down from 17,820. The
+fixture also checked both encoding limits, constant groups, recursive
+maps on warm hits, repeated corrupt headers, partial names and embedded
+NULs. This counts reader operations. It does not measure physical disk
+reads, SPARC CPU time or memory saved.
