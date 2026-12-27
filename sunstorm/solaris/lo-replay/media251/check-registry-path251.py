@@ -8,6 +8,7 @@ reader = Path(sys.argv[1]).read_text()
 program = Path(sys.argv[2])
 code = reader[reader.index("struct MapEntry {"):reader.index("std::vector< OUString > readAnnotations(")]
 prefix = 'bool resume251(' in reader
+children = 'children251[' in reader
 fields = finder = ''
 if prefix:
     fields = reader[reader.index('    mutable std::atomic_flag claiming251'):reader.index('    sal_uInt8 read8(')]
@@ -46,7 +47,7 @@ struct OUString : std::u16string {
     bool startsWith(std::u16string_view s) const { return starts_with(s); }
     int indexOf(char c, int i) const { auto j=find(c,i); return j==npos ? -1 : int(j); }
 };
-size_t searches, saved;
+size_t searches, saved, childHits, negativeHits;
 struct Map { struct MapEntry const* begin; uint32_t size; };
 struct NestedMap { Map map; std::set<Map> trace; };
 uint32_t word(unsigned char const*);
@@ -116,13 +117,56 @@ void visit(MappedFile const& file, uint32_t pos, uint32_t count,
             initial = searches;
             assert(findOffset251(top,{&file},pathB,name)==expected);
             auto warm = searches-initial;
-            assert(cold==warm || (name.startsWith(u"com.sun.star.") && cold==warm+3));
+            assert(cold>=warm);
+            auto skipped = cold-warm;
+            assert(!skipped || (name.startsWith(u"com.sun.star.") &&
+                (skipped==3 || skipped==4)));
+            if (skipped==4) ++childHits;
             saved += cold-warm;
             auto a=pathA.materialize(), b=pathB.materialize();
             assert(a.size()==b.size());
             for (auto m: a) assert(b.count(m) && !pathB.enter(m));
         };
         check(full,data);
+#ifdef CHILDREN251
+        if (full==u"com.sun.star.awt" && !bytes[data]) {
+            // Cache the directory offset but never bypass bounds checks.
+            std::vector<unsigned char> copy(bytes,bytes+file.size);
+            std::fill_n(copy.begin()+data+1,4,0xff);
+            MappedFile corrupt{copy.data(),copy.size()};
+            auto start=reinterpret_cast<MapEntry const*>(copy.data()+word(bytes+8));
+            NestedMap broken{{start,word(bytes+12)},{}};
+            broken.trace.insert(broken.map);
+            for (int pass=0; pass<2; ++pass) {
+                LookupPath251 candidate(broken.trace);
+                auto count=searches;
+                try {
+                    findOffset251(broken,{&corrupt},candidate,u"com.sun.star.awt.XWindow");
+                    assert(false);
+                } catch (FileFormatException const&) {}
+                assert(searches-count==(pass ? 0 : 4));
+            }
+        }
+        if (full==u"com.sun.star") {
+            MappedFile isolated{bytes,file.size};
+            for (auto query: {u"com.sun.star.awt",u"com.sun.star.uno"}) {
+                OUString id(query);
+                LookupPath251 first(top.trace), second(top.trace);
+                auto initial=findOffset251(top,{&isolated},first,id);
+                auto count=searches;
+                assert(findOffset251(top,{&isolated},second,id)==initial);
+                assert(count==searches);
+                if (!initial) ++negativeHits;
+            }
+            // An awt hash collision, an embedded NUL and near misses.
+            assert(!file.child251(u"a\u00b7t"));
+            assert(!file.child251(std::u16string_view(u"fram\0",5)));
+            assert(!file.child251(u"fram"));
+            assert(!file.child251(u"frames"));
+            LookupPath251 other(top.trace);
+            assert(!findOffset251(top,{&isolated},other,u"com.sun.star.a\u00b7t.XWindow"));
+        }
+#endif
         auto missing=full;
         missing+=u".NoSuchEntry251";
         check(missing,0);
@@ -201,13 +245,20 @@ int main(int argc, char** argv) {
     assert(leaves && modules && before && !after);
 #ifdef PREFIX251
     assert(saved);
+#ifdef CHILDREN251
+    assert(childHits && negativeHits);
+    std::cout << "child directory hits " << childHits
+              << ", repeated negative provider checks " << negativeHits << std::endl;
+#else
+    assert(!childHits);
+#endif
     std::cout << "directory searches avoided including misses " << saved << std::endl;
 #endif
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:
     binary = Path(tmp)/'probe'
-    subprocess.run(['c++', '-std=c++20', '-O0', *(['-DPREFIX251'] if prefix else []), '-x', 'c++', '-', '-o', binary],
+    subprocess.run(['c++', '-std=c++20', '-O0', *(['-DCHILDREN251'] if children else []), *(['-DPREFIX251'] if prefix else []), '-x', 'c++', '-', '-o', binary],
                    input=probe, text=True, check=True)
     subprocess.run([binary, program/'types.rdb', program/'types/offapi.rdb',
                     program/'types/oovbaapi.rdb'], check=True)
