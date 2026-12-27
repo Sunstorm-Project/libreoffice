@@ -187,9 +187,65 @@ def match_queries(text):
     return text
 
 
+def sort_faces(text):
+    begin = text.index('    //Sort fonts so that fonts')
+    end = text.index('    //See fdo#30729', begin)
+    old = text[begin:end]
+    if (old.count('compareFontNames(a, b)') != 1 or old.count('FC_FONTVERSION') != 2
+            or 'return nVersionA > nVersionB;' not in old or 'return bHaveA > bHaveB;' not in old):
+        raise ValueError('review font order')
+    text = once(text, old, '''    // Borrow the immutable primary family only while ordering this set.
+    // An explicit input position preserves application priority on ties.
+    void sortFaces251(FcFontSet* set)
+    {
+        if (set->nfont < 2)
+            return;
+        struct Face
+        {
+            FcPattern* pattern;
+            const char* family;
+            int version;
+            int position;
+            bool versioned;
+        };
+        std::vector<Face> faces;
+        faces.reserve(set->nfont);
+        for (int i = 0; i < set->nfont; ++i)
+        {
+            FcPattern* p = set->fonts[i];
+            FcChar8* name = nullptr;
+            int version = 0;
+            const bool named = FcPatternGetString(p, FC_FAMILY, 0, &name) == FcResultMatch;
+            const bool versioned = FcPatternGetInteger(p, FC_FONTVERSION, 0, &version) == FcResultMatch;
+            faces.push_back({p, named ? reinterpret_cast<const char*>(name) : nullptr,
+                             version, i, versioned});
+        }
+        std::sort(faces.begin(), faces.end(), [](const Face& a, const Face& b) {
+            if (a.family && b.family)
+            {
+                if (int order = strcmp(a.family, b.family))
+                    return order < 0;
+            }
+            else if (a.family != b.family)
+                return !a.family;
+            if (a.versioned != b.versioned)
+                return a.versioned;
+            if (a.versioned && a.version != b.version)
+                return a.version > b.version;
+            return a.position < b.position;
+        });
+        for (int i = 0; i < set->nfont; ++i)
+            set->fonts[i] = faces[i].pattern;
+    }
+
+''')
+    return once(text, 'std::stable_sort(m_pFontSet->fonts,m_pFontSet->fonts+m_pFontSet->nfont,SortFont());',
+                'sortFaces251(m_pFontSet);')
+
+
 def discover(text):
     text = match_queries(text)
-    text = compare_faces(text)
+    text = sort_faces(compare_faces(text))
     text = render_options(text)
     text = once(text, '            std::vector< lang_and_element > lang_and_elements;', '''            // One language/name pair cannot have a better match or aliases.
             FcChar8* secondLanguage = nullptr;

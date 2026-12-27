@@ -29,6 +29,9 @@ static FcPattern* counted(FcPattern const* pattern) {
     ++copies;
     return FcPatternDuplicate(pattern);
 }
+static unsigned probes;
+#define FcPatternGetInteger(...) (++probes, FcPatternGetInteger(__VA_ARGS__))
+#define FcPatternGetString(...) (++probes, FcPatternGetString(__VA_ARGS__))
 #define FcPatternDuplicate counted
 namespace original {
 ''' + extract(old) + '''
@@ -37,6 +40,24 @@ namespace candidate {
 ''' + extract(new) + r'''
 }
 #undef FcPatternDuplicate
+#undef FcPatternGetString
+#undef FcPatternGetInteger
+static void order(FcFontSet* set) {
+    if (set->nfont == 0) {
+        candidate::sortFaces251(set);
+        return;
+    }
+    std::vector<FcPattern*> expected(set->fonts, set->fonts+set->nfont);
+    probes = 0;
+    std::stable_sort(expected.begin(), expected.end(), original::SortFont());
+    const unsigned baseline = probes;
+    probes = 0;
+    candidate::sortFaces251(set);
+    assert(probes == (set->nfont < 2 ? 0u : unsigned(2*set->nfont)));
+    assert(std::equal(expected.begin(), expected.end(), set->fonts));
+    std::printf("%d entries, %u original and %u candidate ordering probes\n",
+                set->nfont, baseline, probes);
+}
 static FcPattern* make(int mask, int style) {
     auto* p = FcPatternCreate();
     assert(p);
@@ -85,7 +106,7 @@ int main(int argc, char** argv) {
     // Exercise the app and system sets, including equal versions.
     for (int i=0; i<argc-1; ++i)
         assert(FcFontSetAdd(fonts, FcPatternDuplicate(fonts->fonts[i])));
-    std::stable_sort(fonts->fonts, fonts->fonts+fonts->nfont, original::SortFont());
+    order(fonts);
     for (int i=0; i<fonts->nfont; ++i) compare(fonts, i);
     std::printf("%d real entries, %u original temporary copies, zero candidate copies\n",
                 fonts->nfont, copies);
@@ -104,7 +125,7 @@ int main(int argc, char** argv) {
     FcStrFree(filename);
     auto* disk = FcCacheCopySet(cache);
     assert(disk && disk->nfont == argc-1);
-    std::stable_sort(disk->fonts, disk->fonts+disk->nfont, original::SortFont());
+    order(disk);
     for (int i=0; i<disk->nfont; ++i) {
         compare(disk, i);
         FcPattern* pair[] = {disk->fonts[i], FcPatternDuplicate(disk->fonts[i])};
@@ -132,6 +153,18 @@ int main(int argc, char** argv) {
         }
         FcPatternDestroy(pair[0]);
     }
+    auto* varied = FcFontSetCreate();
+    order(varied);
+    for (int i=0; i<513; ++i) {
+        auto* face = FcPatternCreate();
+        if (i%5) assert(FcPatternAddString(face, FC_FAMILY,
+            reinterpret_cast<const FcChar8*>(i%3 ? "A" : "a")));
+        if (i%7) assert(FcPatternAddInteger(face, FC_FONTVERSION, (i%11)-5));
+        assert(FcFontSetAdd(varied, face));
+        if (i==0) order(varied);
+    }
+    order(varied);
+    FcFontSetDestroy(varied);
     FcFini();
     std::printf("%u comparisons passed\n", trials);
 }

@@ -22670,3 +22670,32 @@ rename, valid commit and invalid commit. The path fixture matched 612
 queries. The mocks do not establish live UNO lifetimes, peak allocation
 or latency. Check those with concurrent accessors, document saves and
 the existing discovery and override fixtures in the combined build.
+
+### Font discovery and sealed batch inputs
+
+For build 506, run 507, group suite-traffic251.py on_span records by
+installed path, ignore start markers and clear the set of seen 512-byte
+sectors at each launch start. Across six QEMU launches the first and
+repeated KiB were 3276 and 12300 for libfontconfig-lo.so.1.16.1,
+2496 and 12488 for libcairo-lo.so.2, and 3690 and 7246 for installed
+TTF, OTF and PFB files combined. The counts include read-ahead and
+all document operations. They cannot isolate discovery or predict
+the effect of replacing a particular call.
+
+Run check-font-{match,faces,options}251.py individually with the source
+root and build 508 share/fonts/truetype as arguments, then run
+check-font-demand251.py without arguments. The host face fixture
+matched the upstream pointer order with 52 versus 214 pattern lookups
+in the doubled set and 26 versus 42 in the serialized set. It checked
+missing families and versions, negative versions and ties, and passed
+65,601 duplicate checks. Language, A8 and enumeration checks passed.
+The sort now trades temporary key storage (estimated 20 bytes per
+entry on 32-bit SPARC) for fewer Fontconfig calls, with no retained
+index. Measure peak memory and reads in the integrated target run.
+
+The suite builder now propagates PYTHONDONTWRITEBYTECODE to ordinary
+Python grandchildren invoked from shell recipes. The host build loop
+fixture ran an isolated driver with a nested interpreter importing a
+local helper. The prior loop created a pyc inside the fixture and the
+new loop left it unchanged. Keep the full before/after kit manifest
+check enabled during the cross-build.

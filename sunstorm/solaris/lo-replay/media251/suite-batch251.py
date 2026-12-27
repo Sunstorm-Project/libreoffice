@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Package and replay the editor, native and startup batches as one build."""
 import argparse
+import os
 from hashlib import sha256
 from pathlib import Path
 import runpy
@@ -120,6 +121,8 @@ def build(work,core,modules,details,live):
         log = work/(name+'.log')
         with log.open('xb') as output:
             subprocess.run([sys.executable,'-IB',*args],cwd=work,stdout=output,
+                           # Nested shell recipes import helpers from the sealed kit.
+                           env={**os.environ, 'PYTHONDONTWRITEBYTECODE':'1'},
                            stderr=subprocess.STDOUT,check=True)
     # Export only reviewed paths. The Mac independently verifies each
     # receipt and the archived controls before publishing the new inputs.
