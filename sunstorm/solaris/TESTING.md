@@ -21508,3 +21508,41 @@ generated header. Check link contracts and the integrated package,
 then verify open, save, rename over a deleted entry, commit, revert
 and reopen on the target. Include repair mode and a multi-stream
 document. No paging or timing gain has been measured for this change.
+
+### Native Solaris lookup coverage in the desktop symbol layout
+
+Build 506 and the archived 507 launch markers give 193,929,216 bytes
+of soffice.bin reads through the six ready markers. Of these, 45,367,296
+bytes were first reads when counting each sector once per launch. The
+.dynstr portion was 25,130,430 bytes, including 20,142,064 repeated
+bytes. These are UFS request overlaps including read-ahead. Compute them
+with startup-reuse251.py measure(launch_only=True) for the executable,
+splitting each 512-byte sector at the ELF section boundaries using
+core-traffic251.py attribute. The capture map and 506 manifest digests
+matched provenance305.txt and the executable matched the manifest.
+
+The SS2 desktop-records path now also models allocated SPARC relocation
+sections of the SDK copies of Motif, X11, Xt, libc, libnsl, libsocket
+and libm. A defined name can be interposed. Include it along with
+imports in the offline model. Each section supplies a separate set of
+desktop names inspected by the existing SysV lookup walk. No native
+library is edited or preloaded and this does not observe actual binding.
+
+Run from media251 on an archived package before native clustering.
+
+```sh
+python3 -IB check-desktop-names251.py native "$package/tree/libreoffice/program" \
+    "$inputs/desktop/lookup" "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+```
+
+Both 506 and 508 moved 154 string offsets with all editor probes
+protected. Summing distinct name pages per native relocation section,
+4 KiB visits fell from 1,772 to 1,713 and the two 8 KiB origins changed
+from 1,182 to 1,161 and 1,188 to 1,159. An earlier model omitting the
+full editor protection gave 1,643 at 4 KiB. Discard that estimate.
+The host independently counted bytes through each terminating zero,
+checked static probe costs and verified no added pages per matched
+service interval. Missing Motif input was rejected. Existing symbol
+spellings, attributes and hash chains matched. Run the full SS2 stage,
+shared-class comparison and launch checks with the same SDK in the
+next batch. These model counts establish no target paging reduction.

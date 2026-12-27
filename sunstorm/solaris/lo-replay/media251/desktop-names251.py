@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from hashlib import sha256
 import runpy
+import struct
 import sys
 
 here = Path(__file__).resolve().parent
@@ -342,7 +343,61 @@ def cluster_service_names(elf, protected, runs, active):
     return result
 
 
-def service_names(program, elf, protected, path, records=None):
+def native_lookups(elf, sdk):
+    # Native Solaris uses separate allocated relocation sections for GOT,
+    # data and calls. Include defined symbols too, as the executable may
+    # interpose them. This is a placement model, not a load request.
+    for name in ('libXm.so.3', 'libX11.so.4', 'libXt.so.4', 'libc.so.1',
+                 'libnsl.so.1', 'libsocket.so.1', 'libm.so.1'):
+        path = next((p/name for p in sdk if (p/name).is_file()), None)
+        check(path is not None, ('missing native lookup input', name))
+        image = probes['stage']['Elf'](path.read_bytes())
+        found = False
+        for section, header in image.sec.items():
+            if header[1] != 4 or not header[2] & 2:
+                continue
+            check(header[9] == 12 and header[6] == list(image.sec).index('.dynsym'),
+                  ('unexpected native relocations', name, section))
+            symbols = dict.fromkeys(image.names[info >> 8] for _,info,_ in
+                                    struct.iter_unpack('>III',image.bytes(section)) if info >> 8)
+            if symbols:
+                found = True
+                yield (name,section), set(lookup['walk'](elf,symbols))
+        check(found, ('no native lookup inputs', name))
+
+
+def native_pages(elf, groups):
+    result = {}
+    for key, indices in groups.items():
+        for width, offset in ((4096,0),(8192,0),(8192,4096)):
+            pages = set()
+            for i in indices:
+                start = elf.ss[3]+elf.sy[i][0]+offset
+                pages.update(range(start//width,(start+len(elf.names[i]))//width+1))
+            result[key,width,offset] = pages
+    return result
+
+
+def cluster_native(elf, protected, runs, active, sdk):
+    groups = dict(native_lookups(elf,sdk))
+    masks = active.copy()
+    # Keep all historical interval bits. A move must also fit every
+    # destination's existing native relocation-section coverage.
+    first = max(mask.bit_length() for mask in active.values())
+    for n,indices in enumerate(groups.values(),first):
+        for i in indices:
+            masks[i] = masks.get(i,0) | (1 << n)
+    result = cluster_service_names(elf,protected,runs,masks)
+    before,after = [native_pages(image,groups) for image in (elf,result)]
+    check(all(after[k] <= before[k] for k in before), 'expanded native lookup footprint')
+    for size,bias in ((4096,0),(8192,0),(8192,4096)):
+        old,new = [sum(len(pages[k,size,bias]) for k in groups) for pages in (before,after)]
+        check(new < old, ('no native name locality gain', size,bias))
+        print('native lookup pages',size,bias,old,new)
+    return result
+
+
+def service_names(program, elf, protected, path, records=None, *, sdk):
     # The final editor and desktop requests own the prefix. This includes
     # unsuccessful probes and the complete eager-binding alternative.
     limit = max(elf.sy[i][0] for i in protected)
@@ -386,7 +441,9 @@ def service_names(program, elf, protected, path, records=None):
         clustered = visits(grouped,matched,phases,ranges)
         validate(after,clustered)
         print('clustered service visits',clustered)
-        return service_records(grouped,records,priority,history[0],phases,runs)
+        native = cluster_native(grouped,protected,runs,active,sdk)
+        validate(clustered,visits(native,matched,phases,ranges))
+        return service_records(native,records,priority,history[0],phases,runs)
     return trial
 
 

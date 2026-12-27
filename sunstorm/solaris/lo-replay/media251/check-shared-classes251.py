@@ -262,7 +262,7 @@ def verify(control, candidate, *sdk, service_reads=None, desktop_records=False):
         if name in (main, *stage['apps']):
             original = y if name == main and not desktop_records else restore_symbols(x,y)
             placed = restore_names(x,original)
-            expected = (ops['desktop_names'](new,placed,funcs,service_reads,desktop_records) if name == main else
+            expected = (ops['desktop_names'](new,placed,funcs,service_reads,desktop_records,sdk=sdk) if name == main else
                         ops['editor_names'](placed,desktop,funcs))
             check(expected.b == y.b, 'desktop or editor lookup placement drift')
             y = placed

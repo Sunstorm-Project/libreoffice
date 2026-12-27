@@ -214,8 +214,51 @@ def services(control, candidate, path, records=False, clustered=False):
           'entries changed, independent service walks and negative cases passed')
 
 
+def native(program, path, *sdk):
+    # Re-run just the native pass on an archived, already clustered image.
+    probes = ops['probes']
+    image = probes['stage']['Executable']((program/'soffice.bin').read_bytes())
+    runs = probes['streams'](program,image)
+    matched, phases, ranges, active = ops['service_reads'](image,path)
+    protected = set(range(image.ds[7]))
+    for name in probes['apps']:
+        editor = probes['stage']['Elf']((program/name).read_bytes())
+        protected.update(ops['lookup']['walk'](image,(editor.names[i] for i in editor.now | editor.plt)))
+    protected.update(ops['lookup']['walk'](image,(image.names[i] for i in image.now | image.plt)))
+    moved = ops['cluster_native'](image,protected,runs,active,sdk)
+    check(image.names == moved.names and image.bytes('.hash') == moved.bytes('.hash'),
+          'changed lookup chains')
+    check([s[1:] for s in image.sy] == [s[1:] for s in moved.sy], 'changed symbol records')
+    check(probes['measure'](image,runs) == probes['measure'](moved,runs), 'static lookup drift')
+    source, groups = ops['profile']['read'](path/'soffice.bin',path)
+    prior = {}
+    for elf in (image,moved):
+        observed = {}
+        row = service_tally(groups,source,elf,observed)
+        check(row == ops['visits'](elf,matched,phases,ranges), 'service replay mismatch')
+        if prior:
+            check(prior.keys()==observed.keys() and all(v<=prior[k] for k,v in observed.items()),
+                  'new native placement interval page')
+        prior = observed
+    names = dict(ops['native_lookups'](image,sdk))
+    check(set(k[0] for k in names) == {'libXm.so.3','libX11.so.4','libXt.so.4','libc.so.1',
+                                     'libnsl.so.1','libsocket.so.1','libm.so.1'}, 'native coverage')
+    for elf in (image,moved):
+        for (key,width,bias),expected in ops['native_pages'](elf,names).items():
+            actual = set()
+            for i in names[key]:
+                pos = elf.ss[3]+elf.sy[i][0]+bias
+                actual.update((pos+n)//width for n in range(len(elf.names[i])+1))
+            check(actual == expected,'native byte coverage')
+    reject(lambda:dict(ops['native_lookups'](image,[])),
+           str(('missing native lookup input','libXm.so.3')))
+    print('native placement verified',sum(a!=b for a,b in zip(image.sy,moved.sy,strict=True)))
+
+
 if __name__ == '__main__':
-    if sys.argv[1:2] in (['services'],['records'],['clustered']):
+    if sys.argv[1:2] == ['native']:
+        native(*map(Path,sys.argv[2:]))
+    elif sys.argv[1:2] in (['services'],['records'],['clustered']):
         services(*map(Path,sys.argv[2:]),records=sys.argv[1]=='records',
                  clustered=sys.argv[1]=='clustered')
     else:
