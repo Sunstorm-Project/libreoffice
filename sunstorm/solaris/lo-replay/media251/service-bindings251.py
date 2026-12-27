@@ -12,7 +12,7 @@ main = stage['main']
 image = stage['Image']
 
 
-def utilities(tree, program, *, include_refs=False):
+def utilities(tree, program, *, include_refs=False, executable_only=()):
     # Include the alternate SAL path and every standalone tool. Do not use
     # the editor's addresses in a library required by another executable.
     skip, definitions = set(), set()
@@ -28,7 +28,13 @@ def utilities(tree, program, *, include_refs=False):
         if header[17] == 2 or path.parent != program:
             obj = image(path)
             symbols = obj.defs | obj.refs | obj.weak_refs if include_refs else obj.defs
-            definitions.update(n.encode('ascii') for n in symbols)
+            # ET_EXEC exports cannot interpose in soffice.bin. A caller
+            # may distinguish named constants in separate executables
+            # from definitions in loadable objects. Always walk every
+            # tool's dependencies, even for those constants.
+            for symbol in (n.encode('ascii') for n in symbols):
+                if header[17] != 2 or symbol not in executable_only:
+                    definitions.add(symbol)
             todo.extend(obj.needed)
     while todo:
         name = todo.pop()

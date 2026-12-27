@@ -53,6 +53,8 @@ def verify(before, after, exe, excluded, *, private_storage=False, shared_classe
             valid = (binding == 33 and
                      ((ops['sequence_type'](symbol) and section == '.bss' and size == 4
                        and info&255 == 20 and not value%4) or
+                      (symbol in (b'_ZN3rtl7OString5emptyE',b'_ZN3rtl8OUString5emptyE')
+                       and section == '.rodata' and h[2] == 2 and size == 12 and not value%4) or
                       (symbol.startswith(b'_ZTS') and section == '.rodata') or
                       (symbol.startswith((b'_ZTI',b'_ZTV')) and section == '.data.rel.ro'
                        and not value%4 and not size%4)))

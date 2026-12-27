@@ -33,7 +33,12 @@ def ordinary(image):
     check(matched == expected.keys(), 'incomplete class lookup mapping')
 
 
-def inventory(image):
+# The two RTL empty strings are separate immutable objects. Preserve
+# executable-first identity, including when the bytes happen to match.
+empty_strings = {b'_ZN3rtl7OString5emptyE', b'_ZN3rtl8OUString5emptyE'}
+
+
+def inventory(image, *, strings=False):
     ordinary(image)
     names = Counter(image.names)
     # Hash order remains unchanged. Verify membership and the bucket of
@@ -47,10 +52,11 @@ def inventory(image):
     for i, (_, value, size, info, other, idx) in enumerate(image.sy):
         name = image.names[i]
         sequence = addr['sequence_type'](name)
-        if not idx or not (sequence or name.startswith((b'_ZTI', b'_ZTS', b'_ZTV'))):
+        empty = strings and name in empty_strings
+        if not idx or not (empty or sequence or name.startswith((b'_ZTI', b'_ZTS', b'_ZTV'))):
             continue
         label = name.startswith(b'_ZTS')
-        section = '.bss' if sequence else '.rodata' if label else '.data.rel.ro'
+        section = '.bss' if sequence else '.rodata' if label or empty else '.data.rel.ro'
         if (name in classes or names[name] != 1 or i not in exported or other
                 or info != 33 or not size or not value or stage['version'](image,i) != 1
                 or idx >= len(sections) or sections[idx] != section
@@ -73,6 +79,15 @@ def inventory(image):
               and any(t == 1 and flags&4 and pos <= off and off+size <= pos+length
                       and off-pos == value-va for t,pos,va,_,length,_,flags,_ in headers),
               ('unmapped class object',name))
+        if empty:
+            # 32-bit SPARC static reference flag, zero length, terminator
+            # and padding. A different ABI or writable copy is ineligible.
+            if (size != 12 or h[2] != 2 or image.b[off:off+size] != b'@'+bytes(11)
+                    or not any(t == 1 and flags in (4,5) and pos <= off
+                               and off+size <= pos+length and off-pos == value-va
+                               for t,pos,va,_,length,_,flags,_ in headers)):
+                blocked.add(name)
+                continue
         if label and image.b[off:off+size] != name[4:]+b'\0':
             blocked.add(name)
             continue
@@ -86,7 +101,7 @@ def clients(tree, sdk):
     # Same eligible services as the preceding pass. Each still has the
     # mandatory unresolved desktop import retained by service-bindings.
     dependencies = {name for name,*_ in services['plan'](tree,sdk)}
-    tools, standalone = services['utilities'](tree,program)
+    tools, standalone = services['utilities'](tree,program,executable_only=empty_strings)
     cohort = set(modules) | dependencies
     check(not cohort & tools and main not in cohort and not dependencies.intersection(modules),
           'shared class client set')
@@ -96,7 +111,7 @@ def clients(tree, sdk):
 def select(tree, sdk):
     program, cohort, excluded = clients(tree,sdk)
     exe = addr['Executable']((program/main).read_bytes())
-    desktop, blocked = inventory(exe)
+    desktop, blocked = inventory(exe, strings=True)
     check(tables.isdisjoint(excluded), 'standalone class provider')
     runtime = None
     excluded.update(blocked)
@@ -117,7 +132,7 @@ def select(tree, sdk):
         image = stage['Elf'](path.read_bytes())
         if runtime_file:
             runtime = image
-        entries, blocked = inventory(image)
+        entries, blocked = inventory(image, strings=True)
         check(desktop.keys() & exports <= entries.keys() | blocked,
               ('missing class definition', path.name))
         compared.add(path.name)

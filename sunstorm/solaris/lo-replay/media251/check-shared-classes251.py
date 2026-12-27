@@ -60,6 +60,20 @@ def targets(image, other, exe, allowed):
         check(other.word(off+v-addr) == address+addend, 'executable search mismatch')
         if pointer:
             counts['address points'] += 1
+        elif symbol in ops['empty_strings']:
+            for obj in (image, exe):
+                value = resolve(obj,symbol)
+                record = obj.sy[obj.names.index(symbol)]
+                data = obj.sec['.rodata']
+                offset = data[4]+value-data[3]
+                check(record[2] == 12 and not value%4 and data[2] == 2
+                      and list(obj.sec)[record[-1]] == '.rodata'
+                      and data[3] <= value <= data[3]+data[5]-12
+                      and obj.unpack('3I',offset) == (0x40000000,0,0)
+                      and any(t == 1 and flags&6 == 4 and va <= value <= va+length-12
+                              and value-va == offset-pos for t,pos,va,_,length,_,flags,_
+                              in ops['addr']['loads'](obj)), 'invalid RTL empty string')
+            counts['empty strings'] += 1
         elif ops['addr']['sequence_type'](symbol):
             check(info&255 == 20, 'sequence cache reference outside GOT')
             for obj in (image, exe):
@@ -75,6 +89,29 @@ def targets(image, other, exe, allowed):
         else:
             counts[symbol[:4].decode()] += 1
     return counts
+
+
+def check_strings(image, allowed):
+    for j, (_, info, addend) in enumerate(struct.iter_unpack('>III', image.bytes('.rela.dyn'))):
+        i = info >> 8
+        key = image.names[i]
+        if key not in ops['empty_strings'] or key not in allowed or addend or info&255 not in (3,20):
+            continue
+        offset = image.sec['.rodata'][4]+image.sy[i][1]-image.sec['.rodata'][3]
+        # Mutate the flag, length, terminator and symbol extent independently.
+        for pos in (offset, offset+4, offset+8, image.ds[4]+16*i+8):
+            data = bytearray(image.b)
+            data[pos+3] ^= 1
+            eligible, blocked = ops['inventory'](type(image)(bytes(data)), strings=True)
+            check(key in blocked and key not in eligible, 'accepted changed empty string')
+        data = bytearray(image.b)
+        struct.pack_into('>I',data,image.sec['.rela.dyn'][4]+j*12+8,4)
+        bad = type(image)(bytes(data))
+        original = list(ops['addr']['slots'](image,{key:allowed[key]},shared_classes=True))
+        changed = list(ops['addr']['slots'](bad,{key:allowed[key]},shared_classes=True))
+        check(len(changed)+1 == len(original), 'accepted interior empty string pointer')
+        return
+    raise ValueError('missing empty string test')
 
 
 def check_sequence(image, allowed, *, module=False):
@@ -274,6 +311,8 @@ def verify(control, candidate, *sdk, service_reads=None, desktop_records=False):
             check_sequence(x,allowed)
         if name in stage['apps']:
             check_pointers(x,allowed)
+            if details["empty strings"]:
+                check_strings(x,allowed)
         totals.update(details)
         writes = audit['core']['writes']
         print(name,len(x.now),len(y.now),writes(x),writes(y),dict(details))

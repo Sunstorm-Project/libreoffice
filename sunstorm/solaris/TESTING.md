@@ -21658,3 +21658,24 @@ The host recorder does not cover Xt resource conversion or X server
 behavior. Run motif-builder251.sh to regenerate the adapters and link
 list before check-native251.py, which requires those build outputs.
 The combined cross-build and guest resource measurements remain pending.
+
+### RTL empty string address binding
+
+The closed SS2 desktop can resolve the two distinct static empty string
+addresses before loading clients. An identical name in another executable
+(regview or gengal.bin) cannot supply a definition to this process.
+Continue excluding the entire library closure of standalone utilities.
+Inspect all loadable copies and require an unversioned, weak, aligned,
+read-only 12-byte SPARC object with the static reference flag, zero length
+and zero remaining bytes. Keep the two names and their addresses separate.
+
+Using the runtime-only selection of build 508 and its Solaris SDK, the host
+ran shared-classes251.py select, desktop-addresses251.py place and verify,
+and check-shared-classes251.py targets on each affected image in memory.
+The empty strings account for 285 additional relocation slots across 56
+images, including 78 in Writer, 12 in Calc, 2 in Draw, 2 in the X plugin
+and 2 in the desktop. These are 79 image/name pairs, including optional
+providers. Each editor rejected mutations to the flag, length, terminator,
+symbol size and relocation offset. Repeat the complete paired package
+checks with the new links and exercise string construction, copying,
+editing and save/reopen on Solaris. No measured paging or RAM saving yet.
