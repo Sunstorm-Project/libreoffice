@@ -24,7 +24,12 @@ template<class T> struct Sequence: std::vector<T> {
 }
 namespace embed::StorageFormats { constexpr int OFOPXML=2; }
 namespace osl {
-struct MutexGuard { explicit MutexGuard(int) {} };
+struct MutexGuard {
+    static inline int entries=0;
+    int& depth;
+    explicit MutexGuard(int& lock):depth(lock){++depth;++entries;}
+    ~MutexGuard(){--depth;}
+};
 }
 #define SAL_WARN_IF(...) ((void)0)
 struct Handles {
@@ -42,7 +47,7 @@ struct SotElement_Impl {
 };
 #include "lookup.inc"
 struct OStorage_Impl {
-    struct Mutex {int GetMutex(){return 0;}} lock;
+    struct Mutex {int depth=0; int& GetMutex(){return depth;}} lock;
     Mutex* m_xMutex=&lock;
     bool m_bRepairPackage=false,m_bIsModified=false,m_bBroadcastModified=false;
     bool m_bListCreated=false;
@@ -53,11 +58,16 @@ struct OStorage_Impl {
         for (auto& pair:m_aChildrenMap) for(auto p:pair.second) delete p;
         for(auto p:m_aDeletedVector) delete p;
     }
-    void ReadContents(){++reads;m_bListCreated=true;}
-    bool HasChildren();
+    void ReadContents();
+    void ReadContentsLocked251(const osl::MutexGuard& guard){
+        assert(&guard.depth==&lock.depth && lock.depth==1);
+        ++reads;m_bListCreated=true;
+    }
+    bool HasChildrenLocked251(const osl::MutexGuard&);
     SotElement_Impl* FindElement(const OUString&);
+    SotElement_Impl* FindElementLocked251(const osl::MutexGuard&,const OUString&);
     void RemoveElement(const OUString&,SotElement_Impl*);
-    uno::Sequence<OUString> GetElementNames();
+    uno::Sequence<OUString> GetElementNamesLocked251(const osl::MutexGuard&);
     static void ClearElement(SotElement_Impl* p){p->m_xStream.reset();p->m_xStorage.reset();}
     SotElement_Impl* add(int n,bool inserted=false,bool gone=false){
         OUString aName{n};
@@ -82,9 +92,10 @@ struct OStorage_Impl {
 
 static void names(OStorage_Impl& store,std::vector<int> wanted){
     std::vector<int> actual;
-    for(auto key:store.GetElementNames())actual.push_back(key.n);
+    osl::MutexGuard guard(store.lock.GetMutex());
+    for(auto key:store.GetElementNamesLocked251(guard))actual.push_back(key.n);
     std::sort(actual.begin(),actual.end());
-    assert(wanted==actual && store.HasChildren()==!wanted.empty());
+    assert(wanted==actual && store.HasChildrenLocked251(guard)==!wanted.empty());
     assert(store.reads==1);
 }
 static void exercise(){
@@ -131,8 +142,19 @@ static void exercise(){
     names(child,{});
     assert(child.m_aChildrenMap.empty());
     for(int i=0;i<4096;++i)child.add(i+1,(i%2)==0);
-    for(int i=0;i<4096;++i)assert(child.FindElement({i+1}));
-    assert(child.GetElementNames().size()==4096 && child.reads==1);
+    const int before=osl::MutexGuard::entries;
+    for(int i=0;i<4096;++i){
+        osl::MutexGuard guard(child.lock.GetMutex());
+        assert(child.FindElementLocked251(guard,{i+1}));
+    }
+    assert(osl::MutexGuard::entries-before==4096 && child.lock.depth==0);
+    {
+        osl::MutexGuard guard(child.lock.GetMutex());
+        assert(child.GetElementNamesLocked251(guard).size()==4096 && child.reads==1);
+        OStorage_Impl nested;
+        nested.ReadContents();
+        assert(nested.reads==1 && nested.lock.depth==0 && child.lock.depth==1);
+    }
     truncateChildren251(child);
     child.purge();
     names(child,{});

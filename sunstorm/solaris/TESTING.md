@@ -22699,3 +22699,26 @@ fixture ran an isolated driver with a nested interpreter importing a
 local helper. The prior loop created a pyc inside the fixture and the
 new loop left it unchanged. Keep the full before/after kit manifest
 check enabled during the cross-build.
+
+### Reuse the active package directory guard
+
+The three OStorage constructors share their implementation's mutex.
+The overlay checks 27 existing guarded call sites across stream access,
+lookup, enumeration, copy, mutation, properties and encryption. The
+private directory methods require the active guard. Standalone reads,
+clones and access to a child directory still acquire their own guard.
+Copy and commit also reuse their guard during initial enumeration.
+The two element kind methods share the validated lookup, including
+the distinct failure messages. Read and write initialization share
+the same binding and seek sequence after the write cache spill check.
+
+Run python3 -IB check-xstor-children251.py "$up/package/source/xstor".
+The host sanitizer fixtures passed ownership, repair, removal, revert,
+nested locking and first enumeration checks. In 4096 warm type queries
+the original and generated methods used 8192 and 4096 modeled guard
+acquisitions respectively. Both handled missing, invalid, reserved,
+disposed and wrapped failures. Both deferred stream paths retried
+missing streams, input/output failures and failed seeks, restored the
+position and then reused the binding for 4096 calls. These are host
+mocks. Rebuild all nine storage units and check the dependency files,
+then verify real document operations and paging in the combined run.

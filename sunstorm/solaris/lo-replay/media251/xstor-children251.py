@@ -72,7 +72,8 @@ static auto childName251(Map& m_aChildrenMap, const OUString& rName, bool m_bRep
             entries.remove(pElement);
             if (entries.empty())
                 children.erase(key);''')
-    source.write_text(directory(text))
+    source.write_text(element_kind(header, guarded_directory(header, directory(text))))
+    stream_init(dest)
 
 
 def directory(text):
@@ -228,3 +229,100 @@ static void truncateChildren251(OStorage_Impl& owner)
                     truncateChildren251(*pElement->m_xStorage);
                 pElement->m_xStorage->m_nStorageMode = nStorageMode | embed::ElementModes::READ;''')
     return text
+
+
+def guarded_directory(header, text):
+    # Public OStorage wrappers share their implementation's mutex. Keep
+    # standalone reads (including reads on a child storage) self-locking.
+    if text.count('m_xSharedMutex( m_pImpl->m_xMutex )') != 3:
+        raise ValueError('review storage wrapper mutex ownership')
+    guard = '    ::osl::MutexGuard aGuard( m_xMutex->GetMutex() );'
+    shared = 'osl::MutexGuard aGuard(m_xSharedMutex->GetMutex());'
+    h = once(header.read_text(), '#include <vector>', '#include <vector>\n#include <osl/mutex.hxx>')
+    for method, count in [('FindElement',18), ('HasChildren',1), ('GetElementNames',1),
+                          ('ReadContents',7)]:
+        prefix = 'm_pImpl->'+method+'('
+        if text.count(prefix) != count:
+            raise ValueError(('review storage directory callers',method))
+        for _ in range(count):
+            start = text.index(prefix)
+            caller = text[text.rindex('\n}',0,start):start]
+            if ('OStorage::' not in caller or shared not in
+                    caller.replace('( m_xSharedMutex->GetMutex() )','(m_xSharedMutex->GetMutex())')):
+                raise ValueError(('missing storage guard',caller[-240:]))
+            text = text[:start]+prefix[:-1]+'Locked251(aGuard'+(
+                ', ' if method=='FindElement' else '')+text[start+len(prefix):].lstrip()
+        args = ' const OUString& rName ' if method=='FindElement' else ''
+        old = method+'('+args+')'
+        new = method+'Locked251(const ::osl::MutexGuard&'+(
+            '' if method=='ReadContents' else ' aGuard')+(
+            ', const OUString& rName' if args else '')+')'
+        line = next(l for l in h.splitlines() if l.endswith(' '+old+';'))
+        locked = line.replace(old,new)
+        standalone = method in ('FindElement','ReadContents')
+        h = once(h,line,(line+'\n' if standalone else '')+locked)
+        a = text.index('OStorage_Impl::'+old)
+        a = text.rindex('\n',0,a)+1
+        b = text.index('\n}',a)
+        opening = text[a:text.index('\n{',a)]
+        body = once(text[a:b],opening+'\n{\n'+guard+'\n',opening.replace(old,new)+'\n{\n')
+        if method!='ReadContents':
+            body = once(body,'ReadContents();','ReadContentsLocked251(aGuard);')
+        if standalone:
+            call = ('return FindElementLocked251(aGuard, rName);' if args else
+                    'ReadContentsLocked251(aGuard);')
+            body = opening+'\n{\n'+guard+'\n    '+call+'\n}\n\n'+body
+        text = text[:a]+body+text[b:]
+    for method in ('CopyToStorage','Commit'):
+        start = text.index('OStorage_Impl::'+method+'(')
+        end = text.index('\n}',start)
+        body = text[start:end]
+        if body.index(guard)>body.index('ReadContents();'):
+            raise ValueError(method)
+        text = text[:start]+once(body,'ReadContents();','ReadContentsLocked251(aGuard);')+text[end:]
+    header.write_text(h)
+    return text
+
+
+def element_kind(header, text):
+    # The UNO methods retain distinct diagnostics even on wrapped failures.
+    prefix = 'sal_Bool SAL_CALL OStorage::is'
+    suffix = 'Element( const OUString& aElementName )'
+    stream = prefix+'Stream'+suffix
+    storage = prefix+'Storage'+suffix
+    first = text.index(stream)
+    second = text.index(storage)
+    end = text.index('\n}',second)+2
+    a = text[first:second].rstrip()
+    b = text[second:end]
+    msg1 = '''u"Can't detect whether it is a stream!"_ustr'''
+    msg2 = '''u"can't detect whether it is a storage"_ustr'''
+    if (a.replace(stream,storage).replace(' // unacceptable name','').replace(msg1,msg2)
+            .replace('!pElement->','pElement->') != b):
+        raise ValueError('review element kind semantics')
+    field = '    bool m_bReadOnlyWrap;'
+    header.write_text(once(header.read_text(),field,field+
+        '\n    bool elementKind251(const OUString& aElementName, bool storage);'))
+    body = once(b,storage,'bool OStorage::elementKind251(const OUString& aElementName, bool storage)')
+    body = once(body,msg2,'storage ? '+msg2+' : '+msg1)
+    body = once(body,'return pElement->m_bIsStorage;', 'return storage == pElement->m_bIsStorage;')
+    for name,kind in [(stream,'false'),(storage,'true')]:
+        body += '\n\n'+name+'\n{\n    return elementKind251(aElementName, '+kind+');\n}'
+    return text[:first]+body+text[end:]
+
+
+def stream_init(dest):
+    header = dest/'owriteablestream.hxx'
+    source = dest/'owriteablestream.cxx'
+    text = source.read_text()
+    start = text.index('    uno::Reference< io::XStream > xStream = m_pImpl->GetTempFileAsStream();',
+                       text.index('void OWriteStream::CheckInitOnDemand()'))
+    body = text[start:text.index('\n}',start)]
+    other = '\n'.join('    '+line if line else '' for line in body.splitlines())
+    if text.index(other) < text.index('void OWriteStream::CheckInitOnWriteDemand('):
+        raise ValueError('review stream initialization')
+    text = once(text,other,'        bindStreams251();')
+    text = once(text,body,'    bindStreams251();\n}\n\nvoid OWriteStream::bindStreams251()\n{\n'+body)
+    header.write_text(once(header.read_text(),'    void CheckInitOnDemand();',
+                           '    void bindStreams251();\n    void CheckInitOnDemand();'))
+    source.write_text(text)

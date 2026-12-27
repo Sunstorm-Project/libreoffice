@@ -39,9 +39,11 @@ with TemporaryDirectory() as scratch:
         i = text.index(start)
         return text[i:text.index(end,i)]
 
-    code = [method('bool OStorage_Impl::HasChildren('),
+    code = [method('bool OStorage_Impl::HasChildrenLocked251('),
             method('SotElement_Impl* OStorage_Impl::FindElement('),
-            method('uno::Sequence< OUString > OStorage_Impl::GetElementNames('),
+            method('SotElement_Impl* OStorage_Impl::FindElementLocked251('),
+            method('void OStorage_Impl::ReadContents('),
+            method('uno::Sequence< OUString > OStorage_Impl::GetElementNamesLocked251('),
             part('static void checkRemoval251(', 'void OStorage_Impl::ClearElement(')]
     (out/'methods.inc').write_text('\n'.join(code))
     (out/'revert.inc').write_text(part('    decltype(m_aChildrenMap) oldMap;',
@@ -54,3 +56,21 @@ with TemporaryDirectory() as scratch:
                     '-fsanitize=address,undefined','-fno-sanitize-recover=all',
                     '-I'+str(out),here/'check-xstor-directory251.cxx','-o',out/'directory'],check=True)
     subprocess.run([out/'directory'],check=True)
+
+    for folder in (src,out):
+        generated = []
+        for filename, signatures in [
+                ('xstorage.cxx', ['sal_Bool SAL_CALL OStorage::isStreamElement(',
+                                  'sal_Bool SAL_CALL OStorage::isStorageElement(',
+                                  'bool OStorage::elementKind251(']),
+                ('owriteablestream.cxx',['void OWriteStream::CheckInitOnDemand(',
+                                         'void OWriteStream::CheckInitOnWriteDemand(',
+                                         'void OWriteStream::bindStreams251('])]:
+            text = (folder/filename).read_text()
+            generated.extend(method(sig) for sig in (signatures if folder==out else signatures[:-1]))
+        (out/'access.inc').write_text('\n'.join(generated))
+        subprocess.run(['clang++','-std=c++20','-O1','-Wall','-Wextra','-Werror',
+                        '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                        *(['-DTRIAL'] if folder==out else []),
+                        '-I'+str(out),here/'check-xstor-access251.cxx','-o',out/'access'],check=True)
+        subprocess.run([out/'access'],check=True)

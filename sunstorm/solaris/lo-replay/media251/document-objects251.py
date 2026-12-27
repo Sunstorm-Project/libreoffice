@@ -28,7 +28,7 @@ def check_headers(src, dest, stem, sectioned, ordinary):
     if (dest/folder/'xstorage.hxx' in files and
             dest/folder/'xstor-children251.hxx' not in files):
         raise ValueError(('missing inline storage directory',stem))
-    required = {'xstorage':'xstorage.hxx', 'filtask':'filtask.hxx'}.get(Path(stem).name)
+    required = {'xstorage':'xstorage.hxx', 'owriteablestream':'owriteablestream.hxx',                'filtask':'filtask.hxx'}.get(Path(stem).name)
     if required and dest/folder/required not in files:
         raise ValueError(('missing document header',stem))
 
