@@ -19,11 +19,11 @@ def coverage():
     registry.update(Path('runtime/registry')/mode/reader for mode in uno['modes'])
     registry.add(Path('libraries')/reader)
     documents = {doc['documents']/'ordered'/name for name in doc['active']}
-    documents.add(doc['documents']/'shared'/doc['small'])
+    documents.update(doc['locale_paths'])
     for name in doc['relinked']:
         documents.update(doc['documents']/mode/name for mode in doc['modes'])
         documents.add(Path('libraries')/name)
-    require(len(registry)==10 and len(documents)==16 and registry.isdisjoint(documents),
+    require(len(registry)==10 and len(documents)==23 and registry.isdisjoint(documents),
             'startup coverage changed')
     return {'uno/overlay':registry,'documents/changes':documents}
 
@@ -56,7 +56,7 @@ def verify(out, inputs, *, installed, hashes=None):
         for key in sorted(keys):
             src = root/key
             dst = inputs/key
-            added = key==doc['documents']/'shared'/doc['small']
+            added = key in doc['locale_paths']
             require((key not in stock)==added and src.is_file() and not src.is_symlink()
                     and src.resolve()==src and dst.resolve()==dst and not dst.is_symlink(),key)
             value = digest(src)
@@ -121,7 +121,12 @@ def staged(ref,out,inputs,tree):
     uno['staged'](ref/'uno508',out/'uno/overlay',tree)
     doc['reference'](ref/'docs508')
     doc['recipe']['verify'](inputs/doc['documents'],tree/uno['program'])
-    doc['demand']['verify'](tree/uno['program'])
+    demand = doc['demand']
+    original = inputs/'base'/uno['program']
+    reference = demand['expected']({k:doc['Image'](original/k) for k in demand['stock']})
+    demand['verify'](tree/uno['program'],reference)
+    for key in doc['locale_paths']:
+        uno['check_text'](inputs/key,tree/uno['program']/key.name)
     bib = runpy.run_path(str(here/'bibliography251.py'))
     provider = Path('bibliography/shared')/bib['name']
     require(digest(out/provider)==digest(inputs/'runtime'/provider),'wrong bibliography link')

@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for folder, keys in batch['coverage']().items():
         manifest = []
         for key in sorted(keys):
-            if key.name!=batch['doc']['small']:
+            if key not in batch['doc']['locale_paths']:
                 write(inputs/key,b'prior '+key.name.encode())
             src = out/folder/key
             write(src,b'changed '+key.name.encode())
@@ -58,5 +58,5 @@ with tempfile.TemporaryDirectory() as tmp:
     assert all(digest(root/p)==h for p,h in files.items())
     assert (target/'other').read_bytes()==b'preserve'
     assert sum(digest(target/p.relative_to('inputs508'))!=h for p,h in files.items())==25
-    assert (target/'runtime/documents/shared'/batch['doc']['small']).is_file()
-    print('verified isolated transfer of 25 replacements and one new provider and rejection of incomplete, stale and duplicate staging')
+    assert all((target/key).is_file() for key in batch['doc']['locale_paths'])
+    print('verified isolated transfer of 25 replacements and eight locale links and rejection of incomplete, stale and duplicate staging')

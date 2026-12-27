@@ -109,7 +109,8 @@ def report(vm, blockmap, shared, trees=False, demand=False):
         watched.update(samples)
         us = prefix+'program/libsstlocaleus.so'
         if us in paths.values():
-            watched.add(us)
+            watched.update(prefix+'program/libsstlocale'+part+'.so'
+                           for part in ('us','gb','ie','region'))
         else:
             print(vm.name,'US-only provider absent from installation map')
         legacy = prefix+'presets/config/autotbl.fmt'

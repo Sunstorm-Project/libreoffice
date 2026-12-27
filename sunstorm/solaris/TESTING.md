@@ -21889,7 +21889,7 @@ logs before updating shared-unwind251.py. For configuration and storage
 the first file in the pair is the new shared link. For libucpfile1.so
 it is the existing runtime/services/shared link. The second file is
 always the new ordered link. Check changes/SHA256SUMS in its own folder
-and merge the sixteen listed files into a fresh copy of inputs508.
+and merge the 23 listed files into a fresh copy of inputs508.
 The batch does not change staging pins. Run the integrated stage and the
 eight-library document-link251.py verify check on the actual program.
 
@@ -22014,7 +22014,7 @@ registration provider.
 Transfer the uno/overlay and documents/changes subdirectories of the
 result together with bibliography/shared/libdbalo.so. On the Mac, place the new input directory alongside
 inputs508. This command checks the archive and both manifests before
-cloning and installing 25 replacements and one new locale provider. It reports the four link
+cloning and installing 25 replacements and eight locale links. It reports the four link
 digests for independent review and leaves the staging pins unchanged.
 
     python3 -IB "$media/startup-batch251.py" stage "$work" "$stage/inputs508" "$stage/inputs511"
@@ -22030,7 +22030,7 @@ links and the installed UNO code and service tables together.
 
     python3 -IB "$media/startup-batch251.py" staged "$ref" "$work" "$stage/inputs511" "$tree"
 
-The Mac fixture check-startup-batch251.py verified the isolated 26-file
+The Mac fixture check-startup-batch251.py verified the isolated 33-file
 transfer and rejected a missing manifest entry, unrelated input drift
 and an existing destination. The archived 508 reader, helper and cppu
 shared text sections matched the shipped 508 package. These checks
@@ -22261,11 +22261,25 @@ Use the original locale-services251.sh output directory containing
 main.list, impl.list and the promoted localedata.o as $localeServices
 in the combined command above. Regenerate docs508 to include the pool
 control. The build checks the original and promoted object, compiles
-the indexed dispatch and relinks all three pool variants. The US plug-in
-uses the original generated en_US object. The full English provider
-retains its ABI and data for other locales. Mixed English documents can
-therefore have both copies of US data mapped. The SS2 stage checks the
-19 US getters, dependency separation and relocation count reduction.
+the indexed dispatch and relinks all three pool variants. The eight locale links
+partition the original 285 generated objects. US, British and Irish
+data each have a separate provider. The Australian, Namibian and South
+African records have the same consumer group outside the English data
+and share one provider. The other 18 English records remain together.
+Each provider imports only the other providers named by its generated
+object references. The Spanish provider needs US data alone. The
+European provider needs US, British and Irish data. The other languages
+need the US, British and three-region providers. The link uses
+--as-needed to omit unrelated runtime dependencies. The full stage
+checks the exact export partition, rejects provider cycles and requires
+the US-only link to have fewer than half the old 7,159 RELA entries.
+
+The lookup table retains the upstream set of 284 selectable locales.
+The generated ti_ET object is present in the stock provider but absent
+from that table. Preserve its exports for existing callers. The exported
+functions move between private libraries. A third-party caller using
+dlsym directly on the old English library would need to follow the new
+ownership map. The suite uses the updated locale dispatcher.
 
     python3 -IB check-locale-demand251.py "$source" "$stage/build508/tree/libreoffice/program"
     python3 -IB check-startup-batch251.py
@@ -22274,7 +22288,12 @@ The host sanitizer fixture used the transformed dynamic lookup with
 instrumented module calls. It verified 284 names, all pairs of input and
 alternate names in both traversal orders, both English provider orders,
 repeated requests, unknown names and retry after a missing provider.
-The transfer fixture checked 25 replacements and one new provider.
+The host also checked the four upstream object manifests against the
+archived SPARC libraries, assigned all 5,134 data getters to a single
+owner each and verified the projected cross-group imports. Negative
+cases included a duplicate US getter, unnecessary dependency and missing
+Irish provider. The transfer fixture checked 25 replacements and eight
+locale links. The four original links in the base remain controls.
 SPARC binary construction and real provider loading remain pending.
 Compare profile-reads251.py --demand and module mappings on unused,
 US-only and mixed-locale documents. Exercise dates, currency, numbering,

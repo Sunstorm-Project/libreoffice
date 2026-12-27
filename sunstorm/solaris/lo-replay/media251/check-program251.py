@@ -162,6 +162,12 @@ def check(stage, sdk):
     ordinary = initial | closure(['libbootstraplo.so', 'libswlo.so', 'libsclo.so',
                                   'libsdlo.so', 'libvclplug_genlo.so'])
     import runpy
+    if 'libsstlocaleus.so' in suite:
+        locales = runpy.run_path(str(Path(__file__).with_name('locale-demand251.py')))
+        providers = set(locales['providers'])
+        require(providers<=suite and ordinary.isdisjoint(providers),'eager or missing locale data')
+        for name in suite-providers:
+            require(images[name].needed.isdisjoint(providers),('direct locale dependency',name))
     tables = runpy.run_path(str(Path(__file__).with_name('locale-tables251.py')))['libraries']()
     for name, entry in tables.items():
         require(name in suite and images[name].defs == {entry}, ('Wrong table ABI', name))

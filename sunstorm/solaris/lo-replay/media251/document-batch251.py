@@ -17,9 +17,10 @@ modes = ('control', 'unwind', 'shared')
 config, storage, files = 'libconfigmgrlo.so', 'libxstor.so', 'libucpfile1.so'
 active = (config, storage, files)
 demand = runpy.run_path(str(here/'locale-demand251.py'))
-pool, small = demand['pool'],demand['small']
+pool = demand['pool']
 relinked = (config,storage,pool)
 documents = Path('runtime/documents')
+locale_paths = {documents/'shared'/name for name in demand['providers']}
 provider = Path('runtime/standard/shared')
 service = Path('runtime/services/shared')
 pins = {
@@ -120,8 +121,9 @@ def collect(ref,linked,dest):
         interface(source/rel,linked/mode/pool,True)
         changes[rel] = linked/mode/pool
     changes[Path('libraries')/pool] = linked/'control'/pool
-    changes[documents/'shared'/small] = linked/'shared'/small
-    require(len(changes)==16,'document batch coverage')
+    for key in locale_paths:
+        changes[key] = linked/'shared'/key.name
+    require(len(changes)==23,'document batch coverage')
     dest.mkdir()
     with (dest/'SHA256SUMS').open('x') as out:
         for rel,path in sorted(changes.items()):
