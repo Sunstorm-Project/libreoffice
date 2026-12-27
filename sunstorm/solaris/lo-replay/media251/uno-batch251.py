@@ -14,6 +14,7 @@ shared = runpy.run_path(str(here/'shared-unwind251.py'))
 audit = runpy.run_path(str(here/'check-program251.py'))
 require, Image = audit['require'], audit['Image']
 Elf = runpy.run_path(str(here/'check-readonly-frames251.py'))['Elf']
+idl = 'libunoidllo.so'
 cppu = 'libuno_cppu.so.3'
 helper = 'libuno_cppuhelpergcc3.so.3'
 modes = ('control', 'unwind', 'shared')
@@ -108,7 +109,8 @@ def collect(ref, out, dest):
     validate(ref)
     # Keep the two stock links. The three service variants must all
     # contain new code and every unrelated registry provider must match.
-    changes = {}
+    compare(ref/'inputs508/runtime/registry/control'/idl,out/'registry/baseline'/idl,False)
+    changes = {Path('libraries')/idl:out/'registry/control'/idl}
     for group,name in groups.items():
         old = ref/'inputs508/runtime'/group
         new = out/group
@@ -121,10 +123,12 @@ def collect(ref, out, dest):
             if group=='registry':
                 for lib in shared['registry']:
                     if lib!=name:
-                        compare(old/mode/lib,new/mode/lib,False)
+                        compare(old/mode/lib,new/mode/lib,lib==idl)
+                        if lib==idl:
+                            changes[Path('runtime')/group/mode/lib] = new/mode/lib
             compare(old/mode/name,new/mode/name,True)
             changes[Path('runtime')/group/mode/name] = new/mode/name
-        shared['verify_services'](new,Image,require,[name])
+        shared['verify_services'](new,Image,require,[name,idl] if group=='registry' else [name])
     # Check the table bytes in the actual link before exporting any files.
     bank = runpy.run_path(str(here/'service-bank251.py'))
     check = out/'installed'
@@ -164,11 +168,18 @@ def staged(ref, overlay, tree):
     validate(ref)
     expected = {f'runtime/{group}/{mode}/{name}'
                 for group,name in groups.items() for mode in modes}
+    expected.update(f'runtime/registry/{mode}/{idl}' for mode in modes)
+    expected.add(f'libraries/{idl}')
     hashes = (overlay/'SHA256SUMS').read_text().splitlines()
     require(len(hashes)==len(expected) and
             hashes==[digest(overlay/p)+'  '+p for p in sorted(expected)], 'UNO overlay manifest')
     for key in sorted(expected):
-        compare(ref/'inputs508'/key,overlay/key,True)
+        if key=='libraries/'+idl:
+            compare(overlay/'runtime/registry/control'/idl,overlay/key,False)
+        else:
+            compare(ref/'inputs508'/key,overlay/key,True)
+    shared['verify_services'](overlay/'runtime/registry',Image,require,[idl])
+    check_text(overlay/'runtime/registry/shared'/idl,tree/program/idl)
     for group,name in groups.items():
         links = overlay/'runtime'/group
         shared['verify_services'](links,Image,require,[name])

@@ -21977,3 +21977,24 @@ of 25 in Writer and 30 in Calc with 128 cached 4 KiB pages. At 32 cached
 Writer, 528 to 420 in Calc and 307 to 259 in Draw. These results include
 other binding changes since 508. They do not include new cross-compiled
 sources and do not establish elapsed time, RAM or disk savings on Solaris.
+
+### Private UNOIDL module ancestry
+
+The reader overlay in registry-unwind251.sh retains three validated maps
+per mapped registry after the first qualified traversal. It publishes no
+entities or negative results. Contending readers can perform their own
+checked traversal during publication. The overlay keeps the original
+manager and reproduces the previous reader and helper links before
+replacing the reader in all three runtime variants. The UNO export now
+includes ten files, with identical library and control reader copies.
+
+On the host, run check-registry-path251.py with the generated reader
+and the 508 program directory. Both original and modified probes visited
+5,376 leaves and 143 modules across types, offapi and oovbaapi. For each
+entry the modified probe compared cold and reused offsets and complete
+cycle paths, including a synthetic missing child. It skipped 26,604
+directory searches over this artificial traversal, including misses.
+Two attempts at a truncated module both threw before publication.
+The original registry comparison and path allocation checks passed.
+The 508 reference inputs passed uno-batch251.py validate. Cross-linking,
+SPARC atomic code generation and machine-level savings remain unchecked.

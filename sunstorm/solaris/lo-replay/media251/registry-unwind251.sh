@@ -22,6 +22,12 @@ python3 "$m/registry-providers251.py" /src "$out"
 registry_flags251
 registry_plugins251
 cmp "$dest/api.o" "$helper/api.o"
+out=$dest/prefix
+mkdir "$out"
+python3 -IB "$m/registry-prefix251.py" "$reader/reader.cxx" "$out/reader.cxx"
+registry_flags251
+flags=(-I"$reader" "${flags[@]}")
+compile reader "$out/reader.cxx"
 for mode in control unwind shared; do
     out=$dest/$mode
     mkdir "$out"
@@ -37,12 +43,13 @@ for mode in control unwind shared; do
     if [[ $mode == control ]]; then
         # Reproduce the ordered pre-overlay helper before changing the
         # input objects used for all three exception runtime links.
-        cp "$reader/libunoidllo.so" "$out/"
+        build libunoidllo.so "$out"/{manager,reader}.o
+        cmp "$reader/libunoidllo.so" "$out/libunoidllo.so"
         registry_helper251
         cmp "$original/libuno_cppuhelpergcc3.so.3" "$out/libuno_cppuhelpergcc3.so.3"
-        mv "$out/libuno_cppuhelpergcc3.so.3" "$dest/baseline/"
+        mv "$out"/{libunoidllo.so,libuno_cppuhelpergcc3.so.3} "$dest/baseline/"
         helper=$dest
     fi
+    cp "$dest/prefix/reader.o" "$out/"
     registry_link251
 done
-cmp "$reader/libunoidllo.so" "$dest/control/libunoidllo.so"
