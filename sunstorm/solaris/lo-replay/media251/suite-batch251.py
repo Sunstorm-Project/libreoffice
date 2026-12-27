@@ -56,7 +56,7 @@ def prepare(ref, target):
             out = root/tag
             out.mkdir()
             subprocess.run(['tar','-xf','-','-C',out],check=True,
-                           input=git('archive',rev+':'+prefix))
+                           input=git('-C',str(media.parents[3]),'archive',rev+':'+prefix))
         if digest(root/'current/media251'/Path(__file__).name)!=digest(Path(__file__)):
             raise ValueError('commit the current recipe before preparing a build')
         for name in ['uno508','docs508','icons']:
