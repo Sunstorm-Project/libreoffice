@@ -33,15 +33,20 @@ def check_headers(src, dest, stem, sectioned, ordinary):
         raise ValueError(('missing document header',stem))
 
 
-def split(dest, config, filters, package):
+def split(dest, config, filters, package, *, overlays_only=False):
     os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
     import desktop251 as desk
     dest.mkdir()
     src = Path('/src')
     build = Path.cwd()
     root = build/'workdir/CxxObject'
-    changes = {'libpackage2.so': package/'package.list', 'libxstor.so': package/'xstor.list',
-               'libfilterconfiglo.so': filters/'objects.list'}
+    changes = {'libxstor.so': package/'xstor.list'}
+    units = targets
+    if overlays_only:
+        units = {name:targets[name] for name in ('libucpfile1.so','libxstor.so')}
+    else:
+        changes.update({'libpackage2.so': package/'package.list',
+                        'libfilterconfiglo.so': filters/'objects.list'})
     sources = {}
     directory = Path('ucb/source/ucp/file')
     overlay = runpy.run_path(str(media/'file-properties251.py'))['overlay']
@@ -51,7 +56,7 @@ def split(dest, config, filters, package):
     storage_units = {}
     storage_plain = []
     file_plain = []
-    for name in targets:
+    for name in units:
         base = desk.liblists[name]
         order = [Path(o).relative_to(root) for o in base.read_text().split()]
         active = [Path(o) for o in changes.get(name, base).read_text().split()]
@@ -88,7 +93,7 @@ def split(dest, config, filters, package):
     (dest/'plain.list').write_text(''.join(str(p)+'\n' for p in file_plain))
     (dest/'xstor-plain.list').write_text(''.join(str(p)+'\n' for p in storage_plain))
     tools = runpy.run_path(str(media/'desktop-objects251.py'))
-    commands = tools['recipes'](set(sources), src, build, dest/'commands', targets.values())
+    commands = tools['recipes'](set(sources), src, build, dest/'commands', units.values())
     for stem, path in sources.items():
         cmd = commands[stem]
         cmd[cmd.index('-c')+1] = path

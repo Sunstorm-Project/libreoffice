@@ -60,17 +60,26 @@ def verify(folder, program):
             raise ValueError(('wrong document code', name))
 
 
-def build(dest, provider, config, filters, package, locale):
+def build(dest, provider, config, filters, package, locale, *, overlays_only=False):
     os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
     import desktop251 as desk
     dest.mkdir()
     desk.logs = dest/'logs'
     desk.logs.mkdir()
     # Check membership against gbuild before installing any replacement lists.
-    objects['split'](dest/'objects', config, filters, package)
-    lists = (config/'objects.list', filters/'objects.list', package/'package.list',
-             dest/'objects/xstor-plain.list', locale/'main.list')
-    desk.liblists.update(zip(docs, lists, strict=True))
+    objects['split'](dest/'objects', config, filters, package, overlays_only=overlays_only)
+    lists = {'libconfigmgrlo.so':config/'objects.list',
+             'libxstor.so':dest/'objects/xstor-plain.list'}
+    if overlays_only:
+        place = ('libucpfile1.so', 'libxstor.so', 'libconfigmgrlo.so')
+    else:
+        lists.update({'libfilterconfiglo.so':filters/'objects.list',
+                      'libpackage2.so':package/'package.list',
+                      'libi18npoollo.so':locale/'main.list'})
+        if set(lists) != set(docs):
+            raise ValueError('review document service lists')
+        place = ordered
+    desk.liblists.update(lists)
     start = desk.start
     hint = desk.module_hint(dest, media)
     original = desk.flags
@@ -96,10 +105,12 @@ def build(dest, provider, config, filters, package, locale):
         return full
 
     for name in docs:
+        if name not in lists:
+            continue
         for mode in ('control', 'unwind', 'shared'):
             link(mode, name)
     weights = profiles()
-    for name in ordered:
+    for name in place:
         if name == 'libucpfile1.so':
             # Compare ordered code against the same active source overlay.
             desk.liblists[name] = dest/'objects/plain.list'

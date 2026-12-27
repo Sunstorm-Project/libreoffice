@@ -21866,3 +21866,36 @@ read retained one live owner. The test counts Access references separately
 from node references. Neither the sample mix nor the count predicts RAM
 or disk savings on Solaris. Exercise the integrated configuration library
 with the path checks above and with actual editor preference overrides.
+
+### Combined document rebuild after package 508
+
+Select on the host with the directory containing inputs508 and build508.
+Transfer the reference directory to the cross builder with the media
+sources. Use a fresh output directory and the existing 508 configuration
+tree and stream-buffer list.
+
+    python3 -IB "$media/document-batch251.py" select "$stage" "$reference"
+    python3 -IB "$media/document-batch251.py" build "$reference" "$work/documents" /tmp/shared508.VAK8Klc5/config /tmp/buff141.ihLCmDyN
+
+The batch uses all 31 configuration, 14 file and nine storage units.
+Each has both a plain and a sectioned build. This leaves 55 unrelated
+units from the 109-unit placement pass untouched. The ordinary full
+document-link251.py entry point still builds the complete set. Preserve
+all unrelated document inputs when combining the changes with the
+desktop, UNO, font, private runtime and plugin outputs.
+
+Review the three reported SHA-256 pairs against the links and placement
+logs before updating shared-unwind251.py. For configuration and storage
+the first file in the pair is the new shared link. For libucpfile1.so
+it is the existing runtime/services/shared link. The second file is
+always the new ordered link. Check changes/SHA256SUMS in its own folder
+and merge the eleven listed files into a fresh copy of inputs508.
+The batch does not change staging pins. Run the integrated stage and the
+eight-library document-link251.py verify check on the actual program.
+
+Host reference selection verified both manifests, the five document
+service frame sets and eight installed code sections. The interface
+check accepted the archived 506 to 508 configuration transition in all
+four modes and rejected unchanged ordered code for all three candidates.
+These checks exercised archived links only. The cross build, integrated
+package verification and Solaris workflow remain pending.
