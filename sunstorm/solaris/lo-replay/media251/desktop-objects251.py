@@ -345,6 +345,17 @@ def refresh_motif(src, generated):
         shutil.copyfile(here/header, generated/header)
 
 
+def refresh_text(src, generated, recipes=here):
+    runpy.run_path(str(recipes/'script-runs251.py'))['apply'](src, generated)
+    # A captured fontconfig.cxx can predate the one-time language index.
+    font = runpy.run_path(str(recipes.parent/'font-demand.py'))
+    (generated/'fontconfig.cxx').write_text(font['discover']((src/font['fonts']).read_text()))
+    # Recreate the AutoCorrect overlay from the current upstream source.
+    # Older profile archives contain the pre-compaction implementation.
+    ac = runpy.run_path(str(recipes/'input-demand251.py'))['autocorrect']
+    (generated/'svxacorr.cxx').write_text(ac((src/'editeng/source/misc/svxacorr.cxx').read_text()))
+
+
 def rebuild(pack, src, build, out, jobs):
     fixed, generated = pack/'fixed', out/'sources'
     work, units = inventory(fixed)
@@ -352,10 +363,7 @@ def rebuild(pack, src, build, out, jobs):
         raise ValueError('saved object in source pack')
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
-    runpy.run_path(str(here/'script-runs251.py'))['apply'](src, generated)
-    # A captured fontconfig.cxx can predate the one-time language index.
-    font = runpy.run_path(str(here.parent/'font-demand.py'))
-    (generated/'fontconfig.cxx').write_text(font['discover']((src/font['fonts']).read_text()))
+    refresh_text(src, generated)
     refresh_motif(src, generated)
     refresh_menus(generated)
     # Use the packaged command data with the current framework implementation.
@@ -367,10 +375,6 @@ def rebuild(pack, src, build, out, jobs):
     backup = runpy.run_path(str(here/'backup-memory251.py'))['edit']
     (generated/'backupfilehelper.cxx').write_text(backup(
         (src/'comphelper/source/misc/backupfilehelper.cxx').read_text()))
-    # Recreate the AutoCorrect overlay from the current upstream source.
-    # Older profile archives contain the pre-compaction implementation.
-    ac = runpy.run_path(str(here/'input-demand251.py'))['autocorrect']
-    (generated/'svxacorr.cxx').write_text(ac((src/'editeng/source/misc/svxacorr.cxx').read_text()))
     subprocess.run([sys.executable, here/'config-demand251.py', '--sources', src,
                     generated/'config'], check=True)
     subprocess.run([sys.executable, here/'lingu-demand251.py', '--sources', src, generated/'language'],

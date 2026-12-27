@@ -21381,3 +21381,38 @@ copies the captured mandatory-base reader adapter and typemanager
 source together so the quoted include selects the current graph.
 Verify the trial object and all three helper links in the combined
 build. The generated-header and target checks remain pending.
+
+### Desktop rebuild against profile 508
+
+Run `python3 -IB check-desktop-batch251.py "$up"` from media251 with the
+LibreOffice source tree at bed95d99799e0a4b443f92f450857bdbc593b28c.
+The host check uses real source generation and a simulated compiler. It
+checks command routing, rejection of a stale baseline, profile isolation
+and the replacement receipt. It cannot establish SPARC object identity.
+
+For the cross-build, export the following paths from the lo-replay directory
+at 3a18629d60e8b36820f62a896539eed28528bb6e into "$old", preserving their
+relative paths.
+
+* font-demand.py and cache-budget.py
+* media251/autocorrect251.py, input-demand251.py, script-runs251.py,
+  layout-storage251.py and path-storage251.py (all under media251)
+
+Run from the current media251 tree with its parent scripts and desktop
+lists present. Use a fresh destination outside the original profile.
+
+```sh
+commands=/tmp/objects367.Ek26qYpA/release/desktop/commands
+base508=/tmp/shared508.VAK8Klc5
+python3 -IB desktop-batch251.py /src "$old/media251" "$work/desktop" \
+    --build /tmp/check "$commands" "$base508/desktop/profile" --jobs 2
+```
+
+The batch and full builds share the text source generator. Only
+CommonSalLayout, TextLayoutCache, fontconfig, svxacorr and pathsettings
+may change. The fontcache, pathoptions, loadenv and LRU inputs must remain
+identical. Each control object must reproduce its profile 508 counterpart
+byte for byte and each trial must differ. Use "$work/desktop/profile"
+directly for linking after successful completion. Preserve
+"$work/desktop/objects.tsv" with the build records. The receipt records
+old and new SHA-256 digests and profile paths. Runtime costs remain unmeasured.
