@@ -7,6 +7,7 @@ struct tool_palette251 {
     Colormap map;
     unsigned long pixels[16];
     unsigned owners;
+    unsigned short held;
     Pixmap icons[sizeof(bits251)/sizeof(bits251[0])];
 };
 static struct tool_palette251 *palettes251;
@@ -21,14 +22,50 @@ static unsigned char nearest_color251(const XColor *colors,int n,int r,int g,int
     }
     return index;
 }
+static void free_inks251(struct tool_palette251 *p) {
+    unsigned long refs[15];
+    int i,count=0;
+    for(i=1;i<=15;i++)
+        if(p->held & (1u<<i)) refs[count++]=p->pixels[i];
+    if(count) XFreeColors(display,p->map,refs,count,0);
+}
 static int match_icons251(struct tool_palette251 *p) {
     XColor colors[256];
     int i,n=DefaultVisualOfScreen(p->screen)->map_entries;
     if(n<1 || n>256 || p->pixels[0]>=(unsigned)n) return 0;
     for(i=0;i<n;i++) colors[i].pixel=i;
     if(!XQueryColors(display,p->map,colors,n)) return 0;
-    for(i=0;i<15;i++)
-        p->pixels[i+1]=nearest_color251(colors,n,rgb251[i][0],rgb251[i][1],rgb251[i][2]);
+    /* A query includes unowned cells and other clients' writable cells.
+       Retain each selected RGB through XAllocColor, using only its returned
+       pixel. A full map can still share matching read-only colors. */
+    for(i=0;i<n;i++) colors[i].flags=0;
+    for(i=1;i<=15;i++) {
+        const unsigned char *rgb=rgb251[i-1];
+        for(;;) {
+            int k,j;
+            XColor c;
+            if(!n) return 0;
+            k=nearest_color251(colors,n,rgb[0],rgb[1],rgb[2]);
+            c=colors[k];
+            if(c.flags) {
+                p->pixels[i]=p->pixels[(unsigned char)c.flags];
+                break;
+            }
+            if(XAllocColor(display,p->map,&c)) {
+                p->pixels[i]=c.pixel;
+                p->held|=1u<<i;
+                colors[k].flags=(char)i;
+                break;
+            }
+            /* Discard this unavailable RGB for all remaining icons.
+               Preserve ascending pixel order for equal distances. */
+            c=colors[k];
+            for(j=k+1;j<n;j++)
+                if(colors[j].red!=c.red || colors[j].green!=c.green || colors[j].blue!=c.blue)
+                    colors[k++]=colors[j];
+            n=k;
+        }
+    }
     return 1;
 }
 static struct tool_palette251 *acquire_palette251(Widget parent) {
@@ -48,7 +85,7 @@ static struct tool_palette251 *acquire_palette251(Widget parent) {
     p->screen=screen;
     p->map=map;
     p->pixels[0]=bg;
-    if(!match_icons251(p)) {free(p);return NULL;}
+    if(!match_icons251(p)) {free_inks251(p);free(p);return NULL;}
     p->owners=1;
     p->next=palettes251;
     palettes251=p;
@@ -63,6 +100,7 @@ static void release_palette251(struct tool_palette251 *p) {
             *link=p->next;
             for(i=0;i<sizeof(p->icons)/sizeof(p->icons[0]);i++)
                 if(p->icons[i]) XFreePixmap(display,p->icons[i]);
+            free_inks251(p);
             break;
         }
     free(p);

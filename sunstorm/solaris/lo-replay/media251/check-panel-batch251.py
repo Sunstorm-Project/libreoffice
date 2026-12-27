@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Replay display generation, object routing and the permitted SDK import on the host."""
+import copy
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+ops = runpy.run_path(str(here/'panel-batch251.py'))
+stage = runpy.run_path(str(here/'stage-integrated251.py'))
+image,contract = stage['audit']['Image'],stage['motif_contract']
+root,listing,display,original,assets = map(lambda p:Path(p).resolve(strict=True),sys.argv[1:])
+name = ops['plugin']
+baseline = root/'inputs508/native'/name
+assert ops['digest'](baseline)==ops['old']
+assert ops['digest'](assets/'icons251.h')==ops['icons']
+assert (assets/'toolbar251.hxx').read_bytes()==(here/'toolbar251.hxx').read_bytes()
+paths = ops['inventory'](listing)
+with tempfile.TemporaryDirectory() as scratch:
+    tmp = Path(scratch)
+    subprocess.run([sys.executable,'-IB',here/'native-gen251.py','--display',display],
+                   cwd=tmp,check=True)
+    expected = runpy.run_path(str(here/'display-colors251.py'))['transform'](original.read_text())
+    assert (tmp/'native-saldisp.cxx').read_text()==expected
+    assert len(list(tmp.iterdir()))==1
+    for bad in (paths[:-1], paths+[paths[0]], [p.with_name('fill-widget251.o')
+                if p.name=='fresh.o' else p for p in paths]):
+        f = tmp/'list'
+        f.write_text('\n'.join(map(str,bad)))
+        try:
+            ops['inventory'](f)
+        except ValueError:
+            continue
+        raise AssertionError('accepted bad object list')
+sdk = [root/'toolchain/openwin/lib']
+old = image(root/'inputs508/runtime/fonts/shared'/name)
+panel = image(baseline)
+contract(old,panel,sdk)
+trial = copy.copy(panel)
+trial.refs = panel.refs | {'XFreeColors'}
+contract(panel,trial,sdk)
+contract(old,trial,sdk)
+for extra,dirs in [(set(),[]),({'XUnexpected251'},sdk)]:
+    trial.refs = panel.refs | {'XFreeColors'} | extra
+    try:
+        contract(old,trial,dirs)
+    except ValueError as error:
+        assert 'unexpected Motif imports' in str(error)
+    else:
+        raise AssertionError('accepted wrong plugin dependency')
+print('Matched generated X11 source, 33-object list, icon assets and 508 baseline. Checked simulated SDK import.')

@@ -25,7 +25,29 @@ static Screen mock_screen,second_screen;
 static Screen *screen_value=&mock_screen;
 static Pixel background=191;
 static Colormap cmap=1;
-static int freed,deny;
+static int freed,deny,requests,full,live,release_batches;
+static int pins[3][256];
+static int hold_color(Colormap map,XColor *c) {
+    ++requests;
+    assert(map==cmap && c->pixel<256);
+    if(full==2 || (full==1 && c->pixel!=77)) return 0;
+    if(full==1) c->pixel=197; /* server can return a different pixel */
+    ++pins[map][c->pixel];
+    ++live;
+    return 1;
+}
+static void drop_colors(Colormap map,unsigned long *pixels,int count) {
+    int i;
+    assert(count>0 && count<=15);
+    ++release_batches;
+    for(i=0;i<count;++i) {
+        assert(pixels[i]<256 && pins[map][pixels[i]]>0);
+        --pins[map][pixels[i]];
+        --live;
+    }
+}
+#define XAllocColor(d,m,c) hold_color(m,c)
+#define XFreeColors(d,m,p,n,mask) drop_colors(m,p,n)
 static struct { int map_entries; } visual={256};
 static int query_colors(Colormap map,XColor *c,int n) {
     int i;
@@ -136,7 +158,7 @@ int main(void) {
     visual.map_entries=256;
     p=acquire_palette251(NULL);
     q=acquire_palette251(NULL);
-    assert(p && p==q && queries==1);
+    assert(p && p==q && queries==1 && live==15 && requests==15);
     assert(!icon251(p,-1) && !icon251(p,n));
     for(fail=1;fail<=3;++fail) {
         assert(!icon251(p,0));
@@ -147,7 +169,7 @@ int main(void) {
     assert(images==1 && contexts==1 && uploads==n);
     finish_icons251();
     release_palette251(p);
-    assert(!freed && queries==1);
+    assert(!freed && queries==1 && live==15 && !release_batches);
     for(i=0;i<n;++i) assert(icon251(q,i)==(unsigned long)(100+i));
     assert(!images && !contexts && uploads==n);
     background=192;
@@ -164,12 +186,16 @@ int main(void) {
     release_palette251(q);
     release_palette251(t);
     release_palette251(r);
-    assert(!palettes251 && freed==n+3);
+    assert(!palettes251 && freed==n+3 && live==0 && release_batches==4);
     assert(!images && !contexts);
     p=acquire_palette251(NULL);
     assert(icon251(p,0));
     finish_icons251();
     detach_palettes251();
+    /* XtCloseDisplay reclaims every old reference before the next display. */
+    assert(live==15);
+    memset(pins,0,sizeof(pins));
+    live=0;
     q=acquire_palette251(NULL);
     assert(p!=q && icon251(q,0));
     release_palette251(p);
@@ -178,6 +204,20 @@ int main(void) {
     release_palette251(q);
     assert(!palettes251 && freed==n+4);
     check_toolbar();
+    assert(!live && !palettes251);
+    /* One shareable cell on an otherwise writable map. The server may
+       move the selected RGB, and the reference must be shared. */
+    full=1;
+    requests=0;
+    p=acquire_palette251(NULL);
+    assert(p && live==1 && requests<=16);
+    for(i=1;i<=15;i++) assert(p->pixels[i]==197);
+    release_palette251(p);
+    assert(!live && !palettes251);
+    full=2;
+    requests=0;
+    assert(!acquire_palette251(NULL));
+    assert(requests==16 && !live && !palettes251);
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:

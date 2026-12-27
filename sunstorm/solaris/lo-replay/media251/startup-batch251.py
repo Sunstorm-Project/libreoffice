@@ -123,14 +123,14 @@ def build(ref, out, previous, reader, manager, commands, service, bases, package
 
 
 def stage(out, inputs, target):
-    transfer(out,inputs,target,None)
+    transfer(out,inputs,target,None,None)
 
 
-def combined(out, inputs, target, editors):
-    transfer(out,inputs,target,editors)
+def combined(out, inputs, target, editors, panel):
+    transfer(out,inputs,target,editors,panel)
 
 
-def transfer(out, inputs, target, editors):
+def transfer(out, inputs, target, editors, panel):
     import shutil
     import tempfile
     require(inputs.name=='inputs508' and not target.exists() and not target.is_symlink()
@@ -146,6 +146,8 @@ def transfer(out, inputs, target, editors):
             shutil.copyfile(src,copy/key)
         verify(out,copy,installed=True,hashes=inputs.parent/'inputs508.sha256')
         if editors is not None:
+            native = runpy.run_path(str(here/'panel-batch251.py'))
+            native['install'](panel,copy,inputs.parent/'toolchain/openwin/lib')
             op = runpy.run_path(str(here/'editor-batch251.py'))
             op['install'](editors,copy,inputs.parent/'build508/tree'/uno['program'])
         copy.rename(target)

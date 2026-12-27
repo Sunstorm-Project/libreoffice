@@ -21626,17 +21626,17 @@ failed allocations. Both non-PseudoColor paths made two calls. The
 generator rejected a changed ramp. The icon test passed under host
 sanitizers for all 132 images, shared and distinct palettes, failed
 queries, invalid visual sizes, nearest-color ties and teardown.
-Toolbar icons now use one XQueryColors per palette and share the Motif
-canvas distance function. They acquire no color references. The
-original exact Motif import check is restored.
+The first toolbar trial used one XQueryColors per palette and shared
+the Motif canvas distance function. Its sampled cells could be reassigned
+by another client. The combined build below retains selected colors.
+The allocation table above covers only the VCL and Cairo loops.
 
-Rebuild with fill251.sh including display-colors251.py, native-gen251.py,
-the new icon header and native-canvas251.inc. The link replaces the
-old native-saldisp.o with the regenerated object. Verify the actual
+For the combined SS2 build use panel-batch251.py below to replace the
+display and both toolbar objects on the active list. Keep fill251.sh
+for its earlier standalone experiment. Verify the actual
 Cairo build, X11 request counts, desktop and document color fidelity
 on the 8-bit guest with normal and full colormaps. Check the toolbar
-after opening and closing other applications because sampled cells
-may be reassigned. No SPARC latency, CPU, memory or paging reduction
+after opening and closing other applications and after a palette change. No SPARC latency, CPU, memory or paging reduction
 has been verified.
 
 ### Native canvas, list and caption painting
@@ -22396,20 +22396,30 @@ initializers. Both Calc symbol maps must reproduce the archived 508
 binaries using the 492 lists. Check the constructor plans, symbol
 contracts and dependency order for both replacement links.
 
+Before transfer, generate the icons as described in the toolbar check
+using the 508 office directory. Supply icons251.h and toolbar251.hxx as
+"$icons". Use the deployed 502 object list, which includes the 460 dtwm
+fix, the 502 canvas callback interface and the shared font provider.
+
+    python3 -IB "$media/panel-batch251.py" \
+        /tmp/routes502.U72diDOw/plugin/trial/linked/objects.list "$icons" \
+        /tmp/share198.03ipFELS/shared/libstdc++.so.6 \
+        /tmp/font197.Gdv6WLRU/shared "$work/panel"
+
+Transfer panel/SHA256SUMS and panel/trial/libvclplug_genlo.so.
 Transfer the editors directory with its manifest and retain both object
 receipts, link maps and logs. For the combined build use the following
 command in place of the standalone startup transfer. Start with the
 original archive and an absent target.
 
     python3 -IB "$media/startup-batch251.py" combined "$startup" \
-        "$stage/inputs508" "$stage/inputs511" "$work/editors"
+        "$stage/inputs508" "$stage/inputs511" "$work/editors" "$work/panel"
 
-The new input directory becomes visible only after both transfers,
+The new input directory becomes visible only after all three transfers,
 Calc placement and desktop class checks succeed. The placement pass
 regenerates the original group before replacing Calc. It rejects any
 change to the core, Writer, Draw or the definition index marker.
-Keep the later native plugin replacement, lookup order refresh and
-integrated package verification steps.
+Keep the later lookup order refresh and integrated package verification steps.
 
 On the Mac run the following from media251 with the archived inputs.
 
@@ -22423,3 +22433,34 @@ It matched all five target binaries including regenerated Calc placement,
 checked 6,601 desktop class pointers and rejected a missing manifest
 entry and stale transfer. These were historical SPARC files. Cross-linking
 the new desktop and spreadsheet changes and measuring them remain pending.
+
+
+### Stable icon pixels on the CDE colormap
+
+The Motif toolbar retains each selected color through XAllocColor.
+The returned pixel can differ from the queried cell. On a full map,
+a failed RGB is removed from the candidates and the distance search
+continues among the remaining colors. With no shareable cell the panel
+reports failure. Shared bars hold one set of at most 15 references
+per palette and release them together after the last owner closes.
+A detached display relies on XtCloseDisplay to release its resources.
+The temporary color list stays on the stack. The palette retains a
+two-byte ownership mask plus any structure padding. The initial search
+adds synchronous X requests, including possible rejected requests.
+
+Use the 502 objects.list from the command above and the archived
+/out/media251/gen251/saldisp.cxx and /out/media251/native-saldisp.cxx
+as the source and generated display inputs on the host.
+
+    python3 -IB check-panel-batch251.py "$stage" "$listing" "$source" "$generated" "$icons"
+    python3 -IB check-icon-upload251.py "$icons"
+    python3 -IB check-native-paint251.py
+
+The host reproduced the display source except for the reviewed ramp
+removal, verified the asset and plugin hashes, rejected three stale
+object lists and checked the simulated XFreeColors addition against
+Solaris libX11.so.4. The icon fixture covered all 132 images, a full
+map with one shareable RGB returned at another pixel, a map denying
+every request, shared references and detached display cleanup.
+The native paint and VCL/Cairo allocation probes passed. Cross-compile,
+actual server colors, first-paint time, paging and RAM remain unverified.

@@ -1,7 +1,12 @@
 from pathlib import Path
 import runpy
+import sys
 m=Path.cwd()
-s=runpy.run_path('display-colors251.py')['transform'](Path('gen251/saldisp.cxx').read_text())
+only = len(sys.argv)==3 and sys.argv[1]=='--display'
+if not only and len(sys.argv)!=1:
+    raise SystemExit('usage: native-gen251.py [--display SALDISP_CXX]')
+source = Path(sys.argv[2]) if only else m/'gen251/saldisp.cxx'
+s=runpy.run_path(str(Path(__file__).with_name('display-colors251.py')))['transform'](source.read_text())
 marker='SalX11Display::~SalX11Display()\n{'
 assert s.count(marker)==1
 s=s.replace(marker,'''extern "C" {
@@ -28,10 +33,6 @@ int native_register() {
         uiFD=-1;
         native_stop();
     }''')
-old=Path('gen251/objects.list').read_text()
-a=str(m/'gen251/saldisp.o')
-assert old.count(a)==1
-Path('native-gen.list').write_text(old.replace(a,str(m/'native-saldisp.o'))+'\n'+str(m/'native-panel.o')+'\n'+str(m/'native-widget.o')+'\n'+str(m/'native-drop251.o')+'\n')
 # Run after XIM filtering and resolve both the frame and shell window.
 marker='            pFrame->Dispatch( pEvent );'
 assert s.count(marker)==2
@@ -51,6 +52,12 @@ s='#include "sunkeys251.h"\n'+s.replace(marker,marker+'''
         *pUnmodifiedKeySym=sun251_key(*pUnmodifiedKeySym,label);
     }''')
 Path('native-saldisp.cxx').write_text(s)
+if only:
+    sys.exit(0)
+old=Path('gen251/objects.list').read_text()
+a=str(m/'gen251/saldisp.o')
+assert old.count(a)==1
+Path('native-gen.list').write_text(old.replace(a,str(m/'native-saldisp.o'))+'\n'+str(m/'native-panel.o')+'\n'+str(m/'native-widget.o')+'\n'+str(m/'native-drop251.o')+'\n')
 frame=Path('/src/vcl/unx/generic/window/salframe.cxx').read_text()
 marker='void X11SalFrame::UpdateSettings( AllSettings& rSettings )'
 assert frame.count(marker)==1
