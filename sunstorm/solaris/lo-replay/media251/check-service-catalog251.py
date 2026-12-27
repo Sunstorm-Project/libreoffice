@@ -150,9 +150,20 @@ int main(){
                && index.components[1].end==4 && index.components[2].end==5);
         auto live=index.first(grouped,u"stay");
         assert(live && live->origin==10000);
-        index.retireUnused(u"stale");
-        index.retireUnused(u"stale");
-        assert(index.removed==2 && index.first(grouped,u"stay")==live);
+        unsigned visited=0;
+        index.visitActive251([&](auto const& e){assert(e==live);++visited;});
+        assert(visited==1 && grouped.namedImplementations.empty());
+        try {
+            index.retireOrigin251(u"stale",[](auto const&){throw 1;});
+            assert(false);
+        } catch (int) {}
+        assert(index.first(grouped,u"stay")==live);
+        std::vector<C::Entry> held;
+        index.retireOrigin251(u"stale",[&](auto const& e){held.push_back(e);});
+        index.retireOrigin251(u"stale",[](auto const&){assert(false);});
+        index.visitActive251([](auto const&){assert(false);});
+        assert(index.removed==3 && !index.first(grouped,u"stay"));
+        assert(held.size()==1 && held[0]==live);
         assert(!index.first(grouped,u"early") && !index.first(grouped,u"last"));
         assert(index.first(grouped,u"middle")->origin==7);
         assert(index.first(grouped,u"also")->origin==7);
@@ -377,16 +388,20 @@ int main(){
     assert(missing.empty() && data.namedImplementations.empty());
     auto first=cat.first(data,u"test.two");
     assert(first && first->name==u"test.one" && cat.first(data,u"test.one")==first);
-    assert(data.namedImplementations.size()==1);
+    assert(data.namedImplementations.empty() && cat.active.size()==1);
     cat.singletons(data);
-    assert(data.namedImplementations.size()<origins.size());
+    assert(data.namedImplementations.empty() && cat.active.size()<origins.size());
     auto materialized=cat.opened;
     cat.singletons(data);
     assert(cat.opened==materialized && available(cat,data)==names);
     auto check = [&](auto const& expected, D::Providers const& actual){
         assert(expected.size()==actual.size());
-        for(size_t j=0;j<expected.size();++j)
-            assert(actual[j]==data.namedImplementations.at(expected[j]));
+        for(size_t j=0;j<expected.size();++j){
+            if(data.catalog251){
+                auto row=data.catalog251->named(expected[j]);
+                assert(row && row->opened && actual[j]==data.catalog251->active[row->detail]);
+            } else assert(actual[j]==data.namedImplementations.at(expected[j]));
+        }
     };
     for(auto const& [key,list]:singletons)check(list,data.singletons.at(key));
     for(auto const& [key,list]:services){
@@ -402,8 +417,14 @@ int main(){
         assert(f->name==(services.count(key)?services.at(key).front():key));
         (void)id;
     }
-    assert(cat.active.size()==data.namedImplementations.size() && cat.active.size()>128);
-    auto old=data.namedImplementations;
+    assert(data.namedImplementations.empty() && cat.active.size()>128);
+    decltype(data.namedImplementations) old;
+    cat.visitActive251([&](auto const& e){assert(old.emplace(e->name,e).second);});
+    assert(old.size()==cat.active.size());
+    data.namedImplementations.emplace(first->name,first);
+    try {data.expand251();assert(false);} catch (css::uno::RuntimeException const&) {}
+    assert(data.catalog251 && data.namedImplementations.size()==1 && data.services.empty());
+    data.namedImplementations.clear();
     data.expand251();data.expand251();
     assert(!data.catalog251 && data.namedImplementations.size()==origins.size());
     for(auto const& [key,p]:old)assert(data.namedImplementations.at(key)==p);
@@ -441,10 +462,11 @@ int main(){
     D::Providers snapshot;
     ix.enumerate(mix,u"shared",snapshot);
     assert(snapshot.size()==2 && snapshot[0]==chosen && snapshot[1]==ext);
-    ix.retireUnused(u"stale");
+    ix.retireOrigin251(u"stale",[](auto const&){assert(false);});
     assert(!ix.first(mix,u"gone") && !ix.named(u"unused"));
-    assert(ix.retire(u"local") && !ix.retire(u"local"));
-    mix.namedImplementations.erase(u"local");
+    C::Entry removed;
+    assert(ix.retire(u"local",&removed) && removed==chosen && !ix.retire(u"local"));
+    assert(mix.namedImplementations.size()==1 && mix.namedImplementations.at(u"late")==ext);
     auto remaining=available(ix,mix);
     assert(remaining.count(u"shared") && !remaining.count(u"gone"));
     assert(ix.first(mix,u"shared")==ext && !ix.first(mix,u"local"));

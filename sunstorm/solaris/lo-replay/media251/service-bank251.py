@@ -329,16 +329,52 @@ def catalog(program, collision=False):
             components.back().end = rows.size();
         auto& row = rows.back();''')
     replace('std::move(id), row.origin,', 'std::move(id), originFor(index),')
-    section('    void retireUnused(', '    // Zero means no explicit constructor.', '''    void retireUnused(OUString const& uri) {
+    # The compact directory already owns the implementation name. Leave
+    # namedImplementations for external registrations until full expansion.
+    replace('        if (!data.namedImplementations.emplace(entry->name, entry).second)',
+            '''        if (!data.namedImplementations.empty() &&
+            data.namedImplementations.find(entry->name) != data.namedImplementations.end())''')
+    replace('    ImplementationMap values;\n    for (std::size_t i = 0;',
+            '''    auto named251 = namedImplementations;
+    ImplementationMap values;
+    for (std::size_t i = 0;''')
+    replace('        for (auto const& name : impl->services)',
+            '''        if (!named251.emplace(impl->name, impl).second)
+            throw css::uno::RuntimeException(u"duplicate service record"_ustr);
+        for (auto const& name : impl->services)''')
+    replace('    services.swap(values);', '''    namedImplementations.swap(named251);
+    services.swap(values);''')
+    section('    bool retire(', '    // Zero means no explicit constructor.', '''
+    template<class F> void visitActive251(F visit) const {
+        for (auto const& entry : active)
+            if (entry) visit(entry);
+    }
+    bool retire(OUString const& name, Entry* hold = nullptr) {
+        auto row = named(name);
+        if (!row) return false;
+        if (row->opened) {
+            auto& entry = active[row->detail];
+            if (hold) *hold = std::move(entry);
+            else entry.reset();
+        }
+        row->retired = true;
+        ++removed;
+        return true;
+    }
+    template<class F> void retireOrigin251(OUString const& uri, F release) {
         Index begin = 0;
         for (auto const& component : components) {
             if (component.origin->rdbFile == uri) {
                 for (Index i = begin; i < component.end; ++i) {
                     auto& row = rows[i];
-                    if (!row.opened && !row.retired) {
-                        row.retired = true;
-                        ++removed;
+                    if (row.retired) continue;
+                    if (row.opened) {
+                        auto& entry = active[row.detail];
+                        release(entry);
+                        entry.reset();
                     }
+                    row.retired = true;
+                    ++removed;
                 }
             }
             begin = component.end;
@@ -569,6 +605,57 @@ def parser(text):
     return text.replace('attrName.isEmpty()', 'attribute.empty()')
 
 
+def active_owners(text):
+    def replace(old, new):
+        nonlocal text
+        if text.count(old) != 1:
+            raise ValueError('review service lifetime '+old[:60])
+        text = text.replace(old, new)
+
+    # Collect under the same locks as the ordinary named map. The manager
+    # still swaps all ownership to clear before releasing the lock.
+    start = text.index('        for (const auto& rEntry : data_.namedImplementations)')
+    end = text.index('        for (const auto& rEntry : data_.dynamicImplementations)', start)
+    old = text[start:end]
+    body = old[old.index('            assert(rEntry.second);'):].removesuffix('        }\n')
+    if (not old.endswith('        }\n') or old.count('rEntry.second') != 6
+            or 'rEntry.second->runtime->disposeInstance' not in body):
+        raise ValueError('review service disposal')
+    replace(old, '''        auto collect251 = [&](auto const& entry251) {
+''' + body.replace('rEntry.second', 'entry251') + '''        };
+        if (data_.catalog251)
+            data_.catalog251->visitActive251(collect251);
+        for (const auto& rEntry : data_.namedImplementations)
+            collect251(rEntry.second);
+''')
+    # Retain removed objects until the caller has released the manager
+    # lock. Only singleton aliases are mirrored in the mutable maps.
+    replace('                data_.catalog251->retireUnused(rUri);',
+            '''                data_.catalog251->retireOrigin251(rUri, [&](auto const& entry251) {
+                    clear.push_back(entry251);
+                    removeFromImplementationMap(
+                        &data_.singletons, entry251->singletons, entry251);
+                });''')
+    replace('''                    if (!data_.catalog251 || !data_.catalog251->retire(j->first))
+                        removeFromImplementationMap(
+                            &data_.services, j->second->services, j->second);''',
+            '''                    removeFromImplementationMap(
+                        &data_.services, j->second->services, j->second);''')
+    replace('        bool indexed251 = data_.catalog251 && data_.catalog251->retire(name);',
+            '''        if (data_.catalog251 && data_.catalog251->retire(name, &clear)) {
+            if (clear)
+                removeFromImplementationMap(&data_.singletons, clear->singletons, clear);
+            return;
+        }''')
+    replace('            if (indexed251)\n                return;\n', '')
+    replace('''        if (!indexed251)
+            removeFromImplementationMap(
+                &data_.services, i->second->services, i->second);''',
+            '''        removeFromImplementationMap(
+            &data_.services, i->second->services, i->second);''')
+    return text
+
+
 def generate(program, source, target):
     text = source.read_text()
     original = (here.parent/'service-catalog.inc').read_text()
@@ -595,7 +682,7 @@ def generate(program, source, target):
         (void)written;
     }
     return names251;''')
-    target.write_text(parser(text.replace(original, catalog(program))))
+    target.write_text(parser(active_owners(text).replace(original, catalog(program))))
 
 
 def verify(program):

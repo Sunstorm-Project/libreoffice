@@ -21679,3 +21679,33 @@ providers. Each editor rejected mutations to the flag, length, terminator,
 symbol size and relocation offset. Repeat the complete paired package
 checks with the new links and exercise string construction, copying,
 editing and save/reopen on Solaris. No measured paging or RAM saving yet.
+
+### One owner list for indexed UNO services
+
+Generate the service manager from the same source as helper-build251.py.
+The compact catalog already holds the open implementation objects. Its
+disposal walk now visits the live entries directly. Mutable registrations
+keep their named map. Only an explicit expansion or a legacy registry
+builds both complete maps. Removal retains the old objects past the lock
+and removes singleton aliases without opening other implementation rows.
+
+Run check-service-catalog251.py with the staged program directory and
+`--bench` followed by the 860bd1f80 service-bank251.py with its companion
+files. Against build 508's two registries, the host ASan and UBSan run
+covered all 1,963 records, forced collisions, shared registrations,
+retirement by name and URI, snapshots, enumeration, failed expansion and
+retry. The host generated the manager from the upstream service source
+after service-storage, service-names and service-catalog.
+
+Both benchmark variants opened the same 114 of 871 implementations.
+The control kept 29 named map entries after singleton registration and
+114 after the probe. The candidate kept zero at both points. In 1,000
+host iterations per variant, median singleton and first probe CPU times
+went from 27 and 67 microseconds to 22 and 52. Ten repeats took 83
+microseconds in both. These counts describe the host catalog fixture.
+The map type and allocator differ from Solaris.
+
+Run check-service-xml251.sh with both linked managers. Exercise removal
+of live singleton owners and shutdown after partial startup, editing and
+save/reopen. Verify callbacks and release ordering with the real manager.
+No SPARC memory, CPU or paging change has been established.

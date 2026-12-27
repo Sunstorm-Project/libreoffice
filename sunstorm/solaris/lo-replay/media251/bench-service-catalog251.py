@@ -36,6 +36,7 @@ int main(){
         cat.singletons(data);
         auto init=std::clock();
         auto first=cat.opened;
+        auto initialNodes=data.namedImplementations.size();
         assert(first==29);
         // ENUMERATE_NAMES
         auto listed=std::clock();
@@ -57,7 +58,7 @@ int main(){
         for(int j=0;j<1000;++j) assert(!cat.first(data,absent));
         auto miss=std::clock();
         assert(count==cat.opened);
-        std::cout<<count<<" "<<indexed-begin<<" "<<init-indexed<<" "<<listed-init<<" "<<opened-listed<<" "
+        std::cout<<count<<" "<<initialNodes<<" "<<data.namedImplementations.size()<<" "<<indexed-begin<<" "<<init-indexed<<" "<<listed-init<<" "<<opened-listed<<" "
                  <<repeat-opened<<" "<<miss-repeat<<" "<<CLOCKS_PER_SEC<<'\n';
     }
 }
@@ -91,18 +92,22 @@ def compare(program, source, original, records, components):
                            text=True, input=prefix.replace(source,code)+test, check=True)
             cases[path] = []
         counts = set()
+        nodes = {path:set() for path in cases}
         for n in range(10):
             for path in list(cases)[::1 if n%2==0 else -1]:
                 lines = subprocess.check_output([path], text=True, input=data).splitlines()
                 if len(lines)!=100:
                     raise ValueError('incomplete runs')
                 for line in lines:
-                    count, *ticks, scale = map(int, line.split())
+                    count, initial, final, *ticks, scale = map(int, line.split())
+                    nodes[path].add((initial,final))
                     counts.add(count)
                     cases[path].append([v*1000000/scale for v in ticks])
         if len(counts)!=1:
             raise ValueError('first-use count changed')
         print('Opened', counts.pop(), 'of 871, including 29 singleton owners')
         for path, rows in cases.items():
+            (initial, final), = nodes[path]
+            print(path.name, 'named map entries after singleton and probe', initial, final)
             print(path.name, 'CPU us, register singleton list-if-supported first repeat-x10 absent-x1000',
                   *(median(col) for col in zip(*rows,strict=True)))
