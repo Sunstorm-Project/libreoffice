@@ -1,44 +1,54 @@
-/* Motif 1.2 displays a pixmap OR a string. Compose both with the
-   widget's current font list without losing the native mnemonic. */
-static int caption_icon251(Widget w,Pixmap *image,int width,int height) {
+/* Motif 1.2 displays a pixmap OR a string. Allocate the final label
+   once and paint the icon directly at its centered origin. */
+static Pixmap render_icon251(Widget w,struct canvas251 *c,int caption,
+                             const struct paint_target251 *attr,struct paint_cache251 *paint) {
     XmFontList fonts=NULL;
     XmString text=NULL;
     Dimension tw=0,th=0;
-    Pixel fg,bg;
-    GC gc;
-    Pixmap composed;
-    unsigned int h;
-    XtVaGetValues(w,XmNlabelString,&text,XmNfontList,&fonts,
-                  XmNforeground,&fg,XmNbackground,&bg,NULL);
-    if(!text) return 1;
-    if(fonts) XmStringExtent(fonts,text,&tw,&th);
-    if(!tw || !th) {XmStringFree(text);return fonts!=NULL;}
-    if(tw>8192 || th>4096) {XmStringFree(text);return 0;}
-    h=height>(int)th?height:th;
-    composed=XCreatePixmap(display,*image,width+5+tw,h,8);
-    if(!composed) {XmStringFree(text);return 0;}
-    gc=XCreateGC(display,composed,0,NULL);
-    if(!gc) {XmStringFree(text);XFreePixmap(display,composed);return 0;}
-    XSetForeground(display,gc,bg);
-    XFillRectangle(display,composed,gc,0,0,width+5+tw,h);
-    XCopyArea(display,*image,composed,gc,0,0,width,height,0,(h-height)/2);
-    XSetForeground(display,gc,fg);
-    XSetBackground(display,gc,bg);
-    XmStringDraw(display,composed,fonts,text,gc,width+5,(h-th)/2,tw,
-                 XmALIGNMENT_BEGINNING,XmSTRING_DIRECTION_L_TO_R,NULL);
-    XFreeGC(display,gc);
-    XmStringFree(text);
-    XFreePixmap(display,*image);
-    *image=composed;
-    return 1;
+    Pixmap pix=None;
+    const int iconWidth=c->width,iconHeight=c->height;
+    int width=iconWidth,height=iconHeight;
+    if(width<1 || height<1 || width>32767 || height>32767) return None;
+    if(caption) {
+        XtVaGetValues(w,XmNlabelString,&text,XmNfontList,&fonts,NULL);
+        if(text) {
+            if(!fonts) goto done;
+            XmStringExtent(fonts,text,&tw,&th);
+            if(tw && th) {
+                if(tw>8192 || th>4096 || width+5+tw>32767) goto done;
+                width+=5+tw;
+                if(th>height) height=th;
+            }
+        }
+    }
+    if(!c->begin(c->data,iconWidth,iconHeight,0,0,iconWidth,iconHeight)) goto done;
+    pix=XCreatePixmap(display,RootWindowOfScreen(XtScreen(w)),width,height,8);
+    if(pix && !paint->gc) paint->gc=XCreateGC(display,pix,0,NULL);
+    if(pix && paint->gc && width!=iconWidth) {
+        XSetForeground(display,paint->gc,paint->background);
+        XFillRectangle(display,pix,paint->gc,0,0,width,height);
+    }
+    if(pix && (!paint->gc || !paint_at251(pix,c,attr,0,0,iconWidth,iconHeight,
+                                          0,(height-iconHeight)/2,paint))) {
+        XFreePixmap(display,pix);
+        pix=None;
+    }
+    c->end(c->data);
+    if(pix && width!=iconWidth) {
+        XSetForeground(display,paint->gc,paint->foreground);
+        XSetBackground(display,paint->gc,paint->background);
+        XmStringDraw(display,pix,fonts,text,paint->gc,iconWidth+5,(height-th)/2,tw,
+                     XmALIGNMENT_BEGINNING,XmSTRING_DIRECTION_L_TO_R,NULL);
+    }
+done:
+    if(text) XmStringFree(text);
+    return pix;
 }
 static int paint_batch251(Widget w,struct canvas251 *c,Pixmap *owned,int caption,struct icon_batch251 *batch) {
     Pixmap next=None;
     if(!XmIsLabel(w)) return 0;
     if(c) {
-        XWindowAttributes attr={0};
-        Window root=RootWindowOfScreen(XtScreen(w));
-        int ok;
+        struct paint_target251 attr;
         Pixel bg,fg;
         if(DefaultDepthOfScreen(XtScreen(w))!=8) return 0;
         attr.visual=DefaultVisualOfScreen(XtScreen(w));
@@ -54,12 +64,8 @@ static int paint_batch251(Widget w,struct canvas251 *c,Pixmap *owned,int caption
         }
         batch->paint.background=bg;
         batch->paint.foreground=fg;
-        if(!c->begin(c->data,c->width,c->height,0,0,c->width,c->height)) return 0;
-        next=XCreatePixmap(display,root,c->width,c->height,8);
-        ok=next && paint_at251(next,c,&attr,0,0,c->width,c->height,0,0,&batch->paint);
-        c->end(c->data);
-        if(ok && caption) ok=caption_icon251(w,&next,c->width,c->height);
-        if(!ok) {if(next) XFreePixmap(display,next);return 0;}
+        next=render_icon251(w,c,caption,&attr,&batch->paint);
+        if(!next) return 0;
         XtVaSetValues(w,XmNlabelPixmap,next,XmNlabelType,XmPIXMAP,NULL);
     } else {
         XtVaSetValues(w,XmNlabelType,XmSTRING,XmNlabelPixmap,XmUNSPECIFIED_PIXMAP,NULL);

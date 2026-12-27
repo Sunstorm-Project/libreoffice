@@ -44,7 +44,8 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
     struct layout251 *l;
     int i,top,count,visible,j,cols;
     XmFontList fonts=NULL;
-    XWindowAttributes attrs;
+    struct paint_target251 attrs;
+    int depth=0;
     struct paint_cache251 cache;
     struct row_paint251 paint={0};
     int haveAttrs=0;
@@ -54,7 +55,9 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
     if(i==b->form->count) return;
     l=b->form->layout+i;
     XtVaGetValues(w,XmNtopItemPosition,&top,XmNitemCount,&count,XmNvisibleItemCount,&visible,
-        XmNfontList,&fonts,XmNforeground,&paint.fg,XmNbackground,&paint.bg,NULL);
+        XmNfontList,&fonts,XmNforeground,&paint.fg,XmNbackground,&paint.bg,
+        XmNdepth,&depth,XmNcolormap,&attrs.colormap,NULL);
+    attrs.visual=DefaultVisualOfScreen(XtScreen(w));
     cols=l->ncols?l->ncols:1;
     for(i=top;i<=count && i<top+visible;i++) {
         Position x,y;
@@ -93,8 +96,10 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
                 draw_cell_text251(&paint,w,fonts,text,align,x+dx,y,style.width,height,&style);
             if(!c) continue;
             if(!haveAttrs) {
-                if(!XGetWindowAttributes(display,XtWindow(w),&attrs) || attrs.depth!=8) goto done;
-                begin_paint251(&cache,w);
+                if(depth!=8 || DefaultDepthOfScreen(XtScreen(w))!=8) goto done;
+                begin_paint251(&cache);
+                cache.foreground=paint.fg;
+                cache.background=paint.bg;
                 haveAttrs=1;
             }
             if(!c->begin(c->data,c->width,c->height,0,0,c->width,c->height)) continue;

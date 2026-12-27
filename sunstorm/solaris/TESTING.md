@@ -21638,3 +21638,23 @@ on the 8-bit guest with normal and full colormaps. Check the toolbar
 after opening and closing other applications because sampled cells
 may be reassigned. No SPARC latency, CPU, memory or paging reduction
 has been verified.
+
+### Native canvas, list and caption painting
+
+Run `python3 -IB check-native-paint251.py` from media251 with Clang.
+The host recorder passed ASan and UBSan for each symbolic mask at sizes
+1 through 37 with four clipping and centering cases per size. It checks
+the 192-point buffer against scalar sampling and counts point batches.
+It also exercises tall, short, empty and omitted captions, strip uploads,
+batch reuse and cleanup after missing fonts or failed begin, pixmap, GC
+and palette requests. The generated toolbar icon upload check passed
+against the profile 508 icons.
+
+The drawing area uses pixel units. Verify actual Xt geometry during
+resize, partial exposes and list scrolling on the default 8-bit visual.
+Check caption centering, colors and mnemonic behavior on CDE. Trace
+window attribute requests and pixmap lifetimes across menu rebuilds.
+The host recorder does not cover Xt resource conversion or X server
+behavior. Run motif-builder251.sh to regenerate the adapters and link
+list before check-native251.py, which requires those build outputs.
+The combined cross-build and guest resource measurements remain pending.

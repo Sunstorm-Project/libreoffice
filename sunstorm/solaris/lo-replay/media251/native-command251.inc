@@ -19,9 +19,7 @@ struct icon_batch251 {
 };
 static void init_icons251(struct icon_batch251 *batch) {
     batch->screen=NULL;
-    batch->paint.gc=NULL;
-    batch->paint.image=NULL;
-    batch->paint.ready=0;
+    begin_paint251(&batch->paint);
 }
 static int batch_icon251(Widget,struct command251 *,struct icon_batch251 *);
 static int command_icon251(Widget,struct command251 *);

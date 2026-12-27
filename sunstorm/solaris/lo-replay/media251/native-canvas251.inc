@@ -22,6 +22,12 @@ static void detach_canvas251(Widget w) {
 }
 /* Per-expose scratch space, independent of the document size. Read the
    installed colormap without allocating cells or dithering UI colors. */
+/* These are our own XmDrawingArea and XmList children, created with
+   the shell's default visual. Xt already knows their geometry and map. */
+struct paint_target251 {
+    Visual *visual;
+    Colormap colormap;
+};
 struct paint_cache251 {
     XColor colors[256];
     unsigned long keys[256];
@@ -31,11 +37,10 @@ struct paint_cache251 {
     GC gc;
     XImage *image;
 };
-static void begin_paint251(struct paint_cache251 *cache,Widget w) {
+static void begin_paint251(struct paint_cache251 *cache) {
     cache->ready=0;
     cache->gc=NULL;
     cache->image=NULL;
-    XtVaGetValues(w,XmNbackground,&cache->background,XmNforeground,&cache->foreground,NULL);
 }
 static void end_paint251(struct paint_cache251 *cache) {
     if(cache->image) XDestroyImage(cache->image);
@@ -46,7 +51,7 @@ static void end_paint251(struct paint_cache251 *cache) {
 static int paint_symbol251(struct paint_cache251 *cache,Drawable dest,struct canvas251 *c,
                             int x,int y,int width,int height,int dx,int dy) {
 #include "symbol-masks251.inc"
-    XPoint points[24*24];
+    XPoint points[192];
     int count=0;
     Pixel fg=cache->foreground,bg=cache->background;
     int i,j,side,left,top;
@@ -59,19 +64,23 @@ static int paint_symbol251(struct paint_cache251 *cache,Drawable dest,struct can
     XSetForeground(display,gc,bg);
     XFillRectangle(display,dest,gc,dx,dy,width,height);
     XSetForeground(display,gc,fg);
-    for(j=0;j<height;j++) {
-        int v=y+j-top;
-        if(v<0 || v>=side) continue;
-        for(i=0;i<width;i++) {
-            int u=x+i-left;
-            if(u>=0 && u<side && (marks[c->symbol-1][v*12/side] & (1U<<(u*12/side))))
+    for(j=y>top?0:top-y;j<height && y+j<top+side;j++) {
+        const unsigned mask=marks[c->symbol-1][(y+j-top)*12/side];
+        if(!mask) continue;
+        for(i=x>left?0:left-x;i<width && x+i<left+side;i++) {
+            if(mask & (1U<<((x+i-left)*12/side))) {
                 points[count++]=(XPoint){dx+i,dy+j};
+                if(count==(int)XtNumber(points)) {
+                    XDrawPoints(display,dest,gc,points,count,CoordModeOrigin);
+                    count=0;
+                }
+            }
         }
     }
     if(count) XDrawPoints(display,dest,gc,points,count,CoordModeOrigin);
     return 1;
 }
-static int paint_at251(Drawable dest,struct canvas251 *c,const XWindowAttributes *attr,
+static int paint_at251(Drawable dest,struct canvas251 *c,const struct paint_target251 *attr,
                            int x,int y,int width,int height,int dx,int dy,struct paint_cache251 *cache) {
     XColor *colors=cache->colors;
     unsigned long *keys=cache->keys;
@@ -139,34 +148,37 @@ static int paint_at251(Drawable dest,struct canvas251 *c,const XWindowAttributes
     }
     return 1;
 }
-static int paint_pixels251(Widget w,Drawable dest,struct canvas251 *c,XWindowAttributes attr,
-                           int x,int y,int width,int height) {
-    struct paint_cache251 cache;
-    int ok;
-    begin_paint251(&cache,w);
-    ok=paint_at251(dest,c,&attr,x,y,width,height,x,y,&cache);
-    end_paint251(&cache);
-    return ok;
-}
 static void expose_canvas251(Widget w,XtPointer data,XtPointer event) {
     struct canvas_binding251 *binding=(struct canvas_binding251 *)data;
     struct canvas251 *c=binding->surface;
     XmDrawingAreaCallbackStruct *cb=(XmDrawingAreaCallbackStruct *)event;
-    XWindowAttributes attr;
-    int x=0,y=0,width,height;
-    if(!c || !XtIsRealized(w) || !XGetWindowAttributes(display,XtWindow(w),&attr) || attr.depth!=8) return;
-    width=attr.width;height=attr.height;
+    struct paint_target251 attr;
+    struct paint_cache251 cache;
+    Dimension fullWidth=0,fullHeight=0;
+    int depth=0,x=0,y=0,width,height;
+    if(!c || !XtIsRealized(w)) return;
+    XtVaGetValues(w,XmNwidth,&fullWidth,XmNheight,&fullHeight,
+                  XmNbackground,&cache.background,XmNforeground,&cache.foreground,
+                  XmNdepth,&depth,XmNcolormap,&attr.colormap,NULL);
+    if(depth!=8 || DefaultDepthOfScreen(XtScreen(w))!=8) return;
+    attr.visual=DefaultVisualOfScreen(XtScreen(w));
+    width=fullWidth;height=fullHeight;
     if(cb && cb->event && cb->event->type==Expose) {
         XExposeEvent *e=&cb->event->xexpose;
         x=e->x;y=e->y;width=e->width;height=e->height;
     }
+    if(x<0 || y<0 || x>=fullWidth || y>=fullHeight) return;
+    if(width>fullWidth-x) width=fullWidth-x;
+    if(height>fullHeight-y) height=fullHeight-y;
     if(width<=0 || height<=0) return;
     ++binding->refs;
-    if(!c->begin(c->data,attr.width,attr.height,x,y,width,height) || !binding->surface) {
+    if(!c->begin(c->data,fullWidth,fullHeight,x,y,width,height) || !binding->surface) {
         release_canvas251(binding);
         return;
     }
-    paint_pixels251(w,XtWindow(w),c,attr,x,y,width,height);
+    begin_paint251(&cache);
+    paint_at251(XtWindow(w),c,&attr,x,y,width,height,x,y,&cache);
+    end_paint251(&cache);
     c->end(c->data);
     release_canvas251(binding);
 }
@@ -195,7 +207,7 @@ static void forget_canvas251(Widget w,XtPointer data,XtPointer unused) {
 static Widget make_canvas251(Widget parent,struct canvas251 *c) {
     struct canvas_binding251 *binding=(struct canvas_binding251 *)XtCalloc(1,sizeof(*binding));
     Widget w=XtVaCreateManagedWidget("canvas",xmDrawingAreaWidgetClass,parent,
-        XmNwidth,c->width,XmNheight,c->height,XmNresizePolicy,XmRESIZE_NONE,XmNuserData,binding,NULL);
+        XmNunitType,XmPIXELS,XmNwidth,c->width,XmNheight,c->height,XmNresizePolicy,XmRESIZE_NONE,XmNuserData,binding,NULL);
     binding->surface=c;binding->refs=1;
     c->widget=w;c->refresh=canvas_refresh251;c->configure=configure_canvas251;
     XtAddCallback(w,XmNexposeCallback,expose_canvas251,(XtPointer)binding);
