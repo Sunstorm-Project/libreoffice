@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Package and replay the editor, native and startup batches as one build."""
+import argparse
+from hashlib import sha256
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+
+media = Path(__file__).resolve().parent
+control = '3a18629d60e8b36820f62a896539eed28528bb6e'
+prefix = 'sunstorm/solaris/lo-replay'
+
+
+def digest(p):
+    return sha256(p.read_bytes()).hexdigest()
+
+
+def manifest(root):
+    rows = []
+    for file in sorted(root.rglob('*')):
+        if file.is_symlink() or not (file.is_file() or file.is_dir()):
+            raise ValueError(file)
+        if file.is_file() and file != root/'SHA256SUMS':
+            rows.append(f'{digest(file)}  {file.relative_to(root)}\n')
+    return ''.join(rows)
+
+
+def validate(root):
+    if (root/'SHA256SUMS').read_text()!=manifest(root):
+        raise ValueError('suite build kit has changed')
+    here = root/'current/media251'
+    batch = runpy.run_path(str(here/'startup-batch251.py'))
+    batch['uno']['validate'](root/'uno508')
+    batch['doc']['reference'](root/'docs508')
+    panel = runpy.run_path(str(here/'panel-batch251.py'))
+    if (digest(root/'icons/icons251.h')!=panel['icons'] or
+            digest(root/'icons/toolbar251.hxx')!=digest(here/'toolbar251.hxx')):
+        raise ValueError('toolbar asset mismatch')
+    return batch
+
+
+def prepare(ref, target):
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(target)
+    def git(*args):
+        return subprocess.check_output(['git',*args],cwd=media.parent)
+    revision = git('rev-parse','HEAD').decode().strip()
+    git('diff','--exit-code',revision,'--','.')
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        root = Path(tmp)/'bundle'
+        root.mkdir()
+        for tag, rev in [('current',revision),('prior',control)]:
+            out = root/tag
+            out.mkdir()
+            subprocess.run(['tar','-xf','-','-C',out],check=True,
+                           input=git('archive',rev+':'+prefix))
+        if digest(root/'current/media251'/Path(__file__).name)!=digest(Path(__file__)):
+            raise ValueError('commit the current recipe before preparing a build')
+        for name in ['uno508','docs508','icons']:
+            shutil.copytree(ref/name,root/name,symlinks=True)
+        (root/'REVISION').write_text(revision+'\n'+control+'\n')
+        (root/'SHA256SUMS').write_text(manifest(root))
+        validate(root)
+        root.rename(target)
+    print(revision,digest(target/'SHA256SUMS'),flush=True)
+
+
+def commands(root,work,core,modules,details,live):
+    here = root/'current/media251'
+    base = Path('/tmp/shared508.VAK8Klc5')
+    runtime = Path('/tmp/share198.03ipFELS/shared/libstdc++.so.6')
+    active = Path('/tmp/calc492.lLpML0lj/altered/isolated-isolated')
+    return {
+        'desktop':[here/'desktop-batch251.py','/src',root/'prior/media251',work/'desktop',
+                   '--build','/tmp/check','/tmp/objects367.Ek26qYpA/release/desktop/commands',
+                   base/'desktop/profile','--jobs','2'],
+        'calc':[here/'calc-batch251.py',modules,details,live,
+                '/tmp/units434.6ohwoF7s/isolated-isolated',active,work/'calc'],
+        'editors':[here/'editor-batch251.py',work,base,'/tmp/lo-sdk251/usr',
+                   '/tmp/desktop365.GucA3AC8/services.rdb',active,'/tmp/tables303.Uc8NhziL',
+                   '/tmp/calc315.Wpw03J9t/pre','/tmp/formatter251.4KOWMLb4/demand/hint.o',
+                   runtime,'/tmp/streams438.Bahtn8zh/exact/engine-links',root/'uno508/inputs508.sha256'],
+        'panel':[here/'panel-batch251.py','/tmp/routes502.U72diDOw/plugin/trial/linked/objects.list',
+                 root/'icons',runtime,'/tmp/font197.Gdv6WLRU/shared',work/'panel'],
+        'startup':[here/'startup-batch251.py','build',root,work/'startup',base,
+                   '/tmp/idl344.CeuMR1ci/build/trial','/tmp/forward362.EC0yrGC4/trial',
+                   '/tmp/catalog413.TKgWsDC5/commands','/tmp/catalog310.sR20EE7q',
+                   '/tmp/types320.LoahRBNO','/tmp/buff141.ihLCmDyN',
+                   '/tmp/strings251.8QSSOG7c/control.so',core]}
+
+
+def build(work,core,modules,details,live):
+    root = media.parent.parent
+    batch = validate(root)
+    if work.exists() or work.is_symlink() or work.is_relative_to(root):
+        raise ValueError('use fresh output outside the build kit')
+    plan = commands(root,work,core,modules,details,live)
+    inputs = {Path(arg) for args in plan.values() for arg in args if Path(arg).is_absolute()
+              and not Path(arg).is_relative_to(work)}
+    inputs.update([modules/'commands',modules/'split/sc/source/core/tool/addincol.o',
+                   live/'formula-demand251.hxx',live/'compile.sh',live/'input.o',
+                   *[details/(stem+ext) for stem in ('cellsh1','funcdesc') for ext in ('.o','.cxx')]])
+    missing = sorted(str(f) for f in inputs if not f.exists())
+    if missing:
+        raise ValueError(('missing archived inputs',missing))
+    if not core.is_file() or any(c.isspace() for p in [*inputs,work] for c in str(p)):
+        raise ValueError('check the interaction core and cross-build paths')
+    work.mkdir()
+    shutil.copyfile(root/'REVISION',work/'REVISION')
+    with (work/'inputs.tsv').open('x') as log:
+        print(digest(root/'SHA256SUMS'),root,sep='\t',file=log)
+        for f in sorted(inputs):
+            if f.is_file():
+                print(digest(f),f,sep='\t',file=log)
+    for name,args in plan.items():
+        print('building',name,flush=True)
+        log = work/(name+'.log')
+        with log.open('xb') as output:
+            subprocess.run([sys.executable,'-IB',*args],cwd=work,stdout=output,
+                           stderr=subprocess.STDOUT,check=True)
+    # Export only reviewed paths. The Mac independently verifies each
+    # receipt and the archived controls before publishing the new inputs.
+    files = ['REVISION','inputs.tsv','desktop/objects.tsv','calc/objects.tsv',
+             'panel/SHA256SUMS','panel/trial/libvclplug_genlo.so','editors']
+    files.extend(name+'.log' for name in plan)
+    files.extend('startup/'+name for name in batch['coverage']())
+    if validate(root)['coverage']()!=batch['coverage']():
+        raise ValueError('changed build kit')
+    archive = work/'transfer.tar.partial'
+    subprocess.run(['tar','-cf',archive,*files],cwd=work,check=True)
+    archive.rename(work/'transfer.tar')
+
+
+if __name__=='__main__':
+    import inspect
+    parser = argparse.ArgumentParser()
+    actions = parser.add_subparsers(required=True)
+    for fn in (prepare,validate,build):
+        sub = actions.add_parser(fn.__name__)
+        sub.set_defaults(fn=fn)
+        for key in inspect.signature(fn).parameters:
+            sub.add_argument(key,type=lambda s:Path(s).absolute())
+    options = vars(parser.parse_args())
+    options.pop('fn')(**options)
