@@ -22299,3 +22299,33 @@ Compare profile-reads251.py --demand and module mappings on unused,
 US-only and mixed-locale documents. Exercise dates, currency, numbering,
 locale enumeration and missing data. Check CPU, heap, paging and latency
 at first and repeated use before attributing any net benefit.
+
+### Duplicate Solaris library requests in private desktop clients
+
+The SS2 stage uses --direct-sdk after creating the resident executable
+and before binding desktop calls. It considers libdl, libm, libnsl,
+libposix4, libsocket and libw. It keeps the main executable, its startup
+dependencies, standalone utilities and their dependencies unchanged.
+It also skips libraries defining symbol versions. A removable request
+must have no strong or weak import matching an SDK definition. The same
+library must be an immediate dependency of the executable and of an
+earlier unchanged prerequisite of the requesting client. The two SAL
+links must agree when SAL supplies that prerequisite. Existing dynamic
+tag and version checks apply before any change.
+
+    python3 -IB check-direct-sdk251.py "$package/tree" "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+
+Host replay on plain508 and build508 removed 760 DT_NEEDED records in
+135 clients each. The independent section reader checked changes to
+dynamic entries and padding, exact identity of other bytes, and retained
+dependencies from every root. It compared breadth-first order with the
+desktop present for all 229 roots under both SAL variants. Seventeen
+other executable or out-of-directory roots were protected. Missing and
+late prerequisite cases and strong and weak imports vetoed removal.
+
+The static dependency sets starting at the desktop, bootstrap, X plugin
+and each editor had 19 fewer direct requests in Writer, 20 in Calc and
+13 in Draw. Those counts exclude dynamically opened components. Every
+system library remains reachable. The pass leaves file lengths and string
+tables unchanged. Check real runtime lookup, optional filter activation,
+CPU and paging in the combined guest run before assigning any savings.

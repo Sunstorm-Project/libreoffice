@@ -93,7 +93,7 @@ def cde_colors(data):
 def arguments(argv):
     """The complete SS2 build and diagnostic comparisons share one option list."""
     flags = (
-        'runtime-only', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
+        'runtime-only', 'direct-sdk', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
         'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
         'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
         'shared-classes', 'local-classes', 'desktop-records', 'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
@@ -232,6 +232,8 @@ def link_desktop(args, out, paths):
                               constant_xml=args.constant_xml,
                               metadata_slots=args.metadata_slots, script_runs=args.script_runs,
                               model_flags=args.model_flags).items())
+    if args.direct_sdk:
+        apply(runpy.run_path(str(here/'direct-sdk251.py'))['prepare'](out,args.sdk))
     apply(calls['prepare'](root))
     placed = probes['place'](root, executable((root/main).read_bytes()),
                              args.desktop_name_order, args.desktop_probe_reference)
@@ -270,6 +272,7 @@ def link_desktop(args, out, paths):
 
 
 def assemble(args):
+    require(not args.direct_sdk or args.resident_core, 'SDK trimming requires the resident desktop')
     require(not args.local_classes or args.desktop_records,
             'local class bindings require the final shared class layout')
     require(not args.desktop_records or args.service_reads,
