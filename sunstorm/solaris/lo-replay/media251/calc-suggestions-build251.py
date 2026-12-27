@@ -1,15 +1,21 @@
 """Replay the Calc name cache and input handler, retaining dialog exports."""
 from pathlib import Path
+import argparse
 import runpy
 import shutil
 import subprocess
 import sys
 
-live, dialog, base = (Path(p).resolve() for p in sys.argv[1:])
+parser = argparse.ArgumentParser()
+parser.add_argument('--objects-only', action='store_true')
+for arg in ('live', 'dialog', 'base'):
+    parser.add_argument(arg, type=lambda p: Path(p).resolve())
+args = parser.parse_args()
+live, dialog, base = args.live, args.dialog, args.base
 recipe = runpy.run_path(str(Path(__file__).with_name('calc-suggestions251.py')))
 symbols = runpy.run_path(str(dialog/'draw-providers251.py'))['symbols']
 root = Path.cwd()
-objects = (base/'libsclo.so.list').read_text().splitlines()
+objects = (base/'libsclo.so.list').read_text().split()
 global_object, = [Path(item) for item in objects if item.endswith('-formula-global251.o')]
 units = {'inputhdl': live/'input.o', 'global': global_object}
 command = (live/'compile.sh').read_text()
@@ -36,6 +42,8 @@ for mode in ('control', 'fixed'):
         if mode == 'control' and data != old.read_bytes():
             raise ValueError(unit+' control mismatch')
         (folder/old.name).write_bytes(data)
+if args.objects_only:
+    sys.exit(0)
 for suffix in ('list', 'ld'):
     name = 'libsclo.so.'+suffix
     data = (base/name).read_text()

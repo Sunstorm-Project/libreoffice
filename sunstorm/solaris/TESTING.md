@@ -21416,3 +21416,32 @@ byte for byte and each trial must differ. Use "$work/desktop/profile"
 directly for linking after successful completion. Preserve
 "$work/desktop/objects.tsv" with the build records. The receipt records
 old and new SHA-256 digests and profile paths. Runtime costs remain unmeasured.
+
+### Combined Calc catalogue and formula rebuild
+
+Run the following from media251. Use the module command capture and
+256 fixed directory from 393 and the live spelling directory from 492.
+Use the original 434 list for the compiler controls and the active
+492 list for the link. The archived 492 trial directory contains
+input.o and 0-67-formula-global251.o.
+
+```sh
+python3 -IB check-calc-batch251.py "$trial492"
+python3 -IB calc-batch251.py "$modules" "$details/fixed" "$live" \
+    "$units434/isolated-isolated" "$calc492/altered/isolated-isolated" "$work/calc"
+```
+
+Use a fresh output path without whitespace. The host check passed
+with the archived formula objects and simulated catalogue, replacement
+and link inputs. It covered space and newline lists, duplicate input,
+missing section ownership, stale input, a missing change and an
+unexpected change. The cross-build still needs to run.
+
+The combined recipe checks the earlier compiler controls and the 492
+formula hashes. It requires addincol.o, cellsh1.o and input.o to match
+the active objects. Only funcdesc.o and the formula global object move
+in the list and section order. Preserve calc/objects.tsv. Repeat the 492
+raw and visible relinks using the original altered directory for control
+and "$work/calc" for trial. Recheck the stream constructors, symbol
+contracts, dependencies, placement and package before the combined
+Solaris exercise. The host routing checks establish no runtime savings.
