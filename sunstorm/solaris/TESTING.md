@@ -20979,3 +20979,26 @@ The receipt records the execution inputs and both order digests. A
 byte-identical selector sequence fails verification. Replaying older
 archives with the historical arrange command does not create a receipt.
 A fresh trace, reordered link, stage and 16 MiB run remain pending.
+
+### Private setup guest acknowledgement
+
+After verifying the ISO and booting the fresh 64 MiB setup guest with
+the CD attached, select the CDE File Manager and open a root terminal.
+From ss2-16 run
+
+    python3 -IB install-ufs251.py "$vm"
+
+The helper requires an uncapped setup guest. It sends a CD readability
+probe before extraction. A fresh per-run serial token is required for
+each command. A stale success line, missing acknowledgement or reported
+failure cannot advance the installation. Inspect the guest before retrying
+an interrupted installation. The script refuses to extract over lo37.
+After a successful sync it requests halt. Confirm the firmware stop before
+quitting QEMU. Require qemu-img check and the full offline inventory via
+
+    python3 -IB package-ufs251.py "$package" --installed "$vm/root.qcow2"
+
+Generate the UFS map and provenance only after inventory verification.
+The host check-install-ufs251.py fixture passed the command sequence,
+failures at all five steps, stale responses, tracing and memory guards.
+No emulated installation was attempted with this helper in the host check.
