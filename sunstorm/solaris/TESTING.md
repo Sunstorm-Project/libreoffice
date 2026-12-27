@@ -22003,20 +22003,26 @@ SPARC atomic code generation and machine-level savings remain unchecked.
 
 Place the two verified reference directories named uno508 and docs508 in
 one directory. Use the same cross-builder inputs as the individual
-commands above. The combined command runs both recipes in order with
-their original link, object and ABI checks.
+commands above. The combined command runs the UNO and document recipes in order with
+their original link, object and ABI checks, then rebuilds the database
+registration provider.
 
     python3 -IB "$media/startup-batch251.py" build "$ref" "$work" "$base508" \
         "$idl344/build/trial" "$forward362/trial" "$catalog413/commands" \
         "$catalog310" "$types320" "$package141"
 
 Transfer the uno/overlay and documents/changes subdirectories of the
-result together. On the Mac, place the new input directory alongside
+result together with bibliography/shared/libdbalo.so. On the Mac, place the new input directory alongside
 inputs508. This command checks the archive and both manifests before
 cloning and installing the 21 replacements. It reports the four link
 digests for independent review and leaves the staging pins unchanged.
 
     python3 -IB "$media/startup-batch251.py" stage "$work" "$stage/inputs508" "$stage/inputs511"
+
+Copy the new provider alongside the unchanged standard runtime pair.
+
+    mkdir -p "$stage/inputs511/runtime/bibliography/shared"
+    cp "$work/bibliography/shared/libdbalo.so" "$stage/inputs511/runtime/bibliography/shared/"
 
 Apply the remaining editor, graphics and runtime changes to that new
 input tree. After integrated staging, verify the transfer, the document
@@ -22030,3 +22036,34 @@ and an existing destination. The archived 508 reader, helper and cppu
 shared text sections matched the shipped 508 package. These checks
 cover transfer mechanics and prior code identity only. The combined
 cross-build and guest run remain pending.
+
+### Bibliography data on first registered lookup
+
+Run 507 used a fresh profile for each launch. Running profile-reads251.py
+with --demand on that archive attributed 460800 bytes to biblio.dbf,
+282624 to biblio.dbt and 18432 to biblio.odb. All six launches read
+the three files during startup, including filesystem read-ahead. This
+totals 744 KiB and does not measure database service initialization.
+An existing profile normally skips desktop userinstall.cxx preset copying.
+
+The SS2 recipe moves those three unchanged files to share/bibliography251.
+A new profile receives a small pending marker alongside evolocal.odb.
+Only a lookup of the default registered sample URL in the active profile
+provisions the files. The registered location and user overrides stay
+unchanged. The provider installs complete files without replacing existing
+data, publishes the ODB last and removes the marker on success. A failed
+copy raises a UNO error and leaves the marker for retry. Older profiles
+without a marker keep their current data, including intentional deletions.
+
+Run check-bibliography251.py with the source tree and the 508 package
+tree. The host check used the original payloads, the generated source
+edit and a native build of the file operations. It checked incomplete
+input, retry with four simultaneous callers, repeat use without the
+source, changed user data, deletion and symlink refusal. The archived
+provider's shared frame layout and installed code identity passed.
+The generated UNO translation unit, linked provider and real profile
+behavior still require the cross-build and Solaris qualification.
+Check --demand for the relocated files on unused fresh and reused
+profiles. Exercise the Bibliography registration separately, including
+user overrides and missing data, then reopen it after an edit. No runtime
+saving is credited until those checks and the matched runs are complete.

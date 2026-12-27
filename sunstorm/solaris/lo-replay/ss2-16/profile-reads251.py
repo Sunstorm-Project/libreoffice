@@ -22,7 +22,7 @@ def file_class(path):
     if path.startswith(('/usr/openwin/lib/X11/fonts/Type1/',
                         '/usr/openwin/lib/X11/fonts/TrueType/')):
         return 'openwin'
-    if path.startswith(prefix+'presets/database/'):
+    if path.startswith((prefix+'presets/database/',prefix+'share/bibliography251/')):
         return 'database'
     if path.startswith(prefix+'presets/'):
         return 'other_presets'
@@ -92,10 +92,15 @@ def report(vm, blockmap, shared, trees=False, demand=False):
         'share/registry/org.openoffice.Office.WriterWeb.tree251',
     )} if demand else set()
     paths = {}
+    samples = set()
     for row in blockmap.read_text().splitlines():
         off, _, _, name = row.split('\t', 3)
+        if name.endswith(('/biblio.odb','/biblio/biblio.dbf','/biblio/biblio.dbt')) and file_class(name)=='database':
+            samples.add(name)
         if file_class(name) or name in watched:
             paths[int(off)] = name
+    if demand:
+        watched.update(samples)
     if not {'bundled','resource','database','registry'} <= {file_class(p) for p in paths.values()}:
         raise ValueError('incomplete installation map')
     missing = watched.difference(paths.values())
@@ -148,6 +153,6 @@ if __name__ == '__main__':
     parser.add_argument('--trees', action='store_true',
                         help='compare configuration parser requests with mapped registry reads')
     parser.add_argument('--demand', action='store_true',
-                        help='show deployment, Draw layout and WriterWeb reads through exit')
+                        help='show deployment, bibliography, Draw layout and WriterWeb reads through exit')
     args = parser.parse_args()
     report(args.vm, args.map, args.shared, args.trees, args.demand)

@@ -111,6 +111,7 @@ def arguments(argv):
         ('drawing-order', 'graphics/ordered'), ('glyph-slots', 'graphics/glyphs'),
         ('verify-context', 'verification/context'), ('xml-operations', 'verification/operations'),
         ('rdf-nodes', 'runtime/nodes'), ('spelling', 'runtime/spelling'),
+        ('bibliography', 'runtime/bibliography'),
         ('phase-watch', 'native/watch251'),
         ('interaction-handler', 'native/libsstinteraction.so'), ('font-cache', 'native/font-cache251'),
         ('query-demand', 'native/librdf-lo.so.0'), ('compact-sal', 'native/libuno_sal.so.3'),
@@ -489,6 +490,10 @@ def assemble(args):
         else:
             require(src.is_file(), src)
             selected.setdefault(src.relative_to(base), src)
+    if args.bibliography:
+        require(args.shared_unwind,'bibliography requires the shared database provider')
+        bibliography = runpy.run_path(str(here/'bibliography251.py'))
+        bibliography['relocate'](selected)
     if args.runtime_only:
         runtime_only(selected)
     # The historical base includes the GL dispatch library. Reject any
@@ -604,6 +609,11 @@ def assemble(args):
                     'Private runtime clients require their matching controls')
             clients = runpy.run_path(str(here/'private-unwind251.py'))
             clients['stage'](args.private_unwind, out, paths, unwind, audit, replace)
+        if args.bibliography:
+            rel = program/bibliography['name']
+            candidate = (args.bibliography/'shared'/rel.name).read_bytes()
+            bibliography['validate']((out/rel).read_bytes(),candidate)
+            replace(out,paths,rel,candidate)
         if args.spelling:
             require(args.shared_unwind, 'Spelling requires the shared runtime baseline')
             spelling = runpy.run_path(str(here/'hunspell251.py'))

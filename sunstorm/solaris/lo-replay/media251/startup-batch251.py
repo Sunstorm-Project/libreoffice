@@ -89,6 +89,8 @@ def build(ref, out, previous, reader, manager, commands, service, bases, package
         subprocess.run([sys.executable,'-IB',here/script,'build',*args],check=True)
     run('uno-batch251.py',ref/'uno508',out/'uno',reader,manager,commands,service,bases,previous)
     run('document-batch251.py',ref/'docs508',out/'documents',previous/'config',package)
+    subprocess.run([sys.executable,'-IB',here/'bibliography251.py',
+                    ref/'uno508/inputs508/runtime/standard/shared',out/'bibliography'],check=True)
 
 
 def stage(out, inputs, target):
@@ -113,6 +115,15 @@ def staged(ref,out,inputs,tree):
     uno['staged'](ref/'uno508',out/'uno/overlay',tree)
     doc['reference'](ref/'docs508')
     doc['recipe']['verify'](inputs/doc['documents'],tree/uno['program'])
+    bib = runpy.run_path(str(here/'bibliography251.py'))
+    provider = Path('bibliography/shared')/bib['name']
+    require(digest(out/provider)==digest(inputs/'runtime'/provider),'wrong bibliography link')
+    uno['check_text'](out/provider,tree/uno['program']/bib['name'])
+    for leaf,h in bib['presets'].items():
+        require(digest(tree/'libreoffice/share/bibliography251'/leaf)==h and
+                not (tree/'libreoffice/presets/database'/leaf).exists(),leaf)
+    require(digest(tree/'libreoffice/presets/database'/bib['marker'])==digest(here/bib['marker']),
+            'missing bibliography marker')
 
 
 if __name__=='__main__':
