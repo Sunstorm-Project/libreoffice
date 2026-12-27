@@ -55,7 +55,7 @@ def build(dest, provider, config, filters, package, locale):
     # Check membership against gbuild before installing any replacement lists.
     objects['split'](dest/'objects', config, filters, package)
     lists = (config/'objects.list', filters/'objects.list', package/'package.list',
-             package/'xstor.list', locale/'main.list')
+             dest/'objects/xstor-plain.list', locale/'main.list')
     desk.liblists.update(zip(docs, lists, strict=True))
     start = desk.start
     hint = desk.module_hint(dest, media)

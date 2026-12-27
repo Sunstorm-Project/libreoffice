@@ -21477,3 +21477,34 @@ strings comparable. Replace the ordered libucpfile1.so input before
 the integrated stage. Verify exports, imports and dependencies and
 exercise directory browsing, property overrides, document opening,
 saving and reopening in the combined Solaris run. No target results yet.
+
+### Inline storage entries and rename ownership
+
+Run from media251 with the LibreOffice checkout.
+
+```sh
+python3 -IB check-xstor-children251.py "$up/package/source/xstor"
+```
+
+The seven top-level ODF fixtures in build 508 each had three to eight
+archive members with distinct paths. These are small documents. Keeping
+one pointer inside each map entry removes the separate vector allocation
+for a single child. More than one child can share a name during editing.
+The trial allocates a vector for that case and releases it on return to
+one child. The map still owns the same raw pointers through storage code.
+
+The extracted upstream rename left a pointer under both names when
+the source had a sibling. The trial removed it from the original name
+and retained the sibling. Both versions ran under host ASan and UBSan
+with groups of 1 through 128 entries and erasure while iterating. The
+trial also exercised repair lookup, destination rehash, and collapse to
+one and zero entries. The test substitutes names and element objects.
+It does not open an ODF file or measure Solaris memory.
+
+Rebuild all nine xstor sources using document-link251.py. Its input
+xstor.list selects the current source variants including the stream
+buffer edits. Both plain and sectioned compiles consume the same
+generated header. Check link contracts and the integrated package,
+then verify open, save, rename over a deleted entry, commit, revert
+and reopen on the target. Include repair mode and a multi-stream
+document. No paging or timing gain has been measured for this change.

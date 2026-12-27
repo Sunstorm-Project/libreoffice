@@ -27,6 +27,10 @@ def split(dest, config, filters, package):
     overlay = runpy.run_path(str(media/'file-properties251.py'))['overlay']
     overlay(src/directory,dest/directory)
     plain = {}
+    storage = Path('package/source/xstor')
+    storage_units = {}
+    storage_plain = []
+    file_plain = []
     for name in targets:
         base = desk.liblists[name]
         order = [Path(o).relative_to(root) for o in base.read_text().split()]
@@ -45,11 +49,22 @@ def split(dest, config, filters, package):
                     raise ValueError(('review file provider unit',unit))
                 source = (dest/unit).with_suffix('.cxx')
                 plain[stem] = dest/'plain'/unit.name
+                file_plain.append(plain[stem])
+            if name == 'libxstor.so':
+                if unit.parent != storage:
+                    raise ValueError(('review xstor unit', unit))
+                storage_units[source.name] = source
+                source = (dest/unit).with_suffix('.cxx')
+                plain[stem] = dest/'plain'/unit.name
+                storage_plain.append(plain[stem])
             sources[stem] = source
         (dest/(name+'.list')).write_text(''.join(str(dest/unit)+'\n' for unit in order))
 
+    runpy.run_path(str(media/'xstor-children251.py'))['overlay'](
+        src/storage, dest/storage, storage_units)
     (dest/'plain').mkdir()
-    (dest/'plain.list').write_text(''.join(str(p)+'\n' for p in plain.values()))
+    (dest/'plain.list').write_text(''.join(str(p)+'\n' for p in file_plain))
+    (dest/'xstor-plain.list').write_text(''.join(str(p)+'\n' for p in storage_plain))
     tools = runpy.run_path(str(media/'desktop-objects251.py'))
     commands = tools['recipes'](set(sources), src, build, dest/'commands', targets.values())
     for stem, path in sources.items():
