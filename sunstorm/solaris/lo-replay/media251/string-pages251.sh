@@ -2,7 +2,13 @@
 # Reuse prepared pipewake inputs and validate against the installed control.
 set -euo pipefail
 recipes=$(cd "$(dirname "$0")" && pwd)
-trial=$(mktemp -d /tmp/strings251.XXXXXXXX)
+if [[ -n ${SST251_STRING_WORK:-} ]]; then
+    trial=$SST251_STRING_WORK
+    [[ $trial == /* ]]
+    mkdir "$trial"
+else
+    trial=$(mktemp -d /tmp/strings251.XXXXXXXX)
+fi
 echo "$trial"
 cd /tmp/check
 m=${SST251_MEDIA:-/out/media251}

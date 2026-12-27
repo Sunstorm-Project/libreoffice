@@ -29,12 +29,15 @@ with tempfile.TemporaryDirectory() as tmp:
     for folder, keys in batch['coverage']().items():
         manifest = []
         for key in sorted(keys):
-            if key not in batch['doc']['locale_paths']:
+            if key not in batch['additions']:
                 write(inputs/key,b'prior '+key.name.encode())
             src = out/folder/key
             write(src,b'changed '+key.name.encode())
             manifest.append(f'{digest(src)}  {key}\n')
         write(out/folder/'SHA256SUMS',''.join(manifest).encode())
+    for rel in batch['private']['targets']:
+        key = Path('libraries' if rel.name=='libsstcalendar.so' else 'native')/rel.name
+        write(inputs/key,b'changed '+rel.name.encode())
     write(inputs/'runtime/registry/baseline/libuno_cppuhelpergcc3.so.3',b'helper')
     write(inputs/'runtime/services/shared/libucpfile1.so',b'file')
     write(inputs/'other',b'preserve')
@@ -53,10 +56,21 @@ with tempfile.TemporaryDirectory() as tmp:
     reject(stage,out,inputs,target)
     assert not target.exists()
     write(inputs/'other',b'preserve')
+    sums = out/'providers/SHA256SUMS'
+    original = sums.read_bytes()
+    control = out/'providers/runtime/private/control/libsstcalendar.so'
+    data = control.read_bytes()
+    before = digest(control)
+    write(control,b'wrong calendar')
+    write(sums,original.replace(before.encode(),digest(control).encode()))
+    reject(stage,out,inputs,target)
+    assert not target.exists()
+    write(control,data)
+    write(sums,original)
     stage(out,inputs,target)
     reject(stage,out,inputs,target)
     assert all(digest(root/p)==h for p,h in files.items())
     assert (target/'other').read_bytes()==b'preserve'
     assert sum(digest(target/p.relative_to('inputs508'))!=h for p,h in files.items())==25
-    assert all((target/key).is_file() for key in batch['doc']['locale_paths'])
-    print('verified isolated transfer of 25 replacements and eight locale links and rejection of incomplete, stale and duplicate staging')
+    assert all((target/key).is_file() for key in batch['additions'])
+    print('verified isolated transfer of 25 replacements and 18 additions and rejection of incomplete, stale and duplicate staging')

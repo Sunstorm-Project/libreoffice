@@ -22007,22 +22007,24 @@ commands above. The combined command runs the UNO and document recipes in order 
 their original link, object and ABI checks, then rebuilds the database
 registration provider.
 
+The combined build also generates both locale object lists in
+private-work/services. Pass the unstripped original pipewake control
+and the interaction handler's 283 core as absolute paths. Keep
+private-work in place until the document link completes. The four
+build logs there identify which private recipe failed.
+
     python3 -IB "$media/startup-batch251.py" build "$ref" "$work" "$base508" \
         "$idl344/build/trial" "$forward362/trial" "$catalog413/commands" \
-        "$catalog310" "$types320" "$package141" "$localeServices"
+        "$catalog310" "$types320" "$package141" "$pipewakeControl" "$core283"
 
-Transfer the uno/overlay and documents/changes subdirectories of the
-result together with bibliography/shared/libdbalo.so. On the Mac, place the new input directory alongside
-inputs508. This command checks the archive and both manifests before
-cloning and installing 25 replacements and eight locale links. It reports the four link
-digests for independent review and leaves the staging pins unchanged.
+Transfer uno/overlay, documents/changes and providers under a fresh
+work directory on the Mac. These three manifests cover 25 replacements
+and 18 additions including all nine private links and the shared
+bibliography provider. The transfer checks the three stripped controls
+against the archived native SAL, interaction and calendar files before
+cloning. The integrated package checks their interfaces and frame layout.
 
     python3 -IB "$media/startup-batch251.py" stage "$work" "$stage/inputs508" "$stage/inputs511"
-
-Copy the new provider alongside the unchanged standard runtime pair.
-
-    mkdir -p "$stage/inputs511/runtime/bibliography/shared"
-    cp "$work/bibliography/shared/libdbalo.so" "$stage/inputs511/runtime/bibliography/shared/"
 
 Apply the remaining editor, graphics and runtime changes to that new
 input tree. After integrated staging, verify the transfer, the document
@@ -22030,9 +22032,10 @@ links and the installed UNO code and service tables together.
 
     python3 -IB "$media/startup-batch251.py" staged "$ref" "$work" "$stage/inputs511" "$tree"
 
-The Mac fixture check-startup-batch251.py verified the isolated 33-file
-transfer and rejected a missing manifest entry, unrelated input drift
-and an existing destination. The archived 508 reader, helper and cppu
+The Mac fixture check-startup-batch251.py verified the isolated 43-file
+transfer and rejected a missing manifest entry, a mismatched calendar
+control with a valid checksum, unrelated input drift and an existing
+destination. The archived 508 reader, helper and cppu
 shared text sections matched the shipped 508 package. These checks
 cover transfer mechanics and prior code identity only. The combined
 cross-build and guest run remain pending.
@@ -22257,9 +22260,9 @@ The corresponding 506 English image has 7,159 dynamic RELA entries,
 including 7,154 relative ones. These observations do not identify the
 individual English locales requested.
 
-Use the original locale-services251.sh output directory containing
-main.list, impl.list and the promoted localedata.o as $localeServices
-in the combined command above. Regenerate docs508 to include the pool
+The combined command regenerates main.list, impl.list and the promoted
+localedata.o. For the standalone document command, set $localeServices
+to that services directory. Regenerate docs508 to include the pool
 control. The build checks the original and promoted object, compiles
 the indexed dispatch and relinks all three pool variants. The eight locale links
 partition the original 285 generated objects. US, British and Irish

@@ -9,6 +9,12 @@ import sys
 here = Path(__file__).resolve().parent
 uno = runpy.run_path(str(here/'uno-batch251.py'))
 doc = runpy.run_path(str(here/'document-batch251.py'))
+private = runpy.run_path(str(here/'private-unwind251.py'))
+bib = runpy.run_path(str(here/'bibliography251.py'))
+clients = {Path('runtime/private')/mode/rel.name
+           for mode in ('control','unwind','shared') for rel in private['targets']}
+database = Path('runtime/bibliography/shared')/bib['name']
+additions = clients | {database} | set(doc['locale_paths'])
 require, digest = uno['require'], uno['digest']
 
 
@@ -25,7 +31,9 @@ def coverage():
         documents.add(Path('libraries')/name)
     require(len(registry)==10 and len(documents)==23 and registry.isdisjoint(documents),
             'startup coverage changed')
-    return {'uno/overlay':registry,'documents/changes':documents}
+    require(len(clients)==9 and len(additions)==18,'provider coverage changed')
+    return {'uno/overlay':registry,'documents/changes':documents,
+            'providers':clients | {database}}
 
 
 def verify(out, inputs, *, installed, hashes=None):
@@ -56,7 +64,7 @@ def verify(out, inputs, *, installed, hashes=None):
         for key in sorted(keys):
             src = root/key
             dst = inputs/key
-            added = key in doc['locale_paths']
+            added = key in additions
             require((key not in stock)==added and src.is_file() and not src.is_symlink()
                     and src.resolve()==src and dst.resolve()==dst and not dst.is_symlink(),key)
             value = digest(src)
@@ -69,6 +77,10 @@ def verify(out, inputs, *, installed, hashes=None):
             lines.append(f'{value}  {key}')
             changes[key] = src
         require((root/'SHA256SUMS').read_text().splitlines()==lines,folder)
+    for rel in private['targets']:
+        key = Path('libraries' if rel.name=='libsstcalendar.so' else 'native')/rel.name
+        control = changes[Path('runtime/private/control')/rel.name]
+        require(digest(control)==stock[key]==digest(inputs/key),('private baseline changed',key))
     for name in (uno['idl'],*doc['relinked']):
         group = 'registry' if name==uno['idl'] else 'documents'
         require(digest(changes[Path('libraries')/name])==
@@ -89,14 +101,25 @@ def verify(out, inputs, *, installed, hashes=None):
     return changes
 
 
-def build(ref, out, previous, reader, manager, commands, service, bases, package, locale):
+def build(ref, out, previous, reader, manager, commands, service, bases, package, sal, core):
     out.mkdir()
     def run(script,*args):
         subprocess.run([sys.executable,'-IB',here/script,'build',*args],check=True)
+    providers = out/'providers'
+    runtime = providers/'runtime'
+    runtime.mkdir(parents=True)
+    standard = ref/'uno508/inputs508/runtime/standard/shared'
+    subprocess.run(['bash',here/'private-batch251.sh',out/'private-work',runtime/'private',
+                    standard/private['runtime'],sal,core],check=True)
+    locale = out/'private-work/services'
     run('uno-batch251.py',ref/'uno508',out/'uno',reader,manager,commands,service,bases,previous)
     run('document-batch251.py',ref/'docs508',out/'documents',previous/'config',package,locale)
     subprocess.run([sys.executable,'-IB',here/'bibliography251.py',
-                    ref/'uno508/inputs508/runtime/standard/shared',out/'bibliography'],check=True)
+                    standard,out/'bibliography'],check=True)
+    (providers/database).parent.mkdir(parents=True)
+    (out/'bibliography/shared'/bib['name']).rename(providers/database)
+    (providers/'SHA256SUMS').write_text(''.join(
+        f'{digest(providers/key)}  {key}\n' for key in sorted(coverage()['providers'])))
 
 
 def stage(out, inputs, target):
@@ -111,6 +134,7 @@ def stage(out, inputs, target):
         copy = Path(scratch)/'inputs'
         subprocess.run(['cp','-cR',inputs,copy],check=True)
         for key,src in changes.items():
+            (copy/key).parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(src,copy/key)
         verify(out,copy,installed=True,hashes=inputs.parent/'inputs508.sha256')
         copy.rename(target)
@@ -127,10 +151,9 @@ def staged(ref,out,inputs,tree):
     demand['verify'](tree/uno['program'],reference)
     for key in doc['locale_paths']:
         uno['check_text'](inputs/key,tree/uno['program']/key.name)
-    bib = runpy.run_path(str(here/'bibliography251.py'))
-    provider = Path('bibliography/shared')/bib['name']
-    require(digest(out/provider)==digest(inputs/'runtime'/provider),'wrong bibliography link')
-    uno['check_text'](out/provider,tree/uno['program']/bib['name'])
+    uno['check_text'](inputs/database,tree/uno['program']/bib['name'])
+    for rel in private['targets']:
+        uno['check_text'](inputs/'runtime/private/shared'/rel.name,tree/rel)
     for leaf,h in bib['presets'].items():
         require(digest(tree/'libreoffice/share/bibliography251'/leaf)==h and
                 not (tree/'libreoffice/presets/database'/leaf).exists(),leaf)
