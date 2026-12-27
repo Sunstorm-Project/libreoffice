@@ -96,7 +96,7 @@ def collection(text, source):
 
 
 def descriptors(text):
-    marker = '// Only fixed-arity built-ins defer strings. Add-ins have their own providers.'
+    marker = '// Add-ins have their own providers.'
     text = once(text, marker, (here/'calc-addin-text251.inc').read_text())
     marker = '    if (desc.mxFuncDesc || !desc.mxFuncName || desc.nFIndex > ocLastOpcodeId'
     text = once(text, marker, '''    if (!desc.mxFuncDesc && desc.mxFuncName && desc.nFIndex > ocLastOpcodeId)
@@ -127,7 +127,10 @@ class ScFuncDesc;''')
     bool catalog251(const css::uno::Reference<css::lang::XSingleComponentFactory>&);''')
     (dest/'addincol.hxx').write_text(header)
     (dest/'addincol.cxx').write_text(collection((source/'sc/source/core/tool/addincol.cxx').read_text(), source))
-    (dest/'funcdesc.cxx').write_text(descriptors((details/'funcdesc.cxx').read_text()))
+    # Archived controls can predate the current built-in resource adapter.
+    transform = runpy.run_path(str(here/'calc-function-text251.py'))['transform']
+    builtin = transform((source/'sc/source/core/data/funcdesc.cxx').read_text())
+    (dest/'funcdesc.cxx').write_text(descriptors(builtin))
     cell = (details/'cellsh1.cxx').read_text()
     cell = once(cell, '                        if (pDesc->nFIndex <= ocLastOpcodeId)\n                            pDesc->initArgumentInfo();',
                 '                        if (!pDesc->bIncomplete)\n                            pDesc->initArgumentInfo();')

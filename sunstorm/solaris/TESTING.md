@@ -21203,3 +21203,23 @@ U+20000. The en-US searches expanded 53 of 1585 packed substitutions
 as before. Counts represent matcher branches. They do not measure
 physical page reads, native CPU time or reduced retained allocations.
 Rebuild the 491 EditEngine object in the next combined desktop link.
+
+### Calc built-in catalogue and deferred argument text
+
+The catalogue walks the ordered table once and keeps the first row per
+opcode. Of 61 variable or paired argument entries in the source table,
+57 can defer translation. GetPivotData, Aggregate, RawSubtract and SortBy
+retain upstream initialization because optional labels can change the
+argument offset. The add-in trial regenerates the built-in adapter from
+source. Keep the archived control unchanged.
+
+Run check-calc-function-text251.py with the original funcdesc.cxx and
+each generated variant, first built-ins alone and then with add-in
+dispatch. Both host ASan and UBSan runs passed 1,584 comparisons each
+with simulated translations, including truncated resources, optional
+flags, offsets before first use, failure, retry and repeat access.
+The walk matched upstream for gaps, duplicates, absent resources and
+opcode boundaries. These checks extract C++ fragments. Rebuild the
+Calc add-in trial for the next combined link and verify formula editing,
+function help and provider activation on Solaris. RAM and paging impact
+remain unmeasured.

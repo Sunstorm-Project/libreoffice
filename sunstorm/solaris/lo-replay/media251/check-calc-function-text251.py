@@ -12,6 +12,14 @@ def resource(src, name):
     return src[start:src.index('\n}', start)+2].replace('ScFuncRes(',name+'(',1)
 
 
+def walk(src, marker, name):
+    begin = src.index(marker)
+    end = src.index('        {\n            pDesc = new ScFuncDesc;', begin)
+    return ('std::vector<int> '+name+'(const ScFuncDescCore (&aDescs)[9]) {\n'
+            '    std::vector<int> rows;\n' + src[begin:end] +
+            '            rows.push_back(pEntry-aDescs);\n    }\n    return rows;\n}\n')
+
+
 start = candidate.index('static void ensureText251(const ScFuncDesc& desc)\n{')
 code = r'''
 #include <algorithm>
@@ -59,13 +67,26 @@ OUString ScResId(const char* key) {
 ScFuncDescCore entries[1]{};
 const auto& functionTable251(){return entries;}
 ''' + candidate[start:candidate.index('\n}',start)+2] + '\n' + resource(original,'eager') + '\n' + resource(candidate,'lazy') + r'''
+#define SAL_N_ELEMENTS(a) std::size(a)
+''' + walk(original,'    // Browse for all possible OpCodes.', 'before') + walk(
+    candidate,'    // Iterate the sorted built-in catalogue once.', 'after') + r'''
 int main(){
     const char* strings[]={"description","one","first","two","second","","","four","fourth"};
+    ScFuncDescCore rows[9]{};
+    int keys[]={0,1,1,7,7,8,499,500,501};
+    for (int i=0;i<9;++i){
+        rows[i].nOpCode=keys[i];
+        rows[i].pResource=i==1 ? nullptr : strings;
+    }
+    assert(before(rows)==after(rows));
+    assert((after(rows)==std::vector<int>{0,3,5,6,7}));
     int cases=0;
+    for (unsigned mask=0; mask<16; ++mask)
     for (int count: {0,1,2,3,4,100,101,102,200,201,202}) {
         for(size_t len=1;len<=std::size(strings);++len) {
             auto& e=entries[0];
-            e={1,2,5,7,sal_uInt16(count),8,{false,false,true,true},strings,len};
+            e={1,2,5,7,sal_uInt16(count),8,{},strings,len};
+            for (int i=0;i<4;++i) e.aOptionalArgs[i]=(mask>>i)&1;
             ScFuncDesc ref, test;
             bool a=false,b=false;
             fail=calls=0;
@@ -74,12 +95,21 @@ int main(){
             calls=0;
             lazy(e,&test,b);
             assert(a==b && ref.mbHidden==test.mbHidden);
-            if(count<VAR_ARGS){
+            assert(ref.nArgCount==test.nArgCount && ref.nVarArgsStart==test.nVarArgsStart);
+            assert(ref.nVarArgsLimit==test.nVarArgsLimit && ref.mxFuncName==test.mxFuncName);
+            int slots=ref.maDefArgNames.size();
+            bool optional=false;
+            for(int i=0;i<slots;++i){
+                assert(ref.pDefArgFlags[i].bOptional==test.pDefArgFlags[i].bOptional);
+                optional |= ref.pDefArgFlags[i].bOptional;
+            }
+            if(count<VAR_ARGS || !optional){
                 assert(!calls && !test.mxFuncDesc && test.maDefArgNames.empty());
                 fail=expected;
                 try { ensureText251(test); assert(false); }
                 catch(const std::runtime_error&) {}
                 assert(!test.mxFuncDesc && test.maDefArgNames.empty() && test.maDefArgDescs.empty());
+                assert(ref.nVarArgsStart==test.nVarArgsStart);
                 fail=calls=0;
             } else assert(calls==expected);
             ensureText251(test);
@@ -90,7 +120,7 @@ int main(){
             ++cases;
         }
     }
-    assert(cases==99);
+    assert(cases==1584);
     ScFuncDesc addon;
     addon.mxFuncName="external";
     addon.nFIndex=ocLastOpcodeId+1;
@@ -108,4 +138,4 @@ with tempfile.TemporaryDirectory() as folder:
     subprocess.run(['c++','-std=c++20','-fsanitize=address,undefined','-x','c++','-','-o',str(exe)],
                    input=code,text=True,check=True)
     subprocess.run([exe],check=True)
-print('99 resource comparisons, add-in isolation and missing entry checks passed')
+print('1584 resource comparisons, add-in isolation and missing entry checks passed')
