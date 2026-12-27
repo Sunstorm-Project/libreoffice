@@ -811,7 +811,8 @@ def assemble(args):
             schema = runpy.run_path(str(here/'schema-groups251.py'))
             branches = b'sst-branch251' in config_image
             scalars = b'sst-scalars251' in config_image
-            for target, data in schema['stage'](out/'libreoffice/share/registry', branches, scalars).items():
+            members = b'sst-members251' in config_image
+            for target, data in schema['stage'](out/'libreoffice/share/registry', branches, scalars, members).items():
                 replace(out, paths, target.relative_to(out), data)
         if b'sst-default251' in config_image:
             defaults = runpy.run_path(str(here/'branch-index251.py'))

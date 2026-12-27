@@ -32,11 +32,13 @@ def eligible(group):
     return True
 
 
-def index(raw, branches=False, scalars=False):
+def index(raw, branches=False, scalars=False, members=False):
+    if members and not scalars:
+        raise ValueError('member runs require scalar support')
     if scalars:
         import runpy
         packed = runpy.run_path(str(Path(__file__).with_name('schema-scalars251.py')))
-        if not branches or packed['marker'] in raw:
+        if not branches or packed['marker'] in raw or packed['members_marker'] in raw:
             raise ValueError('scalar runs require plain nested schema input')
     key = 'sst-branch251' if branches else marker
     if marker.encode() in raw or b'sst-branch251' in raw:
@@ -82,6 +84,8 @@ def index(raw, branches=False, scalars=False):
             stop = ends[start]
             if scalars:
                 edits.extend(packed['runs'](raw, group, positions))
+                if members:
+                    edits.extend(packed['runs'](raw, group, positions, grouped=True))
             size = stop-pos-1 + sum(len(data)-(end-where) for where,end,data in edits
                                       if pos < where < stop)
             segment = raw[start:stop+8]
@@ -101,11 +105,11 @@ def index(raw, branches=False, scalars=False):
     return b''.join(chunks+[raw[offset:]])
 
 
-def stage(root, branches=False, scalars=False):
+def stage(root, branches=False, scalars=False, members=False):
     result = {}
     for path in [root/'main.xcd', *sorted(root.glob('*.tree251'))]:
         raw = path.read_bytes()
-        updated = index(raw, branches, scalars)
+        updated = index(raw, branches, scalars, members)
         if updated != raw:
             result[path] = updated
     if root/'main.xcd' not in result:

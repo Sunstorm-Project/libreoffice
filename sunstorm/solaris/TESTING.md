@@ -20659,3 +20659,24 @@ gives each implementation a distinct origin to force growth. Also check
 rejected duplicates, noncontiguous ranges, partial retirement and reuse.
 Run check-service-xml251.sh on both generated managers and compare the
 complete provider dumps, including override registries and errors.
+
+### One-property configuration groups after 507
+
+Build config-node-build251.sh with the 506 configuration sources and
+the schema-members step. The private reader accepts sst-members251
+inside the same bounded mapped replay as sst-scalars251. Staging looks
+for the reader marker before writing any grouped runs. A token contains
+one group name, a slash and a scalar declaration. Only exact plain groups
+with one supported property qualify. Named templates, extensible groups,
+localized properties, descriptions and user files keep their XML path.
+Each group still owns a separate map for subsequent edits.
+
+For integrated validation compare the uncompressed schema and the
+packed registry with check-schema-branches251.sh. Use the original
+branch list and include the automatic CDE scheme and layered DocColor
+checks. check-schema-scalars251.py reconstructs the original XML and
+reindexes nested spans. It also damages the Import group after a valid
+member and checks two failed attempts plus access to a sibling group.
+Check actual provider allocation and CPU before crediting a reduction.
+Run 507 replayed the 9,082-byte ColorScheme span in all six launches.
+That size describes the input, not the retained heap.

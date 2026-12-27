@@ -12,6 +12,8 @@ prop = re.compile(
     rb'<prop oor:name="([A-Za-z0-9_.-]{1,128})" oor:type="xs:(boolean|short|int|string)"'
     rb'( oor:nillable="false")?>(<value/>|<value>(true|false|-?[0-9]{1,10})</value>)?</prop>')
 marker = b'sst-scalars251'
+members_marker = b'sst-members251'
+child = re.compile(rb'<group oor:name="([A-Za-z0-9_.-]{1,128})">')
 
 
 def encode(match):
@@ -35,21 +37,32 @@ def encode(match):
     return code + name + b'=' + value
 
 
-def runs(raw, group, positions):
-    # Never join across a comment, whitespace, subgroup or unrecognized field.
+def runs(raw, group, positions, grouped=False):
+    # Never join across whitespace or a different declaration shape.
+    attribute = members_marker if grouped else marker
     first = end = 0
     tokens = []
     for node in [*group, None]:
         offset = positions.get(node, -1)
-        match = prop.match(raw, offset) if offset >= 0 else None
+        prefix = child.match(raw, offset) if grouped and offset >= 0 else None
+        if grouped:
+            offset_prop = prefix.end() if prefix else -1
+        else:
+            offset_prop = offset
+        match = prop.match(raw, offset_prop) if offset_prop >= 0 else None
+        if grouped and match and not raw.startswith(b'</group>', match.end()):
+            match = None
         value = encode(match) if match else None
         if tokens and (value is None or offset != end or len(tokens) == 64):
-            yield first, end, b'<prop sst-scalars251="' + b' '.join(tokens) + b'"/>'
+            yield first, end, b'<prop ' + attribute + b'="' + b' '.join(tokens) + b'"/>'
             tokens.clear()
         if value:
             if not tokens:
                 first = offset
             end = match.end()
+            if grouped:
+                end += len(b'</group>')
+                value = prefix[1] + b'/' + value
             tokens.append(value)
 
 

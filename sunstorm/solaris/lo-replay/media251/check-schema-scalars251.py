@@ -11,6 +11,7 @@ import sys
 
 api = runpy.run_path(str(Path(__file__).with_name('schema-groups251.py')))
 run = re.compile(rb'<prop sst-scalars251="([^"]+)"/>')
+members = re.compile(rb'<prop sst-members251="([^"]+)"/>')
 branch = re.compile(rb' sst-branch251="([0-9]+)"')
 
 
@@ -19,6 +20,10 @@ def expand(match):
     tokens = match[1].split(b' ')
     assert 1 <= len(tokens) <= 64
     for token in tokens:
+        group = None
+        if match.re is members:
+            group, token = token.split(b'/')
+            assert re.fullmatch(rb'[a-zA-Z0-9_.-]{1,128}', group)
         code = token[:1]
         kind = {b'b':b'boolean', b'h':b'short', b'i':b'int', b's':b'string'}[code.lower()]
         name, sep, value = token[1:].partition(b'=')
@@ -35,24 +40,28 @@ def expand(match):
                 assert -limit <= int(value) < limit and str(int(value)).encode() == value
             content = b'<value>'+value+b'</value>' if value else b'<value/>'
         rows.append(b'<prop oor:name="'+name+b'" oor:type="xs:'+kind+b'"'+attrs+b'>'+content+b'</prop>')
+        if group is not None:
+            rows[-1] = b'<group oor:name="' + group + b'">' + rows[-1] + b'</group>'
     return b''.join(rows)
 
 
 def audit(root, reference=None):
-    changed = runs = props = groups = saved = 0
+    changed = runs = props = groups = saved = nested = 0
+    grouped = b'sst-members251' in (root/'main.xcd').read_bytes()
     for path in sorted(root.iterdir()):
         if not path.is_file():
             continue
         raw = path.read_bytes()
-        if b'sst-scalars251' not in raw:
+        if b'sst-scalars251' not in raw and b'sst-members251' not in raw:
             if reference:
                 assert raw == (reference/path.name).read_bytes()
             continue
-        plain = run.sub(expand, branch.sub(b'', raw))
+        plain = members.sub(expand, run.sub(expand, branch.sub(b'', raw)))
+        nested += sum(len(x.split()) for x in members.findall(raw))
         original = api['index'](plain, True)
         if reference:
             assert (reference/path.name).read_bytes() == original
-        assert api['index'](plain, True, True) == raw
+        assert api['index'](plain, True, True, grouped) == raw
         assert branch.sub(b'', original) == plain
         groups += len(branch.findall(raw))
         for match in branch.finditer(raw):
@@ -63,6 +72,9 @@ def audit(root, reference=None):
         props += sum(len(x.split()) for x in run.findall(raw))
         saved += len(original)-len(raw)
     assert (changed,groups) == (22,261) and props > runs > 0 and saved > 0
+    if grouped:
+        assert nested > 0
+        print(nested, 'one-property groups reconstructed')
     print(changed, 'files', groups, 'groups', runs, 'runs', props, 'properties', saved, 'bytes removed')
 
 
@@ -74,6 +86,10 @@ def damaged(root, exe):
     cases = (b'Bflag=2', b'b=1', b'Ival=2147483648', b'ival=-2147483649',
              b'hval=-32769', b'Hval=32768', b'Bdup=0 Bdup=1', b'Zfield=0',
              b'sname=a', b'if=01', b'if=-0', b'if=-', b'if=3@', b'iZ=1 ')
+    nested = (b'/iX', b'X/', b'X//iY', b'X/iY/Z', b'X/Bz=2', b'X/iA X/iB',
+              b'X/iA ', b'X iA', b'X/iA=2147483648')
+    if b'sst-members251' not in original:
+        nested = ()
     with TemporaryDirectory() as temp:
         dest = Path(temp)/'registry'
         shutil.copytree(root, dest)
@@ -83,7 +99,15 @@ def damaged(root, exe):
             (dest/'main.xcd').write_bytes(original.replace(key, bad))
             subprocess.run([exe,'--invalid-scalars',dest], check=True,
                            env=dict(os.environ, UBSAN_OPTIONS='halt_on_error=1'))
-    print(len(cases), 'invalid runs each rejected twice with sibling available')
+        for case in nested:
+            bad = b'G'+b'a'*(len(key)-len(case)-5)+b'/iN '+case
+            assert len(bad) == len(key)
+            start = b'sst-scalars251="' + key
+            assert original.count(start) == 1
+            (dest/'main.xcd').write_bytes(original.replace(start, b'sst-members251="' + bad))
+            subprocess.run([exe,'--invalid-scalars',dest], check=True,
+                           env=dict(os.environ, UBSAN_OPTIONS='halt_on_error=1'))
+    print(len(cases)+len(nested), 'invalid runs each rejected twice with sibling available')
 
 
 if __name__ == '__main__':
