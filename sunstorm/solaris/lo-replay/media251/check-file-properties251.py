@@ -22,14 +22,24 @@ def extract(src):
 def test(src, include, tmp, candidate):
     types, methods = extract(src)
     body = (src/'filtask.cxx').read_text()
+    header = (src/'filtask.hxx').read_text()
+    start = header.index('            PropertySet properties;')
+    fields = header[start:header.index('            std::vector< Notifier* > notifier;',start)]
     if candidate:
-        start = body.index('static void fillRow251(')
-        methods += '\n' + body[start:body.index('\n}',start)+2]
-        row = '    fillRow251(propset, properties, seq);'
+        for signature in ('static const uno::Any& fileValue251(', 'static void fillRow251('):
+            start = body.index(signature)
+            methods += '\n' + body[start:body.index('\n}',start)+2]
+        row = '    fillRow251(it->second, properties, seq, creatable251_);'
+        start = body.index('    using Creation = UnqPathData::Creation;')
+        move = body[body.index('                if (aOldName == aNewName)'):body.index('                if (itnew != m_aContent.end())')]
+        clear = body[body.index('            it->second.properties.clear();'):body.index('\n        }',body.index('            it->second.properties.clear();'))]
+        if body.count('fillRow251(it->second, properties, seq, creatable251_);') != 2 or body.count('aAny = fileValue251(it->second, *it1, creatable251_);') != 1:
+            raise ValueError('review property value consumers')
     else:
         start = body.index('        std::transform(properties.begin(), properties.end(), seq.getArray(),')
-        row = body[start:body.index('            });',start)+len('            });')]
-    start = body.index('    it1 = properties.find( ', body.index('it1->setValue( uno::Any( aDateTime ) );'))
+        row = '    auto& propset = it->second.properties;\n' + body[start:body.index('            });',start)+len('            });')]
+        start = body.index('    it1 = properties.find( ', body.index('it1->setValue( uno::Any( aDateTime ) );'))
+        move = clear = ''
     info = body[start:body.index('\n}',start)]
     code = r'''
 #include "o3tl/sorted_vector.hxx"
@@ -63,10 +73,23 @@ namespace beans { enum PropertyState { PropertyState_AMBIGUOUS_VALUE, Default, D
 }
 using namespace css;
 const OUString ContentType("ContentType");
+const OUString CreatableContentsInfo("prop8");
 class TaskManager {
 public:
 ''' + types + r'''
-    struct UnqPathData { PropertySet properties; };
+    using Notifier = int;
+    struct UnqPathData {
+''' + fields + r'''
+        std::vector<Notifier*> notifier;
+    };
+    static inline int calls = 0;
+    static inline bool descriptorFail = false;
+    uno::Sequence<ucb::ContentInfo> creatable251_;
+    static uno::Sequence<ucb::ContentInfo> queryCreatableContentsInfo() {
+        ++calls;
+        if (descriptorFail) throw 1;
+        return {1,2};
+    }
     using ContentMap = std::unordered_map<OUString, UnqPathData>;
     PropertySet m_aDefaultProperties;
     ContentMap m_aContent;
@@ -75,6 +98,8 @@ public:
         assert(!create);
         if (fail) throw 1;
     }
+    uno::Sequence<uno::Any> readRow(ContentMap::iterator, const uno::Sequence<beans::Property>&);
+    void commit(ContentMap::iterator, bool, bool);
     void insertDefaultProperties(std::unique_lock<std::mutex>&, const OUString&);
 };
 ''' + methods + r'''
@@ -86,31 +111,20 @@ static auto find(const TaskManager::PropertySet& props, const OUString& name) {
     return props.find(P(name));
 #endif
 }
-static auto readRow(const TaskManager::PropertySet& propset, const uno::Sequence<beans::Property>& properties) {
+uno::Sequence<uno::Any> TaskManager::readRow(ContentMap::iterator it, const uno::Sequence<beans::Property>& properties) {
     uno::Sequence<uno::Any> seq(properties.size());
-    using MyProperty = P;
-    (void)sizeof(MyProperty);
 ''' + row + r'''
     return seq;
 }
-struct TestInfo {
-    using MyProperty = P;
-    int calls = 0;
-    bool fail = false;
-    uno::Sequence<ucb::ContentInfo> creatable251_;
-    uno::Sequence<ucb::ContentInfo> queryCreatableContentsInfo() {
-        ++calls;
-        if (fail) throw 1;
-        return {1,2};
-    }
-    void commit(TaskManager::PropertySet& properties, bool isDirectory, bool valid) {
-        const OUString CreatableContentsInfo("prop8");
-        const int osl_FileStatus_Mask_Type = 1;
-        struct Status { bool valid; bool isValid(int) const { return valid; } } aFileStatus{valid};
-        auto it1 = properties.end();
+void TaskManager::commit(ContentMap::iterator it, bool isDirectory, bool valid) {
+    const int osl_FileStatus_Mask_Type = 1;
+    struct Status { bool valid; bool isValid(int) const { return valid; } } aFileStatus{valid};
+#ifndef TRIAL
+    auto& properties = it->second.properties;
+    auto it1 = properties.end();
+#endif
 ''' + info + r'''
-    }
-};
+}
 int main() {
     std::mutex lock;
     std::unique_lock guard(lock);
@@ -160,29 +174,79 @@ int main() {
 #else
     (void)initial;
 #endif
-    assert(readRow(custom,{}).empty());
-    auto row = readRow(custom,{{"prop9"},{"unknown"},{"custom"},{"prop9"}});
+    assert(t.readRow(t.m_aContent.find("a"),{}).empty());
+    auto row = t.readRow(t.m_aContent.find("a"),{{"prop9"},{"unknown"},{"custom"},{"prop9"}});
     assert(row.size()==4 && row[0]=="saved" && row[1].empty() && row[2]=="saved" && row[3]=="saved");
     row[0]="other";
     assert(find(custom,"prop9")->getValue()=="saved");
-    TestInfo cache;
-    cache.commit(local,false,true);
-    assert(cache.calls==0 && find(local,"prop8")->getValue()=="empty");
-    cache.fail=true;
-    try { cache.commit(local,true,true); assert(false); } catch (int) {}
-    cache.fail=false;
+    auto file = t.m_aContent.find("b"), folder = t.m_aContent.find("a");
+    auto describe = [&](auto it) {
+        auto values=t.readRow(it,{{"prop8"},{"unknown"},{"prop8"}});
+        assert(values.size()==3 && values[0]==values[2] && values[1].empty());
+        return values[0];
+    };
+    t.commit(file,false,true);
+    assert(t.calls==0 && describe(file)=="empty");
     for (int i=0;i<1000;++i) {
-        cache.commit(local,false,false);
-        cache.commit(custom,true,true);
-        cache.commit(local,false,true);
-        assert(find(custom,"prop8")->getValue()=="both" && find(local,"prop8")->getValue()=="empty");
+        t.commit(folder,true,true);
+        t.commit(file,false,false);
+        assert(t.readRow(folder,{{"prop9"}})[0]=="saved");
+        assert(t.readRow(file,{{"prop1"}})[0]=="changed");
+    }
+    std::cout << "descriptor builds before first directory request " << t.calls << "\n";
+#ifdef TRIAL
+    assert(t.calls==0);
+    t.commit(file,false,true);
+    assert(describe(file)=="empty" && t.calls==0);
+#else
+    assert(t.calls==2000);
+#endif
+    t.descriptorFail=true;
+    try {
+        t.commit(folder,true,true);
+        (void)describe(folder);
+        assert(false);
+    } catch (int) {}
+    t.descriptorFail=false;
+#ifdef TRIAL
+    assert(t.calls==1 && describe(folder)=="both" && t.calls==2);
+#else
+    t.commit(folder,true,true);
+    assert(describe(folder)=="both");
+#endif
+    for (int i=0;i<1000;++i) {
+        t.commit(file,false,false);
+        t.commit(folder,true,true);
+        assert(describe(file)=="both" && describe(folder)=="both");
+        t.commit(file,false,true);
+        assert(describe(file)=="empty");
     }
 #ifdef TRIAL
-    assert(cache.calls==2);
+    assert(t.calls==2);
+    {
+        auto& m_aContent=t.m_aContent;
+        using Notifier = TaskManager::Notifier;
+        using UnqPathData = TaskManager::UnqPathData;
+        t.insertDefaultProperties(guard,"source");
+        t.commit(m_aContent.find("source"),true,true);
+        m_aContent.max_load_factor(0.125f);
+        auto buckets=m_aContent.bucket_count();
+        const OUString aOldName="source", aNewName="dest";
+        for (int j=0;j<1;++j) {
+            auto itold=m_aContent.find(aOldName);
+''' + move + r'''
+        }
+        assert(m_aContent.bucket_count()!=buckets && m_aContent.find(aOldName)==m_aContent.end());
+        auto it=m_aContent.find(aNewName);
+        assert(describe(it)=="both");
+        t.commit(it,false,true);
+''' + clear + r'''
+        t.insertDefaultProperties(guard,aNewName);
+        assert(describe(m_aContent.find(aNewName)).empty());
+    }
 #else
-    assert(cache.calls==2001);
+    assert(t.calls==4002);
 #endif
-    std::cout << "descriptor builds including failed first use " << cache.calls << "\n";
     for (int mask=0; mask<256; ++mask) {
         auto& subset = t.m_aContent["subset"].properties;
         subset.clear();

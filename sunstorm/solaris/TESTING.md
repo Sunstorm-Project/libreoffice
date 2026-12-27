@@ -21821,3 +21821,27 @@ isolated Python mode. Use the same absolute working path for each link.
 Validate real stream creation failures, commit, revert, nested truncation,
 repair, and saved file contents in the combined build. Application paging
 and CPU impact remain unmeasured.
+
+### File provider demand for CreatableContentsInfo
+
+Run the file property command above and rebuild both sets of 14 file
+provider units together. The overlay adds a three-state enum per cached
+path. It records the result of the existing directory and link checks
+under the manager lock. Only a row asking for CreatableContentsInfo or
+a write comparing its previous value needs the UNO sequence. Missing
+type information retains the upstream directory behavior. A later file
+status supersedes an unread result. Clearing a path discards its pending
+state and rename transfers it even when insertion rehashes the path map.
+Title, URL, attribute and modification time searches skip invalid fields.
+
+The extracted host methods under ASan and UBSan issued 2,000 descriptor
+builds upstream and zero in the overlay during 1,000 pairs of unrelated
+queries with directory and unknown type status. The preceding overlay
+already shared the descriptors after one build. The incremental change
+defers that first build and avoids creating per-path sequence values
+during those queries. After an injected failure the next read succeeded
+without another status refresh. Duplicate requests, alternating file
+types, forced rehash and clearing the renamed path passed. The host
+fixture substitutes UNO values and file status. Check native file dialog
+creation, read-only writes, save-as and reopen in the integrated run.
+No SPARC paging or net memory saving is inferred from the call counts.

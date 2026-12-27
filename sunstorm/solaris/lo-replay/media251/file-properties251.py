@@ -119,43 +119,102 @@ def overlay(src, dest):
     row = body[first:last]
     if 'return it1->getValue();' not in row or 'return uno::Any();' not in row:
         raise ValueError('review file row conversion')
-    body = replace(body,row,'        fillRow251(it->second.properties, properties, seq);',2)
+    # Keep the result of the type/link check, not a UNO sequence for each
+    # directory. setv also reads the previous value before testing READONLY.
+    marker = '            PropertySet properties;'
+    header = replace(header, marker, marker+'''
+            enum class Creation { Stored, Empty, Both };
+            Creation creation251 = Creation::Stored;''')
+    marker = '        PropertySet                                   m_aDefaultProperties;'
+    header = replace(header,marker,marker+'''
+        css::uno::Sequence<css::ucb::ContentInfo> creatable251_;''')
+    marker = 'uno::Sequence< uno::Any >\nTaskManager::setv('
+    body = replace(body,marker,'''static const uno::Any& fileValue251(TaskManager::UnqPathData& data,
+                                    const TaskManager::MyProperty& field,
+                                    uno::Sequence<ucb::ContentInfo>& descriptors)
+{
+    using Creation = TaskManager::UnqPathData::Creation;
+    if (field.getPropertyName() == CreatableContentsInfo && data.creation251 != Creation::Stored)
+    {
+        if (data.creation251 == Creation::Both)
+        {
+            if (!descriptors.hasElements())
+                descriptors = TaskManager::queryCreatableContentsInfo();
+            field.setValue(uno::Any(descriptors));
+        }
+        else
+            field.setValue(uno::Any(uno::Sequence<ucb::ContentInfo>()));
+        data.creation251 = Creation::Stored;
+    }
+    return field.getValue();
+}
+
+'''+marker)
+    body = replace(body,'aAny = it1->getValue();','aAny = fileValue251(it->second, *it1, creatable251_);')
+    body = replace(body,row,'        fillRow251(it->second, properties, seq, creatable251_);',2)
     marker = 'uno::Reference< sdbc::XRow >\nTaskManager::getv('
-    body = replace(body,marker,'''static void fillRow251(const TaskManager::PropertySet& values,
+    body = replace(body,marker,'''static void fillRow251(TaskManager::UnqPathData& data,
                        const uno::Sequence<beans::Property>& requested,
-                       uno::Sequence<uno::Any>& result)
+                       uno::Sequence<uno::Any>& result,
+                       uno::Sequence<ucb::ContentInfo>& descriptors)
 {
     auto* out = result.getArray();
+    const auto& values = data.properties;
     for (const auto& field : requested)
     {
         auto found = values.find(field.Name);
         if (found != values.end())
-            *out = found->getValue();
+            *out = fileValue251(data, *found, descriptors);
         ++out;
     }
 }
 
 '''+marker)
-    # TaskManager::commit runs under the manager mutex. Share the two
-    # immutable descriptors using UNO sequence copy-on-write. Destruction
-    # follows the manager, with no process-wide UNO static.
-    marker = '        PropertySet                                   m_aDefaultProperties;'
-    header = replace(header,marker,marker+'''
-        css::uno::Sequence<css::ucb::ContentInfo> creatable251_;
-''')
-    body = replace(body,'''        it1->setValue( uno::Any(
+    body = replace(body,'''    it1 = properties.find( CreatableContentsInfo );
+    if( it1 != properties.end() )
+        it1->setValue( uno::Any(
             isDirectory || !aFileStatus.isValid( osl_FileStatus_Mask_Type )
                 ? queryCreatableContentsInfo()
-                : uno::Sequence< ucb::ContentInfo >() ) );''','''    {
-        if (isDirectory || !aFileStatus.isValid( osl_FileStatus_Mask_Type ))
-        {
-            if (!creatable251_.hasElements())
-                creatable251_ = queryCreatableContentsInfo();
-            it1->setValue(uno::Any(creatable251_));
-        }
-        else
-            it1->setValue(uno::Any(uno::Sequence<ucb::ContentInfo>()));
-    }''')
+                : uno::Sequence< ucb::ContentInfo >() ) );''','''    using Creation = UnqPathData::Creation;
+    it->second.creation251 = isDirectory || !aFileStatus.isValid( osl_FileStatus_Mask_Type )
+        ? Creation::Both : Creation::Empty;''')
+    # Insert can rehash the table. A reference to the element survives,
+    # the old iterator does not. Keep the pending state with the properties.
+    body = replace(body,'''                TaskManager::ContentMap::iterator itnew = m_aContent.emplace(
+                    aNewName,UnqPathData() ).first;
+
+                // copy Ownership also
+                itnew->second.properties = std::move(itold->second.properties);''','''                if (aOldName == aNewName)
+                    continue;
+                auto& old = itold->second;
+                auto itnew = m_aContent.try_emplace(aNewName).first;
+                itnew->second.properties = std::move(old.properties);
+                itnew->second.creation251 = old.creation251;''')
+    body = replace(body,'std::move(itold->second.notifier)', 'std::move(old.notifier)')
+    body = replace(body,'m_aContent.erase( itold );', 'm_aContent.erase(aOldName);')
+    body = replace(body,'it->second.properties.clear();','''it->second.properties.clear();
+            it->second.creation251 = UnqPathData::Creation::Stored;''')
+    # FileStatus only fills fields selected by its mask. Avoid searching
+    # the property set for unavailable fields, retaining the previous values.
+    for name,mask in [('Title','FileName'),('CasePreservingURL','FileURL'),
+                      ('IsReadOnly','Attributes'),('IsHidden','Attributes'),
+                      ('DateModified','ModifyTime')]:
+        lookup = 'it1 = properties.find( '+name+' );'
+        valid = 'if( aFileStatus.isValid( osl_FileStatus_Mask_'+mask+' ) )'
+        body = replace(body, '    '+lookup+'''
+    if( it1 != properties.end() )
+    {
+        '''+valid, '    '+valid+'''
+    {
+        '''+lookup+'''
+        if( it1 != properties.end() )''')
+    # New consumers must observe a pending directory result too.
+    if body.count('getValue()') != 1 or 'return field.getValue();' not in body:
+        raise ValueError('review deferred file property readers')
+    for name, text in sources.items():
+        if name not in ('filtask.cxx','filinl.hxx','filtask.hxx') and re.search(
+                r'(?:->|[.])getValue\s*\(\s*\)', text):
+            raise ValueError(('review external file property reader', name))
     sources.update({'filtask.hxx':header,'filinl.hxx':inline,'filtask.cxx':body})
     dest.mkdir(parents=True)
     for name,text in sources.items():
