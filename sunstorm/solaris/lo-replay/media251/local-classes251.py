@@ -32,7 +32,7 @@ def owners(tree, sdk):
 def storage(image, private):
     # A globally visible name can still have exactly one user and
     # definition in this closed package. Do not bind runtime helpers,
-    # UNO sequence slots, class metadata or non-C++ data by this rule.
+    # UNO sequence slots, RTTI or non-C++ data by this rule.
     _, _, chains = stage['index']['index'](image)
     sections = list(image.sec)
     owned = private.intersection(image.names)
@@ -40,7 +40,7 @@ def storage(image, private):
     for chain in chains.values():
         for i in chain:
             key = image.names[i]
-            if (key not in owned or not key.startswith((b'_ZN', b'_ZZ', b'_ZGVZ'))
+            if (key not in owned or not key.startswith((b'_ZN', b'_ZZ', b'_ZGVZ', b'_ZTT'))
                     or addr['sequence_type'](key)):
                 continue
             # Keep local statics and their initialization guards in the
@@ -54,6 +54,11 @@ def storage(image, private):
                     or not 0 < idx < len(sections) or stage['version'](image, i) != 1):
                 continue
             name = sections[idx]
+            # A VTT is an array of construction vtable addresses. Bind
+            # only its base in the GOT, never the array entries themselves.
+            if key.startswith(b'_ZTT') and (info != 33 or name != '.data.rel.ro'
+                                             or value % 4 or size % 4):
+                continue
             if name not in ('.bss', '.data', '.rodata', '.data.rel.ro'):
                 continue
             section = image.sec[name]
@@ -73,8 +78,10 @@ def storage(image, private):
 
 def eligible(image, private):
     exported, blocked = classes['inventory'](image)
+    # Inventory also validates UNO sequence type slots as aligned,
+    # one-word zero-fill. Bind the address only, leaving lazy setup intact.
     targets = {key:(value, 1) for key, (value, _) in exported.items()
-               if key in private and key not in blocked and not addr['sequence_type'](key)}
+               if key in private and key not in blocked}
     targets.update(storage(image, private))
     # Convert only whole symbolic runs, including the GOT and all
     # secondary address points of the same private vtable.

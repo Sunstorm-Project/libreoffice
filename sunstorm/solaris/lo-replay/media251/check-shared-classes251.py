@@ -77,7 +77,7 @@ def targets(image, other, exe, allowed):
     return counts
 
 
-def check_sequence(image, allowed):
+def check_sequence(image, allowed, *, module=False):
     # Exercise a real relocation after the class inventory has selected it.
     # Ordinary class data can also have absolute references. A writable
     # sequence cache is deliberately narrower and allows GOT entries only.
@@ -99,7 +99,8 @@ def check_sequence(image, allowed):
 
         rela = image.sec['.rela.dyn'][4]+12*j
         for obj in (changed(rela+4, (index << 8) | 3), changed(rela+8, 4)):
-            check(not list(ops['addr']['slots'](obj, {name:allowed[name]}, shared_classes=True)),
+            check(not list(ops['addr']['slots'](obj, {name:allowed[name]},
+                                               shared_classes=not module, module_objects=module)),
                   'accepted non-GOT or offset sequence address')
         return
     raise ValueError('missing sequence type test')

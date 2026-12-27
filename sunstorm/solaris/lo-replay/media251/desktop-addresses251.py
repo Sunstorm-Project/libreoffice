@@ -129,7 +129,7 @@ def slots(e, targets, *, shared_classes=False, module_objects=False):
         name = e.names[index]
         if not index or name not in targets or stage['version'](e,index) != 1:
             continue
-        if shared_classes and sequence_type(name) and kind != 20:
+        if (shared_classes or module_objects) and sequence_type(name) and kind != 20:
             continue
         address, typ = targets[name]
         pointer = shared_classes and name in abi['tables']

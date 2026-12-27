@@ -55,9 +55,23 @@ def compare(control, candidate, *sdk):
             elif key.startswith((b'_ZTV', b'_ZTS', b'_ZTI')):
                 kind = 'class'
             else:
-                kind = 'guard' if key.startswith(b'_ZGVZ') else 'storage'
-                check(info & 255 == 20 and not addr['sequence_type'](key),
-                      'non-GOT storage binding')
+                check(info & 255 == 20 and not addend, 'non-GOT storage binding')
+                if addr['sequence_type'](key):
+                    kind = 'sequence'
+                    check(binding == 33 and size == 4 and value % 4 == 0
+                          and list(old.sec)[section] == '.bss'
+                          and sum(t == 1 and flags & 6 == 6 and va + length <= value <= va + mem - 4
+                                  for t, _, va, _, length, mem, flags, _ in addr['loads'](old)) == 1,
+                          'private sequence cache outside zero fill')
+                    if not coverage[kind]:
+                        runpy.run_path(str(here/'check-shared-classes251.py'))['check_sequence'](
+                            old, {key:(value, 1)}, module=True)
+                elif key.startswith(b'_ZTT'):
+                    kind = 'vtt'
+                    check(binding == 33 and size % 4 == value % 4 == 0
+                          and list(old.sec)[section] == '.data.rel.ro', 'private VTT storage')
+                else:
+                    kind = 'guard' if key.startswith(b'_ZGVZ') else 'storage'
             if not coverage[kind]:
                 reject(lambda: ops['verify'](old, new, private - {key}), 'local class count')
                 offset = old.sec['.rela.dyn'][4] + 12*j + 11
@@ -67,7 +81,7 @@ def compare(control, candidate, *sdk):
         checked.add(rel)
         print(name, count, symbols)
     print('verified private module slots', dict(coverage))
-    check({'vtable-interior', 'storage', 'guard', 'class'} == set(coverage),
+    check({'vtable-interior', 'storage', 'guard', 'class', 'sequence', 'vtt'} == set(coverage),
           'incomplete private object coverage')
     check(checked and checked == changes, 'unexpected private class package delta')
 

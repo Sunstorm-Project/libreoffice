@@ -21142,3 +21142,33 @@ tool. The count spans mutually exclusive editors and optional modules.
 Run 507 recorded no reads of the omitted files. The file bytes are an
 installation saving only. Rerun the complete placement and package checks
 with the new cross links before measuring CPU or paging in a guest.
+
+Module-relative addresses after runtime inventory cleanup
+
+A host scan of the 508 editor and service cohort found no remaining
+defined private functions in its procedure linkage tables. For data,
+use the existing weak object inventory to identify private UNO Sequence
+type pointer slots. Resolve only the address of the four-byte zero-fill
+slot in the GOT. The module initializes the type on first use. For a
+uniquely owned VTT (construction virtual table array), resolve only an
+aligned GOT reference to the array base in .data.rel.ro. Keep each array
+entry and the constructor protocol intact. Retain checks for ownership
+across the installed modules, tools, both SAL paths and system providers.
+
+Host replay used temporary clones of build508control with the 18 runtime
+omissions. Apply the additional shared class assignments with place()
+and independently check the 423 slots with verify() and targets().
+Keep that result as the control. Run local-classes251.py prepare() on
+the control and write the outputs and updated hashes to a fresh clone.
+Run check-local-classes251.py CONTROL TRIAL SDK... on the two inventories.
+The comparison includes wrong owner and addend challenges for each of
+six categories, plus sequence size, alignment, zero-fill and GOT checks.
+
+The replay converted 4,611 slots for 2,367 names across 53 images.
+These include 54 sequence slots and 3 VTT addresses. The original 508
+local pass converted 4,485 slots for 2,276 names. The net change includes
+the inventory change. For Calc, Writer and Draw the local pass gained
+16, 9 and 2 names respectively. Relative relocations still require loader
+writes. The host dependency audit passed for 230 office images and 16
+system libraries. This replay used earlier SPARC links and did not
+measure guest RAM, elapsed time or disk traffic.
