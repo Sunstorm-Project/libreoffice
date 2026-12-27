@@ -8,7 +8,7 @@ ops = runpy.run_path(str(Path(__file__).with_name('desktop-runs251.py')))
 refine, augment = ops['refine'], ops['augment']
 
 
-def verify(sizes, blocks, phases, fixed, rounds):
+def verify(sizes, blocks, phases, fixed, rounds, distant=0):
     base = 4096
     rows = []
     for size in sizes:
@@ -43,8 +43,8 @@ def verify(sizes, blocks, phases, fixed, rounds):
                 for scope in sorted(set(scopes)) for width in ((4096,0),(8192,0),(8192,4096))]
 
     before = counts(order)
-    for _ in range(rounds):
-        order = refine(rows,order,activity,wide,fixed,3)
+    for step in range(rounds+distant):
+        order = refine(rows,order,activity,wide,fixed,3,distant=step >= rounds)
         assert sorted(order) == list(range(len(rows)))
         after = counts(order)
         assert all(x <= y for x,y in zip(after,before,strict=True))
@@ -69,6 +69,20 @@ assert verify([3072,512,512,3072,1024],
 assert verify([3072,1024,3072,1024],
               {i:{0:mask} for i,mask in enumerate([15,8,0,7])},
               phases,{0,2},1) == [0,1,2,3]
+# Two complementary half pages separated by 64 equal-size candidates.
+# Neither half can trade with the intervening pages, whose two halves
+# run together in a different operation.
+sizes = [2048]*132
+masks = [1,2] + [4]*128 + [2,1]
+blocks = {i:{0:v} for i,v in enumerate(masks)}
+fixed = set(range(0,len(sizes),2))
+original = list(range(len(sizes)))
+assert verify(sizes, blocks, phases, fixed, 6) == original
+expected = original.copy()
+expected[1],expected[-1] = expected[-1],expected[1]
+assert verify(sizes, blocks, phases, fixed, 6, 3) == expected
+# Pinning one endpoint rules out the same exchange.
+assert verify(sizes, blocks, phases, fixed | {131}, 6, 3) == original
 rng = Random(477)
 phases = {n:((1<<9)-1)<<((n-1)*9) for n in range(1,32)}
 for _ in range(12):
@@ -76,4 +90,8 @@ for _ in range(12):
     blocks = {i:{0:1<<rng.randrange(279),size-4:1<<rng.randrange(279)}
               for i,size in enumerate(sizes) if rng.randrange(6)}
     verify(sizes,blocks,phases,{2,5,9},3)
-print('Unequal runs, protected operations, pinned and split sections passed')
+for _ in range(4):
+    sizes = [512]*360
+    blocks = {i:{0:1<<rng.randrange(279)} for i in range(len(sizes))}
+    verify(sizes,blocks,phases,{11,30,55},2,3)
+print('Distant exchanges, unequal runs, protected operations, pinned and split sections passed')

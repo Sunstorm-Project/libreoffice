@@ -21243,3 +21243,26 @@ and the full index were exercised with stand-ins. These counts cover
 alphabet construction only. The prefix search still uses the existing
 transliteration service. Verify real localized names, completion,
 memory and paging with the combined Solaris package.
+
+### Distant desktop text placement
+
+The saved 507 file accounting attributes 262684672 bytes across the
+three editors to soffice.bin, including read-ahead and non-code sections.
+Use the existing desktop-runs251.py refresh and verify steps with the
+authenticated execution profile. The six local passes still search the
+next 48 runs of matching size. Up to three further passes search beyond
+that limit by comparing incoming execution intervals with the intervals
+of code that would remain on each destination page. Two rankings favor
+late samples and aggregate activity respectively. The same interval,
+window, operation and application constraints apply to both searches
+at 4 KiB and both 8 KiB origins. Retain the independent final recount
+and verification of both linked images.
+
+Ran check-desktop-runs251.py, check-window-order251.py and
+check-desktop-tables251.py under Python 3 -IB. The local search left
+the 66-page fixture unchanged. The wider search colocated both pairs
+of complementary sections across 64 intervening candidates and left
+the order unchanged when an endpoint was pinned. Randomized and split
+page checks passed. Twenty host comparisons of local passes against
+6218993c6 produced identical permutations with 6944 sample positions.
+No new profile, target link or measured disk reduction is claimed.

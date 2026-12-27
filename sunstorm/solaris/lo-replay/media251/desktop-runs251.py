@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exchange equal-byte runs of hot sections without moving intervening code."""
+from bisect import bisect_left
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -7,7 +8,32 @@ import runpy
 import sys
 
 
-def refine(rows, order, activity, blocks, fixed, count):
+def distant_pairs(peers):
+    # Match incoming activity against code that stays on the destination
+    # page. Forward prioritizes late samples, backward prioritizes the
+    # aggregated operation and application bits at the low end.
+    reverse = bytes(int(f'{n:08b}'[::-1], 2) for n in range(256))
+    width = (max((left | rest).bit_length() for _, _, _, left, rest in peers) + 7) // 8
+
+    def backward(mask):
+        return int.from_bytes(mask.to_bytes(width, 'little').translate(reverse), 'big')
+
+    forward = sorted((rest, i) for i, (_, _, _, _, rest) in enumerate(peers))
+    reverse_order = sorted((backward(rest), i) for rest, i in forward)
+    for i, (_, _, _, incoming, _) in enumerate(peers):
+        # Tie-break equal masks by position to distribute common masks
+        # over the image. Keep temporary storage bounded per query.
+        neighbors = set()
+        for destinations, key in ((forward, incoming), (reverse_order, backward(incoming))):
+            center = bisect_left(destinations, (key, i))
+            for _, j in destinations[max(0, center-8):center+8]:
+                if abs(i-j) > 48:
+                    neighbors.add(j)
+        for j in sorted(neighbors):
+            yield min(i,j), max(i,j)
+
+
+def refine(rows, order, activity, blocks, fixed, count, *, distant=False):
     # Interval sets on both affected pages have a constant union. A change
     # in the intersection therefore gives the exact change in page visits.
     positions = defaultdict(list)
@@ -50,42 +76,51 @@ def refine(rows, order, activity, blocks, fixed, count):
                 mask |= activity[order[slot]]
         return mask
 
-    changes = []
+    changes = {}
     for peers in buckets.values():
         if len(peers) < 2:
             continue
         peers = [(p,l,h,t,without(p,l,h)) for p,l,h,t in peers]
-        for i, (a, lo, hi, left, x) in enumerate(peers):
-            for b, first, last, right, y in peers[i+1:i+49]:
-                if a == b or left == right:
+        if distant:
+            if len(peers) <= 49:
+                continue
+            pairs = distant_pairs(peers)
+        else:
+            pairs = ((i,j) for i in range(len(peers)) for j in range(i+1,min(i+49,len(peers))))
+        for i,j in pairs:
+            a, lo, hi, left, x = peers[i]
+            b, first, last, right, y = peers[j]
+            if a == b or left == right:
+                continue
+            old = pages[a] & pages[b]
+            new = (x | right) & (y | left)
+            if new & ~old:
+                continue
+            score = old.bit_count() - new.bit_count()
+            # Each origin pairs the moved page with a different
+            # neighbor. If both runs share a pair its union is fixed.
+            for shift in (0, 1):
+                peer = ((a+shift)^1)-shift
+                if peer == b:
                     continue
-                old = pages[a] & pages[b]
-                new = (x | right) & (y | left)
+                p = pages.get(peer, 0)
+                q = pages.get(((b+shift)^1)-shift, 0)
+                old = (pages[a] | p) & (pages[b] | q)
+                new = (x | right | p) & (y | left | q)
                 if new & ~old:
-                    continue
-                score = old.bit_count() - new.bit_count()
-                # Each origin pairs the moved page with a different
-                # neighbor. If both runs share a pair its union is fixed.
-                for shift in (0, 1):
-                    peer = ((a+shift)^1)-shift
-                    if peer == b:
-                        continue
-                    p = pages.get(peer, 0)
-                    q = pages.get(((b+shift)^1)-shift, 0)
-                    old = (pages[a] | p) & (pages[b] | q)
-                    new = (x | right | p) & (y | left | q)
-                    if new & ~old:
-                        score = 0
-                        break
-                    score += old.bit_count() - new.bit_count()
-                if score:
-                    changes.append((-score,a,b,lo,hi,first,last))
+                    score = 0
+                    break
+                score += old.bit_count() - new.bit_count()
+            if score:
+                choice = (-score,a,b,lo,hi,first,last)
+                # Only one exchange can win for any pair of pages.
+                changes[a,b] = min(choice, changes.get((a,b), choice))
     # A later swap must not change either neighbor used in the score.
     # Rebuild by slot index since the two
     # equal-byte runs need not contain equal numbers of sections.
     replacements = {}
     taken = set()
-    for _,a,b,lo,hi,first,last in sorted(changes):
+    for _,a,b,lo,hi,first,last in sorted(changes.values()):
         if a in taken or b in taken:
             continue
         taken.update((a-1,a,a+1,b-1,b,b+1))
@@ -230,6 +265,12 @@ def arrange(reference, current, guest, output):
     order = list(range(len(rows)))
     for _ in range(6):
         order = refine(rows, order, activity, enriched, fixed, 3)
+    # Preserve all local improvements before widening the search.
+    for _ in range(3):
+        candidate = refine(rows, order, activity, enriched, fixed, 3, distant=True)
+        if candidate == order:
+            break
+        order = candidate
     validate(rows, order, blocks, phases)
     # Keep absent selectors in their original positions for future builds.
     for slot,item in enumerate(order):
