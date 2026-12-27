@@ -70,6 +70,10 @@ echo "urlFields251 185"
 echo "mediaField251 185"
 echo "predicateFields251 185"
 echo "typeRead251extra ignored"
+echo "components251 dispose 131 1048"
+echo "paths251 snapshot 28"
+echo "paths251 descriptors 112"
+echo "paths251extra ignored"
 echo "$PWD $target" >> "$ROOT/targets"
 /bin/sleep 0.1
 test "$FAIL" != office || exit 5''')
@@ -95,6 +99,12 @@ test "$FAIL" != office || exit 5''')
                      'urlFields251 185', 'mediaField251 185', 'predicateFields251 185']
         elif 'discovery251' in (recipes/'exercise251.sh').read_text():
             extra = ['discovery251 indexed=185']
+        for file, mark, records in (
+                ('libuno_cppuhelpergcc3.so.3', b'components251 %s ', ['components251 dispose 131 1048']),
+                ('soffice.bin', b'paths251 snapshot ', ['paths251 snapshot 28','paths251 descriptors 112'])):
+            image = recipes/'libreoffice/program'/file
+            if image.is_file() and mark in image.read_bytes():
+                extra.extend(records)
         assert trace == [line for state in for_count for _ in range(2)
                          for line in ('drawing251 created=88 possible=249',
                                       f'editdefaults251 {state} possible=60', *extra)], trace

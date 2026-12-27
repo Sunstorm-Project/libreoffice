@@ -190,7 +190,9 @@ static void exercise()
             assert(fields.getLength() == (i == 1 ? 1 : 6));
             if (i == 2)
             {
-                assert(sub(copy, visible) != sub(subset, visible));
+                // Each preceding visible row has already been removed
+                // from subset. Only the independent copy keeps its indices.
+                assert(sub(copy, visible) != sub(subset, 0));
                 assert(props(sub(copy, visible), 0)[0].Value == Any(id));
             }
             menuExclude251(subset, 0);

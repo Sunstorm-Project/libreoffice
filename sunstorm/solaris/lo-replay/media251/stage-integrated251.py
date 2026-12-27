@@ -490,7 +490,12 @@ def assemble(args):
                 if args.installed_fonts:
                     groups.extend(('fontdirs251', 'fontmap251'))
                 groups.extend(('storage251', 'messages251', 'drawing251', 'editdefaults251'))
-                if b'factory251 %s' in selected[program/'libuno_cppuhelpergcc3.so.3'].read_bytes():
+                # A registry overlay supersedes the bootstrap copy later
+                # in this stage. Select markers from the actual linked helper.
+                helper = 'libuno_cppuhelpergcc3.so.3'
+                helper_trace = (args.registry_unwind/'shared'/helper if args.registry_unwind
+                                else selected[program/helper]).read_bytes()
+                if b'factory251 %s' in helper_trace:
                     groups.append('factory251')
                 groups.append('schema251')
                 if args.resident_core and b'menurows251 %s ' in (args.resident_core/'soffice.bin').read_bytes():
@@ -500,6 +505,10 @@ def assemble(args):
                               'mediaField251', 'typeRead251'):
                     if label.encode() + b' ' in config_trace:
                         groups.append(label)
+                if b'components251 %s ' in helper_trace:
+                    groups.append('components251')
+                if args.resident_core and b'paths251 snapshot ' in (args.resident_core/'soffice.bin').read_bytes():
+                    groups.append('paths251')
                 text = text.replace(original, '^('+'|'.join(groups)+')')
                 target.write_text(text)
                 subprocess.run(['bash', '-n', target], check=True)

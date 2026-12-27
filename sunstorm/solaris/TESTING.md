@@ -20709,3 +20709,75 @@ staging. Inspect paths251 snapshot and descriptors records in all six SS2
 launches and exercise the property editor and first and repeated access.
 The profile still reads path values on first use of the service. No
 measurement of retained memory, paging or startup latency is implied.
+
+### Combined desktop, registry and UNO checks for build 508
+
+Recompiled both menu units and both path units against the merged
+desktop. All four controls matched the 506 inputs byte for byte after
+refreshing the older source pack with the previous menu recipe. The
+first link failed check-class-runtime251.py at offset 1614748. The map
+placed the generated call_once lambda's RTTI there. Use a dedicated
+mutex for first substitution service access and retain the existing
+check. Both final links verified all 6,601 class pointers. Relative to
+the previous trial, the SPARC link gained 740 text and 4 data bytes.
+BSS stayed at 144,320 bytes. This is a code size cost.
+
+The sanitizer path fixture passed 28 enum mappings, 4,225 notification
+cases, all handler combinations, delayed property construction and 72
+path joins. The installed-menu test initially addressed the shrinking
+subset at the copy's index. Earlier visible entries had already been
+removed. Use index zero in the subset and retain the original index in
+the copy. All eight exclusion masks and the installed fixtures passed,
+including reverse activation and overflow. At equal flag query counts
+the host fixture with the 500 menu implementation and the new one gave
+
+| Menu | Rows | Module resolutions | Live bytes above parsed tree |
+| --- | ---: | ---: | ---: |
+| Writer | 664 | 9 to 1 | 8544 to 7064 |
+| Calc | 589 | 9 to 1 | 8112 to 6824 |
+| Draw | 505 | 8 to 1 | 6256 to 5096 |
+
+The parsed trees themselves remained at 69,900, 59,478 and 49,822 live
+bytes. Do not count the historical difference from upstream a second time.
+
+The 26 control helper units reproduced. The host XML provider dumps
+matched for the packaged and override registries, including failure cases.
+Live bytes changed from 115,410 to 110,362 and allocation requests from
+429 to 430. The decoded catalogue timing fixture opened 114 implementations
+including 29 singleton owners. Its first-use CPU medians were 80 and 82
+microseconds. These are host measurements only.
+
+For check-schema-branches251.sh use the words411 registry that regenerates
+registry-words251.hxx and the 353 list of 261 paths. The 497 split moved
+seven existing groups into the Linguistic and UI.WindowContentFactories
+files. The scalar audit now checks both filenames and 24 indexed files
+for this layout, retaining the 22-file check for the older registry.
+Reconstruct plain XML from the prior scalar runs and compare the top-level
+schema index and the new nested index. Both passes matched. The second
+added zero properties. Every one of the 23 invalid runs failed twice and
+left a sibling readable. The original three-scheme fixture and the new
+single-scheme fixture agreed on all 94 automatic groups, 102 properties
+and the layered DocColor. Their allocation difference includes the older
+palette change, so it cannot measure member packing.
+
+Compared with the same 497 split using the previous scalar encoder,
+132 one-property groups packed across six changed files saved 9,462
+bytes of registry XML. ColorScheme body length fell from 9,023 to 3,539
+bytes. The new provider's logical type and filter output matched build
+506 (SHA256 730910a24fb70af2e97beef9f4a62fb17c9b522811788cca6336ab536525f046).
+The URL fixture covered 189 suffixes, 12 patterns and one selected row.
+
+Build 508 staged with 3,769 verified inputs. The trace selector must
+read the linked registry helper when present. The older bootstrap copy
+has no components251 format. Restaging the control changed only the
+exercise selector. The final control and candidate comparisons passed
+4,230 class slots, 120 storage slots, 47 initialization guards and 88
+vtable interior pointers. All 3,240 names and modes matched 506. Changes
+were confined to the six registry files, the exercise selector and
+62 allowed program images. The six launcher simulations, error paths,
+230 office images, 16 SDK dependencies and installation ISO checks passed.
+Package SHA256SUMS digest
+
+    444ba5587e233466cf27d229875eefb73e8485c61fc760799960eed03e22440d
+
+This checkpoint has no new SS2 or physical hardware measurements.

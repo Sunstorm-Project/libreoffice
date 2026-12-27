@@ -27,7 +27,7 @@ def compact_options(s):
                '        OUString                            m_aEmptyString;', '''
         Reference<XPathSettings> m_xPathSettings;
         mutable Reference<XStringSubstitution> m_xSubstVariables;
-        mutable std::once_flag m_substOnce251;
+        mutable std::mutex m_substMutex251;
 
         XPathSettings* settings251()
         {
@@ -39,9 +39,11 @@ def compact_options(s):
 
         XStringSubstitution* substitution251() const
         {
-            std::call_once(m_substOnce251, [this] {
+            // Do not take the path lock here. A settings listener may
+            // request substitution while the path setter holds that lock.
+            std::lock_guard guard(m_substMutex251);
+            if (!m_xSubstVariables.is())
                 m_xSubstVariables = PathSubstitution::create(comphelper::getProcessComponentContext());
-            });
             return m_xSubstVariables.get();
         }
 

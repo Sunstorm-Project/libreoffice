@@ -71,7 +71,13 @@ def audit(root, reference=None):
         runs += len(run.findall(raw))
         props += sum(len(x.split()) for x in run.findall(raw))
         saved += len(original)-len(raw)
-    assert (changed,groups) == (22,261) and props > runs > 0 and saved > 0
+    # The 497 service split moves existing branches out of main.xcd.
+    # Only these two new files contain indexed groups. No paths are added.
+    split = [(root/('org.openoffice.Office.'+name+'.tree251')).is_file()
+             for name in ('Linguistic','UI.WindowContentFactories')]
+    assert split[0] == split[1]
+    assert (changed,groups) == (24 if split[0] else 22,261)
+    assert props > runs > 0 and saved > 0
     if grouped:
         assert nested > 0
         print(nested, 'one-property groups reconstructed')

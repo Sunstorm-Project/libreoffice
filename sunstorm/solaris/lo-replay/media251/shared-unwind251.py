@@ -113,7 +113,7 @@ def stage_order(folder, program, ordered, image, elf, require):
     # Pin each pair of input and ordered links whose code, call and frame mappings
     # were checked against the corresponding unplaced links.
     digests = {
-        'libconfigmgrlo.so': '811aaa12142ca2cd325700ee1e59ad20c8ee8bee570b12d30c392857db5a80a5',
+        'libconfigmgrlo.so': '062400d507512380c5d7bdbbe6207c4ed5c8d7d452bd24d6e8f38e751ca05275',
         'libfilterconfiglo.so': 'a74151c93b0644756de9390ec39d40fe8199832f3195808f2335feb2b22aa019',
         'libpackage2.so': 'c9a6fd612f594c7e2ef1c7f0a4535e55704174002733d3bfd0f65ab2bea321ef',
         'libstocserviceslo.so': 'c11ebc55f2679409f79db7aa55dd5bb33cdfb8f1959417a6ea36c91c93608834',
@@ -137,7 +137,7 @@ def stage_order(folder, program, ordered, image, elf, require):
 def overlay_baseline(source, name, image, elf, require):
     # Reproduce the unmodified link before checking the three private links.
     reviewed = {
-        'libuno_cppuhelpergcc3.so.3': '102aa9cb3022f4c19c4f5fb1720d32e218dcf265cba22b03ef4967e5d320d6db',
+        'libuno_cppuhelpergcc3.so.3': 'b9662e1089a4d292d193f9df68bfd0576f2741371633c990cdbf822201b7141c',
         'libxmlreaderlo.so': '0d26428161cad1c5ddb716819ae9e5b8c28a3b9a9608835a9e57c23cdf86e425',
     }
     base, control, unwind, shared = (source/mode/name for mode in
