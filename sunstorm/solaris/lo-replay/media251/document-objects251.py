@@ -13,6 +13,26 @@ targets = {'libucb1.so': 'ucb1', 'libucpfile1.so': 'ucpfile1',
            'libxstor.so': 'xstor', 'libfilterconfiglo.so': 'filterconfig'}
 
 
+def check_headers(src, dest, stem, sectioned, ordinary):
+    # A mismatched private layout can link successfully. Verify the files
+    # read by both compiles, including translation units using nested includes.
+    folder = Path(stem).parent
+    def dependencies(obj):
+        words = obj.with_suffix('.d').read_text().replace('\\\n',' ').split()
+        return {(src/word).resolve() for word in words[1:] if word.endswith(('.cxx','.hxx'))}
+    files = dependencies(sectioned)
+    if files != dependencies(ordinary) or dest/(stem+'.cxx') not in files:
+        raise ValueError(('different document sources',stem))
+    if any(p.parent==src/folder and (dest/folder/p.name).exists() for p in files):
+        raise ValueError(('original private header in overlay',stem))
+    if (dest/folder/'xstorage.hxx' in files and
+            dest/folder/'xstor-children251.hxx' not in files):
+        raise ValueError(('missing inline storage directory',stem))
+    required = {'xstorage':'xstorage.hxx', 'filtask':'filtask.hxx'}.get(Path(stem).name)
+    if required and dest/folder/required not in files:
+        raise ValueError(('missing document header',stem))
+
+
 def split(dest, config, filters, package):
     os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
     import desktop251 as desk
@@ -62,6 +82,8 @@ def split(dest, config, filters, package):
 
     runpy.run_path(str(media/'xstor-children251.py'))['overlay'](
         src/storage, dest/storage, storage_units)
+    if (len(file_plain)!=14 or len(storage_plain)!=9 or len(set(plain.values()))!=len(plain)):
+        raise ValueError('review document overlay membership')
     (dest/'plain').mkdir()
     (dest/'plain.list').write_text(''.join(str(p)+'\n' for p in file_plain))
     (dest/'xstor-plain.list').write_text(''.join(str(p)+'\n' for p in storage_plain))
@@ -92,16 +114,23 @@ def split(dest, config, filters, package):
         obj = dest/(stem+'.o')
         obj.parent.mkdir(parents=True, exist_ok=True)
         with obj.with_suffix('.log').open('w') as log:
-            if stem in plain:
+            def compile_one(target, extra):
                 cmd = list(commands[stem])
-                cmd[cmd.index('-o')+1] = plain[stem]
-                subprocess.run(cmd,cwd=src,stdout=log,stderr=subprocess.STDOUT,check=True)
-            subprocess.run([*commands[stem], '-ffunction-sections'], cwd=src,
-                           stdout=log, stderr=subprocess.STDOUT, check=True)
+                cmd[cmd.index('-o')+1] = target
+                if stem in plain:
+                    cmd.extend(['-MD','-MF',target.with_suffix('.d')])
+                subprocess.run([*cmd,*extra],cwd=src,stdout=log,
+                               stderr=subprocess.STDOUT,check=True)
+            if stem in plain:
+                compile_one(plain[stem],[])
+            compile_one(obj,['-ffunction-sections'])
+            if stem in plain:
+                check_headers(src,dest,stem,obj,plain[stem])
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(compile_unit, commands))
     print(len(commands), 'file, UNO and configuration units')
 
 
 if __name__ == '__main__':
+    sys.path.insert(0,str(media))
     split(*(Path(p).resolve() for p in sys.argv[1:]))

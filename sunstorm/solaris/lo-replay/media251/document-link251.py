@@ -46,6 +46,20 @@ def profiles():
     return result
 
 
+def verify(folder, program):
+    # The shared UCP link is still the runtime baseline. Its file source
+    # changes enter through the ordered link only. Check after all symbol,
+    # service and desktop passes so a late replacement cannot undo them.
+    elf = runpy.run_path(str(media/'symbol-layout251.py'))['Elf']
+    for name in sorted(set(ordered) | set(docs)):
+        source = folder/('ordered' if name in ordered else 'shared')/name
+        linked = elf(source.read_bytes())
+        installed = elf((program/name).read_bytes())
+        if (not linked.bytes('.text') or
+                linked.bytes('.text') != installed.bytes('.text')):
+            raise ValueError(('wrong document code', name))
+
+
 def build(dest, provider, config, filters, package, locale):
     os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
     import desktop251 as desk
@@ -103,7 +117,10 @@ def build(dest, provider, config, filters, package, locale):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['train']:
+    if sys.argv[1:2] == ['verify']:
+        verify(*map(Path, sys.argv[2:]))
+    elif sys.argv[1:2] == ['train']:
         train(*map(Path, sys.argv[2:]))
     else:
+        sys.path.insert(0,str(media))
         build(*(Path(p).resolve() for p in sys.argv[1:]))

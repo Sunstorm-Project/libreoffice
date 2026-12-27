@@ -30,3 +30,27 @@ with TemporaryDirectory() as scratch:
                         *flags,'-I'+str(out), here/'check-xstor-children251.cxx',
                         '-o',out/'check'], check=True)
         subprocess.run([out/'check'],check=True)
+
+    def method(signature):
+        start = text.index(signature)
+        return text[start:text.index('\n}', start)+2]
+
+    def part(start, end):
+        i = text.index(start)
+        return text[i:text.index(end,i)]
+
+    code = [method('bool OStorage_Impl::HasChildren('),
+            method('SotElement_Impl* OStorage_Impl::FindElement('),
+            method('uno::Sequence< OUString > OStorage_Impl::GetElementNames('),
+            part('static void checkRemoval251(', 'void OStorage_Impl::ClearElement(')]
+    (out/'methods.inc').write_text('\n'.join(code))
+    (out/'revert.inc').write_text(part('    decltype(m_aChildrenMap) oldMap;',
+                                       '    m_bControlMediaType = false;'))
+    (out/'read.inc').write_text(part('                m_aChildrenMap[aName].push_back(xNewElement.get());',
+                                     '\n            }'))
+    (out/'purge.inc').write_text(part('    // remove removed elements',
+                                      '    // there should be no more deleted elements'))
+    subprocess.run(['clang++','-std=c++20','-O1','-Wall','-Wextra','-Werror',
+                    '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                    '-I'+str(out),here/'check-xstor-directory251.cxx','-o',out/'directory'],check=True)
+    subprocess.run([out/'directory'],check=True)

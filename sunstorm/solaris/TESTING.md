@@ -21784,3 +21784,40 @@ shared text failed for both libraries. The selected type data passed
 the directory test with 4,315 names and the hierarchy test with 2,984,256
 pairs. The combined cross-link, staged check and guest measurements
 remain outstanding.
+
+### Package directories and document link provenance
+
+Rebuild all 14 UCP file units and all nine xstor units from the overlays.
+The plain and sectioned compiles emit dependencies and must agree on
+the private headers. A mixed TaskManager or OStorage_Impl layout can
+link successfully and still corrupt memory. The private storage adds
+one sal_Int32 per directory to count live entries. GetElementNames
+fills one sequence in one traversal, and HasChildren excludes pending
+deletions. Already locked lookups skip a repeated ReadContents call
+when the directory is initialized.
+
+Run from media251 against the source checkout and staged program.
+
+    python3 -IB check-xstor-children251.py "$up/package/source/xstor"
+    python3 -IB check-file-properties251.py "$up/ucb/source/ucp/file" "$up/include"
+    python3 -IB document-link251.py verify "$inputs/runtime/documents" "$tree/libreoffice/program"
+
+The extracted host storage methods passed ASan and UBSan for repaired
+names, missing entries, pending deletion, inserted children, rejection
+with an open stream, truncating a child with the same keys as its parent,
+purging removed entries and restoring original names. A 4,096-entry
+lookup sweep invoked the instrumented ReadContents once including setup.
+The old truncate loop called RemoveElement on the parent while iterating
+the child. The new loop checks handles before changing any entry and
+advances using the iterator returned after deletion. These tests use
+substitutes for the package, mutex and UNO types.
+
+The staging check compares final executable text for all seven ordered
+libraries and the shared locale pool. It passed on builds 506 and 508
+and rejected the 506 configmgr link with 508. Host compiler dependency
+fixtures rejected both original headers when substituted for overlays.
+The document scripts now import desktop251 from their own directory in
+isolated Python mode. Use the same absolute working path for each link.
+Validate real stream creation failures, commit, revert, nested truncation,
+repair, and saved file contents in the combined build. Application paging
+and CPU impact remain unmeasured.

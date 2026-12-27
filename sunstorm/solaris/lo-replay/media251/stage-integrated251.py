@@ -899,6 +899,8 @@ def assemble(args):
             link_desktop(args, out, paths)
             if args.motif_metrics:
                 check_canvas_pair(out/program, args.local_classes)
+        if args.document_links:
+            runpy.run_path(str(here/'document-link251.py'))['verify'](args.document_links,out/program)
         if args.registry_unwind:
             runpy.run_path(str(here/'service-bank251.py'))['verify'](out/program)
         if args.tag_demand:
