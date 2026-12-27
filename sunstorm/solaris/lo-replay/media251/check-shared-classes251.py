@@ -91,6 +91,43 @@ def targets(image, other, exe, allowed):
     return counts
 
 
+def check_helper(program, allowed):
+    # Distinguish later providers from clients. Even when the definition
+    # is compatible, no relocation with version index 2 may be removed.
+    image = stage['Elf']((program/ops['helper']).read_bytes())
+    known,blocked = ops['inventory'](image,helper_provider=True)
+    plain,ordinary_blocked = ops['inventory'](image)
+    extra = known.keys()-plain.keys()
+    check(extra and extra <= ordinary_blocked and extra.isdisjoint(blocked)
+          and extra & allowed.keys(), 'missing helper type witnesses')
+    for key in extra:
+        i = image.names.index(key)
+        check(key.startswith((b'_ZTIN3com3sun4star',b'_ZTSN3com3sun4star'))
+              and image.sy[i][3:5] == (33,0) and stage['version'](image,i) == 2,
+              'unexpected versioned type')
+    check(not list(ops['addr']['slots'](image,{k:allowed[k] for k in extra & allowed.keys()},
+                                        shared_classes=True)), 'bound versioned helper')
+    key = min(extra & allowed.keys())
+    i = image.names.index(key)
+    for offset,value in ((image.sec['.gnu.version'][4]+2*i,0x8002),
+                         (image.sec['.gnu.version'][4]+2*i,3),
+                         (image.ds[4]+16*i+12,0x1100),
+                         (image.ds[4]+16*i+12,0x2102)):
+        data = bytearray(image.b)
+        struct.pack_into('>H',data,offset,value)
+        yes,no = ops['inventory'](type(image)(bytes(data)),helper_provider=True)
+        check(key not in yes and key in no,'accepted incompatible helper type')
+    for offset in (image.ss[4]+image.t.index(b'UDK_3_0_0\0'), image.sec['.gnu.version_d'][4]+19):
+        data = bytearray(image.b)
+        data[offset] ^= 1
+        try:
+            ops['udk_definition'](type(image)(bytes(data)))
+        except ValueError:
+            continue
+        raise ValueError('accepted changed UNO version definition')
+    print('validated later UNO type definitions',len(extra),'desktop matches',len(extra & allowed.keys()))
+
+
 def check_strings(image, allowed):
     for j, (_, info, addend) in enumerate(struct.iter_unpack('>III', image.bytes('.rela.dyn'))):
         i = info >> 8
@@ -282,6 +319,7 @@ def verify(control, candidate, *sdk, service_reads=None, desktop_records=False):
         stage['verify'](program)
     _, clients, exe, excluded, allowed = ops['select'](control/'tree',sdk)
     check_runtime(exe,old)
+    check_helper(old,allowed)
     _, funcs = ops['calls']['inventory'](old)
     desktop = ops['addr']['Executable']((new/main).read_bytes())
     changes = {k for k in a if a[k] != b[k]}

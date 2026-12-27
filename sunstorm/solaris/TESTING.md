@@ -21899,3 +21899,38 @@ check accepted the archived 506 to 508 configuration transition in all
 four modes and rejected unchanged ordered code for all three candidates.
 These checks exercised archived links only. The cross build, integrated
 package verification and Solaris workflow remain pending.
+
+### Executable-first UNO type references
+
+The shared class pass now distinguishes the default UDK_3_0_0 definitions
+in libuno_cppuhelpergcc3.so.3 from the unversioned definitions in the
+desktop and its dependent clients. The helper is excluded from the client
+set. Only its weak, default-visible UNO typeinfo and type names at version
+index 2 can qualify as compatible duplicates. Both ends of each patched
+reference still require index 1. The separate gengal executable's Any
+sequence type cache no longer excludes the desktop copy. Its dependencies
+remain outside the eligible client set. The sequence pointer remains
+zero-filled and runtime initialization still belongs to UNO.
+
+On the host, repeat shared-classes251.py select before and after the
+change on the same runtime-only copy of each archived tree. Pass the
+three staged SDK directories. Verify the old target set is a subset with
+unchanged addresses, then apply desktop-addresses251.py place to just
+the additional targets in memory. Run the inverse relocation check and
+check-shared-classes251.py targets for every affected image. Run
+check_helper on the program folder and full target dictionary.
+
+The 506 and 508 archives independently gave 52 additional UNO type
+symbols plus the Any sequence slot. Both removed 1,246 eager relocation
+records across 57 images in this simulation, covering 842 typeinfo
+references, 360 type names and 44 sequence pointers. The sum of per-image
+eager symbol counts fell by 774. Writer accounted for 108 records,
+Calc 102 and Draw 95. All three lost 43 eager symbol indices each.
+The helper check rejected hidden and alternate versions, strong and
+hidden bindings, a changed version label and a malformed definition
+chain. No versioned helper reference was fixed.
+
+Run the full shared and local class checks on the rebuilt package with
+its refreshed desktop lookup order. Exercise UNO exceptions, sequence
+creation, document import and export in each editor. The archive totals
+span optional providers. They do not measure a launch, paging or RAM.

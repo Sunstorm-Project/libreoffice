@@ -29,9 +29,9 @@ def utilities(tree, program, *, include_refs=False, executable_only=()):
             obj = image(path)
             symbols = obj.defs | obj.refs | obj.weak_refs if include_refs else obj.defs
             # ET_EXEC exports cannot interpose in soffice.bin. A caller
-            # may distinguish named constants in separate executables
+            # may distinguish private storage in separate executables
             # from definitions in loadable objects. Always walk every
-            # tool's dependencies, even for those constants.
+            # tool's dependencies, even for those definitions.
             for symbol in (n.encode('ascii') for n in symbols):
                 if header[17] != 2 or symbol not in executable_only:
                     definitions.add(symbol)
