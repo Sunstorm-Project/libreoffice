@@ -21845,3 +21845,24 @@ types, forced rehash and clearing the renamed path passed. The host
 fixture substitutes UNO values and file status. Check native file dialog
 creation, read-only writes, save-as and reopen in the integrated run.
 No SPARC paging or net memory saving is inferred from the call counts.
+
+### Nested configuration reads without temporary group accesses
+
+The config-leaves build above now also uses the existing Node member
+lookup for the last plain group and leaf on a read. A pending change,
+cached child, localized parent, set selector, trailing slash or node
+request keeps the Access semantics. External descriptor reads keep a
+registered parent during the provider callback. Non-scalar values still
+create their access chain. Nothing is retained across queries.
+
+Run python3 -IB check-config-leaves251.py /src. The host fixture uses the
+upstream segment parser and generated resolver with simulated nodes and
+a counting access implementation. ASan and UBSan passed 612 comparisons
+covering uncached, cached and modified children, values, existence,
+metadata requests, malformed names and localized nodes. The fixture
+constructed 42 fewer temporary accessors across this synthetic matrix.
+A plain unopened group/value read went from one to zero, and a descriptor
+read retained one live owner. The test counts Access references separately
+from node references. Neither the sample mix nor the count predicts RAM
+or disk savings on Solaris. Exercise the integrated configuration library
+with the path checks above and with actual editor preference overrides.
