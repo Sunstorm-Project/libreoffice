@@ -46,6 +46,11 @@ with tempfile.TemporaryDirectory() as tmp:
             assert snippet.count(gate) == 1
             snippet = '#define CHECK_PACKED251 1\n' + snippet.replace(
                 gate, '        ++expanded;\n        expandedBytes += value > 0xffff ? 14 : 12;\n' + gate)
+            guard = '    if (entry && !entry->word.possible(rTxt, rStt, nEndPos))'
+            assert snippet.count(guard) == 1
+            snippet = snippet.replace(guard + '\n        return std::nullopt;',
+                                      '    if (entry) ++visited251;\n' + guard
+                                      + ' { ++rejected251; return std::nullopt; }')
             swap = 'maHash.swap(empty);'
             assert snippet.count(swap) == 1
             snippet = snippet.replace(swap, 'auto minimum = empty.bucket_count(); ' + swap
@@ -69,5 +74,6 @@ with tempfile.TemporaryDirectory() as tmp:
         a,b = stats[0][i], stats[1][i]
         assert a[:3]==b[:3] and 0 < b[3] < a[3] and b[4]<=a[4]
         assert b[5] == 0 and b[6] <= b[7] and b[7] > 0
-        print(path.name, b[6], 'expanded by searches of', b[7], 'packed values,',
+        assert 0 < b[10] <= b[9]
+        print(path.name, b[10], 'of', b[9], 'shortcut reads skipped,', b[6], 'expanded by searches of', b[7], 'packed values,',
               b[8], 'modeled bytes before searches,', a[1], 'shortcuts', a[2], 'comparisons', a[3], '->', b[3], 'input slices')

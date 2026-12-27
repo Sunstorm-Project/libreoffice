@@ -19,13 +19,43 @@ storage = '''// The shortcut already belongs to the word. Keep the original OUSt
 struct Imported251 : SvxAutocorrWord {
     unsigned char low = 0, mid = 0, high = 0;
 
-    explicit Imported251(SvxAutocorrWord w) : SvxAutocorrWord(std::move(w)) {}
+    // Scalars in planes zero and one need just one high bit. Store
+    // literal shortcut length and colon form beside it. The remaining
+    // planes and patterns keep their original high byte (at most 16).
+    static constexpr unsigned tagged = 0x80, colon = 0x40;
+    void indexLiteral()
+    {
+        std::u16string_view key{GetShort()};
+        if (high <= 1 && !key.empty() && key.size() <= 31
+            && !key.starts_with(u".*") && !key.ends_with(u".*"))
+        {
+            high |= tagged | (key.size() << 1);
+            if (key.front() == ':' && key.back() == ':')
+                high |= colon;
+        }
+    }
+    explicit Imported251(SvxAutocorrWord w) : SvxAutocorrWord(std::move(w)) { indexLiteral(); }
     Imported251(const OUString& key, unsigned value)
-        : SvxAutocorrWord(key, OUString()), low(value), mid(value >> 8), high(value >> 16) {}
+        : SvxAutocorrWord(key, OUString()), low(value), mid(value >> 8), high(value >> 16)
+    { indexLiteral(); }
+
+    bool possible(std::u16string_view text, sal_Int32 start, sal_Int32 end) const
+    {
+        assert(end >= 0);
+        if (!(high & tagged))
+            return true;
+        const sal_Int32 length = (high >> 1) & 31;
+        if ((high & colon) && static_cast<sal_Int32>(text.size()) > end && text[end] == ':')
+            return length - 1 <= end;
+        // The search may have moved start during a previous match.
+        // Only the full matcher handles delimiters and transliteration.
+        return end == length || (end > length && end - length <= start);
+    }
 
     void expand()
     {
-        unsigned value = low | (unsigned(mid) << 8) | (unsigned(high) << 16);
+        const unsigned plane = high & tagged ? high & 1 : high;
+        unsigned value = low | (unsigned(mid) << 8) | (plane << 16);
         if (!value)
             return;
         sal_Unicode text[2];
@@ -264,6 +294,15 @@ def search(s):
     for test, expr in [('startsWith', 'starts_with'), ('endsWith', 'ends_with')]:
         body = once(body, 'rChk.'+test+'( ".*" )', 'std::u16string_view(rChk).'+expr+'(u".*")')
     helper = once(helper, 'const SvxAutocorrWord *pFnd,', 'const Entry251* entry, const SvxAutocorrWord *pFnd,')
+    # Apply this only while the upstream literal length and start tests match.
+    if ('!nCalcStt || nCalcStt == rStt || left_wildcard || bColonNameColon ||' not in body
+            or 'nCalcStt < rStt &&' not in body
+            or "rTxt[nEndPos] == ':' && rChk[0] == ':' && rChk.endsWith(\":\")" not in body):
+        raise ValueError('review literal shortcut boundaries')
+    key = '    const OUString& rChk = pFnd->GetShort();'
+    body = once(body, key, '''    if (entry && !entry->word.possible(rTxt, rStt, nEndPos))
+        return std::nullopt;
+''' + key)
     body = once(body, 'return *pFnd;', 'return entry ? entry->get() : *pFnd;')
     wrapper = signature + ''' const
 {

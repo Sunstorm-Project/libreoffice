@@ -21172,3 +21172,34 @@ the inventory change. For Calc, Writer and Draw the local pass gained
 writes. The host dependency audit passed for 230 office images and 16
 system libraries. This replay used earlier SPARC links and did not
 measure guest RAM, elapsed time or disk traffic.
+
+AutoCorrect shortcut scans after 508
+
+The earlier edit trace attributed 4,944 surviving requests to word
+import at Writer and Draw save. The list still needs the shortcuts.
+To avoid reading each shortcut string during a search, use the existing
+word padding to store literal length and colon form when the length is
+1 through 31 UTF-16 units and the replacement's packed scalar fits in
+17 bits. Other entries use the full matcher. No new list index or change
+in word size is required. The test for a possible start uses the live
+start position on every continuation. Delimiters, wildcard precedence,
+transliteration and actual replacements remain in the original matcher.
+
+Repeat check-autocorrect251.py as for 384 with the 508 packaged lists,
+then check-input-demand251.py. For the unsorted searches the host
+adapter counted the following rejections before reading the key.
+
+| List | Hash entries visited | Rejected before key access |
+| --- | ---: | ---: |
+| en-AU | 412456 | 334592 |
+| en-GB | 452700 | 367283 |
+| en-US | 435248 | 357444 |
+| en-ZA | 78240 | 69396 |
+
+The ASan and UBSan output comparison matched upstream, including
+continuations, sorted content, rich text, wildcard and colon rules,
+lengths 1, 2, 30, 31, 32 and 64 and replacement scalars U+1FFFF and
+U+20000. The en-US searches expanded 53 of 1585 packed substitutions
+as before. Counts represent matcher branches. They do not measure
+physical page reads, native CPU time or reduced retained allocations.
+Rebuild the 491 EditEngine object in the next combined desktop link.

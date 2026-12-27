@@ -69,7 +69,7 @@ static CollatorWrapper& GetCollatorWrapper() {
     static CollatorWrapper c;
     return c;
 }
-static size_t blocks251, requests251;
+static size_t blocks251, requests251, visited251, rejected251;
 #include "words.inc"
 
 using List=SvxAutocorrWordList;
@@ -122,6 +122,24 @@ static void imported() {
         }
         list.LoadEntry(u"after",value,true);
         assert(query(list,u"after",0,5)==1);
+    }
+    for (int len : {1, 2, 30, 31, 32, 64}) {
+        List lengths;
+        OUString colon(len, u'a');
+        colon.front() = colon.back() = u':';
+        OUString key(len, u'b');
+        lengths.LoadEntry(colon, u"\U0001ffff", true);
+        lengths.LoadEntry(key, u"\U00020000", true);
+        lengths.LoadEntry(OUString(len, u'c'), u"plain", false);
+        for (auto const& text : {colon, key, OUString(len, u'c')}) {
+            OUString prefixed = u"x ";
+            prefixed.append(text);
+            for (int end : {len - 1, len, len + 1, len + 2})
+                for (int start = 0; start <= end; ++start)
+                    query(lengths, prefixed, start, end);
+        }
+        for (const auto& item : lengths.getSortedContent())
+            record(item);
     }
     List demand;
     demand.LoadEntry(u"glyph",u"😀",true);
@@ -246,7 +264,7 @@ int main(int argc,char** argv) {
         assert(inserted>500);
         for (auto& key:keys) assert(list.ContainsPattern(key));
         size_t initial=expanded;
-        slices=comparisons=collators=0;
+        slices=comparisons=collators=visited251=rejected251=0;
         for(int sorted=0;sorted<2;++sorted) {
             if (sorted) {
                 searched=expanded;
@@ -262,6 +280,6 @@ int main(int argc,char** argv) {
             }
         }
         std::cerr << a << ' ' << inserted << ' ' << comparisons << ' ' << slices << ' ' << collators
-                  << ' ' << initial << ' ' << searched << ' ' << expanded << ' ' << expandedBytes << '\n';
+                  << ' ' << initial << ' ' << searched << ' ' << expanded << ' ' << expandedBytes << ' ' << visited251 << ' ' << rejected251 << '\n';
     }
 }
