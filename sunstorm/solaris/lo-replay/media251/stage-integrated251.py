@@ -51,6 +51,34 @@ def type_layout251(program_dir, prepared):
     return result
 
 
+def runtime_only(selected):
+    # The original replay tree carries a configuration experiment and
+    # unversioned SDK linker inputs. Leaving these under the runtime root
+    # also makes them appear to be alternate providers in the binding pass.
+    trial = Path('libreoffice/test38')
+    sdk = Path('libreoffice/sdk')
+    history = sorted(rel for rel in selected if trial in rel.parents)
+    stamp = sha256()
+    for rel in history:
+        stamp.update(str(rel.relative_to(trial)).encode() + b'\0')
+        stamp.update(bytes.fromhex(digest(selected[rel])))
+    if history:
+        require(stamp.hexdigest() ==
+                '8d1ac44c5300d2b2dc126eb12af6fa9a3f7fd7f11e26ccc60cbed5f938928131',
+                'review historical configuration trial')
+    aliases = {rel for rel in selected if sdk in rel.parents}
+    expected = {sdk/'lib'/('libuno_'+key+'.so') for key in
+                ('sal', 'salhelpergcc3', 'cppu', 'cppuhelpergcc3', 'purpenvhelpergcc3')}
+    require(aliases <= expected, 'review new SDK files')
+    for rel in aliases:
+        obj = audit['Image'](selected[rel])
+        require(obj.soname == rel.name+'.3' and program/obj.soname in selected,
+                ('missing runtime counterpart', rel))
+    for rel in [*history, *aliases]:
+        del selected[rel]
+    print('omitted configuration trial and SDK files', len(history), len(aliases))
+
+
 def cde_colors(data):
     # cde-only251.py fixes the UI to the automatic scheme. Leave empty
     # groups to the template and keep explicit document settings intact.
@@ -65,7 +93,7 @@ def cde_colors(data):
 def arguments(argv):
     """The complete SS2 build and diagnostic comparisons share one option list."""
     flags = (
-        'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
+        'runtime-only', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
         'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
         'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
         'shared-classes', 'local-classes', 'desktop-records', 'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
@@ -461,6 +489,8 @@ def assemble(args):
         else:
             require(src.is_file(), src)
             selected.setdefault(src.relative_to(base), src)
+    if args.runtime_only:
+        runtime_only(selected)
     # The historical base includes the GL dispatch library. Reject any
     # remaining clients, including optional weak imports, before omitting it.
     selected.pop(program/'libepoxy.so', None)

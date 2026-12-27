@@ -21100,3 +21100,45 @@ existing shared service triples passed. The three new cross links,
 exception propagation through each client, first and repeated use,
 missing-provider errors, and integrated 16 MiB paging remain unverified.
 The required link delta is a prediction, with no credit for RAM savings.
+
+SS2 runtime inventory and address ownership after 508
+
+The ss2 profile now enables --runtime-only before any symbol ownership
+analysis. The stage leaves the input tree intact. It omits 13 files from
+the original test38 configuration experiment and five unversioned UNO
+linker inputs in libreoffice/sdk/lib. The versioned program libraries,
+alternate launch SAL, external Solaris SDK dependency checks, measurement
+fixtures and live configuration remain. A different trial, unknown SDK
+file or missing versioned counterpart requires review. For future package
+comparisons subtract these exact paths from the older manifest first.
+
+On the host, runtime_only selected the same 18 omissions from both
+inputs508/base and build508/tree. They total 3,079,549 bytes. A scan
+of the retained 508 files found no test38 or sdk/lib/ path and no ELF
+dependency on an omitted UNO linker name. Mismatched trial data, an
+additional SDK file and missing SAL or cppuhelper failed selection.
+Repeating selection on the clean inventory made no further change.
+
+A temporary clone of the retained 3,222 files passed check-program251.py
+check() with the 230 office images and 16 Solaris dependencies, then
+check-launch251.py with six simulated launches and failure handling.
+Compare shared-classes251.py select() on the original and retained trees.
+The same 60 clients qualified. The latter gained 35 eligible symbols and
+lost none. Applying desktop-addresses251.py place() in memory with
+shared_classes=True and checking each result with check-desktop-addresses251.py
+verify() and check-shared-classes251.py targets() gave the following deltas.
+
+| Image | Additional resolved slots | Fewer eager symbol names |
+| --- | ---: | ---: |
+| Desktop | 18 | 18 |
+| Configuration manager | 39 | 35 |
+| Calc | 35 | 27 |
+| Writer | 25 | 22 |
+| Draw | 21 | 17 |
+| All 58 affected images including optional providers | 423 | 392 |
+
+The binding pass still examines every installed provider and standalone
+tool. The count spans mutually exclusive editors and optional modules.
+Run 507 recorded no reads of the omitted files. The file bytes are an
+installation saving only. Rerun the complete placement and package checks
+with the new cross links before measuring CPU or paging in a guest.
