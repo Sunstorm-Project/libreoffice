@@ -1,0 +1,39 @@
+#!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# Reproduce the independent control with the archived entry and bindings.
+# class-runtime251.sh then regenerates those inputs and verifies the link.
+set -euo pipefail
+recipe=$(cd "$(dirname "$0")" && pwd)
+previous=${1:?508 build}
+profile=${2:?new profile}
+u=${3:?SDK usr}
+services=${4:?services.rdb}
+dest=${5:?fresh link directory}
+for item in "$previous" "$profile" "$u" "$services" "$dest"; do [[ $item == /* ]]; done
+for file in body order.ld visibility.map main.o pool.bin control.sha256; do
+    cmp "$previous/desktop/profile/$file" "$profile/$file"
+done
+# An archived receipt is never rewritten in place.
+[[ ! "$profile/control.sha256" -ef "$previous/desktop/profile/control.sha256" ]]
+mkdir "$dest"
+dir=$dest/independent
+mkdir -p "$dir/control"
+o=$profile/lib
+frames=$recipe/readonly-frames251.ld
+source "$recipe/desktop-link251.sh"
+cp "$previous/linked/"{entry.o,bind.o,libsofficeapp.so} "$dir/"
+(cd "$profile"; sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings -o "$dir/pool.o" "$recipe/data-pool251.s")
+cmp "$dir/pool.o" "$previous/linked/pool.o"
+python3 -IB "$recipe/desktop-inputs251.py" prepare "$profile" "$u" "$dir"
+pool_args=(-Wl,-u,sst_pool_anchor "$dir/pool.o")
+class_args=()
+desktop_binary "$dir" "$profile/visibility.map" "$profile/main.o" -o "$dir/control/exec"
+sparc-sun-solaris2.7-strip --strip-unneeded -o "$dir/control/soffice.bin" "$dir/control/exec"
+cp "$dir/libsofficeapp.so" "$dir/control/"
+cmp "$dir/control/libsofficeapp.so" "$previous/linked/control/libsofficeapp.so"
+(cd "$dir"; sha256sum control/{soffice.bin,libsofficeapp.so}) >"$profile/control.sha256"
+cd "$dest"
+bash "$recipe/class-runtime251.sh" "$profile" "$u" "$services"
+for mode in control trial; do
+    cmp "$mode/libsofficeapp.so" "$previous/linked/$mode/libsofficeapp.so"
+done

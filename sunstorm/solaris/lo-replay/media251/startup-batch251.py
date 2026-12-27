@@ -123,6 +123,14 @@ def build(ref, out, previous, reader, manager, commands, service, bases, package
 
 
 def stage(out, inputs, target):
+    transfer(out,inputs,target,None)
+
+
+def combined(out, inputs, target, editors):
+    transfer(out,inputs,target,editors)
+
+
+def transfer(out, inputs, target, editors):
     import shutil
     import tempfile
     require(inputs.name=='inputs508' and not target.exists() and not target.is_symlink()
@@ -137,6 +145,9 @@ def stage(out, inputs, target):
             (copy/key).parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(src,copy/key)
         verify(out,copy,installed=True,hashes=inputs.parent/'inputs508.sha256')
+        if editors is not None:
+            op = runpy.run_path(str(here/'editor-batch251.py'))
+            op['install'](editors,copy,inputs.parent/'build508/tree'/uno['program'])
         copy.rename(target)
 
 
@@ -165,7 +176,7 @@ if __name__=='__main__':
     from inspect import signature
     parser = argparse.ArgumentParser()
     subs = parser.add_subparsers(required=True)
-    for action in (build,stage,staged):
+    for action in (build,stage,combined,staged):
         sub = subs.add_parser(action.__name__)
         sub.set_defaults(action=action)
         for key in signature(action).parameters:

@@ -22373,3 +22373,53 @@ The profile 508 control objects must still match before the combined
 SPARC link. Check glyph and script retention, repeated scrolling, fallback
 font shaping and document rendering in the guest. No target byte or
 paging reduction has been measured for this change.
+
+### Joint desktop and Calc relink
+
+Use the same fresh editor work root for desktop-batch251.py and
+calc-batch251.py above. Run the following once both object receipts
+exist. The startup build has a separate work root. Use the verified
+uno508 manifest, the service list from the 365 desktop and the
+original relative initializer, hint, visibility and stream inputs.
+
+    python3 -IB "$media/editor-batch251.py" "$work" "$base508" \
+        /tmp/lo-sdk251/usr /tmp/desktop365.GucA3AC8/services.rdb \
+        "$calc492/altered/isolated-isolated" /tmp/tables303.Uc8NhziL \
+        /tmp/calc315.Wpw03J9t/pre /tmp/formatter251.4KOWMLb4/demand/hint.o \
+        /tmp/share198.03ipFELS/shared/libstdc++.so.6 \
+        /tmp/streams438.Bahtn8zh/exact/engine-links "$ref/uno508/inputs508.sha256"
+
+The independent desktop link uses the previous entry and binding
+objects. The second link regenerates them and checks the executable
+and adapter against the independent pair before consolidating stream
+initializers. Both Calc symbol maps must reproduce the archived 508
+binaries using the 492 lists. Check the constructor plans, symbol
+contracts and dependency order for both replacement links.
+
+Transfer the editors directory with its manifest and retain both object
+receipts, link maps and logs. For the combined build use the following
+command in place of the standalone startup transfer. Start with the
+original archive and an absent target.
+
+    python3 -IB "$media/startup-batch251.py" combined "$startup" \
+        "$stage/inputs508" "$stage/inputs511" "$work/editors"
+
+The new input directory becomes visible only after both transfers,
+Calc placement and desktop class checks succeed. The placement pass
+regenerates the original group before replacing Calc. It rejects any
+change to the core, Writer, Draw or the definition index marker.
+Keep the later native plugin replacement, lookup order refresh and
+integrated package verification steps.
+
+On the Mac run the following from media251 with the archived inputs.
+
+    bash -n desktop-relink251.sh
+    python3 -IB check-startup-batch251.py
+    python3 -IB check-editor-batch251.py "$stage"
+
+The host replay used Calc 491 and desktop 506 inputs, then transferred
+the archived 508 raw and visible Calc links and both 508 executables.
+It matched all five target binaries including regenerated Calc placement,
+checked 6,601 desktop class pointers and rejected a missing manifest
+entry and stale transfer. These were historical SPARC files. Cross-linking
+the new desktop and spreadsheet changes and measuring them remain pending.
