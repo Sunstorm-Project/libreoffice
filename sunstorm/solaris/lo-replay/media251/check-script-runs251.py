@@ -49,7 +49,7 @@ struct Run {
     UScriptCode nCode;
     bool operator==(const Run&) const = default;
 };
-unsigned built;
+unsigned built, fullRuns;
 '''
 
 exercise = r'''
@@ -122,8 +122,16 @@ void eviction() {
         std::puts("");
     }
 }
+std::vector<Run> upstreamRuns(const char16_t* p, int length) {
+    std::vector<Run> result;
+    vcl::ScriptRun r(reinterpret_cast<const UChar*>(p),length);
+    while (r.next())
+        result.emplace_back(r.getScriptStart(),r.getScriptEnd(),r.getScriptCode());
+    return result;
+}
 int main() {
     using namespace vcl::text;
+    // SINGLE_RUN_CHECK
     std::deque<std::u16string> samples;
     for (int i=0;i<128;++i) for (int j=0;j<128;++j)
         samples.push_back({char16_t(i),char16_t(j)});
@@ -145,9 +153,9 @@ int main() {
         OUString text(s.data(),s.size());
         auto item=cache.Create(text);
         auto n=built;
-        TextLayoutCache reference(text.getStr(),text.getLength());
+        auto reference=upstreamRuns(text.getStr(),text.getLength());
         built=n;
-        assert(reference.runs==item->runs);
+        assert(reference==item->runs);
         assert(cache.Create(text)==item);
         if (s.empty() || s.size()>70) continue;
         for (bool isGraphite:{false,true}) for (bool bRightToLeft:{false,true})
@@ -179,6 +187,7 @@ int main() {
     // NUMERIC
     cache.cache.clear();
     start=built;
+    fullRuns=0;
     unsigned count=0;
     uint32_t length;
     while (std::fread(&length,sizeof(length),1,stdin)) {
@@ -187,14 +196,15 @@ int main() {
         assert(std::fread(label.data(),sizeof(char16_t),length,stdin)==length);
         auto item=cache.Create(OUString(label.data(),length));
         auto n=built;
-        TextLayoutCache reference(label.data(),length);
+        auto reference=upstreamRuns(label.data(),length);
         built=n;
-        assert(reference.runs==item->runs);
+        assert(reference==item->runs);
         ++count;
     }
     assert(count && std::feof(stdin) && cache.cache.total_size()<=24576);
     std::fprintf(stderr,"%u command labels, %u analyses, %zu retained, %zu charged bytes\n",
                  count,built-start,cache.cache.size(),cache.cache.total_size());
+    std::fprintf(stderr,"%u full script scans for command labels\n",fullRuns);
     languages();
     eviction();
 }
@@ -206,21 +216,30 @@ def segment(text, first, end):
     return text[start:text.index(end,start)]
 
 
-def probe(src, root, updated):
+def probe(src, root, direct_runs):
     header = (src/'vcl/inc/scrptrun.h').read_text()
     icu = (src/'vcl/source/gdi/scrptrun.cxx').read_text()
     runs = (root/'TextLayoutCache.cxx').read_text()
     layout = (root/'CommonSalLayout.cxx').read_text()
     fonts = (root/'fontcache.cxx').read_text()
+    updated = 'struct ScriptKey251' in runs
+    if direct_runs != ('static int singleRun251' in runs) or direct_runs != ('static hb_script_t scriptTag251' in layout):
+        raise ValueError('incomplete script overlay')
     code = prelude + header[header.index('namespace vcl'):]+icu[icu.index('namespace {'):]
     code += '\nnamespace vcl::text {\n'
     code += 'struct TextLayoutCache { std::vector<Run> runs; TextLayoutCache(const char16_t*,int); };\n'
+    if direct_runs:
+        code += segment(runs,'static int singleRun251','TextLayoutCache::TextLayoutCache')
     code += 'TextLayoutCache::TextLayoutCache(const char16_t* pStr,int nEnd) { ++built;\n'
-    code += segment(runs,'    vcl::ScriptRun aScriptRun','struct TextLayoutCacheMap')
+    start = '    if (int simple = singleRun251' if direct_runs else '    vcl::ScriptRun aScriptRun'
+    code += segment(runs,start,'struct TextLayoutCacheMap').replace(
+        '    vcl::ScriptRun aScriptRun','    ++fullRuns; vcl::ScriptRun aScriptRun')
     code += 'struct CacheProbe {\n'+segment(runs,'    typedef o3tl::lru_map','    TextLayoutCacheMap(')
     code += 'CacheProbe():allocator(std::pmr::get_default_resource()),cache(24576) {}\n'
     code += segment(runs,'    std::shared_ptr<const TextLayoutCache> Create','    virtual OUString')
     code += '}; } }\n'
+    if direct_runs:
+        code += segment(layout,'static hb_script_t scriptTag251','struct SubRun')
     code += segment(layout,'struct SubRun','struct UnclusteredGlyphData')
     code += segment(layout,'template<class Runs> size_t scriptIndex251','// This is a helper class')
     division = segment(layout,'        // Find script subruns.', '            hb_buffer_clear_contents')
@@ -231,7 +250,33 @@ def probe(src, root, updated):
     language = language.replace('hb_language_from_string(', 'resolve(').replace(
         'OUStringToOString(rArgs.maLanguageTag.getBcp47(), RTL_TEXTENCODING_ASCII_US)', 'base')
     setup = segment(layout,'    hb_language_t oHbLanguage = nullptr;','    const vcl::font::FontSelectPattern& rFontSelData') if updated else ''
-    return code+(exercise.replace('// DIVIDE',division).replace('// EVICT',evict)
+    direct = r'''
+    for (int i=0;i<USCRIPT_CODE_LIMIT;++i)
+        assert(scriptTag251(UScriptCode(i))==hb_icu_script_to_script(UScriptCode(i)));
+    std::vector<char16_t> accepted;
+    for (int c=0;c<=65535;++c) {
+        char16_t s[]={u'(',char16_t(c),u')',u'X'};
+        if (!singleRun251(s+1,1)) continue;
+        accepted.push_back(s[1]);
+        for (int len:{1,3,4}) {
+            auto* p=len==1?s+1:s;
+            auto n=fullRuns;
+            TextLayoutCache item(p,len);
+            assert(n==fullRuns && item.runs==upstreamRuns(p,len));
+        }
+    }
+    assert(accepted.size()==384+112+24+1);
+    CacheProbe pairs;
+    for(auto left:accepted) for(auto right:accepted) {
+        char16_t s[]={left,right};
+        auto text=pairs.Create(OUString(s,2));
+        assert(text->runs==upstreamRuns(s,2));
+    }
+    assert(pairs.cache.size()==2 && fullRuns==0);
+    std::fprintf(stderr,"%zu single-script pairs verified\n",accepted.size()*accepted.size());
+    built=fullRuns=0;
+''' if direct_runs else ''
+    return code+(exercise.replace('// SINGLE_RUN_CHECK',direct).replace('// DIVIDE',division).replace('// EVICT',evict)
                  .replace('// NUMERIC',check).replace('// SETUP',setup)
                  .replace('// LANGUAGE',language).replace('UPDATED',str(int(updated))))
 
@@ -262,9 +307,9 @@ def main(src, baseline, candidate, registry):
         ['pkg-config','--cflags','--libs','harfbuzz-icu','icu-uc'],text=True))
     with TemporaryDirectory() as tmp:
         results = []
-        for updated,root in enumerate((baseline,candidate)):
+        for direct_runs,root in enumerate((baseline,candidate)):
             source = Path(tmp)/'check.cxx'
-            source.write_text(probe(src,root,updated))
+            source.write_text(probe(src,root,direct_runs))
             exe = Path(tmp)/'probe'
             subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror',
                             '-I'+str(root/'include'),source,*flags,'-o',exe],check=True)

@@ -21322,3 +21322,31 @@ comparisons against the one-element set and 156 A8 render comparisons
 passed. These tests use extracted code and host libraries. Run the same
 checks with the configured builder and verify actual substitution,
 font changes, output, CPU and paging on Solaris before claiming savings.
+
+### Direct single-script layout for common desktop text
+
+Repeat the 455 native probe with the 764909673 script-runs251.py
+output as baseline, the updated overlay as candidate and the 508
+share/registry directory. The original pre-455 baseline is also
+supported. Regenerate TextLayoutCache and CommonSalLayout for the
+resident profile. desktop-objects251.py now refreshes fontconfig.cxx
+from font-demand.py too, so archived source packs include the current
+language selection changes at rebuild time.
+
+The classifier accepts only U+0000 through U+017F, combining marks
+U+0300 through U+036F, punctuation U+2010 through U+2027 and U+20AC.
+Only Latin can be strong in this subset. Use the same classification
+in the short cache key and on construction. Keep the 64-unit key limit
+and 24576-byte budget. A constructor can scan a prefix again before
+running ScriptRun on mixed text. Shaping still uses the original text.
+
+The host probe with ICU 78.3 and HarfBuzz 13.2.1 compared all 271441
+ordered pairs of accepted units with upstream ScriptRun, including
+cache reuse. Direct tags matched the HarfBuzz ICU conversion. The
+17250 sample texts needed 215 cache constructions versus 594 in the
+previous overlay. All 137888 divisions matched. The 2809 offline
+command labels needed 71 constructions versus 79 and zero full
+ScriptRun scans versus 79. Charged storage fell from 9712 to 8672
+bytes in this host fixture. The sample includes optional commands.
+These are neither launch counts nor SPARC memory or CPU measurements.
+The combined target build, display and paging checks remain pending.

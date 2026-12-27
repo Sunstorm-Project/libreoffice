@@ -353,6 +353,9 @@ def rebuild(pack, src, build, out, jobs):
     out.mkdir()
     shutil.copytree(pack/'sources', generated)
     runpy.run_path(str(here/'script-runs251.py'))['apply'](src, generated)
+    # A captured fontconfig.cxx can predate the one-time language index.
+    font = runpy.run_path(str(here.parent/'font-demand.py'))
+    (generated/'fontconfig.cxx').write_text(font['discover']((src/font['fonts']).read_text()))
     refresh_motif(src, generated)
     refresh_menus(generated)
     # Use the packaged command data with the current framework implementation.

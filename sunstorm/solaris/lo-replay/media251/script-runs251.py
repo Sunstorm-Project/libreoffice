@@ -15,8 +15,37 @@ def replace(text, old, new):
 def scripts(text):
     # The cache contains only the run list. No glyphs, offsets into the
     # original buffer, language, font or shaping decisions are shared.
-    key = '''// One run, entirely Common or Latin. Leave long paragraphs on the
-// original bounded hash path and distinguish every non-ASCII input.
+    anchor = 'TextLayoutCache::TextLayoutCache('
+    text = replace(text,anchor,'''// Only Latin can be strong in these ranges. ScriptRun treats nonspacing
+// marks as inherited and leaves a run without a strong script Common.
+// A zero result means that the full ScriptRun analysis is required.
+static int singleRun251(const sal_Unicode* p, int length)
+{
+    bool latin = false;
+    for (int i = 0; i < length; ++i)
+    {
+        const auto c = p[i];
+        if (c < 128)
+            latin |= (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        else if (c <= 0x17f)
+            latin |= c == 0xaa || c == 0xba || (c >= 0xc0 && c != 0xd7 && c != 0xf7);
+        else if (!(c >= 0x300 && c <= 0x36f) && !(c >= 0x2010 && c <= 0x2027)
+                 && c != 0x20ac)
+            return 0;
+    }
+    return length > 0 ? 1 + latin : 0;
+}
+
+'''+anchor)
+    anchor = '    vcl::ScriptRun aScriptRun'
+    text = replace(text,anchor,'''    if (int simple = singleRun251(pStr, nEnd))
+    {
+        runs.emplace_back(0, nEnd, simple == 2 ? USCRIPT_LATIN : USCRIPT_COMMON);
+        return;
+    }
+'''+anchor)
+    key = '''// Bound classification on cache hits. Long strings keep their original
+// hash and full comparison even when a miss needs only a single run.
 struct ScriptKey251
 {
     OUString text;
@@ -25,20 +54,11 @@ struct ScriptKey251
     explicit ScriptKey251(const OUString& value)
     {
         const int length = value.getLength();
-        if (length > 0 && length <= 64)
-        {
-            bool latin = false;
-            const auto* p = value.getStr();
-            int i = 0;
-            for (; i < length && p[i] <= 127; ++i)
-                latin |= (p[i] >= 'A' && p[i] <= 'Z') || (p[i] >= 'a' && p[i] <= 'z');
-            if (i == length)
-            {
-                run = 2 * length + latin;
-                return;
-            }
-        }
-        text = value;
+        if (length <= 64)
+            if (int simple = singleRun251(value.getStr(), length))
+                run = 2 * length + (simple - 1);
+        if (!run)
+            text = value;
     }
 
     struct Hash
@@ -139,6 +159,20 @@ def layout(text):
         }
 
         for (const auto& aSubRun : active)''')
+    conversion = 'hb_icu_script_to_script(pTextLayout->runs[k].nCode)'
+    if text.count(conversion) != 2:
+        raise ValueError('review script conversions')
+    text = text.replace(conversion, 'scriptTag251(pTextLayout->runs[k].nCode)')
+    text = replace(text, 'struct SubRun', '''static hb_script_t scriptTag251(UScriptCode code)
+{
+    if (code == USCRIPT_LATIN)
+        return HB_SCRIPT_LATIN;
+    if (code == USCRIPT_COMMON)
+        return HB_SCRIPT_COMMON;
+    return hb_icu_script_to_script(code);
+}
+
+struct SubRun''')
     return replace(text,'''(hb_glyph_info_get_glyph_flags(&pHbGlyphInfos[i])
                         & HB_GLYPH_FLAG_SAFE_TO_INSERT_TATWEEL)''',
                    '(eHbGlyphFlags & HB_GLYPH_FLAG_SAFE_TO_INSERT_TATWEEL)')
