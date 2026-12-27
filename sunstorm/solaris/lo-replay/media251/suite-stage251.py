@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Produce independent SS2 comparison packages from one integrated host assembly."""
+from hashlib import sha256
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+stage = runpy.run_path(str(here/'stage-integrated251.py'))
+suite = runpy.run_path(str(here/'suite-batch251.py'))
+editors = runpy.run_path(str(here/'editor-batch251.py'))
+require, program, audit = (stage[k] for k in ('require','program','audit'))
+digest = suite['digest']
+
+
+def inputs_manifest(inputs, batch, received, kit):
+    require((kit/'REVISION').read_bytes()==(received/'REVISION').read_bytes()
+            and (received/'inputs.tsv').read_text().splitlines()[0].split('\t')[0]
+                ==digest(kit/'SHA256SUMS'), 'build kit does not match returned files')
+    changes = batch['verify'](received/'startup',inputs,installed=True)
+    editors['verify'](received/'editors',inputs,True)
+    plugin = 'libvclplug_genlo.so'
+    key = Path('native')/plugin
+    expected = digest(inputs/key)
+    require(digest(received/'panel/trial'/plugin)==expected and
+            (received/'panel/SHA256SUMS').read_text()==f'{expected}  trial/{plugin}\n',
+            'panel transfer mismatch')
+    changed = {*changes,*editors['desktops'],*editors['engines'],editors['placed'],key}
+    stock = {Path(k).relative_to('inputs508'):h for h,k in
+             (line.split('  ',1) for line in (kit/'uno508/inputs508.sha256').read_text().splitlines())}
+    found = {}
+    for f in sorted(inputs.rglob('*')):
+        require(not f.is_symlink() and (f.is_file() or f.is_dir()),f)
+        if f.is_file():
+            with f.open('rb') as stream:
+                h = sha256()
+                for chunk in iter(lambda: stream.read(1024*1024),b''):
+                    h.update(chunk)
+            found[f.relative_to(inputs)] = h.hexdigest()
+    require(found.keys()==stock.keys()|batch['additions'],'wrong input inventory')
+    delta = {p for p,h in found.items() if stock.get(p)!=h}
+    require(delta==changed,('unexpected combined input changes',delta^changed))
+    return ''.join(f'{h}  {inputs.name}/{key}\n' for key,h in found.items())
+
+
+class Capture:
+    tags = ('plain','preclass','shared')
+
+    def __init__(self, root, prior, order, sdk):
+        self.root, self.prior, self.order, self.sdk = root, prior, order, sdk
+        self.done = []
+
+    def __call__(self, tag, out, paths):
+        require(len(self.done)<len(self.tags) and tag==self.tags[len(self.done)],tag)
+        pkg = self.root/tag
+        pkg.mkdir()
+        tree = pkg/'tree'
+        # APFS clones remain independent when the next pass rewrites a DSO.
+        subprocess.run(['cp','-cR',out,tree],check=True)
+        (pkg/'SHA256SUMS').write_text(''.join(f'{h}  {p}\n' for p,h in paths.items()))
+        audit['manifest'](pkg)
+        audit['check'](tree,self.sdk)
+        stage['check_canvas_pair'](tree/program,True)
+        self.done.append(tag)
+        if tag=='plain':
+            order = self.root/'names.order'
+            runpy.run_path(str(here/'desktop-names251.py'))['rebind'](
+                self.prior, self.order, tree/program, order, same_symbols=True)
+            return order
+
+
+def assemble(kit, received, inputs, dest):
+    require(not dest.exists() and not dest.is_symlink() and dest.parent==inputs.parent,
+            'use a fresh output alongside the input directory')
+    base = inputs.parent
+    sdk = [base/'toolchain'/d for d in ('dt/lib','openwin/lib','lib')]
+    batch = suite['validate'](kit)
+    receipt = inputs_manifest(inputs,batch,received,kit)
+    with tempfile.TemporaryDirectory(dir=base) as scratch:
+        root = Path(scratch)/'package'
+        root.mkdir()
+        (root/'inputs.sha256').write_text(receipt)
+        final = root/'final'
+        args = stage['arguments'](['ss2',str(inputs),str(final),*map(str,sdk)])
+        capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk)
+        stage['assemble'](args,capture=capture)
+        require(tuple(capture.done)==capture.tags,'missing comparison package')
+        batch['staged'](kit,received/'startup',inputs,final/'tree')
+        subprocess.run([sys.executable,'-IB',here/'check-launch251.py',final/'tree'],check=True)
+        runpy.run_path(str(here/'check-shared-classes251.py'))['verify'](
+            root/'preclass',root/'shared',*sdk,desktop_records=True,
+            service_reads=args.service_reads,final=final)
+        require(receipt==inputs_manifest(inputs,batch,received,kit),'inputs changed while staging')
+        root.rename(dest)
+
+
+if __name__=='__main__':
+    assemble(*(Path(arg).absolute() for arg in sys.argv[1:]))

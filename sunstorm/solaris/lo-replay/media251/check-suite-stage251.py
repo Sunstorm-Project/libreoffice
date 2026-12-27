@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Exercise the integrated driver's real writes and immutable APFS comparisons."""
+from pathlib import Path
+import runpy
+import tempfile
+from types import SimpleNamespace as NS
+from unittest.mock import patch
+
+ops = runpy.run_path(str(Path(__file__).with_name('suite-stage251.py')))
+stage, program, audit = (ops[k] for k in ('stage','program','audit'))
+exe = 'soffice.bin'
+key = program/exe
+
+
+def reject(fn):
+    try:
+        fn()
+    except ValueError:
+        return
+    raise AssertionError('unexpected acceptance')
+
+
+def names(prior, order, current, target, *, same_symbols):
+    assert (current/exe).read_bytes()==b'plain' and same_symbols
+    target.write_bytes(b'order')
+
+
+def spelling(old, runs, path):
+    assert old.b==b'plain' and runs==b'plain' and path.read_bytes()==b'order'
+    return NS(b=b'named')
+
+
+def bind(out, old, new):
+    assert (out/key).read_bytes()==old
+    return [(exe,new)]
+
+
+def scripts(path):
+    return {
+        'resident-stage251.py':dict(main=exe,Executable=lambda b:NS(b=b),
+            prepare=lambda *a,**kw:{exe:b'resident'},verify=lambda root:None,
+            targets=lambda image:()),
+        'resident-calls251.py':dict(prepare=lambda root:[]),
+        'resident-probes251.py':dict(
+            place=lambda root,image,order,probe:NS(b=b'plain' if order is None else b'named'),
+            streams=lambda root,image:(root/exe).read_bytes()),
+        'desktop-names251.py':dict(rebind=names,place=spelling),
+        'desktop-lookups251.py':dict(prepare=lambda out,sdk:bind(out,b'named',b'preclass')[0][1]),
+        'shared-classes251.py':dict(prepare=lambda out,*args:bind(out,b'preclass',b'shared')),
+        'local-classes251.py':dict(prepare=lambda out,sdk:bind(out,b'shared',b'final')),
+    }[Path(path).name]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp).resolve()
+    args = NS(direct_registrations=True,private_tables=True,relative_runs=True,resident_core=True,
+              class_runtime=True,shared_streams=True,constant_xml=True,metadata_slots=True,
+              script_runs=True,model_flags=True,direct_sdk=False,desktop_name_order=root/'previous',
+              desktop_probe_reference=None,desktop_addresses=False,bound_layout=False,
+              support_index=False,service_bindings=False,desktop_lookups=True,shared_classes=True,
+              local_classes=True,desktop_records=True,service_reads=True,sdk=[])
+    capture = ops['Capture'](root,None,args.desktop_name_order,[])
+    checked = []
+    with patch.object(runpy,'run_path',scripts), \
+         patch.dict(audit,check=lambda tree,sdk:checked.append(tree.parent.name)), \
+         patch.dict(stage,check_canvas_pair=lambda root,current:None):
+        for name,hook in [('ordinary',None),('batch',capture)]:
+            out = root/name
+            (out/program).mkdir(parents=True)
+            (out/key).write_bytes(b'original')
+            paths = {key:ops['digest'](out/key)}
+            if hook:
+                reject(lambda:capture('shared',out,paths))
+            stage['link_desktop'](args,out,paths,hook)
+            assert (out/key).read_bytes()==b'final' and paths[key]==ops['digest'](out/key)
+        assert checked==list(capture.tags)
+        reject(lambda:capture('shared',out,paths))
+        for tag in capture.tags:
+            package = root/tag
+            assert (package/'tree'/key).read_bytes()==tag.encode()
+            audit['manifest'](package)
+        (root/'shared/tree'/key).write_bytes(b'changed')
+        reject(lambda:audit['manifest'](root/'shared'))
+    print('ordinary and captured assembly, comparison order, private writes and tamper detection passed')

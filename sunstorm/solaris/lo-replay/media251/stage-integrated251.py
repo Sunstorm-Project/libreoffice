@@ -220,7 +220,7 @@ def check_canvas_pair(root, current):
             and (not current or requested == span_api), 'mixed Motif canvas interfaces')
 
 
-def link_desktop(args, out, paths):
+def link_desktop(args, out, paths, capture=None):
     require(args.direct_registrations and args.private_tables and args.relative_runs,
             'resident core requires a verified integrated control')
     root = out/program
@@ -245,8 +245,19 @@ def link_desktop(args, out, paths):
         apply(runpy.run_path(str(here/'direct-sdk251.py'))['prepare'](out,args.sdk))
     apply(calls['prepare'](root))
     placed = probes['place'](root, executable((root/main).read_bytes()),
-                             args.desktop_name_order, args.desktop_probe_reference)
+                             args.desktop_name_order if capture is None else None,
+                             args.desktop_probe_reference)
     apply([(main, placed.b)])
+    if capture is not None:
+        # The probe pass has already priced today's imports. Refresh only
+        # the spelling order, using the exact bytes of this intermediate.
+        order = capture('plain', out, paths)
+        profile = runpy.run_path(str(here/'desktop-names251.py'))
+        original = placed
+        placed = profile['place'](original, probes['streams'](root, original), order)
+        require(resident['targets'](placed) == resident['targets'](original),
+                'fixed destination changed on refresh')
+        apply([(main, placed.b)])
     if args.desktop_addresses:
         address = runpy.run_path(str(here/'desktop-addresses251.py'))
         verify = runpy.run_path(str(here/'check-desktop-addresses251.py'))['verify']
@@ -272,15 +283,22 @@ def link_desktop(args, out, paths):
     if args.desktop_lookups:
         lookups = runpy.run_path(str(here/'desktop-lookups251.py'))
         apply([(main, lookups['prepare'](out, args.sdk))])
+    if capture is not None:
+        capture('preclass', out, paths)
     if args.shared_classes:
         classes = runpy.run_path(str(here/'shared-classes251.py'))
         apply(classes['prepare'](out, args.sdk, args.service_reads, args.desktop_records))
+    if capture is not None:
+        capture('shared', out, paths)
     if args.local_classes:
         local = runpy.run_path(str(here/'local-classes251.py'))
         apply(local['prepare'](out, args.sdk))
 
 
-def assemble(args):
+def assemble(args, *, capture=None):
+    if capture is not None:
+        require(args.local_classes and args.desktop_name_order and not args.desktop_probe_reference,
+                'capture requires the full desktop binding chain')
     require(not args.direct_sdk or args.resident_core, 'SDK trimming requires the resident desktop')
     require(not args.local_classes or args.desktop_records,
             'local class bindings require the final shared class layout')
@@ -930,7 +948,7 @@ def assemble(args):
             rel = program/'services/services.rdb'
             replace(out, paths, rel, direct['resolve'](out/program, (out/rel).read_bytes()))
         if args.resident_core:
-            link_desktop(args, out, paths)
+            link_desktop(args, out, paths, capture)
             if args.motif_metrics:
                 check_canvas_pair(out/program, args.local_classes)
         if args.document_links:

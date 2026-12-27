@@ -22573,3 +22573,33 @@ refresh, package verification and a separate guest run. The first host
 kit passed both reference validators and regenerated the expected seven
 changed desktop files and private file provider sources. No cross-build
 or target measurements are implied by kit validation.
+
+### Single assembly with linker comparisons
+
+After the combined transfer, review the four link pairs and update the
+reviewed hashes in the host checkout. Keep the original kit and return
+directory for provenance. From the updated media251 directory run
+
+    python3 -IB check-suite-stage251.py
+    python3 -IB suite-stage251.py "$kit" "$received" "$stage/inputs511" "$stage/suite511"
+
+Use a fresh output next to the combined inputs on an APFS volume with
+clone support. The stage checks the input manifest against the pinned
+508 inventory and all 49 expected differences before and after assembly.
+It keeps inputs511/desktop/names.order as the reference. The refreshed
+profile is suite511/names.order and is applied to the resident executable
+during this assembly. Use this refreshed file for subsequent rebinding.
+
+The plain, preclass and shared directories capture the package before
+name placement, before class binding and before local binding respectively.
+Each has an independent tree and SHA256SUMS. The final directory is the
+only candidate for guest installation. The driver runs the launch checks,
+the startup library checks and the shared and local class comparisons
+before publishing the output directory. On failure the scratch directory
+is released. Retain stdout and stderr outside that directory.
+
+The lightweight host fixture exercises both branches of the desktop
+driver with simulated linker passes. The normal and captured final bytes
+matched. Later writes preserved all three APFS copies, and out-of-order,
+duplicate and altered captures were rejected. Cross-linked inputs and
+the full class comparison are still required.
