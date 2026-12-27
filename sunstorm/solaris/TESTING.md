@@ -22623,3 +22623,26 @@ fixture also checked both encoding limits, constant groups, recursive
 maps on warm hits, repeated corrupt headers, partial names and embedded
 NULs. This counts reader operations. It does not measure physical disk
 reads, SPARC CPU time or memory saved.
+
+### Indexed configuration value decoding
+
+Run 507 logged 185 URL field projections on every launch. The indexed
+reader now shares the scalar and list conversions with the XML parser
+without constructing its element state, node reference, pad or item
+vector. Literal hits and default properties do not borrow text storage.
+The first miss or flag list takes private ownership until successful
+completion. A conversion error destroys the borrowed slots as before.
+The regular parser gains one pointer. Recompile all configmgr objects
+together via the config-leaves build.
+
+    python3 -IB check-config-reader251.py "$base508/config/configmgr/source" "$build508/tree/libreoffice/share/registry"
+
+The host sanitizer fixture used the packaged URL pattern and extension
+tokens from 185 rows. The prior unconditional take and put required 370
+mutex acquisitions. The generated reader used 26. The fixture includes
+nested readers, a broken UTF-8 value, independent parser storage and
+repeated use of the same borrowed slots. It uses stand-ins for UNO and
+string storage. The existing UTF-8 test helper uses deprecated C++
+codecvt conversions on the host. Repeat the full fields, routes and
+override checks on the integrated build. No SPARC timing or paging
+result is implied by these lock counts.

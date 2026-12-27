@@ -31,6 +31,7 @@ case ${3:-standard} in
         if [[ $3 == config-leaves ]]; then
             grep -q 'resolve251' configmgr/source/access.hxx
             python3 "$recipes/config-leaves251.py" configmgr/source
+            python3 -IB "$recipes/config-reader251.py" configmgr/source
             if [[ $# == 4 ]]; then
                 [[ $4 = /* ]] && test -f "$4" || exit 2
                 python3 -IB "$recipes/registry-common251.py" configmgr/source "$4"
