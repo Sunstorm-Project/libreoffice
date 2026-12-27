@@ -39,6 +39,41 @@ struct Provider {
     }
 };
 using Graph = sst_query251::Bases<int, sal_IntPtr, Provider>;
+// Count live name objects after the temporary provider vectors are gone.
+// Re-read every non-root parent from freshly created names.
+struct Counted {
+    static inline int live = 0;
+    int id;
+    Counted(int i):id(i){++live;}
+    Counted(Counted const& n):Counted(n.id){}
+    ~Counted(){--live;}
+    bool operator<(Counted const& n) const { return id<n.id; }
+    bool operator==(Counted const& n) const { return id==n.id; }
+};
+struct Named {
+    Parents const& parents;
+    static bool root(Counted const& n) {return n.id==0;}
+    [[noreturn]] static void invalid(Counted const&) {throw std::invalid_argument("invalid type");}
+    std::vector<Counted> bases(Counted const& n) const {
+        auto const& p=parents.at(n.id);
+        return {p.begin(),p.end()};
+    }
+};
+static void checkNames(Parents const& parents) {
+    sst_query251::Bases<Counted,sal_IntPtr,Named> graph(Named{parents});
+    int rows=int(parents.size())-1;
+    for(int i=rows;i>0;--i){
+        sal_IntPtr offset=0;
+        assert(!graph.lookup(i,0,offset));
+    }
+    for(int i=1;i<=rows;++i)
+        for(int j:parents[i]) if(j){
+            sal_IntPtr offset=0;
+            assert(graph.lookup(i,j,offset));
+        }
+    std::cerr<<Counted::live<<" retained names for "<<rows<<" rows\n";
+    assert(Counted::live==rows);
+}
 // Insert the actual desktop wrappers below. These adapters observe the
 // boundary with the weak base and cppuhelper independently of graph tests.
 namespace css::uno {
@@ -118,6 +153,8 @@ int main() {
         }
         type.ppBaseTypes = ptrs[i].data();
     }
+    checkNames(parents);
+    assert(!Counted::live);
     int reads = 0, hits = 0;
     Graph graph({&parents, &reads});
     for (int i = 1; i < n; ++i) {
@@ -185,6 +222,50 @@ def run(headers, source):
             if bases:
                 for item in bases.split(', '):
                     names[key].append(re.fullmatch(r'public ::css::([\w:]+)', item)[1])
+    exercise(names,source)
+
+
+def binary(program, source):
+    # Independent source of the hierarchy for host checks without generated HDL.
+    import struct
+    tables = runpy.run_path(str(here/'registry-layout251.py'))['directories']
+    names = {}
+    for path in ('types.rdb','types/offapi.rdb'):
+        data = (program/path).read_bytes()
+        def word(pos):
+            return struct.unpack_from('<I',data,pos)[0]
+        def string(pos):
+            size = word(pos)
+            at = pos
+            if size & 0x80000000:
+                at = size & 0x7fffffff
+                size = word(at)
+            if size >= 2**31 or at+4+size > len(data):
+                raise ValueError('invalid indexed name')
+            return data[at+4:at+4+size],pos+4+(size if at==pos else 0)
+        def key(name):
+            return name.decode('ascii').removeprefix('com.sun.star.').replace('.','::')
+        for namespace,(_,entries) in tables(data).items():
+            for name,_,at in entries:
+                if data[at] & 63 != 5:
+                    continue
+                full = key(b'.'.join((*namespace,name)))
+                if full in names:
+                    raise ValueError(full)
+                bases = names[full] = []
+                pos = at+5
+                for _ in range(word(at+1)):
+                    base,pos = string(pos)
+                    bases.append(key(base))
+                    if data[at] & 64:
+                        count = word(pos)
+                        pos += 4
+                        for _ in range(count):
+                            _,pos = string(pos)
+    exercise(names,source)
+
+
+def exercise(names,source):
     keys = ['uno::XInterface', *sorted(names.keys()-{'uno::XInterface'})]
     index = {s: i for i, s in enumerate(keys)}
     data = [str(len(keys))]
@@ -211,4 +292,7 @@ def run(headers, source):
 
 
 if __name__ == '__main__':
-    run(*map(Path, sys.argv[1:]))
+    if sys.argv[1] == '--binary':
+        binary(*map(Path, sys.argv[2:]))
+    else:
+        run(*map(Path, sys.argv[1:]))

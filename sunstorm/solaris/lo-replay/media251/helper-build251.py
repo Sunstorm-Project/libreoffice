@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import runpy
 import shlex
+import shutil
 import subprocess
 import sys
 
@@ -28,6 +29,18 @@ def build(commands, helper, service, bases, reader, out, program):
     for variant in ('control', 'trial'):
         (out/('objects-'+variant)).mkdir()
 
+    # Preserve the captured reader and its header for the byte-matched
+    # control. Quoted includes resolve next to the including file first.
+    query = reader/'cppuhelper/source'
+    trial = out/'query'
+    trial.mkdir()
+    for leaf in ('typemanager.cxx', 'query-local251.inc'):
+        shutil.copyfile(query/leaf, trial/leaf)
+    if ('#include "query-local251.inc"' not in (trial/'typemanager.cxx').read_text()
+            or '#include "query-bases251.hxx"' not in (trial/'query-local251.inc').read_text()
+            or 'mandatoryBases251' not in (trial/'query-local251.inc').read_text()):
+        raise ValueError('review local query provider')
+    shutil.copyfile(here.parent/'query-bases251.hxx', trial/'query-bases251.hxx')
     manager = helper/'cppuhelper/source/servicemanager.cxx'
     runpy.run_path(str(here/'service-bank251.py'))['generate'](
         program, manager, out/'servicemanager.cxx')
@@ -58,6 +71,9 @@ def build(commands, helper, service, bases, reader, out, program):
             path = out/('objects-'+variant)/(name+'.o')
             args[j] = str(path)
             if variant == 'trial':
+                if name == 'typemanager':
+                    args[args.index('-c')+1] = str(trial/'typemanager.cxx')
+                    args.insert(1, '-I'+str(query))
                 if name == 'servicemanager':
                     args[i] = str(out/'servicemanager.cxx')
                     args.insert(1, '-I'+str(manager.parent))

@@ -21350,3 +21350,34 @@ ScriptRun scans versus 79. Charged storage fell from 9712 to 8672
 bytes in this host fixture. The sample includes optional commands.
 These are neither launch counts nor SPARC memory or CPU measurements.
 The combined target build, display and paging checks remain pending.
+
+### Share canonical names across UNO interface queries
+
+The query graph owns interface names in stable map nodes for its entire
+lifetime. Published ancestor entries point to those keys. The first
+ancestor fits in the row, with a terminated array for additional entries.
+The cycle check walks active stack frames. Lookup still counts repeated
+paths through a diamond for vtable offsets and keeps the first match.
+There is no eager registry traversal in the application.
+
+Run the installed hierarchy comparison as well as the generated-header
+comparison from 387.
+
+    python3 -IB check-query-bases251.py --binary "$program" /src/cppuhelper/source
+    python3 -IB check-query-bases251.py /tmp/check/workdir/UnoApiHeadersTarget /src/cppuhelper/source
+
+The host decoded the mandatory parents in the 508 types.rdb and
+types/offapi.rdb. With ASan and UBSan both 0d9eea14a and the new header
+matched all three upstream walks on 2984256 pairs of 1728 interfaces,
+including 104 multiple inheritance cases and 1231 inherited hits.
+Each graph requested 1727 rows. Counted test names retained after
+loading the entire graph fell from 2978 to 1727. Cycles, missing
+parents, retries, diamonds and concurrent lookups passed. These counts
+do not measure shared string backing stores or editor heap savings.
+
+Repeat registry-unwind251.sh with query-bases251.hxx in the parent of
+media251. The control retains the captured query header. The trial
+copies the captured mandatory-base reader adapter and typemanager
+source together so the quoted include selects the current graph.
+Verify the trial object and all three helper links in the combined
+build. The generated-header and target checks remain pending.
