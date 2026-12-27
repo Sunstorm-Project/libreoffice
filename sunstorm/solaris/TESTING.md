@@ -22646,3 +22646,27 @@ string storage. The existing UTF-8 test helper uses deprecated C++
 codecvt conversions on the host. Repeat the full fields, routes and
 override checks on the integrated build. No SPARC timing or paging
 result is implied by these lock counts.
+
+### Configuration child lifetime and transaction storage
+
+Run check-config-children251.py with the archived 508 configmgr/source
+directory. Run check-config-leaves251.py with the upstream source root.
+The configuration build applies config-children251.py after the path
+and field reader changes and rebuilds all private objects together.
+
+The 185-row URL scan still visits each live registration to preserve
+user patterns and preferred ordering. The parent now holds one weak
+child and its key inline. Concurrent siblings use a length-ordered map
+until release leaves one child. Destruction checks pointer identity so
+a dying child cannot evict a replacement. Explicit unbind continues to
+invalidate the name. Pending edits acquire separate ordered storage on
+first mutation and release it after a completed commit.
+
+The host sanitizer fixture ran 185 sequential child lifetimes without
+a weak map or transaction map. It checked 30,000 mixed weak operations
+against an ordered map, including empty and embedded-NUL keys. It also
+exercised a dying child, sibling promotion, ordered enumeration, removal,
+rename, valid commit and invalid commit. The path fixture matched 612
+queries. The mocks do not establish live UNO lifetimes, peak allocation
+or latency. Check those with concurrent accessors, document saves and
+the existing discovery and override fixtures in the combined build.
