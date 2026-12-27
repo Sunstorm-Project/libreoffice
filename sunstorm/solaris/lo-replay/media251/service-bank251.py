@@ -95,8 +95,53 @@ def tables(program):
                       array('short', 'factoryStarts', factory_starts), ''])
 
 
-def catalog(program):
+def registration_cells(program, collision=False):
+    """Compile only the order, spelling and kind. XML supplies all providers."""
+    data, offsets, starts = dictionary(program)
+    keys = {}
+    for group in range(1024):
+        pos = starts[group]
+        while pos < starts[group+1]:
+            prefix, length = data[pos:pos+2]
+            start = offsets[prefix]
+            stem = data[start:start+data[start-1]] if prefix else b''
+            key = bytes(stem + data[pos+2:pos+2+length]).decode('ascii')
+            keys[key] = (pos, 0 if collision else group)
+            pos += length+2
+    seen, services, implementations = set(), set(), set()
+    cells, chains = [], {}
+    for part in ('services.rdb', 'services/services.rdb'):
+        for component in ET.parse(program/part).getroot():
+            for impl in component:
+                row = len(implementations)
+                if impl.attrib['name'] in implementations or row >= 16384:
+                    raise ValueError('review service implementation order')
+                implementations.add(impl.attrib['name'])
+                for record in (impl, *impl):
+                    kind = {'implementation': 0, 'service': 1, 'singleton': 2}[record.tag.rsplit('}',1)[-1]]
+                    name = record.attrib['name']
+                    key, group = keys[name]
+                    flags = 0 if key in seen else 0x8000
+                    seen.add(key)
+                    if kind == 1 and key not in services:
+                        flags |= 0x4000
+                        services.add(key)
+                    cells.append([key, row*4+kind, flags])
+                    chains.setdefault(group, []).append(len(cells))
+    if not 0 < len(cells) < 0x4000:
+        raise ValueError('review service link width')
+    for chain in chains.values():
+        for current, following in zip(chain, chain[1:]+chain[:1]):
+            cells[current-1][2] |= following
+    tails = [0]*1024
+    for group, chain in chains.items():
+        tails[group] = chain[-1]
+    return cells, tails
+
+
+def catalog(program, collision=False):
     text = (here.parent/'service-catalog.inc').read_text()
+    cells, directory = registration_cells(program, collision)
 
     def replace(a, b):
         nonlocal text
@@ -118,9 +163,57 @@ def catalog(program):
     };
     static_assert(sizeof(Cell) == 6);
     std::vector<Slot> extended;
-    Slot slot(Index i) const {
+    static constexpr Cell installed251[] = {
+''' + ''.join('        {%d,%d,%d},\n' % tuple(cell) for cell in cells) + '''    };
+    static constexpr unsigned short installedTails251[] = {
+''' + ''.join('        '+','.join(map(str,directory[i:i+16]))+',\n'
+              for i in range(0,len(directory),16)) + '''    };
+    static constexpr Index limit251 = sizeof(installed251)/sizeof(Cell);
+    Index shared251 = 0;
+    Index count251() const { return shared251 + slots.size(); }
+    Index tail251(unsigned group) const {
+        if (!shared251) return tails.get(group);
+        Index last = installedTails251[group];
+        if (last <= shared251) return last;
+        // Follow the circular chain from the oldest through the last
+        // visible record. Only a partial registry needs this walk.
+        Index current = installed251[last-1].next & 0x3fff;
+        if (current > shared251) return 0;
+        for (;;) {
+            Index next = installed251[current-1].next & 0x3fff;
+            if (next > shared251) return current;
+            current = next;
+        }
+    }
+    // Sequential readers only consume key and owner. A chain cursor
+    // checks the published tail before following the raw forward link.
+    Slot record251(Index i) const {
+        if (shared251) {
+            assert(i < shared251);
+            auto const& c = installed251[i];
+            return {c.key, c.owner, Index(c.next & 0x3fff)};
+        }
         const auto c = slots[i];
         return c.owner == 3 ? extended[c.extension()] : Slot{c.key, c.owner, c.next};
+    }
+    Slot slot(Index i) const {
+        auto s = record251(i);
+        if (shared251)
+            while (s.next > shared251)
+                s.next = installed251[s.next-1].next & 0x3fff;
+        return s;
+    }
+    void detach251() {
+        if (!shared251) return;
+        slots.reserve(limit251+1);
+        tails.prepare(shared251);
+        for (unsigned group = 0; group < 1024; ++group)
+            tails.set(group, tail251(group));
+        for (Index i = 0; i < shared251; ++i) {
+            auto s = slot(i);
+            slots.push_back(cell(s.name, s.owner, s.next));
+        }
+        shared251 = 0;
     }
     Cell cell(Name key, Index owner, Index next) {
         if (key <= 65535 && owner <= 65535 && next <= 65535)
@@ -139,6 +232,7 @@ def catalog(program):
     component_count = sum(len(ET.parse(program/part).getroot())
                           for part in ('services.rdb', 'services/services.rdb'))
     replace('        bytes.reserve(36864);', f'        components.reserve({component_count});')
+    replace('        slots.reserve(2048);\n', '')
     section('    unsigned prefix(', '    OUString text(Name key)', '''    // The immutable dictionary and the mutable registry use one hash.
     // Only a full comparison can identify an entry in either table.
     static unsigned fold251(unsigned h) { return (h ^ (h >> 16)) & 1023; }
@@ -166,14 +260,16 @@ def catalog(program):
     replace('    Index heads[2048] = {};', '''    // Bootstrap links are one-based. Promote before publishing a link
     // that cannot fit in 16 bits. Failed allocations leave all links intact.
     struct Directory {
-        unsigned short compact[1024] = {};
+        std::vector<unsigned short> compact;
         std::vector<Index> large;
         Index get(unsigned b) const {
-            return large.empty() ? compact[b] : large[b];
+            if (!large.empty()) return large[b];
+            return compact.empty() ? 0 : compact[b];
         }
         void prepare(Index next) {
+            if (compact.empty()) compact.resize(1024);
             if (next > 65535 && large.empty())
-                large.assign(compact, compact + 1024);
+                large.assign(compact.begin(), compact.end());
         }
         void set(unsigned b, Index next) {
             if (large.empty())
@@ -218,12 +314,9 @@ def catalog(program):
             (here/'service-chains251.inc').read_text())
     for method in ('bool equal(Name key, ', 'bool insert('):
         replace(method+'OUString const& name', method+'std::u16string_view name')
-    replace('std::string_view symbol, bool single) {',
-            'std::string_view symbol, bool single, unsigned prepared = 1024) {')
-    replace('if (!append(name, Named))', 'if (!append(name, Named, prepared))')
     replace('n+m != name.getLength()', 'static_cast<std::size_t>(n+m) != name.size()')
     replace('rows.push_back({slots.size(), origin, 0, Implementation::Form::Explicit, single, false, false});',
-            '''const auto first = static_cast<unsigned short>(std::min<Index>(slots.size(), 65535));
+            '''const auto first = static_cast<unsigned short>(std::min<Index>(count251(), 65535));
         const bool start = components.empty() || components.back().origin != origin;
         // Allocate before publishing a name. Rejected duplicates must never
         // extend a range or retain the rejected component.
@@ -256,25 +349,33 @@ def catalog(program):
             '''static_cast<unsigned long>(rows.capacity()*sizeof(Row)));
             std::fprintf(stderr, "components251 %s %lu %lu\\n", phase,
                 static_cast<unsigned long>(components.size()),
-                static_cast<unsigned long>(components.capacity()*sizeof(Component)));''')
+                static_cast<unsigned long>(components.capacity()*sizeof(Component)));
+            std::fprintf(stderr, "links251 %s %lu %lu %lu %lu\\n", phase,
+                static_cast<unsigned long>(shared251), static_cast<unsigned long>(count251()),
+                static_cast<unsigned long>(slots.capacity()*sizeof(Cell)
+                    + tails.compact.capacity()*sizeof(unsigned short)
+                    + tails.large.capacity()*sizeof(Index) + extended.capacity()*sizeof(Slot)),
+                static_cast<unsigned long>(sizeof(installed251)+sizeof(installedTails251)));''')
     replace('auto id = text(slot(row.first).name);',
             'const Index begin = firstSlot(index);\n        auto id = text(slot(begin).name);')
     replace('std::move(symbol), row.single);', 'std::move(symbol), bool(row.single));')
     replace('Index i = row.first+1', 'Index i = begin+1')
+    replace('Index i = begin+1; i < slots.size();', 'Index i = begin+1; i < count251();')
     replace('''for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
             const Slot& s = slot(i-1);''',
-            '''for (auto it = chain(tails.get(bucket(name))); it.current;) {
+            '''for (auto it = chain(tail251(bucket(name))); it.current;) {
             const Slot s = it.take();''')
     for before, after, count in (
             ('        order(true);\n', '', 3),
             ('for (Index i = heads[bucket(name)]; i;) {\n            auto s = slot(i-1);',
-             'for (auto it = chain(tails.get(bucket(name))); it.current;) {\n            auto s = it.take();', 2),
+             'for (auto it = chain(tail251(bucket(name))); it.current;) {\n            auto s = it.take();', 2),
             ('            i = s.next;\n        }\n        if (auto it = data.services',
              '        }\n        if (auto it = data.services', 2)):
         if text.count(before) != count:
             raise ValueError('review catalog chain consumer '+before)
         text = text.replace(before, after)
-    replace('auto id = text(slot(begin).name);', '''const Name idKey = slot(begin).name;
+    replace('const auto child = slot(i);', 'const auto child = record251(i);')
+    replace('auto id = text(slot(begin).name);', '''const Name idKey = record251(begin).name;
         auto id = text(idKey);''')
     # append interns every spelling, including names outside the fixed bank.
     replace('equal(child.name, entry->name)', 'child.name == idKey')
@@ -283,7 +384,7 @@ def catalog(program):
             (query.size() ^ query.back() ^ (unsigned(query[query.size()/2]) << 1)) & 31;
         Index& saved = recent251[tag];
         if (saved) {
-            const Slot prior = slot(saved-1);
+            const Slot prior = record251(saved-1);
             const auto& row = rows[prior.row()];
             if (!row.retired && equal(prior.name, query)) {
                 ++hits;
@@ -325,13 +426,13 @@ def catalog(program):
     # Provider enumerations can share the first exact key across all
     # remaining aliases without decoding or comparing the spelling again.
     replace('''    void enumerate(Data& data, OUString const& name, Providers& result) {
-        for (auto it = chain(tails.get(bucket(name))); it.current;) {
+        for (auto it = chain(tail251(bucket(name))); it.current;) {
             auto s = it.take();
             if (s.kind() == Service && !rows[s.row()].retired && equal(s.name, name))
                 result.push_back(open(data, s.row()));''',
             '''    void enumerate(Data& data, OUString const& name, Providers& result) {
         Name key = Index(-1);
-        for (auto it = chain(tails.get(bucket(name))); it.current;) {
+        for (auto it = chain(tail251(bucket(name))); it.current;) {
             auto s = it.take();
             if (s.kind() != Service || rows[s.row()].retired)
                 continue;
@@ -347,7 +448,7 @@ def catalog(program):
             return serviceNames251;
         Index count = 0;
         for (unsigned group = 0; group < 1024; ++group) {
-            const auto start = chain(tails.get(group));
+            const auto start = chain(tail251(group));
             for (auto it = start; it.current;) {
                 const auto current = it.current;
                 auto s = it.take();
@@ -371,7 +472,7 @@ def catalog(program):
         }
         for (auto const& item : data.services) {
             bool seen = false;
-            for (auto it = chain(tails.get(bucket(item.first))); it.current;) {
+            for (auto it = chain(tail251(bucket(item.first))); it.current;) {
                 auto s = it.take();
                 if (s.kind() == Service && !rows[s.row()].retired && equal(s.name, item.first)) {
                     seen = true;
@@ -440,9 +541,8 @@ def parser(text):
     replace('attrName = reader_.getAttributeValue(false).convertFromUtf8();',
             'attribute.read(reader_.getAttributeValue(false), bool(data_->catalog251));')
     replace('    currentName251_ = attrName;\n', '')
-    prepared = 'attribute.length ? data_->catalog251->fold251(attribute.hash251) : 1024'
     replace('catalog251->insert(attrName, origin_, symbol, attrSingleInstance)',
-            'catalog251->insert(attribute.view(), origin_, symbol, attrSingleInstance, '+prepared+')')
+            'catalog251->insert(attribute.view(), origin_, symbol, attrSingleInstance)')
     replace('    } else {\n        implementation_ =\n',
             '    } else {\n        auto const& attrName = attribute.owned;\n        implementation_ =\n')
     replace('+ attrName\n', '+ OUString(attribute.view())\n')
@@ -454,7 +554,7 @@ def parser(text):
     }}''', f'''    RegistrationName251 attribute;
     getNameAttribute(attribute);
     if (data_->catalog251) {{
-        data_->catalog251->append(attribute.view(), cppuhelper::ServiceManager::Data::Catalog251::{kind}, {prepared});
+        data_->catalog251->append(attribute.view(), cppuhelper::ServiceManager::Data::Catalog251::{kind});
         return;
     }}
     auto const& name = attribute.owned;''')
@@ -504,6 +604,10 @@ def verify(program):
     helper = (program/'libuno_cppuhelpergcc3.so.3').read_bytes()
     data, offsets, starts = dictionary(program)
     factory, factory_starts = factory_prefixes(program)
+    cells, directory = registration_cells(program)
+    packed = b''.join(struct.pack('>HHH', *cell) for cell in cells)
+    if helper.count(packed) != 1 or helper.count(struct.pack('>1024H', *directory)) != 1:
+        raise ValueError('installed service records differ from staged XML')
     for section in (data, factory, *(struct.pack('>'+str(len(w))+'H', *w) for w in (offsets, starts, factory_starts))):
         if helper.count(section) != 1:
             raise ValueError('review installed service name bank')

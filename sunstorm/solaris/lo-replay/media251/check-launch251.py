@@ -71,6 +71,8 @@ echo "mediaField251 185"
 echo "predicateFields251 185"
 echo "typeRead251extra ignored"
 echo "components251 dispose 131 1048"
+echo "links251 dispose 1963 1963 0 13826"
+echo "links251extra ignored"
 echo "paths251 snapshot 28"
 echo "paths251 descriptors 112"
 echo "paths251extra ignored"
@@ -101,6 +103,7 @@ test "$FAIL" != office || exit 5''')
             extra = ['discovery251 indexed=185']
         for file, mark, records in (
                 ('libuno_cppuhelpergcc3.so.3', b'components251 %s ', ['components251 dispose 131 1048']),
+                ('libuno_cppuhelpergcc3.so.3', b'links251 %s ', ['links251 dispose 1963 1963 0 13826']),
                 ('soffice.bin', b'paths251 snapshot ', ['paths251 snapshot 28','paths251 descriptors 112'])):
             image = recipes/'libreoffice/program'/file
             if image.is_file() and mark in image.read_bytes():

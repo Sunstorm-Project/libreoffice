@@ -37,4 +37,4 @@ for mode in old new; do
     test -s "$mode.dump"
 done
 cmp old.dump new.dump
-python3 -IB "$m/check-service-xml251.py"
+python3 -IB "$m/check-service-xml251.py" "$registry"

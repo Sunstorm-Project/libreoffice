@@ -102,7 +102,13 @@ def function(text, prefix):
     return text[start:text.index('\n}',start)+2]
 
 provider = Path(__file__).with_name('check-path-provider251.cxx').read_text()
-methods = [join, 'void PathSettings::impl_rebuildPropertyDescriptor(',
+methods = [join, 'void PathSettings::expand251(', 'void PathSettings::impl_subst(',
+           'void PathSettings::resolve251(', 'PathSettings::PathInfo* PathSettings::lookup251(',
+           'PathSettings::PathInfo* PathSettings::impl_getPathAccess(',
+           'const PathSettings::PathInfo* PathSettings::impl_getPathAccessConst(',
+           'void PathSettings::impl_mergeOldUserPaths(',
+           'PathSettings::EChangeOp PathSettings::impl_updatePath(',
+           'void PathSettings::impl_rebuildPropertyDescriptor(',
            'css::uno::Any SAL_CALL PathSettings::getPropertyValue(',
            '::cppu::IPropertyArrayHelper& PathSettings::getInfoHelper()']
 provider = provider.replace('// GENERATED_PROVIDER', '\n'.join(function(settings, key) for key in methods))
@@ -113,4 +119,4 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(['c++','-std=c++20','-fsanitize=address,undefined','-fno-sanitize-recover=all',
                         '-x','c++','-','-o',exe],input=program,text=True,check=True)
         subprocess.run([exe],check=True)
-print('28 path spellings, 4225 notifications, four handler combinations, lazy descriptors and 72 joins passed')
+print('28 path spellings, 4225 notifications, four handler combinations, lazy path values, descriptors and 72 joins passed')

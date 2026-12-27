@@ -8,7 +8,8 @@ import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[1]
 helpers = runpy.run_path(str(root/'service-names.py'))
-source = runpy.run_path(str(root/'media251/service-bank251.py'))['catalog'](Path(sys.argv[1]))
+generate = runpy.run_path(str(root/'media251/service-bank251.py'))['catalog']
+source = generate(Path(sys.argv[1]))
 records = []
 components = {}
 component = 0
@@ -114,9 +115,23 @@ int main(){
         assert(std::getline(std::cin,name) && std::getline(std::cin,symbol) && std::getline(std::cin,single));
         OUString id(name.data(),name.size(),0);
         if(kind=="N")add(id,symbol,single=="true");else bind(id,kind=="T");
+        assert(cat.shared251 && cat.slots.capacity()==0);
+        assert(cat.slot(cat.shared251-1).next==1);
+        if(cat.shared251==1 || cat.shared251==64 || cat.shared251==1962){
+            auto changed=cat;
+            assert(changed.insert(u"local.new.provider",42,{},false));
+            assert(!changed.shared251 && changed.slots.size()==cat.shared251+1);
+            for(size_t j=0;j<cat.shared251;++j){
+                auto original=cat.slot(j), copy=changed.slot(j);
+                assert(original.owner==copy.owner && original.name==copy.name);
+                assert(copy.next==j+2);
+            }
+            assert(changed.named(u"local.new.provider") && !cat.named(u"local.new.provider"));
+            assert(changed.slot(cat.shared251).next==1);
+        }
     }
     assert(!origins.empty() && !services.empty() && !singletons.empty());
-    std::cout<<origins.size()<<" implementations, "<<cat.slots.size()
+    std::cout<<origins.size()<<" implementations, "<<cat.count251()
              <<" entries, "<<cat.asciiBytes<<" unique ASCII bytes, "
              <<sizeof(cat.bytes)<<" encoded bytes, "<<cat.prefixCount<<" prefixes\n";
     assert(sizeof(cat.bytes)==35413 && cat.prefixCount==125);
@@ -158,9 +173,9 @@ int main(){
         assert(only.first(partial,first)->origin==100);
         assert(only.wide.empty() && only.rows.size()==1);
     }
-    assert(cat.asciiBytes==59271 && cat.wide.empty() && cat.slots.size()==1963);
-    assert(sizeof(cat.tails.compact)==2048 && cat.tails.large.empty());
-    assert(cat.slots.capacity()==2048 && cat.rows.capacity()==896);
+    assert(cat.asciiBytes==59271 && cat.wide.empty() && cat.shared251==1963);
+    assert(!cat.tails.compact.capacity() && cat.tails.large.empty());
+    assert(cat.slots.capacity()==0 && cat.rows.capacity()==896);
     // All installed explicit names must decode from the read-only bank.
     for (const auto& [name, symbol] : symbols) {
         auto row = cat.named(name);
@@ -444,19 +459,71 @@ int main(){
     assert(!mix.services.count(u"gone") && !mix.services.count(u"spareAlias"));
 }
 '''
+# Check each published prefix against independent lists built from input
+# order, before forcing collisions in the boundary and extension cases.
+prefixes = program.split('int main(){',1)[0] + r'''
+int main(){
+    using C = cppuhelper::ServiceManager::Data::Catalog251;
+    C index;
+    std::vector<std::vector<size_t>> buckets(1024);
+    size_t count=0;
+    auto verify=[&](C const& current,unsigned b){
+        auto const& expected=buckets[b];
+        auto tail=current.tail251(b);
+        assert(tail==(expected.empty()?0:expected.back()));
+        auto cursor=current.chain(tail);
+        for(auto pos:expected){
+            assert(cursor.current==pos);
+            auto record=cursor.take();
+            auto published=current.slot(pos-1);
+            assert(record.owner==published.owner && record.name==published.name);
+            assert(published.next==(cursor.current?cursor.current:expected.front()));
+        }
+        assert(!cursor.current);
+    };
+    std::string kind,name,symbol,single;
+    while(std::getline(std::cin,kind)){
+        assert(std::getline(std::cin,name) && std::getline(std::cin,symbol) && std::getline(std::cin,single));
+        OUString id(name.data(),name.size(),0);
+        auto tag=kind=="N"?C::Named:kind=="S"?C::Service:C::Singleton;
+        if(tag==C::Named){
+            assert(!index.named(id));
+            assert(index.insert(id,count+1,symbol,single=="true"));
+        } else assert(index.append(id,tag));
+        auto group=C::bucket(id);
+        buckets[group].push_back(++count);
+        assert(index.shared251==count && index.count251()==count);
+        auto entry=index.slot(count-1);
+        assert(entry.kind()==tag && entry.row()+1==index.rows.size() && index.text(entry.name)==id);
+        verify(index,group);
+        if(count%127==0 || count==C::limit251 || count==1){
+            auto copy=index;
+            copy.detach251();
+            assert(!copy.shared251 && copy.count251()==count);
+            for(unsigned b=0;b<1024;++b){
+                verify(index,b);
+                verify(copy,b);
+            }
+        }
+    }
+    assert(count==1963 && index.slots.capacity()==0 && index.tails.compact.capacity()==0);
+}
+'''
 # Force every live entry into the same chain without changing the
 # immutable dictionary lookup. The XML tests exercise the real distribution.
-if source.count('tails.get(bucket(name))') != 3 or source.count('tails.get(b)') != 1 or source.count('tails.set(b, next)') != 1 or source.count('tails.get(bucket(item.first))') != 1:
+if source.count('tail251(bucket(name))') != 3 or source.count('tail251(b)') != 1 or source.count('tails.set(b, next)') != 1 or source.count('tail251(bucket(item.first))') != 1:
     raise ValueError('review collision fixture')
-collision = source.replace('tails.get(bucket(name))','tails.get(0)').replace('tails.get(b)', 'tails.get(0)').replace('tails.set(b, next)', 'tails.set(0, next)')
-collision = collision.replace('tails.get(bucket(item.first))', 'tails.get(0)')
+collision = generate(Path(sys.argv[1]), collision=True)
+collision = collision.replace('tail251(bucket(name))','tail251(0)').replace('tail251(b)', 'tail251(0)').replace('tails.set(b, next)', 'tails.set(0, next)')
+collision = collision.replace('tail251(bucket(item.first))', 'tail251(0)')
 with tempfile.TemporaryDirectory() as tmp:
-    exe = Path(tmp)/'catalog'
-    subprocess.run(['c++','-std=c++20','-O1','-fsanitize=address,undefined',
-                    '-fno-sanitize-recover=all','-x','c++','-','-o',exe],
-                   input=program.replace(source,collision), text=True, check=True)
-    subprocess.run([exe],input=''.join('\n'.join(row)+'\n' for row in records),
-                   text=True,check=True)
+    for case,code in [('prefixes',prefixes),('catalog',program.replace(source,collision))]:
+        exe = Path(tmp)/case
+        subprocess.run(['c++','-std=c++20','-O1','-fsanitize=address,undefined',
+                        '-fno-sanitize-recover=all','-x','c++','-','-o',exe],
+                       input=code, text=True, check=True)
+        subprocess.run([exe],input=''.join('\n'.join(row)+'\n' for row in records),
+                       text=True,check=True)
 print('Registry lookup, service order, collisions, missing names, repeat use and expansion passed')
 
 if sys.argv[2:] == ['--bench'] or (len(sys.argv)==4 and sys.argv[2]=='--bench'):

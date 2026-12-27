@@ -3,6 +3,8 @@
 from pathlib import Path
 from statistics import median
 import subprocess
+import sys
+import xml.etree.ElementTree as ET
 
 for version in ('old', 'new'):
     rows = [list(map(float, line.split())) for line in Path(version+'.stats').read_text().splitlines()]
@@ -23,12 +25,37 @@ def check(mode, args, expected):
 
 
 xml = Path('fixture.rdb').resolve()
+registry = Path(sys.argv[1])
+base = registry/'services.rdb'
+office = registry/'services/services.rdb'
+
+# A matching prefix must never expose a later service. A reordered registry,
+# a changed alias and an extension after the complete suite all use XML order.
+for inputs in ([base], [office], [office, base]):
+    check('indexed', [f.as_uri() for f in inputs], 0)
+ET.register_namespace('', 'http://openoffice.org/2010/uno-components')
+tree = ET.parse(office)
+implementation = tree.getroot()[0][0]
+implementation.set('constructor', 'override_constructor251')
+tree.write(xml, encoding='utf-8')
+if b'override_constructor251' not in check('indexed', [base.as_uri(), xml.as_uri()], 0):
+    raise ValueError('matching names hid a constructor override')
+alias = next(tree.iter('{http://openoffice.org/2010/uno-components}service'))
+alias.set('name', 'override.service251')
+tree.write(xml, encoding='utf-8')
+if b'override.service251' not in check('indexed', [base.as_uri(), xml.as_uri()], 0):
+    raise ValueError('changed service missing')
 
 
 def document(records):
     xml.write_text('<components xmlns="http://openoffice.org/2010/uno-components">'
                    '<component loader="example" environment="gcc3" uri="file:///example.so">'
                    + records + '</component></components>',encoding='utf-8')
+
+document('<implementation name="extension251"><service name="extension.service251"/></implementation>')
+for inputs in ([base, xml], [base, office, xml]):
+    if b'extension.service251' not in check('indexed', [f.as_uri() for f in inputs], 0):
+        raise ValueError('extension missing')
 
 records = []
 for i, text in enumerate(['X'*95, 'Y'*96, 'Z'*97, 'a'*513, 'Béta.β', 'abc&amp;xyz',

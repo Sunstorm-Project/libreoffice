@@ -507,6 +507,8 @@ def assemble(args):
                         groups.append(label)
                 if b'components251 %s ' in helper_trace:
                     groups.append('components251')
+                if b'links251 %s ' in helper_trace:
+                    groups.append('links251')
                 if args.resident_core and b'paths251 snapshot ' in (args.resident_core/'soffice.bin').read_bytes():
                     groups.append('paths251')
                 text = text.replace(original, '^('+'|'.join(groups)+')')

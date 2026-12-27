@@ -114,7 +114,188 @@ static const OUString& pathName251(SvtPathOptions::Paths key)
 '''
 
 
+def demand_substitution(s):
+    # Only forward substitution is an identity without a variable introducer.
+    # The reverse operation must still inspect literal URLs on writes.
+    s = splice(s, '    static void impl_subst(std::vector<OUString>& lVals',
+               '    void impl_subst(std::unique_lock<std::mutex>& g,', '''    void expand251(std::unique_lock<std::mutex>& g, std::vector<OUString>& values);
+
+''')
+    for name in ('lOldVals', 'lList'):
+        s = once(s, f'impl_subst({name}, fa_getSubstitution(g), false);',
+                 f'expand251(g, {name});')
+    return splice(s, 'void PathSettings::impl_subst(std::vector<OUString>& lVals',
+                  '// static\nOUString PathSettings::impl_convertPath2OldStyle', '''
+void PathSettings::expand251(std::unique_lock<std::mutex>& g, std::vector<OUString>& values)
+{
+    css::uno::Reference<css::util::XStringSubstitution> service;
+    for (auto& value : values)
+    {
+        if (value.indexOf("$(") == -1)
+            continue;
+        if (!service.is())
+            service = fa_getSubstitution(g);
+        value = service->substituteVariables(value, false);
+    }
+}
+
+void PathSettings::impl_subst(std::unique_lock<std::mutex>& g,
+                              PathSettings::PathInfo& path, bool reverse)
+{
+    if (reverse)
+    {
+        auto service = fa_getSubstitution(g);
+        for (auto& value : path.lInternalPaths)
+            value = service->reSubstituteVariables(value);
+        for (auto& value : path.lUserPaths)
+            value = service->reSubstituteVariables(value);
+        path.sWritePath = service->reSubstituteVariables(path.sWritePath);
+        return;
+    }
+    expand251(g, path.lInternalPaths);
+    expand251(g, path.lUserPaths);
+    if (path.sWritePath.indexOf("$(") != -1)
+        path.sWritePath = fa_getSubstitution(g)->substituteVariables(path.sWritePath, false);
+}
+
+''')
+
+
+def demand_values(s):
+    # A missing optional legacy tree can throw while the service mutex is
+    # released. Restore ownership before normal exception handling resumes.
+    for factory in ('fa_getCfgOld', 'fa_getSubstitution', 'fa_getCfgNew'):
+        pos = s.index('PathSettings::'+factory+'(')
+        start = s.index('        g.unlock();\n', pos)
+        end = s.index('        g.lock();', start)
+        call = s[start+len('        g.unlock();\n'):end].strip('\n')
+        if '}' in call:
+            raise ValueError(factory)
+        s = s[:start] + '''        g.unlock();
+        try
+        {
+''' + '\n'.join('    '+line if line else line for line in call.splitlines()) + '''
+        }
+        catch (...)
+        {
+            g.lock();
+            throw;
+        }
+''' + s[end:]
+    # Keep raw values for change listeners, including multi-property listeners
+    # registered directly in OPropertyImplHelper. Do not resolve at enumeration.
+    s = once(s, '            bool bIsReadonly;', '''            bool bIsReadonly;
+            bool pending251 = false;''')
+    s = once(s, '    PathSettings::PathHash m_lPaths;', '''    PathSettings::PathHash m_lPaths;
+    sal_uInt64 revision251 = 0;
+    void resolve251(std::unique_lock<std::mutex>&, PathInfo&);
+    PathInfo* lookup251(std::unique_lock<std::mutex>&, OUString);''')
+    s = splice(s, '        aPath.sPathName = sPath;', '    catch(const css::uno::RuntimeException&)',
+               '''        aPath.sPathName = sPath;
+        aPath.pending251 = true;
+    }
+''')
+    begin = s.index('    try\n    {\n        // migration of old user defined values')
+    end = s.index('    PathSettings::PathHash::iterator pPath = m_lPaths.find(sPath);', begin)
+    migration = s[begin:end].replace('impl_readOldFormat(g, sPath)', 'impl_readOldFormat(g, aPath.sPathName)')
+    s = s[:begin] + '''    if (bNotifyListener)
+    {
+        // A listener can observe both sides even before the first named read.
+        lookup251(g, sPath);
+        if (eOp != E_REMOVED)
+            resolve251(g, aPath);
+    }
+
+''' + s[end:]
+    # fire() can unlock between property groups. Give the entire notification
+    # a stable old value and erase by key after any reentrant callback.
+    s = splice(s, '    PathSettings::PathInfo* pPathOld = nullptr;',
+               '    PathSettings::EChangeOp eOp', '')
+    s = splice(s, '    PathSettings::PathHash::iterator pPath = m_lPaths.find(sPath);',
+               '    return eOp;', '''    auto current = m_lPaths.find(sPath);
+    const bool exists = current != m_lPaths.end();
+    if (eOp == E_UNDEFINED)
+        eOp = exists ? E_CHANGED : E_ADDED;
+    if (bNotifyListener && (exists || eOp != E_REMOVED))
+    {
+        PathInfo previous;
+        if (exists)
+            previous = current->second;
+        impl_notifyPropListener(g, sPath, exists ? &previous : nullptr,
+                                eOp == E_REMOVED ? nullptr : &aPath);
+    }
+    if (eOp == E_REMOVED)
+        m_lPaths.erase(sPath);
+    else
+        m_lPaths[sPath] = std::move(aPath);
+    ++revision251;
+''')
+    mark = 'PathSettings::EChangeOp PathSettings::impl_updatePath('
+    s = once(s, mark, '''void PathSettings::resolve251(std::unique_lock<std::mutex>& g, PathInfo& aPath)
+{
+    impl_subst(g, aPath, false);
+''' + migration + '''    aPath.pending251 = false;
+}
+
+PathSettings::PathInfo* PathSettings::lookup251(std::unique_lock<std::mutex>& g, OUString name)
+{
+    // Both service factories can release the mutex. Never carry a borrowed
+    // name, iterator or partially expanded cache entry across that boundary.
+    for (;;)
+    {
+        auto it = m_lPaths.find(name);
+        if (it == m_lPaths.end())
+            return nullptr;
+        if (!it->second.pending251)
+            return &it->second;
+        const auto revision = revision251;
+        auto value = it->second;
+        resolve251(g, value);
+        if (revision != revision251)
+            continue;
+        auto& current = m_lPaths.at(name);
+        if (current.pending251)
+        {
+            current = std::move(value);
+            if (std::getenv("SST251_UI_TRACE"))
+                std::fprintf(stderr, "paths251 resolved\\n");
+        }
+        return &current;
+    }
+}
+
+''' + mark)
+    s = splice(s, '        auto found = m_lPaths.find(name);', '    }\n    return getPropertyValueImpl',
+               '''        auto path = lookup251(g, name);
+        if (!path)
+            throw css::beans::UnknownPropertyException(name);
+        return css::uno::Any(impl_convertPath2OldStyle(*path));
+''')
+    s = once(s, '    *pOrgPath = std::move(aChangePath);', '''    auto current = m_lPaths.find(aChangePath.sPathName);
+    if (current == m_lPaths.end())
+        throw css::container::NoSuchElementException();
+    current->second = std::move(aChangePath);
+    ++revision251;''')
+    s = splice(s, 'OUString impl_extractBaseFromPropName(',
+               'bool PathSettings::convertFastPropertyValue(', '''PathSettings::PathInfo* PathSettings::impl_getPathAccess(std::unique_lock<std::mutex>& g, sal_Int32 nHandle)
+{
+    if (nHandle < 0 || nHandle / IDGROUP_COUNT >= m_pathNames.getLength())
+        return nullptr;
+    return lookup251(g, m_pathNames.getConstArray()[nHandle / IDGROUP_COUNT]);
+}
+
+const PathSettings::PathInfo* PathSettings::impl_getPathAccessConst(std::unique_lock<std::mutex>& g, sal_Int32 nHandle) const
+{
+    // The UNO getter is logically const. Cache fills use the same lock as writes.
+    return const_cast<PathSettings*>(this)->impl_getPathAccess(g, nHandle);
+}
+
+''')
+    return s
+
+
 def compact_settings(s):
+    s = demand_substitution(s)
     s = splice(s, '    css::uno::Sequence< css::beans::Property > m_lPropDesc;', '\n',
                '    css::uno::Sequence<OUString> m_pathNames;')
     s = splice(s, '    OUString sInternalProp = OUString::Concat(sPath)', '    return lIDs;',
@@ -219,17 +400,10 @@ css::uno::Any SAL_CALL PathSettings::getPropertyValue(OUString const& name)
             return rPath.lInternalPaths.front();
     }
     OUStringBuffer sPathVal(256);""")
-    s = splice(s, 'OUString impl_extractBaseFromPropName(', 'PathSettings::PathInfo* PathSettings::impl_getPathAccess(', '')
-    for space in ('            ', '     '):
-        s = splice(s, '    const css::beans::Property&'+space+'rProp = m_lPropDesc[nHandle];',
-                   '    PathSettings::PathHash::',
-                   '''    const OUString& sProp = m_pathNames.getConstArray()[nHandle / IDGROUP_COUNT];
-''')
-    check = 'if (nHandle > (m_pathNames.getLength()*IDGROUP_COUNT-1))'
-    if s.count(check) != 2 or 'm_lPropDesc' in s.replace('member m_lPropDesc', ''):
+    s = demand_values(s.replace('member m_lPropDesc', 'property descriptors'))
+    if 'm_lPropDesc' in s:
         raise ValueError('descriptor access changed')
-    return s.replace(check, 'if (nHandle < 0 || nHandle / IDGROUP_COUNT >= m_pathNames.getLength())').replace(
-        'member m_lPropDesc', 'property descriptors')
+    return s
 
 
 def skip_unused_handler(s):

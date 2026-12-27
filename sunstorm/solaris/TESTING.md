@@ -20781,3 +20781,82 @@ Package SHA256SUMS digest
     444ba5587e233466cf27d229875eefb73e8485c61fc760799960eed03e22440d
 
 This checkpoint has no new SS2 or physical hardware measurements.
+
+### Path value resolution after build 508
+
+The next combined build retains the raw new-format entries so a listener
+can observe a change to an unread path. Enumeration still reads these
+entries. Expansion and old-format migration move to the first value read
+or change notification. A settings write still performs reverse substitution.
+
+Include `python3 -IB check-path-storage251.py /src` in the combined checks.
+The generated provider fixture covers literal values, mixed variable lists,
+old settings, failed and repeated reads, handle access, refresh during
+resolution and notification before first use. Its mock listener removes
+the entry during the callback to exercise the lifetime of both values.
+
+For the integrated run compare `paths251 resolved` counts to the snapshot
+size for Writer, Calc and Draw. Count only successful cache fills from
+lookup. Changes may independently resolve incoming values. Exercise a
+path override, read it twice, change it with a listener attached and
+verify the saved setting after restart. Check missing legacy configuration
+and substitution service errors separately. Compare CPU, paging and heap
+with the same document sequence before attributing any savings.
+
+### UNO registration links after build 508
+
+The generated helper contains 1,963 six-byte records and 1,024 two-byte
+bucket tails for the installed XML order. The parser still validates each
+registration, including its name, kind and implementation index. The
+live XML supplies component ownership, constructor and singleton policy.
+A missing file cannot register a provider by virtue of the compiled table.
+An accepted change in order, spelling or ownership of an alias copies the
+published prefix into mutable storage before updating its circular links.
+
+Include check-service-catalog251.py with the previous generator and
+--bench, check-service-xml251.sh with both manager sources, the SPARC
+helper build, integrated staging and check-launch251.py in the next batch.
+Use the previous recipe revision to stage a historical helper. Current
+staging verifies both big-endian tables against the final packaged XML.
+Compare full provider dumps, partial registries, reversed input order,
+extensions, constructor and alias overrides, invalid XML, missing inputs,
+duplicate rejection, retirement and wide links. The collision fixture
+places every record in one chain and detaches at three different lengths.
+
+Inspect links251 at initialization and disposal across the six launches.
+The four numeric fields report shared records, live table length including
+retired records, allocated link buffer capacity in bytes and constant
+table bytes. For the installed order expect 1963 1963 0 13826. The old
+slot allocation was 12,288 bytes with a further 2,048 inline directory
+bytes. Account separately for vector headers, code, executable page
+reads, heap and swap. Buffer capacity alone cannot establish RSS savings.
+
+### Mac host checks for path and UNO changes
+
+Generated the manager from the upstream units through service-storage,
+service-names, service-catalog and service-bank with the 508 registries.
+The sanitizer fixtures in check-path-storage251.py and
+check-service-catalog251.py passed. The latter compared each appended
+prefix with independent lists in XML order, checked all 1,024 buckets
+before and after copying at selected lengths and separately exercised a
+single forced collision chain. The path fixture covered 28 names, 4,225
+notification mappings and 72 joins. check-launch251.py passed against
+the existing 508 tree, which does not exercise the new links251 selector.
+
+The --bench comparison against the 3a18629d6 generator used 1,000 samples
+per version from decoded inputs. Both opened 114 of 871 implementations
+including 29 singleton owners. Median host CPU times in microseconds
+
+| Phase | 508 generator | Shared links |
+| --- | ---: | ---: |
+| Registration | 211 | 107 |
+| Singleton setup | 26 | 26 |
+| Service listing | 122 | 127 |
+| First lookup pass | 66 | 66 |
+| Ten repeat passes | 77 | 80 |
+| 1,000 misses | 41 | 48 |
+
+The registration gain comes with slower listing, repeats and misses in
+this fixture. These timings exclude XML parsing and application startup.
+The actual UNO XML comparison, cross-build, new package checks and SS2
+runtime measurements remain pending.

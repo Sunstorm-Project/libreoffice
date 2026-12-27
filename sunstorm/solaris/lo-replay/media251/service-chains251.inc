@@ -6,23 +6,39 @@
         const Catalog251& catalog;
         Index tail, current;
         Slot take() {
-            Slot s = catalog.slot(current-1);
+            Slot s = catalog.record251(current-1);
             current = current == tail ? 0 : s.next;
             return s;
         }
     };
     Chain chain(Index tail) const {
-        return {*this, tail, tail ? slot(tail-1).next : 0};
+        if (!tail) return {*this, 0, 0};
+        if (shared251 == limit251)
+            return {*this, tail, Index(installed251[tail-1].next & 0x3fff)};
+        return {*this, tail, slot(tail-1).next};
     }
     // Counts XML service spellings, not implementations or singletons.
     // After any retirement the live chain defines the count instead.
     Index serviceNames251 = 0;
-    bool append(std::u16string_view name, Kind kind, unsigned prepared = 1024) {
-        const auto b = prepared < 1024 ? prepared : bucket(name);
-        const Index tail = tails.get(b);
+    bool append(std::u16string_view name, Kind kind) {
+        const Index owner = ((rows.size()-1) << 2) | Index(kind);
+        // XML alone advances the visible prefix. Origin, flags and factory
+        // still come from the parser, even for an exact spelling match.
+        if (slots.empty() && shared251 < limit251 && !removed) {
+            const auto expected = installed251[shared251];
+            if (expected.owner == owner && equal(expected.key, name)) {
+                if (expected.next & 0x8000) asciiBytes += name.size();
+                if (expected.next & 0x4000) ++serviceNames251;
+                ++shared251;
+                if (kind == Singleton) rows.back().hasSingleton = true;
+                return true;
+            }
+        }
+        const auto b = bucket(name);
+        const Index tail = tail251(b);
         Name key = Index(-1);
         bool newService = kind == Service && !removed;
-        const Index next = slots.size()+1;
+        const Index next = count251()+1;
         const Index first = tail ? slot(tail-1).next : next;
         // Try the latest spelling first. Several services often share it.
         for (Index i = tail; i;) {
@@ -41,6 +57,9 @@
             if (s.next == tail) break;
             i = s.next;
         }
+        // Rejected duplicates leave the shared records intact. A genuine
+        // insertion can change a predecessor link in any earlier bucket.
+        detach251();
         if (key == Index(-1)) key = save(name, b);
         // Prepare any wide cells before publishing either link. A vector
         // reallocation must never leave a pointer into the old storage.
@@ -50,7 +69,7 @@
             auto c = slots[tail-1];
             previous = cell(c.key, c.owner, next);
         }
-        slots.push_back(cell(key, ((rows.size()-1) << 2) | Index(kind), first));
+        slots.push_back(cell(key, owner, first));
         if (tail) {
             auto& c = slots[tail-1];
             if (c.owner == 3) extended[c.extension()].next = next;
@@ -69,12 +88,12 @@
     Index firstSlot(Index index) const {
         Index lo = rows[index].first;
         if (lo < 65535) return lo;
-        Index hi = slots.size();
+        Index hi = count251();
         while (lo < hi) {
             Index mid = lo + (hi-lo)/2;
             if (slot(mid).row() < index) lo = mid+1;
             else hi = mid;
         }
-        assert(lo < slots.size() && slot(lo).row() == index && slot(lo).kind() == Named);
+        assert(lo < count251() && slot(lo).row() == index && slot(lo).kind() == Named);
         return lo;
     }

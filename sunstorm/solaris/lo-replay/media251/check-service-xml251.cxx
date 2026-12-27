@@ -34,11 +34,25 @@ void verifyComponents251(Registry const& catalog) {
 // Count directly from XML slots before using the advertised count to
 // allocate the output. Older control builds returned a provider map.
 template<class Registry>
+std::size_t records251(Registry const& catalog) {
+    if constexpr (requires { catalog.count251(); })
+        return catalog.count251();
+    return catalog.slots.size();
+}
+template<class Registry>
+void verifyShared251(Registry const& catalog) {
+    if constexpr (requires { catalog.shared251; }) {
+        assert(catalog.shared251==1963);
+        assert(catalog.slots.capacity()==0);
+        assert(catalog.tails.compact.capacity()==0);
+    }
+}
+template<class Registry>
 void verifyNames251(Registry& catalog, Data& data) {
     if constexpr (requires { catalog.keys(data, nullptr); }) {
         auto opened = catalog.opened;
         std::map<OUString, unsigned> expected;
-        for (std::size_t j = 0; j != catalog.slots.size(); ++j) {
+        for (std::size_t j = 0; j != records251(catalog); ++j) {
             auto slot = catalog.slot(j);
             if (slot.kind() == Catalog::Service)
                 expected.emplace(catalog.text(slot.name), 0);
@@ -101,14 +115,15 @@ int main(int argc, char** argv) {
                 if (!i) verifyNames251(c, data);
                 if (suite) {
                     if (!i) verifyComponents251(c);
-                    assert(c.rows.size()==871 && c.slots.size()==1963 && c.opened==29);
+                    verifyShared251(c);
+                    assert(c.rows.size()==871 && records251(c)==1963 && c.opened==29);
                     assert(c.wide.empty() && c.extended.empty());
                     if (i) std::fprintf(stderr, "%zu %zu %zu %.3f\n", allocations, requested,
                                          delta, 1e6*(end-start)/CLOCKS_PER_SEC);
                 }
                 assert(!c.first(data,u"not.registered"_ustr));
                 if (i) continue;
-                for (std::size_t j=0; j<c.slots.size(); ++j) {
+                for (std::size_t j=0; j<records251(c); ++j) {
                     auto s = c.slot(j);
                     if (s.kind() != Catalog::Service) continue;
                     auto key = c.text(s.name);
