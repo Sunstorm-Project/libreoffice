@@ -59,6 +59,8 @@ def reference(root, dest=None):
         return {key:h for h,key in (s.split('  ',1) for s in (root/rel).read_text().splitlines())}
     inputs = hashes('inputs508.sha256')
     shipped = hashes('build508/SHA256SUMS')
+    key = Path('libreoffice/share/registry/main.xcd')
+    check(Path('build508/tree')/key if dest else Path('main.xcd'),shipped[str(key)],Path('main.xcd'))
     for member in members():
         rel = Path('inputs508')/member
         check(rel,inputs[str(rel)],rel)
@@ -124,7 +126,7 @@ def collect(ref,linked,dest):
 def build(ref,out,base,package):
     reference(ref)
     out.mkdir()
-    subprocess.run(['bash',here/'config-node-build251.sh',base,out/'config','config-leaves'],check=True)
+    subprocess.run(['bash',here/'config-node-build251.sh',base,out/'config','config-leaves',ref/'main.xcd'],check=True)
     sys.path.insert(0,str(here))
     recipe['build'](out/'linked',ref/'inputs508'/provider,out/'config',None,package,None,
                     overlays_only=True)

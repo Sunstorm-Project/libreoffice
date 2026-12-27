@@ -31,6 +31,12 @@ case ${3:-standard} in
         if [[ $3 == config-leaves ]]; then
             grep -q 'resolve251' configmgr/source/access.hxx
             python3 "$recipes/config-leaves251.py" configmgr/source
+            if [[ $# == 4 ]]; then
+                [[ $4 = /* ]] && test -f "$4" || exit 2
+                python3 -IB "$recipes/registry-common251.py" configmgr/source "$4"
+            else
+                test "$#" = 3 || exit 2
+            fi
         elif [[ $3 == xml-storage ]]; then
             python3 "$recipes/xml-storage251.py" /src configmgr/source
         elif [[ $3 == schema-members ]]; then

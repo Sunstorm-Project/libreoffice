@@ -22192,3 +22192,32 @@ These models overlap. The shared executable placement can shift costs
 between them. No Solaris RAM, paging or elapsed time result is inferred.
 The next guest run must also check exception handling across UNO provider
 boundaries, optional filter loading and standalone tool behavior.
+
+### Bounded common configuration name lookup
+
+Regenerate docs508 with document-batch251.py select using the original
+508 reference. The subset now includes share/registry/main.xcd as main.xcd
+and verifies it against the pinned package manifest. The combined startup
+build passes that file to config-node-build251.sh in config-leaves mode.
+The original three-argument recipe remains available for the control.
+
+The generator adds 401 spellings from the common registry to the previous
+981. It skips deferred subtrees and stores no resolved values or user
+settings. The read-only text grows from 48,420 to 65,016 bytes. The
+directory remains 8 KiB. Each lookup examines at most three entries and
+requires full text equality. Unlisted names use the existing parser.
+
+Run python3 -IB check-registry-common251.py "$ref/docs508" in media251.
+The host ASan and UBSan fixture recovered the precursor spellings from
+the pinned SPARC library and exercised the generated lookup with a model
+literal layout. Both input widths matched all 1,382 entries. First, second
+and third probes accounted for 916, 294 and 172 hits respectively. The
+fixture also checked 1,381 equal-hash pairs, length differences and unknown
+names. The schema harness now exercises the extended table when present.
+
+The archived open traces include XML reader allocations during configuration
+parsing. They do not establish which strings remain live or whether the
+extra read-only pages pay for themselves. Check the real RTL layout, user
+overrides and provider behavior in the combined build. Compare retained
+heap, resident pages and repeated reads across all three editors before
+crediting any improvement.

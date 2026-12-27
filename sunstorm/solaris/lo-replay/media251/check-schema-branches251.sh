@@ -137,7 +137,15 @@ if [[ -f $tree/configmgr/source/registry-words251.hxx ]]; then
 from pathlib import Path
 import runpy, sys
 method = 'names' if 'Data::name251' in Path(sys.argv[3]).read_text() else 'words'
-print(*runpy.run_path(sys.argv[1]+'/registry-words251.py')[method](Path(sys.argv[2])), sep='\n')
+keys = runpy.run_path(sys.argv[1]+'/registry-words251.py')[method](Path(sys.argv[2]))
+if 'left && index[slot].tag' in Path(sys.argv[3]).read_text():
+    api = runpy.run_path(sys.argv[1]+'/registry-common251.py')
+    header = Path(sys.argv[3]).with_name('registry-words251.hxx').read_text()
+    extended = api['literals'](header)
+    if extended[:len(keys)]!=keys or api['words']['emit'](extended,api['arrange'](extended))!=header:
+        raise ValueError('unexpected common registry table')
+    keys = extended
+print(*keys, sep='\n')
 PY
     UBSAN_OPTIONS=halt_on_error=1 ./test-words <words.txt
 fi
