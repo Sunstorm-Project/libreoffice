@@ -47,11 +47,11 @@ def arrange(binary, link, original, guest, output):
     def cost(order):
         check(sorted(order)==list(range(len(rows))), 'bad editor permutation')
         counters = window['pages'](rows,order,blocks,phases)
-        return [counters[app,width][1:] for width in (4,8)]
+        return [counters[app,width][1:] for width in window['grids']]
     baseline = cost(range(len(rows)))
     print('control',baseline)
     def score(c):
-        return sum(width*row[1] for width,row in zip((4,8),c))
+        return sum(row[1] for row in c)
     best = score(baseline)
     # For module addresses we have a phase mask, not ordered interval hits.
     # Keep the link source order within a phase group as a candidate too.

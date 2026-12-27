@@ -20892,3 +20892,40 @@ whether either half was also fetched alone in the same operation group
 and process. They cannot identify demand faults, unused pages, the
 effect of changing read-ahead or potential RAM savings. Physical SPARC
 behavior remains unmeasured.
+
+### Layout scoring for both origins of 8 KiB requests
+
+In media251 run check-window-order251.py, check-desktop-runs251.py and
+check-desktop-tables251.py together with Python 3 -IB. The host fixtures
+passed for page sets, split inputs, unequal exchanges, pinned neighbors,
+name and record offsets and data-table boundaries. An exchange benefiting
+only pairs beginning on odd pages was accepted. A different exchange
+improving even pairs while regressing odd pairs was rejected.
+
+The 4 KiB view keeps its relative weight. Divide the former 8 KiB weight
+evenly between aligned and shifted groups. Count the union of observed
+intervals for each group. This symmetric choice avoids fitting a ratio
+to one guest. The shifted view uses pages 1 and 2, 3 and 4 and so on.
+The first and last partial groups still count. Keep distinct checks per
+view. Concurrent run exchanges must leave both immediate neighbors of
+every other exchange untouched. The independent recount subtracts the
+origin from each original address before dividing by the group width.
+
+Replay service_reads with records enabled on the staged 508 soffice.bin
+using inputs508/desktop/lookup. Evaluate visits and record_visits in the
+installed order. All original 4 and 8 KiB counts for both tables matched
+the final clustered service visits and desktop records in the 508 stage
+log. Across 907 reference intervals the model matched 11,072 service
+names. Interval visits for the two pair origins were
+
+| Application | Names aligned | Names shifted | Records aligned | Records shifted |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 4607 | 4579 | 2450 | 2528 |
+| Writer | 4173 | 4101 | 2221 | 2293 |
+| Draw | 4282 | 4202 | 2448 | 2509 |
+
+This is a replay of earlier guest data against an existing package.
+It does not identify which instructions ran during a particular disk
+request. The new selection rules still require a matching execution
+trace and link maps for a fresh text order, final link verification,
+full name placement checks and 16 MiB guest comparison.

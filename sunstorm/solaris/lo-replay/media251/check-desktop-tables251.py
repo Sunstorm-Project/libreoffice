@@ -61,8 +61,10 @@ def exercise():
     check(set(planner['plan'](rows,hits,phases)) == set(keys), 'wrong selection')
     old = {k:rows[k] for k in keys}
     new = {keys[0]:(4096,8,False,'x'),keys[1]:(4104,4,False,'y')}
-    for items,pages in ((old,3),(new,1)):
-        for (app,_),cost in planner['score'](items,hits,phases).items():
+    for items in (old,new):
+        for (app,grid),cost in planner['score'](items,hits,phases).items():
+            # 8188 and 8192 are in the same pair starting at 4096.
+            pages = 1 if items is new else 2 if grid=='8+4' else 3
             count = {'calc':10,'writer':12,'draw':9}[app]
             check(cost == (count*pages,pages,count*pages,pages,pages), 'wrong interval counts')
     def compare(b):

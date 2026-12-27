@@ -136,7 +136,7 @@ def plan(rows, hits, phases):
     for tag,order in model['candidates'](inputs,activity,phases):
         check(sorted(order) == list(range(len(keys))), 'invalid data permutation')
         pages = model['pages'](inputs,order,blocks,phases)
-        score = sum(k[1]*v[0] for k,v in pages.items())
+        score = model['score'](pages)
         if best is None or score < best[0]:
             best = score,tag,order
     print(len(keys),'inputs,',sum(rows[k][1] for k in keys),'bytes,',best[1])

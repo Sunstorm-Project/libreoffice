@@ -18,6 +18,7 @@ for tag, order in model['candidates'](rows,activity,phases):
     if sorted(order) != list(range(len(rows))):
         raise AssertionError(tag)
     cost = model['pages'](rows,order,blocks,phases)
+    assert set(cost) == {(app,k) for app in ('calc','writer','draw') for k in (4,8,'8+4')}
     loc = {}
     at = rows[0][0]
     for i in order:
@@ -29,7 +30,8 @@ for tag, order in model['candidates'](rows,activity,phases):
         intervals = 0
         for phase, keys in groups:
             if first <= phase <= last:
-                pages = {loc[key]//(k*1024) for key in keys}
+                pages = {(loc[key]-4096)//8192 if k=='8+4' else loc[key]//(k*1024)
+                         for key in keys}
                 intervals += len(pages)
                 per_phase[phase].update(pages)
         expected = (intervals, len(set.union(*per_phase.values())),
@@ -59,7 +61,7 @@ def exchange(width):
     control = model['pages'](rows,list(range(4)),blocks,phases)
     trial = model['pages'](rows,order,blocks,phases)
     for key,row in trial.items():
-        factor = 2 if width*2==key[1]*1024 else 1
+        factor = 2 if (width,key[1]) in ((2048,4),(2048,'8+4'),(4096,8)) else 1
         if row[1:] != control[key][1:] or row[0]*factor != control[key][0]:
             raise AssertionError((width,order,key,row,control[key]))
     return order
@@ -67,6 +69,31 @@ def exchange(width):
 if exchange(8192) != list(range(4)) or any(exchange(w)==list(range(4)) for w in (2048,4096)):
     raise AssertionError('unexpected placement')
 print('verified exchanges within and between 8 KiB pages and stable isolated entries')
+
+def name_grids():
+    # Check dynamic strings and symbol records against the independent
+    # byte walker at both parities, including table and name boundaries.
+    from types import SimpleNamespace
+    probe = runpy.run_path(str(Path(__file__).with_name('check-desktop-names251.py')))
+    names = probe['ops']
+    groups = [(n, [4092,4096,8188,8192,12288,20476]) for n in range(1,32)]
+    source = SimpleNamespace(ss=(0,0,0,4092),t=bytes(20480),sy=[])
+    for shift in (0,4,4096,8192):
+        dest = SimpleNamespace(ss=(0,0,0,4092+shift),t=source.t,sy=[])
+        ranges = {0: [(pos-4092,pos-4089,1<<i)
+                      for i,(_,words) in enumerate(groups) for pos in words]}
+        phases = {n:1<<i for i,(n,_) in enumerate(groups)}
+        actual = names['visits'](dest,{},phases,ranges)
+        assert actual == probe['pages'](groups,source,dest,{})
+    old = SimpleNamespace(ds=(0,0,0,8188,0,32),names=['a','b'],sy=[0,1],
+                          sec={'.hash':(0,0,0,12272,0,20)},b=bytes(16384),word=lambda _:1)
+    new = SimpleNamespace(**{**vars(old),'names':['b','a']})
+    groups = [(n,[8188,8204,12284,12288]) for n in range(1,32)]
+    active = {(i,off):(1<<31)-1 for i in (0,1) for off in (0,16)}
+    assert names['record_visits'](old,active,phases,[1,0]) == probe['record_tally'](groups,old,new)
+    print('verified dynamic names and records at both 8 KiB origins')
+
+name_grids()
 
 
 def damaged_links(before,after):

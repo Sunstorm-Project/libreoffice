@@ -69,8 +69,8 @@ def improve(rows, order, blocks, activity, phases):
     """Exchange equal-length inputs, keeping every 4 KiB operation set intact.
 
     Exclude split inputs from swaps, but count the actual observed entries
-    on either side of a page boundary. The 8 KiB cost includes the partner
-    page even when it has no exchangeable inputs.
+    on either side of a page boundary. Charge both possible 8 KiB
+    neighbors even when they have no exchangeable inputs.
     """
     result = list(order)
     table = defaultdict(dict)
@@ -101,7 +101,7 @@ def improve(rows, order, blocks, activity, phases):
         for ix,(left,a) in enumerate(peers):
             first = table[a][left]
             a0 = remaining(a,left)
-            a8 = a0 | totals.get(a^1,0)
+            neighbors = [a0 | totals.get(((a+s)^1)-s,0) for s in (0,1)]
             best = 0
             for right,b in peers[ix+1:ix+33]:
                 second = table[b][right]
@@ -111,10 +111,13 @@ def improve(rows, order, blocks, activity, phases):
                 # A bit covered by the rest of the page costs nothing.
                 delta = ((first & ~a0).bit_count() + (second & ~b0).bit_count()
                          - (second & ~a0).bit_count() - (first & ~b0).bit_count())
-                if a//2 != b//2:
-                    b8 = b0 | totals.get(b^1,0)
-                    delta += 2*((first & ~a8).bit_count() + (second & ~b8).bit_count()
-                                - (second & ~a8).bit_count() - (first & ~b8).bit_count())
+                for shift,a8 in enumerate(neighbors):
+                    peer = ((b+shift)^1)-shift
+                    if peer == a:
+                        continue
+                    b8 = b0 | totals.get(peer,0)
+                    delta += ((first & ~a8).bit_count() + (second & ~b8).bit_count()
+                              - (second & ~a8).bit_count() - (first & ~b8).bit_count())
                 if delta > best:
                     best,choice = delta,(right,b,b0,second)
             if best:
@@ -144,7 +147,7 @@ def arrange(elf, link, profile, guest, output):
     def score(order):
         check(sorted(order) == original, 'bad permutation')
         cost = model['pages'](rows,order,blocks,phases)
-        return sum(k[1]*row[0] for k,row in cost.items()),cost
+        return model['score'](cost),cost
     limit,_ = score(original)
     best = limit
     for tag,proposal in model['candidates'](rows,activity,phases):

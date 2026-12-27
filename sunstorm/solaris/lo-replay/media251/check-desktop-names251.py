@@ -43,8 +43,9 @@ def pages(groups,before,after,offsets,*,matched_only=False,observed=None):
                 for off in range(word-base,min(word-base+4,len(before.t))):
                     if matched_only and off not in offsets:
                         continue
-                    for size in (4,8):
-                        pages[size,phase,j].add((after.ss[3]+offsets.get(off,off))//(1024*size))
+                    for size in (4,8,'8+4'):
+                        addr = after.ss[3]+offsets.get(off,off)
+                        pages[size,phase,j].add((addr+4096)//8192 if size=='8+4' else addr//(1024*size))
     if observed is not None:
         observed.update(pages)
     return totals(pages)
@@ -53,7 +54,7 @@ def pages(groups,before,after,offsets,*,matched_only=False,observed=None):
 def totals(pages):
     counts = {}
     for name,start,second,end in [('calc',1,9,10),('writer',11,20,22),('draw',23,30,31)]:
-        for size in (4,8):
+        for size in (4,8,'8+4'):
             by_phase = defaultdict(set)
             total = 0
             for (k,n,j),row in pages.items():
@@ -134,8 +135,9 @@ def record_tally(groups, source, elf):
     for j,(phase,words) in enumerate(groups):
         for word in words:
             if word in addresses:
-                for size in (4,8):
-                    pages[size,phase,j].add(addresses[word]//(1024*size))
+                for size in (4,8,'8+4'):
+                    addr = addresses[word]
+                    pages[size,phase,j].add((addr+4096)//8192 if size=='8+4' else addr//(1024*size))
     return totals(pages)
 
 

@@ -49,19 +49,33 @@ def masks(rows, adjust, verified, groups):
     return blocks, activity, phases
 
 
+# One 4 KiB view and both possible page-aligned 8 KiB views. Split the
+# old paired weight evenly across the two origins. This gives each view
+# one vote without fitting to a particular disk run or changing the
+# relative weight of individual pages versus all pairs.
+grids = (4, 8, '8+4')
+
+
+def score(cost):
+    return sum(row[0] for row in cost.values())
+
+
 def pages(rows, order, blocks, phases):
     pos = rows[0][0]
-    tables = [defaultdict(int),defaultdict(int)]
+    single = defaultdict(int)
     for i in order:
         if i in blocks:
             for delta, mask in blocks[i].items():
-                tables[0][(pos+delta)//4096] |= mask
-                tables[1][(pos+delta)//8192] |= mask
+                single[(pos+delta)//4096] |= mask
         pos += rows[i][1]
+    aligned, shifted = defaultdict(int), defaultdict(int)
+    for page, mask in single.items():
+        aligned[page//2] |= mask
+        shifted[(page+1)//2] |= mask
     result = {}
     for app, start, reopen, end in [('calc',1,9,10),('writer',11,20,22),('draw',23,30,31)]:
         scope = sum(phases[n] for n in range(start,end+1))
-        for tag, table in zip((4,8),tables):
+        for tag, table in zip(grids,(single,aligned,shifted),strict=True):
             hits = [mask & scope for mask in table.values() if mask & scope]
             result[app,tag] = (sum(h.bit_count() for h in hits), len(hits),
                 sum(bool(h & phases[n]) for n in range(start,end+1) for h in hits),
@@ -175,12 +189,12 @@ def arrange(elf, link, script, guest, out):
         cost = pages(rows,order,blocks,phases)
         print(tag,cost,flush=True)
         # Guard both launches separately as well as the aggregate interval
-        # and phase counts for each application and both page sizes.
+        # and phase counts for every application, page size and pair origin.
         if any(cost[k][i] > before[k][i] for k in cost for i in (0,2,3,4)):
             continue
-        score = sum(n*k[1] for k,(n,*_) in cost.items())
-        if best is None or score < best[0]:
-            best = (score,tag,order)
+        points = score(cost)
+        if best is None or points < best[0]:
+            best = (points,tag,order)
     check(best, 'no qualifying code placement')
     _,tag,order = best
     source = script.read_text()

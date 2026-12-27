@@ -63,23 +63,31 @@ def refine(rows, order, activity, blocks, fixed, count):
                 if new & ~old:
                     continue
                 score = old.bit_count() - new.bit_count()
-                if a//2 != b//2:
-                    p, q = pages[a^1], pages[b^1]
+                # Each origin pairs the moved page with a different
+                # neighbor. If both runs share a pair its union is fixed.
+                for shift in (0, 1):
+                    peer = ((a+shift)^1)-shift
+                    if peer == b:
+                        continue
+                    p = pages.get(peer, 0)
+                    q = pages.get(((b+shift)^1)-shift, 0)
                     old = (pages[a] | p) & (pages[b] | q)
                     new = (x | right | p) & (y | left | q)
                     if new & ~old:
-                        continue
-                    score += 2 * (old.bit_count() - new.bit_count())
+                        score = 0
+                        break
+                    score += old.bit_count() - new.bit_count()
                 if score:
                     changes.append((-score,a,b,lo,hi,first,last))
-    # Select disjoint page pairs. Rebuild by slot index since the two
+    # A later swap must not change either neighbor used in the score.
+    # Rebuild by slot index since the two
     # equal-byte runs need not contain equal numbers of sections.
     replacements = {}
     taken = set()
     for _,a,b,lo,hi,first,last in sorted(changes):
-        if a//2 in taken or b//2 in taken:
+        if a in taken or b in taken:
             continue
-        taken.update((a//2,b//2))
+        taken.update((a-1,a,a+1,b-1,b,b+1))
         replacements[lo] = (hi,order[first:last])
         replacements[first] = (last,order[lo:hi])
     result = []
@@ -155,12 +163,12 @@ def inventory(root, mode='trial'):
 def validate(rows, order, blocks, phases):
     # Recompute independently from original offsets, without augmented
     # tags, including all pinned and split inputs.
-    def table(sequence, width):
+    def table(sequence, width, origin):
         pages = defaultdict(int)
         pos = rows[0][0]
         for item in sequence:
             for delta, mask in blocks.get(item, {}).items():
-                pages[(pos+delta)//width] |= mask
+                pages[(pos+delta-origin)//width] |= mask
             pos += rows[item][1]
         return pages.values()
 
@@ -172,8 +180,8 @@ def validate(rows, order, blocks, phases):
         print(key, values, after[key])
         check(after[key][0] < values[0] and all(x <= y for x,y in
               zip(after[key], values, strict=True)), 'application regression')
-    for width in (4096,8192):
-        prior, result = table(original,width), table(order,width)
+    for width,origin in ((4096,0),(8192,0),(8192,4096)):
+        prior, result = table(original,width,origin), table(order,width,origin)
         for size in (1,4,16,64,256,1024):
             old = new = improved = 0
             for scope in phases.values():
@@ -183,11 +191,11 @@ def validate(rows, order, blocks, phases):
                     window = (1 << min(start+size,end)) - (1 << start)
                     a = sum(bool(mask & window) for mask in prior)
                     b = sum(bool(mask & window) for mask in result)
-                    check(b <= a, ('window regression',width,start,size,a,b))
+                    check(b <= a, ('window regression',width,origin,start,size,a,b))
                     old += a
                     new += b
                     improved += b < a
-            print(width, size, old, new, improved)
+            print(width, origin, size, old, new, improved)
 
 
 def arrange(reference, current, guest, output):

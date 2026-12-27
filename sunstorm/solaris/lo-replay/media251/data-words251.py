@@ -32,10 +32,10 @@ def select(rows,groups):
         # together, the sum over phases and the sum over shorter intervals.
         if any(x>y for k in result for x,y in zip(result[k],before[k],strict=True)):
             continue
-        score = sum(k[1]*row[0] for k,row in result.items())
+        score = model['score'](result)
         if best is None or score < best[0]:
             best = (score,label,order,result)
-    check(best and best[0] < sum(k[1]*row[0] for k,row in before.items()),
+    check(best and best[0] < model['score'](before),
           'no qualifying data order')
     print('selected',best[1],best[3])
     return best[2]

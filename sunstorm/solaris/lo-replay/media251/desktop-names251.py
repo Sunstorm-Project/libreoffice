@@ -102,7 +102,7 @@ def plan(elf,program,groups):
     runs = probes['streams'](program,elf)
     limit = prefix(elf,runs)
     print('protected prefix',limit,flush=True)
-    best = sum(k[1]*v[0] for k,v in base.items())
+    best = model['score'](base)
     result = None
     seen = set()
     for tag,level,order in orders(elf,limit,masks,phases):
@@ -112,7 +112,7 @@ def plan(elf,program,groups):
         seen.add(key)
         after = apply(elf,order,limit)
         cost = visits(after,first,phases,ranges)
-        score = sum(k[1]*v[0] for k,v in cost.items())
+        score = model['score'](cost)
         if score >= best or any(x>y for k in cost for x,y in zip(cost[k],base[k],strict=True)):
             continue
         print(tag,level,score,flush=True)
@@ -303,6 +303,14 @@ def cluster_service_names(elf, protected, runs, active):
     unique = {}
     for p in members:
         update(p)
+
+    def retired(p, lost):
+        # A removed visit also disappears from either adjacent pair
+        # unless the neighboring page still needs the same interval.
+        # The two sides of an exchange lose disjoint sets of intervals.
+        return (lost.bit_count() + (lost & ~page.get(p-1,0)).bit_count()
+                + (lost & ~page.get(p+1,0)).bit_count())
+
     swaps = 0
     for group in slots.values():
         for a,(u,p) in enumerate(group):
@@ -315,8 +323,8 @@ def cluster_service_names(elf, protected, runs, active):
                 other = active.get(j,0)
                 if p == q or own == other or own & ~page.get(q,0) or other & ~page.get(p,0):
                     continue
-                gain = ((own & unique.get(p,0) & ~other).bit_count() +
-                        (other & unique.get(q,0) & ~own).bit_count())
+                gain = (retired(p, own & unique.get(p,0) & ~other) +
+                        retired(q, other & unique.get(q,0) & ~own))
                 if gain > best:
                     best,choice = gain,b
             if best:

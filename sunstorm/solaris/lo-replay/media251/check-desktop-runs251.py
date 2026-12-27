@@ -34,12 +34,13 @@ def verify(sizes, blocks, phases, fixed, rounds):
             if item in fixed or rows[item][0]//4096 != (sum(rows[item])-1)//4096:
                 assert pos == rows[item][0]
             for off, bits in blocks.get(item,{}).items():
-                for width in (4096,8192):
-                    page = (pos+off)//width
-                    visits[width,page] = visits.get((width,page),0) | bits
+                for width,origin in ((4096,0),(8192,0),(8192,4096)):
+                    page = (pos+off-origin)//width
+                    key = (width,origin),page
+                    visits[key] = visits.get(key,0) | bits
             pos += sizes[item]
         return [sum(bool(bits & scope) for (w,_),bits in visits.items() if w == width)
-                for scope in sorted(set(scopes)) for width in (4096,8192)]
+                for scope in sorted(set(scopes)) for width in ((4096,0),(8192,0),(8192,4096))]
 
     before = counts(order)
     for _ in range(rounds):
@@ -52,6 +53,14 @@ def verify(sizes, blocks, phases, fixed, rounds):
 
 
 phases = {n:1<<(n-1) for n in range(1,32)}
+# The fixture starts on page 1. Exchanging pages 2 and 3 preserves all
+# aligned pairs and improves both pairs that begin on an odd page.
+assert verify([4096]*4, {i:{0:v} for i,v in enumerate((1,2,1,2))},
+              phases,{0,3},1) == [0,2,1,3]
+# Exchanging pages 2 and 4 would improve the aligned middle pair but
+# split both shifted pairs. The latter must veto the exchange.
+assert verify([4096]*4, {i:{0:v} for i,v in enumerate((1,1,2,2))},
+              phases,{0,2},1) == [0,1,2,3]
 # Swap a pair of small sections with one large section.
 assert verify([3072,512,512,3072,1024],
               {i:{0:mask} for i,mask in enumerate([1,2,2,2,1])},
