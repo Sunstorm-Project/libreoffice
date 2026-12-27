@@ -21016,3 +21016,23 @@ label alone and each of six legacy trace files individually in both cost
 and pressure analysis. Run 507 counters remain readable. bash -n boot.sh
 and check-text-profile251.py with the build 508 package, linked executable
 and host plugin passed. No guest timing or memory result follows from this.
+
+UNO weak type directory, host comparison after 508
+
+Use the check-type-directory251.cxx sanitizer command above. For this
+comparison feed sorted unique, dot-joined leaf names from directories()
+in registry-layout251.py for the staged types.rdb and types/offapi.rdb.
+Exclude module paths. The 4,315 same-buffer lookups made 4,315 calls to
+the UTF-16 comparison adapter before the change and zero after. Paired
+misses made zero in both. Independent copies still match by content.
+The 120,000 update fixture went from 1,387,675 comparisons to 232,098.
+The 10,000 collision updates now use code units with equal polynomial
+hashes and check that the stored hashes agree. FIFO reentry also passed.
+
+The single-pass private hash changes probe placement. With sorted names
+and fixed final capacity, a host linear-probing model counted 6,668
+versus 6,636 successful slot visits over all names. For the first 3,072
+at 75 percent occupancy it increased from 7,381 to 8,000. These counts
+use the previous fixture hash as the control. Actual guest order, CPU,
+code generation, paging and memory effects await the integrated build.
+No slots or cache entries were removed.

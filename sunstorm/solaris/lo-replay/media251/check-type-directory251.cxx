@@ -15,15 +15,8 @@
 using sal_Unicode = char16_t;
 static bool collide;
 static std::size_t comparisons;
-static std::uint32_t rtl_ustr_hashCode(const char16_t* name) {
-    if (collide)
-        return 0xfffffffeU;
-    std::uint32_t h = std::char_traits<char16_t>::length(name);
-    while (*name)
-        h = h * 37 + *name++;
-    return h;
-}
 static int rtl_ustr_compare(const char16_t* a, const char16_t* b) {
+    assert(a != b);
     ++comparisons;
     while (*a && *a == *b) { ++a; ++b; }
     return int(*a) - int(*b);
@@ -79,15 +72,24 @@ static void exercise(unsigned count, unsigned steps) {
     std::unordered_map<std::u16string, std::unique_ptr<Ref>> oracle;
     std::mt19937 random(251);
     auto key = [](unsigned n) {
+        // Two code units with a constant polynomial sum force real
+        // collisions in the production directory without a hash stub.
+        if (collide)
+            return std::u16string(u"collision") + char16_t(n+1) + char16_t(20000-129*n);
         return std::u16string(u"com.sun.star.\u03b1.") +
             char16_t(1+n/100) + char16_t(1+n%100);
     };
     auto verify = [&] {
         std::size_t seen = 0;
+        unsigned firstHash = 0;
         for (const auto& slot : index.entries()) {
             auto p = slot.value;
             if (!p)
                 continue;
+            if (!seen)
+                firstHash = slot.hash;
+            else if (collide)
+                assert(slot.hash == firstHash);
             assert(oracle.at(p->text).get() == p);
             assert(index.find(p->text.c_str()) == p);
             ++seen;
@@ -148,12 +150,19 @@ static void actualNames() {
     std::cout << names.size() << " UNO names, " << comparisons << " successful probe comparisons, "
               << index.entries().size() << " slots\n";
     comparisons = 0;
+    for (auto const& p : names) {
+        auto copy = p->text;
+        assert(index.find(copy.c_str()) == p.get());
+    }
+    assert(comparisons >= names.size());
+    comparisons = 0;
     for (auto const& p : names)
         assert(!index.find((p->text + u"_missing").c_str()));
     std::cout << comparisons << " unsuccessful probe comparisons\n";
+    comparisons = 0;
     for (auto const& p : names)
         index.erase(p->text.c_str(), p.get());
-    assert(index.size() == 0);
+    assert(index.size() == 0 && comparisons == 0);
 }
 
 int main() {

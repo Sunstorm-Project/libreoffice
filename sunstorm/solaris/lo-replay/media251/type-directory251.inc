@@ -15,9 +15,12 @@ class WeakMap_Impl {
     std::size_t used = 0;
 
     static unsigned hashName(const sal_Unicode* name) {
-        // Nearby numeric suffixes can give consecutive RTL hashes.
-        // Spread them without division or multiplication helpers on V7.
-        auto h = static_cast<unsigned>(rtl_ustr_hashCode(name));
+        // This hash never leaves the directory. Consume the terminated
+        // name once, without a length scan or a V7 multiply helper.
+        unsigned h = 0;
+        while (*name)
+            h = (h << 7) + h + *name++;
+        // Spread nearby numeric suffixes across power-of-two buckets.
         h ^= h >> 16;
         h += h << 6;
         return h ^ (h >> 9);
@@ -26,9 +29,11 @@ class WeakMap_Impl {
         const auto mask = slots.size() - 1;
         auto i = hash & mask;
         while (slots[i].value) {
-            if (slots[i].hash == hash &&
-                !rtl_ustr_compare(slots[i].value->pTypeName->buffer, name))
-                break;
+            if (slots[i].hash == hash) {
+                const auto* candidate = slots[i].value->pTypeName->buffer;
+                if (candidate == name || !rtl_ustr_compare(candidate, name))
+                    break;
+            }
             i = (i + 1) & mask;
         }
         return i;
@@ -70,15 +75,20 @@ public:
     }
 
     void erase(const sal_Unicode* name, const void* value) {
-        if (!used)
+        if (!used || !value)
             return;
-        auto hole = locate(name, hashName(name));
-        if (!slots[hole].value || slots[hole].value != value)
-            return;
+        // Both release paths supply the object's own immutable name.
+        // A replacement under the same name must survive a late release.
+        const auto mask = slots.size() - 1;
+        auto hole = hashName(name) & mask;
+        while (slots[hole].value != value) {
+            if (!slots[hole].value)
+                return;
+            hole = (hole + 1) & mask;
+        }
         --used;
         // Move an entry only if its probe path crossed the hole. This
         // keeps misses bounded by an empty slot even after heavy churn.
-        const auto mask = slots.size() - 1;
         for (auto i = (hole + 1) & mask; slots[i].value; i = (i + 1) & mask) {
             const auto first = slots[i].hash & mask;
             if (((hole - first) & mask) < ((i - first) & mask)) {
