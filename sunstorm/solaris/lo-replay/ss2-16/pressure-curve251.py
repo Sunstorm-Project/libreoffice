@@ -28,6 +28,7 @@ def digest(path):
 
 
 def verify_run(vm, ram, hashes, disk):
+    cost['require_uninstrumented'](vm)
     receipt = (vm/'provenance305.txt').read_text().splitlines()
     if [line.split('  ', 1)[0] for line in receipt] != hashes:
         raise ValueError((vm, 'different package, extent map or backing image'))

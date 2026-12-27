@@ -56,7 +56,8 @@ def verify(vm, reference):
     if record['image'] != identity(reference):
         raise ValueError('execution profile does not match reference text')
     if (vm/'test-mode.txt').read_text().splitlines() != [
-            'ram_MiB=64', 'role=ui-development', 'disk_bytes_per_second=4194304']:
+            'ram_MiB=64', 'role=ui-development', 'disk_bytes_per_second=4194304',
+            'instrumentation=executed251']:
         raise ValueError('wrong execution profile mode')
     return record
 

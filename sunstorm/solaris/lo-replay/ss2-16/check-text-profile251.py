@@ -37,8 +37,18 @@ with TemporaryDirectory() as temp:
     assert args.startswith(str(plugin)+',out=blocks52,phase=phase52,windows=visits327,low=')
     print(args)
     mode = vm/'test-mode.txt'
-    mode.write_text('ram_MiB=64\nrole=ui-development\ndisk_bytes_per_second=4194304\n')
+    plain = 'ram_MiB=64\nrole=ui-development\ndisk_bytes_per_second=4194304\n'
+    mode.write_text(plain)
+    curve = runpy.run_path(str(here/'pressure-curve251.py'))
+    cost = curve['cost']
+    cost['require_uninstrumented'](vm)
     stamp = vm/'text-profile251.json'
+    stamp.write_text(json.dumps(record))
+    reject(lambda:p['verify'](vm,linked),'profile mode')
+    reject(lambda:curve['verify_run'](vm,64,[],base),'instrumented')
+    stamp.unlink()
+    mode.write_text(plain+'instrumentation=executed251\n')
+    reject(lambda:cost['measure'](vm,blocks,curve_ram=64),'instrumented')
     stamp.write_text(json.dumps(record))
     assert p['verify'](vm,linked)==record
     record['image']['low'] += 4
@@ -68,4 +78,4 @@ with TemporaryDirectory() as temp:
     info['grids'].pop()
     receipt.write_text(json.dumps(info))
     reject(lambda:check(old,new,receipt),'different page grids')
-    print('Verified package and linked text, diagnostic mode and eight rejection cases')
+    print('Verified package and linked text, diagnostic mode and eleven rejection cases')

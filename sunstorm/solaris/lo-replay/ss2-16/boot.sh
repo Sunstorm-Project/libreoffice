@@ -65,6 +65,7 @@ elif [[ ${SS2_DISK_CAP:-0} != 0 ]]; then exit 2
 fi
 set -- -monitor unix:monitor,server=on,wait=off -nic user,id=ssnet,model=lance,restrict=on,mac=02:00:20:12:34:66
 if [[ -n $profile ]]; then
+    echo 'instrumentation=executed251' >>test-mode.txt
     set -- -plugin "$plugin" "$@"
 fi
 if [[ ${SS2_READ_TRACE:-0} == 1 ]]; then

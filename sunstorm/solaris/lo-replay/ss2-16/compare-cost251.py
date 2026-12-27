@@ -12,7 +12,17 @@ apps = tuple(suite['apps'])
 MiB = 1048576
 
 
+def require_uninstrumented(vm):
+    # The archive may omit large execution traces. Older captures lack the label.
+    mode = (vm/'test-mode.txt').read_text().splitlines()
+    traces = ('text-profile251.json', 'phase52', 'tags52', 'blocks52', 'visits327', 'reads329')
+    if any(line.startswith('instrumentation=') for line in mode) or any(
+            (vm/name).exists() for name in traces):
+        raise ValueError((vm, 'instrumented execution cannot be used for cost comparisons'))
+
+
 def measure(vm, blockmap, *, exit_samples=None, curve_ram=16):
+    require_uninstrumented(vm)
     counters = suite['counters'](vm, curve_ram=curve_ram)
     extents = traffic['extents'](blockmap, False)
     names = {}

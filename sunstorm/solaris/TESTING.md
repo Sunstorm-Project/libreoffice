@@ -21002,3 +21002,17 @@ Generate the UFS map and provenance only after inventory verification.
 The host check-install-ufs251.py fixture passed the command sequence,
 failures at all five steps, stale responses, tracing and memory guards.
 No emulated installation was attempted with this helper in the host check.
+
+SS2 execution profiles and pressure measurements
+
+The boot script records instrumentation=executed251 in test-mode.txt
+so even a compact archive retains the distinction. Keep text-profile251.json,
+blocks52, visits327 and tags52 with the diagnostic capture for layout work.
+Use a separate uninstrumented boot for the 64 MiB pressure point.
+
+Before the change, a labelled fixture with run 507 counters reached map
+processing in compare-cost251.py. The same host check now rejects the
+label alone and each of six legacy trace files individually in both cost
+and pressure analysis. Run 507 counters remain readable. bash -n boot.sh
+and check-text-profile251.py with the build 508 package, linked executable
+and host plugin passed. No guest timing or memory result follows from this.
