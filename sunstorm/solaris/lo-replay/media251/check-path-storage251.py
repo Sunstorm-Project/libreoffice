@@ -1,5 +1,6 @@
 """Exercise the generated path and notification lookups with host fixtures."""
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -10,8 +11,33 @@ src = Path(sys.argv[1])
 options = m['compact_options']((src/m['options']).read_text())
 settings = m['compact_settings']((src/m['settings']).read_text())
 load = m['skip_unused_handler']((src/m['loadenv']).read_text())
-start = options.index('    m_aMapEnumToPropHandle.fill')
-handles = options[start:options.index('\n}', start)]
+if any(word in options for word in ('getPropertySetInfo()', 'm_aMapEnumToPropHandle',
+                                    'getFastPropertyValue(', 'setFastPropertyValue(')):
+    raise ValueError('unexpected eager handle table')
+if any(options.count('settings251()->'+op+'PropertyValue(pathName251(ePath)') != 1
+       for op in ('get','set')):
+    raise ValueError('review path access')
+header = (src/'include/unotools/pathoptions.hxx').read_text()
+enum = header[header.index('enum class Paths'):].split('};',1)[0]+'};'
+table = options[options.index('constexpr PropertyStruct aPropNames'):options.index('// Supported variables by the old')]
+keys = re.findall(r'\{ u"([^"]+)"_ustr,\s*SvtPathOptions::Paths::(\w+)',table)
+if len(keys)!=28 or len(set(keys))!=28:
+    raise ValueError('review path names')
+lookups = '''
+#include <string_view>
+#include <cstddef>
+using OUString = std::u16string_view;
+using sal_uInt16 = unsigned short;
+struct UnknownPropertyException {};
+struct SvtPathOptions { '''+enum+''' };
+struct PropertyStruct {OUString aPropName; SvtPathOptions::Paths ePath;};
+''' + table.replace('_ustr','') + '''
+static void checkNames(){
+    using P = SvtPathOptions::Paths;
+''' + ''.join(f'    assert(pathName251(P::{key})==u"{name}");\n' for name,key in keys) + '''
+    try {pathName251(P::LAST); assert(false);} catch(UnknownPropertyException const&) {}
+}
+'''
 start = settings.index('    css::uno::Sequence<sal_Int32> lIDs{')
 notify = settings[start:settings.index('    return lIDs;', start)]
 start = load.index('        if (io_lMediaDescriptor.find(utl::MediaDescriptor::PROP_INTERACTIONHANDLER)')
@@ -30,8 +56,7 @@ struct Name {
     int getLength() const { return id % 4; }
     bool operator==(const Name&) const = default;
 };
-struct Property { Name NameValue; int Handle; };
-struct Path { Name aPropName; int ePath; };
+LOOKUPS
 namespace css::uno {
 template<class T> struct Sequence: std::vector<T> {
     using std::vector<T>::vector;
@@ -46,6 +71,7 @@ constexpr int PROP_INTERACTIONHANDLER=1, PROP_AUTHENTICATIONHANDLER=2;
 constexpr int IDGROUP_OLDSTYLE=0, IDGROUP_INTERNAL_PATHS=1,
     IDGROUP_USER_PATHS=2, IDGROUP_WRITE_PATH=3, IDGROUP_COUNT=4;
 int main(){
+    checkNames();
     for(int mask=0;mask<4;++mask){
         std::map<int,int> io_lMediaDescriptor;
         if(mask&1) io_lMediaDescriptor[1]=0;
@@ -57,32 +83,34 @@ int main(){
     }
     for(int count=0;count<=64;++count){
         css::uno::Sequence<Name> m_pathNames;
-        std::vector<Property> props;
-        std::vector<Path> aPropNames;
-        std::array<int,65> m_aMapEnumToPropHandle;
-        for(int i=0;i<=64;++i) aPropNames.push_back({{i},i});
-        for(int i=0;i<count;++i){
+        for(int i=0;i<count;++i)
             m_pathNames.push_back({63-i});
-            for(int j=0;j<4;++j) props.push_back({{63-i+100*j},4*i+j});
-        }
-        std::reverse(props.begin(),props.end());
-        if(count) props.push_back({{63},-1});
-        HANDLES
         for(int n=0;n<=64;++n){
             Name sPath{n};
             NOTIFY
             int base=n<64 && n>=64-count ? 4*(63-n) : 0;
-            assert(m_aMapEnumToPropHandle[n]==base);
             for(int j=0;j<4;++j) assert(lIDs[j]==base+j);
         }
     }
 }
 '''
-code = code.replace('GUARD',guard).replace('NOTIFY',notify).replace(
-    'HANDLES',handles.replace('xPathSettings->getPropertySetInfo()->getProperties()', 'props')
-    .replace('property.Name','property.NameValue'))
+code = code.replace('GUARD',guard).replace('NOTIFY',notify).replace('LOOKUPS',lookups)
+original = (src/m['settings']).read_text()
+join = 'OUString PathSettings::impl_convertPath2OldStyle('
+def function(text, prefix):
+    start = text.index(prefix)
+    return text[start:text.index('\n}',start)+2]
+
+provider = Path(__file__).with_name('check-path-provider251.cxx').read_text()
+methods = [join, 'void PathSettings::impl_rebuildPropertyDescriptor(',
+           'css::uno::Any SAL_CALL PathSettings::getPropertyValue(',
+           '::cppu::IPropertyArrayHelper& PathSettings::getInfoHelper()']
+provider = provider.replace('// GENERATED_PROVIDER', '\n'.join(function(settings, key) for key in methods))
+provider = provider.replace('// ORIGINAL_JOIN',function(original,join).split('{',1)[1].rsplit('}',1)[0])
 with tempfile.TemporaryDirectory() as tmp:
-    exe = Path(tmp)/'check'
-    subprocess.run(['c++','-std=c++20','-x','c++','-','-o',exe],input=code,text=True,check=True)
-    subprocess.run([exe],check=True)
-print('4225 path and notification cases and all four handler combinations passed')
+    for name, program in [('lookup',code),('provider',provider)]:
+        exe = Path(tmp)/name
+        subprocess.run(['c++','-std=c++20','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                        '-x','c++','-','-o',exe],input=program,text=True,check=True)
+        subprocess.run([exe],check=True)
+print('28 path spellings, 4225 notifications, four handler combinations, lazy descriptors and 72 joins passed')

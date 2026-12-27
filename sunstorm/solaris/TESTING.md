@@ -20680,3 +20680,32 @@ member and checks two failed attempts plus access to a sibling group.
 Check actual provider allocation and CPU before crediting a reduction.
 Run 507 replayed the 9,082-byte ColorScheme span in all six launches.
 That size describes the input, not the retained heap.
+
+### Named path reads and deferred UNO property descriptions after 507
+
+Build unotools/source/config/pathoptions and framework/source/services/pathsettings
+together through changed_sources in desktop-objects251.py. The unotools
+constructor previously acquired three services and scanned the complete
+property list for each enum. Use the upstream spelling table at compile
+time and resolve the live name on access. The former zero-initialized
+handle table could select an unrelated path when a property was absent.
+A missing base name now reaches the existing UnknownPropertyException
+handler. The ordinary setters still enforce the provider's permissions.
+
+The provider keeps the configuration and migration logic, including
+listener registration. It snapshots base names and read-only flags when
+the set changes. Only an operation requiring the UNO property helper
+builds the sorted descriptors. A bare path lookup reads the provider map
+under its normal lock. A single path needs no 256-character join buffer.
+
+Run python3 -IB check-path-storage251.py /src in the combined builder.
+The host fixture extracts the two new methods, descriptor rebuild,
+enum table, notification lookup and join from the generated sources.
+Compare empty, single and multiple values with the upstream join. Exercise
+a missing key, insertion and removal, all four handle groups and repeated
+metadata requests. The fixture uses stand-ins for UNO and the sorted
+helper. Cross-build both real units and check ABI and loader costs before
+staging. Inspect paths251 snapshot and descriptors records in all six SS2
+launches and exercise the property editor and first and repeated access.
+The profile still reads path values on first use of the service. No
+measurement of retained memory, paging or startup latency is implied.

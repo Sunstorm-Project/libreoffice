@@ -14,12 +14,66 @@ def splice(s, start, end, body):
     return s[:i] + body + s[s.index(end, i+len(start)):]
 
 
+def once(s, old, new):
+    if s.count(old) != 1:
+        raise ValueError(old)
+    return s.replace(old, new)
+
+
 def compact_options(s):
     s = splice(s, 'typedef std::unordered_map<OUString, sal_Int32> NameToHandleMap;',
                '// class SvtPathOptions_Impl', '')
-    s = splice(s, '        mutable std::unordered_map<SvtPathOptions::Paths, sal_Int32>',
-               '        OUString                            m_aEmptyString;',
-               '        o3tl::enumarray<SvtPathOptions::Paths, sal_Int32> m_aMapEnumToPropHandle;\n')
+    s = splice(s, '        Reference< XFastPropertySet >       m_xPathSettings;',
+               '        OUString                            m_aEmptyString;', '''
+        Reference<XPathSettings> m_xPathSettings;
+        mutable Reference<XStringSubstitution> m_xSubstVariables;
+        mutable std::once_flag m_substOnce251;
+
+        XPathSettings* settings251()
+        {
+            // Both callers already own m_aMutex.
+            if (!m_xPathSettings.is())
+                m_xPathSettings = thePathSettings::get(comphelper::getProcessComponentContext());
+            return m_xPathSettings.get();
+        }
+
+        XStringSubstitution* substitution251() const
+        {
+            std::call_once(m_substOnce251, [this] {
+                m_xSubstVariables = PathSubstitution::create(comphelper::getProcessComponentContext());
+            });
+            return m_xSubstVariables.get();
+        }
+
+''')
+    s = once(s, '#include <com/sun/star/beans/XFastPropertySet.hpp>',
+             '#include <com/sun/star/beans/UnknownPropertyException.hpp>')
+    s = once(s, '#include <set>', '#include <array>\n#include <mutex>')
+    s = once(s, '// Supported variables by the old SvtPathOptions implementation', '''
+// The enum and spelling table have different orders. Index the spellings
+// at compile time. Never cache a handle across a path set rebuild.
+static constexpr auto pathIndex251 = [] {
+    std::array<unsigned char, static_cast<size_t>(SvtPathOptions::Paths::LAST)> table{};
+    static_assert(std::size(aPropNames) == table.size() && table.size() <= 255);
+    for (size_t i = 0; i < table.size(); ++i)
+        table[static_cast<size_t>(aPropNames[i].ePath)] = i;
+    return table;
+}();
+static_assert([] {
+    for (size_t i = 0; i < pathIndex251.size(); ++i)
+        if (static_cast<size_t>(aPropNames[pathIndex251[i]].ePath) != i)
+            return false;
+    return true;
+}());
+
+static const OUString& pathName251(SvtPathOptions::Paths key)
+{
+    if (static_cast<size_t>(key) >= pathIndex251.size())
+        throw UnknownPropertyException();
+    return aPropNames[pathIndex251[static_cast<size_t>(key)]].aPropName;
+}
+
+// Supported variables by the old SvtPathOptions implementation''')
     s = splice(s, '        VarNameSet::const_iterator pIter', '        nPosition += nLength;',
                '''        for (auto const& item : aVarNameAttribute)
             if (item.aVarName == aSubString)
@@ -29,17 +83,17 @@ def compact_options(s):
             }
 
 ''')
-    s = splice(s, '    // Create temporary hash map', '\n}', '''    // Keep the first matching handle. A missing key previously defaulted to zero.
-    m_aMapEnumToPropHandle.fill(0);
-    const auto properties = xPathSettings->getPropertySetInfo()->getProperties();
-    for (auto const& path : aPropNames)
-        for (auto const& property : properties)
-            if (property.Name.getLength() == path.aPropName.getLength()
-                && property.Name == path.aPropName)
-            {
-                m_aMapEnumToPropHandle[path.ePath] = property.Handle;
-                break;
-            }''')
+    s = splice(s, 'SvtPathOptions_Impl::SvtPathOptions_Impl()\n{',
+               '// class SvtPathOptions ----', 'SvtPathOptions_Impl::SvtPathOptions_Impl() = default;\n\n')
+    s = once(s, '        sal_Int32   nHandle = m_aMapEnumToPropHandle[ePath];\n', '')
+    s = once(s, 'm_xPathSettings->getFastPropertyValue( nHandle )',
+             'settings251()->getPropertyValue(pathName251(ePath))')
+    s = once(s, 'm_xPathSettings->setFastPropertyValue( m_aMapEnumToPropHandle[ePath], a )',
+             'settings251()->setPropertyValue(pathName251(ePath), a)')
+    s = once(s, 'm_xMacroExpander->expandMacros(',
+             'theMacroExpander::get(comphelper::getProcessComponentContext())->expandMacros(')
+    for method in ('substituteVariables', 'reSubstituteVariables'):
+        s = once(s, 'm_xSubstVariables->'+method, 'substitution251()->'+method)
     for token in ('VarNameSet', 'NameToHandleMap', 'm_aSystemPathVarNames'):
         if token in s:
             raise ValueError(token)
@@ -77,19 +131,92 @@ def compact_settings(s):
         }
 ''')
     s = s.replace('m_lPropDesc.getLength()-1', 'm_pathNames.getLength()*IDGROUP_COUNT-1')
-    s = splice(s, '    m_lPropDesc.realloc(c*IDGROUP_COUNT);', '    for (auto const& path : m_lPaths)',
-               '''    css::uno::Sequence<css::beans::Property> descriptors(c*IDGROUP_COUNT);
-    auto plPropDesc = descriptors.getArray();
-    css::uno::Sequence<OUString> names(c);
-    auto base = names.getArray();
+    s = once(s, '#include <string_view>', '#include <string_view>\n#include <cstdlib>\n#include <cstdio>')
+    s = once(s, '    std::unique_ptr<::cppu::OPropertyArrayHelper> m_pPropHelp;', """
+    // Some UNO property operations ask for the helper before taking
+    // m_aMutex. Protect only this immutable snapshot with a separate
+    // lock. Never enter the path provider while holding it.
+    std::mutex m_infoMutex251;
+    css::uno::Sequence<sal_Bool> m_readOnly251;
+    std::unique_ptr<::cppu::OPropertyArrayHelper> m_pPropHelp;
+""")
+    s = once(s, '    m_pPropHelp.reset();', '''    std::lock_guard info(m_infoMutex251);
+    m_pPropHelp.reset();''')
+    # The public base-name getter already holds the key. It needs neither
+    # a sorted property list nor a round trip through a transient handle.
+    s = once(s, '    explicit PathSettings(', """    css::uno::Any SAL_CALL getPropertyValue(OUString const& name) override;
 
-''')
-    s = splice(s, '        const PathSettings::PathInfo& rPath = path.second;', '\n',
-               '''        const PathSettings::PathInfo& rPath = path.second;
-        base[i / IDGROUP_COUNT] = rPath.sPathName;''')
+    explicit PathSettings(""")
+    s = splice(s, '    sal_Int32 c = static_cast<sal_Int32>(m_lPaths.size());',
+               '        css::beans::Property*   pProp = nullptr;', """
+    const sal_Int32 count = static_cast<sal_Int32>(m_lPaths.size());
+    css::uno::Sequence<OUString> names(count);
+    css::uno::Sequence<sal_Bool> flags(count);
+    auto base = names.getArray();
+    auto readOnly = flags.getArray();
+    for (auto const& path : m_lPaths)
+    {
+        *base++ = path.second.sPathName;
+        *readOnly++ = path.second.bIsReadonly;
+    }
+    std::lock_guard info(m_infoMutex251);
+    m_pathNames = std::move(names);
+    m_readOnly251 = std::move(flags);
+    if (std::getenv("SST251_UI_TRACE"))
+        std::fprintf(stderr, "paths251 snapshot %ld\\n", static_cast<long>(count));
+    m_pPropHelp.reset();
+}
+
+css::uno::Any SAL_CALL PathSettings::getPropertyValue(OUString const& name)
+{
+    std::unique_lock g(m_aMutex);
+    // Extended and potentially ambiguous names retain UNO descriptor rules.
+    if (name.indexOf('_') == -1)
+    {
+        auto found = m_lPaths.find(name);
+        if (found == m_lPaths.end())
+            throw css::beans::UnknownPropertyException(name);
+        return css::uno::Any(impl_convertPath2OldStyle(found->second));
+    }
+    return getPropertyValueImpl(g, name);
+}
+
+::cppu::IPropertyArrayHelper& PathSettings::getInfoHelper()
+{
+    std::lock_guard info(m_infoMutex251);
+    if (m_pPropHelp)
+        return *m_pPropHelp;
+    const sal_Int32 count = m_pathNames.getLength();
+    css::uno::Sequence<css::beans::Property> descriptors(count*IDGROUP_COUNT);
+    auto plPropDesc = descriptors.getArray();
+    sal_Int32 i = 0;
+    for (sal_Int32 pos = 0; pos < count; ++pos)
+    {
+        auto const& pathName = m_pathNames.getConstArray()[pos];
+        const bool readOnly = m_readOnly251.getConstArray()[pos];
+""")
+    s = once(s, '::cppu::IPropertyArrayHelper& PathSettings::getInfoHelper()\n{\n    return *m_pPropHelp;\n}', '')
     s = splice(s, '    m_pPropHelp.reset(new ::cppu::OPropertyArrayHelper(m_lPropDesc', '\n',
-               '''    m_pPropHelp.reset(new ::cppu::OPropertyArrayHelper(descriptors, false));
-    m_pathNames = std::move(names);''')
+               """    m_pPropHelp.reset(new ::cppu::OPropertyArrayHelper(descriptors, false));
+    if (std::getenv("SST251_UI_TRACE"))
+        std::fprintf(stderr, "paths251 descriptors %ld\\n", static_cast<long>(i));
+    return *m_pPropHelp;""")
+    begin = s.index('    auto plPropDesc = descriptors.getArray();')
+    end = s.index('    m_pPropHelp.reset(new ', begin)
+    fields = s[begin:end]
+    if fields.count('rPath.sPathName') != 4 or fields.count('rPath.bIsReadonly') != 3:
+        raise ValueError('review path properties')
+    s = once(s, fields, fields.replace('rPath.sPathName', 'pathName').replace('rPath.bIsReadonly', 'readOnly'))
+    s = once(s, '    OUStringBuffer sPathVal(256);', """    if (rPath.lInternalPaths.empty() && rPath.lUserPaths.empty())
+        return rPath.sWritePath;
+    if (rPath.sWritePath.isEmpty())
+    {
+        if (rPath.lInternalPaths.empty() && rPath.lUserPaths.size() == 1)
+            return rPath.lUserPaths.front();
+        if (rPath.lUserPaths.empty() && rPath.lInternalPaths.size() == 1)
+            return rPath.lInternalPaths.front();
+    }
+    OUStringBuffer sPathVal(256);""")
     s = splice(s, 'OUString impl_extractBaseFromPropName(', 'PathSettings::PathInfo* PathSettings::impl_getPathAccess(', '')
     for space in ('            ', '     '):
         s = splice(s, '    const css::beans::Property&'+space+'rProp = m_lPropDesc[nHandle];',
