@@ -21743,3 +21743,44 @@ The first enumeration pays some of the deferred cost. These host figures
 describe a synthetic request mix. Verify the paired XML reader test, actual
 UNO factory getSupportedServiceNames and supportsService results, dynamic
 removal, shutdown and editor working sets with the next combined build.
+
+### Combined cppu and cppuhelper rebuild from 508
+
+The raw base program and the shipped package have different office
+service XML. Use the shipped registries for the helper and the original
+stock cppu binary for link comparison. From media251, with the original
+inputs508.sha256, inputs508 and build508 under the same stage root, run
+
+    mkdir "$work/prior"
+    git show 3a18629d6:./type-directory251.inc > "$work/prior/type-directory251.inc"
+    python3 -IB uno-batch251.py select "$stage" "$work/prior" "$work/reference"
+
+Transfer the resulting reference directory with the current replay
+recipes. Keep query-bases.py, query-bases251.hxx and service-catalog.inc
+in the parent of media251. In the configured builder, use absolute paths
+for the reference, a fresh output path and the same build inputs as 508.
+
+    python3 -IB "$media/uno-batch251.py" build "$reference" "$out" \
+        "$idl344/build/trial" "$forward362/trial" "$catalog413/commands" \
+        "$catalog310" "$types320" "$base508"
+
+The prior type links must reproduce all four inputs. Of the 26 helper
+trial objects only typemanager and servicemanager should change. Compare
+the XML parser against the prior generated manager. Verify the header
+hierarchy and directory, neighboring providers, frame links, interfaces
+and installed name banks. Review the reported helper digest before
+updating the registry pin in shared-unwind251.py. Copy only the six files
+listed in overlay/SHA256SUMS to the corresponding paths of a fresh input
+copy. Keep both baseline files unchanged. After normal integrated staging
+run the following against the resulting tree.
+
+    python3 -IB uno-batch251.py staged "$reference" "$out/overlay" "$tree"
+
+Host preparation checked the archived 508 pair against both manifests,
+including 318 and 2,104 exception frame records and the shipped text.
+The preceding 506 to 508 helper changes passed the three interface
+comparisons. Reusing unchanged code or substituting control text for
+shared text failed for both libraries. The selected type data passed
+the directory test with 4,315 names and the hierarchy test with 2,984,256
+pairs. The combined cross-link, staged check and guest measurements
+remain outstanding.
