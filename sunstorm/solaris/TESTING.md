@@ -21036,3 +21036,29 @@ at 75 percent occupancy it increased from 7,381 to 8,000. These counts
 use the previous fixture hash as the control. Actual guest order, CPU,
 code generation, paging and memory effects await the integrated build.
 No slots or cache entries were removed.
+
+Integrating the type directory with the next desktop batch
+
+The 508 registry rebuild produces cppuhelper. The weak directory lives
+in cppu, under runtime/services, so reusing the 508 service inputs would
+silently omit the new directory. In an empty cross-build output directory
+use the same provider and original program as the full service recipe.
+
+    bash "$media/service-unwind251.sh" --types-only \
+        "$inputs/runtime/standard/shared" "$inputs/base/libreoffice/program"
+
+Run once with the previous directory include and once with the candidate
+using the same build tree. Require the prior four stripped links to match
+the verified inputs. The recipe checks the stock baseline against the base
+program. Retain that baseline and replace libuno_cppu.so.3 in control,
+unwind and shared under runtime/services in a fresh input copy. Require
+a changed .text in all three and compare the staged .text with the shared
+link after the ordinary SS2 checks. Preserve the independent cppuhelper
+and desktop changes in the same batch.
+
+The host checked the 508 stock baseline against the original program,
+the three frame variants and equality of staged and shared .text. A shell
+routing check with stand-ins for cross tools exposed an empty flags array
+under Bash 3.2 nounset. After the fix it recorded 4 type links alone and
+26 direct UNO links in full mode, including both wrapped type links and
+one read-only frame link. No new SPARC binaries were built in this check.

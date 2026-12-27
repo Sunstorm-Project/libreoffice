@@ -3,8 +3,13 @@
 # In a fresh directory, build the early UNO clients and the local file
 # provider with the package's existing private unwinder.
 set -euo pipefail
+types_only=0
+if [[ ${1:-} == --types-only ]]; then
+    types_only=1
+    shift
+fi
 if [[ $# != 2 ]];then
-    echo "Usage: $0 SHARED_RUNTIME_DIR BASE_PROGRAM_DIR" >&2
+    echo "Usage: $0 [--types-only] SHARED_RUNTIME_DIR BASE_PROGRAM_DIR" >&2
     exit 2
 fi
 base=$(cd "$2" && pwd)
@@ -19,10 +24,17 @@ python3 -IB "$recipes/type-directory251.py" "$dest/types"
 cppu=libuno_cppu.so.3
 link_uno251 "$cppu" "workdir/LinkTarget/Library/$cppu.objectlist" "$dest/baseline/$cppu" "${deps[0]}"
 sparc-sun-solaris2.7-strip --strip-unneeded "$dest/baseline/$cppu"
+cmp "$base/$cppu" "$dest/baseline/$cppu"
 xml=libxmlreaderlo.so
-python3 -IB "$recipes/xml-reader251.py" "$dest/xml"
-link_uno251 "$xml" "workdir/LinkTarget/Library/$xml.objectlist" "$dest/baseline/$xml" "${deps[0]}"
-sparc-sun-solaris2.7-strip --strip-unneeded "$dest/baseline/$xml"
+if (( types_only )); then
+    names=("$cppu")
+else
+    names=()
+    while read -r name; do names+=("$name"); done <"$recipes/service-unwind251.list"
+    python3 -IB "$recipes/xml-reader251.py" "$dest/xml"
+    link_uno251 "$xml" "workdir/LinkTarget/Library/$xml.objectlist" "$dest/baseline/$xml" "${deps[0]}"
+    sparc-sun-solaris2.7-strip --strip-unneeded "$dest/baseline/$xml"
+fi
 for mode in control unwind shared;do
     runtime=${deps[0]}
     flags=()
@@ -33,16 +45,17 @@ for mode in control unwind shared;do
     if [[ $mode == shared ]];then
         flags+=(-Wl,-T,"$recipes/readonly-frames251.ld")
     fi
-    while read -r name;do
+    for name in "${names[@]}"; do
         if [[ $name == libucpfile1.so || $name == libicu*.so.78 ]];then continue;fi
         list=workdir/LinkTarget/Library/$name.objectlist
         if [[ $name == "$cppu" ]]; then list=$dest/types/objects; fi
         if [[ $name == "$xml" ]]; then list=$dest/xml/objects; fi
         link_uno251 "$name" "$list" \
-            "$dest/$mode/$name" "$runtime" "${flags[@]}"
-    done <"$recipes/service-unwind251.list"
+            "$dest/$mode/$name" "$runtime" ${flags[@]+"${flags[@]}"}
+    done
 done
-python3 -B - "$recipes" "$dest" "$provider" <<'PY'
+if (( ! types_only )); then
+    python3 -B - "$recipes" "$dest" "$provider" <<'PY'
 import os
 from pathlib import Path
 import sys
@@ -63,10 +76,11 @@ for mode in ('control', 'unwind', 'shared'):
     if desk.link(name, dest/mode):
         raise RuntimeError((desk.logs/name).read_text()[-1500:])
 PY
-(cd "$dest" && bash "$recipes/service-icu251.sh" "$(dirname "$provider")" "$base")
-while read -r name;do
+    (cd "$dest" && bash "$recipes/service-icu251.sh" "$(dirname "$provider")" "$base")
+fi
+for name in "${names[@]}"; do
     if [[ $name == libicu*.so.78 ]];then continue;fi
     for mode in control unwind shared;do
         sparc-sun-solaris2.7-strip --strip-unneeded "$dest/$mode/$name"
     done
-done <"$recipes/service-unwind251.list"
+done
