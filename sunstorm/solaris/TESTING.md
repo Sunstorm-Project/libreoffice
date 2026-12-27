@@ -22519,3 +22519,21 @@ constructed one identifier per visible entry and reused it on repeat access.
 A separate zero-column scan refreshed both previously observed links, with
 two target lookups for five links. The fixture uses integer path tokens and
 mock UNO interfaces. Test escaped URLs and invalid parent paths on Solaris.
+
+### Directory property snapshots
+
+The same host property probe now populates six fields on each of 1,000
+unobserved paths with the default schema. Each retains seven values
+(including the nonvoid default) and a mask after packing. All 15 property
+records per path are released. Reverse traversal restores each path's own
+values. Another 256 combinations test voids, explicit changes to a nonvoid
+default and pending descriptors. Observers, persistent views, changed states
+and custom definitions keep the full set. Rename and clear exercise the
+packed representation. The listing probe simulates the property store,
+while the separate property probe runs the generated packing methods with
+the upstream sorted vector and mock UNO values.
+
+On Solaris compare heap retention after closing a large folder, CPU cost
+of revisiting it and behavior of partially refreshed properties, rename
+notifications and saves. Packing adds work during scans and two fields
+to each path. These host counts do not establish target memory savings.

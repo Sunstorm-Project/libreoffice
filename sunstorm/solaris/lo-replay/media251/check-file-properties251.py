@@ -26,7 +26,8 @@ def test(src, include, tmp, candidate):
     start = header.index('            PropertySet properties;')
     fields = header[start:header.index('            std::vector< Notifier* > notifier;',start)]
     if candidate:
-        for signature in ('static const uno::Any& fileValue251(', 'static void fillRow251('):
+        for signature in ('void TaskManager::UnqPathData::compact251(',
+                          'void TaskManager::UnqPathData::restore251(', 'static const uno::Any& fileValue251(', 'static void fillRow251('):
             start = body.index(signature)
             methods += '\n' + body[start:body.index('\n}',start)+2]
         row = '    fillRow251(it->second, properties, seq, creatable251_);'
@@ -60,12 +61,17 @@ namespace css {
 namespace ucb { using ContentInfo = int; }
 namespace uno {
 using Type = std::string;
-using Any = std::string;
+struct Any: std::string {
+    using std::string::string;
+    Any(const std::string& v):std::string(v){}
+    bool hasValue() const {return !empty();}
+};
 template<class T> struct Sequence: std::vector<T> {
     using std::vector<T>::vector;
     T* getArray() { return this->data(); }
     bool hasElements() const { return !this->empty(); }
-    operator std::string() const { return this->empty() ? "empty" : "both"; }
+    const T* getConstArray() const {return this->data();}
+    operator Any() const { return this->empty() ? "empty" : "both"; }
 };
 }
 namespace beans { struct Property { OUString Name; }; }
@@ -81,6 +87,7 @@ public:
     struct UnqPathData {
 ''' + fields + r'''
         std::vector<Notifier*> notifier;
+        struct View {bool live=false; bool is() const {return live;}} xS,xC,xA;
     };
     static inline int calls = 0;
     static inline bool descriptorFail = false;
@@ -94,7 +101,12 @@ public:
     PropertySet m_aDefaultProperties;
     ContentMap m_aContent;
     bool fail = false;
-    void load(ContentMap::iterator, bool create) {
+    void load(ContentMap::iterator it, bool create) {
+#ifdef TRIAL
+        it->second.restore251(m_aDefaultProperties);
+#else
+        (void)it;
+#endif
         assert(!create);
         if (fail) throw 1;
     }
@@ -230,10 +242,53 @@ int main() {
     assert(t.calls==2);
     {
         auto& m_aContent=t.m_aContent;
+        auto& m_aDefaultProperties=defaults;
+        for(int j=0;j<1000;++j) {
+            auto& data=m_aContent.at("file"+std::to_string(j));
+            for(int k=0;k<6;++k)
+                find(data.properties,"prop"+std::to_string(k))->setValue(std::to_string(j+k));
+            data.compact251(defaults);
+            assert(data.properties.empty() && data.saved251.size()==7);
+        }
+        for(int j=999;j>=0;--j) {
+            auto it=t.insertDefaultProperties(guard,"file"+std::to_string(j));
+            for(int k=0;k<6;++k)
+                assert(find(it->second.properties,"prop"+std::to_string(k))->getValue()==std::to_string(j+k));
+        }
+        auto& snapshot=t.insertDefaultProperties(guard,"snapshot")->second;
+        auto pack=[&]{snapshot.compact251(defaults);};
+        for(unsigned bits=0;bits<256;++bits) {
+            for(unsigned j=0;j<8;++j)
+                snapshot.properties[j].setValue(bits&(1u<<j)?"present":"");
+            t.commit(m_aContent.find("snapshot"),true,true);
+            pack();
+            assert(snapshot.properties.empty() && snapshot.savedMask251);
+            assert(snapshot.saved251.size()==1+__builtin_popcount(bits&254));
+            t.insertDefaultProperties(guard,"snapshot");
+            assert(snapshot.properties.size()==15 && snapshot.saved251.empty());
+            for(unsigned j=0;j<8;++j)
+                assert(snapshot.properties[j].getValue()==(bits&(1u<<j)?"present":""));
+            assert(describe(m_aContent.find("snapshot"))=="both");
+        }
+        snapshot.notifier.push_back(nullptr);
+        pack();
+        assert(!snapshot.savedMask251);
+        snapshot.notifier.clear();
+        for(auto view:{&snapshot.xA,&snapshot.xC,&snapshot.xS}) {
+            view->live=true;
+            pack();
+            assert(!snapshot.savedMask251);
+            view->live=false;
+        }
+        m_aContent.at("b").compact251(defaults);
+        assert(!local.empty());
+        m_aContent.at("a").compact251(defaults);
+        assert(!custom.empty());
         using Notifier = TaskManager::Notifier;
         using UnqPathData = TaskManager::UnqPathData;
         t.insertDefaultProperties(guard,"source");
         t.commit(m_aContent.find("source"),true,true);
+        m_aContent.at("source").compact251(defaults);
         m_aContent.max_load_factor(0.125f);
         auto buckets=m_aContent.bucket_count();
         const OUString aOldName="source", aNewName="dest";
@@ -245,6 +300,7 @@ int main() {
         auto it=m_aContent.find(aNewName);
         assert(describe(it)=="both");
         t.commit(it,false,true);
+        it->second.compact251(defaults);
 ''' + clear + r'''
         t.insertDefaultProperties(guard,aNewName);
         assert(describe(m_aContent.find(aNewName)).empty());

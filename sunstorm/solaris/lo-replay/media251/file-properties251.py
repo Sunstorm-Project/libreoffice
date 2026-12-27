@@ -223,6 +223,7 @@ def property_sources(src):
 def overlay(src, dest):
     sources = property_sources(src)
     runpy.run_path(str(Path(__file__).with_name('file-listing251.py')))['apply'](sources,replace)
+    runpy.run_path(str(Path(__file__).with_name("file-snapshots251.py")))["apply"](sources,replace)
     dest.mkdir(parents=True)
     for name,text in sources.items():
         (dest/name).write_text(text)

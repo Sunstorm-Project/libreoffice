@@ -102,7 +102,14 @@ struct XRow_impl:sdbc::XRow {
     XRow_impl(TaskManager*,const uno::Sequence<uno::Any>& values):XRow{values.n} {++made;}
 };
 struct TaskManager {
-    using ContentMap=std::unordered_map<int,int>;
+    struct Status {
+        int value;
+        Status(int v):value(v){}
+        operator int() const {return value;}
+        void compact251(int) {}
+    };
+    using ContentMap=std::unordered_map<int,Status>;
+    int m_aDefaultProperties=0;
     ContentMap m_aContent;
     std::mutex m_aMutex;
     int creatable251_=0,loads=0,bad=-1;
@@ -206,7 +213,7 @@ int main() {
             if (!columns) assert(!value->value && value==set.m_aItems.front().values);
             else assert(value->value==task.m_aContent.at(i));
 #else
-            assert(set.m_aItems[set.m_nRow]->value==(columns?task.m_aContent.at(i):0));
+            assert(set.m_aItems[set.m_nRow]->value==(columns?task.m_aContent.at(i).value:0));
 #endif
             if (columns) assert((task.m_aContent.at(i)==osl::FileStatus::Regular)==regular);
         }
