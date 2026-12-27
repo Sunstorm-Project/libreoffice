@@ -82,7 +82,17 @@ static osl::FileStatus::Type fileKind251(const osl::FileStatus& status, sal_Int6
     last = directory.index('        insertDefaultProperties( aGuard, aUnqPath );',first)
     if directory[first:last].count('aIsRegular')!=3:
         raise ValueError('review directory row filter')
-    directory = directory[:first]+'''    sal_Int64 size251;
+    directory = directory[:first]+'''    // An unfiltered URL scan needs target status only for observed paths.
+    if (mode251 == ucb::OpenMode::ALL && !properties.getLength())
+    {
+        std::unique_lock guard251(m_aMutex);
+        if (m_aContent.find(aUnqPath) == m_aContent.end())
+        {
+            include251 = true;
+            return true;
+        }
+    }
+    sal_Int64 size251;
     const auto kind251 = fileKind251(aFileStatus, size251);
     const bool regular = kind251 == osl::FileStatus::Regular;
     include251 = mode251 == ucb::OpenMode::DOCUMENTS ? regular
@@ -155,3 +165,68 @@ static osl::FileStatus::Type fileKind251(const osl::FileStatus& status, sal_Int6
     if any(s in result+code for s in ('m_aUnqPath','m_aIdents','ItemSet','IdentSet','IsRegular')):
         raise ValueError('unexpected result set consumer')
     sources.update({'filtask.hxx':header,'filtask.cxx':body,'filrset.hxx':result,'filrset.cxx':code})
+    identifiers(sources,replace)
+
+
+def identifiers(sources,replace):
+    # Conversion to a system path is a validation step. Only getParent
+    # consumes its error. The identifier itself always returns the input URL.
+    task = sources['filtask.cxx']
+    validation = '''bool TaskManager::getUrlFromUnq( const OUString& Unq,OUString& Url )
+{
+    bool err = osl::FileBase::E_None != osl::FileBase::getSystemPathFromFileURL( Unq,Url );
+
+    Url = Unq;
+
+    return err;
+}'''
+    if validation not in task or 'if( err )' not in sources['bc.cxx'].split(
+            'TaskManager::getUrlFromUnq( ParentUnq, ParentUrl );')[1][:30]:
+        raise ValueError('review file URL validation')
+    sources['filtask.cxx'] = replace(task,'''void
+TaskManager::getScheme( OUString& Scheme )
+{
+  Scheme = "file";
+}
+''','')
+    sources['filtask.hxx'] = replace(sources['filtask.hxx'],'''    public:
+        // Miscellaneous:
+        // Methods for "writeComponentInfo" and "createComponentFactory"
+
+        static void getScheme( OUString& Scheme );
+''','')
+    header = replace(sources['filid.hxx'],'''        FileContentIdentifier( const OUString& aUnqPath,
+                               bool IsNormalized = true );''',
+                     '        explicit FileContentIdentifier( const OUString& aUnqPath );')
+    sources['filid.hxx'] = replace(header,'        OUString m_aProviderScheme;\n','')
+    sources['prov.cxx'] = replace(sources['prov.cxx'],'FileContentIdentifier( ContentId,false )',
+                                 'FileContentIdentifier( ContentId )')
+    ident = replace(sources['filid.cxx'],'''    const OUString& aUnqPath,
+    bool IsNormalized )
+{
+    if( IsNormalized )
+    {
+        fileaccess::TaskManager::getUrlFromUnq( aUnqPath,m_aContentId );
+    }
+    else
+    {
+        m_aContentId = aUnqPath;
+    }
+    TaskManager::getScheme( m_aProviderScheme );
+}''','''    const OUString& aUnqPath )
+    : m_aContentId(aUnqPath)
+{
+}''')
+    if 'FileContentIdentifier::getContentIdentifier()\n{\n    return m_aContentId;\n}' not in ident:
+        raise ValueError('review file identifier spelling')
+    sources['filid.cxx'] = replace(ident,'return m_aProviderScheme;', 'return u"file"_ustr;')
+    sources['filrset.cxx'] = replace(sources['filrset.cxx'],'''    uno::Reference< ucb::XContentIdentifier > xContentId
+        = queryContentIdentifier();
+
+    if( xContentId.is() )
+        return xContentId->getContentIdentifier();
+    else
+        return OUString();''','''    std::unique_lock aGuard(m_aMutex);
+    if (0 <= m_nRow && m_nRow < sal::static_int_cast<sal_Int32>(m_aItems.size()))
+        return m_aItems[m_nRow].path;
+    return OUString();''')

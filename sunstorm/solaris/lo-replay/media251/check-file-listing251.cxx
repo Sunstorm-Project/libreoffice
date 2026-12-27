@@ -35,11 +35,12 @@ struct SQLException { template<class... T> SQLException(T...) {} };
 }
 namespace ucb {
 namespace OpenMode {enum { ALL, DOCUMENTS, FOLDERS }; }
-struct XContentIdentifier {int path;};
+struct XContentIdentifier {int path; int getContentIdentifier() const {return path;}};
 }
 namespace css {namespace uno=::uno; namespace beans=::beans; namespace sdbc=::sdbc; namespace ucb=::ucb;}
+int objects;
 struct FileContentIdentifier : ucb::XContentIdentifier {
-    explicit FileContentIdentifier(int url):XContentIdentifier{url}{}
+    explicit FileContentIdentifier(int url):XContentIdentifier{url}{++objects;}
 };
 enum {osl_FileStatus_Mask_Type=1,osl_FileStatus_Mask_FileURL=2,
       osl_FileStatus_Mask_LinkTargetURL=4,osl_FileStatus_Mask_FileSize=8};
@@ -152,9 +153,11 @@ struct XResultSet_impl {
 #endif
     }
     void isFinalChanged(std::unique_lock<std::mutex>&) {}
+    OUString queryContentIdentifierString();
     bool OneMore(std::unique_lock<std::mutex>&);
     uno::Reference<ucb::XContentIdentifier> queryContentIdentifier();
 };
+// STRING
 // NEXT
 // ID
 int main() {
@@ -170,6 +173,22 @@ int main() {
         while(set.OneMore(lock)) {}
         assert(!set.m_nIsOpen && !set.OneMore(lock));
         lock.unlock();
+        objects=0;
+        assert(!set.queryContentIdentifierString());
+        for(int pass=0;pass<2;pass++) {
+            int index=0;
+            for(int i=0;i<10000;i++) {
+                const int k=i%10;
+                if(k==9 || (mode!=ucb::OpenMode::ALL &&
+                    (mode==ucb::OpenMode::DOCUMENTS)!=(k<2 || k==4))) continue;
+                set.m_nRow=index++;
+                assert(set.queryContentIdentifierString()==i);
+            }
+            set.m_nRow=index;
+            assert(!set.queryContentIdentifierString() && !set.queryContentIdentifier().is());
+            assert(objects==(TRIAL?0:index));
+        }
+        int stringObjects=objects;
         int count=0;
         for (int i=0;i<10000;i++) {
             int k=i%10;
@@ -181,6 +200,7 @@ int main() {
             set.m_nRow=count++;
             auto id=set.queryContentIdentifier();
             assert(id->path==i && id==set.queryContentIdentifier());
+            assert(set.queryContentIdentifierString()==i);
 #if TRIAL
             auto value=set.m_aItems[set.m_nRow].values;
             if (!columns) assert(!value->value && value==set.m_aItems.front().values);
@@ -190,13 +210,27 @@ int main() {
 #endif
             if (columns) assert((task.m_aContent.at(i)==osl::FileStatus::Regular)==regular);
         }
-        assert(made==(TRIAL?(columns?count:1):9000) && set.callbacks==count && osl::resolves==(TRIAL?5000:10000));
+        assert(made==(TRIAL?(columns?count:1):9000) && set.callbacks==count && osl::resolves==(TRIAL?(!columns && mode==ucb::OpenMode::ALL ? 0:5000):10000));
         assert(task.m_aContent.at(0)==osl::FileStatus::Regular && task.m_aContent.at(2)==osl::FileStatus::Directory);
         assert(task.loads==(TRIAL?(columns?count+(mode!=ucb::OpenMode::ALL):2):9000));
-        std::printf("trial %d columns %d mode %d visible %d built %d retained paths %zu target lookups %d\n",TRIAL,columns,mode,count,made,task.m_aContent.size(),osl::resolves);
+        assert(objects==count);
+        std::printf("trial %d columns %d mode %d visible %d built %d retained paths %zu target lookups %d string objects %d\n",TRIAL,columns,mode,count,made,task.m_aContent.size(),osl::resolves,stringObjects);
     }
     TaskManager task;
     XResultSet_impl set(&task);
+    {
+        TaskManager tracked;
+        tracked.m_aContent={{4,-1},{5,-1}};
+        XResultSet_impl urls(&tracked);
+        urls.m_sProperty.n=0;
+        urls.m_aFolder.limit=9;
+        osl::resolves=0;
+        std::unique_lock guard(urls.m_aMutex);
+        while(urls.OneMore(guard)) {}
+        assert(tracked.m_aContent.at(4)==osl::FileStatus::Regular);
+        assert(tracked.m_aContent.at(5)==osl::FileStatus::Directory);
+        assert(osl::resolves==(TRIAL?2:10));
+    }
     task.bad=2;
     std::unique_lock lock(set.m_aMutex);
     assert(set.OneMore(lock) && set.OneMore(lock));

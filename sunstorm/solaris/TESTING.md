@@ -22491,8 +22491,8 @@ Every getter checks bounds before changing the row's null state.
 The host sanitizer probe ran the prior and new directory loops against
 the same simulated 10,000 entries, including 1,000 failed status reads,
 5,000 links and two already observed paths. Each prior scan constructed
-9,000 rows, retained 9,000 paths and made 10,000 target lookups. Each
-new scan made 5,000 target lookups. Both versions returned the same
+9,000 rows, retained 9,000 paths and made 10,000 target lookups. The unfiltered zero-column scan now skips all target lookups in this
+fixture. The five other scans each made 5,000 target lookups. Both versions returned the same
 ordered identifiers, counts and requested file classifications.
 
 | Request | Visible entries | New row objects | Retained paths |
@@ -22511,3 +22511,11 @@ overrides, descriptor creation, copies and moves. Confirm the actual UNO
 and Solaris behavior with file pickers, repeated scans, link changes,
 subsequent property writes and document saves. The frequency of these
 scan modes at startup and savings in process memory remain unmeasured.
+
+Two string-only traversals of the unfiltered cursor formerly constructed
+9,000 identifier objects in the host fixture. The generated cursor returned
+the same ordered URLs without creating any. The subsequent object traversal
+constructed one identifier per visible entry and reused it on repeat access.
+A separate zero-column scan refreshed both previously observed links, with
+two target lookups for five links. The fixture uses integer path tokens and
+mock UNO interfaces. Test escaped URLs and invalid parent paths on Solaris.

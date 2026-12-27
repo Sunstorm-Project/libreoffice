@@ -25,6 +25,8 @@ def test(root,trial):
     task,header,rows,result = [sources[key] for key in
         ('filtask.cxx','filtask.hxx','filrset.cxx','filrset.hxx')]
     if trial:
+        assert 'friend class XResultSet_impl;' in header
+        assert 'static void\n        getMaskFromProperties(' in header
         assert task.count('getMaskFromProperties( n_Mask,properties );')==1
         assert rows.count('TaskManager::getMaskFromProperties(m_statusMask251, m_sProperty);')==1
         assert task.count('fileKind251(aFileStatus, size251)')==2
@@ -45,6 +47,7 @@ def test(root,trial):
             'KIND':kind, 'COMMIT':commit,
             'DIRECTORY':method(task,'bool\nTaskManager::getv(\n'),
             'NEXT':method(rows,'bool\nXResultSet_impl::OneMore('),
+            'STRING':method(rows,'OUString SAL_CALL\nXResultSet_impl::queryContentIdentifierString()'),
             'ID':method(rows,'uno::Reference< ucb::XContentIdentifier > SAL_CALL\nXResultSet_impl::queryContentIdentifier()')
     }.items():
         token = '// '+name
