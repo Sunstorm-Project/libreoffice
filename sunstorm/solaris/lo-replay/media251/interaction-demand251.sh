@@ -23,11 +23,15 @@ cc=sparc-sun-solaris2.7-gcc
 crt() { "$cc" -print-file-name="$1.o"; }
 name=libsstinteraction.so
 echo '{ global: sst_interaction_handler_v1; local: *; };' > "$out/exports.map"
-"$cc" -mcpu=v7 -nostdlib -L"$u/lib" -Wl,--eh-frame-hdr,-rpath-link,"$u/lib:$o" \
+cmd=("$cc" -mcpu=v7 -nostdlib -L"$u/lib" -Wl,--eh-frame-hdr,-rpath-link,"$u/lib:$o" \
  $(cat /out/media251/mutex/wrap.flags) -Wl,--wrap=sem_trywait -shared -Wl,-soname,"$name",-z,defs,-z,text \
  -Wl,--version-script="$out/exports.map" "$(crt crti)" "$(crt crtbeginS)" "$out/handler.o" "$core" "$o/libuno_cppuhelpergcc3.so.3" \
  "$o/libuno_cppu.so.3" "$o/libuno_sal.so.3" "$o/libstdc++.so.6" "$o/libsolcompat.so.1" \
  -lposix4 -lpthread -lthread -ldl -lnsl -lsocket -lm -lc -lw -lgcc_eh -lgcc \
- "$(crt crtendS)" "$(crt crtn)" -o "$out/$name"
+ "$(crt crtendS)" "$(crt crtn)" -o "$out/$name")
+"${cmd[@]}"
+if [[ -n ${SST251_PRIVATE_OUTPUT:-} ]]; then
+    python3 -IB "$m/private-unwind251.py" "$name" "${cmd[@]}"
+fi
 sparc-sun-solaris2.7-strip --strip-unneeded "$out/$name"
 wc -c "$out/$name"

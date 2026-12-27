@@ -89,7 +89,7 @@ def start_for(name, objects):
     return [objects[0], runs, *objects[1:]]
 
 
-def link(n, output=None, *, omit=(), soname=None):
+def link(n, output=None, *, omit=(), soname=None, replay=None):
     info=sp.check_output(['readelf','-d',old/n],text=True)
     libs=[o/'libx251.so'] if n=='libvclplug_genlo.so' else []
     fallback=[]
@@ -146,6 +146,8 @@ def link(n, output=None, *, omit=(), soname=None):
     with (logs/n).open('w') as f:
         print('provisional',*fallback,file=f,flush=True)
         if sp.call(cmd,stderr=f,stdout=f): return n
+    if replay is not None:
+        replay(soname or n, cmd)
     target.replace(dest/n)
 if __name__=='__main__':
     advice=os.getenv('SST251_ADVICE')=='1'

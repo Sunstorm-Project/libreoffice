@@ -77,7 +77,7 @@ def arguments(argv):
         ('class-runtime', 'desktop/control'), ('desktop-name-order', 'desktop/names.order'),
         ('runtime-exports', 'runtime/exports'), ('shared-unwind', 'runtime/standard'),
         ('service-unwind', 'runtime/services'), ('document-links', 'runtime/documents'),
-        ('registry-unwind', 'runtime/registry'),
+        ('registry-unwind', 'runtime/registry'), ('private-unwind', 'runtime/private'),
         ('font-unwind', 'runtime/fonts'), ('shared-fonts', 'graphics/shared-fonts'),
         ('installed-fonts', 'graphics/fonts'), ('graphics-calls', 'graphics/calls'),
         ('drawing-order', 'graphics/ordered'), ('glyph-slots', 'graphics/glyphs'),
@@ -569,6 +569,11 @@ def assemble(args):
                                         require, args.font_unwind, args.service_unwind,
                                         args.document_links, args.registry_unwind):
                 paths[program/name] = digest(out/program/name)
+        if args.private_unwind:
+            require(args.shared_unwind and args.compact_sal and args.interaction_handler,
+                    'Private runtime clients require their matching controls')
+            clients = runpy.run_path(str(here/'private-unwind251.py'))
+            clients['stage'](args.private_unwind, out, paths, unwind, audit, replace)
         if args.spelling:
             require(args.shared_unwind, 'Spelling requires the shared runtime baseline')
             spelling = runpy.run_path(str(here/'hunspell251.py'))

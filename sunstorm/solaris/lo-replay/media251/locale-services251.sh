@@ -44,10 +44,14 @@ spec=runpy.run_path('locale-services251.py')
 import desktop251 as d
 d.logs=out
 pool=spec['pool']
+replay = None
+if 'SST251_PRIVATE_OUTPUT' in os.environ:
+    replay = runpy.run_path(str(out/'private-unwind251.py'))['build']
 for label,output in [('main',pool),('impl',spec['provider'])]:
     d.liblists[pool]=out/(label+'.list')
     folder=out/label
-    if d.link(pool,folder,soname=output,omit={'libicui18n.so.78'} if label=='main' else set()):
+    if d.link(pool, folder, soname=output, replay=replay if label=='impl' else None,
+              omit={'libicui18n.so.78'} if label=='main' else set()):
         raise RuntimeError((out/pool).read_text()[-1600:])
     (out/'linked').mkdir(exist_ok=True)
     (folder/pool).replace(out/'linked'/output)

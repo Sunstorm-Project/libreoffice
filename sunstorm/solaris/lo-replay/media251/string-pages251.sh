@@ -105,9 +105,14 @@ for variant in control candidate; do
     if [[ $variant == candidate && -n ${SST251_STRING_TRACE_HELPER:-} ]]; then
         deps=("$SST251_STRING_TRACE_HELPER" "${deps[@]}")
     fi
-    "$cc" "${link[@]}" "${extra[@]}" -Wl,--wrap=dlsym -shared -Wl,-soname,libuno_sal.so.3,-z,defs,-z,text,--version-script=/src/sal/util/sal.map \
+    cmd=("$cc" "${link[@]}" "${extra[@]}" -Wl,--wrap=dlsym -shared -Wl,-soname,libuno_sal.so.3,-z,defs,-z,text,--version-script=/src/sal/util/sal.map \
         "$(crt crti)" "$(crt crtbeginS)" @"$objects" /tmp/check/workdir/LinkTarget/StaticLibrary/libzlib.a \
-        "${deps[@]}" "$(crt crtendS)" "$(crt crtn)" -o "$variant.so"
+        "${deps[@]}" "$(crt crtendS)" "$(crt crtn)" -o "$variant.so")
+    "${cmd[@]}"
+    if [[ $variant == candidate && -n ${SST251_PRIVATE_OUTPUT:-} ]]; then
+        test -z "${SST251_STRING_TRACE_HELPER:-}"
+        python3 -IB "$recipes/private-unwind251.py" libuno_sal.so.3 "${cmd[@]}"
+    fi
     if [[ $variant == candidate ]]; then sparc-sun-solaris2.7-strip --strip-unneeded "$variant.so"; fi
 done
 cmp control.so "${SST251_CONTROL:?}"

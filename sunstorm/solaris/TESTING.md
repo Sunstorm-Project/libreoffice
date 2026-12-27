@@ -21062,3 +21062,41 @@ routing check with stand-ins for cross tools exposed an empty flags array
 under Bash 3.2 nounset. After the fix it recorded 4 type links alone and
 26 direct UNO links in full mode, including both wrapped type links and
 one read-only frame link. No new SPARC binaries were built in this check.
+
+Sharing the exception runtime in SAL, interaction and calendar links
+
+In run 507 the three editors read the pipewake SAL and the interaction
+library. Calendar reads were confined to Calc. The files accounted for
+14487552, 2211840 and 172032 bytes across all operations respectively.
+These totals include unrelated code in the same images and read-ahead.
+All three controls already require libstdc++.so.6 and import
+dl_iterate_phdr. Their exception tables contain 1028, 156 and 394
+records respectively. Only SAL already has read-only frames.
+
+For the combined cross build set SST251_PRIVATE_RUNTIME to the absolute
+runtime/standard/shared/libstdc++.so.6 path and SST251_PRIVATE_OUTPUT to
+one fresh absolute output directory shared by the three recipes. Use the
+untraced 490 string-pages251.sh build with SST251_READONLY_FRAMES=1,
+the original interaction-demand251.sh core link and the locale-services251.sh
+table build. Include private-unwind251.py and readonly-frames251.ld next
+to the recipes and use the current desktop251.py for the locale link.
+Unset SST251_SHARED_UNWIND when building the controls. Supply all three
+output subdirectories as runtime/private in the fresh SS2 inputs. Retain
+the existing native and libraries inputs for byte comparisons. The
+unmodified program SAL for standalone utilities remains separate.
+
+The stage requires identical stripped controls and verifies the wrapped
+and read-only links using the service frame checks. It requires 26028
+fewer text bytes per client, equal dependency order, the existing public
+contract and only the reviewed import changes. The launcher still selects
+the pipewake SAL. Neither optional provider is linked into the desktop.
+
+Host checks used bash -n on the three build scripts and
+
+    python3 -IB check-private-unwind251.py "$inputs508"
+
+The command fixtures, three actual control frame tables and eleven
+existing shared service triples passed. The three new cross links,
+exception propagation through each client, first and repeated use,
+missing-provider errors, and integrated 16 MiB paging remain unverified.
+The required link delta is a prediction, with no credit for RAM savings.
