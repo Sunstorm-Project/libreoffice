@@ -58,8 +58,39 @@ int main(){
         for(int j=0;j<1000;++j) assert(!cat.first(data,absent));
         auto miss=std::clock();
         assert(count==cat.opened);
-        std::cout<<count<<" "<<initialNodes<<" "<<data.namedImplementations.size()<<" "<<indexed-begin<<" "<<init-indexed<<" "<<listed-init<<" "<<opened-listed<<" "
-                 <<repeat-opened<<" "<<miss-repeat<<" "<<CLOCKS_PER_SEC<<'\n';
+        size_t aliases=0,units=0;
+        for(auto const& entry:cat.active) for(auto const& alias:entry->services){
+            ++aliases;
+            if(alias!=entry->name) units+=alias.size();
+        }
+        const auto finalNodes=data.namedImplementations.size();
+        auto providers=[&](){
+            size_t total=0;
+            for(unsigned n=0;n<100;++n) {
+                auto const& row=input[(n*89)%input.size()];
+                if(row.kind!='S') continue;
+                D::Providers entries;
+                cat.enumerate(data,row.id,entries);
+                assert(entries.size());
+                for(size_t i=0;i<entries.size();++i){
+                    auto const& list=entries[i]->services;
+                    assert(std::find(list.begin(),list.end(),row.id)!=list.end());
+                    total+=list.size();
+                }
+            }
+            return total;
+        };
+        auto startProviders=std::clock();
+        auto advertised=providers();
+        auto firstProviders=std::clock();
+        auto populated=cat.opened;
+        assert(advertised && providers()==advertised && cat.opened==populated);
+        auto repeatProviders=std::clock();
+        std::cout<<aliases<<" "<<units<<" "<<count<<" "<<initialNodes<<" "<<finalNodes
+                 <<" "<<advertised<<" "<<populated<<" "<<indexed-begin<<" "<<init-indexed
+                 <<" "<<listed-init<<" "<<opened-listed<<" "<<repeat-opened<<" "<<miss-repeat
+                 <<" "<<firstProviders-startProviders<<" "<<repeatProviders-firstProviders
+                 <<" "<<CLOCKS_PER_SEC<<'\n';
     }
 }
 '''
@@ -99,15 +130,18 @@ def compare(program, source, original, records, components):
                 if len(lines)!=100:
                     raise ValueError('incomplete runs')
                 for line in lines:
-                    count, initial, final, *ticks, scale = map(int, line.split())
-                    nodes[path].add((initial,final))
-                    counts.add(count)
+                    aliases, units, count, initial, final, advertised, populated, *ticks, scale = map(int, line.split())
+                    nodes[path].add((initial,final,aliases,units))
+                    counts.add((count,advertised,populated))
                     cases[path].append([v*1000000/scale for v in ticks])
         if len(counts)!=1:
             raise ValueError('first-use count changed')
-        print('Opened', counts.pop(), 'of 871, including 29 singleton owners')
+        count, advertised, populated = counts.pop()
+        print('Opened', count, 'of 871, including 29 singleton owners')
+        print('After enumeration', populated, 'opened,', advertised, 'aliases returned')
         for path, rows in cases.items():
-            (initial, final), = nodes[path]
+            (initial, final, aliases, units), = nodes[path]
+            print(path.name, 'stored aliases and nonidentity UTF-16 units', aliases, units)
             print(path.name, 'named map entries after singleton and probe', initial, final)
-            print(path.name, 'CPU us, register singleton list-if-supported first repeat-x10 absent-x1000',
+            print(path.name, 'CPU us, register singleton list-if-supported first repeat-x10 absent-x1000 providers repeat-providers',
                   *(median(col) for col in zip(*rows,strict=True)))

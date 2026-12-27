@@ -392,11 +392,40 @@ def catalog(program, collision=False):
                     + tails.compact.capacity()*sizeof(unsigned short)
                     + tails.large.capacity()*sizeof(Index) + extended.capacity()*sizeof(Slot)),
                 static_cast<unsigned long>(sizeof(installed251)+sizeof(installedTails251)));''')
-    replace('auto id = text(slot(row.first).name);',
-            'const Index begin = firstSlot(index);\n        auto id = text(slot(begin).name);')
+    replace('        auto id = text(slot(row.first).name);',
+            '''        const Index begin = firstSlot(index);
+        auto id = text(record251(begin).name);''')
     replace('std::move(symbol), row.single);', 'std::move(symbol), bool(row.single));')
-    replace('Index i = row.first+1', 'Index i = begin+1')
-    replace('Index i = begin+1; i < slots.size();', 'Index i = begin+1; i < count251();')
+    section('        for (Index i = row.first+1;', '        // The normal disposal walk',
+            '''        if (row.hasSingleton)
+            entry->singletons = namesFor251(index, begin, Singleton, entry);
+''')
+    replace('    Entry open(Data& data, Index index) {', '''    // Every alias stays in the catalog. Decode only the list required
+    // by this consumer. Keep singleton ownership ready for disposal.
+    Names namesFor251(Index index, Index begin, Kind kind, Entry const& entry) const {
+        Names result;
+        const Name idKey = record251(begin).name;
+        for (Index i = begin+1; i < count251(); ++i) {
+            const auto child = record251(i);
+            if (child.row() != index)
+                break;
+            if (child.kind() == kind)
+                result.push_back(child.name == idKey ? entry->name : text(child.name));
+        }
+        return result;
+    }
+    // Only content enumeration can publish an ImplementationWrapper.
+    // Finish its list under the manager lock before returning a provider.
+    // Full map expansion also needs the list. Neither path overwrites a
+    // published list, even if another owner keeps a factory alive.
+    Entry provider251(Data& data, Index index) {
+        auto entry = open(data, index);
+        if (entry->services.empty())
+            entry->services = namesFor251(index, firstSlot(index), Service, entry);
+        return entry;
+    }
+    Entry open(Data& data, Index index) {''')
+    replace('catalog251->open(*this, i)', 'catalog251->provider251(*this, i)')
     replace('''for (Index i = heads[bucket(name)]; i; i = slot(i-1).next) {
             const Slot& s = slot(i-1);''',
             '''for (auto it = chain(tail251(bucket(name))); it.current;) {
@@ -410,11 +439,6 @@ def catalog(program, collision=False):
         if text.count(before) != count:
             raise ValueError('review catalog chain consumer '+before)
         text = text.replace(before, after)
-    replace('const auto child = slot(i);', 'const auto child = record251(i);')
-    replace('auto id = text(slot(begin).name);', '''const Name idKey = record251(begin).name;
-        auto id = text(idKey);''')
-    # append interns every spelling, including names outside the fixed bank.
-    replace('equal(child.name, entry->name)', 'child.name == idKey')
     replace('        Index implementation = 0;', '''        const std::u16string_view query(name);
         const auto tag = query.empty() ? 0 :
             (query.size() ^ query.back() ^ (unsigned(query[query.size()/2]) << 1)) & 31;
@@ -474,7 +498,7 @@ def catalog(program, collision=False):
                 continue;
             if (key == Index(-1) ? equal(s.name, name) : key == s.name) {
                 key = s.name;
-                result.push_back(open(data, s.row()));
+                result.push_back(provider251(data, s.row()));
             }''')
     # getAvailableServiceNames requests names only. Walk the existing
     # ordered chains without building another map of empty provider lists.
@@ -612,6 +636,13 @@ def active_owners(text):
             raise ValueError('review service lifetime '+old[:60])
         text = text.replace(old, new)
 
+    # A new consumer could depend on the list before enumeration.
+    before = text.index('class ContentEnumeration:')
+    manager = text[before:]
+    if (manager.count('new ImplementationWrapper(') != 2 or
+            manager.count('impl->services') != 5 or
+            manager.count('data_.catalog251->enumerate(data_, aServiceName, impls);') != 1):
+        raise ValueError('review service name consumers')
     # Collect under the same locks as the ordinary named map. The manager
     # still swaps all ownership to clear before releasing the lock.
     start = text.index('        for (const auto& rEntry : data_.namedImplementations)')

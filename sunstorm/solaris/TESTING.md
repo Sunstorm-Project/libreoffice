@@ -21709,3 +21709,37 @@ Run check-service-xml251.sh with both linked managers. Exercise removal
 of live singleton owners and shutdown after partial startup, editing and
 save/reopen. Verify callbacks and release ordering with the real manager.
 No SPARC memory, CPU or paging change has been established.
+
+### Deferred UNO service aliases
+
+A normal lookup uses the catalog's existing service keys. Decode the
+supported-service list under the manager lock on content enumeration,
+before a factory wrapper can expose it, or during complete map expansion.
+Keep the singleton list available for disposal. Once published, the alias
+list must remain stable through repeat enumeration and expansion.
+
+Run check-service-catalog251.py against both build 508 registries with
+`--bench` and the generator from 930a05c33. The host fixture uses the
+generated Names container. ASan and UBSan covered the ordered alias lists
+after expansion, same-name and duplicate registrations, non-ASCII aliases,
+failure during the second alias decode, retry, and published list lifetime.
+
+Across 1,000 host iterations per variant, both versions opened 114 of 871
+implementations before explicit enumeration. The prior code stored 139
+service aliases, including 4,297 UTF-16 code units in names differing from
+their implementation names. The new code held no decoded service aliases
+at this point. Both reached 352 open implementations and returned 1,237
+alias occurrences during the provider workload.
+
+| Host median CPU in microseconds | Prior | Deferred |
+| --- | ---: | ---: |
+| Singleton setup | 24 | 20 |
+| First lookup workload | 56 | 35 |
+| Ten repeats | 87 | 89 |
+| First provider enumeration | 165 | 182 |
+| Repeat enumeration | 43 | 44 |
+
+The first enumeration pays some of the deferred cost. These host figures
+describe a synthetic request mix. Verify the paired XML reader test, actual
+UNO factory getSupportedServiceNames and supportsService results, dynamic
+removal, shutdown and editor working sets with the next combined build.

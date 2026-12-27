@@ -41,7 +41,12 @@ using sal_Int32 = int;
 constexpr int RTL_TEXTENCODING_ASCII_US = 0;
 struct OUString : std::u16string {
     using std::u16string::u16string;
-    OUString(const char* p, int n, int) { while (n--) push_back(*p++); }
+    static inline int failDecode = 0;
+    OUString(const char* p, int n, int) {
+        if (failDecode && !--failDecode) throw std::bad_alloc();
+        while (n--) push_back(*p++);
+    }
+    bool isEmpty() const {return empty();}
     int getLength() const { return int(size()); }
     // Used only by the older benchmark control.
     int hashCode() const { return 0; }
@@ -62,6 +67,7 @@ OString OUStringToOString(std::u16string_view name,int){
 namespace cppuhelper {
 struct ServiceManager {
     struct Data {
+''' + helpers['names'] + r'''
         struct Implementation {
             struct Origin {
                 unsigned value;
@@ -74,7 +80,7 @@ struct ServiceManager {
             OString constructorName;
             Origin origin;
             bool isSingleInstance;
-            std::vector<OUString> services,singletons;
+            Names services,singletons;
 ''' + helpers['symbols'] + r'''
             Implementation(OUString n,Origin o,OString c,bool s)
                 :name(n),constructorName(c),origin(o),isSingleInstance(s){}
@@ -95,7 +101,7 @@ int main(){
     using C = D::Catalog251;
     D data;
     auto& cat = *(data.catalog251 = std::make_shared<C>());
-    std::map<OUString,std::vector<OUString>> services,singletons;
+    std::map<OUString,std::vector<OUString>> services,singletons,advertised;
     std::map<OUString,std::string> symbols;
     std::map<OUString,unsigned> origins;
     std::map<OUString,bool> singles;
@@ -108,6 +114,7 @@ int main(){
     };
     auto bind = [&](OUString alias,bool singleton=false){
         cat.append(alias,singleton?C::Singleton:C::Service);
+        if(!singleton) advertised[current].push_back(alias);
         (singleton?singletons:services)[alias].push_back(current);
     };
     std::string kind,name,symbol,single;
@@ -379,6 +386,52 @@ int main(){
         assert(available(ix,owner).size()==2);
         assert(ix.first(owner,u"same")->origin==4);
     }
+    {
+        // Only singleton names are needed to create and dispose a singleton.
+        // Provider metadata must survive failure, repeat enumeration and
+        // catalog expansion, with exact XML order and duplicate aliases.
+        D reg;
+        auto& ix=*(reg.catalog251=std::make_shared<C>());
+        assert(ix.insert(u"factory",1,{},false));
+        ix.append(u"factory",C::Service);
+        ix.append(u"com.sun.star.frame.Desktop",C::Service);
+        ix.append(u"singleton",C::Singleton);
+        ix.append(u"com.sun.star.frame.Frame",C::Service);
+        ix.append(u"Å",C::Service);
+        ix.append(u"Å",C::Service);
+        ix.singletons(reg);
+        auto live=ix.first(reg,u"factory");
+        assert(live && live==reg.singletons.at(u"singleton")[0]);
+        assert(live->services.empty() && live->singletons.size()==1);
+        assert(ix.first(reg,u"Å")==live && live->services.empty());
+        D::Providers result;
+        OUString::failDecode=2;
+        try {ix.enumerate(reg,u"factory",result);assert(false);}
+        catch(std::bad_alloc const&) {}
+        assert(!OUString::failDecode && !result.size() && live->services.empty());
+        ix.enumerate(reg,u"factory",result);
+        assert(result.size()==1 && result[0]==live);
+        auto ptr=live->services.begin();
+        std::vector<OUString> expected{u"factory",u"com.sun.star.frame.Desktop",
+                                       u"com.sun.star.frame.Frame",u"Å",u"Å"};
+        assert(std::equal(ptr,live->services.end(),expected.begin(),expected.end()));
+        D::Providers next;
+        ix.enumerate(reg,u"Å",next);
+        assert(next.size()==2 && next[0]==live && next[1]==live);
+        reg.expand251();
+        assert(!reg.catalog251 && live->services.begin()==ptr);
+        assert(reg.services.at(u"Å").size()==2);
+    }
+    {
+        D reg;
+        auto& ix=*(reg.catalog251=std::make_shared<C>());
+        assert(ix.insert(u"wrapped",2,{},false));
+        ix.append(u"alias",C::Service);
+        auto live=ix.first(reg,u"alias");
+        assert(live && live->services.empty());
+        reg.expand251();
+        assert(reg.services.at(u"alias")[0]==live && live->services.size()==1);
+    }
     assert(cat.serviceNames251==services.size());
     auto names=available(cat,data);
     assert(names.size()==services.size() && data.namedImplementations.empty());
@@ -394,6 +447,7 @@ int main(){
     auto materialized=cat.opened;
     cat.singletons(data);
     assert(cat.opened==materialized && available(cat,data)==names);
+    cat.visitActive251([](auto const& e){assert(e->services.empty());});
     auto check = [&](auto const& expected, D::Providers const& actual){
         assert(expected.size()==actual.size());
         for(size_t j=0;j<expected.size();++j){
@@ -431,6 +485,8 @@ int main(){
     for(auto const& [key,p]:data.namedImplementations){
         assert(p->origin==origins.at(key) && p->isSingleInstance==singles.at(key));
         assert(p->constructorBytes()==symbols.at(key));
+        auto const& expected=advertised[key];
+        assert(std::equal(p->services.begin(),p->services.end(),expected.begin(),expected.end()));
     }
     for(auto const& [key,list]:services)check(list,data.services.at(key));
     for(auto const& [key,list]:singletons)check(list,data.singletons.at(key));
