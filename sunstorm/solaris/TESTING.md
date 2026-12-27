@@ -22537,3 +22537,39 @@ On Solaris compare heap retention after closing a large folder, CPU cost
 of revisiting it and behavior of partially refreshed properties, rename
 notifications and saves. Packing adds work during scans and two fields
 to each path. These host counts do not establish target memory savings.
+
+### One cross-build for the suite changes
+
+Use a clean committed lo-replay tree. The reference directory contains
+the selected uno508, docs508 and icons directories described above.
+Prepare on the host and copy the resulting kit intact to a fresh absolute
+directory in the existing cross-builder. Keep the kit outside the output.
+
+    python3 -IB suite-batch251.py prepare "$ref" "$kit"
+    python3 -IB "$kit/current/media251/suite-batch251.py" validate "$kit"
+
+On the builder use the archived glyph283 libsofficeapp.so, the Calc
+module command and split-object root used for 393, the 256 fixed
+directory and the 228 live formula directory. Use paths without spaces.
+Keep all input directories at the archived locations.
+
+    python3 -IB "$kit/current/media251/suite-batch251.py" build \
+        "$work" "$core283" "$modules" "$details/fixed" "$live"
+
+The driver enumerates missing top-level inputs before launching the
+compilers. Each recipe retains its own control and ABI checks. The five
+steps run serially with separate logs and share the existing toolchain.
+Keep the work directory for object lists and linker maps. Copy only
+transfer.tar back to a fresh host directory and extract there. Compare
+REVISION and the first inputs.tsv hash with the host kit. Use the same
+committed scripts for the combined transfer.
+
+    python3 -IB "$kit/current/media251/startup-batch251.py" combined \
+        "$received/startup" "$stage/inputs508" "$stage/inputs511" \
+        "$received/editors" "$received/panel"
+
+The transfer still requires review of the new link hashes, lookup
+refresh, package verification and a separate guest run. The first host
+kit passed both reference validators and regenerated the expected seven
+changed desktop files and private file provider sources. No cross-build
+or target measurements are implied by kit validation.
