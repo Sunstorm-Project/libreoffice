@@ -14,7 +14,10 @@ def resolve(cmd):
     return path if path in theme.namelist() else None
 data=json.load(open('toolbar251.json'))
 paths={cmd:resolve(cmd) for bars in data.values() for groups in bars.values() for group in groups for cmd in group}
-names=sorted(set(paths.values())-{None})
+missing=[cmd for cmd,path in paths.items() if not path]
+if missing:
+    raise ValueError(('missing toolbar images',missing))
+names=sorted(set(paths.values()))
 images=[]
 for name in names:
     im=Image.open(io.BytesIO(theme.read(name))).convert('RGBA')
@@ -36,9 +39,9 @@ Path('icons251.h').write_text('\n'.join(out)+'\n')
 h=Path('toolbar251.hxx')
 s=h.read_text().replace('int boundary;','int boundary; int icon;').replace('{nullptr,nullptr,0}', '{nullptr,nullptr,0,-1}')
 for cmd,path in paths.items():
-    s='\n'.join(line[:-2]+','+str(names.index(path) if path else -1)+'},' if line.startswith('{'+json.dumps(cmd)+',') else line for line in s.split('\n'))
+    s='\n'.join(line[:-2]+','+str(names.index(path))+'},' if line.startswith('{'+json.dumps(cmd)+',') else line for line in s.split('\n'))
 h.write_text(s)
-print(len(names),'unique pixmaps',len(names)*128,'packed bytes. Text fallback:',[k for k,v in paths.items() if not v])
+print(len(names),'unique pixmaps',len(names)*128,'packed bytes')
 for module,bars in data.items():
     commands=[cmd for groups in bars.values() for group in groups for cmd in group]
     print(module,sum(bool(paths[cmd]) for cmd in commands),'of',len(commands))

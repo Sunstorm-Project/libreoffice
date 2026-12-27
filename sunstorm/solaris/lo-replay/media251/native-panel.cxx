@@ -15,7 +15,8 @@
 extern "C" {
 void* native_create(unsigned,void**,void**);
 int native_place(void*,unsigned long,int,int,unsigned,void*,void*);
-void native_tool(void*,const char*,int,int,void*);
+void* native_tools251(void*,void*);
+int native_tool(void*,const char*,int,int,const char*);
 void native_destroy(void*);
 void *native_strip(void**);
 int native_dock(void*,void*,unsigned long,int,int,int,int);
@@ -28,7 +29,6 @@ struct Binding {
     VclPtr<Menu> root;
     VclPtr<Menu> owner;
     sal_uInt16 id;
-    const char *command;
 };
 struct Panel { void* key; void* shell; MenuBar* root; unsigned long parent; void *menu,*tools; int width,height; void *strip,*box; int sx,sy,sw,sh,dockWidth; };
 std::vector<Panel> panels;
@@ -82,7 +82,7 @@ void populate(Menu *root, Menu *owner, void *pane) {
         const bool enabled=owner->IsItemEnabled(id);
         native_add(pane,label.getStr(),owner->GetPopupMenu(id)!=nullptr,enabled,
                    kind,owner->IsItemChecked(id),mnemonic,shortcut.getStr(),
-                   enabled?new Binding{VclPtr<Menu>(root),VclPtr<Menu>(owner),id,nullptr}:nullptr);
+                   enabled?new Binding{VclPtr<Menu>(root),VclPtr<Menu>(owner),id}:nullptr);
     }
 }
 const Tool251 *moduleTools(MenuBar *bar) {
@@ -120,16 +120,21 @@ extern "C" void native_activate(void *ptr) {
         }
         return;
     }
-    if(item.command) {
-        try {
-            if(!comphelper::dispatchCommand(OUString::createFromAscii(item.command),
-                    css::uno::Sequence<css::beans::PropertyValue>()))
-                fprintf(stderr,"Unavailable toolbar command %s\n",item.command);
-        } catch(const css::uno::Exception&) {
-            fprintf(stderr,"Toolbar dispatch failed %s\n",item.command);
-        }
-    } else if(item.owner->IsItemEnabled(item.id))
+    if(item.owner->IsItemEnabled(item.id))
         item.root->HandleMenuCommandEvent(item.owner,item.id);
+}
+extern "C" void native_release_tools251(void *ptr) { delete static_cast<VclPtr<Menu>*>(ptr); }
+extern "C" void native_command251(void *ptr,const char *command) {
+    // Dispatch may destroy the shell and release the toolbar's owner.
+    auto root=*static_cast<VclPtr<Menu>*>(ptr);
+    if(root->isDisposed() || (context251 && root.get()==context251->root)) return;
+    try {
+        if(!comphelper::dispatchCommand(OUString::createFromAscii(command),
+                css::uno::Sequence<css::beans::PropertyValue>()))
+            fprintf(stderr,"Unavailable toolbar command %s\n",command);
+    } catch(const css::uno::Exception&) {
+        fprintf(stderr,"Toolbar dispatch failed %s\n",command);
+    }
 }
 extern "C" void native_fill(void *ptr,void *pane) {
     auto item=*static_cast<Binding*>(ptr);
@@ -167,12 +172,20 @@ int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
     const auto *buttons=moduleTools(bar);
     void *strip=nullptr,*box=nullptr;
     if(buttons==sdrawTools) strip=native_strip(&box);
+    auto *mainTools=native_tools251(tools,new VclPtr<Menu>(bar));
+    auto *sideTools=box ? native_tools251(box,new VclPtr<Menu>(bar)) : nullptr;
     unsigned n=0,section=0;
-    for(;buttons[n].command;++n) {
+    bool ready=mainTools && (!box || sideTools);
+    for(;ready && buttons[n].command;++n) {
         const auto &b=buttons[n];
         if(b.boundary==2) ++section;
-        native_tool(box && section==2 ? box : tools,b.label,b.boundary,b.icon,new Binding{
-            VclPtr<Menu>(bar),VclPtr<Menu>(bar),0,b.command});
+        ready=native_tool(box && section==2 ? sideTools : mainTools,b.label,b.boundary,b.icon,b.command);
+    }
+    if(!ready) {
+        fprintf(stderr,"Motif toolbar palette or icon upload failed at item %u\n",n);
+        if(strip) native_destroy(strip);
+        native_destroy(shell);
+        return 0;
     }
     int height=native_place(shell,parent,x,y,width,menu,tools);
     panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0});

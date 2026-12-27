@@ -81,8 +81,8 @@ int native_start(void) {
 void native_stop(void) {
     while(scrolls) drop_scroll(&scrolls);
     finish_icons251();
+    detach_palettes251();
     if(display) XtCloseDisplay(display);
-    memset(icons,0,sizeof(icons)); initialized=0;
     display=NULL; owner=NULL; roleMap=0;
     if(ctx) XtDestroyApplicationContext(ctx);
     ctx=NULL;
@@ -100,16 +100,47 @@ void *native_create(unsigned width,void **menu,void **tools) {
         XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
     return shell;
 }
-void native_tool(Widget parent,const char *label,int boundary,int id,void *data) {
-    Pixmap pix=icon251(parent,id);
-    XmString text=XmStringCreateLocalized((char*)label);
-    Widget w=XtVaCreateWidget("tool",xmPushButtonGadgetClass,parent,
-        XmNlabelType,pix ? XmPIXMAP : XmSTRING,XmNlabelPixmap,pix ? pix : XmUNSPECIFIED_PIXMAP,
-        XmNuserData,(XtPointer)(long)boundary, XmNlabelString,text,
+extern void native_command251(void *,const char *);
+extern void native_release_tools251(void *);
+struct toolbar251 {
+    Widget parent;
+    void *owner;
+    struct tool_palette251 *palette;
+};
+static void drop_tools251(Widget w,XtPointer data,XtPointer unused) {
+    struct toolbar251 *t=(struct toolbar251*)data;
+    release_palette251(t->palette);
+    native_release_tools251(t->owner);
+    XtFree((char*)t);
+}
+static void run_tool251(Widget w,XtPointer data,XtPointer unused) {
+    struct toolbar251 *t=NULL;
+    XtVaGetValues(XtParent(w),XmNuserData,&t,NULL);
+    if(t) native_command251(t->owner,(const char*)data);
+}
+void *native_tools251(Widget parent,void *owner) {
+    struct toolbar251 *t=(struct toolbar251*)XtCalloc(1,sizeof(*t));
+    t->parent=parent;
+    t->owner=owner;
+    XtVaSetValues(parent,XmNuserData,(XtPointer)t,NULL);
+    XtAddCallback(parent,XmNdestroyCallback,drop_tools251,(XtPointer)t);
+    t->palette=acquire_palette251(parent);
+    return t->palette ? t : NULL;
+}
+int native_tool(void *handle,const char *label,int boundary,int id,const char *command) {
+    struct toolbar251 *t=(struct toolbar251*)handle;
+    Pixmap pix=icon251(t->palette,id);
+    XmString text;
+    Widget w;
+    if(!pix) return 0;
+    text=XmStringCreateLocalized((char*)label);
+    w=XtVaCreateWidget("tool",xmPushButtonGadgetClass,t->parent,
+        XmNlabelType,XmPIXMAP,XmNlabelPixmap,pix,
+        XmNuserData,(XtPointer)(long)boundary,XmNlabelString,text,
         XmNmarginWidth,3,XmNmarginHeight,1,XmNhighlightThickness,1,NULL);
     XmStringFree(text);
-    XtAddCallback(w,XmNactivateCallback,run,(XtPointer)data);
-    XtAddCallback(w,XmNdestroyCallback,release,(XtPointer)data);
+    XtAddCallback(w,XmNactivateCallback,run_tool251,(XtPointer)command);
+    return 1;
 }
 int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
     WidgetList kids;
@@ -153,7 +184,7 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     XFlush(display);
     return height+menuHeight;
 }
-void native_destroy(Widget shell) {XtDestroyWidget(shell);}
+void native_destroy(Widget shell) {finish_icons251();XtDestroyWidget(shell);}
 void native_add(Widget parent,const char *label,int cascade,int enabled,int kind,int checked,unsigned mnemonic,const char *shortcut,void *data) {
     Widget w;
     unsigned char type=XmWORK_AREA;

@@ -192,9 +192,18 @@ span_api = {'sst251_form_v31', 'sst251_begin_form_v31', 'sst251_popup_v5',
             'sst251_embedded_canvas_v3'}
 
 
-def motif_contract(old, new):
+def motif_contract(old, new, sdk):
+    # The toolbar releases its own indexed colormap references when
+    # the last owner closes. Verify the one new import on the target.
+    if old.refs != new.refs:
+        lib = 'libX11.so.4'
+        provider = next((d/lib for d in sdk if (d/lib).is_file()), None)
+        require(lib in old.needed and new.refs == old.refs | {'XFreeColors'}
+                and 'XAllocColor' in old.refs and provider is not None
+                and 'XFreeColors' in audit['Image'](provider).defs,
+                'unexpected Motif imports or missing XFreeColors')
     require(all(getattr(old, k) == getattr(new, k)
-                for k in ('needed', 'refs', 'weak_refs', 'soname')),
+                for k in ('needed', 'weak_refs', 'soname')),
             'Motif dependencies changed')
     if old.defs != new.defs:
         require(old.defs - new.defs == pixel_api and new.defs - old.defs == span_api,
@@ -710,7 +719,7 @@ def assemble(args):
             rel = program/'libvclplug_genlo.so'
             prior = out/rel
             old,new = (audit['Image'](path) for path in (prior,args.motif_metrics))
-            motif_contract(old, new)
+            motif_contract(old, new, args.sdk)
             replace(out, paths, rel, args.motif_metrics.read_bytes())
         # Relinking the signature provider restores its upstream curl dependency.
         curl = runpy.run_path(str(here/'curl-stage251.py'))

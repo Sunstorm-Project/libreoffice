@@ -21546,3 +21546,42 @@ service interval. Missing Motif input was rejected. Existing symbol
 spellings, attributes and hash chains matched. Run the full SS2 stage,
 shared-class comparison and launch checks with the same SDK in the
 next batch. These model counts establish no target paging reduction.
+
+### Motif toolbar lifetime and pixmap ownership
+
+Generate the toolbar in an empty directory with media251 as "$media"
+and the staged LibreOffice directory as "$office".
+
+```sh
+python3 -IB "$media/toolbar251.py" "$office"
+python3 -IB "$media/icons251.py" "$office"
+cmp toolbar251.hxx "$media/toolbar251.hxx"
+python3 -IB "$media/test-toolbar251.py" "$office"
+python3 -IB "$media/check-icon-upload251.py" .
+```
+
+Build 508 supplied all 132 distinct icons and 193 button records.
+The main toolbar owns one menu reference and the Draw strip owns a
+separate one. The former code allocated 60, 65 and 68 command bindings
+with two references apiece. Each gadget now uses the static command
+string for its callback. Dispatch holds a local menu reference across
+possible destruction. The ordinary menu paths retain per-entry bindings.
+
+The host C probe with ASan and UBSan checked every expanded pixel,
+repeat uploads, two owners, different screens, backgrounds and colormaps,
+partial color allocation failure at all 15 positions, image and GC
+failure, deferred destruction on display close, and destruction during
+a simulated Save callback. These tests use mocked Xt and X11 calls.
+The actual C++ dispatch and Solaris server resources remain unverified.
+
+Run fill251.sh with the regenerated assets and current native-panel.c,
+native-panel.cxx and icon-pixmap251.h. fill-panel251.py regenerates
+fill-widget251.c. The stage permits only the additional XFreeColors
+import from the existing libX11.so.4 dependency. The host verified
+the SDK export and rejected a missing provider and an extra import
+against a simulated change to the 508 plugin. Verify the linked plugin,
+multiple windows, menu dispatch, wrapping, palette exhaustion, Draw's
+strip and shutdown in the combined Solaris run. Missing icons now stop
+generation. A palette or upload failure reports panel creation failure
+and destroys the partial panel. Check available color cells on CDE
+before qualification. No SPARC RAM savings have been measured.
