@@ -96,7 +96,22 @@ static int checkAccess251(Components& components, Collection& filters, Collectio
         assert(properties() == prior && members.defaultField251(x) == frozen
                && members.defaultField251(y) == frozen);
     }
-    if (std::getenv("SST251_RUN_PATHS")) checkPaths251(*drawing, x, y);
+    if (std::getenv("SST251_RUN_PATHS")) {
+        checkPaths251(*drawing, x, y);
+        rtl::Reference<RootAccess> common(new RootAccess(components,
+            u"/org.openoffice.Office.Common"_ustr, u"en-US"_ustr, true));
+        OUString nested = u"Drawinglayer/OverlayBuffer_Calc"_ustr;
+        OUString quoted = u"['Drawinglayer']/['OverlayBuffer_Calc']"_ustr;
+        assert(common->hasByHierarchicalName(nested));
+        assert(common->getPropertyByHierarchicalName(nested).Name == x);
+        assert(common->getByHierarchicalName(quoted) == Any(true));
+        common->setHierarchicalPropertyValue(nested, Any(false));
+        assert(common->hasPendingChanges() && common->getByHierarchicalName(quoted) == Any(false));
+        assert(drawing->getByHierarchicalName(x) == Any(true));
+        common->setHierarchicalPropertyValue(quoted, Any(true));
+        common->commitChanges();
+        assert(!common->hasPendingChanges() && common->getByHierarchicalName(nested) == Any(true));
+    }
     report(keys);
     drawing->setPropertyValue(x,Any(false));
     assert(drawing->hasPendingChanges() && drawing->getPropertyValue(x) == Any(false));

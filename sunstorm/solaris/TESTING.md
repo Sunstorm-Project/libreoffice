@@ -21266,3 +21266,27 @@ the order unchanged when an endpoint was pinned. Randomized and split
 page checks passed. Twenty host comparisons of local passes against
 6218993c6 produced identical permutations with 6944 sample positions.
 No new profile, target link or measured disk reduction is claimed.
+
+### Plain configuration reads and path ownership
+
+Run python3 -IB check-config-leaves251.py /src. Host ASan and UBSan
+compared 132 lookups using the upstream segment parser, the previous
+and new generated resolvers and stand-ins for the tree, decoding and
+reference counts. Plain value and existence queries went from one
+parser call to zero and avoided the temporary root reference. Nested
+queries moved the owned child cursor. Returned names, child visits,
+missing paths and simulated edits matched. The flat dispatch scans up
+to the first slash or opening bracket, so complex paths can scan their
+first segment twice. No configuration result is cached.
+
+Use the 508 schema-members output as the input for the next combined
+configuration link.
+
+    bash "$media/config-node-build251.sh" "$base508/config" "$work/config" config-leaves
+    SST251_RUN_PATHS=1 SST251_CHECK_PATHS=1 bash "$media/check-schema-branches251.sh" "$work/config" "$native" "$reference" "$registry" "$groups" access current
+
+Repeat the normal branch, registry and ordered shared document checks.
+The access harness now covers nested and quoted paths through the
+Common root with an independent Drawinglayer reader during uncommitted
+updates. The actual provider run, SPARC build, CPU and paging checks
+remain pending. Bash syntax passed on the host.
