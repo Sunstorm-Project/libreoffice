@@ -45,7 +45,19 @@ helper = 'libuno_cppuhelpergcc3.so.3'
 uno_info = (b'_ZTIN3com3sun4star', b'_ZTSN3com3sun4star')
 
 
-def udk_definition(image):
+udk_providers = {helper, 'libuno_cppu.so.3', 'libuno_salhelpergcc3.so.3'}
+# The same compiler support types occur in all three UDK providers.
+# Limit these exceptions to RTTI objects and their literal names.
+support_rtti = {prefix+key for prefix in (b'_ZTI',b'_ZTS') for key in (
+    b'St16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE',
+    b'St11_Mutex_baseILN9__gnu_cxx12_Lock_policyE1EE',
+    b'N9__gnu_cxx7__mutexE', b'St19_Sp_make_shared_tag')}
+tool_rtti = {prefix+key for prefix in (b'_ZTIN3com3sun4star3uno',b'_ZTSN3com3sun4star3uno')
+             for key in (b'9ExceptionE',b'16RuntimeExceptionE',b'19DeploymentExceptionE')}
+
+
+def udk_definition(image, provider):
+    check(provider in udk_providers,'unknown UDK provider')
     # Validate the helper's default version in the actual dynamic tables.
     # It is a separate provider, never a source or destination of a patch.
     ordinary(image)
@@ -62,7 +74,7 @@ def udk_definition(image):
           and vs[1:3] == (0x6fffffff,2) and vs[5] == 2*len(image.sy)
           and tags.get(0x6ffffffc) == h[3] and tags.get(0x6ffffffd) == h[7]
           and vs[6] == list(image.sec).index('.dynsym') and 14 in tags
-          and image.t[tags[14]:].startswith(helper.encode()+b'\0'), 'helper version layout')
+          and image.t[tags[14]:].startswith(provider.encode()+b'\0'), 'helper version layout')
     for section in (h,vs):
         check(any(t == 1 and flags&4 and pos <= section[4]
                   and section[4]+section[5] <= pos+length and section[4]-pos == section[3]-va
@@ -85,9 +97,9 @@ def udk_definition(image):
     check(2 in found,'missing UDK_3_0_0')
 
 
-def inventory(image, *, strings=False, helper_provider=False):
-    if helper_provider:
-        udk_definition(image)
+def inventory(image, *, strings=False, provider=None):
+    if provider is not None:
+        udk_definition(image,provider)
     else:
         ordinary(image)
     names = Counter(image.names)
@@ -107,13 +119,19 @@ def inventory(image, *, strings=False, helper_provider=False):
             continue
         label = name.startswith(b'_ZTS')
         version = stage['version'](image,i)
-        # Default-versioned weak typeinfo in the helper comes later
-        # in the search than the unversioned definition in soffice.bin.
-        # Check it for conflicts without ever binding a versioned client.
-        duplicate = (helper_provider and version == 2
-                     and name.startswith(uno_info))
+        # Some split DSOs retain local RTTI in the dynamic hash table.
+        # STB_LOCAL records before sh_info cannot supply another image.
+        # Never put one in the eligible set or rewrite its own references.
+        rtti = name.startswith(uno_info) or name in support_rtti
+        if (rtti and image.image_type==3 and i<image.ds[7] and info==1
+                and not other and version==1 and names[name]==1):
+            continue
+        # Later, compatible default UDK definitions are witnesses only.
+        # Each patched endpoint still requires an unversioned definition.
+        duplicate = provider is not None and version==2 and (
+            name in support_rtti or (provider==helper and name.startswith(uno_info)))
         section = '.bss' if sequence else '.rodata' if label or empty else '.data.rel.ro'
-        if (name in classes or names[name] != 1 or i not in exported or other
+        if (name in classes or names[name] != 1 or i<image.ds[7] or i not in exported or other
                 or info != 33 or not size or not value or (version != 1 and not duplicate)
                 or idx >= len(sections) or sections[idx] != section
                 or (not label and (value%4 or size%4))):
@@ -157,7 +175,7 @@ def clients(tree, sdk):
     # Same eligible services as the preceding pass. Each still has the
     # mandatory unresolved desktop import retained by service-bindings.
     dependencies = {name for name,*_ in services['plan'](tree,sdk)}
-    tools, standalone = services['utilities'](tree,program,executable_only=empty_strings | {tool_sequence})
+    tools, standalone = services['utilities'](tree,program,executable_only=empty_strings | tool_rtti | {tool_sequence})
     cohort = set(modules) | dependencies
     check(not cohort & tools and main not in cohort and not dependencies.intersection(modules),
           'shared class client set')
@@ -188,7 +206,8 @@ def select(tree, sdk):
         image = stage['Elf'](path.read_bytes())
         if runtime_file:
             runtime = image
-        entries, blocked = inventory(image, strings=True, helper_provider=path.name == helper)
+        provider = path.name if path.name in udk_providers else None
+        entries, blocked = inventory(image, strings=True, provider=provider)
         check(desktop.keys() & exports <= entries.keys() | blocked,
               ('missing class definition', path.name))
         compared.add(path.name)
@@ -200,7 +219,7 @@ def select(tree, sdk):
             else:
                 excluded.add(key)
     # Reject strong, hidden, mismatched and unrecognized versioned definitions.
-    check(cohort <= compared and helper in compared-cohort, 'review class client or UNO helper')
+    check(cohort <= compared and udk_providers <= compared-cohort, 'review class client or UDK providers')
     external = addr['scope'](tree,sdk,compared=compared)
     excluded.update(external)
     targets = {key:(desktop[key][0],1) for key in shared-excluded}

@@ -22153,3 +22153,42 @@ link semantics and lookup locality on the host. The package uses the
 archived links and does not establish elapsed time, reads, paging or
 RAM savings on Solaris. The integrated cross-build still needs runtime
 checks of all three editors, C++ dispatch and standalone utilities.
+
+### Separate local RTTI from competing public definitions
+
+The split PowerPoint readers, writer and Calc dialogs retain some C++
+type information in the dynamic symbol table with local binding. Such
+entries can still appear in a hash chain. The shared pass now distinguishes
+these from actual competing definitions. It requires a unique local
+object below the first global index, default visibility, version 1 and
+an eligible UNO or compiler support type. Neither that local object nor
+its references become targets. The checker challenged the binding field
+and verified the 17, 19 and 9 matching local records in libsstpptin,
+libsstpptout and libsstscdialogs respectively.
+
+For compiler support RTTI shared by cppu, cppuhelper and salhelper, check
+the exact provider SONAME and default UDK_3_0_0 definition independently.
+Only the existing cppuhelper exception covers UNO types. The additional
+compiler support names are limited to counted storage, mutex and shared
+allocation metadata. Versioned references stay dynamic. The standalone
+gengal executable has separate copies of six exception RTTI symbols.
+Its library closure remains excluded from desktop bindings.
+
+The host comparison on the runtime-only 508 inputs preserved all 1,272
+previous targets at their original addresses and added 21. The inverse
+checks passed on 58 affected images. This removed 3,734 loader writes
+and 851 eager symbol runs across the installed set, including optional
+libraries. Writer contributed 223 writes, Calc 185 and Draw 137. Each
+removed 21 runs. The executable itself removed seven writes and runs.
+
+The full host replay checked 19,039 fixed slots and 5,455 fewer eager
+names across 61 images, followed by 9,427 relative slots and 5,986 fewer
+runs across 106 libraries. The latter slots still require loader writes.
+The 630 editor and 140 runtime comparisons passed against their respective
+controls. In the 32-page, 4 KiB desktop-first eager model, the change from
+the previous final replay was 406 to 384 misses in Writer, 420 to 387 in
+Calc, 259 to 220 in Draw and 1,069 to 1,070 in the runtime comparison.
+These models overlap. The shared executable placement can shift costs
+between them. No Solaris RAM, paging or elapsed time result is inferred.
+The next guest run must also check exception handling across UNO provider
+boundaries, optional filter loading and standalone tool behavior.
