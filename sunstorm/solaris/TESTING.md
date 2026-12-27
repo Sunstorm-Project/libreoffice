@@ -21547,7 +21547,9 @@ spellings, attributes and hash chains matched. Run the full SS2 stage,
 shared-class comparison and launch checks with the same SDK in the
 next batch. These model counts establish no target paging reduction.
 
-### Motif toolbar lifetime and pixmap ownership
+### Motif toolbar lifetime and pixmap ownership (844b9b5f8)
+
+The next section supersedes the color allocation and import changes.
 
 Generate the toolbar in an empty directory with media251 as "$media"
 and the staged LibreOffice directory as "$office".
@@ -21585,3 +21587,54 @@ strip and shutdown in the combined Solaris run. Missing icons now stop
 generation. A palette or upload failure reports panel creation failure
 and destroys the partial panel. Check available color cells on CDE
 before qualification. No SPARC RAM savings have been measured.
+
+### Shared 8-bit desktop colors
+
+Run from media251 with the LibreOffice and Cairo sources and the
+generated icon directory from the preceding check.
+
+```sh
+python3 -IB check-display-colors251.py "$up" "$cairo"
+python3 -IB check-icon-upload251.py "$icons"
+bash -n fill251.sh
+```
+
+VCL keeps the original black, white and twelve basic color requests
+and their conditional complements. It no longer populates the 216-cell
+cube or four 14-step ramps before the first document. Cairo still
+requests its own 16 grays and 216 cube colors on first indexed visual
+use, stopping on allocation failure. The separate red, green and blue
+ramps are gone. Colors available for document rendering can change.
+
+The host C++ probe used LibreOffice bed95d997 and Cairo 63269421e.
+The extracted allocation loops ran against a simulated sequential
+cell allocator with exact RGB reuse. This models one screen and one
+Cairo initialization. It excludes requests from other clients.
+
+| Available cells | Prior combined allocation calls | Current calls |
+| ---: | ---: | ---: |
+| 2 | 289 | 16 |
+| 32 | 310 | 34 |
+| 64 | 330 | 69 |
+| 128 | 365 | 137 |
+| 192 | 399 | 202 |
+| 224 | 415 | 237 |
+| 256 | 661 | 258 |
+
+The retained VCL calls matched the original prefix for even, odd and
+failed allocations. Both non-PseudoColor paths made two calls. The
+generator rejected a changed ramp. The icon test passed under host
+sanitizers for all 132 images, shared and distinct palettes, failed
+queries, invalid visual sizes, nearest-color ties and teardown.
+Toolbar icons now use one XQueryColors per palette and share the Motif
+canvas distance function. They acquire no color references. The
+original exact Motif import check is restored.
+
+Rebuild with fill251.sh including display-colors251.py, native-gen251.py,
+the new icon header and native-canvas251.inc. The link replaces the
+old native-saldisp.o with the regenerated object. Verify the actual
+Cairo build, X11 request counts, desktop and document color fidelity
+on the 8-bit guest with normal and full colormaps. Check the toolbar
+after opening and closing other applications because sampled cells
+may be reassigned. No SPARC latency, CPU, memory or paging reduction
+has been verified.

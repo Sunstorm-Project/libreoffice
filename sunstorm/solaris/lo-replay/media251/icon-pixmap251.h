@@ -10,12 +10,32 @@ struct tool_palette251 {
     Pixmap icons[sizeof(bits251)/sizeof(bits251[0])];
 };
 static struct tool_palette251 *palettes251;
+/* Match the 8-bit canvas convention, including lowest-index ties. */
+static unsigned char nearest_color251(const XColor *colors,int n,int r,int g,int b) {
+    int k,best=200000;
+    unsigned char index=0;
+    for(k=0;k<n;k++) {
+        int dr=r-(colors[k].red>>8),dg=g-(colors[k].green>>8),db=b-(colors[k].blue>>8);
+        int score=dr*dr+dg*dg+db*db;
+        if(score<best) {best=score;index=(unsigned char)k;if(!score) break;}
+    }
+    return index;
+}
+static int match_icons251(struct tool_palette251 *p) {
+    XColor colors[256];
+    int i,n=DefaultVisualOfScreen(p->screen)->map_entries;
+    if(n<1 || n>256 || p->pixels[0]>=(unsigned)n) return 0;
+    for(i=0;i<n;i++) colors[i].pixel=i;
+    if(!XQueryColors(display,p->map,colors,n)) return 0;
+    for(i=0;i<15;i++)
+        p->pixels[i+1]=nearest_color251(colors,n,rgb251[i][0],rgb251[i][1],rgb251[i][2]);
+    return 1;
+}
 static struct tool_palette251 *acquire_palette251(Widget parent) {
     Screen *screen=XtScreen(parent);
     Colormap map;
     Pixel bg;
     struct tool_palette251 *p;
-    int i;
     if(DefaultDepthOfScreen(screen)!=8) return NULL;
     XtVaGetValues(parent,XmNbackground,&bg,XmNcolormap,&map,NULL);
     for(p=palettes251;p;p=p->next)
@@ -28,17 +48,7 @@ static struct tool_palette251 *acquire_palette251(Widget parent) {
     p->screen=screen;
     p->map=map;
     p->pixels[0]=bg;
-    for(i=0;i<15;i++) {
-        XColor c;
-        c.red=rgb251[i][0]*257; c.green=rgb251[i][1]*257; c.blue=rgb251[i][2]*257;
-        c.flags=DoRed|DoGreen|DoBlue;
-        if(!XAllocColor(display,map,&c)) {
-            if(i) XFreeColors(display,map,p->pixels+1,i,0);
-            free(p);
-            return NULL;
-        }
-        p->pixels[i+1]=c.pixel;
-    }
+    if(!match_icons251(p)) {free(p);return NULL;}
     p->owners=1;
     p->next=palettes251;
     palettes251=p;
@@ -53,7 +63,6 @@ static void release_palette251(struct tool_palette251 *p) {
             *link=p->next;
             for(i=0;i<sizeof(p->icons)/sizeof(p->icons[0]);i++)
                 if(p->icons[i]) XFreePixmap(display,p->icons[i]);
-            XFreeColors(display,p->map,p->pixels+1,15,0);
             break;
         }
     free(p);

@@ -1,6 +1,7 @@
 from pathlib import Path
+import runpy
 m=Path.cwd()
-s=Path('gen251/saldisp.cxx').read_text()
+s=runpy.run_path('display-colors251.py')['transform'](Path('gen251/saldisp.cxx').read_text())
 marker='SalX11Display::~SalX11Display()\n{'
 assert s.count(marker)==1
 s=s.replace(marker,'''extern "C" {
@@ -27,7 +28,6 @@ int native_register() {
         uiFD=-1;
         native_stop();
     }''')
-Path('native-saldisp.cxx').write_text(s)
 old=Path('gen251/objects.list').read_text()
 a=str(m/'gen251/saldisp.o')
 assert old.count(a)==1

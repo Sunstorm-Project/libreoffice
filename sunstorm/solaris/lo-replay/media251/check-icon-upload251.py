@@ -18,37 +18,37 @@ typedef void *Widget;
 typedef int Screen;
 typedef struct { unsigned short red,green,blue; int flags; unsigned long pixel; } XColor;
 typedef struct { char *data; int bytes_per_line, bits_per_pixel; } XImage;
-static int display, images, contexts, uploads, fail, next;
+static int display, images, contexts, uploads, fail, queries;
 typedef unsigned long Pixel;
 typedef unsigned long Colormap;
 static Screen mock_screen,second_screen;
 static Screen *screen_value=&mock_screen;
 static Pixel background=191;
 static Colormap cmap=1;
-static int freed,colors,deny;
-static unsigned long allocated[3];
-static int alloc_color(Colormap map,XColor *c) {
-    if(deny && deny==next+1) return 0;
-    c->pixel=(next++%15+1)*11;
-    ++colors;
-    ++allocated[map];
-    return 1;
-}
-static void free_colors(Colormap map,unsigned long *pixels,int n) {
+static int freed,deny;
+static struct { int map_entries; } visual={256};
+static int query_colors(Colormap map,XColor *c,int n) {
     int i;
-    assert(allocated[map]>=(unsigned)n);
-    for(i=0;i<n;i++) assert(pixels[i]==(unsigned long)(11*(i+1)));
-    colors-=n;
-    allocated[map]-=n;
+    ++queries;
+    assert(map==cmap && n==256);
+    if(deny) return 0;
+    for(i=0;i<n;++i) {
+        assert(c[i].pixel==(unsigned long)i);
+        c[i].red=c[i].green=c[i].blue=0;
+    }
+    for(i=0;i<15;++i) {
+        XColor *entry=c+11*(i+1);
+        entry->red=rgb251[i][0]*257;
+        entry->green=rgb251[i][1]*257;
+        entry->blue=rgb251[i][2]*257;
+    }
+    return 1;
 }
 #define None 0
 #define XtScreen(w) screen_value
 #define XtVaGetValues(w,k,p,k2,m,end) (*(p)=background,*(m)=cmap)
-#define DoRed 1
-#define DoGreen 2
-#define DoBlue 4
-#define XAllocColor(d,m,c) alloc_color(m,c)
-#define XFreeColors(d,m,p,n,x) free_colors(m,p,n)
+#define DefaultVisualOfScreen(s) (&visual)
+#define XQueryColors(d,m,c,n) query_colors(m,c,n)
 #define XFreePixmap(d,p) (++freed)
 #define WhitePixelOfScreen(s) 1
 #define BlackPixelOfScreen(s) 0
@@ -109,31 +109,34 @@ void native_command251(void *ptr,const char *cmd) {
 static void check_toolbar(void) {
     struct node parent={0};
     void *handle;
-    next=0;
-    deny=3;
+    deny=1;
     assert(!native_tools251(&parent,&called));
     parent.callback(&parent,parent.closure,NULL);
-    assert(released==1 && !palettes251 && !colors);
-    deny=next=0;
+    assert(released==1 && !palettes251);
+    deny=0;
     handle=native_tools251(&parent,&called);
     assert(handle && handle==parent.state);
     assert(!native_tool(handle,"Invalid",0,-1,".uno:Invalid"));
     assert(native_tool(handle,"Save",1,0,".uno:Save"));
     finish_icons251();
     gadget.callback(&gadget,gadget.closure,NULL);
-    assert(called==1 && released==2 && !palettes251 && !colors);
+    assert(called==1 && released==2 && !palettes251);
 }
 int main(void) {
     int n=sizeof(bits251)/sizeof(bits251[0]),i;
     struct tool_palette251 *p,*q,*r,*s,*t;
-    for(deny=1;deny<=15;++deny) {
-        next=0;
-        assert(!acquire_palette251(NULL) && !colors && !palettes251);
-    }
-    deny=next=0;
+    XColor sample[3]={{0,0,0,0,0},{65535,65535,65535,0,1},{0,0,0,0,2}};
+    assert(nearest_color251(sample,3,9,10,11)==0);
+    assert(nearest_color251(sample,3,190,198,199)==1);
+    assert(nearest_color251(sample,3,0,0,0)==0);
+    visual.map_entries=257;
+    assert(!acquire_palette251(NULL));
+    visual.map_entries=191;
+    assert(!acquire_palette251(NULL) && !queries);
+    visual.map_entries=256;
     p=acquire_palette251(NULL);
     q=acquire_palette251(NULL);
-    assert(p && p==q && colors==15);
+    assert(p && p==q && queries==1);
     assert(!icon251(p,-1) && !icon251(p,n));
     for(fail=1;fail<=3;++fail) {
         assert(!icon251(p,0));
@@ -144,7 +147,7 @@ int main(void) {
     assert(images==1 && contexts==1 && uploads==n);
     finish_icons251();
     release_palette251(p);
-    assert(!freed && colors==15);
+    assert(!freed && queries==1);
     for(i=0;i<n;++i) assert(icon251(q,i)==(unsigned long)(100+i));
     assert(!images && !contexts && uploads==n);
     background=192;
@@ -155,26 +158,25 @@ int main(void) {
     assert(s!=r && icon251(s,0));
     screen_value=&second_screen;
     t=acquire_palette251(NULL);
-    assert(t!=s && icon251(t,0) && colors==60);
+    assert(t!=s && icon251(t,0) && queries==4);
     finish_icons251();
     release_palette251(s);
     release_palette251(q);
     release_palette251(t);
     release_palette251(r);
-    assert(!palettes251 && !colors && freed==n+3);
+    assert(!palettes251 && freed==n+3);
     assert(!images && !contexts);
     p=acquire_palette251(NULL);
     assert(icon251(p,0));
     finish_icons251();
     detach_palettes251();
-    colors=allocated[2]=0;
     q=acquire_palette251(NULL);
     assert(p!=q && icon251(q,0));
     release_palette251(p);
-    assert(freed==n+3 && colors==15);
+    assert(freed==n+3 && queries==6);
     finish_icons251();
     release_palette251(q);
-    assert(!palettes251 && !colors && freed==n+4);
+    assert(!palettes251 && freed==n+4);
     check_toolbar();
 }
 '''

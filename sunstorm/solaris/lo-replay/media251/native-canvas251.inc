@@ -122,17 +122,12 @@ static int paint_at251(Drawable dest,struct canvas251 *c,const XWindowAttributes
                 int slot=(r*17+g*7+b*3+a)&255;
                 if(!a) {out[base+i]=(unsigned char)background;continue;}
                 if(keys[slot]!=pixel) {
-                    int k,best=200000;
                     if(a!=255) {
                         r=(r*a+(colors[bg].red>>8)*(255-a))/255;
                         g=(g*a+(colors[bg].green>>8)*(255-a))/255;
                         b=(b*a+(colors[bg].blue>>8)*(255-a))/255;
                     }
-                    for(k=0;k<n;k++) {
-                        int dr=r-(colors[k].red>>8),dg=g-(colors[k].green>>8),db=b-(colors[k].blue>>8);
-                        int score=dr*dr+dg*dg+db*db;
-                        if(score<best) {best=score;pixels[slot]=k;if(!score) break;}
-                    }
+                    pixels[slot]=nearest_color251(colors,n,r,g,b);
                     keys[slot]=pixel;
                 }
                 out[base+i]=(unsigned char)pixels[slot];

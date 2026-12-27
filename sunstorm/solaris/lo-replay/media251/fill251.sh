@@ -18,6 +18,10 @@ else:
         return;
 '''+a))
 s=P('dialog-plugin251.list').read_text()
+if s.count('/native-saldisp.o') != 1:
+    raise ValueError('missing native display object')
+s='\n'.join(str(P.cwd()/'native-saldisp.o') if P(obj).name=='native-saldisp.o' else obj
+            for obj in s.split())+'\n'
 for old,new in [('copy8-251','fill251'),('native-widget','fill-widget251'),('native-panel','fill-panel251')]:
     assert s.count('/'+old+'.o')==1
     s=s.replace('/'+old+'.o','/'+new+'.o')
@@ -27,7 +31,8 @@ drop=str(P.cwd()/'native-drop251.o')
 objects=[obj for obj in s.split() if P(obj).name!='native-drop251.o']
 P('fill251.list').write_text('\n'.join(objects+[drop])+'\n')
 PY
-for src in fill251 native-panel native-drop251; do
+python3 -IB native-gen251.py
+for src in fill251 native-panel native-drop251 native-saldisp; do
     target=$src
     if [[ $src == native-panel ]]; then target=fill-panel251; fi
     sparc-sun-solaris2.7-g++ "${flags[@]}" -I/src/vcl/unx/generic/gdi -UVCL_DLLIMPLEMENTATION -DVCLPLUG_GEN_IMPLEMENTATION -c "$src.cxx" -o "$target.o"
