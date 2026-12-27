@@ -213,6 +213,22 @@ def check_private_exports(program, missing, metadata_slots, script_runs=False, m
                   ('removed private template consumer', path.name))
 
 
+def language_transition(program, old, new):
+    # The 273 engine comparison predates the resident desktop. Only the
+    # resident link replaces per-request membership with list enumeration.
+    lists = {'FcStrList'+suffix for suffix in ('Create','First','Next','Done')}
+    if new.refs.isdisjoint(lists):
+        return set()
+    removed = {'FcStrSetMember'}
+    needed = lists | {'FcGetLangs','FcStrSetDestroy'}
+    provider = 'libfontconfig-lo.so.1.16.1'
+    check(provider in new.needed and needed <= new.refs and
+          new.refs.isdisjoint(removed) and new.weak_refs.isdisjoint(needed | removed) and
+          {key for key in new.refs-old.refs if key.startswith('Fc')} == lists and
+          needed <= Image(program/provider).defs, 'review desktop font language queries')
+    return removed
+
+
 def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False,
             metadata_slots=False, script_runs=False, model_flags=False):
     old, new = Image(program/core), Image((prior or source)/main)
@@ -220,8 +236,11 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
     check(not model_flags or script_runs, 'model flags require the script cache desktop')
     if metadata_slots or old.defs - new.defs:
         check_private_exports(program, old.defs - new.defs, metadata_slots, script_runs, model_flags)
+    removed = language_transition(program, old, new)
+    if script_runs:
+        removed.add(font_exception)
     check(new.needed == old.needed | {core}
-          and old.refs - new.refs == ({font_exception} if script_runs else set())
+          and old.refs - new.refs == removed
           and (not script_runs or font_exception not in new.weak_refs), 'core ABI changed')
     check(new.defs-old.defs == {'__wrap_main','__wrap_soffice_main','_start','main',
                                 'sst_register_core251','__bss_start'}, 'unexpected export')

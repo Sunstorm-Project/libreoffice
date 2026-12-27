@@ -123,7 +123,72 @@ def render_options(text):
 
 
 
+def match_queries(text):
+    # FcGetLangs enumerates the provider's compiled orthographies, independent
+    # of the currently configured font directories. Keep no pattern or face.
+    text = once(text, '#include <cstdio>', '#include <cstdio>\n#include <cstring>\n#include <string>')
+    start = text.index('    OString mapToFontConfigLangTag(')
+    end = text.index('\n    }', start)
+    prior = text[start:end]
+    body = once(prior, '        std::shared_ptr<FcStrSet> xLangSet(FcGetLangs(), FcStrSetDestroy);\n', '')
+    for variable, count in [('sLangAttrib',3), ('sLang',1)]:
+        check = 'FcStrSetMember(xLangSet.get(), reinterpret_cast<const FcChar8*>('+variable+'.getStr()))'
+        if body.count(check) != count:
+            raise ValueError('review Fontconfig language selection')
+        body = body.replace(check, 'knownLanguage251('+variable+'.getStr())')
+    text = once(text, prior, r'''    bool knownLanguage251(const char* tag)
+    {
+        // Pack the fixed Fontconfig vocabulary on first use. Release both
+        // temporary handles before returning and retry failed initialization.
+        static const std::string languages = [] {
+            std::unique_ptr<FcStrSet, decltype(&FcStrSetDestroy)> set(FcGetLangs(), FcStrSetDestroy);
+            if (!set)
+                throw std::bad_alloc();
+            std::unique_ptr<FcStrList, decltype(&FcStrListDone)> list(
+                FcStrListCreate(set.get()), FcStrListDone);
+            if (!list)
+                throw std::bad_alloc();
+            size_t bytes = 0;
+            while (const auto* item = FcStrListNext(list.get()))
+                bytes += std::strlen(reinterpret_cast<const char*>(item)) + 1;
+            std::string result;
+            result.reserve(bytes);
+            FcStrListFirst(list.get());
+            while (const auto* item = FcStrListNext(list.get()))
+            {
+                result.append(reinterpret_cast<const char*>(item));
+                result.push_back('\0');
+            }
+            return result;
+        }();
+        const char* end = languages.data() + languages.size();
+        for (const char* item = languages.data(); item != end; item += std::strlen(item) + 1)
+            if (std::strcmp(item, tag) == 0)
+                return true;
+        return false;
+    }
+
+''' + body)
+    # A successful FcFontSetMatch already returns one owned pattern.
+    for method, anchor in [('Substitute', '    FcFontSet*  pSet = nullptr;'),
+                           ('matchFont', '    if( pResult )')]:
+        pos = text.index('PrintFontManager::'+method+'(')
+        first = text.index(anchor, text.index('FcPattern* pResult = FcFontSetMatch(',pos))
+        last = text.index('\n    }', text.index('        FcFontSetDestroy( pSet );',first))+6
+        old = text[first:last]
+        begin = old.index('        if( pSet->nfont > 0 )\n        {\n') + len('        if( pSet->nfont > 0 )\n        {\n')
+        inside = old[begin:old.rindex('\n        }')]
+        if (old.count('FcFontSetAdd( pSet, pResult );') != 1 or
+                'pSet' in inside.replace('pSet->fonts[0]','') or 'pResult' in inside):
+            raise ValueError('review single font match ownership')
+        inside = '\n'.join(line[4:] if line.startswith('    ') else line
+                           for line in inside.replace('pSet->fonts[0]', 'match251.get()').splitlines())
+        text = once(text, old, '    if (FcPatternUniquePtr match251{pResult})\n    {\n'+inside+'\n    }')
+    return text
+
+
 def discover(text):
+    text = match_queries(text)
     text = compare_faces(text)
     text = render_options(text)
     text = once(text, '            std::vector< lang_and_element > lang_and_elements;', '''            // One language/name pair cannot have a better match or aliases.

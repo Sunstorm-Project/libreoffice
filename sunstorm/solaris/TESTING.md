@@ -21290,3 +21290,35 @@ The access harness now covers nested and quoted paths through the
 Common root with an independent Drawinglayer reader during uncommitted
 updates. The actual provider run, SPARC build, CPU and paging checks
 remain pending. Bash syntax passed on the host.
+
+### Fontconfig language queries and individual match ownership
+
+Run 507 attributed 15949824 read bytes to the combined Fontconfig and
+FreeType provider across all operations. The figure includes read-ahead
+and unrelated provider code. It does not isolate language processing.
+
+Rebuild fontconfig.cxx with the 273 recipe and the current font-demand.py
+in the resident desktop profile. Keep the earlier engine comparison as
+the control. Replace the object in both desktop links. The resident
+link changes FcStrSetMember to the four FcStrList operations. The 508
+SPARC library exports all four. The transition check accepted the 508
+control and simulated replacement and rejected six invalid import sets.
+Check both final links and the installed provider again after building.
+
+    python3 -IB check-font-match251.py /src
+    python3 -IB check-font-faces251.py /src "$fonts"
+    python3 -IB check-font-options251.py /src "$fonts"
+
+With host Fontconfig 2.17.1 the generated language code enumerated 281
+tags once and kept 1009 bytes of string content plus storage overhead.
+The ASan and UBSan fixture matched 871 selections, including misses,
+and retried failed set and iterator creation. The table stores the
+provider vocabulary only. No installed font, match result or language
+selection is retained by this change.
+
+Host face checks passed 65601 comparisons with 26 real entries. With
+13 staged TTF files and a temporary writable cache, 78 single pattern
+comparisons against the one-element set and 156 A8 render comparisons
+passed. These tests use extracted code and host libraries. Run the same
+checks with the configured builder and verify actual substitution,
+font changes, output, CPU and paging on Solaris before claiming savings.

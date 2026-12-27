@@ -1,5 +1,6 @@
 """Exercise generated render option pruning before and after a cache copy."""
 from pathlib import Path
+import os
 import runpy
 import shlex
 import subprocess
@@ -10,6 +11,9 @@ ops = runpy.run_path(str(Path(__file__).resolve().parent.parent/'font-demand.py'
 text = ops['discover']((Path(sys.argv[1])/ops['fonts']).read_text())
 begin = text.index('        for (const char* key : { FC_CHARSET')
 end = text.index('        rWrapper.m_aCachedFontOptions.cache', begin)
+deleter = text[text.index('struct FcPatternDeleter'):text.index('class CachedFontConfigFontOptions')]
+owner = 'if (FcPatternUniquePtr match251{pResult})'
+assert text.count(owner)==2
 code = r'''
 #include <fontconfig/fontconfig.h>
 #include <cairo-ft.h>
@@ -17,6 +21,8 @@ code = r'''
 #include <cstdio>
 #include <vector>
 #include <algorithm>
+#include <memory>
+// OWNER_TYPES
 static void prune(FcPattern* pResult) {
 ''' + text[begin:end] + r'''
 }
@@ -54,11 +60,26 @@ int main(int argc, char** argv) {
         int count;
         auto* font = FcFreeTypeQuery(file, 0, nullptr, &count);
         assert(font && count == 1);
+        FcFontSet* inventory = FcFontSetCreate();
+        FcPatternReference(font);
+        assert(FcFontSetAdd(inventory,font));
         for (int size : {9,14,24}) for (int aa : {0,1}) {
             auto* pattern = FcPatternCreate();
             assert(FcPatternAddDouble(pattern, FC_PIXEL_SIZE, size));
             assert(FcPatternAddBool(pattern, FC_ANTIALIAS, aa));
             FcDefaultSubstitute(pattern);
+            FcResult status;
+            auto* pResult = FcFontSetMatch(cfg,&inventory,1,pattern,&status);
+            assert(status==FcResultMatch && pResult);
+            FcFontSet* wrapped = FcFontSetCreate();
+            assert(FcFontSetAdd(wrapped,FcPatternDuplicate(pResult)));
+            // OWNER_CONDITION
+            {
+                assert(FcPatternEqual(wrapped->fonts[0],match251.get()));
+                assert(render(wrapped->fonts[0],file,size,false)==render(match251.get(),file,size,false));
+            }
+            else assert(false);
+            FcFontSetDestroy(wrapped);
             auto* result = FcFontRenderPrepare(cfg,pattern,font);
             assert(result);
             auto* compact = FcPatternDuplicate(result);
@@ -80,6 +101,7 @@ int main(int argc, char** argv) {
             FcPatternDestroy(result);
             FcPatternDestroy(pattern);
         }
+        FcFontSetDestroy(inventory);
         FcPatternDestroy(font);
     }
     FcConfigDestroy(cfg);
@@ -88,9 +110,11 @@ int main(int argc, char** argv) {
     std::printf("%u matched A8 render pairs, fields %u -> %u\n",checks,before,after);
 }
 '''
+code = code.replace('// OWNER_TYPES',deleter).replace('// OWNER_CONDITION',owner)
 with tempfile.TemporaryDirectory() as directory:
     exe = Path(directory)/'render'
     flags = shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','cairo-ft','fontconfig'],text=True))
     subprocess.run(['c++','-std=c++17','-O2','-x','c++','-','-o',exe,*flags],
                    input=code,text=True,check=True)
-    subprocess.run([exe,*sorted(Path(sys.argv[2]).resolve().glob('*.ttf'))],check=True)
+    subprocess.run([exe,*sorted(Path(sys.argv[2]).resolve().glob('*.ttf'))],check=True,
+                   env=dict(os.environ,XDG_CACHE_HOME=directory))
