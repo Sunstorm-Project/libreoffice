@@ -249,32 +249,39 @@ def invalid(old, new, exe, offset, i, excluded):
     reject(lambda: ops['ordinary'](type(old)(bytes(data))), 'nonstandard lookup scope')
 
 
+def model(program):
+    _, funcs = ops['calls']['inventory'](program)
+    exe = ops['addr']['Executable']((program/main).read_bytes())
+    costs = {}
+    for name in stage['apps']:
+        image = stage['Elf']((program/name).read_bytes())
+        refs = bound['streams'](image,funcs)
+        for reverse in (False,True):
+            for key,values in bound['aligned'](exe,image,refs,reverse):
+                costs[name,*key] = values
+    return costs
+
+
 def compare(a,b,*,unchanged=False):
-    reports = []
-    for p in (a,b):
-        _, funcs = ops['calls']['inventory'](p)
-        exe = ops['addr']['Executable']((p/main).read_bytes())
-        costs = {}
-        for name in stage['apps']:
-            image = stage['Elf']((p/name).read_bytes())
-            refs = bound['streams'](image,funcs)
-            for size in (4096,8192):
-                for reverse in (False,True):
-                    for key,values in bound['combined'](exe,image,refs,reverse,size).items():
-                        costs[name,size,*key] = values
-        reports.append(costs)
+    compare_models(model(a),model(b),unchanged=unchanged)
+
+
+def compare_models(before,after,*,unchanged=False):
+    check(before.keys()==after.keys(), 'different lookup models')
     outcomes = Counter()
-    for key,old in reports[0].items():
-        new = reports[1][key]
-        for x,y in zip(old,new,strict=True):
+    for key,old in before.items():
+        new = after[key]
+        for cap,x,y in zip(bound['caps'],old,new,strict=True):
             outcomes['fewer' if y < x else 'more' if y > x else 'unchanged'] += 1
+            check(y <= x, ('lookup cost regression',key,cap,x,y))
         if key[-2:] == ('eager','desktop-first'):
             print(*key,old,new)
     print('modeled lookup misses',dict(outcomes))
+    check(sum(outcomes.values()) == 630, 'incomplete aligned lookup models')
     if unchanged:
-        check(outcomes == {'unchanged':252}, 'changed editor lookup costs')
+        check(not outcomes['fewer'], 'changed editor lookup costs')
     else:
-        check(not outcomes['more'] and outcomes['fewer'], 'lookup cost regression')
+        check(outcomes['fewer'], 'no lookup cost improvement')
 
 
 def restore_symbols(before, after):
@@ -308,7 +315,7 @@ def restore_names(before, after):
     return type(before)(bytes(data))
 
 
-def verify(control, candidate, *sdk, service_reads=None, desktop_records=False):
+def verify(control, candidate, *sdk, service_reads=None, desktop_records=False, final=None):
     manifest = ops['addr']['audit']['manifest']
     a,b = map(manifest,(control,candidate))
     check(a.keys() == b.keys() and all(a[k][1] == b[k][1] for k in a),
@@ -357,14 +364,23 @@ def verify(control, candidate, *sdk, service_reads=None, desktop_records=False):
     check(totals['address points'] > 0, 'untested class dispatch')
     check(totals['sequence'] > 0, 'untested sequence type references')
     print('verified',len(changes),'images',dict(totals))
-    compare(old,new)
+    baseline = model(old)
+    compare_models(baseline,model(new))
+    if final is not None:
+        # Preserve the intermediate gate. Independently verify the
+        # module-relative writes, then price what actually ships.
+        runpy.run_path(str(here/'check-local-classes251.py'))['compare'](candidate,final,*sdk)
+        program = final/'tree'/root
+        stage['verify'](program)
+        compare_models(baseline,model(program))
 
 
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument('--service-reads',type=Path)
+    parser.add_argument('--final',type=Path)
     parser.add_argument('--desktop-records',action='store_true')
     parser.add_argument('paths',nargs='+',type=Path)
     args = parser.parse_args()
-    verify(*args.paths,service_reads=args.service_reads,desktop_records=args.desktop_records)
+    verify(*args.paths,service_reads=args.service_reads,desktop_records=args.desktop_records,final=args.final)

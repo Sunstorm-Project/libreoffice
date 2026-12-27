@@ -21934,3 +21934,46 @@ Run the full shared and local class checks on the rebuilt package with
 its refreshed desktop lookup order. Exercise UNO exceptions, sequence
 creation, document import and export in each editor. The archive totals
 span optional providers. They do not measure a launch, paging or RAM.
+
+### Final editor lookup order and mixed read origins
+
+Place the three editor directories again after their private symbolic
+relocations become module-relative. This uses the surviving lookup
+stream. The placement preserves the executable, code, exported names,
+version bindings, collision order and relocation semantics. Verify the
+module-relative image before placement and compare the placed link
+against it. The final package check recovers the original symbol and
+string order independently before checking the private writes.
+
+Use matching stages from the same inputs. Preclass ends after desktop
+lookups. Shared includes the shared class and desktop-record passes.
+Final includes local binding and final editor placement.
+
+    python3 -IB "$media/check-shared-classes251.py" --desktop-records --service-reads "$inputs/desktop/lookup" --final "$final" "$preclass" "$shared" "${sdk[@]}"
+
+The model uses one cache for both objects. It counts symbol, version,
+name and SysV hash table pages at 4 KiB and four combinations of 8 KiB
+origins with the desktop and module independently shifted by 0 or 4 KiB.
+Three editors, two search orders, three binding scenarios and seven
+capacities give 630 comparisons. Preserve the intermediate check and
+compare both outputs independently against the same preclass input.
+
+For a host replay, use plain508 with the 508 names.order, apply the
+runtime-only inventory, desktop addresses, bound layout, support index,
+service bindings and desktop lookups, then run both class passes.
+The 3,222-file replay verified 15,305 shared addresses in 61 images and
+4,611 module-relative addresses in 53 images. Both stages improved all
+630 cases against preclass. The isolated effect of final placement after
+local binding on the 4 KiB eager desktop-first footprint was 61 to 60
+pages in Writer, 64 to 62 in Calc and 57 to 56 in Draw. Applying the
+same packing to the old 508 files alone produced mixed results.
+
+A separate comparison of the combined replay against the archived final
+508 links gave 569 lower counts, 52 equal and nine higher. Four higher
+counts were a one-block increase for Calc during eager binding with only
+the module shifted. Five were in the all-call model, including increases
+of 25 in Writer and 30 in Calc with 128 cached 4 KiB pages. At 32 cached
+4 KiB pages the eager desktop-first misses changed from 507 to 406 in
+Writer, 528 to 420 in Calc and 307 to 259 in Draw. These results include
+other binding changes since 508. They do not include new cross-compiled
+sources and do not establish elapsed time, RAM or disk savings on Solaris.

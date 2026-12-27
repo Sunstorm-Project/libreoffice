@@ -145,6 +145,9 @@ def verify(before, after, private):
 
 def prepare(tree, sdk):
     program, cohort, private = owners(tree, sdk)
+    _, funcs = classes['calls']['inventory'](program)
+    desktop = stage['Executable']((program/stage['main']).read_bytes())
+    verify_layout = runpy.run_path(str(here/'check-bound-layout251.py'))['verify']
     totals = Counter()
     for name in cohort:
         image = stage['rel']['read_image'](program, name)
@@ -165,7 +168,14 @@ def prepare(tree, sdk):
             off += 12
         struct.pack_into('>I', data, tags[relative_count][1], prefix+len(converted))
         result = bytes(data)
-        slots, names = verify(image, stage['Elf'](result), private)
+        converted_image = stage['Elf'](result)
+        slots, names = verify(image, converted_image, private)
+        if name in stage['apps']:
+            # Only the final relocation stream determines which names the
+            # loader reads. Keep the desktop and other providers untouched.
+            placed = classes['editor_names'](converted_image,desktop,funcs)
+            verify_layout(converted_image, placed)
+            result = placed.b
         totals.update(files=1, slots=slots, names=names)
         print(name, 'module-relative slots', slots, 'fewer eager names', names)
         yield name, result

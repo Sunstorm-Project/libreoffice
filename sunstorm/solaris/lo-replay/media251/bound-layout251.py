@@ -91,14 +91,13 @@ def symbol_pages(image, index, size=4096):
         yield (image.sec['.gnu.version'][4]+2*index)//size
 
 
-def combined(desktop, image, requests, module_first, size=4096):
+def combined_pages(desktop, image, requests, module_first, size):
     # Simulate both search orders. Count source records even if the
     # provider supplies the definition immediately. Do not give each
     # object a separate cache.
     scope = (image, desktop) if module_first else (desktop, image)
     chains = {obj:dict(obj.chains()) for obj in scope}
     bases = {obj:obj.sec['.hash'][4] for obj in scope}
-    output = {}
     for mode, ids in requests.items():
         own = reuse['requests'](desktop, '.rela.dyn')
         if mode != 'eager':
@@ -121,9 +120,28 @@ def combined(desktop, image, requests, module_first, size=4096):
                     else:
                         continue
                     break
-        output[mode, 'module-first' if module_first else 'desktop-first'] = [
-            reuse['misses'](pages, cap) for cap in caps]
-    return output
+        yield (mode, 'module-first' if module_first else 'desktop-first'), pages
+
+
+def combined(desktop, image, requests, module_first, size=4096):
+    return {key:[reuse['misses'](pages, cap) for cap in caps]
+            for key,pages in combined_pages(desktop,image,requests,module_first,size)}
+
+
+# The two files can be read with independent half-block origins. These are
+# lookup coverage models, not a prediction of which sectors UFS will fetch.
+origins = ((4096,0,0), (8192,0,0), (8192,0,4096), (8192,4096,0), (8192,4096,4096))
+
+
+def aligned(desktop, image, requests, module_first):
+    # Walk the actual chains once. Adjacent references to the same 8 KiB
+    # block (a name crossing its midpoint) have identical LRU effects.
+    for key,pages in combined_pages(desktop,image,requests,module_first,4096):
+        for size,exe_bias,dso_bias in origins:
+            blocks = pages if size==4096 else [
+                (obj,(page+(exe_bias if obj is desktop else dso_bias)//4096)//2)
+                for obj,page in pages]
+            yield (size,exe_bias,dso_bias,*key), [reuse['misses'](blocks,c) for c in caps]
 
 
 def measure(image, requests):

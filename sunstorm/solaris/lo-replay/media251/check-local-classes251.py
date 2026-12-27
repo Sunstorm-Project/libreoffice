@@ -17,6 +17,9 @@ def compare(control, candidate, *sdk):
     check(left.keys() == right.keys() and all(left[k][1] == right[k][1] for k in left),
           'inventory or mode change')
     program, cohort, private = ops['owners'](control/'tree', sdk)
+    shared = runpy.run_path(str(here/'check-shared-classes251.py'))
+    _, funcs = ops['classes']['calls']['inventory'](program)
+    desktop = stage['Executable']((program/stage['main']).read_bytes())
     changes = {k for k in left if left[k] != right[k]}
     checked = set()
     coverage = Counter()
@@ -28,6 +31,13 @@ def compare(control, candidate, *sdk):
         if not slots:
             continue
         new = stage['rel']['read_image'](candidate/'tree'/rel.parent, name)
+        if name in stage['apps']:
+            # Infer both inverse permutations, keeping the candidate's
+            # relocation values intact for the full ownership checks below.
+            restored = shared['restore_names'](old,shared['restore_symbols'](old,new))
+            check(ops['classes']['editor_names'](restored,desktop,funcs).b == new.b,
+                  'unexpected final editor layout')
+            new = restored
         count, symbols = ops['verify'](old, new, private)
         if not checked:
             reject(lambda: ops['verify'](old, flip(new, old.sec['.text'][4]), private),
