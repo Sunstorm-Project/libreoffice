@@ -12,7 +12,7 @@ here = Path(__file__).resolve().parent
 desktop = runpy.run_path(str(here/'desktop-objects251.py'))
 digest = desktop['digest']
 # These are the complete outputs of refresh_text and path-storage.
-changed = {'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = {'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
@@ -25,7 +25,7 @@ def sources(src, prior, out):
         header = generated/budget['lru']
         header.parent.mkdir(parents=True)
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
-        desktop['refresh_text'](src,generated,recipes)
+        desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
         subprocess.run([sys.executable,'-IB',recipes/'path-storage251.py',src,root/'changed'],
                        check=True)
     left, right = out/'control', out/'trial'
@@ -33,10 +33,10 @@ def sources(src, prior, out):
     if files != set(desktop['files'](right)):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+1:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+2:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
-    if delta!={units[k] for k in changed}:
+    if delta!={units[k] for k in changed}|{Path('sources')/budget['lru']}:
         raise ValueError(('review generated desktop changes',delta))
     print('changed sources',*sorted(delta),flush=True)
     return units

@@ -189,8 +189,9 @@ def apply(src, generated):
             (root/name).parent.mkdir(parents=True,exist_ok=True)
             (root/name).write_bytes((src/name).read_bytes())
         budget['adapt'](root)
-        if (root/budget['lru']).read_bytes() != (generated/budget['lru']).read_bytes():
-            raise ValueError('layout cache accounting header mismatch')
+        index = runpy.run_path(str(here/'layout-index251.py'))
+        font = runpy.run_path(str(here.parent/'font-demand.py'))
+        index['install'](root,generated,budget,font,True)
         for key,edit in (('runs',scripts),('fonts',fonts)):
             name = budget[key]
             (generated/Path(name).name).write_text(edit((root/name).read_text()))

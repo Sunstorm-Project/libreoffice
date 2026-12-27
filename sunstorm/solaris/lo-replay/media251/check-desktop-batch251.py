@@ -51,7 +51,7 @@ with TemporaryDirectory() as tmp:
         key = selected[name]
         assert source==out/mode/units[key] and kwargs['cwd']==build_src
         assert ('-Os' in args)==(key!='fontconfig') and '-ffunction-sections' in args
-        if key=='TextLayoutCache':
+        if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
         target.write_bytes(source.read_bytes())
@@ -74,9 +74,9 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2)
-    assert len(seen)==10 and len((out/'objects.tsv').read_text().splitlines())==5
+    assert len(seen)==12 and len((out/'objects.tsv').read_text().splitlines())==6
     for name,key in selected.items():
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Five paired routes, stale control rejection and private profile copy passed')
+    print('Six paired routes, stale control rejection and private profile copy passed')

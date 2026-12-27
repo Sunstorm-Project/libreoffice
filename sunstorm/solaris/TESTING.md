@@ -21409,9 +21409,9 @@ python3 -IB desktop-batch251.py /src "$old/media251" "$work/desktop" \
 ```
 
 The batch and full builds share the text source generator. Only
-CommonSalLayout, TextLayoutCache, fontconfig, svxacorr and pathsettings
-may change. The fontcache, pathoptions, loadenv and LRU inputs must remain
-identical. Each control object must reproduce its profile 508 counterpart
+CommonSalLayout, TextLayoutCache, impglyphitem, fontconfig, svxacorr,
+pathsettings and the private LRU header may change. The fontcache,
+pathoptions, loadenv and glyph cache declaration must remain identical. Each control object must reproduce its profile 508 counterpart
 byte for byte and each trial must differ. Use "$work/desktop/profile"
 directly for linking after successful completion. Preserve
 "$work/desktop/objects.tsv" with the build records. The receipt records
@@ -22329,3 +22329,36 @@ and each editor had 19 fewer direct requests in Writer, 20 in Calc and
 system library remains reachable. The pass leaves file lengths and string
 tables unchanged. Check real runtime lookup, optional filter activation,
 CPU and paging in the combined guest run before assigning any savings.
+
+### Share keys between the layout index and eviction list
+
+The 473 Draw allocation probe attributed 64,492 requested bytes at open
+and 75,532 at save to impglyphitem.o. The save sample included 63,704
+bytes from startup. These totals include glyph data and other allocations.
+They do not measure the duplicate keys alone.
+
+The desktop batch now rebuilds both layout cache users. Their private
+LRU header indexes the stable list keys by reference. Splicing preserves
+those references. Eviction and clear erase index entries before releasing
+list nodes. Copying these caches is disabled. Failure to allocate an
+index node rolls back the list insertion. Retain the earlier admission
+charges so the smaller entries cannot silently increase cache capacity.
+Ordinary LRUs without a key charge continue to own their index keys.
+
+    python3 -IB check-layout-index251.py "$up"
+    python3 -IB check-desktop-batch251.py "$up"
+
+The host comparison used the generated upstream LRU with model keys,
+forced hash collisions, allocator failure and ASan and UBSan. Over 30,000
+operations the two caches agreed on hits, values, key identity, eviction
+order, capacity charges and destruction. At 300 entries the private
+memory resource recorded 46,376 vs 34,376 live bytes. These host counts
+exclude separately allocated strings and fonts. Each trial entry held one
+font reference in place of two. The six paired compiler routes passed the
+simulated profile check. The real script-run harness also agreed on the
+output for 17,250 texts and 137,888 subrun divisions with the new index.
+
+The profile 508 control objects must still match before the combined
+SPARC link. Check glyph and script retention, repeated scrolling, fallback
+font shaping and document rendering in the guest. No target byte or
+paging reduction has been measured for this change.

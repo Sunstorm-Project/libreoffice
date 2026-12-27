@@ -345,8 +345,10 @@ def refresh_motif(src, generated):
         shutil.copyfile(here/header, generated/header)
 
 
-def refresh_text(src, generated, recipes=here):
+def refresh_text(src, generated, recipes=here, *, trial=True):
     runpy.run_path(str(recipes/'script-runs251.py'))['apply'](src, generated)
+    if not trial:
+        runpy.run_path(str(here/'layout-index251.py'))['control'](src,generated,recipes)
     # A captured fontconfig.cxx can predate the one-time language index.
     font = runpy.run_path(str(recipes.parent/'font-demand.py'))
     (generated/'fontconfig.cxx').write_text(font['discover']((src/font['fonts']).read_text()))
