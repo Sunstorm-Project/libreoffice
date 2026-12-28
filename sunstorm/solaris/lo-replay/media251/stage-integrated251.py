@@ -93,7 +93,7 @@ def cde_colors(data):
 def arguments(argv):
     """The complete SS2 build and diagnostic comparisons share one option list."""
     flags = (
-        'runtime-only', 'direct-sdk', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
+        'runtime-only', 'direct-sdk', 'self-calls', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
         'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
         'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
         'shared-classes', 'local-classes', 'desktop-records', 'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
@@ -283,6 +283,8 @@ def link_desktop(args, out, paths, capture=None):
     if args.desktop_lookups:
         lookups = runpy.run_path(str(here/'desktop-lookups251.py'))
         apply([(main, lookups['prepare'](out, args.sdk))])
+    if args.self_calls:
+        apply(runpy.run_path(str(here/'self-calls251.py'))['prepare'](out,args.sdk))
     if capture is not None:
         capture('preclass', out, paths)
     if args.shared_classes:
@@ -299,6 +301,8 @@ def assemble(args, *, capture=None):
     if capture is not None:
         require(args.local_classes and args.desktop_name_order and not args.desktop_probe_reference,
                 'capture requires the full desktop binding chain')
+    require(not args.self_calls or (args.desktop_lookups and args.direct_sdk),
+            'private library calls require the complete desktop and SDK closure')
     require(not args.direct_sdk or args.resident_core, 'SDK trimming requires the resident desktop')
     require(not args.local_classes or args.desktop_records,
             'local class bindings require the final shared class layout')

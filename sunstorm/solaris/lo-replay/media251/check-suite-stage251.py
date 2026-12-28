@@ -45,7 +45,8 @@ def scripts(path):
             place=lambda root,image,order,probe:NS(b=b'plain' if order is None else b'named'),
             streams=lambda root,image:(root/exe).read_bytes()),
         'desktop-names251.py':dict(rebind=names,place=spelling),
-        'desktop-lookups251.py':dict(prepare=lambda out,sdk:bind(out,b'named',b'preclass')[0][1]),
+        'desktop-lookups251.py':dict(prepare=lambda out,sdk:bind(out,b'named',b'lookups')[0][1]),
+        'self-calls251.py':dict(prepare=lambda out,sdk:bind(out,b'lookups',b'preclass')),
         'shared-classes251.py':dict(prepare=lambda out,*args:bind(out,b'preclass',b'shared')),
         'local-classes251.py':dict(prepare=lambda out,sdk:bind(out,b'shared',b'final')),
     }[Path(path).name]
@@ -55,7 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
     args = NS(direct_registrations=True,private_tables=True,relative_runs=True,resident_core=True,
               class_runtime=True,shared_streams=True,constant_xml=True,metadata_slots=True,
-              script_runs=True,model_flags=True,direct_sdk=False,desktop_name_order=root/'previous',
+              script_runs=True,model_flags=True,direct_sdk=False,self_calls=True,desktop_name_order=root/'previous',
               desktop_probe_reference=None,desktop_addresses=False,bound_layout=False,
               support_index=False,service_bindings=False,desktop_lookups=True,shared_classes=True,
               local_classes=True,desktop_records=True,service_reads=True,sdk=[])

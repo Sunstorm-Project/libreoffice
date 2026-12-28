@@ -22753,3 +22753,48 @@ page traffic and heap savings remain unknown. Regenerate the helper
 and validate the new embedded factory bytes against the shipped XML.
 Run the real XML parser comparison and integrated target workloads
 before drawing conclusions about startup or paging.
+
+### Same-library calls in the SS2 package
+
+The ss2 profile runs self-calls251.py after desktop lookups and before
+the preclass comparison. The explicit comparison switch is --self-calls.
+This applies only to the inseparable private installation. Like the
+fixed desktop calls, it assumes the package's normal loader scope.
+External interposition of these private calls via preload is unsupported.
+
+The selector requires a single dynamic spelling across the eleven
+libraries, no other definition or reference in the package or SDK
+dependency closure, a strong unversioned function, file-backed text
+and an ordinary lazy JMP_SLOT without an eager reference. Exclude
+other namespaces, weak symbols and out-of-range calls. Check the
+reserved PLT area, instruction indexes, relocation records and load
+segments. For each selected entry redirect the existing SPARC ba,a
+from the resolver to the local function using its displacement from
+the branch instruction. Preserve the initial sethi, nop, symbol
+records, entry addresses and all dynamic relocations. No stage opens
+optional providers in the guest. The installed loader still owns
+eager binding if requested.
+
+Host checks using Capstone 5.0.7 and the archived build 508 tree
+
+    python3 -IB check-self-calls251.py "$tree" "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+    python3 -IB check-suite-stage251.py
+
+The comparison disassembled the original and changed PLT sequences
+at two load biases and recovered each original image byte for byte.
+It rejected a changed sethi, branch opcode, displacement, delay slot,
+function body and loss of ownership. All 2873 selected entries passed.
+A private clone of 508 with the pass applied also passed manifest
+checks on 3240 files, dependency checks on 230 office images and 16
+SDK dependencies, the resident check and the host launcher fixture.
+
+Only libxml2 (487 sites) and libicuuc (293) among these libraries
+had file reads during initial open and reopen in run 507. The sum of
+those phases including End was 6858 KiB for libxml2 and 12452 KiB
+for libicuuc. ICU i18n also had 422 KiB across edit, scroll and save.
+Counts include read-ahead. They cannot establish which functions ran.
+Other selected libraries had no reads during those phases. Count no
+startup benefit for inactive filters. Repeat the disassembly against
+the integrated inputs and verify first use, repeated use, optional
+imports and loader behavior in Solaris. No measured CPU, memory or
+paging improvement follows from the host branch counts.
