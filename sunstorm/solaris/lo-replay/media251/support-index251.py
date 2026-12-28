@@ -30,3 +30,19 @@ def prepare(root):
         check(count > 0, ('expected unindexed support library', rel))
         print(rel, count, 'import-only entries bypassed')
         yield rel, new.b
+
+
+def prioritize(root):
+    """Rank the installed, import-filtered chains using the actual desktop too."""
+    priority = runpy.run_path(str(Path(__file__).with_name('lookup-priority251.py')))
+    runtime = runpy.run_path(str(Path(__file__).with_name('resident-probes251.py')))
+    callers = priority['clients'](root/program)
+    main = runtime['main']
+    exe = runtime['stage']['Executable']((root/program/main).read_bytes())
+    callers[main] = [(exe.names[i], bool(exe.sy[i][-1]), i in exe.now)
+                     for i in sorted(exe.now | exe.plt)]
+    for rel in paths:
+        before = idx['Elf']((root/rel).read_bytes())
+        after = priority['ordered'](before,rel.name,callers)
+        if before.b != after.b:
+            yield rel,after.b

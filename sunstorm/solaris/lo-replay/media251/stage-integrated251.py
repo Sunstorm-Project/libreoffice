@@ -93,7 +93,7 @@ def cde_colors(data):
 def arguments(argv):
     """The complete SS2 build and diagnostic comparisons share one option list."""
     flags = (
-        'runtime-only', 'direct-sdk', 'self-calls', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
+        'runtime-only', 'support-priority', 'direct-sdk', 'self-calls', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
         'calc-breaks', 'client-layout', 'lookup-priority', 'font-iterators', 'defer-menu',
         'filter-defaults', 'direct-registrations', 'desktop-addresses', 'bound-layout',
         'shared-classes', 'local-classes', 'desktop-records', 'desktop-lookups', 'service-bindings', 'support-index', 'provider-index', 'definition-index', 'relative-runs',
@@ -286,6 +286,9 @@ def link_desktop(args, out, paths, capture=None):
         support = runpy.run_path(str(here/'support-index251.py'))
         for rel, data in support['prepare'](out):
             replace(out, paths, rel, data)
+        if args.support_priority:
+            for rel, data in support['prioritize'](out):
+                replace(out, paths, rel, data)
         resident['verify'](root)
     if args.service_bindings:
         services = runpy.run_path(str(here/'service-bindings251.py'))
@@ -324,6 +327,7 @@ def assemble(args, *, capture=None):
             'shared class addresses require the final desktop lookup stage')
     require(not args.desktop_lookups or args.service_bindings,
             'desktop lookups require final service bindings')
+    require(not args.support_priority or args.support_index, 'prioritize indexed support chains only')
     require(not args.service_bindings or args.support_index,
             'service bindings require final desktop and provider indexes')
     require(not args.drawing_order or (args.glyph_slots and args.installed_fonts),

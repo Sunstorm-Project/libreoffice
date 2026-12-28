@@ -93,5 +93,29 @@ def audit(control, trial):
         print(name, 'isolated provider comparisons', before, after)
 
 
-if __name__ == '__main__':
-    audit(*map(Path, sys.argv[1:]))
+def replay_priority(control):
+    """Check the post-index pass without changing a file in the archive."""
+    manifest(control)
+    root = control/'tree'
+    def groups(image):
+        names = {}
+        for _,chain in image.chains():
+            for i in chain:
+                names.setdefault(image.names[i],[]).append(i)
+        return names
+    changes = set()
+    for rel,data in support['prioritize'](root):
+        old = Elf((root/rel).read_bytes())
+        new = Elf(data)
+        check(rel not in changes and groups(old)==groups(new), ('lookup candidates',rel))
+        changes.add(rel)
+        print('prioritized',rel)
+    check({rel for rel in support['paths'] if rel.name=='libuno_sal.so.3'} <= changes,
+          'missing SAL variant')
+
+
+if __name__=='__main__':
+    if len(sys.argv)==3 and sys.argv[1]=='--priority':
+        replay_priority(Path(sys.argv[2]))
+    else:
+        audit(*map(Path, sys.argv[1:]))

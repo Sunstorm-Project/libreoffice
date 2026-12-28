@@ -23447,3 +23447,23 @@ The generated manager was produced against the archived input. The
 integrated XML reader comparison still needs to run, including the new
 duplicate, extra attribute, malformed UTF-8 and Unicode override cases
 following exact installed prefixes. No builder or guest was started.
+
+### Shared runtime lookup order
+
+Run `python3 -IB check-support-index251.py --priority PACKAGE` on a
+manifested package with provider-only indexes. The SS2 assembly uses
+the same ranking after filtering imports. Both SAL copies are evaluated
+independently. Preserve equal-name ordering, full UNO factory chains,
+symbol indexes and every byte outside the SysV bucket and link arrays.
+
+On the archived 508 package, promoting all referenced SAL names raised
+the eight-page eager model from 1,183 to 1,201 misses for program SAL.
+Pricing each proposed chain with failed searches included reduced this
+to 1,137. Launcher SAL went from 1,179 to 1,134. For the combined eager
+and lazy relocation stream, summing isolated provider comparisons with
+only launcher SAL gave 1,966 fewer symbol visits and 247 fewer modeled
+eight-page misses. No tested stream increased at 8, 32, 64, 128 or 256
+pages. The model counts symbol and string pages. Each provider receives
+the entire request stream in isolation, while a real loader can stop at
+an earlier provider. These figures do not measure elapsed time or disk
+reads. The new cross-build and Solaris qualification are pending.
