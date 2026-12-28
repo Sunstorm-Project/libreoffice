@@ -11,12 +11,21 @@ import sys
 here = Path(__file__).resolve().parent
 desktop = runpy.run_path(str(here/'desktop-objects251.py'))
 digest = desktop['digest']
-# These are the complete outputs of refresh_text and path-storage.
-changed = {'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+# Require the archived wrapper, reader and index before rebuilding the pair.
+archive_digest = '9cd6575afa05709eb7e593b66a1c37142b56323002f02a119a699c94c1bd387e'
+icon_unit = 'ImplImageTree'
+prior_icons = {
+    'ImplImageTree251.cxx':'ba336859e58164418704746c078525c0ce8d2802e7d92304e3e4fc552433a6d7',
+    'indexed-icons251.inc':'0cfd44ba870d45e3a8a2a4896b4fd7ed30c4460b929665d71b9eb4789c4ee5bc',
+    'icon-index251.hxx':'af5292697960a2d9a9830336435d55b1741f83626533e9365ae144bb946557bc',
+}
+changed = {icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
-def sources(src, prior, out):
+def sources(src, prior, out, archive):
+    if digest(archive)!=archive_digest:
+        raise ValueError('Colibre input mismatch')
     out.mkdir()
     for mode, recipes in [('control',prior), ('trial',here)]:
         root = out/mode
@@ -28,15 +37,25 @@ def sources(src, prior, out):
         desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
         subprocess.run([sys.executable,'-IB',recipes/'path-storage251.py',src,root/'changed'],
                        check=True)
+        subprocess.run([sys.executable,'-IB',here/'indexed-icons251.py','--source-only',src,
+                        *(['--control'] if mode=='control' else [])],
+                       cwd=generated,check=True)
+        subprocess.run([sys.executable,'-IB',recipes/'icon-index251.py',archive],
+                       cwd=generated,check=True)
+        shutil.copyfile(recipes/'indexed-icons251.inc',generated/'indexed-icons251.inc')
+        if mode=='control' and any(digest(generated/k)!=v for k,v in prior_icons.items()):
+            raise ValueError('non-reproducible Colibre control')
     left, right = out/'control', out/'trial'
     files = set(desktop['files'](left))
     if files != set(desktop['files'](right)):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+2:
+    units[icon_unit] = units.pop('ImplImageTree251')
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+5:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
-    if delta!={units[k] for k in changed}|{Path('sources')/budget['lru']}:
+    headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
+    if delta!={units[k] for k in changed}|headers:
         raise ValueError(('review generated desktop changes',delta))
     print('changed sources',*sorted(delta),flush=True)
     return units
@@ -61,18 +80,27 @@ def rebuild(src, build, commands, profile, out, units, jobs):
     if selected.keys()!=changed:
         raise ValueError(('missing desktop objects',changed-selected.keys()))
     names = sorted(selected.values())
-    table = desktop['commands'](commands,{inventory[n][0] for n in names},src,build)
+    icon = selected[icon_unit]
+    if inventory[icon][2]!='native+split':
+        raise ValueError('unexpected Colibre compiler options')
+    table = desktop['commands'](commands,{inventory[n][0] for n in names if n!=icon},src,build)
+    native = desktop['native_flags'](src,build,icon_unit)
 
     def compile_pair(name):
         for mode in ('control','trial'):
             root = out/mode
             obj = root/name
             obj.parent.mkdir(parents=True,exist_ok=True)
-            args = desktop['gbuild_unit'](table,src,root/'sources',root/'changed',
-                                         inventory[name],obj)
+            if name==icon:
+                cwd = root/'sources'
+                args = [desktop['compiler'],*native,'-c',units[icon_unit].name,'-o',str(obj)]
+            else:
+                cwd = src
+                args = desktop['gbuild_unit'](table,src,root/'sources',root/'changed',
+                                             inventory[name],obj)
             args.append('-ffunction-sections')
             with obj.with_suffix('.log').open('xb') as log:
-                subprocess.run(args,cwd=src,stdout=log,stderr=subprocess.STDOUT,check=True)
+                subprocess.run(args,cwd=cwd,stdout=log,stderr=subprocess.STDOUT,check=True)
             if (digest(obj)==digest(profile/name)) != (mode=='control'):
                 raise ValueError(('unexpected object identity',mode,name))
 
@@ -104,10 +132,11 @@ if __name__=='__main__':
         parser.add_argument(arg,type=lambda s: Path(s).resolve())
     parser.add_argument('--build',nargs=3,type=lambda s: Path(s).resolve(),
                         metavar=('BUILD','COMMANDS','PROFILE'))
+    parser.add_argument('--archive',required=True,type=lambda s:Path(s).resolve())
     parser.add_argument('--jobs',type=int,default=2)
     args=parser.parse_args()
     if args.build and args.out.is_relative_to(args.build[2]):
         parser.error('output must be outside the prior profile')
-    units=sources(args.src,args.prior_media,args.out)
+    units=sources(args.src,args.prior_media,args.out,args.archive)
     if args.build:
         rebuild(args.src,*args.build,args.out,units,args.jobs)

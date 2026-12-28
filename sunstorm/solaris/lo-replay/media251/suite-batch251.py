@@ -36,6 +36,9 @@ def validate(root):
     batch = runpy.run_path(str(here/'startup-batch251.py'))
     batch['uno']['validate'](root/'uno508')
     batch['doc']['reference'](root/'docs508')
+    desktop = runpy.run_path(str(here/'desktop-batch251.py'))
+    if digest(root/'images_colibre.zip')!=desktop['archive_digest']:
+        raise ValueError('wrong Colibre archive')
     panel = runpy.run_path(str(here/'panel-batch251.py'))
     if (digest(root/'icons/icons251.h')!=panel['icons'] or
             digest(root/'icons/toolbar251.hxx')!=digest(here/'toolbar251.hxx')):
@@ -60,6 +63,7 @@ def prepare(ref, target):
                            input=git('-C',str(media.parents[3]),'archive',rev+':'+prefix))
         if digest(root/'current/media251'/Path(__file__).name)!=digest(Path(__file__)):
             raise ValueError('commit the current recipe before preparing a build')
+        shutil.copyfile(ref/'images_colibre.zip',root/'images_colibre.zip')
         for name in ['uno508','docs508','icons']:
             shutil.copytree(ref/name,root/name,symlinks=True)
         (root/'REVISION').write_text(revision+'\n'+control+'\n')
@@ -77,7 +81,7 @@ def commands(root,work,core,modules,details,live):
     return {
         'desktop':[here/'desktop-batch251.py','/src',root/'prior/media251',work/'desktop',
                    '--build','/tmp/check','/tmp/objects367.Ek26qYpA/release/desktop/commands',
-                   base/'desktop/profile','--jobs','2'],
+                   base/'desktop/profile','--jobs','2','--archive',root/'images_colibre.zip'],
         'calc':[here/'calc-batch251.py',modules,details,live,
                 '/tmp/units434.6ohwoF7s/isolated-isolated',active,work/'calc'],
         'editors':[here/'editor-batch251.py',work,base,'/tmp/lo-sdk251/usr',

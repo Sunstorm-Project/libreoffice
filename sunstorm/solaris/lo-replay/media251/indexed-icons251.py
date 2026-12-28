@@ -1,12 +1,21 @@
 from pathlib import Path
+import argparse
+cli=argparse.ArgumentParser()
+cli.add_argument('--source-only',type=Path,metavar='SOURCE_ROOT')
+cli.add_argument('--control',action='store_true',help='reconstruct the archived 508 source for comparison')
+args=cli.parse_args()
+root=args.source_only
+if args.control and root is None:
+    cli.error('control is only available for source comparisons')
 p=Path('libvcllo.native')
 def once(s,a,b):
     assert s.count(a)==1,a
     return s.replace(a,b)
-s=Path('/src/vcl/source/image/ImplImageTree.cxx').read_text()
-s=once(s,'using namespace css;', 'using namespace css;\n#include "indexed-icons251.inc"')
-marker='        if (isVclDemo())\n            rNameAccess'
-s=once(s,marker,'''        if (rIconSet.maURL.endsWith("/images_colibre.zip") && !std::getenv("SST251_STANDARD_ZIP")) {
+s=((root or Path('/src'))/'vcl/source/image/ImplImageTree.cxx').read_text()
+if args.control:
+    s=once(s,'using namespace css;', 'using namespace css;\n#include "indexed-icons251.inc"')
+    marker='        if (isVclDemo())\n            rNameAccess'
+    s=once(s,marker,'''        if (rIconSet.maURL.endsWith("/images_colibre.zip") && !std::getenv("SST251_STANDARD_ZIP")) {
             rtl::Reference<IndexedIcons251> index=new IndexedIcons251(rIconSet.maURL);
             if(index->ready()) {
                 rNameAccess=index.get();
@@ -15,8 +24,8 @@ s=once(s,marker,'''        if (rIconSet.maURL.endsWith("/images_colibre.zip") &&
             }
         }
 '''+marker)
-marker='    // PNG is priority'
-s=once(s,marker,'''    if(dynamic_cast<IndexedIcons251*>(getCurrentIconSet().maNameAccess.get())) {
+    marker='    // PNG is priority'
+    s=once(s,marker,'''    if(dynamic_cast<IndexedIcons251*>(getCurrentIconSet().maNameAccess.get())) {
         for(const auto& key : { OUString(sNameWithNoExtension+".png"), OUString(sNameWithNoExtension+".svg") }) {
             auto found=rLinkHash.find(key);
             if(found!=rLinkHash.end()) return found->second;
@@ -25,6 +34,23 @@ s=once(s,marker,'''    if(dynamic_cast<IndexedIcons251*>(getCurrentIconSet().maN
         }
         return rIconName;
     }
+'''+marker)
+else:
+    marker='ImplImageTree::ImplImageTree()'
+    s=once(s,marker,'#include "indexed-icons251.inc"\n\n'+marker)
+    marker='        if (isVclDemo())\n            rNameAccess'
+    s=once(s,marker,'''        if (rIconSet.maURL.endsWith("/images_colibre.zip")) {
+            rtl::Reference<IndexedIcons251> index=new IndexedIcons251(rIconSet.maURL);
+            if(!index->ready())
+                throw uno::RuntimeException(u"Cannot open indexed Colibre archive "_ustr + rIconSet.maURL);
+            rNameAccess=index.get();
+            if(std::getenv("SST251_ICON_TRACE")) std::fputs("Colibre direct index active\\n",stderr);
+            return true;
+        }
+'''+marker)
+    marker='    OUString sNameWithNoExtension = getNameNoExtension(rIconName);'
+    s=once(s,marker,'''    if(dynamic_cast<IndexedIcons251*>(getCurrentIconSet().maNameAccess.get()))
+        return indexedLink251(rLinkHash,rIconName);
 '''+marker)
 # Keep at most two scale caches per style. Live widgets retain their
 # Bitmap handles when the image tree releases its own reference.
@@ -85,4 +111,5 @@ s=once(s,'''    OUString aVariant = createVariant(rParameters);
             return true;
     }''')
 Path('ImplImageTree251.cxx').write_text(s)
-p.write_text(once(p.read_text(),'/tmp/check/workdir/CxxObject/vcl/source/image/ImplImageTree.o',str(Path('ImplImageTree251.o').resolve())))
+if root is None:
+    p.write_text(once(p.read_text(),'/tmp/check/workdir/CxxObject/vcl/source/image/ImplImageTree.o',str(Path('ImplImageTree251.o').resolve())))

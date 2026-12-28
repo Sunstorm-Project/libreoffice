@@ -89,6 +89,8 @@ def assemble(kit, received, inputs, dest):
         require(tuple(capture.done)==capture.tags,'missing comparison package')
         runpy.run_path(str(here/'constant-owners251.py'))['verify'](
             final/'tree'/program/'soffice.bin',received/'owners')
+        require(digest(final/'tree/libreoffice/share/config/images_colibre.zip')==
+                digest(kit/'images_colibre.zip'),'installed Colibre archive differs from embedded index')
         batch['staged'](kit,received/'startup',inputs,final/'tree')
         subprocess.run([sys.executable,'-IB',here/'check-launch251.py',final/'tree'],check=True)
         runpy.run_path(str(here/'check-shared-classes251.py'))['verify'](

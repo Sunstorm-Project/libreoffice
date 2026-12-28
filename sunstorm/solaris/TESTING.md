@@ -21384,7 +21384,7 @@ build. The generated-header and target checks remain pending.
 
 ### Desktop rebuild against profile 508
 
-Run `python3 -IB check-desktop-batch251.py "$up"` from media251 with the
+Run `python3 -IB check-desktop-batch251.py "$up" "$archive"` from media251 with the
 LibreOffice source tree at bed95d99799e0a4b443f92f450857bdbc593b28c.
 The host check uses real source generation and a simulated compiler. It
 checks command routing, rejection of a stale baseline, profile isolation
@@ -21396,7 +21396,7 @@ relative paths.
 
 * font-demand.py and cache-budget.py
 * media251/autocorrect251.py, input-demand251.py, script-runs251.py,
-  layout-storage251.py and path-storage251.py (all under media251)
+  layout-storage251.py, path-storage251.py, icon-index251.py and indexed-icons251.inc (all under media251)
 
 Run from the current media251 tree with its parent scripts and desktop
 lists present. Use a fresh destination outside the original profile.
@@ -21405,12 +21405,12 @@ lists present. Use a fresh destination outside the original profile.
 commands=/tmp/objects367.Ek26qYpA/release/desktop/commands
 base508=/tmp/shared508.VAK8Klc5
 python3 -IB desktop-batch251.py /src "$old/media251" "$work/desktop" \
-    --build /tmp/check "$commands" "$base508/desktop/profile" --jobs 2
+    --archive "$archive" --build /tmp/check "$commands" "$base508/desktop/profile" --jobs 2
 ```
 
 The batch and full builds share the text source generator. Only
 CommonSalLayout, TextLayoutCache, impglyphitem, fontconfig, svxacorr,
-pathsettings and the private LRU header may change. The fontcache,
+pathsettings, ImplImageTree, the index header and reader, and the private LRU header may change. The fontcache,
 pathoptions, loadenv and glyph cache declaration must remain identical. Each control object must reproduce its profile 508 counterpart
 byte for byte and each trial must differ. Use "$work/desktop/profile"
 directly for linking after successful completion. Preserve
@@ -22357,7 +22357,7 @@ charges so the smaller entries cannot silently increase cache capacity.
 Ordinary LRUs without a key charge continue to own their index keys.
 
     python3 -IB check-layout-index251.py "$up"
-    python3 -IB check-desktop-batch251.py "$up"
+    python3 -IB check-desktop-batch251.py "$up" "$archive"
 
 The host comparison used the generated upstream LRU with model keys,
 forced hash collisions, allocator failure and ASan and UBSan. Over 30,000
@@ -22542,6 +22542,9 @@ to each path. These host counts do not establish target memory savings.
 
 Use a clean committed lo-replay tree. The reference directory contains
 the selected uno508, docs508 and icons directories described above.
+Place the verified images_colibre.zip from the 508 installation directly
+in the reference directory. Use that file as "$archive" for the individual
+desktop checks.
 Prepare on the host and copy the resulting kit intact to a fresh absolute
 directory in the existing cross-builder. Keep the kit outside the output.
 
@@ -23069,3 +23072,33 @@ accounted for 1,149,603 and 667,620 bytes across both constant sections.
 These are overlaps with repeated reads including read-ahead, with no
 claim of avoidable traffic, residency or execution. The compact output
 for this link occupied 7.4 MiB versus a 122 MiB raw linker map.
+
+### Compact Colibre command index
+
+Run `python3 -IB check-indexed-icons251.py "$archive"` with the same
+images_colibre.zip used in the desktop batch. The generator splits
+cmd/sc_ and cmd/lc_ command buckets while retaining the complete
+localized directory. Image descriptors keep a 24-bit position, 16-bit
+size and full CRC32. The generator rejects overflow. Alias records
+use a 16-bit offset into a shared, length-prefixed string pool. The
+sealed archive has no SVG aliases. Its PNG lookups can use the supplied
+key without creating two alternative names or probing a second bucket.
+A failed open or size check on that archive raises the indexed reader
+error. The trial no longer honors SST251_STANDARD_ZIP.
+
+Counting the byte arrays plus 10 bytes per directory descriptor and
+four per bucket offset, the generated tables fell from 242,220 to
+189,766 bytes. This excludes padding and instructions. Scanning the
+unique image buckets for all small command keys covers 26,202 bytes
+versus 65,333 previously. Large command keys cover 25,972 versus
+64,901. This measures index placement only. Neither access frequency
+nor RAM and disk savings can be inferred from those byte counts.
+
+The host ASan and UBSan replay matched all 4,538 PNGs (2,350,321 bytes)
+and 2,393 aliases against the ZIP. It covered repeated alias access,
+PNG priority, 12,910 missing names, malformed records and file errors.
+A 65,536-byte entry failed generation. The seven-object paired desktop
+routing check matched the archived wrapper, reader and control index,
+and rejected both a stale profile and a mismatched archive. The compiler
+in that check is simulated. Require real SPARC control identity, the
+installed ZIP digest, toolbar and dialog icons and repeat use on Solaris.
