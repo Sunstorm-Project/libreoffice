@@ -2,12 +2,24 @@
 // Compile with the generated cache method and weighted LRU. The device
 // and glyphs expose ownership and count layout requests without X.
 #include <cassert>
+#include <iostream>
 #include <memory>
 #include <optional>
 #include <string>
 #include "trial.hxx"
 using sal_Int32 = int;
-namespace tools { using Long = int; }
+namespace tools {
+using Long = int;
+template<typename T> struct DeleteOnDeinit {
+    std::optional<T> data;
+    explicit DeleteOnDeinit(int cap) {data.emplace(cap);}
+    T* get() {return &*data;}
+};
+}
+namespace comphelper { bool IsFuzzing(){return false;} }
+namespace officecfg::Office::Common::Cache::Font::GlyphsCacheSize {
+int get() {return 262144;}
+}
 template<class T> using VclPtr = T*;
 namespace o3tl {
 template<class T> void hash_combine(size_t& h,T v) { h ^= v+0x9e3779b9u+(h<<6)+(h>>2); }
@@ -31,7 +43,7 @@ struct SalLayoutGlyphs {
     bool fallback=false;
     bool IsValid() const {return !!handle;}
     void Invalidate(){handle.reset();}
-    const int* Impl(int) const {return fallback?handle.get():nullptr;}
+    const int* Impl(int level) const {return !level || fallback ? handle.get() : nullptr;}
 };
 struct SalLayout {
     int bytes;
@@ -52,6 +64,7 @@ struct OutputDevice {
 };
 SalLayoutGlyphs makeGlyphsSubset(const SalLayoutGlyphs&,const OutputDevice*,OUString,int,int len) {
     ++subsets;
+    if (len==13) return {};
     return {std::make_shared<int>(len*40)};
 }
 void checkGlyphsEqual(const SalLayoutGlyphs& a,const SalLayoutGlyphs& b) {
@@ -74,17 +87,24 @@ struct Charge {
 struct SalLayoutGlyphsCache {
     using GlyphsCache=o3tl::lru_map<CachedGlyphsKey,SalLayoutGlyphs,GlyphHash,
                                    std::equal_to<CachedGlyphsKey>,Charge>;
-    GlyphsCache mCachedGlyphs{262144};
+    GlyphsCache mCachedGlyphs;
+    explicit SalLayoutGlyphsCache(int cap):mCachedGlyphs(cap){}
+    static SalLayoutGlyphsCache* self();
+    void clear();
+    std::optional<CachedGlyphsKey> mLastSubstringKey;
+    const SalLayoutGlyphs* GetLayoutGlyphs(const OutputDevice* const&,const OUString&,
+        int,int,int,int,int,const vcl::text::TextLayoutCache*);
     std::optional<CachedGlyphsKey> mLastTemporaryKey;
     SalLayoutGlyphs mLastTemporaryGlyphs;
     bool mbCacheGlyphsWhenDoingFallbackFonts=false;
     const SalLayoutGlyphs* GetLayoutGlyphs(const OutputDevice* const&,const OUString&,
         int,int,int=0,const vcl::text::TextLayoutCache* = nullptr);
 };
+#include "owner.inc"
 #include "lookup.inc"
 int main() {
     OutputDevice d;
-    SalLayoutGlyphsCache c;
+    auto& c=*SalLayoutGlyphsCache::self();
     OUString label{1,10},big{2,10000},other{3,10000};
     auto get=[&](OUString s,int pos,int len){return c.GetLayoutGlyphs(&d,s,pos,len);};
     auto* saved=get(label,0,10);
@@ -103,9 +123,41 @@ int main() {
     count=layouts;
     assert(get(other,1,6) && layouts==count);
     assert(get(other,0,10000) && layouts==count+1);
+    // Writer uses this overload for successive portions with common
+    // shaping context. A failed slice must leave the context reusable.
+    c.clear();
+    saved=get(label,0,10);
+    count=layouts;
+    std::weak_ptr<int> previous;
+    for (int pos=0;pos<10000;pos+=100) {
+        auto* slice=c.GetLayoutGlyphs(&d,big,0,10000,pos,pos+100,0,nullptr);
+        assert(slice && *slice->handle==4000 && previous.expired());
+        previous=slice->handle;
+    }
+    std::cerr << "full layouts for 100 successive slices: " << layouts-count << '\n';
+    assert(!c.GetLayoutGlyphs(&d,big,0,10000,0,13,0,nullptr));
+    assert(c.GetLayoutGlyphs(&d,big,0,10000,1,3,0,nullptr));
+    assert(layouts==count+1);
+    assert(get(label,0,10)==saved && previous.expired());
+    assert(c.GetLayoutGlyphs(&d,big,0,10000,3,5,0,nullptr));
+    previous=c.GetLayoutGlyphs(&d,big,0,10000,5,7,0,nullptr)->handle;
+    c.clear();
+    assert(previous.expired() && !c.mLastTemporaryKey && !c.mLastTemporaryGlyphs.handle);
+    saved=get(label,0,10);
+    // An independent cache must not release the singleton's result.
+    auto* held=c.GetLayoutGlyphs(&d,big,0,10000,5,7,0,nullptr);
+    previous=held->handle;
+    {
+        SalLayoutGlyphsCache separate(2048);
+        assert(separate.GetLayoutGlyphs(&d,big,0,10000,6,10,0,nullptr));
+        separate.clear();
+        assert(!previous.expired() && *held->handle==80);
+    }
+    assert(get(label,0,10)==saved && previous.expired());
+    count=layouts;
     d.fallback=true;
-    assert(get({4,4},0,4) && get({4,4},0,4) && layouts==count+3);
-    assert(!get({-1,4},0,4) && !get({-1,4},0,4) && layouts==count+4);
+    assert(get({4,4},0,4) && get({4,4},0,4) && layouts==count+2);
+    assert(!get({-1,4},0,4) && !get({-1,4},0,4) && layouts==count+3);
     charge=c.mCachedGlyphs.total_size();
     assert(!get({-2,160000},2,4) && c.mCachedGlyphs.total_size()==charge);
     assert(get(label,0,10)==saved);

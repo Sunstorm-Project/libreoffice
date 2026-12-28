@@ -175,7 +175,10 @@ with tempfile.TemporaryDirectory() as tmp:
     marker = 'const SalLayoutGlyphs* SalLayoutGlyphsCache::GetLayoutGlyphs('
     lookup = text.index(marker,first)
     (root/'range.inc').write_text(text[first:lookup])
-    (root/'lookup.inc').write_text(text[lookup:text.index(marker,lookup+1)])
+    end = text.index('void SalLayoutGlyphsCache::SetCacheGlyphsWhenDoingFallbackFonts',lookup)
+    (root/'lookup.inc').write_text(text[lookup:end])
+    owner = text.index('namespace {\nstruct LayoutOwner251')
+    (root/'owner.inc').write_text(text[owner:text.index('static UBiDiDirection getBiDiDirection')])
     for mode in ([],['-DDBG_UTIL']):
         subprocess.run(['c++','-std=c++20','-O1','-Wall','-Wextra','-Werror',*mode,
                         '-fsanitize=address,undefined','-fno-sanitize-recover=all',

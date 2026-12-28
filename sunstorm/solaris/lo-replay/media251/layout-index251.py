@@ -126,6 +126,61 @@ def glyphs(source):
     # temporary slot. The existing entry guard invalidates it on a
     # different request, including a change of device or font.
     for old,new in [
+        ("""void SalLayoutGlyphsCache::clear()
+{""", """namespace {
+struct LayoutOwner251
+{
+    // Keep the public cache ABI unchanged. The singleton owns the
+    // transient draw result alongside its cache, never a second context.
+    SalLayoutGlyphsCache cache;
+    std::optional<SalLayoutGlyphs> slice;
+    static inline LayoutOwner251* active = nullptr;
+
+    explicit LayoutOwner251(int capacity) : cache(capacity) { active = this; }
+    ~LayoutOwner251() { active = nullptr; }
+
+    static void releaseSlice(const SalLayoutGlyphsCache* owner)
+    {
+        if (active && owner == &active->cache)
+            active->slice.reset();
+    }
+};
+}
+
+void SalLayoutGlyphsCache::clear()
+{
+    LayoutOwner251::releaseSlice(this);"""),
+        ('static tools::DeleteOnDeinit<SalLayoutGlyphsCache> cache(',
+         'static tools::DeleteOnDeinit<LayoutOwner251> cache('),
+        ('    return cache.get();',
+         """    auto* owner = cache.get();
+    return owner ? &owner->cache : nullptr;"""),
+        ("""    if (nLen == 0)
+        return nullptr;
+    CachedGlyphsKey key""",
+         """    LayoutOwner251::releaseSlice(this);
+    if (nLen == 0)
+        return nullptr;
+    CachedGlyphsKey key"""),
+        ("""        mLastTemporaryKey.reset();
+        mLastTemporaryGlyphs = makeGlyphsSubset(*pWholeGlyphs, outputDevice, text, nDrawMinCharPos,
+                                                nDrawEndCharPos - nDrawMinCharPos);
+        if (mLastTemporaryGlyphs.IsValid())
+        {
+            return &mLastTemporaryGlyphs;
+        }""",
+         """        // A range derived from a keyed temporary must not consume
+        // its source. Writer requests adjacent slices of that context.
+        auto* owner = LayoutOwner251::active;
+        const bool keep = pWholeGlyphs == &mLastTemporaryGlyphs && mLastTemporaryKey
+                          && owner && this == &owner->cache;
+        auto& result = keep ? owner->slice.emplace() : mLastTemporaryGlyphs;
+        if (!keep)
+            mLastTemporaryKey.reset();
+        result = makeGlyphsSubset(*pWholeGlyphs, outputDevice, text, nDrawMinCharPos,
+                                  nDrawEndCharPos - nDrawMinCharPos);
+        if (result.IsValid())
+            return &result;"""),
         ("""    o3tl::hash_combine(hashValue, index);
     o3tl::hash_combine(hashValue, len);
 """, ""),

@@ -22946,3 +22946,29 @@ The limits govern LRU charges. Active results can coexist with the
 retained cache. Repeated oversized script requests may do more work.
 Check peak and retained memory, CPU and paging during long paragraph
 redraws and mixed-script editing on SPARC before crediting savings.
+
+### Writer partial layout context lifetime
+
+Writer's GetTextArray in sw/source/core/txtnode/fntcache.cxx uses the
+draw-range overload when it has a line portion context. On 40a7e9ae0,
+the first draw slice consumed the temporary that held an oversized
+source. The next slice of the same context had to shape it again.
+
+The existing DeleteOnDeinit owner now holds one optional draw result
+beside the application cache. A slice of a keyed temporary leaves its
+source intact. The next lookup releases the preceding slice. A different
+nonempty key releases the source. Cache clear releases both. The public
+class layout and weighted limits are unchanged. Independently created
+caches cannot invalidate the application's result.
+
+Run check-layout-index251.py with the upstream source directory. The
+extended host fixture compiled both actual lookup overloads with a
+model device and requested 100 consecutive 100-character draws from a
+single 10,000-character context. The original failed with 100 full
+layout calls. The revision required one in normal and DBG_UTIL modes
+with ASan and UBSan. Failed slicing preserved the source, repeated
+slicing released earlier results, and independent cache cleanup left
+the application result intact. The script and shaping probes passed.
+These counts model an oversized context. They do not show the frequency
+of such contexts in Writer. Check long paragraphs and partial redraws
+in the integrated SPARC build before claiming any timing or RAM benefit.
