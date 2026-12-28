@@ -23000,3 +23000,21 @@ three restricted scripts had no code points below U+0980. The match,
 faces and options probes passed including 156 A8 render pairs with the
 13 packaged fonts. Desktop source generation passed. No SPARC CPU,
 allocation or paging change has been measured for this checkpoint.
+
+### Set templates and deferred schemas
+
+Run `python3 -IB check-config-templates251.py SOURCE REGISTRY` in
+`lo-replay/media251` with the build 508 configmgr source directory and
+staged share/registry. The fixture applies the full config-leaves chain
+including registry-common. It compiles the generated lookup paths with
+mock strings, template directory and loader under ASan and UBSan.
+
+In sorted package order the 666 filter, type and language records required
+26 pending-schema probes with an unrelated tree outstanding. The prior
+path probed once per record under those conditions. All 666 layer-aware
+template lookups still ran. The fixture checks explicit and empty component
+attributes, invalid types, hidden and replaced entries, newly queued
+trees, recursive lookup during a failed load, rollback and retry. The
+record, reader and child lifetime fixtures passed in the same host batch.
+These counts describe an isolated replay. Interleaved registry activity
+can change the hit rate. SPARC build, memory and disk effects remain open.
