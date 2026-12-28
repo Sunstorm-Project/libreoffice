@@ -87,6 +87,7 @@ def conversions(actions):
 def incoming(text):
     table = text.split('constexpr SfxFormalArgument aFormalArgs[] = {')[1].split('};')[0]
     formal = []
+    factories = {}
     for line in table.splitlines():
         if not line.strip() or line.startswith('//'):
             continue
@@ -94,6 +95,8 @@ def incoming(text):
         row = re.fullmatch(r' +\{ static_cast<const SfxType\*>\(&aSfx(?:String|Bool|Int16)Item_Impl\), u"(\w+)"_ustr, \w+ *\},', line)
         if not row:
             raise ValueError('review media factory '+line)
+        factory = line.split('(&')[1].split(')')[0]
+        factories.setdefault(factory, []).append(len(formal))
         formal.append(row[1])
     constants = dict(re.findall(r'constexpr OUString (\w+) = u"([A-Za-z0-9]+)"_ustr;', text))
     start = text.index('            const OUString& aName = rProp.Name;', text.index('else if ( bIsMediaDescriptor )'))
@@ -124,7 +127,15 @@ def incoming(text):
     marker = '    else if ( bIsMediaDescriptor )\n    {\n        for ( const beans::PropertyValue& rProp : rArgs )'
     text = once(text, marker, marker.replace('        for (', '        sal_Int32 at251 = 0;\n        for ('))
     marker = '    for ( sal_uInt16 nArgs=0; nArgs<nMaxArgs; nArgs++ )'
-    text = once(text, marker, '''    beans::PropertyValue const* formal251[nMediaArgsCount];
+    # Each factory has one shared SfxType. Include every compound
+    # position, even if only a qualified sub-property was supplied.
+    compound = ''.join(f'        if (aFormalArgs[{indices[0]}].pType->nAttribs)\n'
+                       f'            pending251 |= {sum(1<<i for i in indices):#x}u;\n'
+                       for indices in factories.values())
+    text = once(text, marker, '''    static_assert(nMediaArgsCount <= 32);
+    unsigned pending251 = 0;
+    bool hasAdditional251 = false;
+    beans::PropertyValue const* formal251[nMediaArgsCount];
     sal_uInt8 local251[32];
     std::unique_ptr<sal_uInt8[]> extra251;
     sal_uInt8* additional251 = local251;
@@ -136,20 +147,44 @@ def incoming(text):
             additional251 = extra251.get();
         }
         sal_Int32 pos251 = 0;
-        std::fill_n(formal251, nMediaArgsCount, nullptr);
         for (auto const& prop : rArgs)
         {
             const auto key = mediaName251(prop.Name);
             additional251[pos251++] = key.additional;
-            auto n = key.formal;
-            if (n && !formal251[n-1])
-                formal251[n-1] = &prop;
+            hasAdditional251 |= key.additional != 0;
+            if (key.formal)
+            {
+                const auto n = key.formal - 1;
+                const unsigned bit = 1u << n;
+                if (!(pending251 & bit))
+                    formal251[n] = &prop;
+                pending251 |= bit;
+            }
         }
-    }
+'''+compound+'''    }
 '''+marker)
-    marker = '        std::unique_ptr<SfxPoolItem> pItem(rArg.CreateItem());'
-    text = once(text, marker, '''        if (bIsMediaDescriptor && !formal251[nArgs] && rArg.pType->nAttribs == 0)
-            continue;
+    marker = '        const SfxFormalArgument &rArg = bIsMediaDescriptor ? aFormalArgs[nArgs] : pSlot->GetFormalArgument( nArgs );'
+    text = once(text, marker, '''        if (bIsMediaDescriptor)
+        {
+            // Visit present arguments in formal order. Simple positions
+            // are marked only after storing their first matching property.
+            if (!pending251)
+                break;
+            while (!(pending251 & 1u))
+            {
+                ++nArgs;
+                pending251 >>= 1;
+            }
+            pending251 >>= 1;
+        }
+'''+marker)
+    marker = '        sal_Int32 at251 = 0;'
+    text = once(text, marker, '''#ifndef DBG_UTIL
+        if (!hasAdditional251)
+            return;
+#else
+        (void)hasAdditional251;
+#endif
 '''+marker)
     return once(text, '''            auto pProp = std::find_if(rArgs.begin(), rArgs.end(),
                 [&rArg](const beans::PropertyValue& rProp) { return rProp.Name == rArg.aName; });

@@ -128,7 +128,11 @@ struct SfxItemSet {
         return inherit && parent ? parent->GetItemIfSet(slot,false) : nullptr;
     }
 };
-struct SfxAllItemSet : SfxItemSet {explicit SfxAllItemSet(int){}};
+struct SfxAllItemSet : SfxItemSet {
+    explicit SfxAllItemSet(int){}
+    auto Count() const {return extra.size()+fields.size()+formal.size();}
+    auto GetParent() const {return parent;}
+};
 struct Shell {
     bool active=true;
     SfxItemSet items;
@@ -236,7 +240,7 @@ static void checkFlags() {
             full.d=live.d;
             transforms=0;
             auto expected=unpack(full.now({}));
-            assert(transforms==(cached ? 2 : 1));
+            assert(transforms==1);
             conversions+=transforms;
             bool value=false;
             expected[key] >>= value;
@@ -245,7 +249,7 @@ static void checkFlags() {
             assert(reads==1 && !inputs && !transforms && !current.full);
         }
     }
-    assert(conversions==36);
+    assert(conversions==24);
     std::cout<<"24 live framework queries: "<<conversions<<" full conversions, 0 selected, 24 item reads\n";
 }
 int main() {
@@ -371,7 +375,10 @@ int main() {
     int oldGrowth=growth;
     growth=0;
     assert(result==b.now({}) && growth==0 && a.d.m_seqArguments==b.d.m_seqArguments);
-    assert(a.old({})==b.now({}) && a.d.m_seqArguments==b.d.m_seqArguments);
+    auto repeat=a.old({});
+    transforms=inputs=0;
+    assert(repeat==b.now({}) && a.d.m_seqArguments==b.d.m_seqArguments);
+    assert(inputs==1 && transforms==1);
     b.d.m_seqArguments.clear();
     inputs=0;b.now({});assert(!inputs);
     for(int i=0;i<1000;i++){

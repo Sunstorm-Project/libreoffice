@@ -246,7 +246,10 @@ def transform(model, source):
         {
             SfxAllItemSet aSet(m_pData->m_pObjectShell->GetPool());
             TransformParameters(SID_OPENDOC, m_pData->m_seqArguments, aSet);
-            seqArgsOld = TransformItems(SID_OPENDOC, aSet);
+            // Opaque properties can survive every full descriptor query.
+            // An empty, parentless set has no values to convert back.
+            if (aSet.Count() || aSet.GetParent())
+                seqArgsOld = TransformItems(SID_OPENDOC, aSet);
         }
 
 ''')

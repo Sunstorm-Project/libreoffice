@@ -85,12 +85,15 @@ def slice_code(text):
     if 'additional251[at251++]' in text:
         validate = """
     if (bIsMediaDescriptor) {
+        bool hadExtra=false;
         sal_Int32 at251 = 0;
         for (auto const& arg : rArgs) {
             unsigned expected=0;
             for(unsigned k=0;k<std::size(extra);++k) if(arg.Name==extra[k]) expected=k+1;
             assert(additional251[at251++]==expected);
+            hadExtra |= expected!=0;
         }
+        assert(hadExtra==hasAdditional251);
     }
 """
     counts = between(text, '        sal_uInt16 nFormalArgs =', '            // consider additional arguments')
@@ -212,6 +215,20 @@ int main(){
     for(auto const& f:aFormalArgs)mutations(f.aName);
     for(auto const& s:extra)mutations(s);
     verify(OUString(65537,u'x'));
+    // Exact singleton positions, late duplicates and entirely opaque input.
+    for(int n=-1;n<nMediaArgsCount;++n) {
+        Args args;
+        for(int i=0;i<33;++i)args.push_back({u"Unknown251",i});
+        if(n>=0){
+            args.push_back({aFormalArgs[n].aName,42});
+            args.push_back({aFormalArgs[n].aName,43});
+        }
+        Set before,after;
+        original::input(args,before,true);
+        created=0;
+        trial::input(args,after,true);
+        assert(before.values==after.values && created==unsigned(n>=0));
+    }
     std::mt19937 rng(251);
     for(unsigned k=0;k<4096;++k) {
         Args args;

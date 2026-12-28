@@ -23494,3 +23494,20 @@ The current service cell verifier rejected both unmodified and reordered
 508 binaries, since that table was added later. Both passed the archived
 508 service bank verifier. Verification of the new service cells and
 the class handoff in a fresh combined assembly remains required.
+
+### Sparse media and cached document arguments
+
+The paired host fixtures exercised 5,427 descriptor cases, 2,000 live
+changes and 4,096 attachments. In the 24 full framework queries, skipping
+the conversion of empty parentless temporary sets reduced TransformItems
+calls from 36 to 24. Selected queries still read one live item each.
+The repeated mixed-cache case preserved ordered duplicate properties
+and skipped only the empty reverse conversion.
+
+The input index now records occupied formal positions during the existing
+name scan. The 29 formal positions were each tested independently with
+late duplicates and 33 opaque arguments, plus a wholly opaque sequence.
+Both release and debug sanitizer runs matched the original for 8,192
+request pairs and 4,502 names. All 16 desktop build routes passed the
+host fixture. These are host results. SPARC build and paging checks
+remain pending.
