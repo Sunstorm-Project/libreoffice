@@ -74,8 +74,8 @@ def verify(control, candidate, *sdk):
     for name in prior:
         a, b = [list(probes['lookup']['walk'](e, stream))
                 for e, stream in ((old, prior[name]), (new, runs[name]))]
-        if name in (app+'-calls' for app in bound['stage']['apps']):
-            check(a == b, 'changed pending editor probe')
+        if name == 'calls' or name in (app+'-calls' for app in bound['stage']['apps']):
+            check(a == b, 'changed pending desktop or editor probe')
         check(len(b) <= len(a), ('more comparisons', name))
         print(name, 'probes', len(a), len(b))
     compare(old, new, program)

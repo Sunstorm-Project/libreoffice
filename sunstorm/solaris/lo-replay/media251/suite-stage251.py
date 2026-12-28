@@ -91,7 +91,12 @@ def assemble(kit, received, inputs, dest):
             final/'tree'/program/'soffice.bin',received/'owners')
         require(digest(final/'tree/libreoffice/share/config/images_colibre.zip')==
                 digest(kit/'images_colibre.zip'),'installed Colibre archive differs from embedded index')
-        batch['staged'](kit,received/'startup',inputs,final/'tree')
+        # The sealed kit owns input verification. Run the same staged audit
+        # with the host's ELF readers, including post-build verifier fixes.
+        verifier = here/'startup-batch251.py'
+        require(digest(verifier)==digest(kit/'current/media251'/verifier.name),
+                'startup audit differs from build kit')
+        runpy.run_path(str(verifier))['staged'](kit,received/'startup',inputs,final/'tree')
         subprocess.run([sys.executable,'-IB',here/'check-launch251.py',final/'tree'],check=True)
         runpy.run_path(str(here/'check-shared-classes251.py'))['verify'](
             root/'preclass',root/'shared',*sdk,desktop_records=True,

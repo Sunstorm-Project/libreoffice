@@ -278,7 +278,7 @@ def verify(program,reference):
     check_links(images,reference)
     require(not Image(program/pool).needed.intersection(providers), 'eager locale provider')
     data = (program/pool).read_bytes()
-    require(all(n.encode()+b'\\0' in data for n in providers), 'locale dispatch')
+    require(all(n.encode()+b'\0' in data for n in providers), 'locale dispatch')
     elf = runpy.run_path(str(here/'check-readonly-frames251.py'))['Elf']
     def count(name):
         return len(elf((program/name).read_bytes()).bytes('.rela.dyn'))//12

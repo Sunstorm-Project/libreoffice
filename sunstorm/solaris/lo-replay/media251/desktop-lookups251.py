@@ -33,7 +33,10 @@ def requests(program, placed, runs):
     names.update(placed.names[i] for i in placed.now | placed.plt)
     count = placed.word(placed.sec['.hash'][4])
     bucket = priority['ops']['bucket']
-    pinned = {bucket(key, count) for app in stage['apps'] for key in runs[app+'-calls']}
+    # A shorter chain can still displace a hot symbol page in the
+    # shared startup stream. Preserve all its successful and missed probes.
+    protected = ['calls', *(app+'-calls' for app in stage['apps'])]
+    pinned = {bucket(key, count) for stream in protected for key in runs[stream]}
     return {key for key in names if bucket(key, count) not in pinned}
 
 

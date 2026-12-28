@@ -23575,3 +23575,28 @@ builds. Keep real paths in the compiler dependency files for header
 verification. Review the new canonical library pair on the next full
 cross-build before changing the pin. This mapping was tested separately
 and is absent from the package built at 735653f86.
+
+### Suite 512 host assembly
+
+Using the sealed 735653f86 build and its reviewed links, the desktop
+lookup pass raised the second simulated shared call miss count from
+2852 to 2853. Preserve the shared call buckets as well as the remaining
+editor call buckets. Keep the existing non-regression check over every
+stream. Assembly then placed 157 private addresses and changed 1059
+chains. This is a host model and cannot establish Solaris paging savings.
+
+The locale verifier previously searched for a literal backslash and zero.
+The pool has each of the eight names followed by an actual NUL byte.
+The archived verifier rejected it and the corrected one passed on those
+same bytes. check-locale-demand251.py also passed the 284 locale cases,
+alias pairs, missing provider and retry. The original kit and its input
+checks remain unchanged. The final staged audit uses the identical
+startup-batch251.py source with the corrected host locale reader.
+
+suite-stage251.py completed the three comparison packages and final
+assembly. It checked 234 office images against 16 SDK dependencies,
+6597 class pointers, launcher error handling and 2873 relative branches
+in 11 libraries. package-ufs251.py --iso verified all 3226 files and
+execute bits. The final manifest SHA256 is
+0787d4304059c7e4c56a0c73684155ba80ab1b2d0bcef70f8088b750ae768315.
+These results cover host verification only.
