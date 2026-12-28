@@ -7,6 +7,41 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+def compare_paths(out,root):
+    section = runpy.run_path(str(here/'check-metadata-demand251.py'))['section']
+    template = (here/'check-path-roundtrip251.cxx').read_text()
+    for mode in ('control','trial'):
+        src = (out/mode/'changed/framework/source/services/substitutepathvars.cxx').read_text()
+        common = section(src,'enum PreDefVariable','typedef comphelper::')
+        if mode=='control':
+            template = template.replace('@COMMON@',common)
+        else:
+            assert common in template
+        code = '''struct SubstitutePathVariables : cppu::OWeakObject {
+    PredefinedPathVariables m_aPreDefVars{};
+    OUString work;
+    void SetPredefinedPathVariables() {}
+    OUString GetWorkVariableValue() { return work; }
+    OUString GetWorkPath() { return work; }
+    OUString GetPathVariableValue(OUString value) { return value; }
+    void impl_initialize();
+    OUString impl_substituteVariable(const OUString&,bool);
+    OUString reverse(OUString aURL);
+''' + section(src,'std::array<ReSubstFixedVarOrder','\n};') + '\n};\n'
+        code += section(src,'void SubstitutePathVariables::impl_initialize()', 'void SAL_CALL SubstitutePathVariables::initialize')
+        code += section(src,'const OUString& SubstitutePathVariables::value251(', 'OUString SubstitutePathVariables::impl_reSubstituteVariables')
+        code += 'OUString SubstitutePathVariables::reverse(OUString aURL)\n{\n'
+        code += section(src,'if (!m_sorted251)' if mode=='control' else 'if (!m_reverseCount251)',
+                        '// This method support both request schemes')
+        template = template.replace('@'+mode.upper()+'@',code.replace('SubstitutePathVariables',mode.title()))
+    fixture = root/'paths.cxx'
+    fixture.write_text(template)
+    subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-O1',
+                    '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                    fixture,'-o',root/'paths'],check=True)
+    subprocess.run([root/'paths'],check=True)
+
+
 here = Path(__file__).resolve().parent
 ops = runpy.run_path(str(here/'desktop-batch251.py'))
 src = Path(sys.argv[1]).resolve()
@@ -29,6 +64,7 @@ with TemporaryDirectory() as tmp:
         raise AssertionError('accepted wrong Colibre ZIP')
     out = root/'batch'
     units = ops['sources'](src,root/'original/media251',out,archive)
+    compare_paths(out,root)
     # Captured gbuild recipes use the builder's mount points.
     build_src = Path('/src')
     build_dir = Path('/tmp/check')
@@ -37,6 +73,7 @@ with TemporaryDirectory() as tmp:
     names = [line.split()[0] for line in (here/'desktop-overlay251.list').read_text().splitlines()]
     names.extend('objects/'+unit+'.o' for unit in (here/'desktop-o2251.list').read_text().splitlines())
     names.append('objects/framework/source/services/pathsettings.o')
+    names.append('objects/framework/source/services/substitutepathvars.o')
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     (profile/'body').write_text('\n'.join(names)+'\n')
     commands = root/'commands'
@@ -96,10 +133,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2)
-    assert len(seen)==18 and len((out/'objects.tsv').read_text().splitlines())==9
+    assert len(seen)==20 and len((out/'objects.tsv').read_text().splitlines())==10
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Nine paired routes, stale control rejection and private profile copy passed')
+    print('Ten paired routes, stale control rejection and private profile copy passed')

@@ -269,7 +269,7 @@ void paths() {
     obj.m_aPreDefVars.m_FixedVar[PREDEFVAR_PATH] = u"/bin:/usr/bin"_ustr;
     for (int round=0; round<3; ++round) {
         obj.impl_initialize();
-        assert(!obj.m_sorted251);
+        assert(!obj.m_reverseCount251);
         std::vector<ReSubstFixedVarOrder> old;
         for (int i=0; i<PREDEFVAR_COUNT; ++i)
             if (i!=PREDEFVAR_WORKDIRURL && i!=PREDEFVAR_PATH)
@@ -278,7 +278,7 @@ void paths() {
         obj.m_aPreDefVars.m_FixedVar[PREDEFVAR_WORK] = u"temporary work folder"_ustr;
         obj.prepare();
         obj.prepare();
-        assert(obj.m_sorted251 && old.size()==obj.m_aReSubstFixedVarOrder.size());
+        assert(obj.m_reverseCount251==old.size() && old.size()==obj.m_aReSubstFixedVarOrder.size());
         for (size_t i=0; i<old.size(); ++i)
             assert(old[i].eVariable==obj.m_aReSubstFixedVarOrder[i].eVariable);
     }

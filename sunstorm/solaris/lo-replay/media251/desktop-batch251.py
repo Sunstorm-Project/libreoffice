@@ -22,8 +22,8 @@ prior_icons = {
     'icon-index251.hxx':'af5292697960a2d9a9830336435d55b1741f83626533e9365ae144bb946557bc',
 }
 form_unit = 'motif-builder251'
-changed = {'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
-unchanged = {'substitutepathvars', 'fontcache', 'loadenv', 'pathoptions'}
+changed = {'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
 def unit_key(stem, file):

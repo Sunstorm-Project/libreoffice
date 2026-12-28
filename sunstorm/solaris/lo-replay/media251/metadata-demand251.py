@@ -261,7 +261,7 @@ static PreDefVariable lookup251(std::u16string_view name, bool fold, bool bare =
     s.change(s.section('    OUString   m_FixedVarNames[', '};'), '')
     s.change(s.section('    typedef std::unordered_map<', '    PredefinedPathVariables      m_aPreDefVars;'), '')
     s.change(s.section('    std::vector<ReSubstFixedVarOrder>', '};'), '''    std::array<ReSubstFixedVarOrder, PREDEFVAR_COUNT - 2> m_aReSubstFixedVarOrder;
-    bool m_sorted251 = false;
+    unsigned char m_reverseCount251 = 0;
     bool m_pathReady251 = false;
     const OUString& value251(PreDefVariable index);
 ''')
@@ -272,15 +272,60 @@ static PreDefVariable lookup251(std::u16string_view name, bool fold, bool bare =
         if (i != PREDEFVAR_WORKDIRURL && i != PREDEFVAR_PATH)
             m_aReSubstFixedVarOrder[next++] = {
                 m_aPreDefVars.m_FixedVar[i].getLength(), PreDefVariable(i) };
-    m_sorted251 = false;''')
+    m_reverseCount251 = 0;''')
     mark = '    // Get transient predefined path variable $(work) value before starting resubstitution'
-    s.change(mark, '''    if (!m_sorted251)
+    s.change(mark, '''    if (!m_reverseCount251)
     {
         std::sort(m_aReSubstFixedVarOrder.begin(), m_aReSubstFixedVarOrder.end());
-        m_sorted251 = true;
+        // Preserve the winner selected by the full sort for equal lengths.
+        // Only immutable entries with identical boundary rules can shadow
+        // later aliases. The work directory can change between requests.
+        for (const auto row : m_aReSubstFixedVarOrder)
+        {
+            const auto id = row.eVariable;
+            bool duplicate = false;
+            if (id != PREDEFVAR_WORK)
+            {
+                for (unsigned j = m_reverseCount251; j > 0; --j)
+                {
+                    const auto& prior = m_aReSubstFixedVarOrder[j - 1];
+                    if (prior.nVarValueLength != row.nVarValueLength)
+                        break;
+                    const auto other = prior.eVariable;
+                    if (other != PREDEFVAR_WORK
+                        && aFixedVarTable[id].bAbsPath == aFixedVarTable[other].bAbsPath
+                        && m_aPreDefVars.m_FixedVar[id] == m_aPreDefVars.m_FixedVar[other])
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                }
+            }
+            if (!duplicate)
+                m_aReSubstFixedVarOrder[m_reverseCount251++] = row;
+        }
     }
 
 ''' + mark)
+    s.change('''        for (auto const & i: m_aReSubstFixedVarOrder)
+        {
+            OUString aValue =''', '''        for (unsigned j = 0; j < m_reverseCount251; ++j)
+        {
+            const auto& i = m_aReSubstFixedVarOrder[j];
+            const OUString& aValue =''')
+    # The recursion limit is fixed. Save the original depth before the
+    # upstream cycle check can change it to signal termination.
+    s.change('    sal_Int32   nPosition = aWorkText.indexOf( "$(" );\n', '')
+    s.change('    OUString   aWorkText = rText;', '''    sal_Int32 nPosition = rText.indexOf( "$(" );
+    if (nPosition == -1)
+        return rText;
+    OUString   aWorkText = rText;''')
+    s.change('''    // Use vector with strings to detect endless recursions!
+    std::vector< OUString > aEndlessRecursiveDetector;''', '''    std::array<OUString, nMaxRecursiveDepth> aEndlessRecursiveDetector;''')
+    s.change('const sal_uInt32 nCount = aEndlessRecursiveDetector.size();',
+             'const sal_uInt32 nCount = nDepth;')
+    s.change('aEndlessRecursiveDetector.push_back( aWorkText );',
+             'aEndlessRecursiveDetector[nCount] = aWorkText;')
     s.change('m_aPreDefVars.m_FixedVarNames[i.eVariable]', 'aFixedVarTable[i.eVariable].pVarName')
     s.change('static OUString GetPathVariableValue();', 'static OUString GetPathVariableValue(const OUString& aPathList);')
     s.change('m_aPreDefVars.m_FixedVar[ PREDEFVAR_PATH ] = GetPathVariableValue();',

@@ -23265,3 +23265,24 @@ including a changed author, title, keywords and statistics. Reopen imported
 files with unknown XML fields and duplicate elements and check preservation.
 Trace first XML use separately from metadata initialization because other
 callers can load the same provider. No RAM or paging reduction is credited.
+
+### Shared path substitution
+
+The desktop batch now selects ten compiler routes including
+`framework/source/services/substitutepathvars`. The desktop batch
+check above runs generated 508 and trial methods under ASan and UBSan
+with stand-ins for string storage, URL normalization and directory
+providers. Across 645 paired calls all outputs and exception messages
+matched. On the 63 reverse lookups the fixture counted 1,844 substring
+searches in the control and 846 with duplicate aliases removed. These
+counts describe the fixture only. They exclude one-time comparisons
+when preparing the ordered table.
+
+The test changes the work directory after initialization, including
+collisions with fixed values, and resets the service with different
+aliases. Forward cases cover literal paths, every fixed name, malformed
+tokens, chained substitutions, unknown names and cycles in both error
+modes. Recursion history uses eight local string handles bounded by the
+existing depth limit. Check real path settings and saved profile URLs
+after the SPARC rebuild, including a changed work directory and a
+second launch with retained settings.

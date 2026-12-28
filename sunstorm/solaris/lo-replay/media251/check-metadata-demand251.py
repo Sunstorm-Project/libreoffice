@@ -49,7 +49,7 @@ def test(src):
         'ORDER': section(paths,'std::array<ReSubstFixedVarOrder','\n};'),
         'INITIALIZE': section(paths,'void SubstitutePathVariables::impl_initialize()', 'void SAL_CALL SubstitutePathVariables::initialize'),
         'VALUE': section(paths,'const OUString& SubstitutePathVariables::value251(', 'OUString SubstitutePathVariables::impl_substituteVariable'),
-        'SORT': section(paths,'if (!m_sorted251)', '// Get transient predefined path variable')
+        'SORT': section(paths,'if (!m_reverseCount251)', '// Get transient predefined path variable')
     }
     text = (here/'check-metadata-demand251.cxx').read_text()
     for key, code in items.items():
