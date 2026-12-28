@@ -87,12 +87,12 @@ void *native_create(unsigned width,void **menu,void **tools) {
 }
 /* Read the current Motif dimensions on each layout. The scratch space
    belongs to this invocation, including when Xt re-enters a callback. */
-struct layout251 {
+struct toolbar_layout251 {
     WidgetList kids;
     Cardinal count;
     struct slot251 *slots,local[48];
 };
-static void measure_tools251(Widget box,struct layout251 *layout) {
+static void measure_tools251(Widget box,struct toolbar_layout251 *layout) {
     Cardinal i;
     Arg query[3];
     Dimension w,h;
@@ -111,10 +111,10 @@ static void measure_tools251(Widget box,struct layout251 *layout) {
         slot->boundary=(int)(long)tag;
     }
 }
-static void free_layout251(struct layout251 *layout) {
+static void free_layout251(struct toolbar_layout251 *layout) {
     if(layout->slots!=layout->local) XtFree((char*)layout->slots);
 }
-static void position_tools251(struct layout251 *layout) {
+static void position_tools251(struct toolbar_layout251 *layout) {
     Cardinal i;
     Position x,y;
     Arg query[2],move[2];
@@ -180,7 +180,7 @@ int native_tool(void *handle,const char *label,int boundary,int id,const char *c
     return 1;
 }
 int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
-    struct layout251 layout;
+    struct toolbar_layout251 layout;
     Dimension menuHeight;
     Position toolsY;
     int height;
@@ -356,7 +356,7 @@ void *native_strip(void **box) {
     return shell;
 }
 int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int height) {
-    struct layout251 layout;
+    struct toolbar_layout251 layout;
     int w;
     if(height<40 || width<80) {
         if(XtIsRealized(shell)) XtUnmapWidget(shell);

@@ -5,7 +5,7 @@ import subprocess
 
 here = Path(__file__).resolve().parent
 src = (here/'native-panel.c').read_text()
-layout = src[src.index('struct layout251 {'):src.index('extern void native_command251')]
+layout = src[src.index('struct toolbar_layout251 {'):src.index('extern void native_command251')]
 menu = src[src.index('void native_add('):src.index('/* Synchronous context')]
 code = r'''
 #include <assert.h>
@@ -78,7 +78,7 @@ static void XtAddCallback(Widget w,int event,int action,void *data) {
 }
 ''' + layout + menu + r'''
 int main(void) {
-    struct layout251 l;
+    struct toolbar_layout251 l;
     int enabled,kind,cascade,checked,axis,iteration;
     Cardinal i;
     for(i=0;i<XtNumber(kids);++i) {
