@@ -87,6 +87,8 @@ def assemble(kit, received, inputs, dest):
         capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk)
         stage['assemble'](args,capture=capture)
         require(tuple(capture.done)==capture.tags,'missing comparison package')
+        runpy.run_path(str(here/'constant-owners251.py'))['verify'](
+            final/'tree'/program/'soffice.bin',received/'owners')
         batch['staged'](kit,received/'startup',inputs,final/'tree')
         subprocess.run([sys.executable,'-IB',here/'check-launch251.py',final/'tree'],check=True)
         runpy.run_path(str(here/'check-shared-classes251.py'))['verify'](

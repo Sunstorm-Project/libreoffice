@@ -17,10 +17,14 @@ prefix = launch['prefix']
 apps = launch['shared']['apps']
 
 
-def measure(blockmap, vm, image, link):
+def measure(blockmap, vm, image, link, constants=None):
     if image.name != 'soffice.bin':
         raise ValueError('expected soffice.bin')
-    sections, objects = core['layout'](image.read_bytes(), link)
+    data = image.read_bytes()
+    sections, objects = core['layout'](data, link)
+    if constants is not None:
+        api = runpy.run_path(str(here.parent/'media251/constant-owners251.py'))
+        owners = api['read'](data, constants)
     counts = defaultdict(Counter)
 
     def record(tag, index, reason, kind, size):
@@ -49,6 +53,14 @@ def measure(blockmap, vm, image, link):
                         raise ValueError('text attribution mismatch')
                     for unit, size in units.items():
                         result[key + ('text', unit.split('/objects/')[-1])] += size
+                    if constants is not None:
+                        costs = core['attribute'](owners,spans)
+                        costs.pop('[outside]',None)
+                        for section in api['kinds']:
+                            if sum(v for (k,_),v in costs.items() if k==section)!=parts.pop(section,0):
+                                raise ValueError('constant attribution mismatch')
+                        for (section,unit),size in costs.items():
+                            result[key+(section,unit)] += size
                     for section, size in parts.items():
                         result[key + ('section', section)] += size
                 else:

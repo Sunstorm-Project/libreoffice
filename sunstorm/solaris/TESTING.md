@@ -23033,3 +23033,39 @@ read during startup. The registry parser also fetches the resolved
 template name once per marked row and shares it across marker checks,
 source checks and group construction. Verify the complete reader and
 parser together in the next SPARC build.
+
+### Matched desktop code and constant ownership
+
+The integrated transfer now includes owners/class.link, constants.gz
+and their checksums outside the installation. Build them from one trial
+directory containing soffice.bin, exec.map and class.link. The compact
+record retains the owner and kind of individual table contributions.
+Padding, merged strings and pooled numeric constants remain unassigned.
+Host staging requires matching installed text, .rodata and .data.rel.ro.
+The linker can select one copy of a constant used throughout the suite.
+The surviving owner does not identify the caller.
+
+From lo-replay/media251 run the following commands. Use the same
+package, block map and capture for both reports.
+
+```sh
+python3 -IB constant-owners251.py "$trial" "$owners"
+python3 -IB check-constant-owners251.py "$package" "$capture" "$owners"
+python3 -IB ../ss2-16/launch-sources251.py "$capture/map.tsv" "$capture" \
+    "$package/tree/libreoffice/program/soffice.bin" "$owners/class.link" \
+    "$owners/constants.gz" > "$report"
+```
+
+The archived 504 trial executable matched the 506 desktop input.
+Against QEMU capture 507, the package receipt, map digest, executable
+hash, 73,882 code spans and 39,298 constant spans checked out. The
+expanded report reproduced all 19,997 earlier groups and 346,546,176
+repeated launch bytes. It rejected a 508 image paired with the 506
+constants, a changed signature, absent records and overlapping spans.
+The largest categories were 10,230,394 unassigned .rodata bytes,
+6,822,520 RTL literal bytes, 6,041,106 other assigned .rodata bytes
+and 4,669,212 vtable bytes. ImplImageTree251.o and motif-builder251.o
+accounted for 1,149,603 and 667,620 bytes across both constant sections.
+These are overlaps with repeated reads including read-ahead, with no
+claim of avoidable traffic, residency or execution. The compact output
+for this link occupied 7.4 MiB versus a 122 MiB raw linker map.

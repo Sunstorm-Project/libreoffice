@@ -126,7 +126,8 @@ def build(work,core,modules,details,live):
                            stderr=subprocess.STDOUT,check=True)
     # Export only reviewed paths. The Mac independently verifies each
     # receipt and the archived controls before publishing the new inputs.
-    files = ['REVISION','inputs.tsv','desktop/objects.tsv','calc/objects.tsv',
+    runpy.run_path(str(media/'constant-owners251.py'))['export'](work/'linked/trial',work/'owners')
+    files = ['owners','REVISION','inputs.tsv','desktop/objects.tsv','calc/objects.tsv',
              'panel/SHA256SUMS','panel/trial/libvclplug_genlo.so','editors']
     files.extend(name+'.log' for name in plan)
     files.extend('startup/'+name for name in batch['coverage']())
