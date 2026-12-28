@@ -47,12 +47,39 @@ class Elf:
     def pinned(self):
         # Keep all non-symbol consumers at their original offsets, including
         # references to suffixes of symbol names. Reject unfamiliar string tags.
-        check(set(self.links)<={'.dynamic','.dynsym','.gnu.version_r'}, self.links)
+        check(set(self.links)<={'.dynamic','.dynsym','.gnu.version_r','.gnu.version_d'}, self.links)
         pinned={0}
+        definitions={}
         for tag,v in struct.iter_unpack('>II',self.bytes('.dynamic')):
-            if tag in (1,14,15,29,0x7fffffff,0x7ffffffd): pinned.add(v)
+            if tag in (0x6ffffffc,0x6ffffffd):
+                check(tag not in definitions,'duplicate version definition tag')
+                definitions[tag]=v
+            elif tag in (1,14,15,29,0x7fffffff,0x7ffffffd): pinned.add(v)
             elif tag not in (0,2,3,4,5,6,7,8,9,10,11,12,13,16,17,18,19,20,21,22,23,24,25,26,27,28,30,32,33,0x6ffffff0,0x6ffffff9,0x6ffffffb,0x6ffffffe,0x6fffffff):
                 raise ValueError(hex(tag))
+        if definitions or '.gnu.version_d' in self.sec:
+            # A version name can also be an absolute symbol or a suffix.
+            # Preserve every Verdaux string, including parent versions.
+            h=self.sec.get('.gnu.version_d')
+            check(h and h[1:3]==(0x6ffffffd,2) and h[6]==self.ds[6] and h[7]
+                  and definitions=={0x6ffffffc:h[3],0x6ffffffd:h[7]},'version definitions')
+            at=h[4]
+            limit=at+h[5]
+            for j in range(h[7]):
+                check(at+20<=limit,'short version definition')
+                ver,_,_,count,_,aux,step=self.unpack('HHHHIII',at)
+                end=at+step if step else limit
+                check(ver==1 and count and aux>=20 and end<=limit and
+                      bool(step)==(j+1<h[7]),'invalid version definition')
+                pos=at+aux
+                for k in range(count):
+                    check(pos+8<=end,'short version name')
+                    name,more=self.unpack('II',pos)
+                    check(0<name<len(self.t) and (more>=8 if k+1<count else not more),
+                          'invalid version name')
+                    pinned.add(name)
+                    pos+=more
+                at=end
         if '.gnu.version_r' in self.sec:
             p=self.sec['.gnu.version_r'][4]
             while True:

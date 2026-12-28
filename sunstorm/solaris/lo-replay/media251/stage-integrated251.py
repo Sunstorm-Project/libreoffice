@@ -286,9 +286,6 @@ def link_desktop(args, out, paths, capture=None):
         support = runpy.run_path(str(here/'support-index251.py'))
         for rel, data in support['prepare'](out):
             replace(out, paths, rel, data)
-        if args.support_priority:
-            for rel, data in support['prioritize'](out):
-                replace(out, paths, rel, data)
         resident['verify'](root)
     if args.service_bindings:
         services = runpy.run_path(str(here/'service-bindings251.py'))
@@ -298,6 +295,13 @@ def link_desktop(args, out, paths, capture=None):
         apply([(main, lookups['prepare'](out, args.sdk))])
     if args.self_calls:
         apply(runpy.run_path(str(here/'self-calls251.py'))['prepare'](out,args.sdk))
+    # Price names after service prebinding has removed desktop addresses.
+    # Neither later class pass may disturb a support provider's index.
+    if args.support_index and args.support_priority:
+        for rel, data in support['prioritize'](out):
+            replace(out, paths, rel, data)
+        resident['verify'](root)
+        ordered = support['tables'](out)
     if capture is not None:
         capture('preclass', out, paths)
     if args.shared_classes:
@@ -308,6 +312,8 @@ def link_desktop(args, out, paths, capture=None):
     if args.local_classes:
         local = runpy.run_path(str(here/'local-classes251.py'))
         apply(local['prepare'](out, args.sdk))
+    if args.support_index and args.support_priority:
+        require(ordered == support['tables'](out), 'support lookup layout changed during class binding')
 
 
 def assemble(args, *, capture=None):

@@ -72,51 +72,41 @@ def clients(program):
     return result
 
 
-def sal_demand(image, stream, demand):
-    # SAL spans nine symbol/string pages. At eight pages, a failed eager
-    # lookup can evict a hot page simply by visiting a chain in a new order.
-    # Price whole chains in order of saved comparisons, with both hits and
-    # misses present. A pinned bucket retains its complete original order.
-    _, count, chains = idx['index'](image)
-    eager = [s for s,now in stream if now]
-    probes = [ops['bucket'](s,count) for s in eager]
-    frequency = Counter(s for s,_ in stream)
-    def visit(key,s):
-        for i in chains.get(key,()):
-            yield i
-            if image.names[i] == s and image.sy[i][-1]:
-                break
-    def cost():
-        return ops['page_misses'](image,(i for key,s in zip(probes,eager)
-                                         for i in visit(key,s)),8)
-    changes = []
-    for key,chain in chains.items():
-        if any(image.names[i].endswith(b'_get_implementation') for i in chain):
-            continue
-        order = sorted(chain,key=lambda i:image.names[i] not in demand)
-        if order != chain:
-            saved = sum((chain.index(i)-j)*frequency[image.names[i]] for j,i in enumerate(order))
-            changes.append((-saved,key,order))
-    limit = cost()
-    selected = demand.copy()
-    for _,key,order in sorted(changes):
-        prior = chains[key]
-        chains[key] = order
-        trial = cost()
-        if trial > limit:
-            chains[key] = prior
-            selected.update(image.names[i] for i in prior)
-        else:
-            limit = trial
-    return selected
+def provider_names(image, name, stream):
+    # A suffix can be used for both an import and an export. Move the
+    # containing string once, including all references to the suffix.
+    roots = [image.t.rfind(b'\0',0,s[0])+1 for s in image.sy]
+    visible = {roots[i] for _,chain in image.chains() for i in chain}
+    own = list(dict.fromkeys(info >> 8 for _,info,_ in ops['relocations'](image) if info >> 8))
+    eager = [i for i in own if i in image.now]
+    if name == 'libuno_sal.so.3':
+        # Version definitions occupy the end of SAL's name table. Collect
+        # exports against that edge, leaving imports at the beginning.
+        rank = {r:-int(r in visible) for r in roots}
+    elif name == 'libpackage2.so':
+        # Here the first string page overlaps the last symbol page.
+        rank = {r:int(r in visible) for r in roots}
+    else:
+        check(name=='libuno_cppuhelpergcc3.so.3',name)
+        # Follow the helper's own startup relocations before clustering
+        # other names by demand, including negative lookup traffic.
+        rank = Counter(roots[i] for i in ops['walk'](image,(s for s,_ in stream)))
+        high = max(rank.values())+len(eager)
+        for pos,i in reversed(list(enumerate(eager))):
+            rank[roots[i]] = high-pos
+    packed = image.pack({i:rank[r]*len(image.t)-r for i,r in enumerate(roots)})
+    for scope,ids in [('eager',eager),('all',own)]:
+        for cap in (8,32,64,128,256):
+            a,b = (ops['page_misses'](obj,ids,cap) for obj in (image,packed))
+            check(b<=a,('provider relocation regression',name,scope,cap,a,b))
+            print('relocation names',name,scope,cap,a,b)
+    return packed
 
 
-def ordered(before, name, callers, rank_runtime=False):
+def ordered(before, name, callers, rank_runtime=False, *, pack_provider=False):
     stream = [(symbol, eager) for client, refs in callers.items()
               for symbol, local, eager in refs if not local or client == name]
     demand = {symbol for symbol, _ in stream}
-    if name == 'libuno_sal.so.3':
-        demand = sal_demand(before,stream,demand)
     frequency = None
     if rank_runtime and name == 'libstdc++.so.6':
         # Keep the complete probe order of startup misses. The loader
@@ -128,6 +118,8 @@ def ordered(before, name, callers, rank_runtime=False):
         frequency = Counter(s for s, _ in stream if ops['bucket'](s, count) not in pinned_buckets)
     after = generate(before, demand, frequency)
     verify(before, after, demand, frequency)
+    if pack_provider:
+        after = provider_names(after,name,stream)
     if before.b == after.b:
         return before
     defined = {before.names[i] for _, chain in before.chains()
@@ -157,7 +149,7 @@ def ordered(before, name, callers, rank_runtime=False):
                 check([i for i in old if i in pinned or before.names[i] in demand] == new,
                       'changed positive probes')
             for cap in (8, 32, 64, 128, 256):
-                a, b = (ops['page_misses'](before, seq, cap) for seq in (old, new))
+                a, b = (ops['page_misses'](obj,seq,cap) for obj,seq in ((before,old),(after,new)))
                 print(name, eager, resolved, cap, len(old), len(new), a, b)
                 check(b <= a, ('priority lookup regression', name, eager, resolved, cap))
     return after

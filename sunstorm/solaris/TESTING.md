@@ -23467,3 +23467,30 @@ pages. The model counts symbol and string pages. Each provider receives
 the entire request stream in isolation, while a real loader can stop at
 an earlier provider. These figures do not measure elapsed time or disk
 reads. The new cross-build and Solaris qualification are pending.
+
+### Support name layout after service binding
+
+The SS2 recipe now orders the support tables after service binding and
+checks that both class passes leave the installed hash, name, symbol and
+version tables untouched. The SAL name layout replaces the earlier
+per-bucket eager heuristic. The complete positive and negative search
+checks still apply. Check the provider's own relocation order separately.
+The packing step preserves symbol indexes, names, attributes and all
+non-symbol string offsets, including every version and parent version.
+
+The archived 508 host replay applied the combined changes to a private
+copy. In the isolated eight-page model for eager plus lazy requests,
+launcher SAL went from 14,672 to 878 symbol/string misses, program SAL
+from 14,708 to 878, package storage from 2,044 to 8 and cppuhelper from
+54,859 to 45,237. For cppuhelper's own relocations the count fell from
+128 to 19. SAL stayed at nine misses at 32 pages. These are idealized
+lookup streams, without other application accesses or filesystem
+read-ahead. They cannot be converted to guest disk reads or RAM saved.
+
+The comparison checked lookup candidates, rejected damaged version
+definitions, verified dependencies across 229 desktop roots, both SAL
+variants and 17 tools, and passed the launcher and assembly fixtures.
+The current service cell verifier rejected both unmodified and reordered
+508 binaries, since that table was added later. Both passed the archived
+508 service bank verifier. Verification of the new service cells and
+the class handoff in a fresh combined assembly remains required.

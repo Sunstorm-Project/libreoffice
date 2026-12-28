@@ -43,6 +43,16 @@ def prioritize(root):
                      for i in sorted(exe.now | exe.plt)]
     for rel in paths:
         before = idx['Elf']((root/rel).read_bytes())
-        after = priority['ordered'](before,rel.name,callers)
+        pack = rel.name in ('libuno_sal.so.3','libpackage2.so','libuno_cppuhelpergcc3.so.3')
+        after = priority['ordered'](before,rel.name,callers,pack_provider=pack)
         if before.b != after.b:
             yield rel,after.b
+
+
+def tables(root):
+    result = {}
+    for rel in paths:
+        image = idx['Elf']((root/rel).read_bytes())
+        result[rel] = {k:image.bytes(k) for k in image.sec if
+                       k in ('.hash','.dynsym','.dynstr') or k.startswith('.gnu.version')}
+    return result

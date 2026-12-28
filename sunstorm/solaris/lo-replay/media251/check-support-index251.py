@@ -108,6 +108,29 @@ def replay_priority(control):
         old = Elf((root/rel).read_bytes())
         new = Elf(data)
         check(rel not in changes and groups(old)==groups(new), ('lookup candidates',rel))
+        check(old.names==new.names and [s[1:] for s in old.sy]==[s[1:] for s in new.sy],
+              ('changed symbol identity',rel))
+        if '.gnu.version_d' in old.sec and old.t != new.t:
+            h = old.sec['.gnu.version_d']
+            at = h[4]
+            for j in range(h[7]):
+                _,_,_,count,_,aux,step = old.unpack('HHHHIII',at)
+                pos = at+aux
+                for k in range(count):
+                    off,advance = old.unpack('II',pos)
+                    end = old.t.index(0,off)+1
+                    check(old.t[off:end]==new.t[off:end], ('version spelling',rel,j,k))
+                    pos += advance
+                at += step
+            check(old.bytes('.gnu.version_d')==new.bytes('.gnu.version_d'),rel)
+            for delta,value in ((16,0),(20,len(old.t)),(24,1)):
+                damaged = bytearray(old.b)
+                struct.pack_into('>I',damaged,h[4]+delta,value)
+                try:
+                    Elf(bytes(damaged)).pinned()
+                except ValueError:
+                    continue
+                raise ValueError(('accepted damaged version definition',rel,delta))
         changes.add(rel)
         print('prioritized',rel)
     check({rel for rel in support['paths'] if rel.name=='libuno_sal.so.3'} <= changes,
