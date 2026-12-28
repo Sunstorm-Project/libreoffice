@@ -39,11 +39,11 @@ old = image(root/'inputs508/runtime/fonts/shared'/name)
 panel = image(baseline)
 contract(old,panel,sdk)
 trial = copy.copy(panel)
-trial.refs = panel.refs | {'XFreeColors'}
+trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors'}
 contract(panel,trial,sdk)
 contract(old,trial,sdk)
-for extra,dirs in [(set(),[]),({'XUnexpected251'},sdk)]:
-    trial.refs = panel.refs | {'XFreeColors'} | extra
+for extra,dirs in [(set(),[]),({'XUnexpected251'},sdk),({'_ZNK4Menu11GetItemTextEt'},sdk)]:
+    trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors'} | extra
     try:
         contract(old,trial,dirs)
     except ValueError as error:

@@ -23211,3 +23211,32 @@ account for 18, 19 and 18 of those entries respectively. This overlap
 includes read-ahead and cannot establish runtime link counts. The ELF
 files keep their original size. Check startup and late plugin resolution
 in Solaris before reporting memory, time or paging effects.
+
+### Positional menu reads and Motif callback storage
+
+Run `python3 -IB check-menu-bindings251.py SOURCE` in media251 with
+the pinned LibreOffice checkout and recipe history through 006d7cd11.
+The fixture extracts the prior and current panel functions and the
+upstream Menu and MenuItemList accessors. It counts ID comparisons
+during presentation, including toolbar selection. Activation still
+queries by ID because the menu can change after posting. The plugin
+uses the private menuitemlist.hxx from the same VCL build. Review field
+semantics and layout on every upstream update and rebuild both pieces.
+
+In a synthetic panel with 128 entries, 110 visible rows and 81 enabled
+commands, ID comparisons during construction changed from 40,175 to
+zero. Shortcut name conversions changed from 67 to 51 because Motif
+cascade buttons omit accelerator text. Binding allocations changed from
+81 to 11 blocks of eight. A partly filled block can cost more than
+individual bindings on a short menu. The host sanitizer fixture matched
+display fields, command identities, toolbar selection and owner pointers.
+It exercised disabled commands, context selection, reverse destruction,
+destruction during construction and destruction inside command and
+submenu callbacks.
+
+The panel layout, upload, paint, SDK contract and integrated stage
+fixtures passed on the host. The simulated plugin contract removes six
+specific getters and adds XFreeColors. The real SPARC relink must prove
+this against the archived plugin. Check all three menubars, nested menus,
+context menus, cancellation, keyboard dispatch and teardown in Solaris.
+No guest paging or time savings have been measured for this change.

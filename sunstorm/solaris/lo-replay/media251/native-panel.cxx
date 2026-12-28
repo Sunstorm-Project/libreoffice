@@ -1,4 +1,7 @@
 #include <vcl/menu.hxx>
+#include <menuitemlist.hxx>
+#include <memory>
+#include <iterator>
 #include <osl/thread.h>
 #include <rtl/ustrbuf.hxx>
 #include <vcl/keycod.hxx>
@@ -25,10 +28,38 @@ int native_register();
 int native_context251(unsigned long,int,int,void*,void(*)(void*,void*));
 }
 namespace {
-struct Binding {
-    VclPtr<Menu> root;
-    VclPtr<Menu> owner;
+// Xt retains a stable callback address until each gadget is destroyed.
+// The builder owns one reference while adding rows, including reentrant
+// destruction. A callback copies the menu handles before dispatch.
+struct MenuAction251 {
+    VclPtr<Menu> root,owner;
     sal_uInt16 id;
+};
+struct MenuBlock251;
+struct Binding {
+    MenuBlock251* block;
+    sal_uInt16 id;
+    MenuAction251 action() const;
+};
+struct MenuBlock251 {
+    VclPtr<Menu> root,owner;
+    unsigned refs=1,used=0;
+    Binding slots[8];
+    MenuBlock251(Menu* top,Menu* parent):root(top),owner(parent) {}
+    void release() { if(!--refs) delete this; }
+};
+MenuAction251 Binding::action() const {return {block->root,block->owner,id};}
+struct MenuRows251 {
+    struct Release {void operator()(MenuBlock251* p) const {p->release();}};
+    std::unique_ptr<MenuBlock251,Release> current;
+    Binding* append(Menu* top,Menu* parent,sal_uInt16 id) {
+        if(!current || current->used==std::size(current->slots))
+            current.reset(new MenuBlock251(top,parent));
+        auto& row=current->slots[current->used++];
+        row={current.get(),id};
+        ++current->refs;
+        return &row;
+    }
 };
 struct Panel { void* key; void* shell; MenuBar* root; unsigned long parent; void *menu,*tools; int width,height; void *strip,*box; int sx,sy,sw,sh,dockWidth; };
 std::vector<Panel> panels;
@@ -58,11 +89,19 @@ static OString menuText251(const OUString& text) {
     return OUStringToOString(plain.makeStringAndClear(),encoding);
 }
 void populate(Menu *root, Menu *owner, void *pane) {
-    for(sal_uInt16 pos=0; pos<owner->GetItemCount(); ++pos) {
+    MenuRows251 rows;
+    const auto count=owner->GetItemCount();
+    for(sal_uInt16 pos=0; pos<count; ++pos) {
         if(!visible251(owner,pos)) continue;
-        auto id=owner->GetItemId(pos);
+        // Read the same positional row that passed ImplIsVisible. Keep
+        // only values across label conversion and native callbacks.
+        const auto* item=owner->GetItemList()->GetDataFromPos(pos);
+        const sal_uInt16 id=item ? item->nId : 0;
         if(!id) { if(owner!=root || (context251 && root==context251->root)) native_add(pane,nullptr,0,0,0,0,0,nullptr,nullptr); continue; }
-        auto raw=owner->GetItemText(id);
+        const auto bits=item->nBits;
+        const bool checked=item->bChecked,enabled=item->bEnabled,cascade=item->pSubMenu.get()!=nullptr;
+        auto accel=item->aAccelKey;
+        auto raw=item->aText;
         unsigned mnemonic=0;
         for(sal_Int32 k=0;k+1<raw.getLength();++k) {
             if(raw[k]!='~') continue;
@@ -72,22 +111,22 @@ void populate(Menu *root, Menu *owner, void *pane) {
             break;
         }
         auto text=MnemonicGenerator::EraseAllMnemonicChars(raw);
-        auto bits=owner->GetItemBits(id);
         int kind=(bits & MenuItemBits::RADIOCHECK)!=MenuItemBits::NONE ? 2 :
-            ((bits & (MenuItemBits::CHECKABLE | MenuItemBits::AUTOCHECK))!=MenuItemBits::NONE || owner->IsItemChecked(id)) ? 1 : 0;
-        auto accel=owner->GetAccelKey(id);
+            ((bits & (MenuItemBits::CHECKABLE | MenuItemBits::AUTOCHECK))!=MenuItemBits::NONE || checked) ? 1 : 0;
         OString shortcut;
-        if(accel.GetCode()) shortcut=menuText251(accel.GetName());
+        if(!cascade && accel.GetCode()) shortcut=menuText251(accel.GetName());
         OString label=menuText251(text);
-        const bool enabled=owner->IsItemEnabled(id);
-        native_add(pane,label.getStr(),owner->GetPopupMenu(id)!=nullptr,enabled,
-                   kind,owner->IsItemChecked(id),mnemonic,shortcut.getStr(),
-                   enabled?new Binding{VclPtr<Menu>(root),VclPtr<Menu>(owner),id}:nullptr);
+        native_add(pane,label.getStr(),cascade,enabled,
+                   kind,checked,mnemonic,shortcut.getStr(),
+                   enabled?rows.append(root,owner,id):nullptr);
     }
 }
 const Tool251 *moduleTools(MenuBar *bar) {
-    for(sal_uInt16 i=0;i<bar->GetItemCount();++i) {
-        auto cmd=bar->GetItemCommand(bar->GetItemId(i));
+    const auto count=bar->GetItemCount();
+    for(sal_uInt16 i=0;i<count;++i) {
+        const auto* item=bar->GetItemList()->GetDataFromPos(i);
+        if(!item || !item->nId) continue;
+        const auto& cmd=item->aCommandStr;
         if(cmd==u".uno:SheetMenu" || cmd==u".uno:DataMenu") return scalcTools;
         if(cmd==u".uno:ShapeMenu" || cmd==u".uno:PageMenu") return sdrawTools;
     }
@@ -109,9 +148,9 @@ int sst251_context_v1(PopupMenu *root,unsigned long parent,int x,int y,Visible25
     visible251=old;
     return rc<0?-1:state.id;
 }
-extern "C" void native_free(void *ptr) {delete static_cast<Binding*>(ptr);}
+extern "C" void native_free(void *ptr) {static_cast<Binding*>(ptr)->block->release();}
 extern "C" void native_activate(void *ptr) {
-    auto item=*static_cast<Binding*>(ptr);
+    auto item=static_cast<Binding*>(ptr)->action();
     if(item.root->isDisposed() || item.owner->isDisposed()) return;
     if(context251 && item.root.get()==context251->root) {
         if(item.owner->IsItemEnabled(item.id)) {
@@ -137,7 +176,7 @@ extern "C" void native_command251(void *ptr,const char *command) {
     }
 }
 extern "C" void native_fill(void *ptr,void *pane) {
-    auto item=*static_cast<Binding*>(ptr);
+    auto item=static_cast<Binding*>(ptr)->action();
     if(item.root->isDisposed() || item.owner->isDisposed()) return;
     VclPtr<PopupMenu> sub=item.owner->GetPopupMenu(item.id);
     if(!sub) return;

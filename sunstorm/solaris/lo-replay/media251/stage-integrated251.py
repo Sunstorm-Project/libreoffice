@@ -193,13 +193,20 @@ span_api = {'sst251_form_v31', 'sst251_begin_form_v31', 'sst251_popup_v5',
             'sst251_embedded_canvas_v3'}
 
 
+# Presentation reads a visible menu row by position. Activation still
+# uses the command ID to revalidate sensitivity and submenu ownership.
+menu_getters = frozenset('_ZNK4Menu'+str(len(n))+n+'Et' for n in (
+    'GetItemId','GetItemText','GetItemBits','GetAccelKey','IsItemChecked','GetItemCommand'))
+
+
 def motif_contract(old, new, sdk):
     # The toolbar releases its own indexed colormap references when
     # the last owner closes. Verify the one new import on the target.
     if old.refs != new.refs:
         lib = 'libX11.so.4'
         provider = next((d/lib for d in sdk if (d/lib).is_file()), None)
-        require(lib in old.needed and new.refs == old.refs | {'XFreeColors'}
+        require(lib in old.needed and menu_getters <= old.refs
+                and new.refs == (old.refs - menu_getters) | {'XFreeColors'}
                 and 'XAllocColor' in old.refs and provider is not None
                 and 'XFreeColors' in audit['Image'](provider).defs,
                 'unexpected Motif imports or missing XFreeColors')
