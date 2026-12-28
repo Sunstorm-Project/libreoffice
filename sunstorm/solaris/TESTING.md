@@ -23179,3 +23179,35 @@ properties, descriptor detachment, exceptions, lazy retry, 185 weak
 child lifetimes and 50,000 directory operations passed in the host
 fixtures. These counts describe the fixtures. The integrated cross-build
 and guest measurements are pending.
+
+### Private desktop loader requests
+
+Before the direct SDK pass, run the existing check-direct-sdk251.py
+command and `python3 -IB check-resident-clients251.py TREE` on a
+resident assembly. The latter can also take the output of the SDK pass.
+Run `python3 -IB check-suite-stage251.py` for driver order. The
+integrated self-calls build trims forwarding requests after the SDK
+pass, before the fixed calls and symbol placement. All forwarder files
+stay installed. Their only dependency is the adapter already bound to
+the main executable. The loader must still open them by explicit name.
+
+On private copies of plain508 and build508, the first pass removed 771
+DT_NEEDED entries in 135 clients including 10 SAL helper and one pixman
+request beyond the previous 760. A preceding unchanged prerequisite
+already requires each provider. The second removed another 108 requests
+for empty forwarders. Of 109 candidates, libunopkgapp.so stayed intact
+because the standalone utility uses it. ELF section replay checked all
+229 desktop roots and 17 standalone or external objects under both SAL
+variants. Both copies passed program dependency, resident and canvas
+interface checks. The plain desktop probe streams remained identical.
+The launcher fixture passed on build508. The archived plain508 exercise
+script lacks the component trace selector and fails that fixture both
+before and after the edits. It is an intermediate assembly.
+
+Matching the modified client filenames against nonzero read columns in
+run507/reports/files.tsv gives 116 plus 16 removed entries for Writer,
+122 plus 17 for Calc and 116 plus 16 for Draw. The incremental changes
+account for 18, 19 and 18 of those entries respectively. This overlap
+includes read-ahead and cannot establish runtime link counts. The ELF
+files keep their original size. Check startup and late plugin resolution
+in Solaris before reporting memory, time or paging effects.

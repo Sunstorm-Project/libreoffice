@@ -39,7 +39,7 @@ def dynamic(data):
 
 
 def forwarder(path, image):
-    if image.needed != {core} or image.defs != markers or image.refs:
+    if image.needed != {core} or image.defs != markers or image.refs or image.weak_refs:
         return False
     data = path.read_bytes()
     _, tags, string, _ = dynamic(data)

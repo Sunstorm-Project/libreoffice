@@ -40,7 +40,9 @@ def scripts(path):
         'resident-stage251.py':dict(main=exe,Executable=lambda b:NS(b=b),
             prepare=lambda *a,**kw:{exe:b'resident'},verify=lambda root:None,
             targets=lambda image:()),
-        'resident-calls251.py':dict(prepare=lambda root:[]),
+        'direct-sdk251.py':dict(prepare=lambda out,sdk:bind(out,b'resident',b'direct'),
+            resident_clients=lambda out:bind(out,b'direct',b'private')),
+        'resident-calls251.py':dict(prepare=lambda root:bind(root.parents[1],b'private',b'calls')),
         'resident-probes251.py':dict(
             place=lambda root,image,order,probe:NS(b=b'plain' if order is None else b'named'),
             streams=lambda root,image:(root/exe).read_bytes()),
@@ -56,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
     args = NS(direct_registrations=True,private_tables=True,relative_runs=True,resident_core=True,
               class_runtime=True,shared_streams=True,constant_xml=True,metadata_slots=True,
-              script_runs=True,model_flags=True,direct_sdk=False,self_calls=True,desktop_name_order=root/'previous',
+              script_runs=True,model_flags=True,direct_sdk=True,self_calls=True,desktop_name_order=root/'previous',
               desktop_probe_reference=None,desktop_addresses=False,bound_layout=False,
               support_index=False,service_bindings=False,desktop_lookups=True,shared_classes=True,
               local_classes=True,desktop_records=True,service_reads=True,sdk=[])

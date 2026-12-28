@@ -69,6 +69,7 @@ def run(tree,sdk):
              (f.name==main or '.so' in f.name)}
     definitions = {k:ops['Image'](next(d/k for d in sdk if (d/k).is_file())).defs
                    for k in ops['eligible']}
+    definitions.update({k:ops['Image'](paths[k]).defs for k in ops['bundled']})
     changes = dict(ops['prepare'](tree,sdk))
     check({'libswlo.so','libsclo.so','libsdlo.so','libvclplug_genlo.so'}<=changes.keys(),
           'missing editor clients')

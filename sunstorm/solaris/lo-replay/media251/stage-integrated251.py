@@ -242,7 +242,10 @@ def link_desktop(args, out, paths, capture=None):
                               metadata_slots=args.metadata_slots, script_runs=args.script_runs,
                               model_flags=args.model_flags).items())
     if args.direct_sdk:
-        apply(runpy.run_path(str(here/'direct-sdk251.py'))['prepare'](out,args.sdk))
+        dependencies = runpy.run_path(str(here/'direct-sdk251.py'))
+        apply(dependencies['prepare'](out,args.sdk))
+        if args.self_calls:
+            apply(dependencies['resident_clients'](out))
     apply(calls['prepare'](root))
     placed = probes['place'](root, executable((root/main).read_bytes()),
                              args.desktop_name_order if capture is None else None,
