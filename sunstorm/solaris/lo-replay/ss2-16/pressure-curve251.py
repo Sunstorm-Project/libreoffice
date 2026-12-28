@@ -82,6 +82,8 @@ def main():
     hashes = [digest(p) for p in (args.package/'SHA256SUMS', args.map, args.disk)]
     subprocess.run([sys.executable, here/'package-ufs251.py', args.package,
                     '--installed', args.disk], check=True)
+    runs = [args.vm16,args.vm32,args.vm48,args.vm64]
+    print('launch policy',*suite['policy']['compare'](runs,suite['apps']))
     results = {}
     for ram in (16,32,48,64):
         vm = getattr(args, 'vm'+str(ram))

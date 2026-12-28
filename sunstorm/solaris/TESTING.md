@@ -23348,3 +23348,39 @@ an empty disposable profile, saved session and crash fixtures, ordinary
 autosave and the explicit disable path. Use separate throwaway profiles
 and preserve the original recovery data. The existing six-launch workload
 does not qualify normal autosave or estimate the effect of enabling it.
+
+### Separate normal startup from recovery-disabled SS2 measurements
+
+The six-launch driver retains the historical `--norestore` default for
+controlled comparisons. Run the same staged package on a separate private
+overlay with `SST251_PHASE_MARKS=1 SST251_RECOVERY_MODE=normal` to let
+LibreOffice use the profile's recovery policy. Use the same environment
+on all three calls of `paired-ufs251.sh`. Set `SST251_REUSE_PROFILE=1`
+for a separate retained-profile batch in Calc, Writer, Draw order.
+Do not mix a retained profile and fresh profiles in a performance delta.
+Normal mode rejects an inherited `OOO_DISABLE_RECOVERY` even when empty.
+
+After the office process exits and the watcher completes, the launcher
+reports its first option, profile mode, file type and process ID. The
+paired driver checks each marked record against the requested launch.
+The suite, cost and memory curve comparisons reject mixed policies.
+Archives without these records are labeled unrecorded. To use the prior
+506 package and run 507 as a reference against a new fresh-profile
+norestore batch, pass `--historical-package PATH_TO_BUILD506` to
+`compare-cost251.py` or `compare-suite251.py`. The checker verifies the
+manifest against the archived installation receipt, the fixed launcher
+digest and the absence of profile reuse markers.
+
+Run `python3 -IB check-launch251.py` from media251 and
+`python3 -IB check-launch-policy251.py PATH_TO_RUN507_CAPTURE PATH_TO_BUILD506`
+from ss2-16. Host shell fixtures checked the option lists and conflicting
+environment handling with Bash and local ksh, including three open/reopen
+pairs per policy. The log fixture used copies of the six historical logs
+with synthetic launch markers. It rejected changed launcher bytes, mixed
+options, missing or misplaced markers and incorrect profile or file types.
+The instrumented ISO selectors each matched the single office launch.
+
+Solaris ksh, ordinary startup and actual recovery remain unverified for
+this package. A normal command line alone does not establish that autosave
+ran, a saved session was restored or a crashed document was recovered.
+Keep that evidence separate from fresh-document paging figures.

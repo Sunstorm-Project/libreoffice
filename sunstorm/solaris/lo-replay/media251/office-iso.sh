@@ -168,12 +168,12 @@ fi
 if test "${CENSUS251:-0}" = 1; then
     cp census251.so "$d"
     extras+=(census251.so)
-    sed -i '' '/--norestore/s|^|LD_PRELOAD=/mnt/census251.so |' "$d/office-run.sh"
+    sed -i '' '/^"[$]base[/]soffice[.]bin".*>log 2>/s|^|LD_PRELOAD=/mnt/census251.so |' "$d/office-run.sh"
 fi
 if test "${MINCORE251:-0}" = 1; then
     cp mincore251.so "$d"
     extras+=(mincore251.so)
-    sed -i '' '/--norestore/s|^|LD_PRELOAD=/mnt/mincore251.so |' "$d/office-run.sh"
+    sed -i '' '/^"[$]base[/]soffice[.]bin".*>log 2>/s|^|LD_PRELOAD=/mnt/mincore251.so |' "$d/office-run.sh"
 fi
 if test "${EXERCISE251:-0}" = 1; then
     cp exercise251.sh "$d"
@@ -204,7 +204,7 @@ extras+=(blank.ods blank.odg)
 if test "${LARGE251:-0}" = 1; then
     cp large251.so "$d"
     extras+=(large251.so)
-    sed -i '' '/--norestore/s|^|LD_PRELOAD=/mnt/large251.so |' "$d/office-run.sh"
+    sed -i '' '/^"[$]base[/]soffice[.]bin".*>log 2>/s|^|LD_PRELOAD=/mnt/large251.so |' "$d/office-run.sh"
 fi
 if test "${MOTIF251:-0}" = 1; then
     cp menu251 "$d"

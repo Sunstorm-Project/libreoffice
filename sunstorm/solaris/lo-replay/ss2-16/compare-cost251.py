@@ -23,6 +23,7 @@ def require_uninstrumented(vm):
 
 def measure(vm, blockmap, *, exit_samples=None, curve_ram=16):
     require_uninstrumented(vm)
+    suite['policy']['batch'](vm,suite['apps'])
     counters = suite['counters'](vm, curve_ram=curve_ram)
     extents = traffic['extents'](blockmap, False)
     names = {}
@@ -115,10 +116,12 @@ def main():
                       help='check both qualification runs against maximized probes')
     mode.add_argument('--maximized-ui-reference', type=Path,
                       help='compare a legacy reference with a maximized candidate using a 64 MiB frame control')
+    parser.add_argument('--historical-package',type=Path,
+                        help='verify a pre-policy fixed-switch reference against the installed package')
     args = parser.parse_args()
     ui = args.maximized_ui_reference
     maximized = args.maximized or ui is not None
-    suite['compare'](args.reference, args.candidate, ui, maximized)
+    suite['compare'](args.reference, args.candidate, ui, maximized, args.historical_package)
     suite['check_render'](args.reference, args.maximized)
     if ui is not None:
         suite['check_render'](ui, True)

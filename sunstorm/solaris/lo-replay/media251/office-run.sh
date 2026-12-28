@@ -1,5 +1,10 @@
 #!/bin/ksh
 set -eu
+case ${SST251_RECOVERY_MODE-norestore} in
+    norestore) ;;
+    normal) test "${OOO_DISABLE_RECOVERY+x}" != x || exit 2 ;;
+    *) exit 2 ;;
+esac
 umask 077
 ulimit -c 0
 d=/var/tmp/lo251.$$
@@ -68,13 +73,20 @@ case ${1:-writer} in
   writer|version|calc|draw) cp "/mnt/${target##*/}" "$target"; chmod 600 "$target";;
 esac
 echo "$target"
+# Keep the historical six-launch command reproducible. A normal run
+# omits the disable switch and uses the profile's recovery settings.
+case ${SST251_RECOVERY_MODE-norestore} in
+    norestore) set -- --norestore --nologo ;;
+    normal) set -- --nologo ;;
+    *) exit 2 ;;
+esac
 # Sample the launch environment after staging, before starting LibreOffice.
 # Keep this short-lived process out of uninstrumented runs.
 if test "${SST251_PHASE_MARKS:-0}" = 1; then
     /mnt/watch251 --available >/dev/cua/a
 fi
 if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
-"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" --norestore --nologo "$target" >log 2>&1 &
+"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" "$@" "$target" >log 2>&1 &
 pid=$!
 echo pid=$pid
 /mnt/watch251 "$pid" >process.log 2>watch.err &
@@ -113,6 +125,7 @@ if test "${SST251_PHASE_MARKS:-0}" = 1; then
         cat watch.err >&2
         exit 1
     fi
+    echo "launch251 $1 ${SST251_PROFILE_MODE:-fresh} ${target##*.} $pid" >/dev/cua/a
 fi
 if test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
     test -s "$state/profile/user/registrymodifications.xcu"

@@ -11,6 +11,12 @@ case "$app" in
     draw) ext=odg; menu='Page.*Shape|LibreOfficeDev Draw';;
     *) exit 2;;
 esac
+recovery=${SST251_RECOVERY_MODE-norestore}
+case "$recovery" in
+    norestore) ;;
+    normal) [[ ${SST251_PHASE_MARKS:-0} == 1 ]] || exit 2 ;;
+    *) exit 2 ;;
+esac
 ram=${SST251_CURVE_RAM:-16}
 case "$ram" in
     16) role=qualification ;;
@@ -66,9 +72,9 @@ run_app(){
         fi
     fi
     start=$(wc -c <"$vm/serial.log")
-    marker=
+    marker="SST251_RECOVERY_MODE=$recovery "
     if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
-        marker='SST251_PHASE_MARKS=1 '
+        marker+="SST251_PHASE_MARKS=1 "
         : >"$out-$mode.offsets"
     fi
     arg=
@@ -91,6 +97,9 @@ finish(){
         fi
         if grep -aq " $app-$sample.txt" "$out-$mode.log" &&
            python3 "$media/metrics251.py" "$out-$mode.log" "$app-$sample.txt" "$out-$mode.txt" 2>"$out-$mode.err"; then
+            if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
+                python3 launch-policy251.py "$out-$mode.log" "$recovery" "$profile" "$ext"
+            fi
             if [[ $profile != fresh ]]; then
                 home=$(awk -v mode="$profile" '$1=="profile251" && $2==mode {print $3}' "$out-$mode.log" | tr -d '\r')
                 [[ $home =~ ^/var/tmp/lo251suite\.[0-9]+$ ]] || exit 5

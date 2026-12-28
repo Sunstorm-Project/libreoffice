@@ -10,6 +10,7 @@ from PIL import Image, ImageChops
 
 verify = runpy.run_path(str(Path(__file__).resolve().parents[1] /
                             'media251/verify-saved.py'))['verify']
+policy = runpy.run_path(str(Path(__file__).with_name('launch-policy251.py')))
 apps = {
     'calc': ('results', '.ods', 'open first formula home down back save reopen'),
     'writer': ('warm-writer', '.odt', 'open edit break second home down back save reopen end'),
@@ -195,7 +196,8 @@ def samples(path):
     return max(row[1] for row in rows), sum(rows[-1][4:6]), rows[-1][-1]
 
 
-def compare(reference, candidate, frame_reference=None, maximized=False):
+def compare(reference, candidate, frame_reference=None, maximized=False, reference_package=None):
+    print('launch policy', *policy['compare']([reference,candidate],apps,reference_package))
     runs = [(vm, counters(vm)) for vm in (reference, candidate)]
     if frame_reference is not None:
         # A separate UI control may supply pixels only. All performance
@@ -242,7 +244,9 @@ if __name__ == '__main__':
                         help='require a complete dtwm frame at every step and use its probe offsets')
     parser.add_argument('--ui-reference', type=Path,
                         help='compare frames only with a separate 64 MiB UI run')
+    parser.add_argument('--historical-package',type=Path,
+                        help='verify a pre-policy fixed-switch reference against the installed package')
     args = parser.parse_args()
-    compare(args.reference, args.candidate, args.ui_reference, args.maximized)
+    compare(args.reference, args.candidate, args.ui_reference, args.maximized, args.historical_package)
     if args.check_render or args.maximized:
         check_render(args.candidate, args.maximized)

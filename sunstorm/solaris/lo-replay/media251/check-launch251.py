@@ -37,6 +37,11 @@ with TemporaryDirectory() as folder:
             text = ''.join(line.replace('>'+str(root/'serial'), '>>'+str(root/'trace'))
                            if line.lstrip().startswith("egrep '^(pending251|") else line
                            for line in text.splitlines(keepends=True))
+        else:
+            selectable = 'SST251_RECOVERY_MODE' in text
+            text = ''.join(line.replace('>'+str(root/'serial'), '>>'+str(root/'policy'))
+                           if line.lstrip().startswith('echo "launch251 ') else line
+                           for line in text.splitlines(keepends=True))
         script(media/name,text)
     script(root/'swap','echo swap')
     script(root/'uuencode','test -s "$1" || exit 8; echo "$2" >> "$ROOT/reports"')
@@ -56,6 +61,12 @@ echo row
 echo "$$ 0" >watch.done''')
     script(base/'soffice.bin','''target="${!#}"
 test -s "$target" || exit 7
+case "$1" in -env:UserInstallation=file://"$HOME/profile") ;; *) exit 8;; esac
+case "${SST251_RECOVERY_MODE-norestore}" in
+    norestore) test "$#" = 4 && test "$2" = --norestore && test "$3" = --nologo || exit 9 ;;
+    normal) test "$#" = 3 && test "$2" = --nologo || exit 10 ;;
+    *) exit 11 ;;
+esac
 echo run >> "$ROOT/events"
 echo "drawing251 created=88 possible=249"
 case "$target" in
@@ -118,6 +129,29 @@ test "$FAIL" != office || exit 5''')
     unmarked = dict(env, SST251_PHASE_MARKS='0')
     subprocess.run([media/'office-run.sh','writer'],env=unmarked,check=True,stdout=subprocess.PIPE,timeout=8)
     assert (root/'events').read_text().splitlines()[21:]==['ready','run']
+    if selectable:
+        def switches():
+            return [line.split()[:4] for line in (root/'policy').read_text().splitlines()]
+        assert switches()==[['launch251','--norestore','fresh',ext]
+                            for ext in ('odt','odt','ods','ods','odg','odg','odt')]
+        home=tmp/'lo251suite.1234'
+        home.mkdir()
+        normal=dict(env,SST251_RECOVERY_MODE='normal',SST251_SESSION_HOME=str(home))
+        expected_modes=[]
+        for app,ext in [('calc','ods'),('writer','odt'),('draw','odg')]:
+            for mode in ([],['reopen']):
+                profile='reuse' if expected_modes else 'initialize'
+                subprocess.run([media/'exercise251.sh',app,*mode],
+                               env=dict(normal,SST251_PROFILE_MODE=profile),check=True,
+                               stdout=subprocess.PIPE,timeout=8)
+                expected_modes.append(['launch251','--nologo',profile,ext])
+        assert switches()[7:]==expected_modes
+        for invalid in [dict(env,SST251_RECOVERY_MODE=''),dict(env,SST251_RECOVERY_MODE='bad'),
+                        dict(normal,OOO_DISABLE_RECOVERY=''),dict(normal,OOO_DISABLE_RECOVERY='1')]:
+            before=(root/'events').read_bytes()
+            result=subprocess.run([media/'office-run.sh','writer'],env=invalid,capture_output=True,timeout=8)
+            assert result.returncode==2 and (root/'events').read_bytes()==before
+        print('Default and normal arguments, shared profile and conflicting flags passed')
     for failure in ('available','vmstat','office'):
         before = (root/'targets').read_bytes()
         result = subprocess.run([media/'exercise251.sh','calc'],env=dict(env,FAIL=failure),

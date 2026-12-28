@@ -12,7 +12,9 @@ def stage(package, helper, dest, strings=None):
     manifest = media['inventory'](package)
     original = package/'tree'/'office-run.sh'
     launch = original.read_text()
-    prefix = '"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" --norestore'
+    command = '"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" '
+    flags = '"$@"' if 'SST251_RECOVERY_MODE' in launch else '--norestore --nologo'
+    prefix = command + flags + ' "$target" >log 2>&1 &'
     marker = bytes.fromhex('0314d4d582106000c222000081c3e00801000000')
     binary = helper.read_bytes()
     if (binary[:6] != b'\x7fELF\x01\x02' or binary[16:20] != b'\0\3\0\2' or
