@@ -14,6 +14,8 @@ old = (src/recipe['unit']).read_text()
 app = (src/recipe['media']).read_text()
 new = recipe['transform'](old, app)
 for a, b in [(new, app), (old+old, app),
+             (old.replace('rProp.Name == "EncryptionData"', 'rProp.Name == "Other"'), app),
+             (old.replace('pObjectShell->SetPendingLinkUpdateInfobar();',''), app),
              (old.replace('!seqArgsOld.contains', 'seqArgsOld.contains'), app),
              (old, app.replace('SID_SUGGESTEDSAVEASNAME, false', 'SID_SUGGESTEDSAVEASNAME, true')),
              (old, app.replace('u"FilterName"_ustr, SID_FILTER_NAME', 'u"FilterName"_ustr, SID_DEFAULTFILENAME')),
@@ -56,7 +58,8 @@ for i,key in enumerate(fields):
              'SfxBoolItem':'enabled', 'SfxUInt16Item':'mode'}[kind]
     values.append(f'inherited.fields[{i}]={kind}{{{value}}}; '
                   f'if(mask&{1<<i})items.fields[{i}]={kind}{{{value}}};')
-helper = new[new.index('static bool readArgument251('):new.index('Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2(')]
+selection = new[new.index('class RetainArguments251'):new.index('sal_Bool SAL_CALL SfxBaseModel::attachResource(')].split('\n};')[0]+'\n};\n'
+helper = selection + new[new.index('static bool readArgument251('):new.index('Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2(')]
 source = (here/'check-model-arguments251.cxx').read_text()
 for key, value in dict(READER=recipe['reader'], PAIR=recipe['pair_reader'], SLOTS='\n'.join(slots), ORIGINAL='\n'.join(originals),
                        VALUES='\n'.join(values), KEYS=','.join('u"'+s+'"' for s in fields),
@@ -64,6 +67,17 @@ for key, value in dict(READER=recipe['reader'], PAIR=recipe['pair_reader'], SLOT
     source = recipe['one'](source,'@'+key+'@',value)
 with tempfile.TemporaryDirectory() as tmp:
     dest = Path(tmp)
+    fixture = (here/'check-attached251.cxx').read_text()
+    for token, text, start in [('OLD',old,'        Sequence< sal_Int32 > aWinExtent;'),
+                               ('NEW',new,'        RetainArguments251 retained(rArgs.getLength());')]:
+        first = text.index(start,text.index('SfxBaseModel::attachResource('))
+        last = text.index('        SfxMedium* pMedium = pObjectShell->GetMedium();',first)
+        fixture = fixture.replace('@'+token+'@',text[first:last])
+    fixture = fixture.replace('@SELECTION@',selection)
+    subprocess.run(['c++','-std=c++20','-O1','-Wall','-Werror','-fsanitize=address,undefined',
+                    '-fno-sanitize-recover=all','-x','c++','-','-o',dest/'attached'],
+                   input=fixture,text=True,check=True)
+    subprocess.run([dest/'attached'],check=True)
     recipe['consumers'](src, dest)
     recipe['pair_consumers'](src, dest)
     for name in ('fwe/helper/titlehelper','services/autorecovery'):

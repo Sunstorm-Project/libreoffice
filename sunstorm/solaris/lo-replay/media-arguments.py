@@ -111,7 +111,7 @@ def incoming(text):
     text = once(text, text[start:end]+'''#ifdef DBG_UTIL
             else
                 --nFoundArgs;
-#endif''', helpers + '''            switch (mediaName251(rProp.Name).additional)
+#endif''', helpers + '''            switch (additional251[at251++])
             {
 '''+''.join(cases)+'''                default:
 #ifdef DBG_UTIL
@@ -121,14 +121,27 @@ def incoming(text):
             }''')
     marker = 'static bool isMediaDescriptor('
     text = once(text, marker, index(formal, special)+'\n'+marker)
+    marker = '    else if ( bIsMediaDescriptor )\n    {\n        for ( const beans::PropertyValue& rProp : rArgs )'
+    text = once(text, marker, marker.replace('        for (', '        sal_Int32 at251 = 0;\n        for ('))
     marker = '    for ( sal_uInt16 nArgs=0; nArgs<nMaxArgs; nArgs++ )'
     text = once(text, marker, '''    beans::PropertyValue const* formal251[nMediaArgsCount];
+    sal_uInt8 local251[32];
+    std::unique_ptr<sal_uInt8[]> extra251;
+    sal_uInt8* additional251 = local251;
     if (bIsMediaDescriptor)
     {
+        if (rArgs.getLength() > 32)
+        {
+            extra251.reset(new sal_uInt8[rArgs.getLength()]);
+            additional251 = extra251.get();
+        }
+        sal_Int32 pos251 = 0;
         std::fill_n(formal251, nMediaArgsCount, nullptr);
         for (auto const& prop : rArgs)
         {
-            auto n = mediaName251(prop.Name).formal;
+            const auto key = mediaName251(prop.Name);
+            additional251[pos251++] = key.additional;
+            auto n = key.formal;
             if (n && !formal251[n-1])
                 formal251[n-1] = &prop;
         }

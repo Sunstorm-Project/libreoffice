@@ -81,6 +81,18 @@ assert output(new).count('GetItemIfSet(') == 59
 def slice_code(text):
     formal_loop = between(text, '    sal_uInt16 nMaxArgs =', '            // complex argument, could')
     formal_loop = formal_loop[:formal_loop.rindex('        else\n')]
+    validate = ""
+    if 'additional251[at251++]' in text:
+        validate = """
+    if (bIsMediaDescriptor) {
+        sal_Int32 at251 = 0;
+        for (auto const& arg : rArgs) {
+            unsigned expected=0;
+            for(unsigned k=0;k<std::size(extra);++k) if(arg.Name==extra[k]) expected=k+1;
+            assert(additional251[at251++]==expected);
+        }
+    }
+"""
     counts = between(text, '        sal_uInt16 nFormalArgs =', '            // consider additional arguments')
     return '''
 static void input(Args const& rArgs, Set& rSet, bool bIsMediaDescriptor) {
@@ -89,6 +101,7 @@ static void input(Args const& rArgs, Set& rSet, bool bIsMediaDescriptor) {
     auto pSlot = &slot;
 ''' + formal_loop + '''
     }
+''' + validate + '''
 }
 static int probe(Set& rSet, bool bIsMediaDescriptor) {
     Slot slot;
@@ -122,6 +135,7 @@ struct OUString : std::u16string {
 };
 namespace beans { struct PropertyValue { OUString Name; int Value; }; }
 struct Args : std::vector<beans::PropertyValue> {
+    int getLength() const {return int(size());}
     auto begin() const {return data();}
     auto end() const {return data() + size();}
 };

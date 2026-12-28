@@ -23384,3 +23384,37 @@ Solaris ksh, ordinary startup and actual recovery remain unverified for
 this package. A normal command line alone does not establish that autosave
 ran, a saved session was restored or a crashed document was recovered.
 Keep that evidence separate from fresh-document paging figures.
+
+### Shared model attachment and media conversion
+
+Run 507 attributed 1,705,664 text bytes to sfxbasemodel.o across the
+archived constant ownership report intervals. This includes read-ahead
+and cannot identify which method executed. The paired desktop build
+now recompiles the generated model and application argument conversion
+alongside the other fourteen objects. Include the matching print helper
+header when reproducing the generated model.
+
+The model records each retention decision while applying the original
+window, macro and remote content actions. It shares the input sequence
+when nothing is filtered and builds an exact-length sequence when fields
+are removed. Full argument queries reuse the selection decisions and skip
+the selection buffer when there are no recognized old properties. Incoming
+media arguments retain the additional argument index alongside the first
+formal match, preserving the processing order. The decision buffers use
+32 local bytes and temporary byte arrays for longer lists.
+
+Run `check-model-arguments251.py LO_SOURCE` and
+`check-media-arguments251.py LO_SOURCE CHANGED` with the output from
+`media-arguments.py` apply, then `check-desktop-batch251.py` as above.
+Host sanitizers compared 4,096 original and generated attachments,
+including malformed transient fields, duplicate properties and both sides
+of the local buffer limit. The stand-in counted 4,096 explicit sequence
+resize calls before and zero after. This is a call count, not an allocation
+measurement. The model checks passed 5,427 descriptor cases and 2,000
+live changes. Both debug and release media fixtures checked 4,502 names,
+8,192 paired requests and the saved index for each additional argument.
+
+Pending SPARC checks include all sixteen paired objects, export and link
+contracts, edit and save-as, reopened titles and document properties,
+and preservation of the remote content prompt. No target savings are
+attributed to these changes yet.

@@ -9,6 +9,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
 
 here = Path(__file__).resolve().parent
 desktop = runpy.run_path(str(here/'desktop-objects251.py'))
@@ -24,7 +25,7 @@ prior_icons = {
 form_unit = 'motif-builder251'
 defaults = runpy.run_path(str(here/'desktop-defaults251.py'))
 original_units = {Path(f).stem for f in defaults['units']}
-changed = original_units | {'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
@@ -72,6 +73,14 @@ def sources(src, prior, out, archive):
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
         runpy.run_path(str(here/'recovery-demand251.py'))['paired'](src,root/'changed',recipes,mode=='control')
         defaults['apply'](src,root/'changed',control=mode=='control')
+        runpy.run_path(str(recipes.parent/'media-arguments.py'))['apply'](src,root/'changed')
+        with tempfile.TemporaryDirectory() as scratch:
+            config = Path(scratch)/'config'
+            subprocess.run([sys.executable,'-IB',recipes/'config-demand251.py','--sources',src,config],
+                           check=True)
+            for name in ('sfxbasemodel.cxx','printhelper.hxx'):
+                rel = Path('sfx2/source/doc')/name
+                desktop['copy'](config/rel,generated/'config'/rel)
         desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
         runpy.run_path(str(recipes/'metadata-demand251.py'))['apply'](src,root/'changed')
         subprocess.run([sys.executable,'-IB',recipes/'path-storage251.py',src,root/'changed'],
@@ -91,7 +100,7 @@ def sources(src, prior, out, archive):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+5+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+6+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}

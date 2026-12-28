@@ -128,7 +128,85 @@ static bool selectedArguments251(const SfxItemSet& items, const Sequence<OUStrin
 '''
 
 
+def attachment(model):
+    # The cache must never retain transport handles or secrets, even if
+    # the supplied value has the wrong type. Guard the upstream policy.
+    start = model.index('        Sequence< sal_Int32 > aWinExtent;', model.index('SfxBaseModel::attachResource('))
+    end = model.index('        SfxMedium* pMedium = pObjectShell->GetMedium();',start)
+    block = model[start:end]
+    if sha256(block.encode()).hexdigest() != '6393fc2cd08e9846d9df9b2d04badd2517434fab8fe859de1acd4ea8a1f2fa72':
+        raise ValueError('review attached document arguments')
+    blocked = block.split('beans::PropertyValue* pStripped =')[1]
+    fields = re.findall(r'rProp.Name == "(\w+)"',blocked)
+    first = block.split('        for (const beans::PropertyValue & rProp : rArgs)\n        {\n',1)[1]
+    first = first.split('\n        }\n        Sequence<beans::PropertyValue> aStrippedArgs')[0]
+    # Reuse each existing action and conversion. Only construct its
+    # temporary when its exact key has been selected.
+    actions = []
+    for name in fields[:4]:
+        pos = first.index('rProp.Name == "'+name+'"')
+        cond = first.index(' && ', pos)+4
+        stop = first.index('\n            }',cond)+len('\n            }')
+        action = first[cond:stop]
+        decl = {'WinExtent':'Sequence<sal_Int32> aWinExtent;',
+                'BreakMacroSignature':'bool bBreakMacroSign = false;',
+                'MacroEventRead':'bool bMacroEventRead = false;',
+                'RemoteContentFound':'css::uno::Sequence<css::beans::PropertyValue> aRemoteContent;'}[name]
+        action = ('            if ( '+action).replace('\n','\n    ')
+        actions.append('            if (rProp.Name == "'+name+'")\n            {\n                '+decl+
+                       '\n    '+action+'\n                return false;\n            }')
+    stripped = ' ||\n                     '.join('rProp.Name == "'+name+'"' for name in fields[4:])
+    body = '''        RetainArguments251 retained(rArgs.getLength());
+        auto keep = [&](const beans::PropertyValue& rProp) {
+'''+'\n'.join(actions)+'''
+            return !('''+stripped+''');
+        };
+        for (const auto& arg : rArgs)
+            retained.append(keep(arg));
+        m_pData->m_seqArguments = retained.select(rArgs);
+
+'''
+    model = one(model,block,body)
+    marker = 'sal_Bool SAL_CALL SfxBaseModel::attachResource('
+    return one(model,marker,'''namespace {
+// One decision per input, no property copies during callbacks. Allocate
+// the final UNO sequence at its exact length after all effects succeed.
+class RetainArguments251
+{
+    unsigned char local[32];
+    std::unique_ptr<unsigned char[]> extra;
+    unsigned char* flags;
+    sal_Int32 used = 0;
+    sal_Int32 count = 0;
+public:
+    explicit RetainArguments251(sal_Int32 length)
+        : extra(length > 32 ? new unsigned char[length] : nullptr)
+        , flags(extra ? extra.get() : local)
+    {}
+    void append(bool keep)
+    {
+        flags[used++] = keep;
+        count += keep;
+    }
+    bool changed() const { return used != count; }
+    Sequence<beans::PropertyValue> select(const Sequence<beans::PropertyValue>& input) const
+    {
+        if (!changed()) return input;
+        if (!count) return {};
+        Sequence<beans::PropertyValue> result(count);
+        auto out = result.getArray();
+        for (sal_Int32 i = 0; i < used; ++i)
+            if (flags[i]) *out++ = input[i];
+        return result;
+    }
+};
+}
+
+'''+marker)
+
+
 def transform(model, source):
+    model = attachment(model)
     model = one(model, '#include <svl/itemset.hxx>',
                 '#include <svl/itemset.hxx>\n#include <svl/intitem.hxx>\n#include <svl/itempool.hxx>\n#include <sfx2/msg.hxx>')
     start = 'Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2('
@@ -184,20 +262,23 @@ def transform(model, source):
             // Preserve order, duplicate properties and their metadata in the
             // cache. Usually nothing changes after the first full query.
             const auto& args = m_pData->m_seqArguments;
-            sal_Int32 keep = 0;
-            for (const auto& arg : args)
-                if (!seqArgsOld.contains(arg.Name))
-                {
-                    seqArgsNew[arg.Name] = arg.Value;
-                    ++keep;
-                }
-            if (keep != args.getLength())
+            if (seqArgsOld.empty())
             {
-                Sequence<beans::PropertyValue> retained(keep);
-                if (keep)
-                    std::copy_if(args.begin(), args.end(), retained.getArray(),
-                        [&](const auto& arg) { return !seqArgsOld.contains(arg.Name); });
-                m_pData->m_seqArguments = std::move(retained);
+                for (const auto& arg : args)
+                    seqArgsNew[arg.Name] = arg.Value;
+            }
+            else
+            {
+                RetainArguments251 retained(args.getLength());
+                for (const auto& arg : args)
+                {
+                    const bool keep = !seqArgsOld.contains(arg.Name);
+                    retained.append(keep);
+                    if (keep)
+                        seqArgsNew[arg.Name] = arg.Value;
+                }
+                if (retained.changed())
+                    m_pData->m_seqArguments = retained.select(args);
             }
         }
 
