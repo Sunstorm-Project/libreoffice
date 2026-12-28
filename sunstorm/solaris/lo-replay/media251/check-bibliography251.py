@@ -13,6 +13,8 @@ reads = runpy.run_path(str(here/'../ss2-16/profile-reads251.py'))
 src,tree = map(Path,sys.argv[1:])
 text = recipe['adapt']((src/(recipe['stem']+'.cxx')).read_text())
 assert text.count('bibliography251::provision(')==1
+assert 'utl::Bootstrap::' not in text
+assert text.count('paths251.SubstituteVariable(')==3
 root = Path('libreoffice/presets/database')
 files = {p.relative_to(tree):p for p in (tree/root).rglob('*') if p.is_file()}
 prior = files.copy()

@@ -27,14 +27,14 @@ def adapt(text):
     text = text.replace(header,header+'''
 #include <osl/file.hxx>
 #include <osl/thread.h>
-#include <unotools/bootstrap.hxx>
 #include "bibliography251.hxx"''')
     return text.replace(lookup,'''        const bool sample251 = sLocation == u"$(userurl)/database/biblio.odb";
-''' + lookup + '''
+        SvtPathOptions paths251;
+        sLocation = paths251.SubstituteVariable(sLocation);
         if (sample251)
         {
-            OUString base, user;
-            if (utl::Bootstrap::locateUserData(user) != utl::Bootstrap::PATH_EXISTS)
+            const OUString user = paths251.SubstituteVariable(u"$(userurl)"_ustr);
+            if (!user.startsWith("file://"))
                 throw RuntimeException(u"Cannot locate bibliography profile"_ustr);
             const OUString folder = user + "/database";
             if (sLocation == folder + "/biblio.odb")
@@ -52,7 +52,8 @@ def adapt(text):
                         throw RuntimeException(u"Invalid bibliography path"_ustr);
                     return std::string(bytes.getStr(), bytes.getLength());
                 };
-                if (utl::Bootstrap::locateBaseInstallation(base) != utl::Bootstrap::PATH_EXISTS
+                const OUString base = paths251.SubstituteVariable(u"$(insturl)"_ustr);
+                if (!base.startsWith("file://")
                     || !bibliography251::provision(native(base), native(folder)))
                     throw RuntimeException(u"Cannot install the sample bibliography"_ustr);
             }
