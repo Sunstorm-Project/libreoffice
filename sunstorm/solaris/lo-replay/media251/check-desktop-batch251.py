@@ -7,6 +7,32 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+def compare_defaults(out,root):
+    files = {}
+    for name,transform in ops['defaults']['units'].items():
+        old, new = [(out/mode/'changed'/name).read_text() for mode in ('control','trial')]
+        assert old==(src/name).read_text() and new==transform(old)
+        files[Path(name).stem]=new
+    assert 'SvtAccessibilityOptions::SetVCLSettings();' in files['app']
+    assert 'svtools::ApplyFontSubstitutionsToVcl();' in files['app']
+    template = (here/'check-desktop-defaults251.cxx').read_text()
+    for token,unit,signature in [
+            ('APPEARANCE','apearcfg','void SvtTabAppearanceCfg::SetApplicationDefaults'),
+            ('DESKTOP','app','void Desktop::OverrideSystemSettings'),
+            ('ENABLED','fontsubstconfig','bool IsFontSubstitutionsEnabled()'),
+            ('PAIRS','fontsubstconfig','std::vector<SubstitutionStruct> GetFontSubstitutions()'),
+            ('APPLY','fontsubstconfig','void ApplyFontSubstitutionsToVcl()')]:
+        source = files[unit]
+        start = source.index(signature)
+        template = template.replace('@'+token+'@', source[start:source.index('\n}',start)+2])
+    fixture = root/'defaults.cxx'
+    fixture.write_text(template)
+    subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-O1',
+                    '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                    fixture,'-o',root/'defaults'],check=True)
+    subprocess.run([root/'defaults'],check=True)
+
+
 def compare_paths(out,root):
     section = runpy.run_path(str(here/'check-metadata-demand251.py'))['section']
     template = (here/'check-path-roundtrip251.cxx').read_text()
@@ -64,6 +90,7 @@ with TemporaryDirectory() as tmp:
         raise AssertionError('accepted wrong Colibre ZIP')
     out = root/'batch'
     units = ops['sources'](src,root/'original/media251',out,archive)
+    compare_defaults(out,root)
     compare_paths(out,root)
     # Captured gbuild recipes use the builder's mount points.
     build_src = Path('/src')
@@ -74,7 +101,9 @@ with TemporaryDirectory() as tmp:
     names.extend('objects/'+unit+'.o' for unit in (here/'desktop-o2251.list').read_text().splitlines())
     names.append('objects/framework/source/services/pathsettings.o')
     names.append('objects/framework/source/services/substitutepathvars.o')
+    names.extend('objects/svtools/source/config/'+name+'.o' for name in ('apearcfg','fontsubstconfig'))
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
+    names.append('objects/sfx2/source/appl/app.o')
     (profile/'body').write_text('\n'.join(names)+'\n')
     commands = root/'commands'
     selected = {}
@@ -107,9 +136,12 @@ with TemporaryDirectory() as tmp:
             assert kwargs['cwd']==out/mode/'sources' and source.name=='motif-builder251.cxx'
             assert '-I/src/vcl/source/app' in args
             source = kwargs['cwd']/'motif-builder251.hxx'
+        elif key in ops['original_units'] and mode=='control':
+            assert source==build_src/units[key].relative_to('changed') and '-iquote' not in args
+            source=out/mode/units[key]
         else:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
-        assert ('-Os' in args)==(key!='fontconfig') and '-ffunction-sections' in args
+        assert ('-Os' in args)==(key not in ('fontconfig','app')) and '-ffunction-sections' in args
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -133,10 +165,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2)
-    assert len(seen)==20 and len((out/'objects.tsv').read_text().splitlines())==10
+    assert len(seen)==26 and len((out/'objects.tsv').read_text().splitlines())==13
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Ten paired routes, stale control rejection and private profile copy passed')
+    print('Thirteen paired routes, stale control rejection and private profile copy passed')

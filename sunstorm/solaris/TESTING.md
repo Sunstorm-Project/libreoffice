@@ -23286,3 +23286,32 @@ modes. Recursion history uses eight local string handles bounded by the
 existing depth limit. Check real path settings and saved profile URLs
 after the SPARC rebuild, including a changed work directory and a
 second launch with retained settings.
+
+### CDE appearance and document font rule initialization
+
+The shared desktop overlay now covers the desktop application, svtools
+appearance settings and font substitutions. The desktop batch fixture
+routes thirteen pairs and includes the other SFX application object to
+check that its identical basename does not select it. The three new
+controls compile from the original source paths.
+
+The two appearance hooks formerly read ten office view preferences
+(nine distinct settings) and reset the style before applying frame
+settings. The generated hooks preserve the style, merge the native
+settings and publish them without reapplying office menu, mouse, drag
+or UI antialiasing preferences. VCL defaults to middle-button autoscroll.
+The port requests primary-selection paste for document windows before
+the frame merge. Accessibility initialization still runs.
+
+The ASan and UBSan host test in `check-desktop-batch251.py` checked two
+native settings refreshes with a simulated frame. Instrumented font
+configuration helpers observed one tree acquisition per application
+of the rules, zero pair reads while disabled and one per enabled call.
+The fixture covered both substitution flags, repeat application, clearing
+old replacements and reading disabled rules through the public getter.
+
+The actual SPARC compile and ABI comparison remain pending. Check CDE
+style changes with a retained office profile, primary-selection paste
+between a CDE client and each editor, toolbar and document rendering,
+accessibility options, enabled and disabled substitutions and print
+output. Host call counts do not establish a RAM or paging reduction.

@@ -193,7 +193,7 @@ def gbuild_unit(table, src, generated, changed, unit, target):
     if file:
         args[args.index('-c')+1] = str(generated/file)
         args[1:1] = ['-I'+str(generated), '-I'+str(source.parent)]
-    elif (changed/(stem+'.cxx')).is_file():
+    elif changed is not None and (changed/(stem+'.cxx')).is_file():
         args[args.index('-c')+1] = str(changed/(stem+'.cxx'))
         args.extend(['-iquote', str(source.parent)])
         if stem == 'vcl/source/helper/commandinfoprovider':
@@ -209,7 +209,8 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 
 
 def check_changed(rewritten, units):
-    expected = {'comphelper/source/misc/solarmutex',
+    expected = {'desktop/source/app/app', 'svtools/source/config/apearcfg',
+                'svtools/source/config/fontsubstconfig', 'comphelper/source/misc/solarmutex',
                 'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
                 'framework/source/layoutmanager/helpers', 'framework/source/helper/statusindicatorfactory',
                 'framework/source/uielement/toolbarmanager',
@@ -252,7 +253,7 @@ def check_changed(rewritten, units):
 
 
 def changed_sources(src, changed):
-    for recipe in ('addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
+    for recipe in ('desktop-defaults251.py', 'addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
                    'config-batch251.py', 'control-demand251.py', 'dispatch-work251.py',
                    'selection-label251.py', 'ui-storage251.py', 'document-events251.py',
                    'factory-fields251.py', 'format-items251.py', 'solar-depth251.py'):

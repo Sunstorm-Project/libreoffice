@@ -22,11 +22,16 @@ prior_icons = {
     'icon-index251.hxx':'af5292697960a2d9a9830336435d55b1741f83626533e9365ae144bb946557bc',
 }
 form_unit = 'motif-builder251'
-changed = {'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+defaults = runpy.run_path(str(here/'desktop-defaults251.py'))
+original_units = {Path(f).stem for f in defaults['units']}
+changed = original_units | {'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
 def unit_key(stem, file):
+    # The SFX application and desktop application both compile app.cxx.
+    if Path(stem).name in original_units and stem+'.cxx' not in defaults['units']:
+        return stem
     return form_unit if stem=='-' and file==form_unit+'.cxx' else Path(stem).name
 
 
@@ -65,6 +70,7 @@ def sources(src, prior, out, archive):
         header = generated/budget['lru']
         header.parent.mkdir(parents=True)
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
+        defaults['apply'](src,root/'changed',control=mode=='control')
         desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
         runpy.run_path(str(recipes/'metadata-demand251.py'))['apply'](src,root/'changed')
         subprocess.run([sys.executable,'-IB',recipes/'path-storage251.py',src,root/'changed'],
@@ -130,7 +136,10 @@ def rebuild(src, build, commands, profile, out, units, jobs):
                 args = [desktop['compiler'],*native[name],'-c',inventory[name][1],'-o',str(obj)]
             else:
                 cwd = src
-                args = desktop['gbuild_unit'](table,src,root/'sources',root/'changed',
+                # These objects used the original gbuild source path in 508.
+                # Keep __FILE__ and quoted header search paths identical.
+                original = mode=='control' and unit_key(*inventory[name][:2]) in original_units
+                args = desktop['gbuild_unit'](table,src,root/'sources',None if original else root/'changed',
                                              inventory[name],obj)
             args.append('-ffunction-sections')
             with obj.with_suffix('.log').open('xb') as log:
