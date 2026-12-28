@@ -362,7 +362,13 @@ def catalog(program, collision=False):
         // extend a range or retain the rejected component.
         if (start && components.size() == components.capacity())
             components.reserve(components.empty() ? 1 : components.size()*2);
-        rows.push_back({0, first, Implementation::Form::Explicit, single, false, false, false});''')
+        // first is capped at the 12-bit escape above. GCC rejects its
+        // runtime value in the aggregate initializer for the bit-field.
+        Row entry251{};
+        entry251.first = first;
+        entry251.form = Implementation::Form::Explicit;
+        entry251.single = single;
+        rows.push_back(entry251);''')
     replace('        auto& row = rows.back();', '''        if (first == wideFirst251)
             wideRows.push_back({pos, 0});
         if (start)
