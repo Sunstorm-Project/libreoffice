@@ -110,7 +110,50 @@ def fonts(text):
             + text[stop+len('            catch (limit_exception&) {}'):])
 
 
+def directions(text):
+    # Preserve the original state machine. Its only distinction among
+    # weak and neutral characters is that none change the direction.
+    return replace(text, '        switch (u_charDirection(o3tl::iterateCodePoints(text, &index)))',
+                   """        UCharDirection property;
+        const auto c = text[index];
+        if (c < 128)
+        {
+            ++index;
+            if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
+                continue;
+            property = U_LEFT_TO_RIGHT;
+        }
+        else
+            property = u_charDirection(o3tl::iterateCodePoints(text, &index));
+        switch (property)""")
+
+
 def layout(text):
+    # Keep shaping and character positions intact. These decisions are
+    # per glyph, including glyphs returned from a previous layout.
+    text = replace(text, """                sal_UCS4 aChar
+                    = rArgs.mrStr.iterateCodePoints(&o3tl::temporary(sal_Int32(nCharPos)), 0);
+
+                if (u_isUWhiteSpace(aChar))""",
+                   "                if (spacing251(rArgs.mrStr, nCharPos))")
+    check = 'u_charType(aCurrChar) != U_PRIVATE_USE_CHAR'
+    if text.count(check) != 2:
+        raise ValueError('review missing glyph paths')
+    text = text.replace(check, '!privateUse251(aCurrChar)')
+    text = replace(text, 'struct SubRun', """static bool spacing251(const OUString& text, sal_Int32 index)
+{
+    const auto unit = text[index];
+    if (unit <= 0xff)
+        return unit == 0x20 || (unit >= 9 && unit <= 13) || unit == 0x85 || unit == 0xa0;
+    return u_isUWhiteSpace(text.iterateCodePoints(&index, 0));
+}
+
+static bool privateUse251(sal_UCS4 c)
+{
+    return c >= 0xe000 && u_charType(c) == U_PRIVATE_USE_CHAR;
+}
+
+struct SubRun""")
     text = replace(text,'#include <set>','#include <set>\n#include <span>')
     text = replace(text,'    ParseFeatures(rFontSelData.maTargetName);',
                    '''    if (rFontSelData.maTargetName.indexOf(vcl::font::FeaturePrefix) != -1)
@@ -192,6 +235,8 @@ def apply(src, generated):
         index = runpy.run_path(str(here/'layout-index251.py'))
         font = runpy.run_path(str(here.parent/'font-demand.py'))
         index['install'](root,generated,budget,font,True)
+        glyphs = generated/'impglyphitem.cxx'
+        glyphs.write_text(directions(glyphs.read_text()))
         for key,edit in (('runs',scripts),('fonts',fonts)):
             name = budget[key]
             (generated/Path(name).name).write_text(edit((root/name).read_text()))

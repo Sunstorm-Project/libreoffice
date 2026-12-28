@@ -17,6 +17,7 @@ prelude = r'''
 #include <string>
 #include <vector>
 #include <unicode/uchar.h>
+#include <unicode/ubidi.h>
 #include <unicode/uobject.h>
 #include <unicode/uscript.h>
 #include <hb-icu.h>
@@ -34,6 +35,11 @@ struct OUString : std::u16string_view {
     using std::u16string_view::basic_string_view;
     const char16_t* getStr() const { return data(); }
     int getLength() const { return size(); }
+    sal_UCS4 iterateCodePoints(int* pos, int step) const {
+        assert(step==0);
+        int copy=*pos;
+        return iterateCodePoints(&copy);
+    }
     sal_UCS4 iterateCodePoints(int* pos) const {
         UChar32 c;
         U16_NEXT(data(), *pos, getLength(), c);
@@ -194,6 +200,7 @@ int main() {
         samples.emplace_back(length,0);
         auto& label = samples.back();
         assert(std::fread(label.data(),sizeof(char16_t),length,stdin)==length);
+        // LABEL_PROPERTIES
         auto item=cache.Create(OUString(label.data(),length));
         auto n=built;
         auto reference=upstreamRuns(label.data(),length);
@@ -239,7 +246,22 @@ def probe(src, root, direct_runs):
     code += segment(runs,'    std::shared_ptr<const TextLayoutCache> Create','    virtual OUString')
     code += '}; } }\n'
     if direct_runs:
-        code += segment(layout,'static hb_script_t scriptTag251','struct SubRun')
+        def direction(path):
+            return segment(path.read_text(),'static UBiDiDirection getBiDiDirection',
+                           'static SalLayoutGlyphs makeGlyphsSubset')
+        code += r'''
+namespace o3tl {
+UChar32 iterateCodePoints(std::u16string_view text, int* index) {
+    UChar32 c;
+    U16_NEXT(text.data(), *index, int(text.size()), c);
+    return c;
+}
+}
+'''
+        code += direction(src/'vcl/source/gdi/impglyphitem.cxx').replace(
+            'getBiDiDirection(', 'upstreamDirection(')
+        code += direction(root/'impglyphitem.cxx')
+        code += segment(layout,'static bool spacing251','struct SubRun')
     code += segment(layout,'struct SubRun','struct UnclusteredGlyphData')
     code += segment(layout,'template<class Runs> size_t scriptIndex251','// This is a helper class')
     division = segment(layout,'        // Find script subruns.', '            hb_buffer_clear_contents')
@@ -251,6 +273,18 @@ def probe(src, root, direct_runs):
         'OUStringToOString(rArgs.maLanguageTag.getBcp47(), RTL_TEXTENCODING_ASCII_US)', 'base')
     setup = segment(layout,'    hb_language_t oHbLanguage = nullptr;','    const vcl::font::FontSelectPattern& rFontSelData') if updated else ''
     direct = r'''
+    for (int c=0;c<=0x10ffff;++c) {
+        char16_t s[5]={u'X',0,0,0,0};
+        int n=1;
+        U16_APPEND_UNSAFE(s,n,c);
+        s[n++]=0x05d0;
+        OUString text(s,n);
+        assert(spacing251(text,1)==bool(u_isUWhiteSpace(c)));
+        assert(privateUse251(c)==(u_charType(c)==U_PRIVATE_USE_CHAR));
+        for (int i=0;i<=1;++i)
+            for (int j=n-1;j<=n;++j)
+                assert(getBiDiDirection(text,i,j-i)==upstreamDirection(text,i,j-i));
+    }
     for (int i=0;i<USCRIPT_CODE_LIMIT;++i)
         assert(scriptTag251(UScriptCode(i))==hb_icu_script_to_script(UScriptCode(i)));
     std::vector<char16_t> accepted;
@@ -276,7 +310,15 @@ def probe(src, root, direct_runs):
     std::fprintf(stderr,"%zu single-script pairs verified\n",accepted.size()*accepted.size());
     built=fullRuns=0;
 ''' if direct_runs else ''
-    return code+(exercise.replace('// SINGLE_RUN_CHECK',direct).replace('// DIVIDE',division).replace('// EVICT',evict)
+    properties = r"""
+        assert(getBiDiDirection(label,0,length)==upstreamDirection(label,0,length));
+        OUString text(label.data(),length);
+        for(int i=0;i<text.getLength();++i) {
+            int pos=i;
+            assert(spacing251(text,i)==bool(u_isUWhiteSpace(text.iterateCodePoints(&pos))));
+        }
+    """ if direct_runs else ''
+    return code+(exercise.replace('// LABEL_PROPERTIES',properties).replace('// SINGLE_RUN_CHECK',direct).replace('// DIVIDE',division).replace('// EVICT',evict)
                  .replace('// NUMERIC',check).replace('// SETUP',setup)
                  .replace('// LANGUAGE',language).replace('UPDATED',str(int(updated))))
 

@@ -22861,3 +22861,28 @@ one gadget issued one corrective move. This models resource calls only.
 The next integrated SPARC run needs real CDE menu traversal, shortcuts,
 disabled captions, popups, narrow and wide wrapping, side docking and
 editor workloads before estimating any paging or CPU change.
+
+### Glyph classification in the desktop batch
+
+In SS2 capture 507 the three edit phases together read about 3.5 MiB
+from libicuuc.so.78, including read-ahead. The trace identifies no
+specific ICU caller. The layout loop checked Unicode whitespace for
+each glyph. The subset path also queried direction for each character
+until a mixed run was encountered.
+
+The script-runs251.py overlay now tests Latin-1 whitespace directly,
+skips the private-use query below U+E000 and handles ASCII strong
+direction in the existing subset scan. Other input retains the
+original Unicode routines. No new cache or persistent table is needed.
+
+Run the native check-script-runs251.py comparison above with the
+764909673 baseline and build 508 command registry. On the host the
+generated predicates matched ICU 78 for all 1,114,112 code points,
+including isolated surrogate values. Four substrings per code point
+compared the subset direction with upstream under LTR and RTL context.
+All 2,809 command labels agreed. Of 45,591 UTF-16 code units, 45,586
+were Latin-1 and 45,579 ASCII. This describes corpus coverage only.
+Actual glyph and subset counts depend on shaping and cache hits.
+Regenerating the desktop batch changed only the two intended trial
+sources versus 1cc659748. Cross-build, SS2 rendering, CPU and disk
+measurements remain outstanding.
