@@ -1,5 +1,6 @@
 """Compare the original and generated cluster algorithms with native HarfBuzz."""
 from pathlib import Path
+import argparse
 import shlex
 import subprocess
 import tempfile
@@ -20,6 +21,19 @@ prelude = r'''
 using sal_Unicode=char16_t;
 using sal_Int32=int32_t;
 size_t allocations, bytes, emitted, cases, retained, requested;
+size_t liveBuffers, peakBuffers, creates;
+hb_buffer_t* createProbe() {
+    ++creates;
+    peakBuffers=std::max(peakBuffers,++liveBuffers);
+    return hb_buffer_create();
+}
+void destroyProbe(hb_buffer_t* p) {
+    assert(liveBuffers);
+    --liveBuffers;
+    hb_buffer_destroy(p);
+}
+#define hb_buffer_create createProbe
+#define hb_buffer_destroy destroyProbe
 bool counting;
 void* operator new(size_t n) {
     if (counting) { ++allocations; bytes+=n; }
@@ -38,6 +52,19 @@ void compare(hb_font_t* font, const std::u16string& text, hb_script_t script,
     int nMinRunPos=0,nEndRunPos=len;
     struct { int mnDrawMinCharPos, mnDrawEndCharPos; } rArgs{lo,hi};
     auto lang=hb_language_from_string("und",-1);
+#if SHARED
+    UnclusteredGlyphMapper stClusterMapper{remap};
+    assert(!liveBuffers);
+    // Reuse a buffer previously shaped with a different direction,
+    // text span and language. No state may escape into the next run.
+    SubRun prior{0,1,HB_SCRIPT_LATIN,HB_DIRECTION_RTL};
+    auto* previous=stClusterMapper.ShapeSubRun(u"x!",2,prior,font,{},hb_language_from_string("de",-1));
+    counting=true;
+    auto* buf=stClusterMapper.ShapeSubRun(text.data(),len,aSubRun,font,{},lang);
+    counting=false;
+    assert(previous==buf && hb_buffer_get_cluster_level(buf)==HB_BUFFER_CLUSTER_LEVEL_DEFAULT);
+    assert(hb_buffer_get_direction(buf)==direction && hb_buffer_get_language(buf)==lang);
+#else
     auto buf=hb_buffer_create();
 #if UPDATED
     UnclusteredGlyphMapper stClusterMapper{remap};
@@ -56,6 +83,7 @@ void compare(hb_font_t* font, const std::u16string& text, hb_script_t script,
     counting=true;
     stClusterMapper.ShapeSubRun(text.data(),len,aSubRun,font,{},lang);
     counting=false;
+#endif
     int nRunGlyphCount=hb_buffer_get_length(buf);
     auto pHbGlyphInfos=hb_buffer_get_glyph_infos(buf,nullptr);
     auto pHbPositions=hb_buffer_get_glyph_positions(buf,nullptr);
@@ -79,13 +107,15 @@ void compare(hb_font_t* font, const std::u16string& text, hb_script_t script,
         auto pos=pHbPositions[i];
         std::cout << nGlyphIndex << ',' << nCharPos << ',' << nOrigCharPos << ','
           << pos.x_advance << ',' << pos.y_advance << ',' << pos.x_offset << ','
-          << pos.y_offset << ',' << draw << ';';
+          << pos.y_offset << ',' << hb_glyph_info_get_glyph_flags(pHbGlyphInfos+i) << ',' << draw << ';';
     }
     std::cout << '\n';
     emitted+=slots.size();
     retained+=slots.capacity();
     ++cases;
+#if !SHARED
     hb_buffer_destroy(buf);
+#endif
 }
 int main(int argc, char** argv) {
 #if UPDATED
@@ -129,7 +159,9 @@ int main(int argc, char** argv) {
         hb_face_destroy(face);
         hb_blob_destroy(b);
     }
-    std::cerr << "cases " << cases << " glyphs " << emitted << " mapper allocations "
+    assert(!liveBuffers && peakBuffers==(SHARED ? 1 : 2));
+    assert(creates==(SHARED ? cases : cases+cases/2));
+    std::cerr << "buffer creates " << creates << " peak " << peakBuffers << " cases " << cases << " glyphs " << emitted << " mapper allocations "
               << allocations << " bytes " << bytes << " slots requested " << requested
               << " final " << retained << '\n';
 }
@@ -145,23 +177,36 @@ def probe(s):
     return prelude+mapper+exercise.replace('// PREPASS', prepass).replace('// REMAP', line)
 
 
+parser = argparse.ArgumentParser()
+parser.add_argument('--source', type=Path, default=Path('/src'))
+parser.add_argument('--fonts', type=Path, default=Path('truetype'))
+parser.add_argument('--dejavu', type=Path, default=Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'))
+parser.add_argument('--shared', action='store_true')
+args = parser.parse_args()
 with tempfile.TemporaryDirectory() as tmp:
-    fonts = sorted(Path('truetype').glob('*.ttf'))
+    fonts = sorted(args.fonts.glob('*.ttf'))
     assert len(fonts)==13
-    fonts.append('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
+    fonts.append(args.dejavu)
     flags = shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','harfbuzz'],text=True))
     results = []
-    for updated, root in enumerate((Path('/src/vcl/source/gdi'),Path.cwd())):
+    for updated, root in enumerate((args.source/'vcl/source/gdi',Path.cwd())):
         exe = Path(tmp)/str(updated)
         text = (root/'CommonSalLayout.cxx').read_text()
+        shared = 'auto* pHbBuffer = stClusterMapper.ShapeSubRun(' in text
         if updated:
+            assert not args.shared or shared
             assert 'm_GlyphItems.reserve(initialGlyphCount251(' in text
-            assert 'hb_buffer_pre_allocate(pHbBuffer, nRunLen);' in text
+            if shared:
+                assert text.count('hb_buffer_create()')==text.count('hb_buffer_destroy(')==1
+                assert 'auto* pHbBuffer = stClusterMapper.ShapeSubRun(' in text
+                assert 'hb_buffer_pre_allocate(m_pHbBuffer, nRunLen);' in text
+            else:
+                assert 'hb_buffer_pre_allocate(pHbBuffer, nRunLen);' in text
         else:
             assert 'int nGlyphCapacity = 2 * (rArgs.mnEndCharPos - rArgs.mnMinCharPos);' in text
             assert 'm_GlyphItems.reserve(nGlyphCapacity);' in text
         src = probe(text)
-        subprocess.run(['g++','-std=c++20','-O2',f'-DUPDATED={updated}','-x','c++','-',*flags,
+        subprocess.run(['g++','-std=c++20','-O2',f'-DUPDATED={updated}',f'-DSHARED={int(shared)}','-x','c++','-',*flags,
                         '-o',exe],input=src,text=True,check=True)
         results.append(subprocess.check_output([exe,*fonts]))
     assert results[0] and results[0]==results[1]

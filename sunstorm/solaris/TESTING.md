@@ -22886,3 +22886,34 @@ Actual glyph and subset counts depend on shaping and cache hits.
 Regenerating the desktop batch changed only the two intended trial
 sources versus 1cc659748. Cross-build, SS2 rendering, CPU and disk
 measurements remain outstanding.
+
+### Single shaping buffer per active layout
+
+In the desktop batch script-runs251.py calls layout-storage251.py
+after script and language selection. When character remapping is
+requested, the character pass now saves the glyph IDs and character
+positions first. The grapheme pass reuses the same buffer with its
+own cluster level and flags. Only the latter exposes pointers to
+the positioning loop. A layout with no active subrun creates no
+buffer. The buffer, remap vector and subrun list leave scope before
+font fallback. No storage is shared across layouts.
+
+From the generated candidate directory run
+
+    python3 -IB "$media/check-layout-storage251.py" --shared \
+        --source "$src" --fonts "$tree/libreoffice/share/fonts/truetype" \
+        --dejavu "$dejavu"
+
+The host comparison included all 13 fonts from build 508 and DejaVu
+Sans from the builder. A short, differently directed run preceded
+the candidate run to exercise reuse. Across 13,580 cases with remapping
+enabled for half, buffer creations fell from 20,370 to 13,580 and
+maximum simultaneous buffers from two to one. Both sides released
+all buffers. Glyph IDs, flags, clusters, remaps, offsets, advances
+and draw decisions matched with 96,717 drawn glyphs. The script-run
+and language comparison and desktop source inventory also passed.
+
+Buffer counts are calls to the HarfBuzz API in a host fixture. Actual
+buffer capacity, remapping frequency, SPARC memory, timing and
+paging still need the integrated guest run. The allocation and slot
+counts printed by the older probe also include earlier layout changes.

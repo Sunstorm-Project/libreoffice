@@ -264,11 +264,18 @@ UChar32 iterateCodePoints(std::u16string_view text, int* index) {
         code += segment(layout,'static bool spacing251','struct SubRun')
     code += segment(layout,'struct SubRun','struct UnclusteredGlyphData')
     code += segment(layout,'template<class Runs> size_t scriptIndex251','// This is a helper class')
-    division = segment(layout,'        // Find script subruns.', '            hb_buffer_clear_contents')
+    shared = 'auto* pHbBuffer = stClusterMapper.ShapeSubRun(' in layout
+    division = segment(layout,'        // Find script subruns.',
+                       '            const int nMinRunPos = aSubRun.' if shared else
+                       '            hb_buffer_clear_contents')
     evict = segment(fonts,'        if (maFontInstanceList.size() >= FONTCACHE_MAX)','        assert(pFontInstance);')
     check = 'assert(built-start == 1 && cache.cache.size()==1);' if updated else 'assert(built-start==8192);'
     language = segment(layout, '            if (!languageReady)' if updated else
-                       '            hb_language_t oHbLanguage = nullptr;', '            hb_buffer_set_flags')
+                       '            hb_language_t oHbLanguage = nullptr;',
+                       '            auto* pHbBuffer = stClusterMapper.' if shared else
+                       '            hb_buffer_set_flags')
+    if shared:
+        language += '            hb_buffer_set_language(pHbBuffer, oHbLanguage);'
     language = language.replace('hb_language_from_string(', 'resolve(').replace(
         'OUStringToOString(rArgs.maLanguageTag.getBcp47(), RTL_TEXTENCODING_ASCII_US)', 'base')
     setup = segment(layout,'    hb_language_t oHbLanguage = nullptr;','    const vcl::font::FontSelectPattern& rFontSelData') if updated else ''

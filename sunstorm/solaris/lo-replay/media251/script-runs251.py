@@ -241,7 +241,7 @@ def apply(src, generated):
             name = budget[key]
             (generated/Path(name).name).write_text(edit((root/name).read_text()))
     upstream = (src/'vcl/source/gdi/CommonSalLayout.cxx').read_text()
-    (generated/'CommonSalLayout.cxx').write_text(layout(storage['transform'](upstream)))
+    (generated/'CommonSalLayout.cxx').write_text(storage['share'](layout(storage['transform'](upstream))))
 
 
 if __name__ == '__main__':

@@ -119,6 +119,86 @@ template<class Runs> size_t scriptIndex251(const Runs& runs, int pos)
                 '                auto nOrigCharPos = remap ? stClusterMapper.RemapGlyph(nCharPos, nGlyphIndex) : nCharPos;')
 
 
+def share(s):
+    """Finish after script-runs has hoisted the language and subrun list."""
+    # The mapper copies only glyph IDs and character positions. Produce
+    # them first, then reuse that buffer for the grapheme-level result.
+    begin = s.index('        if (!m_bEnable)',s.index('explicit UnclusteredGlyphMapper'))
+    end = s.index('    [[nodiscard]] sal_Int32 RemapGlyph',begin)
+    s = s[:begin]+"""    }
+
+    UnclusteredGlyphMapper(const UnclusteredGlyphMapper&) = delete;
+    UnclusteredGlyphMapper& operator=(const UnclusteredGlyphMapper&) = delete;
+
+    ~UnclusteredGlyphMapper()
+    {
+        if (m_pHbBuffer)
+            hb_buffer_destroy(m_pHbBuffer);
+    }
+
+"""+s[end:]
+    begin = s.index('    void ShapeSubRun(')
+    body = s.index('        hb_buffer_clear_contents(m_pHbBuffer);',begin)
+    copied = s.index('        int nRunGlyphCount = hb_buffer_get_length(m_pHbBuffer);',body)
+    params = s[s.index('(',begin)+1:s.index(')\n',begin)]
+    calls = s[body:copied].rstrip()
+    calls = once(calls, '        hb_buffer_set_cluster_level(m_pHbBuffer, HB_BUFFER_CLUSTER_LEVEL_CHARACTERS);',
+                 """        if (m_bEnable)
+            hb_buffer_set_cluster_level(m_pHbBuffer, characters
+                ? HB_BUFFER_CLUSTER_LEVEL_CHARACTERS : HB_BUFFER_CLUSTER_LEVEL_DEFAULT);""")
+    calls = once(calls, '        hb_buffer_set_flags(m_pHbBuffer,', """#if HB_VERSION_ATLEAST(4, 0, 0)
+        if (!characters)
+            nHbFlags |= HB_BUFFER_FLAG_PRODUCE_UNSAFE_TO_CONCAT;
+#endif
+        hb_buffer_set_flags(m_pHbBuffer,""")
+    s = s[:begin]+"""    // The map owns its data. Only the final pass exposes buffer
+    // pointers, which remain valid until the next subrun.
+    hb_buffer_t* ShapeSubRun("""+params+""")
+    {
+        if (!m_pHbBuffer)
+            m_pHbBuffer = hb_buffer_create();
+        if (m_bEnable)
+        {
+            Shape(pStr, nLength, aSubRun, pHbFont, maFeatures, oHbLanguage, true);
+            Collect();
+        }
+        Shape(pStr, nLength, aSubRun, pHbFont, maFeatures, oHbLanguage, false);
+        return m_pHbBuffer;
+    }
+
+private:
+    void Shape("""+params+""", bool characters)
+    {
+"""+calls+"""
+    }
+
+    void Collect()
+    {
+        m_aGlyphs.clear();
+"""+s[copied:]
+    s = once(s, '    hb_buffer_t* pHbBuffer = hb_buffer_create();\n', '')
+    # Release both the buffer and the remapping vector before invoking
+    # fallback services, including in the single-pass case.
+    marker = '    UnclusteredGlyphMapper stClusterMapper{remap};'
+    s = once(s, marker, '    { // Shaping scratch belongs to this layout only.\n'+marker)
+    s = once(s, '    hb_buffer_destroy(pHbBuffer);\n\n', '    }\n\n')
+    first = s.index('            hb_buffer_clear_contents(pHbBuffer);')
+    language = s.index('            if (!languageReady)',first)
+    last = s.index('            hb_buffer_set_language(pHbBuffer,',language)
+    count = s.index('            int nRunGlyphCount = hb_buffer_get_length(pHbBuffer);',last)
+    # New HarfBuzz settings or changes to the order of shapers must be
+    # reviewed before deleting the former independent grapheme pass.
+    import hashlib
+    if hashlib.sha256((s[first:language]+s[last:count]).encode()).hexdigest() != 'b42599d61d009aad37f4f0441b7eef0a512509491ffdf25bbc481b7573182580':
+        raise ValueError('review grapheme shaping inputs')
+    return s[:first]+"""            const int nMinRunPos = aSubRun.mnMin;
+            const int nEndRunPos = aSubRun.mnEnd;
+"""+s[language:last]+"""            auto* pHbBuffer = stClusterMapper.ShapeSubRun(
+                pStr, nLength, aSubRun, pHbFont, maFeatures, oHbLanguage);
+
+"""+s[count:]
+
+
 if __name__ == '__main__':
     src = Path(sys.argv[1])/'vcl/source/gdi/CommonSalLayout.cxx'
     Path('CommonSalLayout.cxx').write_text(transform(src.read_text()))
