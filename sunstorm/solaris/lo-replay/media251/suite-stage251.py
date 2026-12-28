@@ -92,6 +92,8 @@ def assemble(kit, received, inputs, dest):
         runpy.run_path(str(here/'check-shared-classes251.py'))['verify'](
             root/'preclass',root/'shared',*sdk,desktop_records=True,
             service_reads=args.service_reads,final=final)
+        runpy.run_path(str(here/'check-self-calls251.py'))['compare'](
+            root/'plain/tree',sdk,installed=final/'tree')
         require(receipt==inputs_manifest(inputs,batch,received,kit),'inputs changed while staging')
         root.rename(dest)
 

@@ -60,11 +60,25 @@ def inspect(name, before, after, private):
     return len(edits)
 
 
-def compare(tree,sdk):
+def compare(tree,sdk,installed=None):
     images,private = ops['inventory'](tree,sdk)
     total = 0
     for name,data in ops['prepare'](tree,sdk):
-        total += inspect(name,images[name],Elf(data),private)
+        expected = Elf(data)
+        if installed is not None:
+            # Later address passes may change other sections. Require
+            # identical PLT instructions, call names and destinations.
+            actual = Elf((installed/'libreoffice/program'/name).read_bytes())
+            for section in ('.plt','.text'):
+                check(expected.sec[section][3]==actual.sec[section][3] and
+                      expected.bytes(section)==actual.bytes(section), ('installed code',name,section))
+            def endpoints(image):
+                for va,info,add in struct.iter_unpack('>III',image.bytes('.rela.plt')):
+                    i = info>>8
+                    yield (va,info&255,add,image.names[i],image.sy[i][1:],
+                           ops['stage']['version'](image,i))
+            check(list(endpoints(expected))==list(endpoints(actual)), ('installed call records',name))
+        total += inspect(name,images[name],expected,private)
     print(total,'verified relative branches in',len(images),'libraries at two load biases')
 
 

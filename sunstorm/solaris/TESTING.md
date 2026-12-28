@@ -22798,3 +22798,10 @@ startup benefit for inactive filters. Repeat the disassembly against
 the integrated inputs and verify first use, repeated use, optional
 imports and loader behavior in Solaris. No measured CPU, memory or
 paging improvement follows from the host branch counts.
+
+suite-stage251.py also runs the host disassembly check on the captured
+plain tree before publishing the final package. It compares all eleven
+final text and PLT ranges and the ordered relocation destinations,
+names and symbol attributes against that replay. Use a host Python
+with Capstone available in isolated mode. Replaying plain508 against
+the privately modified build 508 clone matched all eleven libraries.
