@@ -22917,3 +22917,32 @@ Buffer counts are calls to the HarfBuzz API in a host fixture. Actual
 buffer capacity, remapping frequency, SPARC memory, timing and
 paging still need the integrated guest run. The allocation and slot
 counts printed by the older probe also include earlier layout changes.
+
+### Admission limits for text layout caches
+
+The general weighted LRU guarantees insertion even when a single item
+exceeds its capacity. Its ordinary insert methods retain that behavior.
+The two layout caches now explicitly check their existing key and value
+charges before admission. An oversized script list goes to its caller
+without eviction. A valid oversized glyph layout uses the existing
+temporary slot so identical requests can reuse it. The next different
+nonempty request clears that slot. Failed layouts are cached only when
+they fit. Whole-string probes reuse the partial lookup's device and font
+snapshot and temporarily change only the local key's range and hash.
+
+Run check-layout-index251.py with the upstream source directory and
+repeat the native script-run and shared shaping checks above. The
+sanitizer fixture passed 30,000 weighted operations, exact-budget
+admission, collisions, replacement using the retained key, and rejection
+without consuming the candidate. It also compiled the generated glyph
+lookup with a model device in normal and DBG_UTIL modes. Repeated large
+requests reused the result and returning to a cached label released
+the temporary glyphs. The subset lookup constructed one probe key.
+The script test preserved the cached label across both a 16,384-unit
+Latin key and 4,000 alternating script runs. The shaping comparison
+and integrated desktop source inventory passed.
+
+The limits govern LRU charges. Active results can coexist with the
+retained cache. Repeated oversized script requests may do more work.
+Check peak and retained memory, CPU and paging during long paragraph
+redraws and mixed-script editing on SPARC before crediting savings.

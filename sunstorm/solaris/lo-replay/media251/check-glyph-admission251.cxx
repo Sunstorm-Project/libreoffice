@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: MPL-2.0
+// Compile with the generated cache method and weighted LRU. The device
+// and glyphs expose ownership and count layout requests without X.
+#include <cassert>
+#include <memory>
+#include <optional>
+#include <string>
+#include "trial.hxx"
+using sal_Int32 = int;
+namespace tools { using Long = int; }
+template<class T> using VclPtr = T*;
+namespace o3tl {
+template<class T> void hash_combine(size_t& h,T v) { h ^= v+0x9e3779b9u+(h<<6)+(h>>2); }
+}
+#include "range.inc"
+struct OUString {
+    int id, length;
+    int getLength() const {return length;}
+    bool operator==(const OUString&) const = default;
+};
+namespace vcl::text {
+enum ComplexTextLayoutFlags { BiDiStrong=1 };
+struct TextLayoutCache {
+    static std::shared_ptr<TextLayoutCache> Create(OUString) {return {};}
+};
+}
+struct Point { int x,y; };
+enum SalLayoutFlags { GlyphItemsOnly };
+struct SalLayoutGlyphs {
+    std::shared_ptr<int> handle;
+    bool fallback=false;
+    bool IsValid() const {return !!handle;}
+    void Invalidate(){handle.reset();}
+    const int* Impl(int) const {return fallback?handle.get():nullptr;}
+};
+struct SalLayout {
+    int bytes;
+    bool fallback;
+    SalLayoutGlyphs GetGlyphs() const {return {std::make_shared<int>(bytes),fallback};}
+};
+static int layouts, subsets, probes;
+struct OutputDevice {
+    int mode=1;
+    bool fallback=false;
+    int GetLayoutMode() const {return mode;}
+    std::unique_ptr<SalLayout> ImplLayout(OUString text,int,int len,Point,int,int,int,
+            SalLayoutFlags,const vcl::text::TextLayoutCache*) const {
+        ++layouts;
+        if (text.id<0) return {};
+        return std::make_unique<SalLayout>(len*40,fallback);
+    }
+};
+SalLayoutGlyphs makeGlyphsSubset(const SalLayoutGlyphs&,const OutputDevice*,OUString,int,int len) {
+    ++subsets;
+    return {std::make_shared<int>(len*40)};
+}
+void checkGlyphsEqual(const SalLayoutGlyphs& a,const SalLayoutGlyphs& b) {
+    assert(*a.handle==*b.handle);
+}
+struct CachedGlyphsKey {
+    OUString text;
+    int index,len,width,layoutMode;
+    size_t hashValue;
+    CachedGlyphsKey(const OutputDevice* d,OUString s,int i,int n,int w)
+        :text(s),index(i),len(n),width(w),layoutMode(d->mode),
+         hashValue(size_t(w)^rangeHash251(i,n)) {++probes;}
+    bool operator==(const CachedGlyphsKey&) const = default;
+};
+struct GlyphHash {size_t operator()(const CachedGlyphsKey& k) const {return k.hashValue;}};
+struct Charge {
+    static size_t keyBytes(const CachedGlyphsKey& k){return 2*k.text.length;}
+    size_t operator()(const SalLayoutGlyphs& g) const {return 32+(g.handle?*g.handle:0);}
+};
+struct SalLayoutGlyphsCache {
+    using GlyphsCache=o3tl::lru_map<CachedGlyphsKey,SalLayoutGlyphs,GlyphHash,
+                                   std::equal_to<CachedGlyphsKey>,Charge>;
+    GlyphsCache mCachedGlyphs{262144};
+    std::optional<CachedGlyphsKey> mLastTemporaryKey;
+    SalLayoutGlyphs mLastTemporaryGlyphs;
+    bool mbCacheGlyphsWhenDoingFallbackFonts=false;
+    const SalLayoutGlyphs* GetLayoutGlyphs(const OutputDevice* const&,const OUString&,
+        int,int,int=0,const vcl::text::TextLayoutCache* = nullptr);
+};
+#include "lookup.inc"
+int main() {
+    OutputDevice d;
+    SalLayoutGlyphsCache c;
+    OUString label{1,10},big{2,10000},other{3,10000};
+    auto get=[&](OUString s,int pos,int len){return c.GetLayoutGlyphs(&d,s,pos,len);};
+    auto* saved=get(label,0,10);
+    assert(saved && layouts==1);
+    auto charge=c.mCachedGlyphs.total_size();
+    assert(get(label,2,4) && subsets==1 && probes==2);
+    assert(get(label,2,4) && subsets==1);
+    auto* large=get(big,0,10000);
+    std::weak_ptr<int> handle=large->handle;
+    int count=layouts;
+    assert(large==get(big,0,10000) && layouts==count);
+    assert(c.mCachedGlyphs.total_size()==charge && c.mCachedGlyphs.size()==1);
+    assert(get(label,0,10)==saved && handle.expired());
+    // A miss on the second probe must restore the partial key.
+    assert(get(other,1,6));
+    count=layouts;
+    assert(get(other,1,6) && layouts==count);
+    assert(get(other,0,10000) && layouts==count+1);
+    d.fallback=true;
+    assert(get({4,4},0,4) && get({4,4},0,4) && layouts==count+3);
+    assert(!get({-1,4},0,4) && !get({-1,4},0,4) && layouts==count+4);
+    charge=c.mCachedGlyphs.total_size();
+    assert(!get({-2,160000},2,4) && c.mCachedGlyphs.total_size()==charge);
+    assert(get(label,0,10)==saved);
+}

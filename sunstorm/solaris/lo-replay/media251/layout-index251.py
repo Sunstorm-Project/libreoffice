@@ -46,7 +46,7 @@ def compact(source):
             {
 '''+ '\n'.join('    '+line for line in old.splitlines())+'''
             }''')
-    change('    void removeOldestItem()', '''    template<typename Pair> void addIndexed251(Pair&& item)
+    change('    void removeOldestItem()', '''    template<typename Pair> void addIndexed251(Pair&& item, size_t charge = 0)
     {
         mLruList.push_front(std::forward<Pair>(item));
         auto it = mLruList.begin();
@@ -60,11 +60,33 @@ def compact(source):
             throw;
         }
         // Preserve the control's admission charges, including failures.
-        addSize(it->first, it->second);
+        if (charge)
+            this->mCurrentSize += charge;
+        else
+            addSize(it->first, it->second);
         checkLRUItemInsert();
     }
 
     void removeOldestItem()''')
+    change('    void insert(key_value_pair_t&& rPair)', """
+    // Layout callers have independent storage for a result that cannot
+    // fit. In that case leave both the input and the entire LRU intact.
+    bool admitLayout251(key_value_pair_t&& item) requires (indexed251)
+    {
+        auto old = mLruMap.find(item.first);
+        const Key& stored = old == mLruMap.end() ? item.first : old->second->first;
+        size_t keys = keyBytes(stored);
+        size_t value = ValueSize()(item.second);
+        if (keys > mMaxSize || value > mMaxSize - keys)
+            return false;
+        if (old == mLruMap.end())
+            addIndexed251(std::move(item), keys + value);
+        else
+            insert(std::move(item));
+        return true;
+    }
+
+    void insert(key_value_pair_t&& rPair)""")
     for anchor in ('mLruMap.erase(mLruList.back().first);','mLruMap.erase(it->first);',
                    'mLruMap.clear();','map_t(mLruMap.get_allocator()).swap(mLruMap);'):
         if source.count(anchor)!=1:
@@ -85,6 +107,63 @@ def glyphs(source):
          'Keep the original two-key admission charge to avoid increasing\n    // the number of retained layouts when the second copy disappears.')]:
         if source.count(old)!=1:
             raise ValueError(('review glyph insertion',old))
+        source = source.replace(old,new)
+    # Whole and partial queries use the same device and text. Mix the
+    # range separately so a temporary lookup can reuse that snapshot.
+    marker = 'const SalLayoutGlyphs* SalLayoutGlyphsCache::GetLayoutGlyphs('
+    if source.count(marker)!=2:
+        raise ValueError('review layout overloads')
+    source = source.replace(marker, """static size_t rangeHash251(sal_Int32 index, sal_Int32 len)
+{
+    size_t result = 0;
+    o3tl::hash_combine(result, index);
+    o3tl::hash_combine(result, len);
+    return result;
+}
+
+"""+marker, 1)
+    # A successful subset or over-budget result occupies the same
+    # temporary slot. The existing entry guard invalidates it on a
+    # different request, including a change of device or font.
+    for old,new in [
+        ("""    o3tl::hash_combine(hashValue, index);
+    o3tl::hash_combine(hashValue, len);
+""", ""),
+        ('    o3tl::hash_combine(hashValue, outputDevice->GetFont().GetFamilyType());',
+         """    o3tl::hash_combine(hashValue, outputDevice->GetFont().GetFamilyType());
+    hashValue ^= rangeHash251(index, len);"""),
+        ("""        const CachedGlyphsKey keyWhole(outputDevice, text, 0, text.getLength(), nLogicWidth);
+        GlyphsCache::const_iterator itWhole = mCachedGlyphs.find(keyWhole);""",
+         """        // Only the local probe changes. The index owns its original key.
+        const auto saved = key.hashValue;
+        key.hashValue ^= rangeHash251(nIndex, nLen) ^ rangeHash251(0, text.getLength());
+        key.index = 0;
+        key.len = text.getLength();
+        GlyphsCache::const_iterator itWhole = mCachedGlyphs.find(key);
+        key.index = nIndex;
+        key.len = nLen;
+        key.hashValue = saved;"""),
+        ("""        if (mLastTemporaryKey.has_value() && mLastTemporaryKey == key)
+            return &mLastTemporaryGlyphs;
+""", ""),
+        ("    // SalLayoutGlyphsImpl::cloneCharRange() requires BiDiStrong, so if not set, do not even try.",
+         """    if (mLastTemporaryKey)
+        return &mLastTemporaryGlyphs;
+    // SalLayoutGlyphsImpl::cloneCharRange() requires BiDiStrong, so if not set, do not even try."""),
+        ('!(outputDevice->GetLayoutMode() & vcl::text::ComplexTextLayoutFlags::BiDiStrong)',
+         '!(key.layoutMode & vcl::text::ComplexTextLayoutFlags::BiDiStrong)'),
+        ('            mCachedGlyphs.insert(std::make_pair(std::move(key), std::move(glyphs)));',
+         """            auto entry = std::make_pair(std::move(key), std::move(glyphs));
+            if (!mCachedGlyphs.admitLayout251(std::move(entry)))
+            {
+                mLastTemporaryGlyphs = std::move(entry.second);
+                mLastTemporaryKey = std::move(entry.first);
+                return &mLastTemporaryGlyphs;
+            }"""),
+        ('mCachedGlyphs.insert(std::make_pair(std::move(key), SalLayoutGlyphs()));',
+         'mCachedGlyphs.admitLayout251(std::make_pair(std::move(key), SalLayoutGlyphs()));')]:
+        if source.count(old)!=1:
+            raise ValueError(('review glyph cache lifetime',old))
         source = source.replace(old,new)
     return source
 

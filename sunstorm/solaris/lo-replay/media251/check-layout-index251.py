@@ -128,6 +128,19 @@ int main(){
         }
         check();
     }
+    after.clear();
+    after.setMaxSize(64);
+    assert(after.admitLayout251({Key(22,b,30),3}));
+    assert(after.total_size()==64);
+    Right::key_value_pair_t incoming{Key(22,b,0),4};
+    assert(!after.admitLayout251(std::move(incoming)));
+    assert(incoming.first.font==b && after.begin()->second==3);
+    incoming.first.font.reset();
+    assert(after.admitLayout251({Key(22,b,100),1}));
+    assert(after.total_size()==62 && after.begin()->first.text.size()==30);
+    assert(!after.admitLayout251({Key(29,b,32),0}));
+    assert(after.size()==1 && after.begin()->first.id==22);
+    before.clear();after.clear();
     before.setMaxSize(1); after.setMaxSize(1);
     before.insert({Key(4000,a,5000),0});after.insert({Key(4000,b,5000),0});
     check();
@@ -150,3 +163,22 @@ with tempfile.TemporaryDirectory() as tmp:
                     '-fsanitize=address,undefined','-fno-sanitize-recover=all',
                     '-x','c++','-','-o',binary],input=code,text=True,cwd=root,check=True)
     subprocess.run([binary],check=True)
+    src = Path(sys.argv[1]).resolve()
+    generated = root/'generated'
+    generated.mkdir()
+    (generated/budget['lru']).parent.mkdir(parents=True)
+    (generated/budget['lru']).write_text(original)
+    runpy.run_path(str(here/'script-runs251.py'))['apply'](src,generated)
+    assert (generated/budget['lru']).read_bytes()==(root/'trial.hxx').read_bytes()
+    text = (generated/'impglyphitem.cxx').read_text()
+    first = text.index('static size_t rangeHash251(')
+    marker = 'const SalLayoutGlyphs* SalLayoutGlyphsCache::GetLayoutGlyphs('
+    lookup = text.index(marker,first)
+    (root/'range.inc').write_text(text[first:lookup])
+    (root/'lookup.inc').write_text(text[lookup:text.index(marker,lookup+1)])
+    for mode in ([],['-DDBG_UTIL']):
+        subprocess.run(['c++','-std=c++20','-O1','-Wall','-Wextra','-Werror',*mode,
+                        '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                        '-I'+tmp,here/'check-glyph-admission251.cxx','-o',binary],check=True)
+        subprocess.run([binary],check=True)
+    print('Glyph admission, temporary lifetime, ranges, fallback and failures passed')

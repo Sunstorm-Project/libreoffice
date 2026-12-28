@@ -86,7 +86,7 @@ struct ScriptKey251
                           ScriptKey251::Hash, std::equal_to<ScriptKey251>, TextLayoutCacheCost>''')
     text = replace(text,'auto it = cache.find(rString);',
                    'ScriptKey251 key(rString);\n        auto it = cache.find(key);')
-    return replace(text,'cache.insert({ rString, ret });','cache.insert({ std::move(key), ret });')
+    return replace(text,'cache.insert({ rString, ret });','cache.admitLayout251({ std::move(key), ret });')
 
 
 def fonts(text):

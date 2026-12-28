@@ -315,6 +315,21 @@ UChar32 iterateCodePoints(std::u16string_view text, int* index) {
     }
     assert(pairs.cache.size()==2 && fullRuns==0);
     std::fprintf(stderr,"%zu single-script pairs verified\n",accepted.size()*accepted.size());
+    {
+        CacheProbe bounded;
+        auto label=bounded.Create(OUString(u"Menu",4));
+        auto held=bounded.cache.total_size();
+        std::u16string longText(16384,u'A');
+        auto result=bounded.Create(OUString(longText.data(),longText.size()));
+        assert(result->runs.size()==1 && result.use_count()==1);
+        assert(bounded.cache.total_size()==held && bounded.Create(OUString(u"Menu",4))==label);
+        std::u16string many;
+        for(int i=0;i<2000;++i) many+=u"x漢";
+        result=bounded.Create(OUString(many.data(),many.size()));
+        assert(result->runs.size()==4000 && result.use_count()==1);
+        assert(bounded.cache.total_size()==held && bounded.Create(OUString(u"Menu",4))==label);
+    }
+    assert(fullRuns==1);
     built=fullRuns=0;
 ''' if direct_runs else ''
     properties = r"""
