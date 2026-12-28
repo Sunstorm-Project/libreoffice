@@ -115,6 +115,39 @@ def methods(image, private):
         yield key,(value,2)
 
 
+def runtime_clients(program, desktop):
+    # Relocations left for a DSO search after looking in the executable.
+    # Use only imports. The local binding pass changes definitions and can
+    # permute indices, but preserves the imported spellings in each section.
+    defined = {key for key,s in zip(desktop.names,desktop.sy) if s[-1]}
+    requests = classes['bound']['reuse']['requests']
+    streams = {}
+    for name in (*stage['apps'], 'libuno_cppuhelpergcc3.so.3', 'libconfigmgrlo.so',
+                 'libvclplug_genlo.so', 'libuno_sal.so.3', 'libucpfile1.so', 'libpackage2.so'):
+        directory = program.parents[1]/'pipewake' if name=='libuno_sal.so.3' else program
+        image = stage['Elf']((directory/name).read_bytes())
+        for sec in ('.rela.dyn', '.rela.plt'):
+            streams[name,sec] = [image.names[i] for i in requests(image,sec)
+                                 if not image.sy[i][-1] and image.names[i] not in defined]
+    return streams
+
+
+def runtime_tail(image, desktop, clients):
+    # Keep the desktop and runtime probes at exactly their previous
+    # offsets, including failed probes. Within the remaining names group
+    # editor and provider probes ahead of names without these callers.
+    lookup = classes['bound']['lookup']
+    own = image.now | image.plt
+    fixed = own.union(lookup['walk'](image, [obj.names[i] for obj in (image,desktop)
+                                            for i in obj.now | obj.plt]))
+    used = set(lookup['walk'](image, {key for stream in clients.values() for key in stream}))
+    weights = {i: len(image.t)*(2 if i in fixed else int(i in used))-s[0]
+               for i,s in enumerate(image.sy)}
+    packed = image.pack(weights)
+    check(all(packed.sy[i]==image.sy[i] for i in fixed), 'runtime lookup prefix shifted')
+    return packed
+
+
 def runtime_names(image, desktop):
     # libstdc++ is shared by the tools and cannot assume a fixed desktop
     # address. Keep its entire PLT pending and include executable probes.
@@ -202,6 +235,7 @@ def prepare(tree, sdk):
     _, funcs = classes['calls']['inventory'](program)
     desktop = stage['Executable']((program/stage['main']).read_bytes())
     verify_layout = runpy.run_path(str(here/'check-bound-layout251.py'))['verify']
+    clients = runtime_clients(program,desktop)
     totals = Counter()
     for name in cohort:
         image = stage['rel']['read_image'](program, name)
@@ -229,6 +263,8 @@ def prepare(tree, sdk):
             # loader reads. Keep the desktop and other providers untouched.
             placed = (runtime_names(converted_image,desktop) if name==runtime else
                       classes['editor_names'](converted_image,desktop,funcs))
+            if name==runtime:
+                placed = runtime_tail(placed,desktop,clients)
             verify_layout(converted_image, placed)
             result = placed.b
         totals.update(files=1, slots=slots, names=names)

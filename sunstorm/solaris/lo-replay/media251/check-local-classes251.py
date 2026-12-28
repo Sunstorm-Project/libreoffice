@@ -12,6 +12,46 @@ manifest = runpy.run_path(str(here/'check-program251.py'))['manifest']
 audit = ops['classes']['audit']
 
 
+def verify_runtime_tail(before, after, desktop, clients):
+    # Independently chase every bucket, including unsuccessful searches.
+    # Check complete name spans through the trailing NUL at both UFS origins.
+    lookup = ops['classes']['bound']['lookup']
+    chains = dict(before.chains())
+    count = before.word(before.sec['.hash'][4])
+    def probes(names):
+        ids = set()
+        for key in names:
+            for i in chains.get(lookup['bucket'](key,count), ()):
+                ids.add(i)
+                if before.names[i]==key and before.sy[i][-1]:
+                    break
+        return ids
+    stable = before.now | before.plt
+    for obj in (before,desktop):
+        stable.update(probes(obj.names[i] for i in obj.now | obj.plt))
+    check(all(before.sy[i]==after.sy[i] for i in stable), 'changed runtime prefix')
+    restore = runpy.run_path(str(here/'check-shared-classes251.py'))['restore_names']
+    check(restore(before,after).b==before.b, 'unexpected runtime directory edits')
+    totals = Counter()
+    for client, stream in clients.items():
+        ids = probes(stream)
+        for size, shift in ((4096,0),(8192,0),(8192,4096)):
+            def pages(obj):
+                result = set()
+                for i in ids:
+                    start = obj.ss[4]+obj.sy[i][0]+shift
+                    result.update(range(start//size,(start+len(obj.names[i]))//size+1))
+                return len(result)
+            old, new = pages(before), pages(after)
+            check(new<=old, ('runtime name footprint',client,size,shift,old,new))
+            totals[size,shift,'before'] += old
+            totals[size,shift,'after'] += new
+    for size, shift in ((4096,0),(8192,0),(8192,4096)):
+        old, new = totals[size,shift,'before'], totals[size,shift,'after']
+        check(new<old, ('no runtime name gain',size,shift))
+        print('runtime client name pages',size,shift,old,new)
+
+
 def runtime_cost(desktop, old, new):
     # This provider also runs in tools without the desktop. The model
     # here is specifically the suite startup, with both lookup orders.
@@ -71,6 +111,12 @@ def compare(control, candidate, *sdk):
             restored = shared['restore_names'](old,shared['restore_symbols'](old,new))
             expected = (ops['runtime_names'](restored,desktop) if name==runtime else
                         ops['classes']['editor_names'](restored,desktop,funcs))
+            if name==runtime:
+                clients = ops['runtime_clients'](program,desktop)
+                check(clients==ops['runtime_clients'](candidate/'tree/libreoffice/program',desktop),
+                      'runtime client imports changed')
+                verify_runtime_tail(expected,new,desktop,clients)
+                expected = ops['runtime_tail'](expected,desktop,clients)
             check(expected.b==new.b,'unexpected final lookup layout')
             new = restored
         count, symbols = ops['verify'](old, new, private)

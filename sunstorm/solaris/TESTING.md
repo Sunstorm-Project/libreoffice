@@ -23102,3 +23102,28 @@ routing check matched the archived wrapper, reader and control index,
 and rejected both a stale profile and a mismatched archive. The compiler
 in that check is simulated. Require real SPARC control identity, the
 installed ZIP digest, toolbar and dialog icons and repeat use on Solaris.
+
+### Pack C++ runtime names used by the editors and shared providers
+
+Use the local class pass in the combined assembly and retain all three
+comparison packages. The host check now also compares the runtime's name
+pool immediately before and after grouping external requests. Both the
+desktop and runtime retain their previous symbol name offsets for all
+their own eager and PLT probes, including collision chains. The verifier
+inverts only the remaining string placement, checks the original bytes
+and compares external import streams before and after local binding.
+
+The replay starting with plain508 used the shared and local class passes
+on archived binaries. It counted distinct name pages separately for
+each relocation section in Writer, Calc, Draw, cppuhelper, configmgr,
+the native plugin, active SAL, file UCP and package provider. It excluded
+definitions already visible in the desktop. These are possible probes,
+including unsuccessful searches. None of the 54 section and alignment
+comparisons grew. Summing across streams, 4 KiB pages fell from 312 to
+281 and the two 8 KiB alignments changed from 188 to 170 and 182 to 160.
+
+The complete local pass verified 9,427 slots in 106 libraries. The 140
+runtime and 630 final editor lookup cost comparisons improved against
+the earlier class baselines. Those broader comparisons include previous
+changes. Neither model measures Solaris paging. Rerun the full checks
+with the newly cross-built inputs and compare SS2 disk traces.
