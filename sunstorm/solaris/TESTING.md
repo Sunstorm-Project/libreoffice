@@ -23511,3 +23511,22 @@ Both release and debug sanitizer runs matched the original for 8,192
 request pairs and 4,502 names. All 16 desktop build routes passed the
 host fixture. These are host results. SPARC build and paging checks
 remain pending.
+
+### Parsed Motif widget IDs and peer callbacks
+
+Run `check-form-index251.py GENERATED_SOURCES SOFFICE_CFG` with the
+generated desktop sources and installed share/config/soffice.cfg.
+The host sanitizer fixture replayed nonempty ASCII object IDs from
+1,108 build 508 UI files. It compared 99,148 synthetic duplicate,
+lookup and removal queries with a linear search, reducing ID comparisons
+from 33,248,420 to 3,150,851. These include objects that can be handled
+by their parent at runtime. They measure neither live widget counts nor
+elapsed time. The same fixture exercised the generated click, strip and
+scroll bindings, reentrant disconnect and peer replacement.
+
+The archived 508 adapter generator and the preceding kit 11 generator
+produced identical control adapters. An older loose adapter copy still
+used per-widget dlsym calls and did not match the hook symbols in the
+actual 508 object. The cross-build must still reproduce that object.
+The pre-461 property comparison and all sixteen paired desktop routes
+passed on the host. Native mounting and SPARC memory remain unverified.

@@ -91,7 +91,21 @@ struct FormModel251;
 #include "columns251.hxx"
 #include "style-owned251.hxx"
 #include "local-window251.hxx"
+// Widget callbacks capture only the owning Weld peer. Copy both words
+// before dispatch so a callback can disconnect or replace itself.
+template<typename... Args> struct PartSignal251 {
+    void* peer=nullptr;
+    void (*invoke)(void*,Args...)=nullptr;
+    explicit operator bool() const {return peer!=nullptr;}
+    void operator()(Args... args) const {invoke(peer,args...);}
+    bool disconnect(void* owner) {
+        if(peer!=owner) return false;
+        *this={};
+        return true;
+    }
+};
 struct Part251 {
+    Part251* earlierId=nullptr;
     rtl::Reference<comphelper::OAccessible> accessible251;
     std::unique_ptr<WindowSet251> windows;
     css::uno::Reference<css::awt::XWindow> component251(bool child) {
@@ -119,23 +133,21 @@ struct Part251 {
     std::unique_ptr<Style251> style;
     std::unique_ptr<ComboState251> combo;
     std::weak_ptr<FormModel251> content;
-    const void* clickOwner=nullptr;
     widgetops251 ops{-1,0,-1,-1,0,0,0,0,0,0,DEFAULT_BG251,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr};
     css::uno::Reference<css::datatransfer::dnd::XDropTarget> dropTarget;
     std::unique_ptr<adjustment251[]> adjustments;
     std::unique_ptr<edit251> edit;
     int operate(int op,int* args=nullptr) const {return ops.handle && ops.op?ops.op(ops.handle,op,args):0;}
     OUString help,accessibleName,description,tip,buildable;
-    bool hexpand=false,vexpand=false,rtl=false;
+    bool hexpand=false,vexpand=false,rtl=false,listBound=false;
     void* cursorData=nullptr;
-    bool listBound=false;
     int stripIcon=0;
     bool managedScroll=false;
     VclPolicyType policies[2]={VclPolicyType::AUTOMATIC,VclPolicyType::AUTOMATIC};
-    std::function<void()> notifyScroll;
+    PartSignal251<> notifyScroll;
     void* stripHandle=nullptr;
-    std::function<void(int,int,int,int,int)> stripEvent;
-    std::function<void()> click;
+    PartSignal251<int,int,int,int,int> stripEvent;
+    PartSignal251<> click;
 
     std::unique_ptr<Surface251> surface;
     OUString uri;
@@ -257,8 +269,32 @@ struct FormModel251 {
     std::shared_ptr<void> owner;
     std::function<void(sal_Int32)> callback;
     static bool trace(){ return std::getenv("SST251_DIALOG_TRACE"); }
+    // Only the parsed prefix is indexed. Runtime notebook pages can be
+    // removed from the tail, so their addresses never enter these chains.
+    Part251* idHeads[16]{};
+    size_t parsedCount=0;
+    void indexParsed251() {
+        while(parsedCount<parts.size()) {
+            auto& p=parts[parsedCount++];
+            if(p.id.isEmpty()) continue;
+            auto& head=idHeads[p.id.hashCode() & 15];
+            p.earlierId=head;
+            head=&p;
+        }
+    }
     Part251* find(const OUString& id) {
-        for(auto& p:parts) if(p.id==id) return &p;
+        if(id.isEmpty()) {
+            for(auto& p:parts) if(p.id.isEmpty()) return &p;
+            return nullptr;
+        }
+        Part251* first=nullptr;
+        if(parsedCount) {
+            for(auto* p=idHeads[id.hashCode() & 15];p;p=p->earlierId)
+                if(p->id==id) first=p;
+            if(first) return first;
+        }
+        for(size_t i=parsedCount;i<parts.size();++i)
+            if(parts[i].id==id) return &parts[i];
         return nullptr;
     }
     void materialize251(Part251& part) {
@@ -306,6 +342,7 @@ struct FormModel251 {
                 }
             }
         }
+        indexParsed251();
         if(tree.nodes.empty()) return !tree.menus.empty();
         auto& top=tree.nodes.front();
         popup=top.type==u"GtkPopover";
@@ -371,6 +408,7 @@ struct FormModel251 {
                 continue;
             }
             if(&n!=&top && !n.parent) return false;
+            indexParsed251();
             if(!n.id.isEmpty() && find(n.id)) return false;
             n.partIndex=parts.size();
             auto& p=parts.emplace_back();
@@ -620,9 +658,12 @@ struct FormModel251 {
             if(p.kind==SPIN251) p.text=Application::GetSettings().GetLocaleDataWrapper().getNum(
                 std::llround(p.spinState251().number*SpinButton::Power10(p.spinState251().digits)),p.spinState251().digits,false,true);
             p.active=p.mixed?false:p.kind==MULTILINE251?property251(props,u"editable"_ustr)==u"False":property251(props,u"active"_ustr)==u"True";
-            auto it=tree.groups.find(p.id);
-            p.group=it==tree.groups.end()?p.id:it->second;
+            if(p.kind==RADIO251) {
+                auto it=tree.groups.find(p.id);
+                p.group=it==tree.groups.end()?p.id:it->second;
+            }
         }
+        indexParsed251();
         if(interimHost && top.type==u"GtkGrid") {
             for(auto& p:parts) if(p.type==u"GtkDrawingArea") {
                 auto* view=p.logicalParent;

@@ -8,12 +8,12 @@ if k=='Button':
     void connect_clicked(const Link<Button&,void>& link) override {
         Button::connect_clicked(link);
         if(link.IsSet()) {
-            part.clickOwner=this;
-            part.click=[this](){auto handler=m_aClickHdl;handler.Call(*this);};
-        } else if(part.clickOwner==this) {
-            part.click={};
-            part.clickOwner=nullptr;
-        }
+            part.click={this,[](void* key){
+                auto& button=*static_cast<OwnedButton251*>(key);
+                auto handler=button.m_aClickHdl;
+                handler.Call(button);
+            }};
+        } else part.click.disconnect(this);
     }""")
 if k in ('Dialog','Assistant','MessageDialog'):
     body[:]=[frag.replace('hold->wizard && !hold->running','!hold->running') for frag in body]

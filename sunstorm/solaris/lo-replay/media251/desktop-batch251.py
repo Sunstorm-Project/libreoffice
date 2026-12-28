@@ -43,9 +43,22 @@ def forms(src, recipes, generated):
                    cwd=generated,check=True)
     if digest(generated/'motif-builder251.cxx')!='62f026cd50329a599419edfdce7569a9867efa176cc0f623c13dfd952de119bf':
         raise ValueError('unexpected Motif builder input')
-    subprocess.run([sys.executable,'-IB','owned251.py',generated.resolve()],cwd=here,
-                   env={**os.environ,'SST251_UI_SOURCE':str(src),'SST251_ADAPTERS_ONLY':'1'},
-                   check=True)
+    # Run each revision's adapter generator with its matching fragments.
+    # The archived generator predates the source-root and adapters-only
+    # switches. Skip only its separate file inventory scan.
+    if recipes==here:
+        subprocess.run([sys.executable,'-IB','owned251.py',generated.resolve()],cwd=here,
+                       env={**os.environ,'SST251_UI_SOURCE':str(src),'SST251_ADAPTERS_ONLY':'1'},
+                       check=True)
+    else:
+        script = (recipes/'owned251.py').read_text()
+        script = (script[:script.index('\nfiles=set()')] +
+                  f'\nroot=P({str(src.resolve())!r})/"include/vcl/weld"\n' +
+                  script[script.index('\nout=[]'):])
+        subprocess.run([sys.executable,'-IB','-',generated.resolve()],cwd=recipes,
+                       input=script,text=True,check=True)
+        if digest(generated/'owned-adapters251.inc')!='e310b2f11e39143849e530b0d9d30d1bc0ec55299d932fac8ec4a620e9c19c1f':
+            raise ValueError('unexpected 508 Weld adapters')
     pending = {'motif-builder251.cxx'}
     seen = set()
     while pending:
@@ -105,7 +118,7 @@ def sources(src, prior, out, archive):
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
-    headers.update(Path('sources')/f for f in ('motif-builder251.hxx','owned251.hxx','message-model251.inc'))
+    headers.update(Path('sources')/f for f in ('motif-builder251.hxx','owned251.hxx','message-model251.inc','owned-adapters251.inc'))
     if delta!={units[k] for k in changed-{form_unit}}|headers:
         raise ValueError(('review generated desktop changes',delta))
     print('changed sources',*sorted(delta),flush=True)

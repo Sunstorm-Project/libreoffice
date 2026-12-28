@@ -219,8 +219,8 @@ for k in families:
         init='syncScroll251();'
         cleanup='scrollHost.disposeAndClear();'
     if k=='ScrolledWindow':
-        init='if(model->stripView==&part) part.notifyScroll=[this](){signal_vadjustment_value_changed();};'
-        cleanup='part.notifyScroll={};'
+        init='if(model->stripView==&part) part.notifyScroll={this,[](void* key){static_cast<OwnedScrolledWindow251*>(key)->signal_vadjustment_value_changed();}};'
+        cleanup='part.notifyScroll.disconnect(this);'
         body[:]=[frag.replace('a.mask|=bit;', 'a.mask|=bit;if(model->stripView==&part && model->strip) static_cast<StripHost251*>(model->strip.get())->refresh();') for frag in body]
     if k=='ComboBox': cleanup='part.combo->wire.owner=nullptr;part.combo->wire.render=nullptr;part.combo->wire.menu=nullptr;'
     if k in ('Menu','MenuButton'): cleanup='if(cancelPopup251) cancelPopup251->cancelled=1;'
@@ -232,7 +232,7 @@ for k in families:
             body[i]=code.replace('part.visible && model->running','part.visible && (model->running || (part.stripHandle && model->strip && model->strip->IsReallyVisible()))')
         body.append(P('embedded-button251.inc').read_text())
         init='bindStrip251();'
-        cleanup='if(part.stripIcon){part.stripEvent={};syncStrip251(false);}if(part.clickOwner==this){part.click={};part.clickOwner=nullptr;}'
+        cleanup='if(part.stripIcon && part.stripEvent.disconnect(this)) syncStrip251(false);part.click.disconnect(this);'
     if k in ('TreeView','IconView'):
         init='part.listBound=true;keys.reserve(part.options.size());for(size_t i=0;i<part.options.size();++i) keys.push_back(++sequence);'
         cleanup='part.listBound=false;'
