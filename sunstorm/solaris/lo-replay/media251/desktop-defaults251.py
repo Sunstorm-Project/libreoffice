@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 """Keep the native system settings and defer disabled document font rules."""
 import re
+import runpy
+from pathlib import Path
 
 
 def once(text, old, new):
@@ -22,6 +24,7 @@ def settings(text, signature, expected, body):
 
 
 def desktop(text):
+    text = runpy.run_path(str(Path(__file__).with_name('recovery-demand251.py')))['desktop'](text)
     # This virtual hook is also called on later system settings changes.
     return settings(text,'void Desktop::OverrideSystemSettings( AllSettings& rSettings )',
                     ['Window::Drag','Menu::FollowMouse','Menu::ShowIconsInMenues',

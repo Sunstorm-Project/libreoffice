@@ -23315,3 +23315,36 @@ style changes with a retained office profile, primary-selection paste
 between a CDE client and each editor, toolbar and document rendering,
 accessibility options, enabled and disabled substitutions and print
 output. Host call counts do not establish a RAM or paging reduction.
+
+### Recovery and session startup
+
+The SS2 launcher in package 508 passes `--norestore`. It previously
+queried the crash flag, saved entry list and session flag to decide
+whether to show the start center even with a document target. Now the
+start center checks the list only after the other eligibility checks.
+Either kind of saved entry still vetoes that window. An ordinary
+recovery-enabled launch reads fresh state at restore time, including
+crashes without saved documents. No snapshot persists across callbacks.
+
+The explicit disable request retains the AutoRecovery singleton and
+dispatch. The fixed command supplies the exact protocol and path used
+by its classifier. Disable exits before constructing any argument map.
+Other requests read the sequence directly with the same last-value and
+type conversion behavior as the model argument readers. The service
+still loads recovery state, registers listeners and handles the disable
+request, including stopping the timer and listeners. This change does
+not eliminate that service or change the launcher's recovery policy.
+
+Run `check-desktop-batch251.py` as above and
+`python3 -IB check-model-arguments251.py LO_SOURCE`. The host sanitizer
+fixture exercised 128 start center cases and 32 restore cases with each
+crash reporter setting. It also checked absent, duplicate and mistyped
+fields, async ownership, progress, entry ID and save path. The desktop
+fixture checked fourteen paired compiler routes. The model fixture
+passed 5,427 descriptor cases and 2,000 live changes.
+
+Pending SPARC checks include the paired rebuild, normal startup with
+an empty disposable profile, saved session and crash fixtures, ordinary
+autosave and the explicit disable path. Use separate throwaway profiles
+and preserve the original recovery data. The existing six-launch workload
+does not qualify normal autosave or estimate the effect of enabling it.

@@ -261,6 +261,7 @@ def changed_sources(src, changed):
     arguments = runpy.run_path(str(here.parent/'model-arguments.py'))
     arguments['consumers'](src, changed)
     arguments['pair_consumers'](src, changed, layered=True)
+    runpy.run_path(str(here/'recovery-demand251.py'))['overlay'](changed)
     runpy.run_path(str(here.parent/'media-arguments.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'alpha-rows.py'))['apply'](src, changed)

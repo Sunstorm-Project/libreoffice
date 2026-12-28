@@ -24,7 +24,7 @@ prior_icons = {
 form_unit = 'motif-builder251'
 defaults = runpy.run_path(str(here/'desktop-defaults251.py'))
 original_units = {Path(f).stem for f in defaults['units']}
-changed = original_units | {'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
@@ -70,6 +70,7 @@ def sources(src, prior, out, archive):
         header = generated/budget['lru']
         header.parent.mkdir(parents=True)
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
+        runpy.run_path(str(here/'recovery-demand251.py'))['paired'](src,root/'changed',recipes,mode=='control')
         defaults['apply'](src,root/'changed',control=mode=='control')
         desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
         runpy.run_path(str(recipes/'metadata-demand251.py'))['apply'](src,root/'changed')

@@ -7,6 +7,37 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+def compare_recovery(out,root):
+    section = runpy.run_path(str(here/'check-metadata-demand251.py'))['section']
+    recovery = runpy.run_path(str(here/'recovery-demand251.py'))
+    generated = out/'trial/changed'
+    app = (generated/'desktop/source/app/app.cxx').read_text()
+    service = (generated/recovery['unit']).read_text()
+    before = out/'control/changed'/recovery['unit']
+    assert recovery['service'](before.read_text())==service
+    assert 'const auto args251 = xDocument->getArgs2(' in service
+    assert service.index('implts_stopListening();\n        return;') < service.index('const auto& args251 = lArguments;')
+    assert 'aCmd.Path = "/disableRecovery";' in app and 'aCmd.Protocol = "vnd.sun.star.autorecovery:";' in app
+    assert app.count('impl_hasSavedEntries251()')==3
+    pieces = {
+        'SAVED':section(app,'bool impl_hasSavedEntries251()', 'Reference< css::frame::XSynchronousDispatch > g_xRecoveryUI;'),
+        'BACKING':section(app,'        if ((!rCmdLineArgs.WantsToLoadDocument()', '\n        {'),
+        'RECOVER':section(app,'        bExistsRecoveryData = impl_hasSavedEntries251()', '\n        {'),
+        'READER':section(service,'    const auto& args251 = lArguments;', '    // disable/enable AutoSave').replace('arg.Value ', 'arg.ValueData '),
+        'FIELDS':section(service,'    bAsync = read251(', '    // Hold this instance alive')
+    }
+    template = (here/'check-recovery-demand251.cxx').read_text()
+    for name,code in pieces.items():
+        template = template.replace('@'+name+'@',code)
+    fixture=root/'recovery.cxx'
+    fixture.write_text(template)
+    for feature in ('0','1'):
+        subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-O1',
+                        '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                        '-DHAVE_FEATURE_BREAKPAD='+feature,fixture,'-o',root/'recovery'],check=True)
+        subprocess.run([root/'recovery'],check=True)
+
+
 def compare_defaults(out,root):
     files = {}
     for name,transform in ops['defaults']['units'].items():
@@ -90,6 +121,7 @@ with TemporaryDirectory() as tmp:
         raise AssertionError('accepted wrong Colibre ZIP')
     out = root/'batch'
     units = ops['sources'](src,root/'original/media251',out,archive)
+    compare_recovery(out,root)
     compare_defaults(out,root)
     compare_paths(out,root)
     # Captured gbuild recipes use the builder's mount points.
@@ -100,6 +132,7 @@ with TemporaryDirectory() as tmp:
     names = [line.split()[0] for line in (here/'desktop-overlay251.list').read_text().splitlines()]
     names.extend('objects/'+unit+'.o' for unit in (here/'desktop-o2251.list').read_text().splitlines())
     names.append('objects/framework/source/services/pathsettings.o')
+    names.append('objects/framework/source/services/autorecovery.o')
     names.append('objects/framework/source/services/substitutepathvars.o')
     names.extend('objects/svtools/source/config/'+name+'.o' for name in ('apearcfg','fontsubstconfig'))
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
@@ -165,10 +198,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2)
-    assert len(seen)==26 and len((out/'objects.tsv').read_text().splitlines())==13
+    assert len(seen)==28 and len((out/'objects.tsv').read_text().splitlines())==14
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Thirteen paired routes, stale control rejection and private profile copy passed')
+    print('Fourteen paired routes, stale control rejection and private profile copy passed')
