@@ -246,9 +246,54 @@ int main() {
     std::puts("50000 registry operations, pinned visits, lazy retry, clone, transfer, exception cleanup passed");
 }
 '''
+if sys.argv[2:] == ['--leaves']:
+    text = (source/'node.cxx').read_text()
+    methods = text[text.index('rtl::Reference<Node> Node::groupLeaf251('):
+                   text.index('bool Node::CreateStaticizedNodes')]
+    body = body.replace('class Node {', 'class NodeMap;\nclass Node {', 1)
+    body = body.replace('    int layer; bool frozen;', '''
+    int layer; bool frozen;
+    NodeMap* map = nullptr;
+    NodeMap& getMembers(){return *map;}
+    enum Kind {KIND_GROUP, KIND_PROPERTY};
+    Kind kind() const {return map ? KIND_GROUP : KIND_PROPERTY;}
+    bool hasDescriptor() const {return layer == 6;}
+    enum class Access251 {Exists, Value, Own};
+    rtl::Reference<Node> groupLeaf251(std::u16string_view, bool);
+    static rtl::Reference<Node> member251(NodeMap&, std::u16string_view, Access251);''')
+    body = body.replace('int main() {', 'namespace configmgr {\n'+methods+'}\n'+r'''
+int main() {
+    {
+        NodeMap members;
+        Node parent(1);
+        parent.map=&members;
+        Ptr scalar(new Node(5,true)), provider(new Node(6,true)), branch(new Node(7,true));
+        NodeMap children;
+        branch->map=&children;
+        const OUString path(u"a/xyz\0b/foo",11);
+        auto leaf=std::u16string_view(path).substr(2,5);
+        members.insert({OUString(leaf),scalar});
+        members.insert({u"provider",provider});
+        members.insert({u"branch",branch});
+        assert(!parent.groupLeaf251(leaf.substr(0,3),true).is());
+        assert(parent.groupLeaf251(leaf,true)==scalar);
+        assert(parent.groupLeaf251(u"provider",false)==provider);
+        assert(parent.groupLeaf251(u"branch",false)==branch);
+        assert(parent.groupLeaf251(u"provider",true)!=provider);
+        assert(parent.groupLeaf251(u"branch",true)!=branch);
+        Data data;
+        members.owner251=&data;
+        data.fail=true;
+        try { parent.groupLeaf251(u"lazy",false); assert(false); }
+        catch(const std::runtime_error&) {}
+        data.fail=false;
+        assert(parent.groupLeaf251(u"lazy",true)->layer==4 && data.accesses==2);
+        members.owner251=nullptr;
+        puts("group leaf views, frozen defaults, provider detachment and lazy retry passed");
+    }''')
 with TemporaryDirectory() as tmp:
     exe = Path(tmp)/'directory'
     subprocess.run(['c++','-std=c++20','-I'+str(source),'-O1','-Wall','-Wextra','-Werror',
                     '-fsanitize=address,undefined','-fno-sanitize-recover=all',
-                    '-x','c++','-','-o',exe],input=body,text=True,check=True)
+                    '-x','c++','-','-o',exe],input=body,text=True,check=True,cwd=source)
     subprocess.run([exe],check=True)

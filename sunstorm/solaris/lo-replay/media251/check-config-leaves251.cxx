@@ -17,12 +17,14 @@ struct OUString:std::u16string {
     OUString copy(int i,int n)const{return substr(i,n);}
     int indexOf(char16_t c,int i)const{return static_cast<int>(find(c,i));}
 };
-int parsed, acquired, live, wrappers, reads, descriptors;
+int scans, parsed, acquired, live, wrappers, reads, descriptors;
 bool decode(const OUString& s,int i,int j,OUString* out){
     *out=s.substr(i,j-i);
     return true;
 }
 struct Data {
+    // SCAN
+    static int trialSegment(const OUString&,int,OUString*,bool*,OUString*,int=-1);
     static int parseSegment(const OUString&,int,OUString*,bool*,OUString*);
     static bool equalTemplateNames(const OUString& a,const OUString& b){return a==b;}
 };
@@ -52,7 +54,10 @@ struct Node {
     void release(){}
     bool contains251(const OUString& s){trace.push_back(s);return s!=u"missing";}
     rtl::Reference<Node> getMember(const OUString& s);
-    rtl::Reference<Node> valueMember251(const OUString& s){return getMember(s);}
+    rtl::Reference<Node> groupLeaf251(std::u16string_view s,bool){
+        assert(kind()==KIND_GROUP);
+        return getMember(OUString(s));
+    }
 };
 struct SetNode:Node {bool isValidTemplate(const OUString& s){return s==u"Item";}} node;
 Node group{Node::KIND_GROUP}, scalar{Node::KIND_PROPERTY}, locale{Node::KIND_LOCALIZED_PROPERTY};
@@ -118,13 +123,13 @@ rtl::Reference<ChildAccess> Access::getChild(const OUString& s){
 int main(){
     Access root;
     int cases=0;
-    int saved=0;
+    int saved=0, oldScans=0, newScans=0;
     for(int state:{0,1,2})
     for(bool pending:{false,true})
     for(OUString path:std::vector<OUString>{u"",u"value",u"missing",u"Å",u"*",u"a]",
         OUString(u"a\0b",3),u"group/value",u"a/b/group/value",u"value/",u"value/b",
         u"group/",u"group/branch",u"group/locale",u"group/descriptor",
-        u"group/missing",u"group/value/",u"group/value/extra",u"group//",u"group/x[y",
+        u"group/missing",OUString(u"group/a\0b",9),u"group/日本語",u"group/value/",u"group/value/extra",u"group//",u"group/x[y",
         u"group/branch/value",u"group/Item['a']",u"group/['value']",u"locale/*en",u"a//b",u"/root/group/value",u"/other/value",u"Item['x/y']/value",
         u"*['value']",u"['value']",u"bad['x']",u"a[",u"a['x']z",u"missing/value"})
     for(int mode=0;mode<3;++mode){
@@ -134,7 +139,7 @@ int main(){
         if(state==1)root.cachedChildren_.insert(u"group");
         if(state==2)root.modifiedChildren_.insert(u"group");
         auto run=[&](auto method){
-            trace.clear(); parsed=acquired=wrappers=reads=descriptors=0;
+            trace.clear(); scans=parsed=acquired=wrappers=reads=descriptors=0;
             rtl::Reference<ChildAccess> result;
             OUString value;
             bool ok=(root.*method)(path,mode==2?&result:nullptr,mode==1?&value:nullptr);
@@ -142,8 +147,12 @@ int main(){
         };
         auto expected=run(&Access::before);
         assert(live==0 && root.refs==1);
-        int calls=parsed, refs=acquired, old=wrappers;
+        oldScans+=scans;
+        int previous=scans, calls=parsed, refs=acquired, old=wrappers;
         assert(run(&Access::after)==expected);
+        newScans+=scans;
+        if(path==u"a/b/group/value")assert(scans==4);
+        assert(scans==previous); // Lookahead must never repeat a delimiter scan.
         assert(live==0 && root.refs==1 && acquired<=refs && parsed<=calls);
         if(mode!=2 && path.find_first_of(u"/[")==OUString::npos)
             assert(calls==1 && !parsed && !acquired);
@@ -160,5 +169,6 @@ int main(){
         if(wrappers<old)saved+=old-wrappers;
         ++cases;
     }
+    std::printf("Delimiter scans control %d, trial %d\n",oldScans,newScans);
     std::printf("%d path comparisons passed, %d temporary accessors avoided\n",cases,saved);
 }

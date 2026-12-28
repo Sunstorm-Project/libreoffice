@@ -21,12 +21,20 @@ with tempfile.TemporaryDirectory() as tmp:
         (root/name).write_bytes((src/name).read_bytes())
     runpy.run_path(str(here/'config-paths251.py'))['apply'](root)
     control = (root/'access.cxx').read_text()
-    trial = runpy.run_path(str(here/'config-leaves251.py'))['transform'](control)
+    ops = runpy.run_path(str(here/'config-leaves251.py'))
+    trial = ops['transform'](control)
     old, new = [extract(s, 'bool Access::resolve251(').replace('resolve251', name)
                 for s, name in ((control,'before'),(trial,'after'))]
     segment = extract((src/'data.cxx').read_text(), 'sal_Int32 Data::parseSegment(')
-    segment = segment.replace('    sal_Int32 i = index;', '    ++parsed; sal_Int32 i = index;')
-    code = (here/'check-config-leaves251.cxx').read_text()
+    header, updated = ops['parser']((src/'data.hxx').read_text(),segment)
+    helper = header[header.index('    static sal_Int32 scan251'):header.index('    static sal_Int32 parseSegment')]
+    helper = helper.replace('sal_Int32 i = index;', '++scans; sal_Int32 i = index;')
+    segment = segment.replace('    sal_Int32 i = index;', '    ++scans; ++parsed; sal_Int32 i = index;')
+    updated = updated.replace('Data::parseSegment(', 'Data::trialSegment(').replace(
+        '    sal_Int32 i = scanned', '    ++parsed; sal_Int32 i = scanned')
+    new = new.replace('Data::parseSegment(', 'Data::trialSegment(')
+    segment += '\n'+updated
+    code = (here/'check-config-leaves251.cxx').read_text().replace('// SCAN',helper)
     for key, body in [('SEGMENT',segment),('CONTROL',old),('TRIAL',new)]:
         assert code.count('// '+key)==1
         code = code.replace('// '+key, body)

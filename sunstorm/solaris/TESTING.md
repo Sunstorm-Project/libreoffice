@@ -23155,3 +23155,27 @@ should change for this unit. The real cross-build must reproduce the
 archived control object before installing the trial. Check native
 messages, menus, active rows and multiline fields on Solaris and
 measure dialog creation separately from editor startup.
+
+### Reuse configuration path scans and borrow scalar names
+
+Run `python3 -IB check-config-leaves251.py SOURCE` with upstream
+LibreOffice, then `python3 -IB check-config-children251.py CONFIG508`
+and `python3 -IB check-config-templates251.py CONFIG508 REGISTRY`
+with the archived configmgr source directory and staged share/registry.
+The last command includes the generated Node member lookup, directory
+and slot storage. The directory fixture compiles inside the generated
+tree because quoted includes from standard input otherwise select
+earlier headers from the recipe directory.
+
+The ASan/UBSan host run compared 648 path resolutions with the original
+parser, including embedded nulls and non-ASCII leaves. Instrumenting
+d4a975102 with the same inputs counted 958 parser scans and 732 explicit
+lookaheads. The revised resolver and original parser each scanned 1,098
+segments. The revised resolver retained the earlier reduction of 46
+temporary accessors against the original. It resolves the final name
+directly from the caller's path for plain scalar reads in unopened
+groups. A pending directory still receives an owned name. Frozen
+properties, descriptor detachment, exceptions, lazy retry, 185 weak
+child lifetimes and 50,000 directory operations passed in the host
+fixtures. These counts describe the fixtures. The integrated cross-build
+and guest measurements are pending.
