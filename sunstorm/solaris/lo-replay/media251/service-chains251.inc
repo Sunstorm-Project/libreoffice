@@ -20,20 +20,35 @@
     // Counts XML service spellings, not implementations or singletons.
     // After any retirement the live chain defines the count instead.
     Index serviceNames251 = 0;
+    // Only the parser advances this prefix. Match while the XML span is
+    // valid, then publish after checking for duplicate or invalid attributes.
+    bool expected251(Kind kind) const {
+        return slots.empty() && shared251 < limit251 && !removed
+            && installed251[shared251].owner == (((rows.size()-1) << 2) | Index(kind));
+    }
+    bool matchesAlias251(Kind kind, const char* name, sal_Int32 length) const {
+        if (length <= 0 || !expected251(kind)) return false;
+        const Index key = installed251[shared251].key;
+        const Index base = prefixes[bytes[key]];
+        const sal_Int32 n = base ? bytes[base-1] : 0;
+        const sal_Int32 m = bytes[key+1];
+        // Both dictionary parts are ASCII. An exact match also proves UTF-8.
+        return length == n+m
+            && !std::char_traits<char>::compare(name+n, reinterpret_cast<const char*>(bytes+key+2), m)
+            && !std::char_traits<char>::compare(name, reinterpret_cast<const char*>(bytes+base), n);
+    }
+    void publish251(Kind kind, Index length) {
+        const auto flags = installed251[shared251++].next;
+        if (flags & 0x8000) asciiBytes += length;
+        if (flags & 0x4000) ++serviceNames251;
+        if (kind == Singleton) rows.back().hasSingleton = true;
+    }
     bool append(std::u16string_view name, Kind kind) {
-        const Index owner = ((rows.size()-1) << 2) | Index(kind);
-        // XML alone advances the visible prefix. Origin, flags and factory
-        // still come from the parser, even for an exact spelling match.
-        if (slots.empty() && shared251 < limit251 && !removed) {
-            const auto expected = installed251[shared251];
-            if (expected.owner == owner && equal(expected.key, name)) {
-                if (expected.next & 0x8000) asciiBytes += name.size();
-                if (expected.next & 0x4000) ++serviceNames251;
-                ++shared251;
-                if (kind == Singleton) rows.back().hasSingleton = true;
-                return true;
-            }
+        if (expected251(kind) && equal(installed251[shared251].key, name)) {
+            publish251(kind, name.size());
+            return true;
         }
+        const Index owner = ((rows.size()-1) << 2) | Index(kind);
         const auto b = bucket(name);
         const Index tail = tail251(b);
         Name key = Index(-1);

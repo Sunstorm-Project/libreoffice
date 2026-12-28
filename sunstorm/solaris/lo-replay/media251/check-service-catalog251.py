@@ -590,7 +590,19 @@ int main(){
         if(tag==C::Named){
             assert(!index.named(id));
             assert(index.insert(id,count+1,symbol,single=="true"));
-        } else assert(index.append(id,tag));
+        } else {
+            assert(index.matchesAlias251(tag,name.data(),name.size()));
+            assert(!index.matchesAlias251(tag,nullptr,0));
+            assert(!index.matchesAlias251(tag,name.data(),name.size()-1));
+            assert(!index.matchesAlias251(tag==C::Service?C::Singleton:C::Service,name.data(),name.size()));
+            for (size_t i=0;i<name.size();++i) {
+                name[i]^=1;
+                assert(!index.matchesAlias251(tag,name.data(),name.size()));
+                name[i]^=1;
+            }
+            assert(index.count251()==count);
+            index.publish251(tag,name.size());
+        }
         auto group=C::bucket(id);
         buckets[group].push_back(++count);
         assert(index.shared251==count && index.count251()==count);

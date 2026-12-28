@@ -642,7 +642,9 @@ def parser(text):
     name = (here/'service-attribute251.inc').read_text()
     replace('class Parser {', name+'\nclass Parser {')
     replace('    OUString currentName251_;\n', '')
-    replace('    OUString getNameAttribute();', '    void getNameAttribute(RegistrationName251& attribute);')
+    replace('    OUString getNameAttribute();',
+            '    using Catalog = cppuhelper::ServiceManager::Data::Catalog251;\n'
+            '    void getNameAttribute(RegistrationName251& attribute, Catalog::Kind kind);')
     replace('    OUString attrName;\n    OString attrConstructor;',
             '    RegistrationName251 attribute;\n    OString attrConstructor;')
     replace('attrName = reader_.getAttributeValue(false).convertFromUtf8();',
@@ -659,19 +661,33 @@ def parser(text):
         data_->catalog251->append(name, cppuhelper::ServiceManager::Data::Catalog251::{kind});
         return;
     }}''', f'''    RegistrationName251 attribute;
-    getNameAttribute(attribute);
-    if (data_->catalog251) {{
-        data_->catalog251->append(attribute.view(), cppuhelper::ServiceManager::Data::Catalog251::{kind});
-        return;
-    }}
+    getNameAttribute(attribute, Catalog::{kind});
+    if (data_->catalog251) return;
     auto const& name = attribute.owned;''')
     replace('OUString Parser::getNameAttribute() {\n    OUString attrName;',
-            'void Parser::getNameAttribute(RegistrationName251& attribute) {')
+            '''void Parser::getNameAttribute(RegistrationName251& attribute, Catalog::Kind kind) {
+    sal_Int32 matched = 0;''')
     start = text.index('        auto const& id = currentName251_;')
     end = text.index('        if (attrName.isEmpty())', start)
-    replace(text[start:end], '        attribute.read(bytes, bool(data_->catalog251));\n')
-    replace('    return attrName;\n}', '}')
-    if text.count('attrName.isEmpty()') != 6:
+    replace(text[start:end], '''        if (data_->catalog251 && data_->catalog251->matchesAlias251(kind, bytes.begin, bytes.length)) {
+            matched = bytes.length;
+            continue;
+        }
+        attribute.read(bytes, bool(data_->catalog251));
+''')
+    replace('    return attrName;\n}', '''    if (matched)
+        data_->catalog251->publish251(kind, matched);
+    else if (data_->catalog251)
+        data_->catalog251->append(attribute.view(), kind);
+}''')
+    start = text.index('void Parser::getNameAttribute(')
+    end = text.index('    if (matched)',start)
+    part = text[start:end]
+    if part.count('attrName.isEmpty()') != 3:
+        raise ValueError('review alias name validation')
+    replace(part, part.replace('!attrName.isEmpty()', 'matched || !attribute.empty()')
+                      .replace('attrName.isEmpty()', '!matched && attribute.empty()'))
+    if text.count('attrName.isEmpty()') != 3:
         raise ValueError('review parser name validation')
     return text.replace('attrName.isEmpty()', 'attribute.empty()')
 

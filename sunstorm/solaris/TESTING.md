@@ -23430,3 +23430,20 @@ A simulated receipt passed. Missing, reordered, duplicated, unchanged
 and malformed replacements were rejected. This checks provenance of
 the controls and receipt structure only. Trial byte identity still
 requires the paired cross-build. No guest or paging result was obtained.
+
+### UNO service and singleton attribute registration
+
+The 508 registry pair has 871 implementation names and 1,092 child
+names totalling 40,982 ASCII bytes, with a maximum child length of 92.
+The host catalog sanitizer replay matched those child names in their
+original encoding and checked truncation, wrong kinds and a mutation at
+each byte position before publishing each slot. The separate collision
+and expansion replay passed. The installed path therefore avoids 40,982
+temporary UTF-16 code unit writes per full pair parsed. The former
+buffer was reused on the stack. This count is neither a reduction in
+resident bytes nor a measurement of SPARC CPU time.
+
+The generated manager was produced against the archived input. The
+integrated XML reader comparison still needs to run, including the new
+duplicate, extra attribute, malformed UTF-8 and Unicode override cases
+following exact installed prefixes. No builder or guest was started.

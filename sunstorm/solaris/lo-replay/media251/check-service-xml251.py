@@ -34,6 +34,22 @@ office = registry/'services/services.rdb'
 for inputs in ([base], [office], [office, base]):
     check('indexed', [f.as_uri() for f in inputs], 0)
 ET.register_namespace('', 'http://openoffice.org/2010/uno-components')
+# Failures after an exact, installed alias must still reach the parser.
+# Preserve the entire earlier registration sequence so the match is live.
+for kind in ('service', 'singleton'):
+    seed = office.read_bytes()
+    tag = b'<' + kind.encode() + b' name="'
+    begin = seed.index(tag) + len(tag)
+    end = seed.index(b'"', begin)
+    for extra in (b' name="duplicate"', b' unexpected="value"'):
+        xml.write_bytes(seed[:end+1] + extra + seed[end+1:])
+        check('indexed', [base.as_uri(), xml.as_uri()], 3)
+    xml.write_bytes(seed[:end-1] + b'\xff' + seed[end:])
+    check('indexed', [base.as_uri(), xml.as_uri()], 5)
+    xml.write_bytes(seed[:end-1] + 'é'.encode() + seed[end:])
+    if seed[begin:end-1] + 'é'.encode() not in check('indexed', [base.as_uri(), xml.as_uri()], 0):
+        raise ValueError('Unicode override lost after installed prefix')
+
 tree = ET.parse(office)
 implementation = tree.getroot()[0][0]
 implementation.set('constructor', 'override_constructor251')
