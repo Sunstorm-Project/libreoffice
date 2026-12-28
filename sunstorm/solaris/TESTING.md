@@ -22837,3 +22837,27 @@ reader and child tests also passed and all five overlays composed
 on the saved source. Rebuild all configuration units and run real UNO
 discovery, language overrides and the editor workloads before attributing
 CPU, RAM or paging changes to this work.
+
+### Native menu and toolbar resource batching
+
+The six archived SS2 run 507 launches read 685,672 KiB from the suite,
+241,408 KiB from swap and 223,930 KiB from other disk regions. The
+32,268 KiB for libXm.so.3 is part of the last group. This shared
+library traffic also includes desktop activity and read-ahead.
+It cannot establish the cost of any individual widget.
+
+The panel now provides menu resources at creation, manages the completed
+bar once before realization and leaves popup management to the existing
+lazy caption pass. Both toolbar orientations use the same layout scratch
+space and compare actual gadget positions after geometry negotiation.
+The first 48 slots fit on the stack. Larger bars use a temporary allocation.
+
+From lo-replay/media251 run `python3 -IB check-panel-layout251.py` and
+`python3 -IB check-icon-upload251.py "$assets"` with the generated icon
+directory. Both host sanitizer probes passed. The Xt model covered
+24 menu combinations, a separator and both orientations with 0 through
+96 gadgets. Repeating a layout issued zero gadget moves and displacing
+one gadget issued one corrective move. This models resource calls only.
+The next integrated SPARC run needs real CDE menu traversal, shortcuts,
+disabled captions, popups, narrow and wide wrapping, side docking and
+editor workloads before estimating any paging or CPU change.

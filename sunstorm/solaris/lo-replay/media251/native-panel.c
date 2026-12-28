@@ -85,6 +85,58 @@ void *native_create(unsigned width,void **menu,void **tools) {
         XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
     return shell;
 }
+/* Read the current Motif dimensions on each layout. The scratch space
+   belongs to this invocation, including when Xt re-enters a callback. */
+struct layout251 {
+    WidgetList kids;
+    Cardinal count;
+    struct slot251 *slots,local[48];
+};
+static void measure_tools251(Widget box,struct layout251 *layout) {
+    Cardinal i;
+    Arg query[3];
+    Dimension w,h;
+    XtPointer tag;
+    XtVaGetValues(box,XmNchildren,&layout->kids,XmNnumChildren,&layout->count,NULL);
+    layout->slots=layout->count<=XtNumber(layout->local) ? layout->local :
+        (struct slot251*)XtCalloc(layout->count,sizeof(struct slot251));
+    XtSetArg(query[0],XmNwidth,&w);
+    XtSetArg(query[1],XmNheight,&h);
+    XtSetArg(query[2],XmNuserData,&tag);
+    for(i=0;i<layout->count;++i) {
+        struct slot251 *slot=layout->slots+i;
+        XtGetValues(layout->kids[i],query,XtNumber(query));
+        slot->width=w;
+        slot->height=h;
+        slot->boundary=(int)(long)tag;
+    }
+}
+static void free_layout251(struct layout251 *layout) {
+    if(layout->slots!=layout->local) XtFree((char*)layout->slots);
+}
+static void position_tools251(struct layout251 *layout) {
+    Cardinal i;
+    Position x,y;
+    Arg query[2],move[2];
+    Boolean managed=layout->count && XtIsManaged(layout->kids[0]);
+    XtSetArg(query[0],XmNx,&x);
+    XtSetArg(query[1],XmNy,&y);
+    for(i=0;i<layout->count;++i) {
+        struct slot251 *slot=layout->slots+i;
+        Widget kid=layout->kids[i];
+        if(managed) {
+            /* Compare after shell geometry negotiation, never against a
+               cached position from the previous resize. */
+            XtGetValues(kid,query,XtNumber(query));
+            if(x==slot->x+2 && y==slot->y+2) continue;
+        }
+        XtSetArg(move[0],XmNx,slot->x+2);
+        XtSetArg(move[1],XmNy,slot->y+2);
+        XtSetValues(kid,move,XtNumber(move));
+    }
+    free_layout251(layout);
+    if(layout->count && !managed) XtManageChildren(layout->kids,layout->count);
+}
 extern void native_command251(void *,const char *);
 extern void native_release_tools251(void *);
 struct toolbar251 {
@@ -128,22 +180,21 @@ int native_tool(void *handle,const char *label,int boundary,int id,const char *c
     return 1;
 }
 int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
-    WidgetList kids;
-    Cardinal n,i;
+    struct layout251 layout;
     Dimension menuHeight;
     Position toolsY;
-    struct slot251 *slots;
     int height;
     finish_icons251();
-    XtVaGetValues(tools,XmNchildren,&kids,XmNnumChildren,&n,NULL);
-    slots=(struct slot251*)XtCalloc(n,sizeof(*slots));
-    for(i=0;i<n;i++) {
-        Dimension w,h;
-        XtPointer tag;
-        XtVaGetValues(kids[i],XmNwidth,&w,XmNheight,&h,XmNuserData,&tag,NULL);
-        slots[i].width=w; slots[i].height=h; slots[i].boundary=(int)(long)tag;
+    if(!XtIsRealized(shell)) {
+        WidgetList headings;
+        Cardinal count;
+        /* populate() omits top-level separators. Only the bar is ready
+           here. Pulldowns and popups use manage_entries251 on demand. */
+        XtVaGetValues(menu,XmNchildren,&headings,XmNnumChildren,&count,NULL);
+        if(count) XtManageChildren(headings,count);
     }
-    height=wrap251(slots,n,width>4 ? width-4:1)+4;
+    measure_tools251(tools,&layout);
+    height=wrap251(layout.slots,layout.count,width>4 ? width-4:1)+4;
     /* The menu's geometry changes when the shell is realized. Measure
        the toolbar origin after Motif lays out the parent and the menu. */
     XtVaSetValues(shell,XtNwidth,width,NULL);
@@ -155,11 +206,7 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     XtVaGetValues(tools,XmNy,&toolsY,NULL);
     if(toolsY>menuHeight) menuHeight=toolsY;
     XtVaSetValues(shell,XtNheight,height+menuHeight,NULL);
-    for(i=0;i<n;i++)
-        XtVaSetValues(kids[i],XmNx,slots[i].x+2,XmNy,slots[i].y+2,NULL);
-    XtFree((char*)slots);
-    if(n && !XtIsManaged(kids[0])) XtManageChildren(kids,n);
-
+    position_tools251(&layout);
     XtVaGetValues(tools,XmNy,&toolsY,NULL);
     if(toolsY>menuHeight) menuHeight=toolsY;
     XtVaSetValues(shell,XtNheight,height+menuHeight,NULL);
@@ -172,39 +219,41 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
 void native_destroy(Widget shell) {finish_icons251();XtDestroyWidget(shell);}
 void native_add(Widget parent,const char *label,int cascade,int enabled,int kind,int checked,unsigned mnemonic,const char *shortcut,void *data) {
     Widget w;
-    unsigned char type=XmWORK_AREA;
-    XmString text;
-    XtVaGetValues(parent,XmNrowColumnType,&type,NULL);
-    if(!label) {XtVaCreateWidget("sep",xmSeparatorGadgetClass,parent,NULL); return;}
+    Arg args[6];
+    Cardinal n=0;
+    XmString text,acc=NULL;
+    if(!label) {XtCreateWidget("sep",xmSeparatorGadgetClass,parent,NULL,0); return;}
     text=XmStringCreateLocalized((char*)label);
+    XtSetArg(args[n],XmNlabelString,text); ++n;
+    XtSetArg(args[n],XmNsensitive,enabled ? True : False); ++n;
+    if(mnemonic) {
+        XtSetArg(args[n],XmNmnemonic,(KeySym)mnemonic); ++n;
+    }
+    /* Display the binding without installing a second shortcut grab. */
+    if(!cascade && shortcut && *shortcut) {
+        acc=XmStringCreateLocalized((char*)shortcut);
+        XtSetArg(args[n],XmNacceleratorText,acc); ++n;
+    }
     if(cascade) {
         Widget pane=enabled?XmCreatePulldownMenu(parent,"sub",NULL,0):NULL;
-        w=XtVaCreateWidget("menu",xmCascadeButtonWidgetClass,parent,
-            XmNsubMenuId,pane,XmNlabelString,text,NULL);
+        XtSetArg(args[n],XmNsubMenuId,pane); ++n;
+        w=XtCreateWidget("menu",xmCascadeButtonWidgetClass,parent,args,n);
         if(pane) {
             XtAddCallback(pane,XmNunmapCallback,queue_closed251,NULL);
             XtAddCallback(pane,XmNdestroyCallback,forget_closed251,NULL);
             XtAddCallback(w,XmNcascadingCallback,fill,(XtPointer)data);
         }
     } else if(kind) {
-        w=XtVaCreateWidget("choice",xmToggleButtonGadgetClass,parent,
-            XmNlabelString,text,XmNset,checked ? True : False,
-            XmNindicatorType,kind==2 ? XmONE_OF_MANY : XmN_OF_MANY,NULL);
+        XtSetArg(args[n],XmNset,checked ? True : False); ++n;
+        XtSetArg(args[n],XmNindicatorType,kind==2 ? XmONE_OF_MANY : XmN_OF_MANY); ++n;
+        w=XtCreateWidget("choice",xmToggleButtonGadgetClass,parent,args,n);
         if(enabled) XtAddCallback(w,XmNvalueChangedCallback,run,(XtPointer)data);
     } else {
-        w=XtVaCreateWidget("button",xmPushButtonGadgetClass,parent,XmNlabelString,text,NULL);
+        w=XtCreateWidget("button",xmPushButtonGadgetClass,parent,args,n);
         if(enabled) XtAddCallback(w,XmNactivateCallback,run,(XtPointer)data);
     }
     if(data) XtAddCallback(w,XmNdestroyCallback,release,(XtPointer)data);
-    if(mnemonic) XtVaSetValues(w,XmNmnemonic,(KeySym)mnemonic,NULL);
-    /* VCL owns the actual shortcuts, so avoid installing a second grab. */
-    if(!cascade && shortcut && *shortcut) {
-        XmString acc=XmStringCreateLocalized((char*)shortcut);
-        XtVaSetValues(w,XmNacceleratorText,acc,NULL);
-        XmStringFree(acc);
-    }
-    XtSetSensitive(w,enabled);
-    if(type==XmMENU_BAR) XtManageChild(w);
+    if(acc) XmStringFree(acc);
     XmStringFree(text);
 }
 /* Synchronous context menus share the lazy cascade callbacks above. */
@@ -307,25 +356,16 @@ void *native_strip(void **box) {
     return shell;
 }
 int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int height) {
-    WidgetList kids;
-    Cardinal count,i;
+    struct layout251 layout;
     int w;
-    struct slot251 *slots;
     if(height<40 || width<80) {
         if(XtIsRealized(shell)) XtUnmapWidget(shell);
         return 0;
     }
-    XtVaGetValues(box,XmNchildren,&kids,XmNnumChildren,&count,NULL);
-    slots=(struct slot251*)XtCalloc(count,sizeof(*slots));
-    for(i=0;i<count;++i) {
-        Dimension bw,bh;
-        XtPointer tag;
-        XtVaGetValues(kids[i],XmNwidth,&bw,XmNheight,&bh,XmNuserData,&tag,NULL);
-        slots[i].width=bw; slots[i].height=bh; slots[i].boundary=(int)(long)tag;
-    }
-    w=vertical251(slots,count,height-4)+4;
+    measure_tools251(box,&layout);
+    w=vertical251(layout.slots,layout.count,height-4)+4;
     if(w>width-48) {
-        XtFree((char*)slots);
+        free_layout251(&layout);
         if(XtIsRealized(shell)) XtUnmapWidget(shell);
         return 0;
     }
@@ -334,10 +374,7 @@ int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int 
         XtRealizeWidget(shell);
         XReparentWindow(display,XtWindow(shell),parent,x,y);
     }
-    for(i=0;i<count;++i)
-        XtVaSetValues(kids[i],XmNx,slots[i].x+2,XmNy,slots[i].y+2,NULL);
-    XtFree((char*)slots);
-    if(count && !XtIsManaged(kids[0])) XtManageChildren(kids,count);
+    position_tools251(&layout);
     XMoveResizeWindow(display,XtWindow(shell),x,y,w,height);
     XtMapWidget(shell);
     XFlush(display);
