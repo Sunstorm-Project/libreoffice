@@ -79,6 +79,13 @@ def commands(root,work,core,modules,details,live):
     runtime = Path('/tmp/share198.03ipFELS/shared/libstdc++.so.6')
     active = Path('/tmp/calc492.lLpML0lj/altered/isolated-isolated')
     return {
+        'panel':[here/'panel-batch251.py','/tmp/routes502.U72diDOw/plugin/trial/linked/objects.list',
+                 root/'icons',runtime,'/tmp/font197.Gdv6WLRU/shared',work/'panel'],
+        'startup':[here/'startup-batch251.py','build',root,work/'startup',base,
+                   '/tmp/idl344.CeuMR1ci/build/trial','/tmp/forward362.EC0yrGC4/trial',
+                   '/tmp/catalog413.TKgWsDC5/commands','/tmp/catalog310.sR20EE7q',
+                   '/tmp/types320.LoahRBNO','/tmp/buff141.ihLCmDyN',
+                   '/tmp/strings251.8QSSOG7c/control.so',core],
         'desktop':[here/'desktop-batch251.py','/src',root/'prior/media251',work/'desktop',
                    '--build','/tmp/check','/tmp/objects367.Ek26qYpA/release/desktop/commands',
                    base/'desktop/profile','--private','/tmp/heat415.vUD5QOyd/narrow/desktop',
@@ -88,14 +95,7 @@ def commands(root,work,core,modules,details,live):
         'editors':[here/'editor-batch251.py',work,base,'/tmp/lo-sdk251/usr',
                    '/tmp/desktop365.GucA3AC8/services.rdb',active,'/tmp/tables303.Uc8NhziL',
                    '/tmp/calc315.Wpw03J9t/pre','/tmp/formatter251.4KOWMLb4/demand/hint.o',
-                   runtime,'/tmp/streams438.Bahtn8zh/exact/engine-links',root/'uno508/inputs508.sha256'],
-        'panel':[here/'panel-batch251.py','/tmp/routes502.U72diDOw/plugin/trial/linked/objects.list',
-                 root/'icons',runtime,'/tmp/font197.Gdv6WLRU/shared',work/'panel'],
-        'startup':[here/'startup-batch251.py','build',root,work/'startup',base,
-                   '/tmp/idl344.CeuMR1ci/build/trial','/tmp/forward362.EC0yrGC4/trial',
-                   '/tmp/catalog413.TKgWsDC5/commands','/tmp/catalog310.sR20EE7q',
-                   '/tmp/types320.LoahRBNO','/tmp/buff141.ihLCmDyN',
-                   '/tmp/strings251.8QSSOG7c/control.so',core]}
+                   runtime,'/tmp/streams438.Bahtn8zh/exact/engine-links',root/'uno508/inputs508.sha256']}
 
 
 def build(work,core,modules,details,live):

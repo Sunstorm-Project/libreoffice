@@ -43,7 +43,8 @@ def compile_objects(paths, assets, root):
     control,trial = root/'control',root/'trial'
     for folder in control,trial:
         folder.mkdir()
-    for file in ('native-panel.c','native-panel.cxx'):
+    # Keep the pixmap helper beside its generated, kit-verified icon table.
+    for file in ('native-panel.c','native-panel.cxx','icon-pixmap251.h'):
         shutil.copyfile(here/file,trial/file)
     shutil.copyfile(assets/'icons251.h',trial/'icons251.h')
     for script,args in [('native-gen251.py',['--display',src['native-saldisp.o']/'gen251/saldisp.cxx']),('fill-panel251.py',[])]:
