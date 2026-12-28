@@ -22,8 +22,8 @@ prior_icons = {
     'icon-index251.hxx':'af5292697960a2d9a9830336435d55b1741f83626533e9365ae144bb946557bc',
 }
 form_unit = 'motif-builder251'
-changed = {form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
-unchanged = {'fontcache', 'loadenv', 'pathoptions'}
+changed = {'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+unchanged = {'substitutepathvars', 'fontcache', 'loadenv', 'pathoptions'}
 
 
 def unit_key(stem, file):
@@ -66,6 +66,7 @@ def sources(src, prior, out, archive):
         header.parent.mkdir(parents=True)
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
         desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
+        runpy.run_path(str(recipes/'metadata-demand251.py'))['apply'](src,root/'changed')
         subprocess.run([sys.executable,'-IB',recipes/'path-storage251.py',src,root/'changed'],
                        check=True)
         subprocess.run([sys.executable,'-IB',here/'indexed-icons251.py','--source-only',src,

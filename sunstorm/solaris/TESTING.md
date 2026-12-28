@@ -23240,3 +23240,28 @@ specific getters and adds XFreeColors. The real SPARC relink must prove
 this against the archived plugin. Check all three menubars, nested menus,
 context menus, cancellation, keyboard dispatch and teardown in Solaris.
 No guest paging or time savings have been measured for this change.
+
+### New document metadata before first XML use
+
+Run `python3 -IB check-metadata-demand251.py LO_SOURCE` and
+`python3 -IB check-desktop-batch251.py LO_SOURCE images_colibre.zip`
+from media251. The sanitizer fixture executes generated branches with
+host substitutes for UNO. Creating, editing and cloning scalar metadata
+and replacing statistics required zero XML document creations in the
+fixture. The first request for XML replayed entries in insertion order.
+Injected failures at document creation, parent creation, text replay
+and statistics replay left the pending values available for retry.
+The checks also covered deletion and reinsertion, duplicate attributes,
+an empty statistics element, independent clones and text requiring
+provider conversion. Four altered source inputs were rejected.
+
+The paired desktop fixture checked nine compiler routes against the
+508 control. Only the document metadata object was added to this batch.
+The generated path substitution source remained identical.
+
+The SPARC compile, ABI check and runtime round trip remain outstanding.
+For each editor compare fresh document properties before and after save,
+including a changed author, title, keywords and statistics. Reopen imported
+files with unknown XML fields and duplicate elements and check preservation.
+Trace first XML use separately from metadata initialization because other
+callers can load the same provider. No RAM or paging reduction is credited.

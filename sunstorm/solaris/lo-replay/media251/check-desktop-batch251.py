@@ -37,6 +37,7 @@ with TemporaryDirectory() as tmp:
     names = [line.split()[0] for line in (here/'desktop-overlay251.list').read_text().splitlines()]
     names.extend('objects/'+unit+'.o' for unit in (here/'desktop-o2251.list').read_text().splitlines())
     names.append('objects/framework/source/services/pathsettings.o')
+    names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     (profile/'body').write_text('\n'.join(names)+'\n')
     commands = root/'commands'
     selected = {}
@@ -95,10 +96,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2)
-    assert len(seen)==16 and len((out/'objects.tsv').read_text().splitlines())==8
+    assert len(seen)==18 and len((out/'objects.tsv').read_text().splitlines())==9
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Eight paired routes, stale control rejection and private profile copy passed')
+    print('Nine paired routes, stale control rejection and private profile copy passed')

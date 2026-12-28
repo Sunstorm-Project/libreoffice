@@ -23,7 +23,9 @@ class Source:
 
 def metadata(text):
     s = Source(text)
-    s.change('#include <map>', '#include <array>\n#include <string_view>')
+    s.change('#include <map>', '#include <array>\n#include <memory>\n#include <string_view>')
+    anchor = 'class SfxDocumentMetaData:'
+    s.change(anchor, Path(__file__).with_name('metadata-pending251.inc').read_text()+'\n'+anchor)
     tags = s.section('const char* const s_stdMeta[]', 'constexpr OUStringLiteral s_nsXLink')
     single = re.findall(r'^    "((?:meta|dc):[-a-z]+)",', tags, re.M)
     multiple = re.findall(r'^constexpr OUString \w+ = u"((?:meta|dc):[-a-z]+)"_ustr;', tags, re.M)
@@ -49,7 +51,8 @@ size_t slot251(std::u16string_view name, bool list)
     std::array<Node251, 22> m_meta;
     std::array<std::vector<Node251>, 5> m_metaList;
     Node251 parent251(const css::uno::Reference<css::xml::dom::XDocument>& i_xDoc);
-    void ensureDocument251();
+    std::unique_ptr<PendingMeta251> m_pending251;
+    void ensureDocument251(std::unique_lock<std::mutex>& guard);
     void index251();
     /// User-defined properties
 ''')
@@ -79,7 +82,7 @@ size_t slot251(std::u16string_view name, bool list)
 
 // Called under the existing document mutex. Publish only a complete pair.
 // Do not reset pending attributes, user properties or listeners here.
-void SfxDocumentMetaData::ensureDocument251()
+void SfxDocumentMetaData::ensureDocument251(std::unique_lock<std::mutex>& guard)
 {
     if (m_xDoc.is())
         return;
@@ -87,6 +90,23 @@ void SfxDocumentMetaData::ensureDocument251()
     auto parent = parent251(doc);
     m_xDoc = std::move(doc);
     m_xParent = std::move(parent);
+    if (!m_pending251) return;
+    // Reuse the regular DOM setters while holding the same lock. These
+    // internal helpers never send modification notifications.
+    try {
+        for (const auto& entry : m_pending251->elements) {
+            if (entry.second.isEmpty())
+                updateElement(guard, entry.first, &m_pending251->statistics);
+            else
+                setMetaText(guard, entry.first, entry.second);
+        }
+    } catch (...) {
+        m_meta = {};
+        m_xParent.clear();
+        m_xDoc.clear();
+        throw;
+    }
+    m_pending251.reset();
 }
 
 void SfxDocumentMetaData::index251()
@@ -145,15 +165,73 @@ void SfxDocumentMetaData::index251()
         m_isModified = false;
         m_isInitialized = true;
         return;''')
-    for line, extra in [('                xNode.set(m_xDoc->createElementNS', '                ensureDocument251();\n'),
-                        ('        // insert new meta data nodes', '        if (i_rValue.hasElements())\n            ensureDocument251();\n')]:
-        s.change(line, extra + line)
-    s.change('        if (nullptr != i_pAttrs) {', '        if (nullptr != i_pAttrs) {\n            ensureDocument251();')
+    # Scalar reads and writes do not need a DOM until a caller requests
+    # a list, an XML operation or text requiring provider conversion.
+    line = '    css::uno::Reference<css::xml::dom::XNode> xNode = m_meta[slot251(name, false)];'
+    s.change(line+'\n    return (xNode.is())', '''    if (!m_xDoc.is())
+        return m_pending251 ? m_pending251->get(name) : OUString();
+''' + line + '\n    return (xNode.is())')
+    s.change(line+'\n\n    try {\n        if (i_rValue.isEmpty())', '''    try {
+        const auto slot = slot251(name, false);
+        if (!m_xDoc.is()) {
+            if (PendingMeta251::plain(i_rValue)) {
+                if (!m_pending251) {
+                    if (i_rValue.isEmpty()) return false;
+                    m_pending251 = std::make_unique<PendingMeta251>();
+                }
+                return m_pending251->set(name, i_rValue);
+            }
+            ensureDocument251(rGuard);
+        }
+        Node251 xNode = m_meta[slot];
+        if (i_rValue.isEmpty())''')
+    start = s.text.index('SfxDocumentMetaData::setMetaText(')
+    end = s.text.index('SfxDocumentMetaData::setMetaTextAndNotify(',start)
+    body = s.text[start:end]
+    if body.count('m_meta[slot251(name, false)]') != 2:
+        raise ValueError('unexpected document text updates')
+    s.change(body,body.replace('m_meta[slot251(name, false)]','m_meta[slot]'))
+    s.change(line+'\n    if (xNode.is()) {', '''    if (!m_xDoc.is())
+        return m_pending251 && name == u"meta:document-statistic"
+            ? m_pending251->attribute(i_attr) : OUString();
+''' + line + '\n    if (xNode.is()) {')
+    marker = '        updateElement(g, u"meta:document-statistic"_ustr, &attributes);'
+    s.change(marker, '''        if (!m_xDoc.is()) {
+            if (!m_pending251) m_pending251 = std::make_unique<PendingMeta251>();
+            m_pending251->replaceStatistics(std::move(attributes));
+        } else {
+    ''' + marker + '\n        }')
+    s.change('        // insert new meta data nodes',
+             '        if (i_rValue.hasElements())\n            ensureDocument251(rGuard);\n        // insert new meta data nodes')
+    s.change('    m_xDoc = i_xDoc;', '    m_pending251.reset();\n    m_xDoc = i_xDoc;')
+    s.change('    m_xDoc.clear();\n    m_xUserDefined.clear();',
+             '    m_xDoc.clear();\n    m_pending251.reset();\n    m_xUserDefined.clear();')
+    s.change('        m_xDoc.clear();\n        m_xUserDefined.clear();',
+             '        m_xDoc.clear();\n        m_pending251.reset();\n        m_xUserDefined.clear();')
+    marker = '    // NB: do not copy the modification listeners, only DOM'
+    s.change(marker, '''    // A fresh clone has no listeners and starts unmodified. Keep
+    // attributes requiring serialization and external property bags
+    // on the ordinary deep-copy path.
+    if (!m_xDoc.is() && !m_xUserDefined.is() && m_TemplateName.isEmpty()
+        && m_TemplateURL.isEmpty() && !isValidDateTime(m_TemplateDate)
+        && m_AutoloadURL.isEmpty() && !m_AutoloadSecs && m_DefaultTarget.isEmpty()) {
+        if (m_pending251)
+            pNew->m_pending251 = std::make_unique<PendingMeta251>(*m_pending251);
+        return css::uno::Reference<css::util::XCloneable>(pNew);
+    }
+
+''' + marker)
     bag = s.section('    createUserDefined(g);\n    const css::uno::Reference<css::beans::XPropertySet> xPSet', '    // update elements with attributes')
-    s.change(bag, '''    ensureDocument251();
+    s.change(bag, '''    ensureDocument251(g);
     if (m_xUserDefined.is())
     {
 ''' + indent(bag[bag.index('\n')+1:].rstrip(), '    ') + '\n    }\n\n')
+    stats = '    ::std::vector<css::beans::NamedValue> stats;'
+    s.change(stats, '''    if (!m_xDoc.is() && (!m_pending251 || m_pending251->statistics.empty()))
+        return {};
+''' + stats)
+    if s.text.count('updateElement(') != 10:
+        raise ValueError('review new metadata element writers before deferral')
     return s.text
 
 

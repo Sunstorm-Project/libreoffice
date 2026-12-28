@@ -2,6 +2,8 @@
 // Generated method bodies run against instrumented host stand-ins for UNO.
 #include <algorithm>
 #include <array>
+#include <memory>
+#include <mutex>
 #include <cassert>
 #include <iostream>
 #include <string>
@@ -12,6 +14,7 @@ struct OUString : View {
     using View::View;
     constexpr OUString(View value) : View(value) {}
     constexpr OUString() = default;
+    bool isEmpty() const { return empty(); }
     int getLength() const { return int(size()); }
     bool equalsIgnoreAsciiCase(View rhs) const {
         return std::equal(begin(),end(),rhs.begin(),rhs.end(),[](auto left, auto right){
@@ -27,6 +30,7 @@ struct Ref {
     explicit Ref(Node* p) : ptr(p) {}
     Ref(Ref other, int);
     Node* operator->() const { return ptr; }
+    void clear() { ptr = nullptr; }
     bool is() const { return ptr; }
 };
 int visits;
@@ -48,6 +52,7 @@ namespace css::uno {
 }
 constexpr View s_nsDC = u"DC", s_nsODFMeta = u"META";
 @FIELDS@
+@PENDING@
 struct SfxDocumentMetaData {
     using Node251 = Ref;
     Ref m_xDoc, m_xParent;
@@ -56,6 +61,8 @@ struct SfxDocumentMetaData {
     std::array<std::vector<Ref>,5> m_metaList;
     int builds = 0, fail = 0;
     Ref createDOM() {
+        emitted.clear();
+        attrs.clear();
         ++builds;
         if (fail == 1) throw 1;
         return Ref(&doc);
@@ -65,11 +72,101 @@ struct SfxDocumentMetaData {
         if (fail == 2) throw 2;
         return Ref(&parent);
     }
-    void ensureDocument251();
+    using Guard = std::unique_lock<std::mutex>;
+    using Pairs = PendingMeta251::Pairs;
+    std::unique_ptr<PendingMeta251> m_pending251;
+    Pairs emitted, attrs;
+    Ref m_xUserDefined;
+    OUString m_TemplateName, m_TemplateURL, m_AutoloadURL, m_DefaultTarget;
+    int m_TemplateDate = 0, m_AutoloadSecs = 0;
+    bool isValidDateTime(int d) { return d != 0; }
+    bool clone(SfxDocumentMetaData* pNew) {
+@CLONE@
+            return true;
+        }
+        return false;
+    }
+    void ensureDocument251(Guard&);
+    bool setMetaText(Guard& rGuard, OUString name, OUString i_rValue) {
+@WRITE@
+        assert(m_xDoc.is());
+        if (fail == 3 && !emitted.empty()) throw 3;
+        emitted.emplace_back(name,i_rValue);
+        m_meta[slot] = Ref(&parent);
+        return true;
+    }
+    void updateElement(Guard&, OUString name, const Pairs* attributes) {
+        assert(m_xDoc.is());
+        if (fail == 4) throw 4;
+        emitted.emplace_back(name,OUString());
+        attrs = *attributes;
+    }
+    void stats(Guard& g, Pairs attributes) {
+@STATS@
+    }
+    OUString read(View name) {
+@READ@
+        throw 5;
+    }
+    OUString attr(OUString name, OUString i_attr) {
+@ATTR@
+        throw 6;
+    }
+
     void index251();
 };
 @INDEX@
+void pending() {
+    std::mutex mutex;
+    std::unique_lock guard(mutex);
+    SfxDocumentMetaData doc, copy;
+    constexpr auto title = u"dc:title"_ustr, author = u"dc:creator"_ustr;
+    constexpr auto stats = u"meta:document-statistic"_ustr, pages = u"meta:page-count"_ustr;
+    assert(!doc.setMetaText(guard,title,{}) && !doc.m_pending251);
+    assert(doc.setMetaText(guard,title,u"first"));
+    assert(!doc.setMetaText(guard,title,u"first"));
+    assert(doc.setMetaText(guard,title,u"second"));
+    assert(doc.read(title)==u"second");
+    doc.stats(guard,{});
+    assert(doc.m_pending251->elements.back().first==stats);
+    assert(doc.setMetaText(guard,author,u"A & B"));
+    assert(doc.setMetaText(guard,title,{}));
+    assert(doc.read(title).empty());
+    assert(doc.setMetaText(guard,title,u"third"));
+    doc.stats(guard,{{pages,u"7"},{pages,u"8"}});
+    assert(doc.attr(stats,pages)==u"8" && doc.attr(title,pages).empty());
+    assert(doc.clone(&copy));
+    assert(copy.setMetaText(guard,title,u"copy"));
+    copy.stats(guard,{});
+    assert(copy.attr(stats,pages).empty() && doc.attr(stats,pages)==u"8");
+    assert(doc.read(title)==u"third" && !doc.builds && !copy.builds);
+    doc.m_AutoloadSecs = 1;
+    assert(!doc.clone(&copy));
+    doc.m_AutoloadSecs = 0;
+    for (int failure : {1,2,3,4}) {
+        doc.fail = failure;
+        try { doc.ensureDocument251(guard); assert(false); }
+        catch (int e) { assert(e == failure); }
+        assert(!doc.m_xDoc.is() && !doc.m_xParent.is());
+        for (auto& ref : doc.m_meta) assert(!ref.is());
+        assert(doc.read(title)==u"third" && doc.attr(stats,pages)==u"8");
+    }
+    doc.fail = 0;
+    doc.ensureDocument251(guard);
+    doc.ensureDocument251(guard);
+    assert(!doc.m_pending251 && !doc.clone(&copy) && doc.builds==5);
+    assert((doc.emitted==PendingMeta251::Pairs{{author,u"A & B"},{title,u"third"},{stats,{}}}));
+    assert(doc.attrs.size()==2 && doc.attrs.back().second==u"8");
+    assert(!PendingMeta251::plain(u"a\0b"_ustr));
+    assert(!PendingMeta251::plain(u"\U0001f30d"_ustr));
+    assert(copy.setMetaText(guard,title,u"line\nbreak"));
+    assert(copy.builds==1 && copy.emitted.size()==4 && !copy.m_pending251);
+    assert(copy.emitted[2].first==stats && copy.attrs.empty());
+    std::cout << "Deferred metadata, clone independence, ordered replay and retry passed\n";
+}
 void metadata() {
+    std::mutex mutex;
+    std::unique_lock guard(mutex);
     SfxDocumentMetaData doc;
     for (size_t i=0; i<std::size(fields251); ++i) {
         assert(slot251(fields251[i], i>=22) == (i>=22 ? i-22 : i));
@@ -79,13 +176,13 @@ void metadata() {
     assert(doc.builds == 0 && !doc.m_xParent.is());
     for (int i : {1,2}) {
         doc.fail = i;
-        try { doc.ensureDocument251(); assert(false); }
+        try { doc.ensureDocument251(guard); assert(false); }
         catch (int e) { assert(e == i); }
         assert(!doc.m_xDoc.is() && !doc.m_xParent.is());
     }
     doc.fail = 0;
-    doc.ensureDocument251();
-    doc.ensureDocument251();
+    doc.ensureDocument251(guard);
+    doc.ensureDocument251(guard);
     assert(doc.builds == 3 && doc.m_xDoc.is() && doc.m_xParent.is());
     std::vector<Node> nodes;
     for (auto name : fields251) {
@@ -194,4 +291,4 @@ void paths() {
     assert(obj.conversions==2);
     std::cout << "20 names, reverse order, reinitialization, failure and reuse passed\n";
 }
-int main() { metadata(); paths(); }
+int main() { pending(); metadata(); paths(); }

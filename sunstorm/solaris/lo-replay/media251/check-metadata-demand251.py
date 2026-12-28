@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise generated metadata indexing and first-use paths with host fixtures."""
 from pathlib import Path
+from textwrap import indent
 import runpy
 import subprocess
 import sys
@@ -25,16 +26,25 @@ def test(src):
             continue
         raise AssertionError(anchor)
     for text, token, count in [
-        (doc,'ensureDocument251();',5), (doc,'createUserDefined(g);',2),
+        (doc,'ensureDocument251(',5), (doc,'m_pending251.reset();',4), (doc,'createUserDefined(g);',2),
         (doc,'init(g, createDOM());',0), (doc,'getChildNodeListByName(',0),
         (doc,'updateUserDefinedAndAttributes(g);',2),
         (paths,'value251(nIndex)',2), (paths,'m_pathReady251 = false;',2),
         (paths,'m_aPreDefVarMap',0), (paths,'m_FixedVarNames',0)]:
         if text.count(token) != count:
             raise ValueError((token,text.count(token)))
+    def method(name, first, last):
+        return section(doc[doc.index('SfxDocumentMetaData::'+name+'('):],first,last)
+
     items = {
+        'PENDING': section(doc,'struct PendingMeta251 {','class SfxDocumentMetaData:'),
+        'WRITE': method('setMetaText','        const auto slot =','        Node251 xNode'),
+        'READ': method('getMetaText','    if (!m_xDoc.is())','    css::uno::Reference'),
+        'ATTR': method('getMetaAttr','    if (!m_xDoc.is())','    css::uno::Reference'),
+        'STATS': method('setDocumentStatistics','        if (!m_xDoc.is())','\n    }\n    setModified(true);'),
+        'CLONE': method('createClone','    if (!m_xDoc.is()', '        return css::uno::Reference'),
         'FIELDS': section(doc,'constexpr std::u16string_view fields251','constexpr OUStringLiteral s_nsXLink'),
-        'INDEX': section(doc,'void SfxDocumentMetaData::ensureDocument251()', '// initialize state from DOM tree'),
+        'INDEX': section(doc,'void SfxDocumentMetaData::ensureDocument251(', '// initialize state from DOM tree'),
         'VARIABLES': section(paths,'enum PreDefVariable','typedef comphelper::'),
         'ORDER': section(paths,'std::array<ReSubstFixedVarOrder','\n};'),
         'INITIALIZE': section(paths,'void SubstitutePathVariables::impl_initialize()', 'void SAL_CALL SubstitutePathVariables::initialize'),
@@ -46,7 +56,7 @@ def test(src):
         token = '@'+key+'@'
         if text.count(token)!=1:
             raise ValueError(token)
-        text = text.replace(token,code)
+        text = text.replace(token,indent(code, '    ') if key in ('READ','ATTR','CLONE') else code)
     with tempfile.TemporaryDirectory() as tmp:
         source, exe = Path(tmp)/'test.cxx', Path(tmp)/'test'
         source.write_text(text)
@@ -100,4 +110,5 @@ def audit(previous, current):
 
 if __name__ == '__main__':
     test(Path(sys.argv[1]))
-    audit(*map(Path,sys.argv[2:]))
+    if sys.argv[2:]:
+        audit(*map(Path,sys.argv[2:]))
