@@ -7,6 +7,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#if defined(__sun) || defined(SST_SOLARIS7)
+extern "C" int bibliographyTemp251(char*) asm("mkstemp");
+#endif
+
 namespace {
 namespace bibliography251 {
 using std::string;
@@ -27,7 +31,12 @@ bool install(const string& source, const string& dest)
     int in = open(source.c_str(), O_RDONLY);
     if (in < 0)
         return false;
+#if defined(__sun) || defined(SST_SOLARIS7)
+    // As in the preview store, bypass the newer SDK's mkstemp64 redirect.
+    int out = bibliographyTemp251(tmp.data());
+#else
     int out = mkstemp(tmp.data());
+#endif
     if (out < 0)
     {
         close(in);
