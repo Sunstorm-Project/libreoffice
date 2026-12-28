@@ -124,8 +124,11 @@ with tempfile.TemporaryDirectory() as tmp:
     for file in src.iterdir():
         if file.suffix in ('.hxx','.cxx','.inc'):
             shutil.copyfile(file,root/file.name)
-    for step in ('leaves','reader','records','children','templates'):
+    shutil.copytree(src/'xmlreader',root/'xmlreader')
+    for step in ('leaves','reader','records','children','templates','spans'):
         subprocess.run([sys.executable,'-IB',Path(__file__).with_name('config-'+step+'251.py'),root],check=True)
     subprocess.run([sys.executable,'-IB',Path(__file__).with_name('registry-common251.py'),
                     root,registry/'main.xcd'],check=True)
     replay(root,registry)
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("check-config-spans251.py")))["check"](src,root,registry)

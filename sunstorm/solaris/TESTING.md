@@ -23018,3 +23018,18 @@ trees, recursive lookup during a failed load, rollback and retry. The
 record, reader and child lifetime fixtures passed in the same host batch.
 These counts describe an isolated replay. Interleaved registry activity
 can change the hit rate. SPARC build, memory and disk effects remain open.
+
+### Mapped registry admission
+
+The template replay also invokes `check-config-spans251.py`. It extracts
+the schema and record validation loops from both versions of the private
+XML reader. For the 994 mapped bodies in package 508, instrumented
+prefix comparisons fell from 105,725 to 14,867. Both versions admitted
+the same bodies. All truncations and single-byte substitutions of the
+tag fixtures agreed in schema, nested and flat modes under ASan and
+UBSan. These are source-level comparisons across the package, including
+optional files. They do not measure CPU time or imply every body is
+read during startup. The registry parser also fetches the resolved
+template name once per marked row and shares it across marker checks,
+source checks and group construction. Verify the complete reader and
+parser together in the next SPARC build.
