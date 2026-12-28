@@ -22805,3 +22805,35 @@ final text and PLT ranges and the ordered relocation destinations,
 names and symbol attributes against that replay. Use a host Python
 with Capstone available in isolated mode. Replaying plain508 against
 the privately modified build 508 clone matched all eleven libraries.
+
+### Construct configuration result sequences on demand
+
+The config-leaves batch now applies config-records251.py after the
+indexed value reader. Pending schema, type and filter records keep the
+standard sequence inactive until a successful full projection. The
+group owns the engagement flag and destroys the value on publication,
+layer changes, first type handoff and teardown. Partial projections
+return their own result directly. Retain the independent field bounds
+and schema checks, layer precedence and ordinary descriptor resolution.
+Later layer records use the same page allocator as other config nodes.
+On SPARC the 238 label updates fit in 250 slots of 16 bytes per page.
+This estimate assumes the packed group size assertions pass.
+
+Run these host fixtures with the archived 508 configmgr/source and the
+matching installed share/registry.
+
+    python3 -IB check-config-records251.py "$source" "$registry"
+    python3 -IB check-config-reader251.py "$source" "$registry"
+    python3 -IB check-config-children251.py "$source"
+
+The sanitizer comparison used all 243 filters, 185 types and 238
+localized labels matched by filter name. It exercised projections,
+a malformed span and retry, first and repeated reads, invalidation,
+publication and destruction while cached. Empty result constructions
+in the model fell from 666 to zero on admission and from 185 to zero
+during URL projection. Empty UNO sequences normally share storage.
+These are avoided constructor calls, not 851 heap allocations. The
+reader and child tests also passed and all five overlays composed
+on the saved source. Rebuild all configuration units and run real UNO
+discovery, language overrides and the editor workloads before attributing
+CPU, RAM or paging changes to this work.
