@@ -23530,3 +23530,26 @@ used per-widget dlsym calls and did not match the hook symbols in the
 actual 508 object. The cross-build must still reproduce that object.
 The pre-461 property comparison and all sixteen paired desktop routes
 passed on the host. Native mounting and SPARC memory remain unverified.
+
+### SS2 pressure comparison with maximized editors
+
+Run pressure-curve251.py with --maximized and the same arguments as the
+four-size comparison above. This selects the maximized navigation and
+17 content probes for every guest. The original window geometry remains
+the default for the older captures. Keep the stopped base disk unchanged
+and use independent overlays and identical launch policies at every size.
+Record qemu-img info after stopping each guest, before removing its
+overlay. Keep the run directories in place through verification.
+
+Each application now has separate open and reopen rows. Their six rows
+partition startup and overlap the editor and total rows. Opening after a
+different editor can reuse resident mappings, so this is not a cold-cache
+comparison. Compare 16 MiB against a second 16 MiB session before
+attributing a small difference to a code change. Other sizes diagnose
+pressure only.
+
+The Mac replay of archived QEMU sessions 503, 505 and 507 matched all
+17 maximized probes per session. Combining the six rows reproduced each
+startup group exactly. Total reads reproduced 1075.089, 1118.469 and
+1124.033 MiB respectively. These checks exercise the analysis against
+existing captures and do not measure a new package.
