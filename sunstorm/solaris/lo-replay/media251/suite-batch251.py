@@ -79,13 +79,13 @@ def commands(root,work,core,modules,details,live):
     runtime = Path('/tmp/share198.03ipFELS/shared/libstdc++.so.6')
     active = Path('/tmp/calc492.lLpML0lj/altered/isolated-isolated')
     return {
-        'panel':[here/'panel-batch251.py','/tmp/routes502.U72diDOw/plugin/trial/linked/objects.list',
-                 root/'icons',runtime,'/tmp/font197.Gdv6WLRU/shared',work/'panel'],
         'startup':[here/'startup-batch251.py','build',root,work/'startup',base,
                    '/tmp/idl344.CeuMR1ci/build/trial','/tmp/forward362.EC0yrGC4/trial',
                    '/tmp/catalog413.TKgWsDC5/commands','/tmp/catalog310.sR20EE7q',
                    '/tmp/types320.LoahRBNO','/tmp/buff141.ihLCmDyN',
                    '/tmp/strings251.8QSSOG7c/control.so',core],
+        'panel':[here/'panel-batch251.py','/tmp/routes502.U72diDOw/plugin/trial/linked/objects.list',
+                 root/'icons',runtime,'/tmp/font197.Gdv6WLRU/shared',work/'panel'],
         'desktop':[here/'desktop-batch251.py','/src',root/'prior/media251',work/'desktop',
                    '--build','/tmp/check','/tmp/objects367.Ek26qYpA/release/desktop/commands',
                    base/'desktop/profile','--private','/tmp/heat415.vUD5QOyd/narrow/desktop',

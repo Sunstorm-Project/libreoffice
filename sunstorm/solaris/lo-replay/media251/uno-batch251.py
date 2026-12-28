@@ -214,7 +214,7 @@ def build(ref, out, reader, manager, commands, service, bases, previous):
     recipes = out/'recipes'
     recipes.mkdir()
     for leaf in ('service-unwind251.sh','type-directory251.py','uno-link251.inc',
-                 'inherited-names251.py','inherited-types251.list','registry-words251.py',
+                 'inherited-names251.py','inherited-names251.inc','inherited-types251.list','registry-words251.py',
                  'desktop-objects251.py','readonly-frames251.ld'):
         shutil.copyfile(here/leaf,recipes/leaf)
     shutil.copyfile(ref/'type-directory251.inc',recipes/'type-directory251.inc')
