@@ -19,6 +19,7 @@ def inputs_manifest(inputs, batch, received, kit):
     require((kit/'REVISION').read_bytes()==(received/'REVISION').read_bytes()
             and (received/'inputs.tsv').read_text().splitlines()[0].split('\t')[0]
                 ==digest(kit/'SHA256SUMS'), 'build kit does not match returned files')
+    runpy.run_path(str(here/'desktop-batch251.py'))['verify_receipt'](received/'desktop/objects.tsv')
     changes = batch['verify'](received/'startup',inputs,installed=True)
     editors['verify'](received/'editors',inputs,True)
     plugin = 'libvclplug_genlo.so'

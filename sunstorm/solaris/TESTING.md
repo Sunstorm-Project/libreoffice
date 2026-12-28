@@ -23418,3 +23418,15 @@ Pending SPARC checks include all sixteen paired objects, export and link
 contracts, edit and save-as, reopened titles and document properties,
 and preservation of the remote content prompt. No target savings are
 attributed to these changes yet.
+
+### Desktop batch control inputs
+
+The host replay used the saved 508 desktop link body, compiler log and
+16 selected SPARC relocatable objects. The inventory contained 1,194
+custom entries. All 14 gbuild commands resolved, with two additional
+native objects. The build checks the control set before generating
+sources and the host checks it again in the returned object list.
+A simulated receipt passed. Missing, reordered, duplicated, unchanged
+and malformed replacements were rejected. This checks provenance of
+the controls and receipt structure only. Trial byte identity still
+requires the paired cross-build. No guest or paging result was obtained.

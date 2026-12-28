@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Replay the desktop text and path changes against a verified prior profile."""
 import argparse
+from hashlib import sha256
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import os
@@ -111,6 +112,32 @@ def sources(src, prior, out, archive):
     return units
 
 
+def check_controls(rows):
+    # Sorted sha256sum records for the selected objects in the 508 profile.
+    manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
+    if sha256(manifest.encode()).hexdigest()!='f6b30dcd16859ca58d83d80d4f168da3192365b46ffd65a1478f19b6a4da59db':
+        raise ValueError('desktop control set differs from 508')
+
+
+def preflight(profile, commands):
+    if (digest(profile/'body')!='72a7333c560806d74695154b070d78ddba083c2cfc2effaf2ff0bf8d44af4a43'
+            or digest(commands)!='13990303089df5b1e89d27ca023f154eb443c842630005653de7e0c2e2fc6e01'):
+        raise ValueError('desktop link inputs or compiler log differ from 508')
+    _, inventory = desktop['inventory'](profile)
+    names = sorted(name for name,(stem,file,_) in inventory.items() if unit_key(stem,file) in changed)
+    check_controls((name,digest(profile/name)) for name in names)
+
+
+def verify_receipt(receipt):
+    rows = []
+    for line in receipt.read_text().splitlines():
+        old,new,name = line.split('\t')
+        if not re.fullmatch('[0-9a-f]{64}',new) or old==new:
+            raise ValueError(('invalid desktop replacement',name))
+        rows.append((name,old))
+    check_controls(rows)
+
+
 def rebuild(src, build, commands, profile, out, units, jobs):
     # Reject links before making a copy rather than following an external
     # target while populating the next profile.
@@ -190,6 +217,9 @@ if __name__=='__main__':
     args=parser.parse_args()
     if args.build and args.out.is_relative_to(args.build[2]):
         parser.error('output must be outside the prior profile')
+    if args.build:
+        preflight(args.build[2],args.build[1])
     units=sources(args.src,args.prior_media,args.out,args.archive)
     if args.build:
         rebuild(args.src,*args.build,args.out,units,args.jobs)
+        verify_receipt(args.out/'objects.tsv')
