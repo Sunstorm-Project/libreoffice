@@ -32,6 +32,20 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
+def package_inputs(manifest):
+    # The pinned receipt covers both the package inputs and the sibling SDK.
+    require(digest(manifest)==prior['inputs508.sha256'], 'wrong package 508 input manifest')
+    result = {}
+    for line in manifest.read_text().splitlines():
+        value, name = line.split('  ',1)
+        if name.startswith('toolchain/'):
+            continue
+        key = Path(name).relative_to('inputs508')
+        require(key not in result, ('duplicate package input',key))
+        result[key] = value
+    return result
+
+
 def inputs():
     yield 'runtime/standard/shared/libstdc++.so.6'
     yield 'base/libreoffice/program/'+cppu
@@ -69,10 +83,10 @@ def validate(ref):
         require(digest(ref/rel)==h, ('changed reference',rel))
     def hashes(path):
         return {name:h for h,name in (line.split('  ',1) for line in path.read_text().splitlines())}
-    stock = hashes(ref/'inputs508.sha256')
+    stock = package_inputs(ref/'inputs508.sha256')
     shipped = hashes(ref/'build508/SHA256SUMS')
     for rel in inputs():
-        require(digest(ref/'inputs508'/rel)==stock['inputs508/'+rel],rel)
+        require(digest(ref/'inputs508'/rel)==stock[Path(rel)],rel)
     for name in (*xml,'types.rdb','types/offapi.rdb',cppu,helper):
         require(digest(ref/'program'/name)==shipped[str(program/name)],name)
     root = ref/'inputs508'

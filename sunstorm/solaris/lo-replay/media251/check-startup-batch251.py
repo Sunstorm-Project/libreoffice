@@ -44,7 +44,9 @@ with tempfile.TemporaryDirectory() as tmp:
     files = {p.relative_to(root):digest(p) for p in inputs.rglob('*') if p.is_file()}
     index = root/'inputs508.sha256'
     write(index,''.join(f'{h}  {k}\n' for k,h in sorted(files.items())).encode())
+    write(index,index.read_bytes()+b'0'*64+b'  toolchain/dt/lib/libXm.so.3\n')
     batch['uno']['prior'][index.name] = digest(index)
+    assert batch['uno']['package_inputs'](index)=={p.relative_to('inputs508'):h for p,h in files.items()}
     stage = batch['stage']
     second = out/'documents/changes/SHA256SUMS'
     good = second.read_bytes()

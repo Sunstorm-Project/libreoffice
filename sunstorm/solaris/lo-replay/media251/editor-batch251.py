@@ -76,9 +76,7 @@ def sheets(active, work, tables, visible, hint, runtime, streams):
 
 def link(work, previous, sdk, services, active, tables, visible, hint, runtime, streams, manifest):
     uno = runpy.run_path(str(here/'uno-batch251.py'))
-    require(digest(manifest)==uno['prior']['inputs508.sha256'],'wrong input archive')
-    stock = {Path(p).relative_to('inputs508'):h for h,p in
-             (line.split('  ',1) for line in manifest.read_text().splitlines())}
+    stock = uno['package_inputs'](manifest)
     for key in desktops:
         require(digest(previous/'linked'/key.parent.name/exe)==stock[key],key)
         require(digest(previous/'linked'/key.parent.name/adapter)==stock[key.with_name(adapter)],adapter)

@@ -29,8 +29,7 @@ def inputs_manifest(inputs, batch, received, kit):
             (received/'panel/SHA256SUMS').read_text()==f'{expected}  trial/{plugin}\n',
             'panel transfer mismatch')
     changed = {*changes,*editors['desktops'],*editors['engines'],editors['placed'],key}
-    stock = {Path(k).relative_to('inputs508'):h for h,k in
-             (line.split('  ',1) for line in (kit/'uno508/inputs508.sha256').read_text().splitlines())}
+    stock = batch['uno']['package_inputs'](kit/'uno508/inputs508.sha256')
     found = {}
     for f in sorted(inputs.rglob('*')):
         require(not f.is_symlink() and (f.is_file() or f.is_dir()),f)

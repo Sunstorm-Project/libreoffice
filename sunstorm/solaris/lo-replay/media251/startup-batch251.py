@@ -41,9 +41,7 @@ def verify(out, inputs, *, installed, hashes=None):
     # Check the original copy before staging and the installed copies afterwards.
     from hashlib import sha256
     hashes = hashes or inputs.parent/'inputs508.sha256'
-    require(digest(hashes)==uno['prior'][hashes.name], 'wrong package 508 input manifest')
-    stock = {Path(key).relative_to('inputs508'):h for h,key in
-             (line.split('  ',1) for line in hashes.read_text().splitlines())}
+    stock = uno['package_inputs'](hashes)
     if not installed:
         found = set()
         for path in inputs.rglob('*'):
