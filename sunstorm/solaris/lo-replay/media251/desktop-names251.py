@@ -459,7 +459,7 @@ def generate(program,source,guest,path):
     check(place(elf,runs,path).b==after.b, 'name replay differs')
 
 
-def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=False, script_runs=False, model_flags=False):
+def rebind(prior, order, current, output, *, cache=False, same_symbols=False, metadata_slots=False, script_runs=False, model_flags=False):
     # Retain the relative order of surviving spellings outside the new
     # lookup prefix. Check the old profile and both executable digests.
     def load(program):
@@ -469,8 +469,21 @@ def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=
     before, original = load(prior)
     place(before, original, order)
     after, runs = load(current)
-    check(sum((same_symbols, metadata_slots, script_runs, model_flags)) <= 1, 'conflicting desktop transitions')
-    if script_runs:
+    check(sum((cache, same_symbols, metadata_slots, script_runs, model_flags)) <= 1, 'conflicting desktop transitions')
+    if cache:
+        def records(exe):
+            return Counter((n.decode(),row[3],row[4],bool(row[5]),probes['stage']['version'](exe,i))
+                           for i,(n,row) in enumerate(zip(exe.names,exe.sy,strict=True)))
+        a,b = records(before),records(after)
+        def changes(delta, imports):
+            names = {key[0] for key in delta if key[3]}
+            check(delta == Counter((n,34,0,True,1) for n in names)
+                  + Counter((n,18,0,False,1) for n in imports), 'unexpected cache symbol transition')
+            return names
+        lost = changes(a-b, {'FcStrSetMember'})
+        gained = changes(b-a, {'FcStrList'+n for n in ('Create','First','Next','Done')})
+        probes['stage']['cache_exports'](lost,gained)
+    elif script_runs:
         probes['stage']['script_transition'](before,after)
     else:
         expected = 'metadata_exports' if metadata_slots else 'word_exports'
@@ -493,7 +506,11 @@ def rebind(prior, order, current, output, *, same_symbols=False, metadata_slots=
         name = before.names[int(old)]
         if name in tail:
             indices.append(tail.pop(name))
-    check(not tail, 'missing desktop names')
+    if cache:
+        check(tail.keys() <= {n.encode() for n in gained}, 'unreviewed cache tail')
+        indices.extend(sorted(tail.values()))
+    else:
+        check(not tail, 'missing desktop names')
     result = apply(after, indices, limit)
     validate(probes['measure'](after, runs), probes['measure'](result, runs))
     with output.open('x') as out:

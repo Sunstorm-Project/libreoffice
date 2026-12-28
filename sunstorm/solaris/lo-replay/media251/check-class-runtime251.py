@@ -78,19 +78,37 @@ def verify(program, prior, source):
     check(min(removed.values())>0 and old-new == removed and
           new-old == Counter((k,20,0) for k in tables) and
           records(a,'.rela.plt') == records(b,'.rela.plt'), 'unexpected runtime relocations')
-    # All affected input sections precede the four new descriptors in
-    # the ordered link. Reject any drift instead of guessing a translation.
-    start, _, size = a.sec['.data.rel.ro'][3:6]
+    # A local class can follow the ABI objects. Translate only across the
+    # exact contiguous insertion verified by the exported symbol extents.
+    start, old_off, size = a.sec['.data.rel.ro'][3:6]
     target, off, length = b.sec['.data.rel.ro'][3:6]
+    ranges = sorted((v-target,v-target+len(data)) for k,(v,data) in fixed.items()
+                    if not k.startswith(b'_ZTS'))
+    first, end = ranges[0][0], ranges[-1][1]
+    check(end-first == length-size and all(x[1]==y[0] for x,y in zip(ranges,ranges[1:])),
+          'noncontiguous class descriptor insertion')
+
+    def owner(exe, slot):
+        addr, offset, extent = exe.sec['.rodata'][3:6]
+        pos = exe.word(slot+4) - addr
+        check(0 <= pos < extent, 'class name outside read-only data')
+        begin = offset+pos
+        stop = exe.b.find(b'\0',begin,offset+extent)
+        check(stop > begin, 'invalid class name')
+        return exe.b[begin:stop]
+
     writes = {v for v,_,_ in struct.iter_unpack('>III', b.bytes('.rela.dyn'))}
     seen = set()
     for v,info,add in struct.iter_unpack('>III',a.bytes('.rela.dyn')):
         key = a.names[info>>8]
         if key in tables:
             pos = v-start
-            check(info&255 == 3 and add == 8 and 0 <= pos <= min(size,length)-4 and
-                  pos%4 == 0 and pos not in seen and target+pos not in writes and
-                  b.word(off+pos) == fixed[key][0]+8, ('bad class pointer',pos,key))
+            shifted = pos if pos < first else pos + end-first
+            check(info&255 == 3 and add == 8 and 0 <= pos <= size-8 and
+                  pos%4 == 0 and pos not in seen and target+shifted not in writes and
+                  b.word(off+shifted) == fixed[key][0]+8 and
+                  owner(a,old_off+pos) == owner(b,off+shifted),
+                  ('bad class pointer',pos,key))
             seen.add(pos)
     check(len(seen) == sum(removed.values()), 'unverified class pointers')
     print(len(seen), 'fixed class pointers, executable non-PLT writes',

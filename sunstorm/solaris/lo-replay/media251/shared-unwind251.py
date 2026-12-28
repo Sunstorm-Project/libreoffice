@@ -113,13 +113,13 @@ def stage_order(folder, program, ordered, image, elf, require):
     # Pin each pair of input and ordered links whose code, call and frame mappings
     # were checked against the corresponding unplaced links.
     digests = {
-        'libconfigmgrlo.so': '062400d507512380c5d7bdbbe6207c4ed5c8d7d452bd24d6e8f38e751ca05275',
+        'libconfigmgrlo.so': '0045a7ecef5d0c98886369f93b939d0b84d2eef6f2651a207a39dea7530c6728',
         'libfilterconfiglo.so': 'a74151c93b0644756de9390ec39d40fe8199832f3195808f2335feb2b22aa019',
         'libpackage2.so': 'c9a6fd612f594c7e2ef1c7f0a4535e55704174002733d3bfd0f65ab2bea321ef',
         'libstocserviceslo.so': 'c11ebc55f2679409f79db7aa55dd5bb33cdfb8f1959417a6ea36c91c93608834',
         'libucb1.so': '0d4882ac0f3ddd7c15f5a0d795fcf5f5c9a365ea8ded04528b7325b77cd6d13d',
-        'libucpfile1.so': 'b4e0a57513a36be7f503ac1687e44dd1c1dfe4cc63f850405af0110ca2031911',
-        'libxstor.so': '2a3a083fc03ab1cbdd72a6917a348ba57c224d9103eb71ffbfc0dd3223532674',
+        'libucpfile1.so': 'abeb1399c3c026bf162468b4f93478156eb29137770a9eefe30bd0aa85e8469c',
+        'libxstor.so': '22e69d5be3d82bb6b8147040543d7c0e6606079de04b16ba2b8dbe9c6ddb9e32',
     }
     require(set(ordered) == digests.keys(), 'document coverage')
     for name in ordered:
@@ -137,7 +137,7 @@ def stage_order(folder, program, ordered, image, elf, require):
 def overlay_baseline(source, name, image, elf, require):
     # Reproduce the unmodified link before checking the three private links.
     reviewed = {
-        'libuno_cppuhelpergcc3.so.3': 'b9662e1089a4d292d193f9df68bfd0576f2741371633c990cdbf822201b7141c',
+        'libuno_cppuhelpergcc3.so.3': 'c82ed1441e7e40978bc67f57abac9e5deee0079e4e93c7733671720777b0df4f',
         'libxmlreaderlo.so': '0d26428161cad1c5ddb716819ae9e5b8c28a3b9a9608835a9e57c23cdf86e425',
     }
     base, control, unwind, shared = (source/mode/name for mode in

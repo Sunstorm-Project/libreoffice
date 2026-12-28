@@ -1,5 +1,6 @@
 """Finalize an inseparable, private SS2 executable and three loadable modules."""
 from collections import Counter
+from hashlib import sha256
 from pathlib import Path
 import runpy
 import struct
@@ -193,7 +194,18 @@ model_find = ('_ZNKSt8_Rb_treeISt17basic_string_viewIDsSt11char_traitsIDsEES3_'
               'St9_IdentityIS3_ESt4lessIS3_ESaIS3_EE4findERKS3_')
 
 
-def check_private_exports(program, missing, metadata_slots, script_runs=False, model_flags=False):
+def cache_exports(lost, gained):
+    # Four owning glyph hash helpers and a path map insertion disappear.
+    # The five replacements use references to keys already in the LRU.
+    for names, digest in (
+            (lost, 'e856cc9d555d520e83f8923965d7a266846f26d97913e51100fe458da3c01188'),
+            (gained, '49dc3c179480b28992f79d4bfc30b50dda66570fbee46c8103f748942ed24e7c')):
+        check(len(names)==5 and sha256('\n'.join(sorted(names)).encode()).hexdigest()==digest,
+              'unexpected desktop cache template change')
+
+
+def check_private_exports(program, missing, metadata_slots, script_runs=False, model_flags=False,
+                          cache=None):
     expected = word_exports()
     if metadata_slots:
         expected |= metadata_exports()
@@ -201,15 +213,23 @@ def check_private_exports(program, missing, metadata_slots, script_runs=False, m
         expected.add(script_list)
     if model_flags:
         expected.add(model_find)
-    check(missing == expected, 'unexpected removed desktop definition')
+    gained = set()
+    if cache is not None:
+        exe, gained = cache
+        cache_exports(missing-expected, gained)
+        weak = [n.decode() for n,row in zip(exe.names,exe.sy,strict=True)
+                if row[3:5]==(0x22,0) and row[5] and n.decode() in gained]
+        check(Counter(weak)==Counter(gained), 'unexpected cache binding')
+    check(expected <= missing and (cache is not None or missing == expected), 'unexpected removed desktop definition')
     old = Elf((program/core).read_bytes())
     weak = [n.decode() for n, row in zip(old.names, old.sy, strict=True)
             if row[3:5] == (0x22, 0) and row[5] != 0 and n.decode() in missing]
     check(Counter(weak) == Counter(missing), 'expected only reviewed private weak functions')
+    private = missing | gained
     for path in program.iterdir():
         if path.is_file() and ('.so' in path.name or path.name == main):
             image = Image(path)
-            check(missing.isdisjoint(image.refs | image.weak_refs),
+            check(private.isdisjoint(image.refs | image.weak_refs),
                   ('removed private template consumer', path.name))
 
 
@@ -234,16 +254,21 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
     old, new = Image(program/core), Image((prior or source)/main)
     check(not script_runs or metadata_slots, 'script cache requires the metadata desktop')
     check(not model_flags or script_runs, 'model flags require the script cache desktop')
-    if metadata_slots or old.defs - new.defs:
-        check_private_exports(program, old.defs - new.defs, metadata_slots, script_runs, model_flags)
     removed = language_transition(program, old, new)
+    added = {'__wrap_main','__wrap_soffice_main','_start','main','sst_register_core251','__bss_start'}
+    cache = None
+    if removed:
+        gained = new.defs-old.defs-added
+        cache = (Executable(((prior or source)/main).read_bytes()),gained)
+        added |= gained
+    if metadata_slots or old.defs - new.defs or cache:
+        check_private_exports(program, old.defs - new.defs, metadata_slots, script_runs, model_flags, cache)
     if script_runs:
         removed.add(font_exception)
     check(new.needed == old.needed | {core}
           and old.refs - new.refs == removed
           and (not script_runs or font_exception not in new.weak_refs), 'core ABI changed')
-    check(new.defs-old.defs == {'__wrap_main','__wrap_soffice_main','_start','main',
-                                'sst_register_core251','__bss_start'}, 'unexpected export')
+    check(new.defs-old.defs == added, 'unexpected export')
     if prior is not None:
         runpy.run_path(str(here/'check-class-runtime251.py'))['verify'](program, prior, source)
     exe = Executable((source/main).read_bytes())

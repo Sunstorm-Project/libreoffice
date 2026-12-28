@@ -20,8 +20,8 @@ def reject(fn):
     raise AssertionError('unexpected acceptance')
 
 
-def names(prior, order, current, target, *, same_symbols):
-    assert (current/exe).read_bytes()==b'plain' and same_symbols
+def names(prior, order, current, target, *, cache):
+    assert (current/exe).read_bytes()==b'plain' and cache
     target.write_bytes(b'order')
 
 

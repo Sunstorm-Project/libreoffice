@@ -67,7 +67,7 @@ class Capture:
         if tag=='plain':
             order = self.root/'names.order'
             runpy.run_path(str(here/'desktop-names251.py'))['rebind'](
-                self.prior, self.order, tree/program, order, same_symbols=True)
+                self.prior, self.order, tree/program, order, cache=True)
             return order
 
 
