@@ -41,7 +41,9 @@ def adapt(text):
             {
                 auto native = [](const OUString& url) {
                     OUString path;
-                    OString bytes;
+                    // Keep the conversion seed private to this provider.
+                    static constexpr rtl::OStringLiteral empty251("");
+                    OString bytes(empty251);
                     if (osl::FileBase::getSystemPathFromFileURL(url, path) != osl::FileBase::E_None
                         || !path.convertToString(&bytes, osl_getThreadTextEncoding(),
                                 RTL_UNICODETOTEXT_FLAGS_UNDEFINED_ERROR |

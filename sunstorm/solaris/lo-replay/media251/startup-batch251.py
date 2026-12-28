@@ -110,10 +110,10 @@ def build(ref, out, previous, reader, manager, commands, service, bases, package
     subprocess.run(['bash',here/'private-batch251.sh',out/'private-work',runtime/'private',
                     standard/private['runtime'],sal,core],check=True)
     locale = out/'private-work/services'
-    run('uno-batch251.py',ref/'uno508',out/'uno',reader,manager,commands,service,bases,previous)
-    run('document-batch251.py',ref/'docs508',out/'documents',previous/'config',package,locale)
     subprocess.run([sys.executable,'-IB',here/'bibliography251.py',
                     standard,out/'bibliography'],check=True)
+    run('uno-batch251.py',ref/'uno508',out/'uno',reader,manager,commands,service,bases,previous)
+    run('document-batch251.py',ref/'docs508',out/'documents',previous/'config',package,locale)
     (providers/database).parent.mkdir(parents=True)
     (out/'bibliography/shared'/bib['name']).rename(providers/database)
     (providers/'SHA256SUMS').write_text(''.join(
