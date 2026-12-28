@@ -243,8 +243,92 @@ def sort_faces(text):
                 'sortFaces251(m_pFontSet);')
 
 
+def missing_codes(text):
+    text = once(text, '#include <rtl/strbuf.hxx>',
+                '#include <rtl/strbuf.hxx>\n#include <rtl/ustrbuf.hxx>\n#include <optional>')
+    text = once(text, '    bool isEmoji(sal_uInt32 nCurrentChar)', """    // Keep source UTF-16 spans. Allocate scratch only when the missing
+    // characters occupy more than one disjoint interval.
+    OUString remaining251(const OUString& input, const FcCharSet* coverage)
+    {
+        std::optional<OUStringBuffer> joined;
+        sal_Int32 first = 0, last = 0;
+        for (sal_Int32 i = 0; i < input.getLength();)
+        {
+            const sal_Int32 start = i;
+            const auto c = input.iterateCodePoints(&i);
+            if (FcCharSetHasChar(coverage, c) == FcTrue)
+                continue;
+            if (start != last)
+            {
+                if (last > first)
+                {
+                    if (!joined)
+                        joined.emplace(last - first + (i - start));
+                    joined->append(input.getStr() + first, last - first);
+                }
+                first = start;
+            }
+            last = i;
+        }
+        if (!joined)
+            return first == 0 && last == input.getLength() ? input : input.copy(first, last - first);
+        joined->append(input.getStr() + first, last - first);
+        return joined->makeStringAndClear();
+    }
+
+    bool isEmoji(sal_uInt32 nCurrentChar)""")
+    text = once(text, '        return u_hasBinaryProperty(nCurrentChar, UCHAR_EMOJI);',
+                """        // ASCII digits, star and hash can start keycap sequences.
+        if (nCurrentChar < 128)
+            return nCurrentChar == '#' || nCurrentChar == '*'
+                   || (nCurrentChar >= '0' && nCurrentChar <= '9');
+        return u_hasBinaryProperty(nCurrentChar, UCHAR_EMOJI);""")
+    restriction = text[text.index('    bool isImpossibleCodePointForLang('):
+                       text.index('    OUString getExemplarLangTagForCodePoint(')]
+    if [line.strip() for line in restriction.splitlines() if line.strip().startswith('case ')] != [
+            'case USCRIPT_ORIYA:', 'case USCRIPT_TELUGU:', 'case USCRIPT_BENGALI:']:
+        raise ValueError('review fallback language restrictions')
+    text = once(text, '        //a non-default script is set, let\'s believe it',
+                """        // Only Bengali, Oriya and Telugu have language restrictions here.
+        if (currentChar < 0x980)
+            return false;
+        //a non-default script is set, let's believe it""")
+    text = once(text, '        bool bIsImpossible = false;',
+                """        if (eScript != USCRIPT_BENGALI && eScript != USCRIPT_ORIYA
+            && eScript != USCRIPT_TELUGU)
+            return false;
+        bool bIsImpossible = false;""")
+    text = once(text, 'getExemplarLangTagForCodePoint(sal_uInt32 currentChar)\n    {\n        if (isEmoji(currentChar))',
+                'getExemplarLangTagForCodePoint(sal_uInt32 currentChar, bool emoji)\n    {\n        if (emoji)')
+    text = span(text, '            //if the codepoint is impossible for this lang tag',
+                '                aLangAttrib = mapToFontConfigLangTag(aLangTag);',
+                'getExemplarLangTagForCodePoint(nCode)', """            const bool emoji = isEmoji(nCode);
+            if (aLangAttrib.isEmpty() || isImpossibleCodePointForLang(aLangTag, nCode) || emoji)
+            {
+                aLangTag.reset(getExemplarLangTagForCodePoint(nCode, emoji));
+""")
+    text = span(text, '            std::unique_ptr<sal_uInt32[]> const pRemainingCodes',
+                '            {\n                if (sStillMissing == rMissingCodes)',
+                'EnableFontInstallation::get()', """            FcCharSet* codePoints;
+            OUString sStillMissing;
+            if (FcPatternGetCharSet(match251.get(), FC_CHARSET, 0, &codePoints) == FcResultMatch)
+                sStillMissing = remaining251(rMissingCodes, codePoints);
+            const bool unchanged = sStillMissing == rMissingCodes;
+            if ((unchanged || !m_aCurrentRequests.empty()) && !Application::IsHeadlessModeEnabled()
+                && officecfg::Office::Common::PackageKit::EnableFontInstallation::get())
+""")
+    text = once(text,'if (sStillMissing == rMissingCodes) //replaced nothing','if (unchanged)')
+    return once(text, """                    for (sal_Int32 i = 0; i < nRemainingLen; ++i)
+                    {
+                        LanguageTag aOurTag(getExemplarLangTagForCodePoint(pRemainingCodes[i]));""",
+                """                    for (sal_Int32 i = 0; i < rMissingCodes.getLength();)
+                    {
+                        const auto c = rMissingCodes.iterateCodePoints(&i);
+                        LanguageTag aOurTag(getExemplarLangTagForCodePoint(c, isEmoji(c)));""")
+
+
 def discover(text):
-    text = match_queries(text)
+    text = missing_codes(match_queries(text))
     text = sort_faces(compare_faces(text))
     text = render_options(text)
     text = once(text, '            std::vector< lang_and_element > lang_and_elements;', '''            // One language/name pair cannot have a better match or aliases.

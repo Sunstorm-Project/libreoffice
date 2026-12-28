@@ -22972,3 +22972,31 @@ the application result intact. The script and shaping probes passed.
 These counts model an oversized context. They do not show the frequency
 of such contexts in Writer. Check long paragraphs and partial redraws
 in the integrated SPARC build before claiming any timing or RAM benefit.
+
+### Missing font coverage and installation requests
+
+In the archived 507 disk trace, Liberation Sans Regular accounted for
+6,144 KiB of reads across the full six-launch workload. That includes
+UFS read-ahead and all users of the file. It does not identify font
+substitution as the cause.
+
+The desktop font-demand.py overlay now keeps UTF-16 spans while testing
+coverage. The former temporary array requested four bytes per input
+code unit even when every character matched. A single unresolved span
+uses a substring, unchanged input reuses the original, and only disjoint
+spans need a join buffer. When no glyph was resolved, the installation
+loop walks the original code points. A pending request still reaches the
+timer decision. Otherwise a successful substitution no longer consults
+the package installation setting. Language selection shares one emoji
+decision per input character and skips unrelated script restrictions.
+
+Run check-font-coverage251.py with the upstream source directory and
+the host Fontconfig and ICU 78 pkg-config files. The sanitizer probe
+uses real character sets and ICU properties with string and settings
+adapters. All 4,112 comparisons passed for coverage masks, absent
+coverage, reordered repeated text, supplementary characters and pending
+requests. Emoji results matched throughout U+0000 to U+10FFFF. The
+three restricted scripts had no code points below U+0980. The match,
+faces and options probes passed including 156 A8 render pairs with the
+13 packaged fonts. Desktop source generation passed. No SPARC CPU,
+allocation or paging change has been measured for this checkpoint.
