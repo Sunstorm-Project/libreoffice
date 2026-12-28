@@ -100,6 +100,11 @@ def split(dest, config, filters, package, *, overlays_only=False):
         cmd[cmd.index('-o')+1] = dest/(stem+'.o')
         if path != src/(stem+'.cxx'):
             cmd.append('-I'+str((src/stem).parent))
+        # OSL_LOG_PREFIX embeds __FILE__ in both a UTF-16 exception
+        # literal and its template name. Keep the overlay's include and
+        # dependency paths real, but identify its source by the gbuild path.
+        if path.parent == dest/directory:
+            cmd.append(f'-fmacro-prefix-map={dest}={src}')
 
     directory = config/'configmgr/source'
     local = [Path(p) for p in (config/'objects.list').read_text().split()]

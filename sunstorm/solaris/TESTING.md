@@ -23553,3 +23553,25 @@ The Mac replay of archived QEMU sessions 503, 505 and 507 matched all
 startup group exactly. Total reads reproduced 1075.089, 1118.469 and
 1124.033 MiB respectively. These checks exercise the analysis against
 existing captures and do not measure a new package.
+
+### SPARC provider replay and package inputs
+
+The build at 735653f86 completed all five suite-batch251.py stages.
+The transferred files matched the tar digest, kit identity and revision.
+The host combined transfer reproduced the four proposed link digests
+and verified 6597 C++ class pointers. Against the previous transfer
+the bibliography library removed the two unresolved Bootstrap calls
+without adding imports. The only other changed library was the ordered
+file provider. Its reviewed pair digest identifies this particular build.
+
+The file provider incorporated its temporary directory in OSL_LOG_PREFIX
+for the unsupported-command and duplicate-command exceptions. Comparing
+the two builds isolated filglob and filtask. For both sources, with and
+without function sections, redirecting the source prefix to the other
+directory reproduced the other object's exact bytes in both directions.
+Mapping each overlay to /src produced identical SPARC objects for each
+pair. document-objects251.py now uses that mapping for future provider
+builds. Keep real paths in the compiler dependency files for header
+verification. Review the new canonical library pair on the next full
+cross-build before changing the pin. This mapping was tested separately
+and is absent from the package built at 735653f86.
