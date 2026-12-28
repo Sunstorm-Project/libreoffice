@@ -199,17 +199,22 @@ menu_getters = frozenset('_ZNK4Menu'+str(len(n))+n+'Et' for n in (
     'GetItemId','GetItemText','GetItemBits','GetAccelKey','IsItemChecked','GetItemCommand'))
 
 
+# Toolbar resource lists and colormap cleanup use the existing Xt and Xlib.
+toolbar_providers = {'libX11.so.4': {'XFreeColors'},
+                     'libXt.so.4': {'XtCreateWidget', 'XtGetValues'}}
+toolbar_imports = frozenset().union(*toolbar_providers.values())
+
+
 def motif_contract(old, new, sdk):
-    # The toolbar releases its own indexed colormap references when
-    # the last owner closes. Verify the one new import on the target.
     if old.refs != new.refs:
-        lib = 'libX11.so.4'
-        provider = next((d/lib for d in sdk if (d/lib).is_file()), None)
-        require(lib in old.needed and menu_getters <= old.refs
-                and new.refs == (old.refs - menu_getters) | {'XFreeColors'}
-                and 'XAllocColor' in old.refs and provider is not None
-                and 'XFreeColors' in audit['Image'](provider).defs,
-                'unexpected Motif imports or missing XFreeColors')
+        require(menu_getters <= old.refs and 'XAllocColor' in old.refs
+                and new.refs == (old.refs - menu_getters) | toolbar_imports,
+                'unexpected Motif imports')
+        for lib, names in toolbar_providers.items():
+            provider = next((d/lib for d in sdk if (d/lib).is_file()), None)
+            require(lib in old.needed and provider is not None
+                    and names <= audit['Image'](provider).defs,
+                    'unexpected Motif imports from '+lib)
     require(all(getattr(old, k) == getattr(new, k)
                 for k in ('needed', 'weak_refs', 'soname')),
             'Motif dependencies changed')

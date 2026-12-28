@@ -18,6 +18,7 @@
 extern "C" {
 void* native_create(unsigned,void**,void**);
 int native_place(void*,unsigned long,int,int,unsigned,void*,void*);
+__attribute__((visibility("hidden")))
 void* native_tools251(void*,void*);
 int native_tool(void*,const char*,int,int,const char*);
 void native_destroy(void*);

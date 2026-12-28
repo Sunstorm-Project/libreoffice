@@ -97,11 +97,12 @@ def build(listing, assets, runtime, fonts, root):
         if (digest(out/plugin)==old)!=(tag=='control'):
             raise ValueError(('unexpected plugin identity',tag))
     deps,syms = contract(root/'control'/plugin)
-    getters = runpy.run_path(str(here/'stage-integrated251.py'))['menu_getters']
-    for name in getters:
+    stage = runpy.run_path(str(here/'stage-integrated251.py'))
+    for name in stage['menu_getters']:
         if syms.pop((name,'FUNC','GLOBAL','DEFAULT',True,''),0)!=1:
             raise ValueError(('unexpected menu import',name))
-    syms['XFreeColors','FUNC','GLOBAL','DEFAULT',True,''] += 1
+    for name in stage['toolbar_imports']:
+        syms[name,'FUNC','GLOBAL','DEFAULT',True,''] += 1
     if contract(root/'trial'/plugin)!=(deps,syms):
         raise ValueError('review native plugin contract')
     (root/'SHA256SUMS').write_text(digest(root/'trial'/plugin)+'  trial/'+plugin+'\n')
@@ -122,7 +123,7 @@ def install(panel,inputs,sdk):
     before,after = image(dst),image(src)
     stage['motif_contract'](before,after,[sdk])
     if (after.defs!=before.defs or not stage['span_api'] <= after.defs
-            or after.refs-before.refs!={'XFreeColors'} or before.refs-after.refs!=stage['menu_getters']):
+            or after.refs-before.refs!=stage['toolbar_imports'] or before.refs-after.refs!=stage['menu_getters']):
         raise ValueError('expected the current canvas and color release')
     shutil.copyfile(src,dst)
     if digest(dst)!=value:

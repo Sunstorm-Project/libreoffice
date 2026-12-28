@@ -155,6 +155,7 @@ static void run_tool251(Widget w,XtPointer data,XtPointer unused) {
     XtVaGetValues(XtParent(w),XmNuserData,&t,NULL);
     if(t) native_command251(t->owner,(const char*)data);
 }
+__attribute__((visibility("hidden")))
 void *native_tools251(Widget parent,void *owner) {
     struct toolbar251 *t=(struct toolbar251*)XtCalloc(1,sizeof(*t));
     t->parent=parent;
