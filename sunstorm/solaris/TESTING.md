@@ -23600,3 +23600,39 @@ in 11 libraries. package-ufs251.py --iso verified all 3226 files and
 execute bits. The final manifest SHA256 is
 0787d4304059c7e4c56a0c73684155ba80ab1b2d0bcef70f8088b750ae768315.
 These results cover host verification only.
+
+### 513 — Independent indexed GX controls and first package 512 measurement
+
+The diagnostic SS2 run stopped at the historical Calc RGB check after
+reopen. It is excluded from the cost comparison. The ODS contained 21,
+42 and the A1 multiplication formula. Of 560 cell pixels, 96 changed
+shade, all to neutral grays, by at most 17 per channel. The white masks
+and masks below mean RGB 150 matched the old controls exactly across
+all 17 maximized patches. The Writer patches changed by at most 17 per
+channel. The solid (0,153,0) Draw masks retained all 13183 and 13082
+pixels on pages one and two respectively. The thumbnail edges changed
+shade and the five green bars remained visible. These observations
+agree with the removal of the redundant X11 color ramps in
+display-colors251.py. The masks were used for review only.
+
+Copy the verified three-line provenance305.txt into the VM directory
+before paired-ufs251.sh starts. Only the package 512 manifest recorded
+above selects these new RGB digests. Keep the historical controls for
+other packages. Use the independent diagnostic frames for navigation
+and check-preview-pixels251.py --maximized. Both controls rejected
+swapped palette selection and single-channel changes of one unit in one
+pixel of each application's save, down and reopen probes. The pressure
+curve separately checks the manifest, map and backing image hashes.
+
+A fresh overlay with 16 MiB, 8-plane GX, CDE, 4 MiB/s disk limit and
+Solaris 2.5.1 passed the six launches, 31 phase checks, 17 exact content
+checks and seven Draw strip comparisons. Of the full editor frames only
+four Writer caret rectangles differed from the diagnostic captures.
+Saved files retained the calculated results, both Writer paragraphs and
+24 Draw pages. compare-cost251.py --maximized with --historical-package
+completed against 503 and 507. Across all six launches including edits,
+saves and exit, 513a recorded 1100.118 MiB read including 229.859 MiB
+swap reads, 86.196 s sampled application CPU, 128356 major faults and
+9708 KiB peak sampled process RSS. Startup accounted for 737.452 MiB.
+This single QEMU observation falls between 503 and 507 on total reads.
+It establishes neither repeatability nor physical SPARC performance.

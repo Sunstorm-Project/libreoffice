@@ -35,7 +35,8 @@ probes = {
 
 # The corrected dtwm frame spans the screen on both open and reopen.
 # Keep the 173 RGB patches wherever the content is only translated.
-is_maximized = runpy.run_path(str(Path(__file__).with_name('check-cells251.py')))['maximized']
+cells = runpy.run_path(str(Path(__file__).with_name('check-cells251.py')))
+is_maximized = cells['maximized']
 
 
 def translated(box, dx, dy):
@@ -53,6 +54,18 @@ maximized_probes = {
     'draw': (
         (translated(probes['draw'][0][0], 4, -23), probes['draw'][0][1]),
         ((449, 237, 748, 291), '18868c18bbc2bc72f0aac11d9862fb814f389ae7527a48d117e13a7b618cfd76')),
+}
+
+
+# Independent indexed-display diagnostic run 513. Only the palette
+# changes. Keep the maximized geometry and exact RGB comparisons.
+indexed_digests = {
+    'calc': (cells['indexed_cells'],
+             '7f7f2a959b0a91d6cbe7b485850dce0ca16b7c60214f912044bfa789bae10292'),
+    'writer': ('3bc651c71c370253e259bd7981cf924fde860e98193dd5eeccbfe73a68069b17',
+               '4a371b75b8045f373442829a6b4be046e8144f734273f073265203ba9557e867'),
+    'draw': ('47f86bfe1f6ce2fbf5138fbd9e81c03efc01e93fec6406780744d9e7bca3bca3',
+             'f952d53b3cc478bbea5d9a8769b119c2486c600a7d8c067d5879aad4b6d33e2b'),
 }
 
 
@@ -87,12 +100,16 @@ def writer_navigation(vm, maximized=False):
 def check_render(vm, maximized=False):
     failures = writer_navigation(vm, maximized)
     table = maximized_probes if maximized else probes
+    indexed = maximized and cells["indexed_palette"](vm)
     for app, (folder, _, _) in apps.items():
         phases = ['home', 'down', 'back', 'save', 'reopen']
         if app == 'writer':
             phases.extend(['second', 'end'])
         for phase in phases:
-            box, expected = table[app][phase in ('down', 'second', 'end')]
+            second = phase in ('down', 'second', 'end')
+            box, expected = table[app][second]
+            if indexed:
+                expected = indexed_digests[app][second]
             if not maximized and phase in ('reopen', 'end'):
                 # In the historical captures dtwm displaced the reopened window.
                 box = translated(box, 5, -23)
@@ -107,7 +124,8 @@ def check_render(vm, maximized=False):
                 failures.append((path.name, box, actual))
     if failures:
         raise ValueError(('render probe mismatches', failures))
-    print(vm.name, 'all 17 content probes matched', 'maximized control' if maximized else 'batch 173')
+    control = 'indexed 513' if indexed else 'maximized control' if maximized else 'batch 173'
+    print(vm.name, 'all 17 content probes matched', control)
 
 
 def counters(vm, *, curve_ram=16):

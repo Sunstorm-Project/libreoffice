@@ -1,9 +1,24 @@
 # SPDX-License-Identifier: MPL-2.0
 """Verify the two numeric cells in historical and maximized SS2 Calc frames."""
 from hashlib import sha256
+from pathlib import Path
 import sys
 
 from PIL import Image
+
+
+# Select the expected palette from the installed package, never from pixels.
+# The pressure curve checks all three receipt entries against the original
+# manifest, UFS extent map and backing disk before accepting a measurement.
+indexed_manifest = '0787d4304059c7e4c56a0c73684155ba80ab1b2d0bcef70f8088b750ae768315'
+indexed_cells = '2770d18beb17da1885404815e1aef521eb418154e791e98307b9f2f173e1f8f8'
+
+
+def indexed_palette(vm):
+    receipt = vm / 'provenance305.txt'
+    if not receipt.exists():
+        return False
+    return receipt.read_text().splitlines()[0].split('  ', 1)[0] == indexed_manifest
 
 
 def maximized(image):
@@ -25,11 +40,12 @@ def positions(saved, reopened):
     with Image.open(saved) as a, Image.open(reopened) as b:
         frames = (a.convert('RGB'), b.convert('RGB'))
     if any(map(maximized, frames)):
-        # Retain the complete RGB digest of the 173 fixture at its new offset.
+        expected = 'e3019623d7c4a75a5b431d66585618801f14b77bec8faae304d83abb631cb59c'
+        if indexed_palette(Path(saved).parent.parent):
+            expected = indexed_cells
         for image in frames:
             patch = image.crop((96, 151, 116, 179))
-            if not maximized(image) or sha256(patch.tobytes()).hexdigest() != (
-                    'e3019623d7c4a75a5b431d66585618801f14b77bec8faae304d83abb631cb59c'):
+            if not maximized(image) or sha256(patch.tobytes()).hexdigest() != expected:
                 raise ValueError('unexpected maximized Calc frame or cell contents')
         return (96, 151), (96, 151)
     expected = bitmap(saved).crop((100, 174, 120, 202))
