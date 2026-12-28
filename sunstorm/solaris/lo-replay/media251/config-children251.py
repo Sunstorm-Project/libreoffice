@@ -62,17 +62,8 @@ storage = '''    // The parent lock protects both directories. Hold the key inde
     WeakChildren251 cachedChildren_;
     std::unique_ptr<ModifiedChildren> modifiedChildren_;
 
-    ModifiedChildren& editChildren251() {
-        if (!modifiedChildren_)
-            modifiedChildren_ = std::make_unique<ModifiedChildren>();
-        return *modifiedChildren_;
-    }
-    ModifiedChildren::value_type const* change251(OUString const& key) const {
-        if (!modifiedChildren_)
-            return nullptr;
-        auto i = modifiedChildren_->find(key);
-        return i == modifiedChildren_->end() ? nullptr : &*i;
-    }'''
+    ModifiedChildren& editChildren251();
+    ModifiedChildren::value_type const* change251(OUString const& key) const;'''
 
 
 def apply(root):
@@ -148,6 +139,23 @@ def apply(root):
     s = replace(s,'child(getModifiedChild(i));','child(getModifiedChild(&*i));',6)
     if s.count('modifiedChildren_.')!=1 or s.count('cachedChildren_.')!=4 or s.count('getModifiedChild(i)')!=3:
         raise ValueError('unreviewed child directory consumer')
+    # ChildAccess is only forward declared in access.hxx. Instantiate the
+    # owning map in the translation unit with its complete definition.
+    anchor = 'void Access::releaseChild('
+    s = replace(s,anchor,'''Access::ModifiedChildren& Access::editChildren251() {
+    if (!modifiedChildren_)
+        modifiedChildren_ = std::make_unique<ModifiedChildren>();
+    return *modifiedChildren_;
+}
+
+Access::ModifiedChildren::value_type const* Access::change251(OUString const& key) const {
+    if (!modifiedChildren_)
+        return nullptr;
+    auto i = modifiedChildren_->find(key);
+    return i == modifiedChildren_->end() ? nullptr : &*i;
+}
+
+''' + anchor)
     child.write_text(c)
     header.write_text(h)
     source.write_text(s)

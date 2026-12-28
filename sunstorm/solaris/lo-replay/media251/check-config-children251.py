@@ -28,6 +28,8 @@ def check(src,root):
         'MAP':(src/'config_map.hxx').read_text().split('struct LengthContentsCompare')[1],
         'FIELDS':header[header.index('    struct WeakChildren251'):header.index('    struct Listeners251')],
         'METHODS':'\n'.join(extract(code,n) for n in (
+            'Access::ModifiedChildren& Access::editChildren251(',
+            'Access::ModifiedChildren::value_type const* Access::change251(',
             'void Access::releaseChild(',
             'rtl::Reference< ChildAccess > Access::getModifiedChild(',
             'css::uno::Sequence< OUString > Access::getElementNames(',
