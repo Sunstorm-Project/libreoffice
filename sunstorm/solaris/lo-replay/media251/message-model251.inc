@@ -25,12 +25,12 @@
         }
     }
     bool parseMessage(Part251& top,MotifNode251& node,bool custom) {
-        auto& p=node.props;
-        if(p[u"use-markup"_ustr]==u"True" || p[u"secondary-use-markup"_ustr]==u"True") return false;
-        auto type=p[u"message-type"_ustr];
-        initMessage(top,p[u"text"_ustr],p[u"secondary-text"_ustr],
+        const auto& p=node.props;
+        if(property251(p,u"use-markup"_ustr)==u"True" || property251(p,u"secondary-use-markup"_ustr)==u"True") return false;
+        auto type=property251(p,u"message-type"_ustr);
+        initMessage(top,property251(p,u"text"_ustr),property251(p,u"secondary-text"_ustr),
             type==u"warning"?1:type==u"question"?2:type==u"error"?3:type==u"info"?4:0);
-        auto layout=p[u"buttons"_ustr];
+        auto layout=property251(p,u"buttons"_ustr);
         if(layout.isEmpty() || layout==u"none") return true;
         if(custom) return false;
         VclButtonsType mode;

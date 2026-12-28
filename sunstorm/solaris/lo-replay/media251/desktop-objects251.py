@@ -341,7 +341,7 @@ def refresh_motif(src, generated):
                    cwd=here, check=True)
     for header in ('form251.h', 'embedded-scroll251.hxx', 'embedded-strip251.hxx',
                    'embedded-canvas251.inc', 'canvas-owned251.hxx', 'canvas-read251.hxx', 'motif-builder251.hxx',
-                   'owned251.hxx', 'commands-owned251.hxx', 'size-model251.inc'):
+                   'owned251.hxx', 'message-model251.inc', 'commands-owned251.hxx', 'size-model251.inc'):
         shutil.copyfile(here/header, generated/header)
 
 

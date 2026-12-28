@@ -23127,3 +23127,31 @@ runtime and 630 final editor lookup cost comparisons improved against
 the earlier class baselines. Those broader comparisons include previous
 changes. Neither model measures Solaris paging. Rerun the full checks
 with the newly cross-built inputs and compare SS2 disk traces.
+
+### Motif dialog and menu property storage
+
+Run `python3 -IB check-motif-model251.py SOURCE PRE461` from media251.
+PRE461 contains motif-builder251.hxx and commands-owned251.hxx from
+the parent of 4f6457807. The sanitizer fixture compares the parsed
+fields, commands, parent links and translated selection labels. It also
+checks insertion into sorted rows, duplicate accessibility attributes,
+replacement of packing properties and text buffer updates.
+
+Across 384 synthetic widgets and 1,280 menu entries, build 508's
+one-node-per-key layout requires 6,208 retained map nodes. Instrumenting
+the packed row allocator counted 2,854 nonempty arrays holding the same
+6,208 entries. This is an aggregate over cases. Input maps still exist
+during parsing, and copying rows can briefly increase peak storage.
+The older map allocation counter compares with pre-461 and excludes
+arrays. Neither comparison measures process RAM or disk traffic.
+
+The desktop batch now generates eight paired objects. Run
+`python3 -IB check-desktop-batch251.py SOURCE COLIBRE_ZIP` to check
+generation and simulated compiler routing. The Motif unit requires the
+pinned salinst source and Weld signatures. Both sides generate the
+adapters, follow the local includes and compare the resulting file
+inventories. Only the builder, owned widget and message model headers
+should change for this unit. The real cross-build must reproduce the
+archived control object before installing the trial. Check native
+messages, menus, active rows and multiline fields on Solaris and
+measure dialog creation separately from editor startup.

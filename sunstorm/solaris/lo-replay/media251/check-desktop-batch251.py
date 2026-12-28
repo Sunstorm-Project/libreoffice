@@ -14,12 +14,11 @@ archive = Path(sys.argv[2]).resolve()
 base = '3a18629d60e8b36820f62a896539eed28528bb6e'
 with TemporaryDirectory() as tmp:
     root = Path(tmp)
-    for recipe in ('font-demand.py','cache-budget.py','media251/indexed-icons251.inc',*('media251/'+f+'251.py' for f in
-                   ['icon-index','script-runs','layout-storage','input-demand','autocorrect','path-storage'])):
-        target = root/'original'/recipe
-        target.parent.mkdir(exist_ok=True,parents=True)
-        target.write_bytes(subprocess.check_output(
-            ['git','show',base+':sunstorm/solaris/lo-replay/'+recipe],cwd=here))
+    (root/'original').mkdir()
+    subprocess.run(['tar','-xf','-','-C',root/'original'],check=True,input=subprocess.check_output(
+        ['git','archive',base+':sunstorm/solaris/lo-replay'],cwd=here.parents[3]))
+    samples = {ops['icon_unit']:Path('sources/icon-index251.hxx'),
+               ops['form_unit']:Path('sources/motif-builder251.hxx')}
     invalid = root/'other.zip'
     invalid.write_bytes(b'wrong archive')
     try:
@@ -42,13 +41,13 @@ with TemporaryDirectory() as tmp:
     commands = root/'commands'
     selected = {}
     with commands.open('w') as log:
-        for name,(stem,_,_) in ops['desktop']['inventory'](profile)[1].items():
-            key=Path(stem).name
+        for name,(stem,file,_) in ops['desktop']['inventory'](profile)[1].items():
+            key=ops['unit_key'](stem,file)
             if key not in ops['changed']:
                 continue
             selected[name] = key
             (profile/name).parent.mkdir(exist_ok=True,parents=True)
-            unit = Path('sources/icon-index251.hxx') if key==ops['icon_unit'] else units[key]
+            unit = samples.get(key,units[key])
             (profile/name).write_bytes((out/'control'/unit).read_bytes())
             print(f'sparc-sun-solaris2.7-g++ -mcpu=v7 -fPIC -O2 -c $S/{stem}.cxx -o $W/CxxObject/{stem}.o',file=log)
 
@@ -66,6 +65,10 @@ with TemporaryDirectory() as tmp:
             assert kwargs['cwd']==out/mode/'sources' and source.name=='ImplImageTree251.cxx'
             assert '-I/src/vcl/source/image' in args
             source = kwargs['cwd']/'icon-index251.hxx'
+        elif key==ops['form_unit']:
+            assert kwargs['cwd']==out/mode/'sources' and source.name=='motif-builder251.cxx'
+            assert '-I/src/vcl/source/app' in args
+            source = kwargs['cwd']/'motif-builder251.hxx'
         else:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
         assert ('-Os' in args)==(key!='fontconfig') and '-ffunction-sections' in args
@@ -92,11 +95,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2)
-    assert len(seen)==14 and len((out/'objects.tsv').read_text().splitlines())==7
+    assert len(seen)==16 and len((out/'objects.tsv').read_text().splitlines())==8
     for name,key in selected.items():
-        if key==ops['icon_unit']:
-            units[key]=Path('sources/icon-index251.hxx')
+        units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Seven paired routes, stale control rejection and private profile copy passed')
+    print('Eight paired routes, stale control rejection and private profile copy passed')

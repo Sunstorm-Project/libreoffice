@@ -3,15 +3,16 @@ from xml.etree import ElementTree as ET
 import sys
 output251=P(sys.argv[1]) if len(sys.argv)==2 else P('.')
 families='Widget Container Box Frame Grid Button Dialog Label CheckButton RadioButton Entry ToggleButton ProgressBar LevelBar TextView Scale Scrollbar Spinner SpinButton FormattedSpinButton Calendar Notebook Paned Expander ScrolledWindow ComboBox TreeView IconView Image DrawingArea LinkButton Menu MenuButton Toolbar Popover Assistant MessageDialog'.split()
-files=set()
-for module in 'sc sw sd cui svx sfx2 vcl svtools filter framework'.split():
-    for path in (P('/src')/module).glob('uiconfig/**/*.ui'):
-        tree=ET.parse(path)
-        if any(tree.find("./object[@class='"+x+"']") is not None for x in ('GtkDialog','GtkMessageDialog','GtkMenu','GtkPopover','GtkAssistant','GtkBox','GtkGrid','GtkFrame')) and all(
-            o.get('class') in ['Gtk'+k for k in families]+['GtkSizeGroup','GtkButtonBox','AtkObject','GtkAdjustment','GtkViewport','GtkComboBoxText','GtkListStore','GtkTreeStore','GtkTextBuffer','GtkMenuToolButton','GtkCellRendererPixbuf','GtkTreeViewColumn','GtkCellRendererText','GtkTreeSelection','GtkToolButton','GtkToggleToolButton','GtkRadioToolButton','GtkSeparatorToolItem','GtkMenuItem','GtkCheckMenuItem','GtkRadioMenuItem','GtkSeparatorMenuItem','GtkImageMenuItem'] for o in tree.iter('object')):
-            files.add(path.name)
-assert {'deletecells.ui','scrollbars.ui'} <= files
-(output251/'owned-files251.inc').write_text(''.join('u"'+x+'",\n' for x in sorted(files)))
+if os.environ.get('SST251_ADAPTERS_ONLY')!='1':
+    files=set()
+    for module in 'sc sw sd cui svx sfx2 vcl svtools filter framework'.split():
+        for path in (root.parents[2]/module).glob('uiconfig/**/*.ui'):
+            tree=ET.parse(path)
+            if any(tree.find("./object[@class='"+x+"']") is not None for x in ('GtkDialog','GtkMessageDialog','GtkMenu','GtkPopover','GtkAssistant','GtkBox','GtkGrid','GtkFrame')) and all(
+                o.get('class') in ['Gtk'+k for k in families]+['GtkSizeGroup','GtkButtonBox','AtkObject','GtkAdjustment','GtkViewport','GtkComboBoxText','GtkListStore','GtkTreeStore','GtkTextBuffer','GtkMenuToolButton','GtkCellRendererPixbuf','GtkTreeViewColumn','GtkCellRendererText','GtkTreeSelection','GtkToolButton','GtkToggleToolButton','GtkRadioToolButton','GtkSeparatorToolItem','GtkMenuItem','GtkCheckMenuItem','GtkRadioMenuItem','GtkSeparatorMenuItem','GtkImageMenuItem'] for o in tree.iter('object')):
+                files.add(path.name)
+    assert {'deletecells.ui','scrollbars.ui'} <= files
+    (output251/'owned-files251.inc').write_text(''.join('u"'+x+'",\n' for x in sorted(files)))
 out=[]
 methods={}
 shared_widget=P('widget-owned251.inc').read_text()

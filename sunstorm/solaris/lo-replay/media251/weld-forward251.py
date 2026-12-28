@@ -1,7 +1,8 @@
 # Derive required method signatures from the exact upstream interfaces. Missing overrides fail compilation.
 from pathlib import Path as P
 import re
-root=P('/src/include/vcl/weld')
+import os
+root=P(os.environ.get('SST251_UI_SOURCE','/src'))/'include/vcl/weld'
 def emit(classes, skip, target):
     for cls in classes:
         s=(root/(cls+'.hxx')).read_text()

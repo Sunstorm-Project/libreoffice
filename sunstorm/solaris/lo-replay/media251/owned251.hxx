@@ -550,7 +550,7 @@ struct FormModel251 {
                     auto* buffer=tree.buffer251(property251(props,u"buffer"_ustr));
                     if(!buffer) return false;
                     auto it=buffer->find(u"text"_ustr);
-                    if(it!=buffer->end()) props[u"text"_ustr]=it->second;
+                    if(it!=buffer->end()) props.set(u"text"_ustr,it->second);
                 }
                 p.kind=MULTILINE251;
             }

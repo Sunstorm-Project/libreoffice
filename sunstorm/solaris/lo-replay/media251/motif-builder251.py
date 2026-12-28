@@ -1,5 +1,9 @@
 from pathlib import Path
-s=Path('/src/vcl/source/app/salinst.cxx').read_text()
+import argparse
+parser=argparse.ArgumentParser()
+parser.add_argument('--source-only',type=Path)
+source=parser.parse_args().source_only
+s=((source or Path('/src'))/'vcl/source/app/salinst.cxx').read_text()
 key='std::unique_ptr<weld::Builder>\nSalInstance::CreateBuilder'
 assert s.count(key)==1
 s=s.replace(key,'#include "motif-builder251.hxx"\n#include "strict251.hxx"\n#include "motif-message251.hxx"\n#include "owned251.hxx"\n'+key)
@@ -32,11 +36,13 @@ s=s.replace(key,'''    if (!Application::IsHeadlessModeEnabled() && !comphelper:
     }
 '''+key)
 import os
-if os.getenv("DIRECT_TEST251")=="1":
+if not source and os.getenv("DIRECT_TEST251")=="1":
     key='    if(!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())' 
     assert s.count(key)==1
     s=s.replace(key,'#include "direct-test251.inc"\n'+key)
 Path('motif-builder251.cxx').write_text(s)
+if source:
+    raise SystemExit(0)
 old='/tmp/check/workdir/CxxObject/vcl/source/app/salinst.o'
 objects=Path('text-read251.list').read_text()
 legacy='/tmp/check/workdir/CxxObject/vcl/source/window/dialog.o'

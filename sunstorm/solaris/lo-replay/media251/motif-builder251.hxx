@@ -1,5 +1,7 @@
 // Diagnostic Solaris backend. Parse the installed, localized UI on demand.
 #include <vcl/builder.hxx>
+#include <algorithm>
+#include <vector>
 #include <deque>
 #include <list>
 #include <utility>
@@ -13,10 +15,52 @@ static const OUString& property251(const auto& values,const OUString& key) {
     return it==values.end()?empty:it->second;
 }
 
+// WidgetBuilder hands us sorted, unique maps. Retain the keys and
+// values in one contiguous allocation per nonempty property group.
+// No pointers into this storage escape the temporary UI tree.
+class FormProperties251 {
+    using Entry = std::pair<OUString,OUString>;
+    std::vector<Entry> rows;
+    static auto lower(auto& entries,const OUString& key) {
+        return std::lower_bound(entries.begin(),entries.end(),key,
+            [](const Entry& item,const OUString& k){return item.first<k;});
+    }
+public:
+    FormProperties251()=default;
+    FormProperties251(BuilderBase::stringmap&& input) {
+        rows.reserve(input.size());
+        for(auto& pair:input) rows.emplace_back(pair.first,std::move(pair.second));
+        input.clear();
+    }
+    auto begin() const {return rows.begin();}
+    auto end() const {return rows.end();}
+    auto find(const OUString& key) const {
+        auto it=lower(rows,key);
+        return it!=end() && it->first==key ? it : end();
+    }
+    bool count(const OUString& key) const {return find(key)!=end();}
+    void replace(const BuilderBase::stringmap& input) {
+        rows.assign(input.begin(),input.end());
+    }
+    void merge(const BuilderBase::stringmap& input) {
+        if(rows.empty()) {replace(input);return;}
+        // Like map::insert, existing ATK attributes win on duplicates.
+        for(const auto& item:input) {
+            auto it=lower(rows,item.first);
+            if(it==rows.end() || it->first!=item.first) rows.emplace(it,item.first,item.second);
+        }
+    }
+    void set(const OUString& key,const OUString& value) {
+        auto it=lower(rows,key);
+        if(it!=rows.end() && it->first==key) it->second=value;
+        else rows.emplace(it,key,value);
+    }
+};
+
 struct MotifNode251 {
     MotifNode251* parent;
     OUString type, id;
-    BuilderBase::stringmap props, packing, atk, pango;
+    FormProperties251 props, packing, atk, pango;
     std::vector<ComboBoxTextItem> items;
     std::vector<std::pair<OUString,OUString>> tabs;
     sal_Int32 active = -1;
@@ -58,7 +102,6 @@ public:
         auto& node=image?images.emplace_back(std::move(parsed)):nodes.emplace_back(std::move(parsed));
         // WidgetBuilder extracts the active row after inserting a leaf with
         // list items. Preserve that entry for it and for the native model.
-        props.clear();
         auto active=node.props.find(u"active"_ustr);
         if(active!=node.props.end()) props.insert(*active);
         if(!image) node.role=role;
@@ -66,10 +109,10 @@ public:
     }
     void applyAtkProperties(Node* node,const stringmap& p,bool toolbar) override {
         if (toolbar || !node) unsupported=true;
-        else node->atk.insert(p.begin(),p.end());
+        else node->atk.merge(p);
     }
     void applyPackingProperties(Node* n,Node*,const stringmap& p) override {
-        if(n) n->packing=p;
+        if(n) n->packing.replace(p);
     }
     void tweakInsertedChild(Node*,Node* n,std::string_view,std::string_view internal) override {
         if(n && !internal.empty()) n->internal=internal;

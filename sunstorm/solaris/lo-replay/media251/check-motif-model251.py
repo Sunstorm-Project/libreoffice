@@ -33,6 +33,7 @@ assert orig[orig.index(click):]==trial[trial.index(click):]
 assert 'SelectionTypePopup aPop(' not in trial[:trial.index(click)]
 assert 'SelectionTypePopup aPop(' in orig[:orig.index(click)]
 head=r'''
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 #include <map>
@@ -85,7 +86,17 @@ b=builder.index('    OUString extractCustomProperty',a)
 head+=builder[a:b]+'}\n'
 head+=trial[trial.index('OUString selectionLabel251('):trial.index('/// Popup menu')]
 head+=r'''
-std::size_t allocated=0;
+std::size_t allocated=0,packedBlocks=0,packedRows=0;
+template<class T> struct PackedAlloc : std::allocator<T> {
+    using value_type=T;
+    PackedAlloc()=default;
+    template<class U> PackedAlloc(const PackedAlloc<U>&){}
+    T* allocate(std::size_t n){
+        ++packedBlocks;
+        packedRows+=n;
+        return std::allocator<T>::allocate(n);
+    }
+};
 template<class T> struct Alloc : std::allocator<T> {
     using value_type=T;
     Alloc()=default;
@@ -110,6 +121,9 @@ def fixture(folder,ns):
     t=(folder/'motif-builder251.hxx').read_text()
     c=(folder/'commands-owned251.hxx').read_text()
     x=t[t.index('namespace {')+11:t.index('class MotifTree251')]
+    if ns=='New':
+        assert x.count('std::vector<Entry> rows;')==1
+        x=x.replace('std::vector<Entry> rows;', 'std::vector<Entry,PackedAlloc<Entry>> rows;')
     x+='struct Tree {using Node=MotifNode251;'
     x+=t[t.index('    std::', t.index('class MotifTree251')):t.index('    std::map<OUString,int> responses')]
     x+='bool unsupported=false;\n'
@@ -131,7 +145,23 @@ Part* resolve(MotifNode251& n, std::deque<Part>& parts) {
 }
 '''
 head+=r'''
+template<class A,class B> bool same(const A& a,const B& b){
+    return std::equal(a.begin(),a.end(),b.begin(),b.end(),[](const auto& l,const auto& r){
+        return l.first==r.first && l.second==r.second;
+    });
+}
 int main(){
+ stringmap input{{u"b",u"second"},{u"d",u"fourth"}};
+ New::FormProperties251 packed(std::move(input));
+ assert(input.empty() && New::property251(packed,u"a").empty());
+ packed.merge({{u"a",u"first"},{u"b",u"duplicate"},{u"z",u"last"}});
+ packed.set(u"c",u"third");
+ packed.set(u"z",u"end");
+ assert(same(packed,stringmap{{u"a",u"first"},{u"b",u"second"},{u"c",u"third"},{u"d",u"fourth"},{u"z",u"end"}}));
+ packed.replace({{u"packing",u"True"}});
+ assert(!packed.count(u"a") && packed.count(u"packing"));
+ packed.replace({});
+ assert(packed.begin()==packed.end());
  New::Tree tree;
  std::deque<New::Part> parts;
  parts.push_back({-1}); // A pre-existing menu precedes the widget tree.
@@ -153,7 +183,8 @@ int main(){
         assert(selectionLabel251(i)==expect);
     }
  }
- std::size_t before=0,after=0;
+ packedBlocks=packedRows=0;
+ std::size_t before=0,after=0,retained=0;
  for(int mask=0;mask<128;++mask){
     stringmap props,atk,pango;
     if(mask&1)props[u"active"]=u"2";
@@ -164,6 +195,7 @@ int main(){
     if(mask&32)props[u"icon-name"]=u"icon";
     if(mask&64)props[u"tooltip-text"]=u"description";
     pango[u"weight"]=u"bold";
+    retained+=13*(props.size()+atk.size())+3*pango.size();
     Old::Tree old;New::Tree now;
     for(auto type:{u"GtkComboBoxText",u"GtkImage",u"GtkButton"}){
         auto x=props,y=atk,z=pango;
@@ -174,7 +206,7 @@ int main(){
         allocated=0;
         auto b=now.insertObject(nullptr,type,"role",u"widget",x,z,y);
         after+=allocated;
-        assert(a->props==b->props && a->pango==b->pango && a->atk==b->atk && a->role==b->role);
+        assert(same(a->props,b->props) && same(a->pango,b->pango) && same(a->atk,b->atk) && a->role==b->role);
         assert(x.count(u"active")==props.count(u"active"));
         if(mask&1)assert(x.at(u"active")==u"2");
     }
@@ -191,14 +223,16 @@ int main(){
         now.insertMenuObject(&now.nodes.front(),nullptr,type,u"item",x,y,keys);
         assert(b.read(now.entries.back()));
         after+=allocated;
-        assert(a.entries==b.entries && now.entries.back().props==props && now.entries.back().atk==atk);
+        assert(a.entries==b.entries && same(now.entries.back().props,props) && same(now.entries.back().atk,atk));
     }
  }
+ assert(packedRows==retained && packedBlocks<retained);
+ std::cout<<"Retained property allocations across fixture (508 maps vs packed arrays) "<<retained<<" -> "<<packedBlocks<<"\n";
  assert(before==10688 && after==192);
- std::cout<<"4096 parent links, 262144 selection label cases, 384 widget and 1280 command cases; map nodes "<<before<<" -> "<<after<<"\n";
+ std::cout<<"4096 parent links, 262144 selection label cases, 384 widget and 1280 command cases; map node allocations (excludes packed arrays) "<<before<<" -> "<<after<<"\n";
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:
     exe=Path(tmp)/'test'
-    subprocess.run(['c++','-std=c++20','-Wall','-Werror','-O1','-x','c++','-','-o',exe],input=head,text=True,check=True)
+    subprocess.run(['c++','-std=c++20','-Wall','-Werror','-O1','-fsanitize=address,undefined','-x','c++','-','-o',exe],input=head,text=True,check=True)
     subprocess.run([exe],check=True)

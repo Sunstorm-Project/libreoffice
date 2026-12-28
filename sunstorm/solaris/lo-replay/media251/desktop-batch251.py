@@ -3,6 +3,8 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -19,8 +21,37 @@ prior_icons = {
     'indexed-icons251.inc':'0cfd44ba870d45e3a8a2a4896b4fd7ed30c4460b929665d71b9eb4789c4ee5bc',
     'icon-index251.hxx':'af5292697960a2d9a9830336435d55b1741f83626533e9365ae144bb946557bc',
 }
-changed = {icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+form_unit = 'motif-builder251'
+changed = {form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
+
+
+def unit_key(stem, file):
+    return form_unit if stem=='-' and file==form_unit+'.cxx' else Path(stem).name
+
+
+def forms(src, recipes, generated):
+    runpy.run_path(str(here/"selection-label251.py"))["check_builder"](src)
+    subprocess.run([sys.executable,'-IB',here/'motif-builder251.py','--source-only',src],
+                   cwd=generated,check=True)
+    if digest(generated/'motif-builder251.cxx')!='62f026cd50329a599419edfdce7569a9867efa176cc0f623c13dfd952de119bf':
+        raise ValueError('unexpected Motif builder input')
+    subprocess.run([sys.executable,'-IB','owned251.py',generated.resolve()],cwd=here,
+                   env={**os.environ,'SST251_UI_SOURCE':str(src),'SST251_ADAPTERS_ONLY':'1'},
+                   check=True)
+    pending = {'motif-builder251.cxx'}
+    seen = set()
+    while pending:
+        name = pending.pop()
+        seen.add(name)
+        if name not in ('motif-builder251.cxx','owned-adapters251.inc'):
+            shutil.copyfile(recipes/name,generated/name)
+        includes = re.findall(r'(?m)^\s*#include "([\w.-]+\.(?:inc|hxx|h))"',
+                              (generated/name).read_text())
+        pending.update(set(includes)-seen)
+    if 'owned-adapters251.inc' not in seen:
+        raise ValueError('missing native adapters')
+    return len(seen)-1
 
 
 def sources(src, prior, out, archive):
@@ -43,6 +74,7 @@ def sources(src, prior, out, archive):
         subprocess.run([sys.executable,'-IB',recipes/'icon-index251.py',archive],
                        cwd=generated,check=True)
         shutil.copyfile(recipes/'indexed-icons251.inc',generated/'indexed-icons251.inc')
+        form_headers = forms(src,recipes,generated)
         if mode=='control' and any(digest(generated/k)!=v for k,v in prior_icons.items()):
             raise ValueError('non-reproducible Colibre control')
     left, right = out/'control', out/'trial'
@@ -51,11 +83,12 @@ def sources(src, prior, out, archive):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+5:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+5+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
-    if delta!={units[k] for k in changed}|headers:
+    headers.update(Path('sources')/f for f in ('motif-builder251.hxx','owned251.hxx','message-model251.inc'))
+    if delta!={units[k] for k in changed-{form_unit}}|headers:
         raise ValueError(('review generated desktop changes',delta))
     print('changed sources',*sorted(delta),flush=True)
     return units
@@ -70,7 +103,7 @@ def rebuild(src, build, commands, profile, out, units, jobs):
     selected = {}
     for name, unit in inventory.items():
         stem, file, options = unit
-        key = Path(stem).name
+        key = unit_key(stem,file)
         if key not in changed:
             continue
         source = Path('sources')/file if file else Path('changed')/(stem+'.cxx')
@@ -80,20 +113,20 @@ def rebuild(src, build, commands, profile, out, units, jobs):
     if selected.keys()!=changed:
         raise ValueError(('missing desktop objects',changed-selected.keys()))
     names = sorted(selected.values())
-    icon = selected[icon_unit]
-    if inventory[icon][2]!='native+split':
-        raise ValueError('unexpected Colibre compiler options')
-    table = desktop['commands'](commands,{inventory[n][0] for n in names if n!=icon},src,build)
-    native = desktop['native_flags'](src,build,icon_unit)
+    native = {selected[k]:desktop['native_flags'](src,build,k.removesuffix('251'))
+              for k in (icon_unit,form_unit)}
+    if any(inventory[n][2]!='native+split' for n in native):
+        raise ValueError('unexpected native compiler options')
+    table = desktop['commands'](commands,{inventory[n][0] for n in names if n not in native},src,build)
 
     def compile_pair(name):
         for mode in ('control','trial'):
             root = out/mode
             obj = root/name
             obj.parent.mkdir(parents=True,exist_ok=True)
-            if name==icon:
+            if name in native:
                 cwd = root/'sources'
-                args = [desktop['compiler'],*native,'-c',units[icon_unit].name,'-o',str(obj)]
+                args = [desktop['compiler'],*native[name],'-c',inventory[name][1],'-o',str(obj)]
             else:
                 cwd = src
                 args = desktop['gbuild_unit'](table,src,root/'sources',root/'changed',
