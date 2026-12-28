@@ -150,8 +150,9 @@ with TemporaryDirectory() as tmp:
             (profile/name).parent.mkdir(exist_ok=True,parents=True)
             unit = samples.get(key,units[key])
             (profile/name).write_bytes((out/'control'/unit).read_bytes())
-            print(f'sparc-sun-solaris2.7-g++ -mcpu=v7 -fPIC -O2 -c $S/{stem}.cxx -o $W/CxxObject/{stem}.o',file=log)
+            print(f'sparc-sun-solaris2.7-g++ -mcpu=v7 -fPIC -O2 -I$S/include -I$W/UnoApiHeadersTarget/udkapi/normal -c $S/{stem}.cxx -o $W/CxxObject/{stem}.o',file=log)
 
+    private = root/'private'
     seen = set()
     run = subprocess.run
     def route(args, **kwargs):
@@ -162,6 +163,14 @@ with TemporaryDirectory() as tmp:
         mode = target.relative_to(out).parts[0]
         name = str(target.relative_to(out/mode))
         key = selected[name]
+        assert args.count('-ffunction-sections')==1
+        for folder,public in [('inline',build_src/'include'),
+                              ('normal',build_dir/'workdir/UnoApiHeadersTarget/udkapi/normal')]:
+            flag = '-I'+str(private/folder)
+            if key in ops['private_units']:
+                assert args.index(flag)+1==args.index('-I'+str(public))
+            else:
+                assert flag not in args
         if key==ops['icon_unit']:
             assert kwargs['cwd']==out/mode/'sources' and source.name=='ImplImageTree251.cxx'
             assert '-I/src/vcl/source/image' in args
@@ -189,7 +198,7 @@ with TemporaryDirectory() as tmp:
     ops['sources'](src,root/'original/media251',fresh,archive)
     with patch('subprocess.run',route):
         try:
-            ops['rebuild'](build_src,build_dir,commands,profile,out,units,2)
+            ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
         except ValueError as exc:
             assert 'unexpected object identity' in str(exc)
         else:
@@ -198,7 +207,7 @@ with TemporaryDirectory() as tmp:
         stale.write_bytes(prior)
         out = fresh
         seen.clear()
-        ops['rebuild'](build_src,build_dir,commands,profile,out,units,2)
+        ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
     assert len(seen)==32 and len((out/'objects.tsv').read_text().splitlines())==16
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])

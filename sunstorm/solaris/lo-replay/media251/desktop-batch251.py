@@ -13,7 +13,11 @@ import sys
 import tempfile
 
 here = Path(__file__).resolve().parent
-desktop = runpy.run_path(str(here/'desktop-objects251.py'))
+types = runpy.run_path(str(here/'type-desktop251.py'))
+desktop = types['desktop']
+# Only the units rebuilt with narrowed UNO definitions in the prior profile.
+private_units = {'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+                 'fontsubstconfig', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
 archive_digest = '9cd6575afa05709eb7e593b66a1c37142b56323002f02a119a699c94c1bd387e'
@@ -132,12 +136,15 @@ def check_controls(rows):
         raise ValueError('desktop control set differs from 508')
 
 
-def preflight(profile, commands):
+def preflight(profile, commands, private):
     if (digest(profile/'body')!='72a7333c560806d74695154b070d78ddba083c2cfc2effaf2ff0bf8d44af4a43'
             or digest(commands)!='13990303089df5b1e89d27ca023f154eb443c842630005653de7e0c2e2fc6e01'):
         raise ValueError('desktop link inputs or compiler log differ from 508')
     _, inventory = desktop['inventory'](profile)
     names = sorted(name for name,(stem,file,_) in inventory.items() if unit_key(stem,file) in changed)
+    routed = {unit_key(*inventory[n][:2]) for n in names if (private/'trial'/n).is_file()}
+    if routed != private_units or not all((private/d).is_dir() for d in ('inline','normal')):
+        raise ValueError(('review private UNO headers', sorted(routed)))
     check_controls((name,digest(profile/name)) for name in names)
 
 
@@ -151,7 +158,7 @@ def verify_receipt(receipt):
     check_controls(rows)
 
 
-def rebuild(src, build, commands, profile, out, units, jobs):
+def rebuild(src, build, commands, profile, out, units, jobs, private):
     # Reject links before making a copy rather than following an external
     # target while populating the next profile.
     for _ in desktop['files'](profile):
@@ -183,22 +190,25 @@ def rebuild(src, build, commands, profile, out, units, jobs):
             obj.parent.mkdir(parents=True,exist_ok=True)
             if name in native:
                 cwd = root/'sources'
-                args = [desktop['compiler'],*native[name],'-c',inventory[name][1],'-o',str(obj)]
+                args = [desktop['compiler'],*native[name],'-c',inventory[name][1],'-o',str(obj),'-ffunction-sections']
             else:
                 cwd = src
                 # These objects used the original gbuild source path in 508.
                 # Keep __FILE__ and quoted header search paths identical.
-                original = mode=='control' and unit_key(*inventory[name][:2]) in original_units
-                args = desktop['gbuild_unit'](table,src,root/'sources',None if original else root/'changed',
-                                             inventory[name],obj)
-            args.append('-ffunction-sections')
+                key = unit_key(*inventory[name][:2])
+                original = mode=='control' and key in original_units
+                overlay = private/'normal' if key in private_units else None
+                args = types['command'](table,src,build,None if original else root,
+                                        inventory[name],obj,overlay)
             with obj.with_suffix('.log').open('xb') as log:
                 subprocess.run(args,cwd=cwd,stdout=log,stderr=subprocess.STDOUT,check=True)
             if (digest(obj)==digest(profile/name)) != (mode=='control'):
                 raise ValueError(('unexpected object identity',mode,name))
 
     with ThreadPoolExecutor(jobs) as pool:
-        list(pool.map(compile_pair,names))
+        pending = [pool.submit(compile_pair,name) for name in names]
+        for task in pending:
+            task.result()
     # Build the private profile in one copy pass. No hard links back to
     # the baseline, which must remain usable for independent verification.
     old = {name:digest(profile/name) for name in names}
@@ -225,14 +235,17 @@ if __name__=='__main__':
         parser.add_argument(arg,type=lambda s: Path(s).resolve())
     parser.add_argument('--build',nargs=3,type=lambda s: Path(s).resolve(),
                         metavar=('BUILD','COMMANDS','PROFILE'))
+    parser.add_argument('--private',type=lambda s:Path(s).resolve())
     parser.add_argument('--archive',required=True,type=lambda s:Path(s).resolve())
     parser.add_argument('--jobs',type=int,default=2)
     args=parser.parse_args()
     if args.build and args.out.is_relative_to(args.build[2]):
         parser.error('output must be outside the prior profile')
     if args.build:
-        preflight(args.build[2],args.build[1])
+        if not args.private:
+            parser.error('--build requires --private for prior UNO headers')
+        preflight(args.build[2],args.build[1],args.private)
     units=sources(args.src,args.prior_media,args.out,args.archive)
     if args.build:
-        rebuild(args.src,*args.build,args.out,units,args.jobs)
+        rebuild(args.src,*args.build,args.out,units,args.jobs,args.private)
         verify_receipt(args.out/'objects.tsv')

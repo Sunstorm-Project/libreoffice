@@ -81,7 +81,8 @@ def commands(root,work,core,modules,details,live):
     return {
         'desktop':[here/'desktop-batch251.py','/src',root/'prior/media251',work/'desktop',
                    '--build','/tmp/check','/tmp/objects367.Ek26qYpA/release/desktop/commands',
-                   base/'desktop/profile','--jobs','2','--archive',root/'images_colibre.zip'],
+                   base/'desktop/profile','--private','/tmp/heat415.vUD5QOyd/narrow/desktop',
+                   '--jobs','2','--archive',root/'images_colibre.zip'],
         'calc':[here/'calc-batch251.py',modules,details,live,
                 '/tmp/units434.6ohwoF7s/isolated-isolated',active,work/'calc'],
         'editors':[here/'editor-batch251.py',work,base,'/tmp/lo-sdk251/usr',
