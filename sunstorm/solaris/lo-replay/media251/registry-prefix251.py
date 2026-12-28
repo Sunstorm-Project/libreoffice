@@ -87,7 +87,8 @@ def adapt(text):
     change(anchor, '''    bool resume251(MappedFile const& file, Map& current) {
         if (!file.ready251.load(std::memory_order_acquire))
             return false;
-        std::copy_n(file.prefix251, 3, local_);
+        for (unsigned n = 0; n != 3; ++n)
+            local_[n] = file.prefix251[n];
         used_ = 3;
         current = local_[2];
         return true;
@@ -95,7 +96,8 @@ def adapt(text):
 
     void publish251(MappedFile const& file) const {
         if (used_ == 3 && !file.claiming251.test_and_set(std::memory_order_relaxed)) {
-            std::copy_n(local_, 3, file.prefix251);
+            for (unsigned n = 0; n != 3; ++n)
+                file.prefix251[n] = local_[n];
             file.ready251.store(true, std::memory_order_release);
         }
     }
@@ -106,7 +108,10 @@ def adapt(text):
     for (sal_Int32 i = 0;;) {''', '''    Map current = map_.map;
     bool cgroup = false;
     constexpr std::u16string_view prefix = u"com.sun.star.";
-    bool qualified = name.startsWith(prefix);
+    // Compare the fixed UTF-16 prefix directly on the registry hot path.
+    bool qualified = name.getLength() >= sal_Int32(prefix.size());
+    for (sal_Int32 n = 0; qualified && n != sal_Int32(prefix.size()); ++n)
+        qualified = name[n] == prefix[n];
     sal_Int32 i = qualified && path.resume251(*file_, current) ? prefix.size() : 0;
     for (;;) {''')
     change('''        sal_Int32 off = findInMap(
