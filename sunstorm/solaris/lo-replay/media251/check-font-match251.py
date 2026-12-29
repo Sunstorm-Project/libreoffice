@@ -26,7 +26,11 @@ for method in ('Substitute','matchFont'):
     assert new.count('match251.get()') == old.count('pSet->fonts[0]') > 0
     assert 'pSet' not in new and 'FcFontSetCreate' not in new
 
+tags = runpy.run_path(str(Path(__file__).with_name('font-tags251.py')))
+fixed = tags['specialize'](candidate)
 code = r'''
+#include <algorithm>
+#include <iterator>
 #include <fontconfig/fontconfig.h>
 #include <cassert>
 #include <cstdio>
@@ -69,6 +73,15 @@ namespace trial {
 ''' + extract(candidate,'bool knownLanguage251(').replace('result.reserve(bytes);',
     '::bytes = bytes; result.reserve(bytes);') + extract(candidate,'OString mapToFontConfigLangTag(') + r'''
 }
+namespace reference {
+FcStrSet* inventory;
+''' + extract(original,'OString mapToFontConfigLangTag(').replace(
+    'std::shared_ptr<FcStrSet> xLangSet(FcGetLangs(), FcStrSetDestroy);',
+    'std::shared_ptr<FcStrSet> xLangSet(inventory, [](auto*){});') + '''
+}
+namespace fixed {
+''' + extract(fixed,'bool knownLanguage251(') + extract(fixed,'OString mapToFontConfigLangTag(') + r'''
+}
 #undef FcGetLangs
 #undef FcStrListCreate
 int main(){
@@ -107,9 +120,55 @@ int main(){
     }
     FcStrListDone(list);
     FcStrSetDestroy(set);
+    // Reconstruct FcGetLangs from the SPARC provider, even on hosts
+    // whose own Fontconfig vocabulary differs.
+    FcStrSet* target = FcStrSetCreate();
+    assert(target);
+    const char* vocabulary[] = {''' + ','.join('"'+tag+'"' for tag in tags['tags']) + r'''};
+    for (const auto* name : vocabulary)
+        assert(FcStrSetAdd(target,reinterpret_cast<const FcChar8*>(name)));
+    auto verify = [&](const char* name) {
+        assert(fixed::knownLanguage251(name) ==
+               bool(FcStrSetMember(target,reinterpret_cast<const FcChar8*>(name))));
+    };
+    for(const auto* name : vocabulary){
+        verify(name);
+        OString s(name);
+        verify((s+"x").c_str());
+        verify(s.substr(1).c_str());
+    }
+    for (char i='a';i<='z';++i)
+        for (char j='a';j<='z';++j) {
+            char key[4] = {i,j,0,0};
+            verify(key);
+            for (char k='a';k<='z';++k) {
+                key[2]=k;
+                verify(key);
+            }
+        }
+    for (auto s : {"","x","AA","FOO","ab-","@a","en-US","zh-XX","zh-cn-x","und-zmth","und-zsye"})
+        verify(s);
+    auto hostCount = probes.size();
+    reference::inventory = target;
+    for (const auto* name : vocabulary) {
+        OString s(name);
+        probes.push_back({s,"missing","unknown",""});
+        probes.push_back({"missing",s,"unknown",""});
+        probes.push_back({"missing","unknown",s,"XX"});
+        auto dash = s.find('-');
+        if (dash != s.npos)
+            probes.push_back({"missing","unknown",s.substr(0,dash),s.substr(dash+1)});
+    }
+    auto before = calls;
+    for (auto& probe : probes)
+        assert(fixed::mapToFontConfigLangTag(probe) == reference::mapToFontConfigLangTag(probe));
+    assert(calls==before);
+    FcStrSetDestroy(target);
+    std::printf("SS2 tags %zu, %zu selections, exhaustive two and three letter membership, no enumeration\n",
+                std::size(vocabulary),probes.size());
     FcFini();
     std::printf("%u tags, %u packed bytes, %zu selections matched, one successful enumeration\n",
-                tags,bytes,probes.size());
+                tags,bytes,hostCount);
 }
 '''
 with tempfile.TemporaryDirectory() as d:

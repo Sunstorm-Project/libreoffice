@@ -27129,3 +27129,50 @@ Package, dependency, launch and class audits passed. Manifest SHA-256
 covers 3226 files. No new emulation or physical run. Verify exception
 handling, calendar and import paths along with normal editor activity
 in the next integrated batch.
+
+### 603 — Resolve the fixed Fontconfig language vocabulary at build time
+
+For the resident SS2 desktop, specialize the language membership helper
+after generating the normal font source. The builder checks the private
+Fontconfig FcGetLangs implementation and every tag against fclang.h.
+Update the inventory in font-tags251.py from the FC_REF_CONSTANT rows
+in that header only after reviewing the provider. The package check
+also verifies the SPARC provider's 32-byte records and both compiled
+desktop arrays. Keep face discovery, font directories, configuration
+overrides, user preferences, rendering and missing-glyph rules dynamic.
+
+The target has 339 tags, including 24 compound tags. Encode the other
+315 as sorted base-27 unsigned shorts. Together the two read-only
+arrays occupy 785 bytes. This removes the first-use FcGetLangs set,
+its list traversal and a retained 1240-byte string payload, excluding
+allocator overhead. Each two- or three-letter membership query now
+uses binary search. The six enumeration and destruction imports from
+597 disappear. Check the ABI against the older 508 control separately.
+
+Run check-font-match251.py with the upstream source root. ASan and UBSan
+passed 871 host selections with 281 host tags, then 1912 selections
+against a Fontconfig set populated from the target inventory. Every
+two- and three-letter lowercase combination, all target tags, truncated
+and extended spellings and malformed inputs were checked. The specialized
+path made no FcGetLangs calls.
+
+Use the 597 trial sources and profile. Repeat the desktop-batch251.py
+fontconfig compile with its original flags, before and after applying
+font-tags251.py specialize. Prior SPARC object reproduced SHA-256
+ec4b4a34e85b0baccb22b935732da9218e3ebf55de10432227725182f3ca3f25.
+New object SHA-256
+94acd318a8d9e7a7b8a3dcb3ce233bf5c91a995654e443f73276ab6096d5602a.
+Text including constants, data and BSS changed from 43239/1948/141 to
+42724/1896/105 bytes. Substitute only that object in a private profile
+with the original 508 control receipt and run desktop-relink251.sh.
+Both links completed. Trial executable SHA-256
+b0c3d570295b92b9b9dbcc93f568a284a9c820d160fd45c6960e5f7aca013aa0.
+
+    python3 -IB check-font-tags251.py "$program597" "$inputs508/desktop" \
+        "$linked/control/soffice.bin" "$linked/trial/soffice.bin"
+
+Both links passed with the installed 597 provider. Altered provider
+and desktop tables were rejected in all six cases. The cross-builder
+was stopped after removing the private 1.3 GiB link directory. Combined
+placement, staging, guest behavior and hardware remain unverified.
+Object size and avoided allocations do not establish working set savings.

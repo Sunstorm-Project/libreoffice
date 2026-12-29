@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 here = Path(__file__).resolve().parent
+font_tags = runpy.run_path(str(here/'font-tags251.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
@@ -114,6 +115,9 @@ def sources(src, prior, out, archive):
                 rel = Path('sfx2/source/doc')/name
                 desktop['copy'](config/rel,generated/'config'/rel)
         desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
+        if mode=='trial':
+            font = generated/'fontconfig.cxx'
+            font.write_text(font_tags['specialize'](font.read_text()))
         runpy.run_path(str(recipes/'metadata-demand251.py'))['apply'](src,root/'changed')
         subprocess.run([sys.executable,'-IB',recipes/'path-storage251.py',src,root/'changed'],
                        check=True)
@@ -202,6 +206,7 @@ def verify_receipt(receipt):
 def verify_render_inputs(src, build):
     # The compact cache covers Cairo's resolved FreeType path. Recheck
     # which fields are consumed and which SyncPattern supplies on updates.
+    font_tags['verify_source'](build/'workdir/UnpackedTarball/fontconfig')
     generic = src/'vcl/unx/generic'
     for path, expected in (
             (build/'workdir/UnpackedTarball/cairo/src/cairo-ft-font.c',

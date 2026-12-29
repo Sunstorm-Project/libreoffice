@@ -257,18 +257,16 @@ def check_private_exports(program, missing, metadata_slots, script_runs=False, m
 
 
 def language_transition(program, old, new):
-    # The 273 engine comparison predates the resident desktop. Only the
-    # resident link uses a language list and stores scalar Cairo options.
-    lists = {'FcStrList'+suffix for suffix in ('Create','First','Next','Done')}
-    if new.refs.isdisjoint(lists):
+    # The resident desktop specializes language queries for the shipped
+    # provider. Earlier engine-only comparisons have neither Cairo import.
+    needed = {'FcPatternGet','FcPatternAdd'}
+    if new.refs.isdisjoint(needed):
         return set()
-    removed = {'FcStrSetMember','FcPatternDuplicate'}
-    lists |= {'FcPatternGet','FcPatternAdd'}
-    needed = lists | {'FcGetLangs','FcStrSetDestroy'}
+    removed = {'FcGetLangs','FcStrSetDestroy','FcStrSetMember','FcPatternDuplicate'}
     provider = 'libfontconfig-lo.so.1.16.1'
     check(provider in new.needed and needed <= new.refs and
           new.refs.isdisjoint(removed) and new.weak_refs.isdisjoint(needed | removed) and
-          {key for key in new.refs-old.refs if key.startswith('Fc')} == lists and
+          {key for key in new.refs-old.refs if key.startswith('Fc')} == needed and
           needed <= Image(program/provider).defs, 'review desktop font queries and rendering')
     return removed
 
@@ -297,6 +295,9 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
     if prior is not None:
         runpy.run_path(str(here/'check-class-runtime251.py'))['verify'](program, prior, source)
     exe = Executable((source/main).read_bytes())
+    if 'FcGetLangs' in removed:
+        runpy.run_path(str(here/'font-tags251.py'))['verify_images'](
+            Elf((program/'libfontconfig-lo.so.1.16.1').read_bytes()),exe)
     original = len(Elf((program/core).read_bytes()).bytes('.ctors'))
     check(not feature_tables or constant_xml, 'feature tables require constant XML')
     check(not constant_xml or shared_streams, 'invalid XML table profile')

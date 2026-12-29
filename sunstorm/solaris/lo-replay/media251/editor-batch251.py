@@ -36,9 +36,8 @@ def check_desktop_abi(previous, candidate):
     old, new = (stage['Image'](path) for path in (previous, candidate))
     stage['cache_exports'](old.defs - new.defs, new.defs - old.defs)
     require(new.refs - old.refs == {'FcPatternGet', 'FcPatternAdd',
-                                   'FcStrListCreate', 'FcStrListFirst', 'FcStrListNext', 'FcStrListDone',
                                    'madvise', 'dladdr', 'dlclose', 'strrchr'}
-            and old.refs - new.refs == {'FcStrSetMember','FcPatternDuplicate'} and old.weak_refs == new.weak_refs,
+            and old.refs - new.refs == {'FcGetLangs','FcStrSetDestroy','FcStrSetMember','FcPatternDuplicate'} and old.weak_refs == new.weak_refs,
             ('review desktop imports', candidate))
 
 
