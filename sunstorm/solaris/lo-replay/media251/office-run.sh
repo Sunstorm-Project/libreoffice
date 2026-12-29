@@ -57,7 +57,20 @@ cd "$d"
 echo "$d"
 uname -a
 swap -s || echo swap-report-status=$?
-. "$base/start-prng.sh"
+# The system service belongs to the administrator. Never create, stop or
+# replace it here. Use the same readiness probe as the private service.
+egd_mode=${SST251_EGD_MODE-private}
+case "$egd_mode" in
+    private) . "$base/start-prng.sh" ;;
+    system)
+        export SOLCOMPAT_EGD_SOCKET=/var/run/egd-pool
+        (unset LD_LIBRARY_PATH; "$base/prngcheck" "$SOLCOMPAT_EGD_SOCKET") || {
+            echo "System EGD check failed at $SOLCOMPAT_EGD_SOCKET" >&2
+            exit 1
+        }
+        ;;
+    *) echo "Invalid SST251_EGD_MODE" >&2; exit 2 ;;
+esac
 if test "${1:-}" = version; then
 "$base/soffice.bin" "-env:UserInstallation=file://$state/profile" --version
 fi
@@ -125,7 +138,7 @@ if test "${SST251_PHASE_MARKS:-0}" = 1; then
         cat watch.err >&2
         exit 1
     fi
-    echo "launch251 $1 ${SST251_PROFILE_MODE:-fresh} ${target##*.} $pid" >/dev/cua/a
+    echo "launch251 $1 ${SST251_PROFILE_MODE:-fresh} ${target##*.} $pid $egd_mode" >/dev/cua/a
 fi
 if test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
     test -s "$state/profile/user/registrymodifications.xcu"

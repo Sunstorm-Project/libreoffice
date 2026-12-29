@@ -141,6 +141,7 @@ def main():
             raise ValueError((vm, 'request sizes differ from measured traffic'))
         span = suite['policy']['advice_batch'](vm, suite['apps'])
         modules = suite['policy']['module_batch'](vm, suite['apps'])
+        print(role, 'EGD service', suite['policy']['records'](vm,suite['apps'])[1])
         print(role, 'module_advice_bytes', sorted(modules.items()))
         print(role, 'execAdvice251_bytes', span, 'read_requests', sum(requests.values()),
               'bytes:count', *(f'{k}:{v}' for k,v in sorted(requests.items())))

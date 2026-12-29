@@ -48,6 +48,18 @@ with TemporaryDirectory() as directory:
         log.write_bytes(bad)
         reject(policy['batch'],dest,apps)
     log.write_bytes(valid)
+    assert policy['records'](dest,apps)[1]=='unrecorded'
+    for service in (b'private',b'system'):
+        for path in dest.glob('*/*-*.log'):
+            raw=path.read_bytes()
+            line,=[line for line in raw.splitlines() if line.startswith(b'launch251 ')]
+            path.write_bytes(raw.replace(line,line.split(b' 372')[0]+b' 372 '+service))
+        assert policy['records'](dest,apps)[1]==service.decode('ascii')
+        log.write_bytes(valid)
+        reject(policy['batch'],dest,apps)
+        log.write_bytes(valid.replace(b' 372',b' 372 invalid'))
+        reject(policy['batch'],dest,apps)
+        log.write_bytes(valid.replace(b' 372',b' 372 '+service))
     for i,path in enumerate(sorted(dest.glob('*/*-*.log'))):
         path.write_bytes(path.read_bytes().replace(b' fresh ', b' reuse ' if i else b' initialize '))
     assert policy['batch'](dest,apps)==('norestore','shared')

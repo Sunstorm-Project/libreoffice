@@ -6,7 +6,7 @@ import re
 import sys
 
 
-def read(log):
+def record_for(log):
     lines = log.read_bytes().splitlines()
     found = [i for i,line in enumerate(lines) if line.startswith(b'launch251')]
     if not found:
@@ -14,15 +14,37 @@ def read(log):
     if len(found)!=1:
         raise ValueError((log,'multiple launch records'))
     pos = found[0]
-    match = re.fullmatch(rb'launch251 (--nologo|--norestore) (fresh|initialize|reuse) (ods|odt|odg) ([1-9][0-9]*)',lines[pos])
+    match = re.fullmatch(rb'launch251 (--nologo|--norestore) (fresh|initialize|reuse) (ods|odt|odg) ([1-9][0-9]*)(?: (private|system))?',lines[pos])
     if not match:
         raise ValueError((log,'invalid launch record'))
-    flag, profile, ext, _ = [item.decode('ascii') for item in match.groups()]
+    flag, profile, ext, _ = [item.decode('ascii') for item in match.groups()[:4]]
     watches = [i for i,line in enumerate(lines) if line.startswith(b'watch251 ')]
     if not watches or watches[-1]>=pos or not any(line.startswith(b'begin ') and line.endswith(b'.vmstat')
                                                   for line in lines[pos+1:]):
         raise ValueError((log,'launch record outside completed sample'))
-    return ('normal' if flag=='--nologo' else 'norestore',profile,ext)
+    return ('normal' if flag=='--nologo' else 'norestore',profile,ext), (
+        match[5].decode('ascii') if match[5] else 'unrecorded')
+
+
+def read(log):
+    row = record_for(log)
+    return row[0] if row else None
+
+
+def records(vm,apps):
+    rows = []
+    modes = set()
+    for app,(folder,ext,_) in apps.items():
+        for phase in ('open','reopen'):
+            log = vm/folder/f'{app}-{phase}.log'
+            row = record_for(log)
+            if row and row[0][2]!=ext.lstrip('.'):
+                raise ValueError((log,'wrong document type'))
+            rows.append(row[0] if row else None)
+            modes.add(row[1] if row else 'unrecorded')
+    if len(modes)!=1:
+        raise ValueError((vm,'mixed EGD service modes',modes))
+    return rows,modes.pop()
 
 
 def advice(log):
@@ -84,14 +106,7 @@ def advice_batch(vm, apps):
 
 
 def batch(vm,apps):
-    rows = []
-    for app,(folder,ext,_) in apps.items():
-        for phase in ('open','reopen'):
-            log = vm/folder/f'{app}-{phase}.log'
-            record = read(log)
-            if record and record[2]!=ext.lstrip('.'):
-                raise ValueError((log,'wrong document type'))
-            rows.append(record)
+    rows,_ = records(vm,apps)
     if not any(rows):
         return ('unrecorded','unrecorded')
     if not all(rows) or len({r[0] for r in rows})!=1:
@@ -138,6 +153,11 @@ def compare(vms,apps,reference_package=None):
 if __name__=='__main__':
     log,mode,profile,ext = sys.argv[1:5]
     requested = sys.argv[5:]
+    if len(requested)==3:
+        service = requested.pop()
+        row = record_for(Path(log))
+        if service not in ('system','private') or not row or row[1]!=service:
+            raise ValueError((log,'EGD service mode mismatch',service,row))
     observed = [str(int(bool(value))) for value in (advice(Path(log)), modules(Path(log),ext))]
     if len(requested) > 2 or requested + ['0']*(2-len(requested)) != observed:
         raise ValueError((log, 'advice mismatch', requested, observed))

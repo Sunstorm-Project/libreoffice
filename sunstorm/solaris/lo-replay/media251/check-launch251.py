@@ -51,6 +51,10 @@ echo sample
 if test "$#" = 1; then exec /bin/sleep 20; fi''')
     script(root/'sleep','exit 0')
     (base/'start-prng.sh').write_text('echo ready >> "$ROOT/events"\n')
+    script(base/'prngcheck','''test "$#" = 1 && test "$1" = /var/run/egd-pool || exit 8
+test -z "${LD_LIBRARY_PATH+x}" || exit 9
+echo checked >> "$ROOT/events"
+test "$FAIL" != service''')
     script(media/'watch251','''if test "$1" = --available; then
     test "$FAIL" != available || exit 7
     echo available >> "$ROOT/events"
@@ -67,6 +71,9 @@ case "${SST251_RECOVERY_MODE-norestore}" in
     normal) test "$#" = 3 && test "$2" = --nologo || exit 10 ;;
     *) exit 11 ;;
 esac
+if test "${SST251_EGD_MODE-private}" = system; then
+    test "$SOLCOMPAT_EGD_SOCKET" = /var/run/egd-pool || exit 12
+fi
 echo run >> "$ROOT/events"
 echo "drawing251 created=88 possible=249"
 case "$target" in
@@ -166,6 +173,21 @@ test "$FAIL" != office || exit 5''')
             result=subprocess.run([media/'office-run.sh','writer'],env=invalid,capture_output=True,timeout=8)
             assert result.returncode==2 and (root/'events').read_bytes()==before
         print('Default and normal arguments, shared profile and conflicting flags passed')
+    if 'SST251_EGD_MODE' in (recipes/'office-run.sh').read_text():
+        managed = dict(env,SST251_EGD_MODE='system',SOLCOMPAT_EGD_SOCKET='/ignored')
+        for app in ('calc','writer','draw'):
+            subprocess.run([media/'office-run.sh',app],env=managed,check=True,
+                           capture_output=True,timeout=8)
+        assert (root/'events').read_text().splitlines()[-9:]==['checked','available','run']*3
+        assert all(row.endswith(' system') for row in (root/'policy').read_text().splitlines()[-3:])
+        for bad,status in [(dict(managed,FAIL='service'),1),
+                           (dict(env,SST251_EGD_MODE=''),2),(dict(env,SST251_EGD_MODE='bad'),2)]:
+            targets=(root/'targets').read_bytes()
+            events=(root/'events').read_bytes()
+            result=subprocess.run([media/'office-run.sh','writer'],env=bad,capture_output=True,timeout=8)
+            assert result.returncode==status and targets==(root/'targets').read_bytes()
+            assert (root/'events').read_bytes()==events+(b'checked\n' if status==1 else b'')
+        print('System EGD probe, socket selection and failure handling passed')
     for failure in ('available','vmstat','office'):
         before = (root/'targets').read_bytes()
         result = subprocess.run([media/'exercise251.sh','calc'],env=dict(env,FAIL=failure),
