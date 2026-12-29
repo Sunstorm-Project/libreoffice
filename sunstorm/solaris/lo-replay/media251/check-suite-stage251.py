@@ -20,6 +20,18 @@ def reject(fn):
     raise AssertionError('unexpected acceptance')
 
 
+def check_service_trees():
+    keys = runpy.run_path(str(Path(__file__).with_name('demand-trees251.py')))['services']
+    detect = stage['service_trees251']
+    compact = sorted(key.removeprefix('org.openoffice.').encode('ascii') for key in keys)
+    assert len(compact) == 13
+    assert not detect(b'org.openoffice.Office.Writer', keys)
+    assert detect(b'\0'.join(key.encode('ascii') for key in keys), keys)
+    assert detect(b''.join(compact), keys)
+    for key in compact:
+        reject(lambda:detect(b''.join(k for k in compact if k != key), keys))
+
+
 def names(prior, order, current, target, *, cache):
     assert (current/exe).read_bytes()==b'plain' and cache
     target.write_bytes(b'order')
@@ -53,6 +65,8 @@ def scripts(path):
         'local-classes251.py':dict(prepare=lambda out,sdk:bind(out,b'shared',b'final')),
     }[Path(path).name]
 
+
+check_service_trees()
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()

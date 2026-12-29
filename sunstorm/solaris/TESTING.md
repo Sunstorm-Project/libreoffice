@@ -25776,3 +25776,29 @@ grew from 49122152 bytes in 571 to 49125472 here. Keep the executable
 cost separate from potential savings in translated strings. Ordered
 placement, integrated staging, actual path and language use, RAM,
 paging, and physical measurements remain open.
+
+### 573 — Integrated document, configuration, font, startup and language changes
+
+Use the 566 procedure with 70596d674 and kit SHA-256
+574a507357fa4456380eca79dee7909090fa0e6a2e0d9b54738de5bdac283540.
+Verified the repeated desktop object receipt, ordered links, 73857 text
+spans and 39299 constant spans. The first package failed inventory
+comparison with 566. The full ASCII name test in stage-integrated251.py
+selected 30 trees instead of 43 after 569 removed repeated prefixes.
+Do not install that package.
+
+Run check-suite-stage251.py for both layouts and all 13 single omissions.
+The old predicate returned true for 566 and false for 573. The new
+predicate accepted both actual configmgr libraries. Run suite-stage251.py
+with the corrected host scripts and unchanged sealed kit, returned
+binaries and combined inputs. Run check-service-trees251.py with the
+rejected and corrected registry directories and a fresh reference path.
+Verified all 13 schemas and 12 data records. The complete corrected
+registry is byte-identical to 566.
+
+All 3226 files verified against manifest SHA-256
+bd7a4b2be01829ccdadb7cf2f723c68cae848a201d1529351e7253ef87cb7107.
+The inventory and both launchers match 566. 61 files changed.
+check-panel-addresses251.py verified only same-target address changes
+in data.rel.ro (234), PLT (146), GOT (21) and data (2). Retain the
+indexed Calc image reference. Guest and hardware checks remain pending.

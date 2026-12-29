@@ -35,6 +35,15 @@ def digest(path):
     return h.hexdigest()
 
 
+def service_trees251(image, services):
+    # config-files251 stores the common org.openoffice. prefix once.
+    # Match both layouts and reject incomplete service tables.
+    keys = {key.removeprefix('org.openoffice.').encode('ascii') for key in services}
+    found = {key for key in keys if key in image}
+    require(not found or found == keys, ('incomplete service registry', sorted(keys - found)))
+    return bool(found)
+
+
 def type_layout251(program_dir, prepared):
     # Both providers must come from the same round-trip-checked writer run.
     # Match the actual unmodified input in this stage before accepting output.
@@ -936,7 +945,7 @@ def assemble(args, *, capture=None, wait_service=None):
         if b'org.openoffice.Setup.Migration.SupportedVersions.set251' in config_image:
             split = runpy.run_path(str(here/'demand-trees251.py'))
             registry = Path('libreoffice/share/registry')
-            services = b'org.openoffice.Office.UI.WindowContentFactories' in config_image
+            services = service_trees251(config_image, split['services'])
             for leaf, body in split['plan'](out/registry, service_trees=services).items():
                 rel = registry/leaf
                 if args.cde_palette and leaf == 'org.openoffice.Office.UI.ColorScheme.ColorSchemes.set251':
