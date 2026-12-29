@@ -28,6 +28,11 @@ case ${SST251_PROCESS_DETAIL-0} in
     1) [[ ${SST251_PHASE_MARKS:-0} == 1 ]] || exit 2 ;;
     *) exit 2 ;;
 esac
+case ${SST251_DEP_RANDOM-0} in
+    0) ;;
+    1) [[ ${SST251_PHASE_MARKS:-0} == 1 ]] || exit 2 ;;
+    *) exit 2 ;;
+esac
 case ${SST251_EXEC_RANDOM-0}:${SST251_MODULE_RANDOM-0} in
     0:0) ;;
     1:0|0:1|1:1) [[ ${SST251_PHASE_MARKS:-0} == 1 ]] || exit 2 ;;
@@ -121,6 +126,9 @@ run_app(){
     if [[ ${SST251_EXEC_RANDOM-0} == 1 ]]; then
         marker+="SST251_EXEC_RANDOM=1 "
     fi
+    if [[ ${SST251_DEP_RANDOM-0} == 1 ]]; then
+        marker+="SST251_DEP_RANDOM=1 "
+    fi
     if [[ ${SST251_MODULE_RANDOM-0} == 1 ]]; then
         marker+="SST251_MODULE_RANDOM=1 "
     fi
@@ -150,7 +158,7 @@ finish(){
            python3 "$media/metrics251.py" "$out-$mode.log" "$app-$sample.txt" "$out-$mode.txt" 2>"$out-$mode.err"; then
             if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
                 python3 process-use251.py --check "$out-$mode" "${SST251_PROCESS_DETAIL-0}"
-                python3 launch-policy251.py "$out-$mode.log" "$recovery" "$profile" "$ext" "${SST251_EXEC_RANDOM-0}" "${SST251_MODULE_RANDOM-0}" "$egd_mode"
+                python3 launch-policy251.py "$out-$mode.log" "$recovery" "$profile" "$ext" "${SST251_EXEC_RANDOM-0}" "${SST251_MODULE_RANDOM-0}" "${SST251_DEP_RANDOM-0}" "$egd_mode"
             fi
             if [[ $profile != fresh ]]; then
                 home=$(awk -v mode="$profile" '$1=="profile251" && $2==mode {print $3}' "$out-$mode.log" | tr -d '\r')

@@ -24584,3 +24584,72 @@ SPARC watch251 digest is
 The added imports fputs and getppid resolve in the target libc.
 Package 537 predates this sampler. Target verification remains open
 and no system CPU spikes have been attributed to the helper.
+
+### 542 — Matched 16 MiB SS2 read policy comparison
+
+Use the completed 538a and 538b archives of the 537 package only.
+Exclude both interrupted trials. The second 16b boot used the same
+verified UFS base and manifest after the first guest disappeared before
+any editor ran. The emulator had 16 MiB total, Solaris 2.5.1, CDE, GX
+8-bit X and a 4 MiB/s disk limit. Both used fresh profiles, norestore,
+phase marks, frame timing and process detail. For b only, enable the
+resident executable and module hints as specified in 537. The package
+span checks passed for all six launches per arm. Both completed the
+17 indexed content probes, file checks and scroll observations.
+compare-cost251.py --maximized matched 8 Calc, 10 Writer and 7 Draw
+frames. No physical SPARC measurements are included.
+
+| Six launches | Control | Both hints |
+| --- | ---: | ---: |
+| Guest reads MiB | 1094.319 | 941.550 |
+| Startup and reopen reads MiB | 730.727 | 619.654 |
+| Swap reads MiB | 226.719 | 207.168 |
+| Guest writes MiB | 175.974 | 165.302 |
+| Read requests excluding inter-editor gaps | 182845 | 181943 |
+| Office CPU seconds | 95.552 | 99.811 |
+| Office major faults | 128031 | 130535 |
+| Peak sampled office RSS KiB | 9308 | 9260 |
+| Peak sampled brk KiB | 3536 | 3536 |
+
+Run frame_clock251.py --caret on each archive for these host seconds
+to the first recurring matching frame after the last key. Samples are
+discrete. These bounds do not establish the first interactive instant.
+
+| Editor | Control reads MiB | Hinted reads MiB | Control open / reopen | Hinted open / reopen |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 382.634 | 323.564 | 57.844 / 65.851 | 53.786 / 61.877 |
+| Writer | 352.754 | 305.459 | 49.778 / 61.837 | 49.784 / 61.890 |
+| Draw | 358.932 | 312.526 | 61.857 / 61.830 | 85.897 / 82.060 |
+
+The 8192-byte request count fell from 73965 to 40930 while 4096-byte
+requests rose from 102265 to 135104. Most of the outstanding request
+volume remains. The hinted Draw startup vmstat log includes successive
+intervals at 100 and 99 percent guest CPU idle with 80 and 66 KiB/s
+page input. The watcher also has gaps of up to 12 guest seconds on
+open and 23 on reopen. Sampling can itself be delayed under pressure.
+This pair cannot attribute the pauses to one process or either hint.
+Keep both optional. No improvement in usable RAM has been established.
+
+### 543 — Optional read advice on direct desktop dependencies
+
+For a subsequent resident build recompile entry251.c with desktop_entry
+for both links. SST251_DEP_RANDOM=1 is independent of the executable
+and module controls. The main program handle resolves nine symbols in
+direct dependencies without invoking them. Check the library name and
+the SPARC read-only executable mapping before giving advice. On failure
+stop startup. No new named libraries are opened, including optional UNO
+providers. Use check-advice-package251.py TREE CAPTURE --dependencies
+plus the other flags selected for the run. Check the pipewake SAL file
+as selected by exercise251.sh. The program directory also has a different
+SAL build which would give an incorrect expected span.
+
+Host checks on 537 verified the direct dependency list and global
+exports, ELF spans and synthetic records with and without module hints.
+check-advice-exec251.py exercises the selector with a simulated loader.
+check-exec-advice251.py rejects incomplete and inconsistent batches.
+check-launch251.py and check-launch-policy251.py passed. For the synthetic
+check-process-use251.py use a capture without detail such as 524.
+process-use251.py on both real 538 captures reproduced the archived
+reports exactly. The new entry object cross-compiled for SPARC v7 with
+the 2.5.1 headers. Full relink and target testing are pending. This
+option did not participate in 538 and has no measured savings.

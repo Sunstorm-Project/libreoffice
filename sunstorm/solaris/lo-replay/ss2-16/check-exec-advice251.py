@@ -54,3 +54,22 @@ MADV_RANDOM /mnt/libreoffice/program/libpackage2.so 713204 bytes
                 continue
             raise AssertionError((log,bad))
         log.write_bytes(good)
+    required = suite['policy']['dependencies']
+    records = [f'MADV_RANDOM {name} {i+1} bytes\n'.encode() for i,name in enumerate(sorted(required))]
+    for include_modules in (False,True):
+        for log in logs:
+            name = names[log.name.split('-')[0]]
+            extra = providers+f'MADV_RANDOM {name} 123 bytes\n'.encode() if include_modules else b''
+            log.write_bytes(extra+b''.join(records))
+        assert len(modules(vm,apps)) == len(records)+(6 if include_modules else 0)
+        for log in logs:
+            good = log.read_bytes()
+            for bad in [good.replace(r,b'') for r in records]+[good+records[0], good.replace(b' 1 bytes',b' 77 bytes'),
+                        good.replace(b''.join(records), b'')]:
+                log.write_bytes(bad)
+                try:
+                    modules(vm,apps)
+                except ValueError:
+                    continue
+                raise AssertionError((log,bad))
+            log.write_bytes(good)

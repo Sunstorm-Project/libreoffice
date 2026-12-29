@@ -62,6 +62,12 @@ editors = {'ods':'libsclo.so', 'odt':'libswlo.so', 'odg':'libsdlo.so'}
 providers = {'libfilterconfiglo.so','libpackage2.so','libucpfile1.so'}
 
 
+# Independent expectations for the resident desktop's direct dependencies.
+dependencies = {'libicuuc.so.78','libuno_cppu.so.3','libuno_cppuhelpergcc3.so.3',
+                'libuno_sal.so.3','libstdc++.so.6','libxml2.so.16','libcairo-lo.so.2',
+                'libpixman-1.so.0','libfontconfig-lo.so.1.16.1'}
+
+
 def modules(log, ext):
     spans = {}
     for line in log.read_bytes().splitlines():
@@ -76,7 +82,8 @@ def modules(log, ext):
         if name in spans:
             raise ValueError((log, 'duplicate module hint', name))
         spans[name] = int(match[2])
-    if spans and spans.keys() != providers | {editors[ext]}:
+    normal = providers | {editors[ext]}
+    if set(spans) not in (set(), normal, dependencies, normal | dependencies):
         raise ValueError((log, 'unexpected module advice', spans))
     return spans
 
@@ -88,7 +95,7 @@ def module_batch(vm, apps):
         for phase in ('open','reopen'):
             log = vm/folder/f'{app}-{phase}.log'
             spans = modules(log, ext.lstrip('.'))
-            enabled.add(bool(spans))
+            enabled.add((bool(providers & spans.keys()), bool(dependencies & spans.keys())))
             for name,size in spans.items():
                 if sizes.setdefault(name,size) != size:
                     raise ValueError((log, 'module advice size changed', name))
@@ -153,13 +160,14 @@ def compare(vms,apps,reference_package=None):
 if __name__=='__main__':
     log,mode,profile,ext = sys.argv[1:5]
     requested = sys.argv[5:]
-    if len(requested)==3:
+    if len(requested) in (3,4):
         service = requested.pop()
         row = record_for(Path(log))
         if service not in ('system','private') or not row or row[1]!=service:
             raise ValueError((log,'EGD service mode mismatch',service,row))
-    observed = [str(int(bool(value))) for value in (advice(Path(log)), modules(Path(log),ext))]
-    if len(requested) > 2 or requested + ['0']*(2-len(requested)) != observed:
+    names = modules(Path(log),ext).keys()
+    observed = [str(int(bool(value))) for value in (advice(Path(log)), providers & names, dependencies & names)]
+    if len(requested) > 3 or requested + ['0']*(3-len(requested)) != observed:
         raise ValueError((log, 'advice mismatch', requested, observed))
     actual = read(Path(log))
     if actual!=(mode,profile,ext):

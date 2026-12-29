@@ -7,7 +7,7 @@
 
 /* The resident desktop is ET_EXEC. Its first program header need not be
    PT_LOAD. Never include writable data or a second mapping in this trial. */
-static unsigned long exec_span251(const Elf32_Ehdr *e, unsigned long base)
+static unsigned long load_span251(const Elf32_Ehdr *e, unsigned long base, unsigned int type)
 {
     unsigned long length = 0, next = 0xffffffffUL;
     unsigned int i;
@@ -16,7 +16,7 @@ static unsigned long exec_span251(const Elf32_Ehdr *e, unsigned long base)
         e->e_ident[0] != 0x7f || e->e_ident[1] != 'E' ||
         e->e_ident[2] != 'L' || e->e_ident[3] != 'F' ||
         e->e_ident[EI_CLASS] != ELFCLASS32 || e->e_ident[EI_DATA] != ELFDATA2MSB ||
-        e->e_machine != EM_SPARC || e->e_type != ET_EXEC ||
+        e->e_machine != EM_SPARC || e->e_type != type ||
         e->e_ehsize != sizeof(*e) || e->e_phentsize != sizeof(*ph) ||
         e->e_phoff < sizeof(*e) || (e->e_phoff & 3) || e->e_phoff > 4096 ||
         e->e_phnum > (4096 - e->e_phoff) / sizeof(*ph))
@@ -35,6 +35,11 @@ static unsigned long exec_span251(const Elf32_Ehdr *e, unsigned long base)
         length = ph[i].p_filesz;
     }
     return next > base && length <= (next & ~4095UL) - base ? length : 0;
+}
+
+static unsigned long exec_span251(const Elf32_Ehdr *e, unsigned long base)
+{
+    return load_span251(e, base, ET_EXEC);
 }
 
 extern const unsigned char __ehdr_start[] __attribute__((visibility("hidden")));

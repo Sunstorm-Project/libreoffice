@@ -30,6 +30,7 @@ with tempfile.TemporaryDirectory() as temp:
 #define ELFDATA2MSB 2
 #define EM_SPARC 2
 #define ET_EXEC 2
+#define ET_DYN 3
 #define PT_LOAD 1
 #define PF_R 4
 #define PF_X 1
@@ -71,8 +72,14 @@ int main(void) {
     assert(!exec_span251(&page.e,BASE));
 }
 """)
-    subprocess.run(['cc','-Wall','-Wextra','-Werror','-Wno-unused-function','-I.', '-I',str(here),
-                    f'-DCOUNT={count}',f'-DBASE={base}',f'-DLENGTH={length}',f'-DRX={index}',f'-DRW={other}',
-                    'test.c','-o','test'],cwd=root,check=True)
-    subprocess.run([str(root/'test')],input=native,check=True)
+    (root/'dlfcn.h').write_text("""#pragma once
+#define RTLD_LAZY 1
+typedef struct { const char *dli_fname; void *dli_fbase; } Dl_info;
+""")
+    (root/'deps.c').write_text('#include <dlfcn.h>\n#include "check-advice-deps251.c"\n')
+    for source in ('test.c','deps.c'):
+        subprocess.run(['cc','-Wall','-Wextra','-Werror','-Wno-unused-function','-I.', '-I',str(here),
+                        f'-DCOUNT={count}',f'-DBASE={base}',f'-DLENGTH={length}',f'-DRX={index}',f'-DRW={other}',
+                        source,'-o','test'],cwd=root,check=True)
+        subprocess.run([str(root/'test')],input=native,check=True,stderr=subprocess.PIPE)
 print('execAdvice251', length)
