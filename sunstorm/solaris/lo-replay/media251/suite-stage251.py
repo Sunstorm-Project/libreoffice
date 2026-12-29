@@ -2,6 +2,7 @@
 """Produce independent SS2 comparison packages from one integrated host assembly."""
 from hashlib import sha256
 from pathlib import Path
+import json
 import runpy
 import subprocess
 import sys
@@ -22,6 +23,10 @@ def inputs_manifest(inputs, batch, received, kit):
     runpy.run_path(str(here/'desktop-batch251.py'))['verify_receipt'](received/'desktop/objects.tsv')
     changes = batch['verify'](received/'startup',inputs,installed=True)
     editors['verify'](received/'editors',inputs,True)
+    if (kit/'placement').is_dir():
+        expected = json.loads((kit/'placement/links.json').read_text())['ordered']
+        require(expected=={key.parent.name:digest(inputs/key) for key in editors['desktops']},
+                'returned desktop differs from verified placement')
     plugin = 'libvclplug_genlo.so'
     key = Path('native')/plugin
     expected = digest(inputs/key)

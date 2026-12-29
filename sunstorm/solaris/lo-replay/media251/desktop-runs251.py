@@ -5,6 +5,8 @@ from collections import defaultdict
 import json
 from pathlib import Path
 import runpy
+import shutil
+import subprocess
 import sys
 
 
@@ -327,15 +329,79 @@ def check_order(old, new, receipt):
           and info['prior'] != info['selected'], 'unmatched layout receipt')
 
 
-def verify(old, new, receipt=None):
-    if receipt is not None:
-        check_order(old/'desktop/profile/order.ld',new/'desktop/profile/order.ld',receipt)
+def selectors(before, selected):
     plan = desktop['place']['plan']
-    prior, tail = plan(old/'desktop/profile/order.ld')
-    after, rest = plan(new/'desktop/profile/order.ld')
+    prior, tail = plan(before)
+    after, rest = plan(selected)
     check(prior != after, 'reused desktop order')
     check(tail == rest and sorted(prior) == sorted(after)
           and len(set(after)) == len(after), 'changed selector set or data order')
+    return prior, after
+
+
+def check_selection(before, selected):
+    check_order(before, selected, selected.with_name(selected.name+'.json'))
+    selectors(before, selected)
+
+
+def placement(old, new, selected, folder):
+    # Export a small, reproducible build input instead of the full diagnostic
+    # trace. Both original and reordered links must reproduce byte for byte.
+    receipt = selected.with_name(selected.name+'.json')
+    verify(old,new,receipt)
+    check(profile['digest'](selected)==profile['digest'](new/'desktop/profile/order.ld'),
+          'different placement source')
+    folder.mkdir()
+    for src in (selected,receipt):
+        shutil.copyfile(src,folder/src.name)
+    with (folder/'links.json').open('x') as stream:
+        print(json.dumps({name:link_hashes(root) for name,root in
+                          [('original',old),('ordered',new)]},sort_keys=True),file=stream)
+
+
+def link_hashes(root):
+    return {mode:profile['digest'](root/'linked'/mode/'soffice.bin')
+            for mode in ('control','trial')}
+
+
+def replay(work, sdk, services, folder):
+    proof = json.loads((folder/'links.json').read_text())
+    check(proof['original']==link_hashes(work),'wrong placement input links')
+    new = work/'ordered'
+    relink(work,new,sdk,services,folder/'order.ld')
+    check(proof['ordered']==link_hashes(new),'wrong placement output links')
+    return new
+
+
+def relink(old, new, sdk, services, selected):
+    # Start from the unmodified profile of the build being ordered. The
+    # profiling reference can differ from that build. Do not drop any
+    # original object or replace either independent control.
+    before = old/'desktop/profile'
+    receipt = selected.with_name(selected.name+'.json')
+    check_selection(before/'order.ld', selected)
+    check(not new.exists() and not new.is_symlink()
+          and (not new.resolve().is_relative_to(old.resolve())
+               or new.resolve() == old.resolve()/'ordered'), 'need a separate new link')
+    files = runpy.run_path(str(here/'desktop-objects251.py'))['files']
+    inventory_before = set(files(before))
+    new.mkdir()
+    target = new/'desktop/profile'
+    shutil.copytree(before,target,symlinks=True)
+    subprocess.run(['bash',here/'desktop-relink251.sh',old.resolve(),target.resolve(),
+                    sdk.resolve(),services.resolve(),new.resolve()/'linked',selected.resolve()],
+                   check=True)
+    check(set(files(target)) == inventory_before, 'changed profile inventory')
+    for path in inventory_before - {Path('control.sha256'), Path('order.ld')}:
+        check(profile['digest'](before/path) == profile['digest'](target/path),
+              'changed profile input '+str(path))
+    verify(old,new,receipt)
+
+
+def verify(old, new, receipt=None):
+    if receipt is not None:
+        check_order(old/'desktop/profile/order.ld',new/'desktop/profile/order.ld',receipt)
+    prior, after = selectors(old/'desktop/profile/order.ld',new/'desktop/profile/order.ld')
     check((old/'desktop/profile/body').read_bytes() ==
           (new/'desktop/profile/body').read_bytes(), 'changed link inputs')
     expected = dict(zip(prior,after,strict=True))
@@ -352,4 +418,5 @@ def verify(old, new, receipt=None):
 
 
 if __name__ == '__main__':
-    {'arrange':arrange,'refresh':refresh,'verify':verify}[sys.argv[1]](*map(Path,sys.argv[2:]))
+    {'arrange':arrange,'refresh':refresh,'verify':verify,'relink':relink,
+     'placement':placement,'check-selection':check_selection}[sys.argv[1]](*map(Path,sys.argv[2:]))

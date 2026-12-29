@@ -15,7 +15,15 @@ for file in body order.ld visibility.map main.o pool.bin control.sha256; do
 done
 # An archived receipt is never rewritten in place.
 [[ ! "$profile/control.sha256" -ef "$previous/desktop/profile/control.sha256" ]]
+[[ $# == 5 || $# == 6 ]]
 mkdir "$dest"
+if [[ $# == 6 ]]; then
+    # The placement pass supplies a private copy of the original profile.
+    # Check the receipt and selector inventory before passing it to ld.
+    [[ $6 == /* && ! "$profile/order.ld" -ef "$previous/desktop/profile/order.ld" ]]
+    python3 -IB "$recipe/desktop-runs251.py" check-selection "$profile/order.ld" "$6"
+    cp "$6" "$profile/order.ld"
+fi
 dir=$dest/independent
 mkdir -p "$dir/control"
 o=$profile/lib

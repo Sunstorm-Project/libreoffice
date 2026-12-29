@@ -23737,3 +23737,25 @@ by target size. Direct XML literals in an earlier experiment added
 appear in the previous executable map. These checks cover objects
 only. The next combined link and SS2 run must verify appearance,
 scrolling, Calc input and actual paging costs before crediting savings.
+
+### 516 — Reproduce the editor code order with the native strip models
+
+Use desktop-runs251.py refresh REFERENCE ORIGINAL PROFILE order.ld
+with the 514 capture and the new unordered build. Then run relink
+ORIGINAL ORDERED SDK SERVICES order.ld and placement ORIGINAL ORDERED
+order.ld PLACEMENT. Use suite-batch251.py prepare REF KIT --placement
+PLACEMENT to seal the selected order, its profile receipt and both
+pairs of executable hashes into the build. The editor link checks
+both original files before relinking and both new files before export.
+Export constant owners from the matching trial map. At staging compare
+both installed desktop inputs independently with the sealed receipt.
+
+The transfer matched 20761 of 20765 observed contributions. Leave
+unmatched inputs unclassified. Both SPARC links moved 754 sections
+out of 73854 control and 73876 trial contributions. Verification
+covered 12963 strong destinations and weak symbols per link. Trial
+SHA256 changed from
+4590bdfdba3e1625225607d4bf53476d213a624cc600ccf79b81aca11a506fba to
+efee587b5fc5550ff7d2ed238bb4a7b94fdab55ff77f9f94a145076101d3734c.
+These are link results only. Measure page traffic on the combined
+package before drawing conclusions about the 16 MiB working set.

@@ -74,7 +74,7 @@ def sheets(active, work, tables, visible, hint, runtime, streams):
                 ('review Calc interface or stale link',mode))
 
 
-def link(work, previous, sdk, services, active, tables, visible, hint, runtime, streams, manifest):
+def link(work, previous, sdk, services, active, tables, visible, hint, runtime, streams, manifest, *, placement=None):
     uno = runpy.run_path(str(here/'uno-batch251.py'))
     stock = uno['package_inputs'](manifest)
     for key in desktops:
@@ -82,6 +82,10 @@ def link(work, previous, sdk, services, active, tables, visible, hint, runtime, 
         require(digest(previous/'linked'/key.parent.name/adapter)==stock[key.with_name(adapter)],adapter)
     subprocess.run(['bash',here/'desktop-relink251.sh',previous,work/'desktop/profile',sdk,
                     services,work/'linked'],check=True)
+    desktop = work
+    if placement is not None:
+        placement_ops = runpy.run_path(str(here/'desktop-runs251.py'))
+        desktop = placement_ops['replay'](work,sdk,services,placement)
     sheets(active,work/'calc',tables,visible,hint,runtime,streams)
     export = work/'editors'
     export.mkdir()
@@ -92,7 +96,7 @@ def link(work, previous, sdk, services, active, tables, visible, hint, runtime, 
             require(digest(work/'calc/baseline'/mode/(calc+'.stripped'))==stock[key],key)
             source = work/'calc/candidate'/mode/(calc+'.stripped')
         else:
-            source = work/'linked'/mode/exe
+            source = desktop/'linked'/mode/exe
         require(digest(source)!=stock[key],('stale link',key))
         (export/key).parent.mkdir(parents=True)
         shutil.copyfile(source,export/key)
@@ -143,5 +147,5 @@ if __name__=='__main__':
     from inspect import signature
     parser = argparse.ArgumentParser()
     for key in signature(link).parameters:
-        parser.add_argument(key,type=lambda p:Path(p).resolve())
+        parser.add_argument('--placement' if key=='placement' else key,type=lambda p:Path(p).resolve())
     link(**vars(parser.parse_args()))

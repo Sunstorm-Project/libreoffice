@@ -43,10 +43,14 @@ def validate(root):
     if (digest(root/'icons/icons251.h')!=panel['icons'] or
             digest(root/'icons/toolbar251.hxx')!=digest(here/'toolbar251.hxx')):
         raise ValueError('toolbar asset mismatch')
+    placement = root/'placement'
+    if placement.exists() and (not placement.is_dir() or
+            {p.name for p in placement.iterdir()}!={'links.json','order.ld','order.ld.json'}):
+        raise ValueError('incomplete desktop placement')
     return batch
 
 
-def prepare(ref, target):
+def prepare(ref, target, *, placement=None):
     if target.exists() or target.is_symlink():
         raise FileExistsError(target)
     def git(*args):
@@ -66,6 +70,8 @@ def prepare(ref, target):
         shutil.copyfile(ref/'images_colibre.zip',root/'images_colibre.zip')
         for name in ['uno508','docs508','icons']:
             shutil.copytree(ref/name,root/name,symlinks=True)
+        if placement is not None:
+            shutil.copytree(placement,root/'placement',symlinks=True)
         (root/'REVISION').write_text(revision+'\n'+control+'\n')
         (root/'SHA256SUMS').write_text(manifest(root))
         validate(root)
@@ -78,7 +84,7 @@ def commands(root,work,core,modules,details,live):
     base = Path('/tmp/shared508.VAK8Klc5')
     runtime = Path('/tmp/share198.03ipFELS/shared/libstdc++.so.6')
     active = Path('/tmp/calc492.lLpML0lj/altered/isolated-isolated')
-    return {
+    plan = {
         'startup':[here/'startup-batch251.py','build',root,work/'startup',base,
                    '/tmp/idl344.CeuMR1ci/build/trial','/tmp/forward362.EC0yrGC4/trial',
                    '/tmp/catalog413.TKgWsDC5/commands','/tmp/catalog310.sR20EE7q',
@@ -96,6 +102,10 @@ def commands(root,work,core,modules,details,live):
                    '/tmp/desktop365.GucA3AC8/services.rdb',active,'/tmp/tables303.Uc8NhziL',
                    '/tmp/calc315.Wpw03J9t/pre','/tmp/formatter251.4KOWMLb4/demand/hint.o',
                    runtime,'/tmp/streams438.Bahtn8zh/exact/engine-links',root/'uno508/inputs508.sha256']}
+
+    if (root/'placement').is_dir():
+        plan['editors'].extend(['--placement',root/'placement'])
+    return plan
 
 
 def build(work,core,modules,details,live):
@@ -131,7 +141,8 @@ def build(work,core,modules,details,live):
                            stderr=subprocess.STDOUT,check=True)
     # Export only reviewed paths. The Mac independently verifies each
     # receipt and the archived controls before publishing the new inputs.
-    runpy.run_path(str(media/'constant-owners251.py'))['export'](work/'linked/trial',work/'owners')
+    desktop = work/'ordered' if (root/'placement').is_dir() else work
+    runpy.run_path(str(media/'constant-owners251.py'))['export'](desktop/'linked/trial',work/'owners')
     files = ['owners','REVISION','inputs.tsv','desktop/objects.tsv','calc/objects.tsv',
              'panel/SHA256SUMS','panel/trial/libvclplug_genlo.so','editors']
     files.extend(name+'.log' for name in plan)
@@ -151,6 +162,6 @@ if __name__=='__main__':
         sub = actions.add_parser(fn.__name__)
         sub.set_defaults(fn=fn)
         for key in inspect.signature(fn).parameters:
-            sub.add_argument(key,type=lambda s:Path(s).absolute())
+            sub.add_argument('--placement' if key=='placement' else key,type=lambda s:Path(s).absolute())
     options = vars(parser.parse_args())
     options.pop('fn')(**options)

@@ -78,4 +78,38 @@ with TemporaryDirectory() as temp:
     info['grids'].pop()
     receipt.write_text(json.dumps(info))
     reject(lambda:check(old,new,receipt),'different page grids')
-    print('Verified package and linked text, diagnostic mode and eleven rejection cases')
+    # A correctly hashed script can still change more than text order.
+    order = vm/'order.ld'
+    def bind(contents):
+        order.write_text(contents)
+        receipt.write_text(json.dumps(dict(prior=digest(old),selected=digest(order),
+                                           grids=[4,8,'8+4'])))
+    body = '.text : {\n  a(.text)\n  b(.text)\n}\n.data.rel.ro : {\n  d(.data)\n}\n'
+    old.write_text(body)
+    moved = body.replace('a(.text)\n  b(.text)', 'b(.text)\n  a(.text)')
+    bind(moved)
+    layout['check_selection'](old,order)
+    for wrong in [moved.replace('a(.text)','b(.text)'), moved.replace('d(.data)','e(.data)'),
+                  moved.replace('b(.text)','c(.text)')]:
+        bind(wrong)
+        reject(lambda:layout['check_selection'](old,order),'changed selector set or data order')
+    before = vm/'prev/desktop/profile'
+    before.mkdir(parents=True)
+    (before/'order.ld').write_text(body)
+    bind(moved)
+    reject(lambda:layout['relink'](vm/'prev',before/'nested',vm,vm,order),'separate new link')
+    reject(lambda:layout['relink'](vm/'prev',vm/'prev/nested',vm,vm,order),'separate new link')
+    for mode in ('control','trial'):
+        folder = vm/'prev/linked'/mode
+        folder.mkdir(parents=True)
+        (folder/'soffice.bin').write_text(mode)
+    proof = vm/'links.json'
+    links = layout['link_hashes'](vm/'prev')
+    for wrong in (dict(links,trial='stale'),dict(links,control='stale'),{}):
+        proof.write_text(json.dumps(dict(original=wrong,ordered=links)))
+        reject(lambda:layout['replay'](vm/'prev',vm,vm,vm),'wrong placement input links')
+    assert not (vm/'prev/ordered').exists()
+    (before/'bad').symlink_to(old)
+    reject(lambda:layout['relink'](vm/'prev',vm/'fresh',vm,vm,order),'indirect input')
+    assert not (vm/'fresh').exists()
+    print('Verified package and linked text, diagnostic mode and rejection cases')
