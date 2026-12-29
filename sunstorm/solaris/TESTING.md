@@ -25655,3 +25655,38 @@ to 344460 bytes. Checked 4356 frames across three providers. The pair
 passed stage_order with the six unchanged 566 pairs. Mixing in the old
 ordered config library failed. Integrated guest checks including overrides,
 first-use latency, RAM and paging remain pending. No physical results.
+
+### 570 — Shared font option storage and localized font names
+
+Compare typeRead251 url 1 and 185 in the six 567 open and reopen logs.
+The intervals in guest timer milliseconds were Calc 67/206, Writer
+42/41 and Draw 43/78. These exclude setup and subsequent matching.
+Preserve type detection and overrides. In the launch rows of 567
+phase-reuse251.py libfontconfig-lo.so.1.16.1 accounted for 8601600
+within-phase reread bytes including read-ahead. That library is separate
+from the VCL font manager and those reads cannot be attributed to one
+caller.
+
+Keep the ten-entry render option limit and independent patterns for
+SyncPattern. Allocate one store on first insertion and release it on
+dropCaches. At low occupancy the reserved slots may cost more than a
+short list. Compare at most ten keys per hit. Select the last name at
+the best language rank in forward order, collecting only family aliases
+that differ from the original. Clear UI language strings with the wrapper.
+
+Run check-font-{storage,faces,match,options,coverage}251.py with the
+upstream root and staged share/fonts/truetype, check-font-demand251.py
+without arguments and check-desktop-batch251.py with the upstream root
+and images_colibre.zip. Use host Fontconfig 2.17.1, Cairo 1.18.4 and
+ICU 78. With ASan and UBSan the storage test compared 8192 localized
+patterns against upstream and exercised 24000 operations including
+4835 hits, duplicate failures, mutation, eviction and drops with adapter
+types. The other checks passed including 156 paired A8 renders, 4112
+coverage checks and both 4096-set enumeration runs.
+
+Repeat the 568 desktop build with the updated font-demand.py. All 37
+SPARC controls reproduced. Only fontconfig.o differed from 568. Its
+text including constants fell from 46412 to 42480 bytes, data grew
+from 1916 to 1948 and BSS stayed at 141. Undefined symbol count dropped
+from 187 to 180. These are relocatable object measurements. Integrated
+link, target rendering, RAM, paging and physical checks remain pending.

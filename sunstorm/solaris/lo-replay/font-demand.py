@@ -106,6 +106,170 @@ def compare_faces(text):
 
 
 
+def option_storage(text):
+    # A fixed ten-entry cache. Keep a single key per pattern and move only
+    # the slot numbers on a hit. Drop the entire allocation on pressure.
+    text = once(text, '#include <o3tl/lru_map.hxx>', '#include <unordered_map>')
+    text = once(text, '#include <o3tl/hash_combine.hxx>\n', '')
+    text = span(text, 'namespace std\n{\n\ntemplate <> struct hash<FontOptionsKey>',
+                'namespace\n{\n\nstruct FcPatternDeleter', 'k.m_ePitch', '')
+    text = span(text, '    o3tl::lru_map<FontOptionsKey,', 'private:\n    virtual OUString getCacheName',
+                'lru_options_cache(10)', '''    static constexpr unsigned capacity = 10;
+    struct Entry {
+        FontOptionsKey key;
+        FcPatternUniquePtr pattern;
+    };
+    struct Storage {
+        Entry entries[capacity];
+        unsigned char order[capacity];
+        unsigned count = 0;
+
+        Entry* touch(const FontOptionsKey& key, bool insert) {
+            unsigned i = 0;
+            while (i < count && !(entries[order[i]].key == key))
+                ++i;
+            unsigned slot;
+            if (i < count)
+                slot = order[i];
+            else {
+                if (!insert)
+                    return nullptr;
+                if (count == capacity)
+                    slot = order[--i];
+                else
+                    slot = count++;
+                entries[slot].key = key;
+            }
+            for (; i; --i)
+                order[i] = order[i-1];
+            order[0] = static_cast<unsigned char>(slot);
+            return &entries[slot];
+        }
+    };
+    std::unique_ptr<Storage> storage;
+
+public:
+    std::unique_ptr<FontConfigFontOptions> lookup(const FontOptionsKey& key)
+    {
+        auto entry = storage ? storage->touch(key, false) : nullptr;
+        if (!entry)
+            return nullptr;
+        // SyncPattern mutates the returned pattern. Never share it.
+        FcPatternUniquePtr copy(FcPatternDuplicate(entry->pattern.get()));
+        if (!copy)
+            throw std::bad_alloc();
+        auto result = std::make_unique<FontConfigFontOptions>(copy.get());
+        copy.release();
+        return result;
+    }
+
+    void cache(const FontOptionsKey& key, const FcPattern* pattern)
+    {
+        FcPatternUniquePtr copy(FcPatternDuplicate(pattern));
+        if (!copy)
+            throw std::bad_alloc();
+        if (!storage)
+            storage = std::make_unique<Storage>();
+        storage->touch(key, true)->pattern = std::move(copy);
+    }
+
+''')
+    text = once(text, 'lru_options_cache.clear();', 'storage.reset();')
+    text = once(text, 'lru_options_cache.size()', 'storage ? storage->count : 0')
+    # Keep both match and query patterns owned while allocating the cache.
+    i = text.index('std::unique_ptr<FontConfigFontOptions> PrintFontManager::getFontOptions(')
+    j = text.index('\n}', i)
+    body = text[i:j]
+    updated = once(body, 'FcPattern* pPattern = FcPatternCreate();',
+                   '''FcPatternUniquePtr query251(FcPatternCreate());
+    if (!query251)
+        throw std::bad_alloc();
+    FcPattern* pPattern = query251.get();''')
+    updated = once(updated, '        // Matching is complete.', '''        FcPatternUniquePtr result251(pResult);
+        // Matching is complete.''')
+    updated = once(updated, '        pOptions.reset(new FontConfigFontOptions(pResult));',
+                   '''        pOptions.reset(new FontConfigFontOptions(pResult));
+        result251.release();''')
+    return once(text, body, once(updated, '    // cleanup\n    FcPatternDestroy( pPattern );\n', ''))
+
+
+def localized_names(text):
+    text = once(text, 'typedef std::pair<FcChar8*, FcChar8*> lang_and_element;', '''// Cache only the comparison strings until FontCfgWrapper::clear().
+struct UiNames251 {
+    OString language, full;
+    explicit UiNames251(const LanguageTag& tag)
+        : language(OUStringToOString(tag.getLanguage().toAsciiLowerCase(), RTL_TEXTENCODING_UTF8))
+        , full(language + "-" + OUStringToOString(tag.getCountry().toAsciiLowerCase(), RTL_TEXTENCODING_UTF8))
+    {
+        SAL_INFO_IF(!tag.isIsoLocale(), "vcl.fonts", "localizedsorter::bestname - not an ISO locale");
+    }
+    int rank(const FcChar8* raw) const {
+        const char* code = reinterpret_cast<const char*>(raw);
+        return full == code ? 3 : language == code ? 2 : rtl_str_compare(code, "en") == 0 ? 1 : 0;
+    }
+};''')
+    text = span(text, '    void cacheLocalizedFontNames(', '\n};',
+                'std::unique_ptr<LanguageTag> m_pLanguageTag;', '    std::unique_ptr<UiNames251> uiNames251;')
+    text = once(text, 'm_pLanguageTag.reset();', 'uiNames251.reset();')
+    start = text.index('namespace\n{\n    FcChar8* bestname(')
+    end = text.index('\nvoid FontCfgWrapper::clear()', start)
+    old = text[start:end]
+    for anchor in ['sFullMatch == pLang','sLangMatch == pLang','rtl_str_compare( pLang, "en")',
+                   'std::reverse(lang_and_elements', 'm_aFontNameToLocalized[', 'm_aLocalizedToCanonical[',
+                   'GetRealUILanguageTag()', 'rtl_str_compare(elementtype, FC_FAMILY)']:
+        if old.count(anchor) != 1:
+            raise ValueError(('review localized font names', anchor))
+    return once(text, old, '''FcResult FontCfgWrapper::LocalizedElementFromPattern(FcPattern const* pattern, FcChar8** element,
+                                                     const char* type, const char* langType)
+{
+    FcResult status = FcPatternGetString(pattern, type, 0, element);
+    if (status != FcResultMatch)
+        return status;
+    FcChar8 *firstLang, *lang, *name;
+    if (FcPatternGetString(pattern, langType, 0, &firstLang) != FcResultMatch
+        || FcPatternGetString(pattern, langType, 1, &lang) != FcResultMatch
+        || FcPatternGetString(pattern, type, 1, &name) != FcResultMatch)
+        return status;
+
+    if (!uiNames251)
+        uiNames251 = std::make_unique<UiNames251>(SvtSysLocaleOptions().GetRealUILanguageTag());
+    const bool family = rtl_str_compare(type, FC_FAMILY) == 0;
+    FcChar8* original = *element;
+    int best = uiNames251->rank(firstLang);
+    // Later equal ranks win, exactly as in the reversed Fontconfig list.
+    // Only family lookups with distinct names need an alias collection.
+    std::vector<FcChar8*> aliases;
+    int index = 2;
+    do {
+        int score = uiNames251->rank(lang);
+        if (score >= best) {
+            best = score;
+            *element = name;
+        }
+        if (family && rtl_str_compare(reinterpret_cast<const char*>(name),
+                                     reinterpret_cast<const char*>(original)) != 0)
+            aliases.push_back(name);
+    } while (FcPatternGetString(pattern, langType, index, &lang) == FcResultMatch
+             && FcPatternGetString(pattern, type, index++, &name) == FcResultMatch);
+
+    if (!aliases.empty()) {
+        OString localized(reinterpret_cast<const char*>(*element));
+        for (const auto alias : aliases) {
+            const char* key = reinterpret_cast<const char*>(alias);
+            if (localized != key)
+                m_aFontNameToLocalized[OString(key)] = localized;
+        }
+        OString canonical(reinterpret_cast<const char*>(original));
+        if (canonical != localized) {
+            m_aFontNameToLocalized[canonical] = localized;
+            m_aLocalizedToCanonical[localized] = canonical;
+        }
+    }
+    return status;
+}
+''')
+
+
 def render_options(text):
     # Only the private Unix Cairo backend uses these options. Keep the
     # match set and substitution patterns intact, including language data.
@@ -330,12 +494,7 @@ def missing_codes(text):
 def discover(text):
     text = missing_codes(match_queries(text))
     text = sort_faces(compare_faces(text))
-    text = render_options(text)
-    text = once(text, '            std::vector< lang_and_element > lang_and_elements;', '''            // One language/name pair cannot have a better match or aliases.
-            FcChar8* secondLanguage = nullptr;
-            if (FcPatternGetString(pPattern, elementlangtype, 1, &secondLanguage) != FcResultMatch)
-                return eElementRes;
-            std::vector< lang_and_element > lang_and_elements;''')
+    text = localized_names(option_storage(render_options(text)))
     text = once(text, '        FcFontSet* pFilteredSet = FcFontSetCreate();', '''        // Until the first rejection every earlier entry is an accepted prefix.
         // Leave the original intact for duplicate detection throughout the scan.
         FcFontSet* pFilteredSet = nullptr;
