@@ -138,6 +138,10 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
+    for path in ops['constructors']['tables']:
+        obj = 'objects/'+str(Path(path).with_suffix('.o'))
+        if obj not in names:
+            names.append(obj)
     (profile/'body').write_text('\n'.join(names)+'\n')
     commands = root/'commands'
     selected = {}
@@ -184,7 +188,7 @@ with TemporaryDirectory() as tmp:
             source=out/mode/units[key]
         else:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
-        assert ('-Os' in args)==(key not in ('fontconfig','app','sfxbasemodel')) and '-ffunction-sections' in args
+        assert ('-Os' in args)==(key not in ('fontconfig','app','sfxbasemodel','CommandImageResolver','hostfilter')) and '-ffunction-sections' in args
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -208,10 +212,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==32 and len((out/'objects.tsv').read_text().splitlines())==16
+    assert len(seen)==44 and len((out/'objects.tsv').read_text().splitlines())==22
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Sixteen paired routes, stale control rejection and private profile copy passed')
+    print('Twenty-two paired routes, stale control rejection and private profile copy passed')

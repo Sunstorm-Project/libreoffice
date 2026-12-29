@@ -17,7 +17,7 @@ types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
 private_units = {'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
-                 'fontsubstconfig', 'autorecovery', 'pathsettings', 'substitutepathvars'}
+                 'fontsubstconfig', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
 archive_digest = '9cd6575afa05709eb7e593b66a1c37142b56323002f02a119a699c94c1bd387e'
@@ -29,14 +29,16 @@ prior_icons = {
 }
 form_unit = 'motif-builder251'
 defaults = runpy.run_path(str(here/'desktop-defaults251.py'))
-original_units = {Path(f).stem for f in defaults['units']}
+constructors = runpy.run_path(str(here/'feature-constructors251.py'))
+original_sources = defaults['units'].keys() | constructors['tables'].keys()
+original_units = {Path(f).stem for f in original_sources}
 changed = original_units | {'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
 def unit_key(stem, file):
     # The SFX application and desktop application both compile app.cxx.
-    if Path(stem).name in original_units and stem+'.cxx' not in defaults['units']:
+    if Path(stem).name in original_units and stem+'.cxx' not in original_sources:
         return stem
     return form_unit if stem=='-' and file==form_unit+'.cxx' else Path(stem).name
 
@@ -90,6 +92,7 @@ def sources(src, prior, out, archive):
         header.parent.mkdir(parents=True)
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
         runpy.run_path(str(here/'recovery-demand251.py'))['paired'](src,root/'changed',recipes,mode=='control')
+        constructors['apply'](src,root/'changed',control=mode=='control')
         defaults['apply'](src,root/'changed',control=mode=='control')
         runpy.run_path(str(recipes.parent/'media-arguments.py'))['apply'](src,root/'changed')
         with tempfile.TemporaryDirectory() as scratch:
@@ -132,7 +135,7 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='f6b30dcd16859ca58d83d80d4f168da3192365b46ffd65a1478f19b6a4da59db':
+    if sha256(manifest.encode()).hexdigest()!='12e552415b9bbe3250acc533fc826c9d15203cbc3022292036b09bb26e953bc8':
         raise ValueError('desktop control set differs from 508')
 
 

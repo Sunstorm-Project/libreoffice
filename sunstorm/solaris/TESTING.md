@@ -23778,3 +23778,41 @@ receipt. The new pair is
 2f61cd1e7d276c25cffbead6ee63705fb29c8bfa56bedc6b91a5d2c7fdb29c36.
 Keep the sealed input untouched. Stage with a private copy of its host
 recipes containing just the new shared-unwind251.py pin.
+
+The second host assembly passed with 3226 files. The final manifest
+SHA256 is fc57a41c7ae15e42a4819758ca13e99da64f2761ead782853fd38093a90d6f7d.
+Checks covered 6597 fixed class pointers, 2873 relative branches in 11
+libraries at two load biases, launch routing and failure propagation.
+This is a host staging result, without an SS2 launch.
+
+### 518 — First use of six desktop facilities
+
+Profile 514 visited the six static initialization routines on every
+launch. In particular 13 regex-related contributions in hostfilter.o
+accounted for 10572 bytes of code observed at startup. That is a code
+size, not a page count. Leave host policy decisions and the original
+empty regex semantics unchanged, but construct that expression when
+the first enabled rule needs it. Keep the CJK sample name map, icon
+prefix map, form styles, text columns and chart label mappings in
+function-local statics. Preserve array bounds by reference.
+
+Run check-feature-constructors251.py LO_SOURCE and check-desktop-batch251.py
+LO_SOURCE images_colibre.zip with python3 -IB. The first compares the six
+initializers, rejects changed consumers, and runs the original and new
+host methods with a string stand-in and sanitizers. Empty and null rules
+leave the initial regex unconstructed in the new version. Both runs
+exercise replacements, malformed patterns, explicit exemptions and
+matching with the exemption switch enabled and disabled.
+
+The SPARC build reproduced all 22 controls from the 508 profile and
+all 16 existing replacements from 517. The added controls come from
+the same profile, using the private UNO headers for SvxXTextColumns
+and SchXMLSeries2Context. All six trial objects have local guard symbols.
+Only hostfilter retains a global initializer for unrelated state. Across
+the six objects, text grew by 245 bytes, data fell by 48 and BSS grew
+by 52. The profile transfer matched 20750 of 20765 observed inputs.
+Both links moved 765 sections and verified 12963 strong destinations
+plus weak symbols. Trial SHA256 after placement is
+48a0dfb0876a8d7499644ea074eceb71fc890431fb756165c5ab906c02100b1c.
+This pair still needs integrated packaging and runtime checks, including
+first and repeated use of the affected features. No paging credit yet.
