@@ -27228,3 +27228,37 @@ Only two file sizes changed. The executable shrank by 16136 bytes and
 the UNO helper grew by 1964 bytes. Final manifest SHA-256
 698b62adef0915d278fc26fdab1cb0abcac87da51d530d6a2ac4a6061b9e82ef.
 Guest and hardware verification remain pending.
+
+### 605 — Integrated 16 MiB SS2 comparison of builds 597 and 604
+
+Run 604 with the same indexed 513 reference as 598. Register the verified
+604 manifest above in check-cells251.py before launching Calc. The palette
+code and reference pixels are unchanged. Verify package-ufs251.py against
+both the ISO and the stopped installation (3226 files). Install at 64 MiB
+and boot a new 16 MiB QEMU SS2 with Solaris 2.5.1, 8-bit GX CDE and a
+4 MiB/s disk cap. Use paired-ufs251.sh in Calc, Writer, Draw order with
+norestore and no random advice. Compare the six launches with
+compare-cost251.py --maximized. All 17 probes and saved documents passed.
+Of 25 frames, 22 matched exactly. Three Writer frames differed only by
+an inverted 2 by 16 pixel caret. check-addins251.py --ordinary reported
+no monitored provider reads. The 120-file capture manifest SHA-256 is
+43b4ccc605611e5076ab9826431277864c436090e33e989885716b4d642ed38b.
+
+| Workload measure | 597 | 604 |
+| --- | ---: | ---: |
+| Total guest reads, MiB | 984.454 | 987.815 |
+| Swap reads included above, MiB | 194.844 | 196.750 |
+| Repeated installed LibreOffice launch reads, MiB | 275.748 | 279.844 |
+| Major faults | 115278 | 114808 |
+| Sampled office peak RSS, KiB | 9408 | 9572 |
+| Office CPU, seconds | 80.108 | 89.763 |
+
+Use startup-reuse251.py --distribution and action-sources251.py
+--launch-frequency on the matching UFS maps. Distinct sector bytes
+summed over launches fell from 125.813 to 125.229 MiB. This includes
+read-ahead. The smaller executable did not yield lower overall paging
+in this pair. Interaction reads fell from 125.724 to 117.473 MiB while
+launch reads rose from 644.801 to 653.516 MiB. Host disk cleanup overlapped
+the candidate workload. Treat timing as observational. A single pair
+cannot establish causality. Optional first and repeat use on 604 and
+physical SPARC qualification remain pending.
