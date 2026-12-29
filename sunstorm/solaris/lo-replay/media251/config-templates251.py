@@ -10,9 +10,103 @@ def change(text, old, new, count=1):
     return text.replace(old, new)
 
 
+def parser_storage(files):
+    # Both parsers consume a stack entry before pushing a sibling. References
+    # to its Node point to a separately allocated object. No frame address
+    # survives a push. Reserve common depths without imposing a depth limit.
+    for parser, stack, counts, decl in (
+            ('xcsparser', 'elements_', (8,1,6,1), 'typedef std::stack< Element > ElementStack;'),
+            ('xcuparser', 'state_', (11,1,46,0), 'std::stack< State > state_;')):
+        h, c = parser+'.hxx', parser+'.cxx'
+        header = change(files[h], '#include <stack>', '#include <vector>')
+        files[h] = change(header, decl, decl.replace('std::stack', 'std::vector'))
+        s = files[c]
+        methods = [('top()', 'back()'), ('pop()', 'pop_back()'),
+                   ('push(', 'push_back('), ('emplace(', 'emplace_back(')]
+        for (old, new), count in zip(methods, counts, strict=True):
+            s = change(s, stack+'.'+old, stack+'.'+new, count)
+        if parser == 'xcsparser':
+            s = change(s, 'bIsParsingInfo_(false)\n{}',
+                       'bIsParsingInfo_(false)\n{ elements_.reserve(8); }')
+        else:
+            s = change(s, '        recordModifications_)\n{}',
+                       '        recordModifications_)\n{ state_.reserve(8); }')
+        files[c] = s
+
+
+def insertion_positions(files):
+    # Keep a lower bound even on a miss. Equality and traversal of end()
+    # use item and owner, never slot. The byte is a hint, never an iterator
+    # across callbacks, and fits in the parser frame's trailing padding.
+    h = files['member-directory251.hxx']
+    h = change(h, '        iterator() = default;', '''        iterator() = default;
+        unsigned char hint251() const noexcept {
+            return slot < 255 ? static_cast<unsigned char>(slot) : 255;
+        }''')
+    h = change(h, '        return matches(i,key) ? iterator(this,i) : end();',
+               '''        iterator result(this,i);
+        if (!matches(i,key)) result.item = nullptr;
+        return result;''')
+    files['member-directory251.hxx'] = change(h, '''    Value& operator[](const Key& key) {
+        size_t i = lower(key);''', '''    Value& operator[](const Key& key) { return at251(key,255); }
+    Value& at251(const Key& key, unsigned char hint) {
+        size_t i = hint;
+        // A sibling insertion, removal, or transfer can change the rank.
+        // Prove that this is still lower_bound before using it.
+        if (i == 255 || i > rows.size()
+            || (i && !Less{}(rows[i-1]->first,key))
+            || (i < rows.size() && Less{}(rows[i]->first,key)))
+            i = lower(key);''')
+    h = change(files['nodemap.hxx'], '        Cursor251() = default;', '''        Cursor251() = default;
+        unsigned char hint251() const noexcept { return pos.hint251(); }''')
+    files['nodemap.hxx'] = change(h, '    rtl::Reference<Node> &operator[](const OUString &aStr) { clearCache(); auto& ref = maImpl[aStr]; own251(ref); return ref; }',
+        '''    rtl::Reference<Node>& at251(const OUString& name, unsigned char hint) {
+        clearCache();
+        auto& ref = maImpl.at251(name,hint);
+        own251(ref);
+        return ref;
+    }
+    rtl::Reference<Node>& operator[](const OUString& name) { return at251(name,255); }''')
+    h = change(files['xcuparser.hxx'], '        bool pop;', '''        bool pop;
+        unsigned char rank251 = 255;''')
+    files['xcuparser.hxx'] = change(h, '''            rtl::Reference< Node > const & theNode, OUString const & theName)
+        { return State(theNode, theName); }''', '''            rtl::Reference< Node > const & theNode, OUString const & theName,
+            unsigned char hint = 255)
+        {
+            State state(theNode, theName);
+            state.rank251 = hint;
+            return state;
+        }''')
+    s = change(files['xcuparser.cxx'], 'State::Insert(group, name)', 'State::Insert(group, name, i.hint251())')
+    s = change(s, 'State::Insert(member, name)', 'State::Insert(member, name, i.hint251())', 2)
+    files['xcuparser.cxx'] = change(s, '''    bool pop = state_.top().pop;
+    rtl::Reference< Node > insert;
+    OUString name;
+    if (state_.top().insert) {
+        insert = state_.top().node;
+        assert(insert.is());
+        name = state_.top().name;
+    }
+    state_.pop();
+    if (insert.is()) {
+        assert(!state_.empty() && state_.top().node.is());
+        state_.top().node->getMembers()[name] = std::move(insert);
+    }
+    if (pop && !path_.empty()) {
+''', '''    State frame(std::move(state_.top()));
+    state_.pop();
+    if (frame.insert) {
+        assert(frame.node.is() && !state_.empty() && state_.top().node.is());
+        state_.top().node->getMembers().at251(frame.name, frame.rank251) = std::move(frame.node);
+    }
+    if (frame.pop && !path_.empty()) {
+''')
+
+
 def apply(root):
     files = {name: (root/name).read_text() for name in
-             ('data.hxx', 'data.cxx', 'components.cxx', 'xcsparser.cxx', 'xcuparser.cxx')}
+             ('data.hxx', 'data.cxx', 'components.cxx', 'xcsparser.cxx', 'xcuparser.cxx',
+              'xcsparser.hxx', 'xcuparser.hxx', 'nodemap.hxx', 'member-directory251.hxx')}
     h = change(files['data.hxx'], '    std::map<OUString,std::pair<OUString,int>> pending251;',
                '''private:
     std::map<OUString,std::pair<OUString,int>> pendingTrees251;
@@ -62,6 +156,8 @@ public:
             component ? *component : componentName_, true, nodeType, &set->getDefaultTemplateName());
     auto const& templateName = hasNodeType ? explicitTemplate251 : set->getDefaultTemplateName();
     if (hasNodeType && !set->isValidTemplate(templateName)) {''')
+    insertion_positions(files)
+    parser_storage(files)
     for name, code in files.items():
         (root/name).write_text(code)
 

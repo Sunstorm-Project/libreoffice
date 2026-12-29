@@ -246,7 +246,7 @@ int main() {
     std::puts("50000 registry operations, pinned visits, lazy retry, clone, transfer, exception cleanup passed");
 }
 '''
-if sys.argv[2:] == ['--leaves']:
+if sys.argv[2:3] == ['--leaves']:
     text = (source/'node.cxx').read_text()
     methods = text[text.index('rtl::Reference<Node> Node::groupLeaf251('):
                    text.index('bool Node::CreateStaticizedNodes')]
@@ -291,6 +291,118 @@ int main() {
         members.owner251=nullptr;
         puts("group leaf views, frozen defaults, provider detachment and lazy retry passed");
     }''')
+if sys.argv[2:3] == ['--leaves'] and len(sys.argv) == 4:
+    import json
+    from xml.etree import ElementTree as ET
+    oor = '{http://openoffice.org/2001/registry}'
+    names = {4: [], 6: []}
+    for file in sorted(Path(sys.argv[3]).glob('*.xcd')):
+        for row in ET.parse(file).findall('.//node[@sst-fields251]'):
+            assert row.get(oor+'op') == 'replace'
+            names[row.get('sst-fields251').count(':')].append(row.attrib[oor+'name'])
+    assert [len(names[k]) for k in (4, 6)] == [243, 185]
+    def literals(k):
+        return ','.join('u'+json.dumps(n) for n in names[k])
+
+    def part(name, start, end):
+        raw = (source/name).read_text()
+        i = raw.index(start)
+        return raw[i:raw.index(end, i)]
+
+    state = part('xcuparser.hxx', '    struct State {', '    rtl::Reference<Node> source251_')
+    close = part('xcuparser.cxx', '    State frame(std::move(state_.back()));', '    if (frame.pop')
+    element = part('xcsparser.hxx','    struct Element {','    static constexpr unsigned emptyKinds251')
+    body = body.replace('int main() {', '''
+#include <vector>
+struct ProbeFrames {
+''' + state + element + '''
+    std::vector<State> state_;
+    void close() {
+''' + close + '''
+    }
+};
+struct CountLess: LengthContentsCompare {
+    static inline unsigned calls;
+    bool operator()(const OUString& a, const OUString& b) const {
+        ++calls;
+        return LengthContentsCompare::operator()(a,b);
+    }
+};
+int main() {
+    {
+        ProbeFrames f;
+        NodeMap directory;
+        Ptr parent=make(1);
+        parent->map=&directory;
+        f.state_.reserve(8);
+        f.state_.push_back(ProbeFrames::State::Modify(parent));
+        ProbeFrames::ElementStack schema;
+        schema.reserve(8);
+        for (int i=0;i<512;++i) {
+            schema.emplace_back(parent,key(i));
+            f.state_.push_back(ProbeFrames::State::Modify(f.state_.back().node));
+        }
+        for (int i=511;i>=0;--i) {
+            assert(schema.back().name==key(i));
+            schema.pop_back();
+            f.close();
+        }
+        assert(f.state_.size()==1 && parent.use_count()==2);
+        std::map<OUString,int,LengthContentsCompare> ref;
+        std::mt19937 gen(530);
+        for(int i=0;i<8000;++i) {
+            auto k=key(gen()%650);
+            auto it=directory.find(k);
+            assert((it==directory.end()) == !ref.count(k));
+            if(it==directory.end() && !ref.empty()) {
+                auto previous=it;
+                assert((--previous)->first==ref.rbegin()->first);
+            }
+            f.state_.push_back(ProbeFrames::State::Insert(make(i),k,it.hint251()));
+            // Force shifted ranks, deleted entries and intervening replacements.
+            auto other=i%11==0?k:key(gen()%650);
+            if(i%3==0){directory.erase(other);ref.erase(other);}
+            if(i%3==1){directory[other]=make(-i);ref[other]=-i;}
+            f.close();
+            ref[k]=i;
+            assert(directory.find(k)->second->layer==i);
+            assert(directory.count251()==ref.size());
+        }
+        auto next=directory.begin();
+        for(const auto& [k,v]:ref) {
+            assert(next!=directory.end() && next->first==k && next->second->layer==v);
+            ++next;
+        }
+        assert(next==directory.end());
+        auto frozen=make(4);
+        frozen->frozen=true;
+        directory.insert({u"shared",frozen});
+        auto hint=directory.find(u"shared").hint251();
+        assert(directory.at251(u"shared",hint)!=frozen && frozen->frozen);
+        std::puts("512 nested frames and 8000 intervening edits passed");
+        auto compare=[](std::initializer_list<OUString> names){
+            MemberDirectory251<OUString,int,CountLess> normal,hinted;
+            unsigned plain=0,reused=0;
+            int i=0;
+            for(const auto& k:names){
+                assert(normal.find(k)==normal.end());
+                auto pos=hinted.find(k);
+                CountLess::calls=0;
+                normal[k]=i;
+                plain+=CountLess::calls;
+                CountLess::calls=0;
+                hinted.at251(k,pos.hint251())=i;
+                reused+=CountLess::calls;
+                assert(hinted.find(k)->second==normal.find(k)->second);
+                ++i;
+            }
+            assert(reused<plain);
+            std::printf("%d insertions, commit comparisons %u -> %u\\n",i,plain,reused);
+        };
+        compare({''' + literals(4) + '''});
+        compare({''' + literals(6) + '''});
+    }
+''')
 with TemporaryDirectory() as tmp:
     exe = Path(tmp)/'directory'
     subprocess.run(['c++','-std=c++20','-I'+str(source),'-O1','-Wall','-Wextra','-Werror',

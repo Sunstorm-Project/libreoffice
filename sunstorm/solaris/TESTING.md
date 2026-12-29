@@ -24228,3 +24228,32 @@ opens a copy of pages.odg. After the final measured exit, collect
 stockMenu251 lines from /var/tmp/lo251.*/log over serial. The installed
 exercise script omits this header from its trace filter. The matching
 XML byte counts are 36055 for Calc, 42440 for Writer and 30637 for Draw.
+
+### 530 — Configuration parser storage and set insertion
+
+The config-leaves recipe applies config-templates251.py to both the
+schema and update parsers. Reserve eight frames per vector, allow growth
+and move the completed update frame before popping. A set replacement
+or new fused member carries its insertion rank in the update frame.
+The closing tag rechecks both ordering bounds on the current directory.
+A changed rank or one at least 255 uses lower_bound. No row address is
+saved in a frame. Existing key comparisons, frozen-node detachment and
+cache invalidation still apply.
+
+Run python3 -IB check-config-templates251.py with configmgr/source from
+508 and share/registry from 528. Host ASan and UBSan exercised the
+generated directory and frame types with stand-ins for UNO references
+and strings. 512 nested frames, 8000 intervening edits, 50000 mixed
+operations, pinned visits, frozen defaults, lazy retry, allocation
+failures, 666 template lookups and 994 mapped bodies passed. In sorted
+registry filename order and XML record order within each file, count
+comparisons at commit only, excluding the initial lookup in both cases.
+
+    set          replacements    original    with validated position
+    Filters               243        1823                        709
+    Types                 185        1312                        537
+
+This excludes 238 label-only modifications. File order in Solaris may
+differ. These counts make no prediction about saturated guest reads.
+The pending cross-link needs fresh review of the configuration library
+pair and a full suite run. Package 528 predates these changes.
