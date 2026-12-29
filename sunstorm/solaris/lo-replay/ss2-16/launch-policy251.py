@@ -25,6 +25,23 @@ def read(log):
     return ('normal' if flag=='--nologo' else 'norestore',profile,ext)
 
 
+def advice(log):
+    lines = [line for line in log.read_bytes().splitlines() if line.startswith(b'execAdvice251')]
+    if not lines:
+        return 0
+    if len(lines) != 1 or not re.fullmatch(rb'execAdvice251 [1-9][0-9]*', lines[0]):
+        raise ValueError((log, 'invalid executable advice record'))
+    return int(lines[0].split()[1])
+
+
+def advice_batch(vm, apps):
+    spans = {advice(vm/folder/f'{app}-{phase}.log') for app,(folder,_,_) in apps.items()
+             for phase in ('open','reopen')}
+    if len(spans) != 1:
+        raise ValueError((vm, 'inconsistent executable advice', spans))
+    return spans.pop()
+
+
 def batch(vm,apps):
     rows = []
     for app,(folder,ext,_) in apps.items():
@@ -78,7 +95,10 @@ def compare(vms,apps,reference_package=None):
 
 
 if __name__=='__main__':
-    log,mode,profile,ext = sys.argv[1:]
+    log,mode,profile,ext = sys.argv[1:5]
+    requested = sys.argv[5:] or ['0']
+    if requested != [str(int(bool(advice(Path(log)))))]:
+        raise ValueError((log, 'executable advice mismatch', requested))
     actual = read(Path(log))
     if actual!=(mode,profile,ext):
         raise ValueError((log,'unexpected launch policy',actual,mode,profile,ext))

@@ -35,7 +35,7 @@ def check_desktop_abi(previous, candidate):
     stage = runpy.run_path(str(here/'resident-stage251.py'))
     old, new = (stage['Image'](path) for path in (previous, candidate))
     stage['cache_exports'](old.defs - new.defs, new.defs - old.defs)
-    require(new.refs - old.refs == {'FcStrListCreate', 'FcStrListFirst', 'FcStrListNext', 'FcStrListDone'}
+    require(new.refs - old.refs == {'FcStrListCreate', 'FcStrListFirst', 'FcStrListNext', 'FcStrListDone', 'madvise'}
             and old.refs - new.refs == {'FcStrSetMember'} and old.weak_refs == new.weak_refs,
             ('review desktop imports', candidate))
 

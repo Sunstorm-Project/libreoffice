@@ -528,7 +528,10 @@ def rebind(prior, order, current, output, *, cache=False, same_symbols=False, me
                   + Counter((n,18,0,False,1) for n in imports), 'unexpected cache symbol transition')
             return names
         lost = changes(a-b, {'FcStrSetMember'})
-        gained = changes(b-a, {'FcStrList'+n for n in ('Create','First','Next','Done')})
+        imports = {'FcStrList'+n for n in ('Create','First','Next','Done')}
+        if b'execAdvice251 %lu' in after.b:
+            imports.add('madvise')
+        gained = changes(b-a, imports)
         probes['stage']['cache_exports'](lost,gained)
     elif script_runs:
         probes['stage']['script_transition'](before,after)

@@ -21,7 +21,7 @@ def require_uninstrumented(vm):
         raise ValueError((vm, 'instrumented execution cannot be used for cost comparisons'))
 
 
-def measure(vm, blockmap, *, exit_samples=None, curve_ram=16):
+def measure(vm, blockmap, *, exit_samples=None, curve_ram=16, requests=None):
     require_uninstrumented(vm)
     suite['policy']['batch'](vm,suite['apps'])
     counters = suite['counters'](vm, curve_ram=curve_ram)
@@ -31,9 +31,14 @@ def measure(vm, blockmap, *, exit_samples=None, curve_ram=16):
         start, _, _, name = row.split('\t', 3)
         names[int(start)] = name
     files = [(a, b, names[a]) for a, b, _ in extents]
+    def request(tag, offset, size):
+        # Omit boot and gaps between editors, as for the byte totals.
+        if not tag.endswith('-open-start'):
+            requests[size] += 1
+
     reads = {}
     traffic['report'](vm, files, apps, False, emit=False,
-                      on_checkpoint=reads.__setitem__)
+                      on_checkpoint=reads.__setitem__, on_request=request if requests is not None else None)
     result = {}
 
     def add(tag, first, last, rss, brk, cpu, minor, major, read, written):
@@ -130,7 +135,13 @@ def main():
     for role, vm, blockmap in (('reference', args.reference, args.reference_map),
                                ('candidate', args.candidate, args.candidate_map)):
         samples = []
-        result = measure(vm, blockmap, exit_samples=lambda *row: samples.append(row))
+        requests = Counter()
+        result = measure(vm, blockmap, exit_samples=lambda *row: samples.append(row), requests=requests)
+        if sum(size * count for size, count in requests.items()) != sum(sum(r[0].values()) for r in result.values()):
+            raise ValueError((vm, 'request sizes differ from measured traffic'))
+        span = suite['policy']['advice_batch'](vm, suite['apps'])
+        print(role, 'execAdvice251_bytes', span, 'read_requests', sum(requests.values()),
+              'bytes:count', *(f'{k}:{v}' for k,v in sorted(requests.items())))
         coverage.append((role, result, samples))
     a, b = (entry[1] for entry in coverage)
     if list(a) != list(b):

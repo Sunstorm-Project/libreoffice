@@ -6,12 +6,17 @@ cxx=sparc-sun-solaris2.7-g++
 shared=(-mcpu=v7 -nostdlib -Wl,-z,defs,-z,text,--eh-frame-hdr)
 crt() { "$cc" -print-file-name="$1.o"; }
 
-desktop_adapter() {
+desktop_entry() {
     local dir=$1
-    local src
     local common=(-mcpu=v7 -Os -fPIC -Wall -Wextra -Werror)
     "$cc" "${common[@]}" -DSST251_RESIDENT_CORE -nostdinc -isystem "$("$cc" -print-file-name=include)" \
         -isystem "$u/include" -c "$recipe/entry251.c" -o "$dir/entry.o"
+}
+
+desktop_adapter() {
+    local dir=$1 src
+    local common=(-mcpu=v7 -Os -fPIC -Wall -Wextra -Werror)
+    desktop_entry "$dir"
     for src in bind dispatch; do
         "$cxx" "${common[@]}" -std=c++17 -c "$dir/$src.cxx" -o "$dir/$src.o"
     done

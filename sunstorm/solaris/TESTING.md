@@ -24274,3 +24274,34 @@ The 524 archived plan still matched all six sessions. A host fixture
 using 528 scripts with the additional selector passed routing and
 failure checks. Neither the host fixture nor an ID reservation proves
 that a guest actually constructed the installed tree.
+
+### 531 — Controlled read advice for the resident desktop
+
+The 251 resident desktop uses an ET_EXEC first load. The older optional
+DSO hint does not run on that path. Rebuild entry.o for both independent
+links. A new direct libc import, madvise, is required in the editor link.
+Run paired-ufs251.sh with phase marks and SST251_EXEC_RANDOM unset for
+the control, then SST251_EXEC_RANDOM=1 for the comparison using identical
+media and separate private overlays. Leave module advice unset. Advice
+applies only to the file-backed nonwritable executable segment. Reject
+invalid settings, unexpected ELF layouts, syscall failures and missing
+acknowledgements. The acknowledged byte length is the requested span.
+It cannot establish how the kernel serviced subsequent page faults.
+
+Run python3 -IB media251/check-advice-exec251.py TREE/libreoffice/program/soffice.bin
+and python3 -IB ss2-16/check-exec-advice251.py from lo-replay. Compare
+the span with the guest records. Use compare-cost251.py --maximized with
+both archives and maps, checking request size counts as well as read
+bytes, swap, faults, CPU and visual latency. A lower byte count alone
+does not establish a speedup.
+
+Host checks on the 528 ELF found 46925566 bytes. The C selector rejected
+misaligned, writable, malformed and overlapping inputs. The log test
+rejected 30 inconsistent or malformed six-session cases. Archived 513a
+and 524 read requests reconciled to 183696 and 175899 respectively,
+including swap and excluding boot and gaps between editors. Both were
+unhinted. No SPARC advice result is claimed.
+
+The first 529 measurement was interrupted after Writer reopened by an
+in-place edit to a running shell driver. Exclude it from suite totals.
+Use a frozen copy of the driver and helpers for the replacement run.

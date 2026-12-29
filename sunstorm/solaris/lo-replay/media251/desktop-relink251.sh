@@ -29,7 +29,8 @@ mkdir -p "$dir/control"
 o=$profile/lib
 frames=$recipe/readonly-frames251.ld
 source "$recipe/desktop-link251.sh"
-cp "$previous/linked/"{entry.o,bind.o,libsofficeapp.so} "$dir/"
+desktop_entry "$dir"
+cp "$previous/linked/"{bind.o,libsofficeapp.so} "$dir/"
 (cd "$profile"; sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings -o "$dir/pool.o" "$recipe/data-pool251.s")
 cmp "$dir/pool.o" "$previous/linked/pool.o"
 python3 -IB "$recipe/desktop-inputs251.py" prepare "$profile" "$u" "$dir"

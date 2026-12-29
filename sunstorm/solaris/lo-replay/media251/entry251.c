@@ -1,12 +1,17 @@
 extern int sst251_invocation(const char *);
 extern int __real_main(int, char **);
 #ifdef SST251_RESIDENT_CORE
+#include "advice-exec251.h"
 extern void sst_register_core251(void);
 extern int __real_soffice_main(void);
 #endif
 int __wrap_main(int argc, char **argv) {
     if (!argc || sst251_invocation(argv[0]) != 0) return 126;
 #ifdef SST251_RESIDENT_CORE
+    if (exec_advice251()) {
+        fprintf(stderr, "execAdvice251 failed\n");
+        return 122;
+    }
     sst_register_core251();
 #endif
     return __real_main(argc, argv);
