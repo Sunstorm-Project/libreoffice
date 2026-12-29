@@ -27027,3 +27027,52 @@ exception runtime checks passed. The ordered shared helper grew from
 The installation check accepted the new set and rejected the old one.
 Integrated startup, actual singleton use, disposal and paging remain
 to be checked in the next combined emulation run. No hardware result.
+
+### 601 — Separate complete name reads from fragments in the SS2 lookup history
+
+Run from media251 with the final 597 program directory and its lookup input.
+
+    python3 -IB check-lookup-coverage251.py
+    python3 -IB lookup-coverage251.py "$suite/final/tree/libreoffice/program" "$inputs/desktop/lookup"
+
+The host check covers every nonempty byte subset for lengths one through
+twelve, overlapping reads and four invalid ranges. Use the existing
+digest-checked reads329 and its own executable for historical addresses.
+Project matched whole strings by spelling onto 597. Require every editor's
+4 KiB interval count to reconcile with desktop-names251.py. Compute
+coverage independently in each interval, including the terminator.
+A prefix of three bytes or less can come from the preceding string.
+Aligned words can cover a whole short name incidentally too. Coverage
+is neither a lookup result nor a count of calls.
+
+For 11062 matched roots in 907 historical intervals there were 35936
+complete name-intervals, 21168 contiguous partial prefixes of at least
+four bytes and 88128 ambiguous observations. Of 19619 page-intervals,
+7868 included complete coverage, 1073 contained longer partial prefixes
+alone and 10678 included ambiguous evidence without a complete name.
+
+| Fixed desktop call | In resident probe streams | DSO definition referenced | Complete names | Complete name-intervals |
+| --- | --- | --- | ---: | ---: |
+| No | No | No | 1704 | 11357 |
+| No | No | Yes | 437 | 6879 |
+| No | Yes | No | 585 | 6850 |
+| No | Yes | Yes | 654 | 9939 |
+| Yes | No | No | 19 | 110 |
+| Yes | Yes | No | 117 | 801 |
+
+Use validated resident call slots for the first column. For the third,
+count a symbol once if any program DSO has a dynamic or PLT relocation
+referencing its own definition. This includes optional libraries. It
+does not prove a particular provider ran. Of the 6879 definition-only
+observations, 2971 were C++ type information and 2724 were type names.
+Review surviving eager RTTI references and standalone utility scope
+before extending fixed bindings. Do not assume duplicate objects have
+interchangeable addresses or remove exports based on this trace.
+
+A scratch trial of equal-length exchanges across the protected names
+reduced projected 4 KiB visits from 19619 to 18976 but increased the
+eight-page optional call model by 1297 misses. Keeping all streams
+except optional calls fixed and grouping those probes in runs of 32
+reduced visits only to 19564. Neither change was staged. These are
+host models using historical emulation data, not measured disk or RAM
+savings. No new guest or hardware run.
