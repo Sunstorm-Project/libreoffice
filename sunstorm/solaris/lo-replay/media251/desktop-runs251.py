@@ -33,7 +33,7 @@ def distant_pairs(peers):
             yield min(i,j), max(i,j)
 
 
-def refine(rows, order, activity, blocks, fixed, count, *, distant=False):
+def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacancies=False):
     # Interval sets on both affected pages have a constant union. A change
     # in the intersection therefore gives the exact change in page visits.
     positions = defaultdict(list)
@@ -42,11 +42,17 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False):
     for slot, item in enumerate(order):
         end = base + rows[item][1]
         page = base // 4096
-        if item not in fixed and activity.get(item) and (end-1)//4096 == page:
+        if (item not in fixed and end > base and (end-1)//4096 == page
+                and (vacancies or activity.get(item))):
             positions[page].append(slot)
         for delta, mask in blocks.get(item, {}).items():
             pages[(base+delta)//4096] |= mask
         base = end
+
+    if vacancies:
+        # A page with no recorded entries cannot absorb a hot run
+        # without adding a page for each of its active intervals.
+        positions = {page: slots for page, slots in positions.items() if pages.get(page)}
 
     # Keep straddling and pinned inputs in the cost of their actual pages.
     pinned = defaultdict(int)
@@ -65,22 +71,27 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False):
                 if last != start + step:
                     break
                 item = order[last]
+                bits = activity.get(item, 0)
+                if vacancies and step and bool(bits) != bool(mask):
+                    break
                 size += rows[item][1]
-                mask |= activity[item]
+                mask |= bits
                 buckets[size].append((page,start,last+1,mask))
 
     def without(page, start, end):
         mask = pinned[page]
         for slot in positions[page]:
             if not start <= slot < end:
-                mask |= activity[order[slot]]
+                mask |= activity.get(order[slot], 0)
         return mask
 
     changes = {}
     for peers in buckets.values():
         if len(peers) < 2:
             continue
-        peers = [(p,l,h,t,without(p,l,h)) for p,l,h,t in peers]
+        if vacancies and (all(t for _,_,_,t in peers) or not any(t for _,_,_,t in peers)):
+            continue
+        peers = [(p,l,h,t,without(p,l,h) if t else pages[p]) for p,l,h,t in peers]
         if distant:
             if len(peers) <= 49:
                 continue
@@ -90,6 +101,8 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False):
         for i,j in pairs:
             a, lo, hi, left, x = peers[i]
             b, first, last, right, y = peers[j]
+            if vacancies and left and right:
+                continue
             if a == b or left == right:
                 continue
             old = pages[a] & pages[b]
@@ -271,6 +284,12 @@ def arrange(reference, current, guest, output):
         if candidate == order:
             break
         order = candidate
+    # Only use unobserved inputs as space when ordering the exact profiled
+    # link. A selector missing from a transferred profile may be new code.
+    if reference.samefile(current):
+        for distant in (False, False, True):
+            order = refine(rows, order, activity, enriched, fixed, 3,
+                           distant=distant, vacancies=True)
     validate(rows, order, blocks, phases)
     # Keep absent selectors in their original positions for future builds.
     for slot,item in enumerate(order):

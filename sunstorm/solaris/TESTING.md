@@ -23670,3 +23670,33 @@ the corresponding suite total was 3.911 MiB. This comparison cannot
 locate a threshold between the two full-bank configurations or
 identify executed instructions from filesystem reads. The 16 MiB
 result still shows severe paging. All measurements are QEMU only.
+
+### 514 — Placement using unobserved sections on active pages
+
+The separate 64 MiB execution diagnostic used package 512 with the
+SS2 plugin compiled from executed251.c against the header from
+2e2ae3f866a6063075ba96c8863e89e781e8ee8d. The text digest was
+5a933cf8e1cd8ce9cb5ee4c274e1cbe340f4a90ef446075e70637156bc1bf14a.
+check-text-profile251.py and check-windows251.py passed. All 31 tags,
+200776 matched blocks, 11734719 entries and 4691 intervals passed
+desktop-runs251.py refresh with the same reference and current link.
+All 20765 observed sections matched. Exclude this guest from timings.
+
+On the identical link, after the hot exchanges, search for equal-size
+runs of unobserved inputs on already active pages. Keep the original
+limits on pinned and split sections, every activity interval, both
+8 KiB origins and the independent final page checks. Transferred
+profiles cannot distinguish new code from unobserved code and skip
+these passes. check-desktop-runs251.py passed including the case
+where only two unobserved sections together can accept a hot section,
+a pinned veto and random mixed layouts.
+
+Replaying the original and updated pass on this trace gives summed
+4 KiB page counts over individual intervals of 324089 installed,
+322377 with the prior planner and 322158 with the new planner.
+The proposed pages per launch change from 773/894 to 768/888 for
+Calc, 722/839 to 717/834 for Writer and 927/981 to 923/977 for Draw.
+These numbers count pages with observed block entries. They are
+neither disk traffic nor process RSS. The new placement is a build
+input only. Both relinks, verification and target measurement remain
+pending.
