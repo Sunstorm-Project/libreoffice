@@ -24005,3 +24005,68 @@ receipt-selection fixture accepted the indexed palette for 512 and
 523, and kept 519 outside the set. Rechecking the archived 513a
 frames matched all 17 probes. These frames are from package 512.
 Package 523 still needs a fresh guest installation and measurements.
+
+### 524 — Package 523 on the 16 MiB SS2, QEMU only
+
+Use the package 523 manifest above. The setup boot needs b disk -r on
+the fresh 64 MiB CDE overlay. An ordinary setup boot left /dev/fb
+missing and Xsun reported InitOutput failure. Halted and discarded that
+overlay. With device reconfiguration, install-ufs251.py acknowledged all
+steps. Font cache verification reported five caches, 43 records, 13
+bundled. The halted installation passed qemu-img check and
+package-ufs251.py --installed for 3226 files including execute bits.
+The UFS extent map had 81721 rows. SHA256 values follow.
+
+    5e30d6798abb9594c08e4110f814daf01ede1c8c831eaade7e2cf3545520c6df  map.tsv
+    c4d7acbe7cafe2e56d6de930edce8b1db07966c8fb4e26b9fdf615a8ab97e1a0  installed root.qcow2
+
+Repeat the 513a maximized GX workload on a separate overlay without a
+CD, b disk, SS2_TEST_RAM=16, SS2_READ_TRACE=1 and SS2_DISK_CAP=4.
+Use the 513 indexed frame controls and the new three-line receipt.
+The guest reported SunOS 5.5.1, 16 MiB and 8 planes. The limiter caps
+throughput at 4194304 bytes/s and does not model all BlueSCSI timings.
+Run paired-ufs251.sh once each for Calc, Writer and Draw in order,
+fresh profiles, norestore, phase marks, disk previews, linguistic demand
+and paint bands enabled. Use a single process at a time, including
+reopens. After clean halt, verify the disk and archive. Run the
+pressure-curve251.py verify_run and measure operations for 16 MiB,
+check-compare-cost251.py, cpu-windows251.py --host-context and
+compare-cost251.py --maximized against both 513a and 513b.
+
+The 31 phases and 267 file records reconciled. All 17 RGB probes and
+seven Draw preview comparisons passed. The saved files passed metadata
+and document checks. Calc retained 21, 42 and the doubling formula,
+Writer both paragraphs and Draw the edited first page and 23 remaining
+pages. Differences against the independent indexed reference were
+confined to two-pixel-wide rectangles in four Writer frames and one
+Draw selection frame, consistent with the insertion caret.
+
+    scope        read MiB  swap MiB  app CPU s   major   RSS KiB  brk KiB
+    Calc          347.459    67.609     25.791   40595      9276     2752
+    Writer        339.077    66.266     26.058   39708      9368     2704
+    Draw          365.516    82.598     33.717   42934      9264     3544
+    startup       692.105   124.293     56.198   82046      9364     3280
+    interaction   134.918    29.879     13.815   16031      9368     3472
+    save           80.904    17.477      8.461   10382      9276     3472
+    shutdown      142.882    44.520      7.092   14778      8776     3544
+    total        1052.052   216.473     85.566  123237      9368     3544
+
+The first three rows partition by editor. The next four partition by
+operation, excluding gaps. Total includes gaps. Swap reads are included
+in guest reads. RSS and brk are sampled process peaks. Downward visual
+matches occurred within 1.52–2.04 seconds for Calc, 0–0.52 for Writer
+and 0.50–1.02 for Draw. Host launch windows included harness waits.
+
+Reads were 30.206–48.066 MiB below the two 512 runs. Repeated reads
+within the installation during each launch summed to 299.733 MiB
+versus 311.488–324.019 MiB previously. Directory reads matched the 47
+resolutions across 168 path registrations (8/7, 9/7, 9/7). This says
+nothing about the isolated paging contribution of any one change.
+Total app CPU fell inside the prior range. Draw save took 3.863 CPU
+seconds versus 2.407 and 2.602. User time accounted for 3.152 seconds
+versus 1.678 and 1.822. Samples 243 and 244 span nine guest seconds
+and 2289 ms user CPU, so attribution inside that interval is unresolved.
+One run cannot establish a repeatable speedup. Severe paging remains.
+The private measurement guest halted and its disk and ISO were removed.
+Physical SPARC, normal recovery, observer registration and special
+operations such as printing are outside this run.
