@@ -25278,3 +25278,35 @@ Writer's comparable sustained samples for 548a and 555 respectively were
 is explained by sampling the caret. These host observations cannot
 resolve a 20 ms difference or exclude changes between samples. No
 application, guest or rendering acceptance check changed.
+
+### 559–560 — Integrated AutoCorrect, configuration and SPARC layout
+
+Use the 553–554 procedure. The initial build uses facef9442 and the
+placed build uses 26f596750. Only the diagnostic driver, checks and
+notes differ. All current media251 sources compared equal. Kit
+manifest SHA-256 values in that order were
+
+    4063283ee83a6c540a54b8bc59ac7d2b26ee8282b6667206ee9c9951c701e962
+    d9884a2f0677eede1352bf7568907ce2c56f9734230e205926d19fa24fce8cb6
+
+The transfer matched 20696 of 20765 observed contributions. 540
+boundary rotations were accepted after the equal-length exchanges.
+The shortest 4 KiB interval total fell from 325775 to 313484 in the
+trace model. The complete order moved 4691 contributions. Both
+builds reproduced the two original and two ordered desktop images.
+The trial before packaging was
+b2acb7a89f22f28fa6d081107f0e0b069b1cbb84c61ad998713f2f1cab0d4f4a.
+The 73891 text and 39299 constant spans passed verification.
+
+Verified 3566 original inputs, 203 toolchain files and 354 archived
+program files before the combined transfer. startup-batch251.py combined,
+check-suite-stage251.py and suite-stage251.py passed with the private
+service. The final manifest SHA-256 was
+67ca090e17a33d1ed0e98a6fa2d59d93fbf6f126e8eec2011989a6b1d410659a.
+Compared with 554, 61 of 3226 files changed. Both launch scripts
+were identical. check-panel-addresses251.py against 554 verified
+199 data.rel.ro, 60 PLT, 21 GOT and two data address changes, with
+all remaining panel bytes identical. Use the existing indexed Calc
+pixel reference for this manifest. Guest and physical qualification
+are outstanding. The new AutoCorrect diagnostic is separate from
+the six-launch baseline and must not contribute to its timing.
