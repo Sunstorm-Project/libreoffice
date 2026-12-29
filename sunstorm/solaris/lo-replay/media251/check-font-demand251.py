@@ -17,6 +17,7 @@ support = r'''
 #include <cassert>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <set>
 #include <optional>
 #include <vector>
@@ -24,14 +25,15 @@ support = r'''
 using FcChar8 = unsigned char;
 using fontID = int;
 using OString = int;
-int created, retained;
-struct FcPattern { int id, reason; };
+int created, retained, released;
+struct FcPattern { int id, reason; bool destroyed=false; };
 struct FcFontSet {
     int nfont=0;
-    FcPattern* fonts[8]{};
+    FcPattern* fonts[320]{};
 };
 FcFontSet* FcFontSetCreate(){ ++created; return new FcFontSet; }
 void FcFontSetDestroy(FcFontSet* set){delete set;}
+void FcPatternDestroy(FcPattern* p){assert(p->reason && !p->destroyed); p->destroyed=true; ++released;}
 void FcPatternReference(FcPattern*){ ++retained; }
 void FcFontSetAdd(FcFontSet* set, FcPattern* f){set->fonts[set->nfont++]=f;}
 enum { FC_FAMILY, FC_FILE };
@@ -39,7 +41,7 @@ void FcPatternGetString(FcPattern* f,int,int,FcChar8** out){
     static FcChar8 name[]="Other";
     *out=f->reason==1 ? name : nullptr;
 }
-bool isPreviouslyDuplicateOrObsoleted(FcFontSet* s,int i){return s->fonts[i]->reason==2;}
+bool isPreviouslyDuplicateOrObsoleted(FcFontSet* s,int i){for(int j=0;j<i;++j)assert(!s->fonts[j]->destroyed && s->fonts[j]->id==j);return s->fonts[i]->reason==2;}
 namespace comphelper { bool IsFuzzing(){return true;} }
 struct FontCfgWrapper {
     FcFontSet* current;
@@ -69,14 +71,17 @@ struct SalLayoutGlyphsCache {
 '''
 main = r'''
 int main(){
-    for(int mask=0;mask<4096;++mask){
+    for(int mask=0;mask<4096+8;++mask){
         PrintFontManager mgr;
         auto& set=FontCfgWrapper::get().current;
         set=new FcFontSet;
-        created=retained=0;
-        FcPattern p[6];
-        for(int i=0;i<6;++i){
-            p[i]={i,(mask>>(2*i))&3};
+        created=retained=released=0;
+        auto* initial=set;
+        std::vector<FcPattern> p(mask<4096 ? 6 : 319);
+        for(int i=0;i<int(p.size());++i){
+            int reason=mask<4096 ? (mask>>(2*i))&3 :
+                ((mask&1 && i==0) || (mask&2 && i==127) || (mask&4 && i>=128)) ? 2 : 0;
+            p[i]={i,reason};
             FcFontSetAdd(set,&p[i]);
         }
         mgr.countFontconfigFonts();
@@ -87,8 +92,12 @@ int main(){
             assert(mgr.m_aFontFileToFontID.at(f.id).count(j));
         }
         assert(set->nfont==j && mgr.m_nNextFontID==j+1);
-        assert(created==(!changed || mask!=0));
-        assert(retained==(changed && !mask ? 0 : j));
+        assert(created==!changed);
+        assert(retained==(changed ? 0 : j));
+        if(changed){
+            assert(initial==set && released==int(p.size())-j);
+            for(auto& f:p) assert(f.destroyed==bool(f.reason));
+        }
         FcFontSetDestroy(set);
     }
     SalLayoutGlyphsCache cache;
@@ -133,9 +142,9 @@ with tempfile.TemporaryDirectory() as tmp:
                             glyphs.index('    GlyphsCache::const_iterator it = mCachedGlyphs.find(key);')]
         clear += 'void SalLayoutGlyphsCache::lookup(int key){'+lookup+'}'
         binary = root/mode
-        subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-Wno-unused-but-set-variable',
+        subprocess.run(['c++','-std=c++20','-fsanitize=address,undefined','-fno-sanitize-recover=all','-Wall','-Wextra','-Werror','-Wno-unused-but-set-variable',
                         '-x','c++','-','-o',binary], input=support+enumeration+clear+
                        'constexpr bool changed='+str(mode=='candidate').lower()+';\n'+main,
                        text=True,check=True)
         subprocess.run([binary],check=True)
-        print(mode, '4096 font sets and cache reset passed')
+        print(mode, '4104 font sets and cache reset passed')

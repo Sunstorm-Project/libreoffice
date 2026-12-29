@@ -69,9 +69,9 @@ struct FontConfigFontOptions {
     ~FontConfigFontOptions(){FcPatternDestroy(p);}
 };
 static bool fail;
-#define FcPatternDuplicate(p) (fail ? nullptr : FcPatternDuplicate(p))
+#define FcPatternAddInteger(...) (fail ? FcFalse : FcPatternAddInteger(__VA_ARGS__))
 ''' + part(new,'struct FontOptionsKey','\n};')+'\n};\n'+part(new,'struct FcPatternDeleter','// Cache only the comparison strings') + r'''
-#undef FcPatternDuplicate
+#undef FcPatternAddInteger
 int main(){
     std::mt19937 rng(570);
     const char* codes[]={"en","fr","fr-ca","it","fr-fr","de","en-us"};
@@ -98,6 +98,27 @@ int main(){
     CacheOwner& owner=cache;
     struct Row {FontOptionsKey key;int value;};
     std::vector<Row> live;
+    {
+        FontOptionsKey k{"face",10,0,0,0,0};
+        FcPatternUniquePtr input(FcPatternCreate());
+        FcValue face;
+        face.type=FcTypeFTFace;
+        face.u.f=&cache;
+        assert(FcPatternAdd(input.get(),FC_FT_FACE,face,FcTrue));
+        assert(FcPatternAddBool(input.get(),FC_ANTIALIAS,FcFalse));
+        assert(FcPatternAddBool(input.get(),FC_ANTIALIAS,FcTrue));
+        auto first=cache.cache(k,input.get());
+        input.reset();
+        auto second=cache.lookup(k);
+        assert(owner.dropCaches());
+        for(auto* p : {first->p,second->p}){
+            FcValue out;
+            assert(FcPatternGet(p,FC_FT_FACE,0,&out)==FcResultMatch && out.type==FcTypeFTFace && out.u.f==&cache);
+            FcBool aa;
+            assert(FcPatternGetBool(p,FC_ANTIALIAS,0,&aa)==FcResultMatch && aa==FcFalse);
+            assert(FcPatternGetBool(p,FC_HINTING,0,&aa)!=FcResultMatch);
+        }
+    }
     unsigned hits=0;
     for(int step=0;step<24000;++step){
         int id=rng()%24;
@@ -114,12 +135,14 @@ int main(){
             live.clear();
         }else if(rng()%2){
             FcPatternUniquePtr pattern(FcPatternCreate());
-            assert(FcPatternAddInteger(pattern.get(),FC_INDEX,step));
+            assert(FcPatternAddInteger(pattern.get(),FC_HINT_STYLE,step));
             fail=true;
             try{cache.cache(key,pattern.get());assert(false);}catch(const std::bad_alloc&){}
             fail=false;
-            cache.cache(key,pattern.get());
-            FcPatternDel(pattern.get(),FC_INDEX);
+            auto first=cache.cache(key,pattern.get());
+            assert(first && first->p!=pattern.get());
+            FcPatternDel(first->p,FC_HINT_STYLE);
+            FcPatternDel(pattern.get(),FC_HINT_STYLE);
             if(it!=live.end())live.erase(it);
             live.insert(live.begin(),{key,step});
             if(live.size()>10)live.pop_back();
@@ -129,9 +152,9 @@ int main(){
             if(result){
                 ++hits;
                 int actual;
-                assert(FcPatternGetInteger(result->p,FC_INDEX,0,&actual)==FcResultMatch);
+                assert(FcPatternGetInteger(result->p,FC_HINT_STYLE,0,&actual)==FcResultMatch);
                 assert(actual==it->value);
-                FcPatternDel(result->p,FC_INDEX);
+                FcPatternDel(result->p,FC_HINT_STYLE);
                 std::rotate(live.begin(),it,it+1);
             }
         }

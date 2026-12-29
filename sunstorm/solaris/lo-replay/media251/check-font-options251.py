@@ -9,9 +9,10 @@ import tempfile
 
 ops = runpy.run_path(str(Path(__file__).resolve().parent.parent/'font-demand.py'))
 text = ops['discover']((Path(sys.argv[1])/ops['fonts']).read_text())
-begin = text.index('        for (const char* key : { FC_CHARSET')
-end = text.index('        rWrapper.m_aCachedFontOptions.cache', begin)
+begin = text.index('    struct RenderOptions {')
+end = text.index('    struct Entry {', begin)
 deleter = text[text.index('struct FcPatternDeleter'):text.index('class CachedFontConfigFontOptions')]
+assert 'FcPatternDuplicate(' not in text
 owner = 'if (FcPatternUniquePtr match251{pResult})'
 assert text.count(owner)==2
 code = r'''
@@ -23,9 +24,12 @@ code = r'''
 #include <algorithm>
 #include <memory>
 // OWNER_TYPES
-static void prune(FcPattern* pResult) {
+struct FontConfigFontOptions {
+    FcPattern* p;
+    explicit FontConfigFontOptions(FcPattern* value):p(value){}
+    ~FontConfigFontOptions(){FcPatternDestroy(p);}
+};
 ''' + text[begin:end] + r'''
-}
 static std::vector<unsigned char> render(FcPattern* p, const FcChar8* file, int size, bool bold) {
     FcPatternDel(p, FC_FILE);
     assert(FcPatternAddString(p, FC_FILE, file));
@@ -52,7 +56,7 @@ static std::vector<unsigned char> render(FcPattern* p, const FcChar8* file, int 
     return data;
 }
 int main(int argc, char** argv) {
-    assert(argc > 1);
+    assert(argc == 14);
     unsigned before=0, after=0, checks=0;
     auto* cfg = FcConfigCreate();
     for (int i=1; i<argc; ++i) {
@@ -67,6 +71,13 @@ int main(int argc, char** argv) {
             auto* pattern = FcPatternCreate();
             assert(FcPatternAddDouble(pattern, FC_PIXEL_SIZE, size));
             assert(FcPatternAddBool(pattern, FC_ANTIALIAS, aa));
+            assert(FcPatternAddBool(pattern,FC_HINTING,size!=14));
+            assert(FcPatternAddInteger(pattern,FC_HINT_STYLE,aa?FC_HINT_FULL:FC_HINT_SLIGHT));
+            assert(FcPatternAddInteger(pattern,FC_RGBA,aa?FC_RGBA_RGB:FC_RGBA_NONE));
+            assert(FcPatternAddInteger(pattern,FC_LCD_FILTER,FC_LCD_DEFAULT));
+            assert(FcPatternAddBool(pattern,FC_AUTOHINT,size==9));
+            assert(FcPatternAddBool(pattern,FC_EMBEDDED_BITMAP,aa));
+            assert(FcPatternAddBool(pattern,FC_VERTICAL_LAYOUT,FcFalse));
             FcDefaultSubstitute(pattern);
             FcResult status;
             auto* pResult = FcFontSetMatch(cfg,&inventory,1,pattern,&status);
@@ -82,22 +93,21 @@ int main(int argc, char** argv) {
             FcFontSetDestroy(wrapped);
             auto* result = FcFontRenderPrepare(cfg,pattern,font);
             assert(result);
-            auto* compact = FcPatternDuplicate(result);
-            prune(compact);
+            RenderOptions options(result);
+            auto first = options.make();
+            auto* compact = first->p;
             before += FcPatternObjectCount(result);
             after += FcPatternObjectCount(compact);
             assert(FcPatternObjectCount(compact) < FcPatternObjectCount(result));
-            auto* cached = FcPatternDuplicate(compact);
-            assert(FcPatternEqual(compact,cached));
+            assert(FcPatternObjectCount(compact)==8);
             for (int hit : {0,1}) {
                 auto* reference = FcPatternDuplicate(result);
-                auto* candidate = hit ? FcPatternDuplicate(cached) : compact;
+                auto repeat = hit ? options.make() : nullptr;
+                auto* candidate = hit ? repeat->p : compact;
                 assert(render(reference,file,size,hit)==render(candidate,file,size,hit));
                 FcPatternDestroy(reference);
-                FcPatternDestroy(candidate);
                 ++checks;
             }
-            FcPatternDestroy(cached);
             FcPatternDestroy(result);
             FcPatternDestroy(pattern);
         }

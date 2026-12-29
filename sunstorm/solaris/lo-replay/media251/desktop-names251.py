@@ -577,8 +577,9 @@ def rebind(prior, order, current, output, *, cache=False, same_symbols=False, me
             check(delta == Counter((n,34,0,True,1) for n in names)
                   + Counter((n,18,0,False,1) for n in imports), 'unexpected cache symbol transition')
             return names
-        lost = changes(a-b, {'FcStrSetMember'})
+        lost = changes(a-b, {'FcStrSetMember','FcPatternDuplicate'})
         imports = {'FcStrList'+n for n in ('Create','First','Next','Done')}
+        imports.update(('FcPatternGet','FcPatternAdd'))
         if b'execAdvice251 %lu' in after.b:
             imports.add('madvise')
         if b'SST251_DEP_RANDOM' in after.b:

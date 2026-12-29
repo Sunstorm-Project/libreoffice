@@ -115,9 +115,61 @@ def option_storage(text):
                 'namespace\n{\n\nstruct FcPatternDeleter', 'k.m_ePitch', '')
     text = span(text, '    o3tl::lru_map<FontOptionsKey,', 'private:\n    virtual OUString getCacheName',
                 'lru_options_cache(10)', '''    static constexpr unsigned capacity = 10;
+    // The pinned Cairo FT backend reads only index zero of these fields.
+    // SyncPattern supplies the file, face index, bold and variations.
+    // No match, charset, family strings or FcPattern survive in the LRU.
+    struct RenderOptions {
+        static constexpr const char* keys[] = {
+            FC_EMBEDDED_BITMAP, FC_ANTIALIAS, FC_HINTING, FC_AUTOHINT,
+            FC_VERTICAL_LAYOUT, FC_RGBA, FC_LCD_FILTER, FC_HINT_STYLE
+        };
+        unsigned present = 0;
+        int values[8] = {};
+        void* face = nullptr;
+
+        explicit RenderOptions(const FcPattern* source = nullptr) {
+            if (!source)
+                return;
+            for (unsigned i = 0; i < 8; ++i) {
+                FcResult rc = i < 5 ? FcPatternGetBool(source, keys[i], 0, &values[i])
+                                    : FcPatternGetInteger(source, keys[i], 0, &values[i]);
+                if (rc == FcResultMatch)
+                    present |= 1u << i;
+            }
+            // Fontconfig borrows FT_Face, including in a duplicate pattern.
+            FcValue value;
+            if (FcPatternGet(source, FC_FT_FACE, 0, &value) == FcResultMatch
+                && value.type == FcTypeFTFace) {
+                face = value.u.f;
+                present |= 1u << 8;
+            }
+        }
+
+        std::unique_ptr<FontConfigFontOptions> make() const {
+            FcPatternUniquePtr copy(FcPatternCreate());
+            if (!copy)
+                throw std::bad_alloc();
+            for (unsigned i = 0; i < 8; ++i) {
+                if ((present & (1u << i)) &&
+                    !(i < 5 ? FcPatternAddBool(copy.get(), keys[i], values[i])
+                            : FcPatternAddInteger(copy.get(), keys[i], values[i])))
+                    throw std::bad_alloc();
+            }
+            if (present & (1u << 8)) {
+                FcValue value;
+                value.type = FcTypeFTFace;
+                value.u.f = face;
+                if (!FcPatternAdd(copy.get(), FC_FT_FACE, value, FcTrue))
+                    throw std::bad_alloc();
+            }
+            auto result = std::make_unique<FontConfigFontOptions>(copy.get());
+            copy.release();
+            return result;
+        }
+    };
     struct Entry {
         FontOptionsKey key;
-        FcPatternUniquePtr pattern;
+        RenderOptions options;
     };
     struct Storage {
         Entry entries[capacity];
@@ -154,23 +206,17 @@ public:
         auto entry = storage ? storage->touch(key, false) : nullptr;
         if (!entry)
             return nullptr;
-        // SyncPattern mutates the returned pattern. Never share it.
-        FcPatternUniquePtr copy(FcPatternDuplicate(entry->pattern.get()));
-        if (!copy)
-            throw std::bad_alloc();
-        auto result = std::make_unique<FontConfigFontOptions>(copy.get());
-        copy.release();
-        return result;
+        return entry->options.make();
     }
 
-    void cache(const FontOptionsKey& key, const FcPattern* pattern)
+    std::unique_ptr<FontConfigFontOptions> cache(const FontOptionsKey& key, const FcPattern* pattern)
     {
-        FcPatternUniquePtr copy(FcPatternDuplicate(pattern));
-        if (!copy)
-            throw std::bad_alloc();
+        RenderOptions options(pattern);
+        auto result = options.make();
         if (!storage)
             storage = std::make_unique<Storage>();
-        storage->touch(key, true)->pattern = std::move(copy);
+        storage->touch(key, true)->options = options;
+        return result;
     }
 
 ''')
@@ -185,11 +231,9 @@ public:
     if (!query251)
         throw std::bad_alloc();
     FcPattern* pPattern = query251.get();''')
-    updated = once(updated, '        // Matching is complete.', '''        FcPatternUniquePtr result251(pResult);
-        // Matching is complete.''')
-    updated = once(updated, '        pOptions.reset(new FontConfigFontOptions(pResult));',
-                   '''        pOptions.reset(new FontConfigFontOptions(pResult));
-        result251.release();''')
+    updated = once(updated, '''        rWrapper.m_aCachedFontOptions.cache(aKey, pResult);
+        pOptions.reset(new FontConfigFontOptions(pResult));''', '''        FcPatternUniquePtr result251(pResult);
+        pOptions = rWrapper.m_aCachedFontOptions.cache(aKey, result251.get());''')
     return once(text, body, once(updated, '    // cleanup\n    FcPatternDestroy( pPattern );\n', ''))
 
 
@@ -268,23 +312,6 @@ struct UiNames251 {
     return status;
 }
 ''')
-
-
-def render_options(text):
-    # Only the private Unix Cairo backend uses these options. Keep the
-    # match set and substitution patterns intact, including language data.
-    anchor = '        rWrapper.m_aCachedFontOptions.cache(aKey, pResult);'
-    return once(text, anchor, '''        // Matching is complete. SyncPattern supplies the actual filename,
-        // face index, synthetic bold and variations before Cairo sees this.
-        // Drop discovery metadata before duplicating into the options LRU.
-        for (const char* key : { FC_CHARSET, FC_LANG, FC_CAPABILITY,
-                                 FC_FULLNAME, FC_FULLNAMELANG, FC_FAMILYLANG,
-                                 FC_STYLELANG, FC_POSTSCRIPT_NAME, FC_FONTVERSION,
-                                 FC_FOUNDRY, FC_FONTFORMAT, FC_FILE, FC_INDEX,
-                                 FC_EMBOLDEN, FC_FONT_VARIATIONS })
-            FcPatternDel(pResult, key);
-        rWrapper.m_aCachedFontOptions.cache(aKey, pResult);''')
-
 
 
 def match_queries(text):
@@ -494,22 +521,21 @@ def missing_codes(text):
 def discover(text):
     text = missing_codes(match_queries(text))
     text = sort_faces(compare_faces(text))
-    text = localized_names(option_storage(render_options(text)))
-    text = once(text, '        FcFontSet* pFilteredSet = FcFontSetCreate();', '''        // Until the first rejection every earlier entry is an accepted prefix.
-        // Leave the original intact for duplicate detection throughout the scan.
-        FcFontSet* pFilteredSet = nullptr;
-        auto retainPattern = [&](int index) {
-            FcPattern* pattern = pFSet->fonts[index];
-            FcPatternReference(pattern);
-            FcFontSetAdd(pFilteredSet, pattern);
-        };
+    text = localized_names(option_storage(text))
+    text = once(text, '    void replaceFontSet(FcFontSet* pFilteredFontSet);\n', '')
+    text = span(text, 'void FontCfgWrapper::replaceFontSet(', 'FontCfgWrapper::~FontCfgWrapper()',
+                'FcFontSetDestroy(m_pFontSet);', '')
+    text = once(text, '        FcFontSet* pFilteredSet = FcFontSetCreate();', '''        // All prior faces, including rejected ones, participate in duplicate
+        // detection. Compact our private pointer array only after the scan.
+        unsigned char local[16] = {};
+        std::unique_ptr<unsigned char[]> extra;
+        unsigned char* rejected = local;
         auto rejectPattern = [&](int index) {
-            if (!pFilteredSet)
-            {
-                pFilteredSet = FcFontSetCreate();
-                for (int j = 0; j < index; ++j)
-                    retainPattern(j);
+            if (pFSet->nfont > 128 && !extra) {
+                extra = std::make_unique<unsigned char[]>((unsigned(pFSet->nfont) + 7) / 8);
+                rejected = extra.get();
             }
+            rejected[index / 8] |= 1u << (index % 8);
         };''')
     a = text.index('        for( int i = 0; i < pFSet->nfont; i++ )', text.index('auto rejectPattern'))
     b = text.index('            // sort into known fonts', a)
@@ -519,13 +545,20 @@ def discover(text):
     text = once(text, body, body.replace('continue;', '{ rejectPattern(i); continue; }'))
     text = once(text, '''            FcPattern* pPattern = pFSet->fonts[i];
             FcPatternReference(pPattern);
-            FcFontSetAdd(pFilteredSet, pPattern);''', '''            if (pFilteredSet)
-                retainPattern(i);''')
+            FcFontSetAdd(pFilteredSet, pPattern);''', '')
     return once(text, '''        if (pFSet->nfont != pFilteredSet->nfont)
             rWrapper.replaceFontSet(pFilteredSet);
         else
-            FcFontSetDestroy(pFilteredSet);''', '''        if (pFilteredSet)
-            rWrapper.replaceFontSet(pFilteredSet);''')
+            FcFontSetDestroy(pFilteredSet);''', '''        if (nFonts != pFSet->nfont) {
+            int out = 0;
+            for (int i = 0; i < pFSet->nfont; ++i) {
+                if (rejected[i / 8] & (1u << (i % 8)))
+                    FcPatternDestroy(pFSet->fonts[i]);
+                else
+                    pFSet->fonts[out++] = pFSet->fonts[i];
+            }
+            pFSet->nfont = out;
+        }''')
 
 
 def layout(text):

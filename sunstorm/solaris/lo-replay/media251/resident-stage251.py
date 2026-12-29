@@ -249,17 +249,18 @@ def check_private_exports(program, missing, metadata_slots, script_runs=False, m
 
 def language_transition(program, old, new):
     # The 273 engine comparison predates the resident desktop. Only the
-    # resident link replaces per-request membership with list enumeration.
+    # resident link uses a language list and stores scalar Cairo options.
     lists = {'FcStrList'+suffix for suffix in ('Create','First','Next','Done')}
     if new.refs.isdisjoint(lists):
         return set()
-    removed = {'FcStrSetMember'}
+    removed = {'FcStrSetMember','FcPatternDuplicate'}
+    lists |= {'FcPatternGet','FcPatternAdd'}
     needed = lists | {'FcGetLangs','FcStrSetDestroy'}
     provider = 'libfontconfig-lo.so.1.16.1'
     check(provider in new.needed and needed <= new.refs and
           new.refs.isdisjoint(removed) and new.weak_refs.isdisjoint(needed | removed) and
           {key for key in new.refs-old.refs if key.startswith('Fc')} == lists and
-          needed <= Image(program/provider).defs, 'review desktop font language queries')
+          needed <= Image(program/provider).defs, 'review desktop font queries and rendering')
     return removed
 
 
