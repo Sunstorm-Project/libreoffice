@@ -26,6 +26,7 @@ indexed_manifests = {
     'fea7f12830d311e0a8cb7a3e3f45686d08fbf04b010a3c6fd719136c7f339bfc',  # 597
     '698b62adef0915d278fc26fdab1cb0abcac87da51d530d6a2ac4a6061b9e82ef',  # 604
     'c9a5abc2b837f6cb8bc6f95a2e2f1023cbd01fba2edf5f5cb09f5bce4505ce40',  # 608
+    'ebd51a3fba0655131ebb64c01db98cdd9d0e4cbab36da065c4518a74b65f3f00',  # 611
 }
 indexed_cells = '2770d18beb17da1885404815e1aef521eb418154e791e98307b9f2f173e1f8f8'
 

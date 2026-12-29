@@ -27512,3 +27512,24 @@ thresholds of two, four or eight summed sector reads. A fetched sector
 can contain unused references. Actual repeated launch bytes overlapping
 the original seed totaled 7038433 across the six windows. No inference
 of new paging, working set or hardware performance from this model.
+
+Kit 57 at fac63f869 used the section 608 inputs with the sealed pool
+receipt added to placement. Repeat suite-batch251.py prepare and build,
+startup-batch251.py combined and suite-stage251.py as in 608. Both
+ordered links remain available under work/ordered/linked and reproduce
+the pre-pool 608 pair exactly. These can supply the original binaries
+for the proof procedure above. The two additional links reproduced the
+sealed hashes. All 73852 text and 39317 constant spans verified.
+Both document pairs from 609 and 610 reproduced. The registry receipt
+matched the retained 608 return after its earlier scratch copy had been
+removed. Assembly, dependencies, launch checks and class verification
+passed. The isolated source build printed the known Git diagnostics.
+
+All 3226 installed paths and hashes were checked in both packages.
+Only soffice.bin (unchanged at 49060048 bytes), libconfigmgrlo.so
+(+6636 bytes) and libfilterconfiglo.so (+3296 bytes) changed.
+The new manifest SHA-256 is
+ebd51a3fba0655131ebb64c01db98cdd9d0e4cbab36da065c4518a74b65f3f00.
+Use the same indexed display reference without changing any pixels.
+The new package still requires a full SS2 comparison against 605 and
+independent physical qualification.
