@@ -23759,3 +23759,22 @@ SHA256 changed from
 efee587b5fc5550ff7d2ed238bb4a7b94fdab55ff77f9f94a145076101d3734c.
 These are link results only. Measure page traffic on the combined
 package before drawing conclusions about the 16 MiB working set.
+
+### 517 — Integrated placement and canonical UCP paths
+
+The sealed c9984bd0d kit reproduced both ordered executables from 516.
+The host and builder agreed on transfer SHA256
+568a70e43d58aef0afbc267af045377e0ac58b010930e27b89ef208ef650bc42.
+The original stage correctly rejected the old libucpfile1.so pair pin.
+Compare the unmodified shared files, then run document-batch251.py's
+interface check on the 512 and 517 ordered links and against the shared
+provider. All dependencies, definitions, references, weak references
+and the ELF contract matched. Only the ordered file provider changed
+in the startup transfer. Its two UTF-16 source locations changed to
+/src/ucb/source/ucp/file/filglob.cxx:253 and filtask.cxx:358 as expected
+from the independently reproduced prefix mapping above. Recompute
+SHA256(shared bytes + ordered bytes) and compare with the cross-build
+receipt. The new pair is
+2f61cd1e7d276c25cffbead6ee63705fb29c8bfa56bedc6b91a5d2c7fdb29c36.
+Keep the sealed input untouched. Stage with a private copy of its host
+recipes containing just the new shared-unwind251.py pin.
