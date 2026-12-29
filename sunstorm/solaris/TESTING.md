@@ -26292,3 +26292,42 @@ rejected the new pair and the new pin rejected the old pair. New pair
 SHA-256 abc66db32fa7b9d7a11dfd62e3c6ec2d938c222b02f47e9f43e5d91ff78c9c98.
 These figures describe package storage and host behavior. Integrated
 assembly, screen behavior, paging, CPU and physical checks are pending.
+
+### 585 — Font discovery and Cairo option lifetimes
+
+Run the six font checks as in 570. The host coverage probe used
+PKG_CONFIG_PATH=/opt/homebrew/opt/icu4c@78/lib/pkgconfig. Enumeration
+now marks rejections until the scan completes, preserving earlier
+rejected faces for duplicate tests. Only the private FcFontSet is
+compacted. The application and system sets remain provider-owned.
+There is no second set or extra pattern reference for accepted faces.
+The mask uses 16 local bytes and an extra bit per entry for a set
+larger than 128 on its first rejection. The pointer array keeps its
+original capacity. The two sanitizer runs each checked 4104 sets,
+including first, boundary and late rejection in 319 entries.
+
+The ten-entry LRU stores eight optional scalar fields and the borrowed
+FT face, with explicit presence bits. It never retains a search result.
+The caller receives an independent pattern. SyncPattern supplies file,
+index, synthetic bold and variations before the Cairo call. The cache
+reserves more space for empty slots. Review the VCL and Cairo consumers
+if desktop-batch251.py rejects any of the four input hashes. The SPARC
+desktop now imports FcPatternGet and FcPatternAdd and drops
+FcPatternDuplicate. Preserve the private font provider and check these
+changes against the original desktop in all three ABI comparisons.
+
+With the same eight rendering attributes added to both fixtures, the
+previous option filter from ef206370b kept 2208 of 3216 fields across
+78 matches. The new generated path rebuilt 624. All 156 A8 pixel
+comparisons passed for the 13 staged faces on the host. These fields
+count options passed to Cairo before file synchronization, not live
+bytes. The host storage test passed with ASan and UBSan for 8192 name
+patterns and 24000 cache operations, including 4835 hits, insertion
+failure, independent mutation, cache drops and borrowed-face identity.
+Fontconfig emitted an initialization warning in the storage fixture.
+The face, language and missing-glyph checks passed with 65601 duplicate
+comparisons, 871 selections and 4112 coverage checks.
+
+SPARC fontconfig.o text and constants rose from 42480 bytes in 570 to
+43239. Data and BSS stayed at 1948 and 141. No guest performance,
+screen fidelity or physical hardware result follows from these tests.
