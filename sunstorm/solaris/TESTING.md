@@ -24499,3 +24499,44 @@ second arm. Check the complete observed mapping lengths with
 check-advice-package251.py TREE CAPTURE, adding --executable --modules
 for the second arm. Compare only matching sampling schedules. The pair
 tests the combined effect of the hints and cannot isolate either one.
+
+### 538 — Register the integrated indexed GX control
+
+The first run stopped on Calc reopen because the host selector lacked
+the 537 manifest. Exclude that run from comparisons. The manifest,
+UFS map and stopped installation disk matched all three receipt hashes.
+The unindexed plugin matched 523 byte for byte and display-colors251.py
+matched the reviewed indexed recipe at 6fe190073. Select the existing
+512 indexed cell and rendering expectations for the 537 manifest.
+Keep the expected pixels unchanged. All eight Calc frames in the
+interrupted run matched the independent indexed frames pixel for pixel.
+The replay uses a fresh overlay from the same verified base.
+
+### 539 — Explicit system service selection for the SS2 launcher
+
+The test launcher historically started a private PRNGD for every open
+and reopen. The new launcher keeps that isolated mode as its default.
+On installations already providing a trusted system EGD service,
+SST251_EGD_MODE=system selects /var/run/egd-pool, the libsolcompat
+default. Use only on a system where the administrator manages that
+socket and its parent directory. The launcher uses the existing
+prngcheck readiness request before starting the application. Missing
+or failed service, empty mode and unknown mode stop the launch.
+The application never starts or stops a system daemon. No changes
+were made to PRNGD, its sources of randomness or libsolcompat.
+
+For a system-service comparison use the same package on both arms.
+Set SST251_PHASE_MARKS=1 and explicitly choose private or system.
+Check the recorded mode on each marked launch and report it with the
+costs. Keep profiles, input, read policy and telemetry the same.
+Existing logs without the service field retain unrecorded status.
+The paired driver with the new check needs the matching new launcher.
+Use the frozen 537 driver for 537, which predates this change.
+
+Run python3 -IB check-launch251.py from media251 and
+python3 -IB check-launch-policy251.py RUN507_CAPTURE BUILD506
+from ss2-16. Host stand-ins exercised system selection on all three
+editors, rejection of a failing probe before office startup and
+invalid settings. The policy checks exercised all six logs including
+mixed or malformed records. Target system-service measurements and
+attribution of guest-wide syscall spikes remain pending.
