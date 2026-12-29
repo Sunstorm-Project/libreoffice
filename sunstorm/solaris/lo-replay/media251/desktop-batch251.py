@@ -33,7 +33,7 @@ constructors = runpy.run_path(str(here/'feature-constructors251.py'))
 xml = runpy.run_path(str(here/'xml-scopes251.py'))
 original_sources = {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | constructors['tables'].keys()
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
@@ -93,6 +93,11 @@ def sources(src, prior, out, archive):
         header.parent.mkdir(parents=True)
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
         runpy.run_path(str(here/'recovery-demand251.py'))['paired'](src,root/'changed',recipes,mode=='control')
+        items = Path('svl/source/items/itemset.cxx')
+        target = root/'changed'/items
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('x') as stream:
+            stream.write(runpy.run_path(str(recipes/'dispatch-work251.py'))['items']((src/items).read_text()))
         xml['apply'](src,root,control=mode=='control')
         constructors['apply'](src,root/'changed',control=mode=='control')
         defaults['apply'](src,root/'changed',control=mode=='control')
@@ -151,7 +156,7 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='d34201963c07f714a20b9ea327e981a249468263c9b91934157e1fa63e184aa5':
+    if sha256(manifest.encode()).hexdigest()!='41a60def18deb465d3457392fd6c9a843dd464464bd2e1a4ec48165a0572ec52':
         raise ValueError('desktop control set differs from 508')
 
 

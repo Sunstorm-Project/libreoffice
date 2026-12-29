@@ -255,7 +255,59 @@ static void items(bool revised)
     assert(source.GetItemState_ForWhichID(UNKNOWN, 1, false, &out) == DEFAULT);
     assert(source.GetItemState_ForWhichID(UNKNOWN, 2, true, &out) == INVALID);
     assert(source.GetItemState_ForWhichID(UNKNOWN, 3, true, &out) == DISABLED);
+    Ranges::probes = 0;
     assert(source.GetItemState_ForWhichID(UNKNOWN, 1, true, &out) == SET && out == values);
+    assert(Ranges::probes == (revised ? 0u : 1u));
+    SfxItemSet sheet({{1,65535}}), format({{1,65535}}), style({{1,65535}});
+    SfxPoolItem high{65535}, mid{500};
+    format.parent = &style;
+    style.m_aPoolItemMap = {{500,&mid},{65535,&high},{1,&values[0]}};
+    format.m_aPoolItemMap = {{500,&values[8]}, {7,&values[6]}};
+    assert(sheet.Set(format,true));
+    assert((sheet.copied == Ids{1,7,65535}));
+    SfxItemSet block({{1,50}});
+    inherited.clear();
+    style.m_pAccessTracker = &inherited;
+    assert(block.Set(format,true));
+    assert((block.copied == Ids{1,7}));
+    assert(inherited.size() == 49 && inherited.front() == 1 && inherited.back() == 50);
+    style.m_pAccessTracker = nullptr;
+    for (unsigned n = 2; n <= 8; ++n)
+        style.m_aPoolItemMap[n] = &values[n-1];
+    block.copied.clear();
+    assert(block.Set(format,true));
+    assert((block.copied == Ids{1,2,3,4,5,6,7,8}));
+    // Exercise both map paths, including an empty intermediate set,
+    // missing ranges, a tracked gap and propagation of unusual states.
+    for (unsigned count = 0; count <= 8; ++count)
+    {
+        SfxItemSet leaf({{1,3},{5,8}}), middle({{4,4}}), root({{1,8}});
+        leaf.parent = &middle;
+        middle.parent = &root;
+        root.m_aPoolItemMap = base.m_aPoolItemMap;
+        for (unsigned i = 1; i <= count; ++i)
+            leaf.m_aPoolItemMap[i] = &values[i == 2 ? 8 : i == 3 ? 9 : i-1];
+        for (bool deep : {false,true})
+        for (auto state : {UNKNOWN,DEFAULT,INVALID,DISABLED,SET})
+        for (sal_uInt16 id = 1; id <= 9; ++id)
+        {
+            Ids a,b,c;
+            leaf.m_pAccessTracker = &a;
+            middle.m_pAccessTracker = &b;
+            root.m_pAccessTracker = &c;
+            const bool local = id <= count;
+            const bool inRange = id <= 8 && id != 4;
+            const bool parent = deep && !local && (state == UNKNOWN || state == DEFAULT || inRange);
+            const bool inheritedItem = parent && id <= 8;
+            auto expected = local ? (id == 2 ? INVALID : id == 3 ? DISABLED : SET)
+                          : inheritedItem ? SET : inRange ? DEFAULT : state;
+            out = &values[9];
+            assert(leaf.GetItemState_ForWhichID(state,id,deep,&out) == expected);
+            assert(out == ((local || inheritedItem) && expected == SET ? &values[id-1] : &values[9]));
+            assert(leaf.GetItemState_ForWhichID(state,id,deep,nullptr) == expected);
+            assert(a == Ids{id} && b == (parent ? a : Ids{}) && c == b);
+        }
+    }
 }
 
 int main(int argc, char** argv)

@@ -24331,3 +24331,33 @@ passed on a stand-in fixture with the expanded selector. The archived
 513a and 524 compare-cost251.py comparison passed unchanged accounting.
 Guest checks require newly staged exercise scripts. No new hint was
 requested during the 529 measurement.
+
+### 533 — Shared formatting lookup and sparse copy
+
+The 514 profile entered GetItemState_ForWhichID in all six launches and
+25 additional phases. This is coverage, not an invocation or fault count.
+Resolve explicit items through the parent chain before checking whether
+a complete miss is UNKNOWN or DEFAULT. Preserve access tracking on each
+set reached, including empty maps. Scan at most four entries directly
+before using hash lookup on larger sets. Equality compares an explicit
+entry and both cross-pool clones only copy SET values, so those probes
+can skip resolving a default. No public structure or interface changes.
+
+For wide deep-copy intersections with at most eight explicit entries
+in the chain, jump to the next candidate in ascending order. Recheck
+after each insertion. Tracked ranges still visit absent IDs. Stop
+scanning for gaps on detecting a dense or tracked chain.
+
+From media251 run python3 -IB check-dispatch-work251.py SOURCE and
+python3 -IB check-desktop-batch251.py SOURCE images_colibre.zip. The
+host sanitizer comparison passed 810 map size, depth, incoming state
+and ID combinations with both null and non-null outputs. It also
+covered a 65535-ID intersection, invalid overrides, tracked parent
+gaps and dense copies. The desktop fixture initially duplicated the
+object and then expected size optimization. The existing desktop-o2251
+list already selects itemset at -O2. All 33 control and trial compiler
+routes, stale control rejection and private profile copying passed
+after using that inventory. The additional control SHA256 is
+83a85bc2fffd6ba8878762b9391de0e87701a01152efa3131847efe0c898361b
+from the archived 508 desktop, independently identical in 528.
+The new source still needs a SPARC build and integrated measurement.

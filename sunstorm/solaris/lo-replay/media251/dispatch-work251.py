@@ -142,12 +142,64 @@ def properties(text):
 
 def items(text):
     signature = 'SfxItemState SfxItemSet::GetItemState_ForWhichID('
-    old = body(text, signature)
-    # DEFAULT persists through a chain of misses. An explicit entry
-    # (including an invalid or disabled item) still ends the search.
-    text = replace(text, signature, 'a753c2ae838d619f7863e0554fd5153f508247b364f9fc44e958a25fd8813808', old.replace(
-        'if (GetRanges().doesContainWhich(nWhich))',
-        'if (eState != SfxItemState::DEFAULT && GetRanges().doesContainWhich(nWhich))'))
+    # Resolve explicit items first. Only a complete miss needs to
+    # distinguish UNKNOWN from DEFAULT. Preserve tracker order even when
+    # the map is empty and do not follow a disabled or invalid item.
+    text = replace(text, signature, 'a753c2ae838d619f7863e0554fd5153f508247b364f9fc44e958a25fd8813808', """
+    for (const SfxItemSet* set = this; set; set = set->GetParent())
+    {
+        if (set->m_pAccessTracker && !set->m_bAccessTrackerIgnore)
+        {
+            auto& ids = *set->m_pAccessTracker;
+            if (std::find(ids.begin(), ids.end(), nWhich) == ids.end())
+                ids.push_back(nWhich);
+        }
+
+        const auto& items = set->m_aPoolItemMap;
+        // Avoid a hash bucket division on SPARC V7 for tiny maps.
+        if (items.size() <= 4)
+        {
+            for (auto it = items.begin(); it != items.end(); ++it)
+                if (it->first == nWhich)
+                    return GetItemState_ForIter(it, ppItem);
+        }
+        else
+        {
+            auto it = items.find(nWhich);
+            if (it != items.end())
+                return GetItemState_ForIter(it, ppItem);
+        }
+        if (eState != SfxItemState::UNKNOWN && eState != SfxItemState::DEFAULT)
+        {
+            if (!set->GetRanges().doesContainWhich(nWhich))
+                return eState;
+            eState = SfxItemState::DEFAULT;
+        }
+        if (!bSrchInParent)
+            break;
+    }
+    if (eState == SfxItemState::UNKNOWN)
+    {
+        for (const SfxItemSet* set = this; set; set = set->GetParent())
+        {
+            if (set->GetRanges().doesContainWhich(nWhich))
+                return SfxItemState::DEFAULT;
+            if (!bSrchInParent)
+                break;
+        }
+    }
+    return eState;""")
+    # Both cross-pool clone loops only transfer explicitly SET items.
+    probe = 'SfxItemState::SET == GetItemState_ForWhichID(SfxItemState::UNKNOWN, nWhich, false, &pItem )'
+    if text.count(probe) != 2:
+        raise ValueError('review cross-pool clone lookups')
+    text = text.replace(probe, probe.replace('::UNKNOWN', '::DEFAULT'))
+    # Equality compares an explicit iterator entry to the other set.
+    # Both missing states differ from SET, INVALID and DISABLED.
+    compare = 'aStateB(rCmp.GetItemState_ForWhichID(SfxItemState::UNKNOWN, nWhich, false, &pItem2))'
+    if text.count(compare) != 1:
+        raise ValueError('review explicit item comparison')
+    text = text.replace(compare, compare.replace('::UNKNOWN', '::DEFAULT'))
     signature = 'bool SfxItemSet::HasItem('
     old = body(text, signature)
     text = replace(text, signature, '815df395fb37e3bd22d2daf48b8e66282113f67fe7fc4a2ed651cde8a2ed5ca7',
@@ -175,8 +227,34 @@ def items(text):
     {
         const auto a = dest[i], b = source[j];
         const unsigned last = std::min(a.second, b.second);
+        bool sparse = true;
         for (unsigned id = std::max(a.first, b.first); id <= last; ++id)
         {
+            // On a wide interval, skip absent IDs only if the entire
+            // chain is sparse and untracked. Recheck after each Put:
+            // a change callback may have added an item or a tracker.
+            if (sparse && last - id >= 32)
+            {
+                unsigned next = last + 1, budget = 8;
+                for (auto set = &rSet; set && next != id; set = set->GetParent())
+                {
+                    const auto& items = set->m_aPoolItemMap;
+                    if (items.size() > budget
+                        || (set->m_pAccessTracker && !set->m_bAccessTrackerIgnore))
+                    {
+                        sparse = false;
+                        next = id;
+                        break;
+                    }
+                    budget -= items.size();
+                    for (const auto& entry : items)
+                        if (entry.first >= id && entry.first < next)
+                            next = entry.first;
+                }
+                if (next > last)
+                    break;
+                id = next;
+            }
             const SfxPoolItem* item;
             if (rSet.HasItem(static_cast<sal_uInt16>(id), &item))
                 changed |= nullptr != Put(*item);

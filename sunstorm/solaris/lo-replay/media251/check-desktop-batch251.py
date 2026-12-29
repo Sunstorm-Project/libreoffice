@@ -227,7 +227,9 @@ with TemporaryDirectory() as tmp:
             source=out/mode/units[key]
         else:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
-        assert ('-Os' in args)==(not stock and key not in ('fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter'))
+        if key == 'itemset':
+            assert '-O2' in args and 'svl/source/items/itemset' in (here/'desktop-o2251.list').read_text().splitlines()
+        assert ('-Os' in args)==(not stock and key not in ('itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter'))
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -251,10 +253,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==64 and len((out/'objects.tsv').read_text().splitlines())==32
+    assert len(seen)==66 and len((out/'objects.tsv').read_text().splitlines())==33
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Thirty-two paired routes, stale control rejection and private profile copy passed')
+    print('Thirty-three paired routes, stale control rejection and private profile copy passed')
