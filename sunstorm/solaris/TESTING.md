@@ -23636,3 +23636,37 @@ swap reads, 86.196 s sampled application CPU, 128356 major faults and
 9708 KiB peak sampled process RSS. Startup accounted for 737.452 MiB.
 This single QEMU observation falls between 503 and 507 on total reads.
 It establishes neither repeatability nor physical SPARC performance.
+
+### 513 — Package 512 memory pressure curve
+
+All five measurements used separate SS2 overlays on the same verified
+Solaris 2.5.1 UFS base, the same extent map and the same 3226-file
+package. The emulator capped disk bandwidth at 4194304 bytes/s. Each
+run used 8-plane CDE, maximized windows, fresh profiles and norestore,
+with Calc, Writer and Draw open and reopen in that order, one process
+at a time. Later launches can reuse cached files. The CPU column sums
+sampled application CPU seconds. The reads include swap and read-ahead.
+
+    MiB   read MiB   swap MiB  CPU s    major   peak RSS KiB
+    16a   1100.118   229.859   86.196   128356      9708
+    32     190.608    25.992   51.272    20411     21024
+    48      55.789     3.812   42.889     6438     28864
+    64      42.693     0.875   40.843     5360     30180
+    16b   1082.258   225.992   83.446   125686      9536
+
+pressure-curve251.py --maximized verified the first four runs. The
+independent 16b run passed the same verify_run and measure routines.
+All passed the document checks, 17 RGB probes and seven Draw preview
+strip comparisons. The two 16 MiB runs had launch sampling windows
+from 95.81 to 152.69 seconds including harness delays. Both had
+3560 KiB sampled peak brk. RSS measures resident pages and cannot
+establish how much memory the process would use without pressure.
+
+During the six launches in 16a, read-reuse251.py reported 324.019 MiB
+repeated within individual launch phases under the LibreOffice prefix,
+including 174.338 MiB of code and 56.962 MiB of lookup tables.
+soffice.bin accounted for 139.41 MiB across its sections. At 32 MiB
+the corresponding suite total was 3.911 MiB. This comparison cannot
+locate a threshold between the two full-bank configurations or
+identify executed instructions from filesystem reads. The 16 MiB
+result still shows severe paging. All measurements are QEMU only.
