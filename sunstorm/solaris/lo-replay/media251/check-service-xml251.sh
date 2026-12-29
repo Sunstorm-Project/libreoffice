@@ -35,6 +35,8 @@ for mode in old new; do
     "./$mode" suite "file://$registry/services.rdb" "file://$registry/services/services.rdb" \
         >"$mode.dump" 2>"$mode.stats" || { tail -25 "$mode.stats";exit 1; }
     test -s "$mode.dump"
+    echo "$mode registry lifetime"
+    "./$mode" lifetime "file://$registry/services.rdb" "file://$registry/services/services.rdb"
 done
 cmp old.dump new.dump
 python3 -IB "$m/check-service-xml251.py" "$registry"

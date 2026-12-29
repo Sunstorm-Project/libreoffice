@@ -41,6 +41,8 @@ using sal_Int32 = int;
 constexpr int RTL_TEXTENCODING_ASCII_US = 0;
 struct OUString : std::u16string {
     using std::u16string::u16string;
+    OUString(std::u16string value):std::u16string(std::move(value)){}
+    OUString() = default;
     static inline int failDecode = 0;
     OUString(const char* p, int n, int) {
         if (failDecode && !--failDecode) throw std::bad_alloc();
@@ -96,6 +98,11 @@ struct ServiceManager {
 };
 }
 ''' + source + r'''
+cppuhelper::ServiceManager::Data::Implementation::Origin
+cppuhelper::ServiceManager::Data::Catalog251::registration251(Index, OUString const&) {
+    // This fixture inserts explicit origins. The parser fixture exercises deferred ones.
+    std::abort();
+}
 int main(){
     using D = cppuhelper::ServiceManager::Data;
     using C = D::Catalog251;

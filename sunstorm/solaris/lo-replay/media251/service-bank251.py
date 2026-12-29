@@ -83,7 +83,31 @@ def factory_prefixes(program):
     return data, starts
 
 
+def origins(program):
+    """Position is only a hint. The parser also checks every URI byte."""
+    import re
+    data = bytearray([0])
+    offsets = []
+    for part,variable in [('services.rdb','URE_INTERNAL_LIB_DIR'),('services/services.rdb','LO_LIB_DIR')]:
+        prefix = 'vnd.sun.star.expand:$'+variable+'/'
+        for component in ET.parse(program/part).getroot():
+            uri = component.attrib['uri']
+            leaf = uri.removeprefix(prefix)
+            if leaf==uri or not re.fullmatch(r'lib[A-Za-z0-9_.+-]+',leaf) or len(leaf)>255:
+                offsets.append(0)
+                continue
+            offsets.append(len(data))
+            data.append(len(leaf))
+            data.extend(leaf.encode('ascii'))
+        if part=='services.rdb':
+            boundary = len(offsets)
+    if len(data)>65535:
+        raise ValueError('review component address offsets')
+    return data,offsets,boundary
+
+
 def tables(program):
+    libs,locations,boundary = origins(program)
     factory, factory_starts = factory_prefixes(program)
     data, offsets, starts = dictionary(program)
 
@@ -93,7 +117,9 @@ def tables(program):
 
     return '\n'.join([array('char', 'bytes', data), array('short', 'prefixes', offsets),
                       array('short', 'starts', starts), array('char', 'factoryBytes', factory),
-                      array('short', 'factoryStarts', factory_starts), ''])
+                      array('short', 'factoryStarts', factory_starts),
+                      array('char','originBytes251',libs),array('short','originOffsets251',locations),
+                      f'    static constexpr Index ureCount251 = {boundary};',''])
 
 
 def registration_cells(program, collision=False):
@@ -327,37 +353,21 @@ def catalog(program, collision=False):
             row.detail = value;
         }
     }
-    // The parser creates one Registration per component. Keep one strong
-    // reference for its consecutive implementations, even across vector
-    // growth. Component identity includes the context, not just the URI.
-    struct Component {
-        Implementation::Origin origin;
-        Index end;
-    };
-    std::vector<Component> components;
-    Implementation::Origin const& originFor(Index index) const {
-        // Only materialization needs the origin. Hits return the active entry.
-        auto it = std::upper_bound(components.begin(), components.end(), index,
-            [](Index i, Component const& component) { return i < component.end; });
-        assert(it != components.end());
-        return it->origin;
-    }
-#if defined(SPARC)
-    static_assert(sizeof(Component) == 8);
-#endif
-
-''')
+''' + (here/'service-origins251.inc').read_text()+'\n')
     section('    static unsigned bucket(OUString', '    Row* named(',
             (here/'service-chains251.inc').read_text())
     for method in ('bool equal(Name key, ', 'bool insert('):
         replace(method+'OUString const& name', method+'std::u16string_view name')
     replace('n+m != name.getLength()', 'static_cast<std::size_t>(n+m) != name.size()')
+    replace('std::string_view symbol, bool single) {',
+            'std::string_view symbol, bool single, Index deferred = 0, OUString const* file = nullptr) {')
     replace('rows.push_back({slots.size(), origin, 0, Implementation::Form::Explicit, single, false, false});',
             '''const Index pos = count251();
         const auto first = static_cast<unsigned>(std::min<Index>(pos, wideFirst251));
         if (first == wideFirst251 && wideRows.size() == wideRows.capacity())
             wideRows.reserve(wideRows.empty() ? 1 : wideRows.size()*2);
-        const bool start = components.empty() || components.back().origin != origin;
+        const bool start = deferred ? deferred == components.size()+1
+                                    : components.empty() || components.back().origin != origin;
         // Allocate before publishing a name. Rejected duplicates must never
         // extend a range or retain the rejected component.
         if (start && components.size() == components.capacity())
@@ -372,7 +382,7 @@ def catalog(program, collision=False):
     replace('        auto& row = rows.back();', '''        if (first == wideFirst251)
             wideRows.push_back({pos, 0});
         if (start)
-            components.push_back({origin, rows.size()});
+            components.push_back({origin, rows.size(), deferred ? *file : OUString()});
         else
             components.back().end = rows.size();
         auto& row = rows.back();''')
@@ -417,7 +427,7 @@ def catalog(program, collision=False):
     template<class F> void retireOrigin251(OUString const& uri, F release) {
         Index begin = 0;
         for (auto const& component : components) {
-            if (component.origin->rdbFile == uri) {
+            if (component.file() == uri) {
                 for (Index i = begin; i < component.end; ++i) {
                     auto& row = rows[i];
                     if (row.retired) continue;
@@ -645,6 +655,28 @@ def parser(text):
             raise ValueError('review service parser '+a[:72])
         text = text.replace(a, b)
 
+    replace('    OUString attrLoader_;', '    Catalog::Index deferred251_ = 0;\n    OUString attrLoader_;')
+    replace('    attrLoader_ = OUString();', '    deferred251_ = 0;\n    attrLoader_ = OUString();')
+    replace('if (!attrUri_.isEmpty())', 'if (deferred251_ || !attrUri_.isEmpty())')
+    replace('''            attrUri_ = reader_.getAttributeValue(false).convertFromUtf8();
+            if (attrUri_.isEmpty())''', '''            auto value = reader_.getAttributeValue(false);
+            if (data_->catalog251 && !alienContext_.is() && !reader_.getUrl().isEmpty() && value.length>0)
+                deferred251_ = data_->catalog251->candidate251(
+                    {value.begin, static_cast<std::size_t>(value.length)});
+            if (deferred251_) continue;
+            attrUri_ = value.convertFromUtf8();
+            if (attrUri_.isEmpty())''')
+    replace('\n    if (attrUri_.isEmpty()) {', '''\n    if (deferred251_) {
+        if (attrLoader_ == u"com.sun.star.loader.SharedLibrary" && attrEnvironment_ == u"gcc3"
+            && attrPrefix_.isEmpty()) {
+            origin_.clear();
+            return;
+        }
+        attrUri_ = Catalog::address251(deferred251_-1);
+        deferred251_ = 0;
+    }
+    if (attrUri_.isEmpty()) {''')
+    replace('if (origin_->environment.isEmpty())','if (!deferred251_ && origin_->environment.isEmpty())')
     name = (here/'service-attribute251.inc').read_text()
     replace('class Parser {', name+'\nclass Parser {')
     replace('    OUString currentName251_;\n', '')
@@ -657,7 +689,7 @@ def parser(text):
             'attribute.read(reader_.getAttributeValue(false), bool(data_->catalog251));')
     replace('    currentName251_ = attrName;\n', '')
     replace('catalog251->insert(attrName, origin_, symbol, attrSingleInstance)',
-            'catalog251->insert(attribute.view(), origin_, symbol, attrSingleInstance)')
+            'catalog251->insert(attribute.view(), origin_, symbol, attrSingleInstance, deferred251_, &reader_.getUrl())')
     replace('    } else {\n        implementation_ =\n',
             '    } else {\n        auto const& attrName = attribute.owned;\n        implementation_ =\n')
     replace('+ attrName\n', '+ OUString(attribute.view())\n')
@@ -782,7 +814,14 @@ def generate(program, source, target):
         (void)written;
     }
     return names251;''')
-    target.write_text(parser(active_owners(text).replace(original, catalog(program))))
+    provider = '''
+cppuhelper::ServiceManager::Data::Implementation::Origin
+cppuhelper::ServiceManager::Data::Catalog251::registration251(Index i, OUString const& file) {
+    return new Implementation::Registration(u"com.sun.star.loader.SharedLibrary"_ustr,
+        address251(i), u"gcc3"_ustr, OUString(), {}, file);
+}
+'''
+    target.write_text(parser(active_owners(text).replace(original, catalog(program)+provider)))
 
 
 def verify(program):
@@ -795,7 +834,8 @@ def verify(program):
     packed = b''.join(struct.pack('>HHH', *cell) for cell in cells)
     if helper.count(packed) != 1 or helper.count(struct.pack('>1024H', *directory)) != 1:
         raise ValueError('installed service records differ from staged XML')
-    for section in (data, factory, *(struct.pack('>'+str(len(w))+'H', *w) for w in (offsets, starts, factory_starts))):
+    libs,locations,_ = origins(program)
+    for section in (data, factory, libs, struct.pack('>'+str(len(locations))+'H',*locations), *(struct.pack('>'+str(len(w))+'H', *w) for w in (offsets, starts, factory_starts))):
         if helper.count(section) != 1:
             raise ValueError('review installed service name bank')
     print(len(data), 'service name bytes,', len(offsets)-1, 'shared prefixes')

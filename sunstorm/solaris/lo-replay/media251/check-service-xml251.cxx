@@ -20,13 +20,23 @@ void emit(OUString const& text) {
 template<class Registry>
 void verifyComponents251(Registry const& catalog) {
     if constexpr (requires { catalog.components; }) {
+        if constexpr (requires { catalog.components[0].pending; }) {
+            std::size_t pending = 0;
+            for (auto const& group : catalog.components) {
+                assert(group.pending.isEmpty() == group.origin.is());
+                pending += !group.pending.isEmpty();
+            }
+            assert(pending==126);
+        }
         assert(catalog.components.size()==131);
         assert(catalog.components[8].end==32);
         std::size_t begin=0;
         for (auto const& group : catalog.components) {
             assert(group.end>begin && group.end<=catalog.rows.size());
-            for (; begin<group.end; ++begin)
-                assert(catalog.originFor(begin)==group.origin);
+            for (; begin<group.end; ++begin) {
+                auto origin = catalog.originFor(begin);
+                assert(origin.is() && origin==group.origin);
+            }
         }
         assert(begin==catalog.rows.size());
     }
@@ -65,6 +75,53 @@ void verifyNames251(Registry& catalog, Data& data) {
         assert(catalog.opened == opened);
     }
 }
+// Isolate registry ownership from actual library loads. The first
+// office implementation is the chart provider, with no singleton.
+template<class Registry>
+void lifecycle251(Registry& catalog, Data& data, OUString const& file, std::size_t base) {
+    auto live = [&] {return __sanitizer_get_current_allocated_bytes()-base;};
+    auto before = live();
+    catalog.singletons(data);
+    assert(catalog.opened==29);
+    auto bootstrap = live();
+    if constexpr (requires { catalog.components[0].pending; }) {
+        std::size_t pending = 0;
+        for (auto const& group : catalog.components)
+            pending += !group.pending.isEmpty();
+        std::printf("deferred after singleton discovery %zu\n",pending);
+        assert(catalog.components[9].pending==file);
+    }
+    auto first = catalog.open(data,32);
+    assert(first->origin->rdbFile==file);
+    auto opened = live();
+    assert(catalog.open(data,32)==first);
+    auto repeated = live();
+    assert(opened==repeated);
+    if constexpr (requires { catalog.components[0].pending; }) {
+        assert(catalog.components[9].pending.isEmpty());
+        assert(catalog.components[10].pending==file);
+    }
+    if constexpr (requires { catalog.retireOrigin251(file,[](auto const&){}); }) {
+        auto count = catalog.opened;
+        std::size_t retired = 0;
+        bool found = false;
+        catalog.retireOrigin251(file,[&](auto const& item){
+            assert(item->origin->rdbFile==file);
+            found |= item==first;
+            ++retired;
+        });
+        assert(found && retired>=1 && catalog.opened==count && catalog.removed==871-32);
+        assert(first->origin->rdbFile==file);
+        first.reset();
+        catalog.retireOrigin251(file,[](auto const&){assert(false);});
+        if constexpr (requires { catalog.components[0].pending; })
+            assert(catalog.components[10].pending==file);
+        auto removed = live();
+        catalog.singletons(data);
+        std::printf("catalog bytes %zu %zu %zu %zu %zu %zu\n",before,bootstrap,opened,repeated,removed,live());
+    }
+}
+
 void dump(Data& data) {
     std::map<OUString, std::shared_ptr<Data::Implementation>> all(
         data.namedImplementations.begin(), data.namedImplementations.end());
@@ -110,11 +167,15 @@ int main(int argc, char** argv) {
             if (indexed) {
                 auto& c = *data.catalog251;
                 assert(c.opened == 0 && data.namedImplementations.empty());
+                if (std::string_view(argv[1]) == "lifetime") {
+                    lifecycle251(c,data,urls.at(1),before);
+                    continue;
+                }
                 if (!i) verifyNames251(c, data);
+                if (suite && !i) verifyComponents251(c);
                 c.singletons(data);
                 if (!i) verifyNames251(c, data);
                 if (suite) {
-                    if (!i) verifyComponents251(c);
                     verifyShared251(c);
                     assert(c.rows.size()==871 && records251(c)==1963 && c.opened==29);
                     assert(c.wide.empty() && c.extended.empty());

@@ -26180,3 +26180,63 @@ Calc, Draw, VCL plugin or PDF filter library individually failed the
 binding check. Trial manifest SHA-256
 e5c54c6e15a12d60dfca297e182082bc2fcc8d16bf83a9fc1486b44ea65b4b6f.
 No guest or hardware result for this trial yet.
+
+### 583 — Defer UNO component registrations until a provider is requested
+
+Keep XML authoritative. Generate the ordered library leaves from both
+installed registries alongside the immutable service bank. The component
+position is only a hint. Compare the entire absolute URI while its XML span
+is valid and require the stock shared library loader, gcc3 environment,
+empty prefix, no alien context and a registry URL. Store the registry URL
+until a provider needs its origin. Reuse that origin across implementations
+from the component. Ordinary, mutable, relative and custom registrations
+keep their original resolution and error handling. The catalog never
+owns an XML span. Removing a file can compare registry identity without
+materializing its unused providers.
+
+Repeat registry-unwind251.sh with the 581 inputs and run the catalog
+and XML checks from media251 using the 581 and 583 generated sources.
+
+    CPLUS_INCLUDE_PATH=/tmp/check/workdir_for_build/UnpackedTarball/boost \
+        python3 -IB check-service-catalog251.py "$registry"
+    bash check-service-xml251.sh "$manager" "$registry" "$old" "$new" "$work"
+
+The synthetic catalog check needs the build Boost headers. The initial
+standalone invocation omitted this path. The synthetic OUString also
+needed construction from its base string. ASan and UBSan checks passed
+with these prerequisites. Full provider dumps matched for 871
+implementations and 1963 registration entries. Compare URI, prefix,
+environment, loader and constructor changes, malformed records, order,
+extensions, missing files and duplicate names. Of 131 components, 126
+had deferred origins before singleton discovery.
+
+On the Linux host, the 20 measured parses after warmup had median
+allocation counts 429 and 55, requested bytes 118625 and 30689, live
+bytes 85354 and 10550 and CPU microseconds 1888 and 1810. A separate
+cold lifetime check included singleton discovery before chart lookup.
+116 component origins remained deferred after discovery of 29 singleton
+implementations. The canvas factory stayed deferred through removal.
+
+| Host allocator bytes above initial sample | 581 | 583 |
+| --- | ---: | ---: |
+| Parsed | 85526 | 10722 |
+| Singleton discovery | 98102 | 25194 |
+| First chart implementation record | 98284 | 29654 |
+| Repeated lookup | 98284 | 29654 |
+| Retire office registry and release chart entry | 98102 | 29472 |
+| Rebuild remaining singleton list | 88578 | 19948 |
+
+First lookup added 4460 bytes versus 182 in the control. Each released
+182 bytes at removal. The shared component origin is still owned by the
+catalog. The fixture observes allocator totals and registration lifetimes,
+without opening a chart document or unloading a shared library.
+
+The 26 cross-build controls reproduced. The 581 baseline matched exactly.
+Check all three changed links with uno-batch251.py compare, then validate
+the frame records and embedded XML tables. The shared helper grew from
+944692 to 952084 file bytes. Component slots grew from 8 to 12 bytes on
+SPARC. Verified 2138 frame records, unchanged interface and dependencies.
+The old and new private registry pins each rejected the other link set.
+Reviewed four-link SHA-256
+e684058eb83763ba93b501d2480a08b75ccaed0b2703b7dc0e8687ffac202a4b.
+Integrated package, guest memory pressure and hardware checks pending.

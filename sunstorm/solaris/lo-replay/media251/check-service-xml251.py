@@ -50,6 +50,21 @@ for kind in ('service', 'singleton'):
     if seed[begin:end-1] + 'é'.encode() not in check('indexed', [base.as_uri(), xml.as_uri()], 0):
         raise ValueError('Unicode override lost after installed prefix')
 
+# An exact installed URI alone cannot authorize a different component.
+for key,value in [('uri','other.so'),('loader','org.test.Loader'),
+                  ('environment','other'),('prefix','overridden')]:
+    changed = ET.parse(office)
+    changed.getroot()[0].set(key,value)
+    changed.write(xml,encoding='utf-8')
+    if value.encode() not in check('indexed',[base.as_uri(),xml.as_uri()],0):
+        raise ValueError(('component override lost',key))
+
+for before,after in [(b' uri="', b' uri="other" uri="'),
+                     (b' environment="gcc3"', b''),
+                     (b' loader="com.sun.star.loader.SharedLibrary"',b'')]:
+    xml.write_bytes(office.read_bytes().replace(before,after,1))
+    check('indexed',[base.as_uri(),xml.as_uri()],3)
+
 tree = ET.parse(office)
 implementation = tree.getroot()[0][0]
 implementation.set('constructor', 'override_constructor251')
