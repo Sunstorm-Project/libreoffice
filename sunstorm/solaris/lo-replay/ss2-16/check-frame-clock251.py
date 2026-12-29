@@ -100,3 +100,24 @@ with tempfile.TemporaryDirectory() as folder:
         path.write_text(bad)
         reject(frames.bound,path)
     print('Frame timing, unchanged input, disk counters, incomplete and malformed evidence passed')
+    for name,(a,b) in frames.caret_frames.items():
+        target=vm/(name+'.clock')
+        other='0'*64
+        rows=f'final_key_ns 100 {other}\n200 300 {a}\n400 500 {a}\n600 700 {b}\n800 900 {b}\n'
+        target.write_text(rows)
+        with patch.object(frames,'digest',return_value=b):
+            assert frames.bound(target)==6e-7
+            assert frames.bound(target,caret=True)==2e-7
+            target.write_text(rows.replace(other,a))
+            assert frames.bound(target,caret=True) is None
+            target.write_text(rows.replace(a,other,1))
+            assert frames.bound(target,caret=True)==6e-7
+            target.write_text(rows.replace(a,other,1).replace(b,other,1))
+            assert frames.bound(target,caret=True) is None
+            path=vm/'calc-save.clock'
+            path.write_text(rows)
+            assert frames.bound(path,caret=True)==6e-7
+        with patch.object(frames,'digest',return_value='1'*64):
+            target.write_text(rows)
+            assert frames.bound(target,caret=True) is None
+    print('Verified strict and alternate caret timings for all pinned pairs')

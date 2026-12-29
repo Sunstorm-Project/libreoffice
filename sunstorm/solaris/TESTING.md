@@ -24540,3 +24540,27 @@ editors, rejection of a failing probe before office startup and
 invalid settings. The policy checks exercised all six logs including
 mixed or malformed records. Target system-service measurements and
 attribution of guest-wide syscall spikes remain pending.
+
+### 540 — Separate the Writer and Draw caret from visible response
+
+Run frame_clock251.py CAPTURE and frame_clock251.py --caret CAPTURE.
+The default still requires two occurrences of the exact final frame.
+The second report also recognizes the independently archived opposite
+caret state for a known frame. It requires the same hash to recur and
+rejects a pre-input frame matching either state. An unknown final frame
+has no alternate. No rendering, content or disk checks change.
+
+Use the 513 indexed controls and 513, 524 and 529b archived RGB frames.
+For each pair compare the complete 1152 by 900 RGB images and require
+that bytes inside the rectangle sum to 255 pairwise, with every other
+byte identical. The exclusive bounds were (256,220,258,236) for Writer
+open and reopen, (342,220,344,236) for edit, (256,636,258,652) for break,
+(333,636,335,652) for the second page and (575,217,577,234) for Draw
+selection. No hashes were learned from the timed run.
+
+Run python3 -IB check-frame-clock251.py in ss2-16. Host checks covered
+all six archived pairs, phase isolation, an unknown target, single hits,
+unchanged input and strict timing. For the 538 control Writer edit,
+the two reports gave 46.876 and 10.746 host seconds respectively for
+the same trace. This corrects the observation bound without changing
+the application or establishing a performance improvement.
