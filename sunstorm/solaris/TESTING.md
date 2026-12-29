@@ -24706,3 +24706,54 @@ byte before private address binding. Select the same indexed 512 GX
 reference in check-cells251.py. Do not derive expectations from the
 new run. Check the installed UFS image before timing and compare the
 unhinted arm first. Guest measurements remain separate.
+
+### 546 — Installed 545 and isolated the private helper CPU cost
+
+The 64 MiB installation guest halted. A host file had been offloaded
+and failed inventory. Recover the tree on local scratch from the original
+installation ISO, verify its 545 manifest digest, all 3226 file hashes
+and owner execute bits against offline UFS, then regenerate the extent
+map. The recovered frozen driver matched git archive e0378c7b0, and
+120 control archive files matched SHA256SUMS.
+
+The 16 MiB QEMU SS2 ran Calc through saving and exit. The saved ODS
+contained 21, 42 and the doubling formula. Reopen failed the visible
+editor check under severe host pressure. Exclude this run from all
+suite performance comparisons. For diagnosis only, the first launch
+reported these cumulative process counters.
+
+| Process | User ms | System ms | Calls |
+| --- | ---: | ---: | ---: |
+| Private helper at office sampling start | 1946 | 3150 | 534261 |
+| Same helper at end | 10884 | 16871 | 3348197 |
+| Difference | 8938 | 13721 | 2813936 |
+| Office at last sample | 18992 | 11572 | 20076 |
+
+The helper used 22.659 CPU seconds in the interval and incurred 211
+major faults. Its counters exclude children. This establishes CPU
+cost in one session. It does not attribute the office paging to this
+process or predict a speedup.
+
+### 547 — Bound private helper polling while a child is outstanding
+
+Use media251/prng/build.sh with the directory holding src.tar,
+prngcheck.c and wait251.py. Run check-wait251.py SRC_TAR first. The
+source check pins the archived server loop. The host comparison covers
+64 scheduling combinations. Only 24 change. When the loop requests
+a one-microsecond poll while the existing child or pipe is outstanding
+and no client is immediately serviceable, allow up to 50 ms in select.
+Descriptor readiness still wakes select. Keep the existing start,
+timeout, collection, client and readiness rules. No changes to the
+generator, entropy accounting, configured sources or libsolcompat.
+
+Rebuilding the unmodified control reproduced the installed prngd and
+prngcheck byte for byte. All trial objects except serverloop.o matched
+the control. The inherited Solaris socket option pointer warning was
+present in the build. Use prng/stage251.py SOURCE_PACKAGE PRNGD TARGET
+SDK_DT_LIB SDK_OPENWIN_LIB SDK_LIB with a fresh target. It compares
+the helper ABI and all files and modes. This package passed the
+dependency check with 234 office images and 16 SDK libraries. Only
+libreoffice/program/prngd changed relative to 545. Retain the same
+indexed GX control. The package manifest digest is
+621070bd3528e7e3088309fcba150486164c0d4d4eba1d2e185e36d8bc500d09.
+Integrated guest timing and physical SPARC qualification are pending.

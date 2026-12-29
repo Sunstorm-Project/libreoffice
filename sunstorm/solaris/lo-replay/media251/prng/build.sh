@@ -1,12 +1,14 @@
 #!/bin/bash
 set -euo pipefail
-out=/out/media251/prng
+out=${1:-/out/media251/prng}
 cc=sparc-sun-solaris2.7-gcc
 u=/tmp/lo-sdk251/usr
 cd "$out"
+echo 'f2789dd16c2036f8718debe6aad7679d6511c55fcaa88c36298b6e9526e278fb  src.tar' | sha256sum --check --strict
 mkdir -p build
 cd build
 tar xf ../src.tar
+python3 -IB ../wait251.py serverloop.c
 objs=$(sed -n 's/^OBJS=//p' Makefile)
 test -n "$objs"
 for obj in $objs; do
