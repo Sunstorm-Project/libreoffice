@@ -24686,3 +24686,23 @@ intervals totaled 322507 before and 318641 after. The two links moved
 1405 contributions each. Both checked all 12963 strong destinations
 and weak symbols. Rebuild with the placement receipt before staging.
 These are code layout results. No RAM or paging savings are inferred.
+
+### 545 — Integrated SS2 build with coordinated text and process accounting
+
+Prepare the full suite from 228a2ac80 with the 544 placement directory.
+Kit SHA256SUMS digest af7d446464442086d360a2d3bbe66e47606364366e2732d45c44328afccd17bf.
+Both original and reordered link pairs matched the placement receipt.
+The five cross-build steps completed. The returned revision and kit
+digest matched. Run startup-batch251.py combined, check-suite-stage251.py
+and suite-stage251.py as in 511. The host verified 73879 text spans,
+39300 constant spans, the independent class and self-call comparisons,
+launcher policy and target dependencies. The phase watcher matched 541.
+The nine direct dependencies passed check_dependencies using pipewake.
+
+The installation media verified 3226 files with owner execute bits.
+Manifest digest eda85a5f678eb6b6cd876f2d9b2a4b9dd98ba5b8b4a3a3e5c6736d65bd690100.
+The native plugin input and display-colors251.py matched 537 byte for
+byte before private address binding. Select the same indexed 512 GX
+reference in check-cells251.py. Do not derive expectations from the
+new run. Check the installed UFS image before timing and compare the
+unhinted arm first. Guest measurements remain separate.
