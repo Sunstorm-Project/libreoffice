@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "query-bases251.hxx"
+#include <cppuhelper/implbase_ex.hxx>
 #include <memory>
 
 namespace sst_query251 {
@@ -76,12 +77,13 @@ void revoke(css::container::XHierarchicalNameAccess* key) {
     }
 }
 
-Result lookup(typelib_TypeDescriptionReference const* top,
+Result lookup(cppu::type_entry const* entries, sal_Int32& cursor, sal_Int32 count,
               typelib_TypeDescriptionReference const* wanted, sal_IntPtr& offset)
 {
     // Pre-registered type descriptions already own the authoritative base
     // list. Bootstrap, non-local and multi-manager callback chains retain
     // their normal provider selection. Never retry a failed local query.
+    auto const* top = entries[cursor].m_type.typeRef;
     if (top->pType && top->pType->pWeakRef)
         return Result::Registered;
     std::shared_ptr<Graph> graph;
@@ -92,8 +94,14 @@ Result lookup(typelib_TypeDescriptionReference const* top,
             return Result::Registered;
         graph = s.managers.front().graph;
     }
-    return graph->lookup(OUString::unacquired(&top->pTypeName),
-                         OUString::unacquired(&wanted->pTypeName), offset)
-           ? Result::Found : Result::Absent;
+    return graph->lookupRun<Result>(
+        cursor, count, OUString::unacquired(&wanted->pTypeName), offset,
+        [entries](sal_Int32 i, sal_IntPtr& start) -> OUString const* {
+            auto const* ref = entries[i].m_type.typeRef;
+            if (ref->pType && ref->pType->pWeakRef)
+                return nullptr;
+            start = entries[i].m_offset;
+            return &OUString::unacquired(&ref->pTypeName);
+        });
 }
 } // namespace sst_query251

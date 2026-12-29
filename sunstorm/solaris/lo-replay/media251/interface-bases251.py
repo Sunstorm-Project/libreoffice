@@ -120,6 +120,15 @@ UnoidlProvider::Query251 UnoidlProvider::mandatoryBases251(
 ''' + text[end:]
     local = out/'cppuhelper/source/query-local251.inc'
     query = local.read_text()
+    query = mandatory(query)
+    header.write_text(h)
+    (out/'unoidlprovider.hxx').write_text(provider)
+    manager.write_text(code)
+    reader.write_text(text)
+    local.write_text(query)
+
+
+def mandatory(query):
     a = query.index('            auto entity = registry->findEntity(name);')
     b = query.index('            return names;',a)
     if query[a:b].count('getDirectMandatoryBases()') != 1:
@@ -128,11 +137,7 @@ UnoidlProvider::Query251 UnoidlProvider::mandatoryBases251(
             if (!registry->mandatoryBases251(name, names))
                 invalid(name);
 ''' + query[b:]
-    header.write_text(h)
-    (out/'unoidlprovider.hxx').write_text(provider)
-    manager.write_text(code)
-    reader.write_text(text)
-    local.write_text(query)
+    return query
 
 
 if __name__ == '__main__':

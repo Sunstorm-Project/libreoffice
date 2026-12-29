@@ -26721,3 +26721,54 @@ all seven size combinations and localized entries. Both an oversized
 entry and a payload directory over 65535 bytes failed before header
 publication. The SPARC object, integrated link, display and paging
 comparison remain pending with the next larger batch.
+
+### 595 — Batch inherited UNO queries across local component entries
+
+After the existing direct-interface pass, both cppuhelper callers can
+scan a run of known local entries with one manager selection and one
+graph lock. Resolve a demanded name at most once per warm run that
+has parents. Stop at the first registered description for its original
+provider walk. Cold rows release the graph lock for registry access,
+refresh the demanded row and end the run so the caller can reselect
+the manager. Keep the first matched offset and skip later entries.
+No new persistent cache. Bootstrap and multiple managers retain their
+own selection. Generate the callers and the private header together
+with the type manager. Retain the binary mandatory-parent reader.
+
+Use the 589 program directory, unmodified upstream source and the
+589 replay directory containing query-bases251.hxx. From media251 run
+
+    python3 -IB check-query-bases251.py --binary "$program" "$src/cppuhelper/source"
+    python3 -IB bench-query-bases251.py "$program" "$prior"
+
+The sanitized binary fixture matched all three original walks on
+2984256 pairs with 1231 inherited hits. Compare warm runs of 17 against
+the original first match and offset. Also check a previously absent
+target introduced by cold discovery, registered boundaries, failed
+providers and retry. For the benchmark group sorted names into synthetic
+components. Search each for every target until the first inherited hit.
+These groups do not measure the distribution of real component sizes.
+
+| Entries per group | Old graph calls | New graph calls | Old hashes | New hashes | Hits each |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2984256 | 2984256 | 4050432 | 4050432 | 1231 |
+| 4 | 2982613 | 746496 | 4048088 | 3563221 | 975 |
+| 16 | 2978105 | 186624 | 4041717 | 3164729 | 736 |
+| 64 | 2964447 | 46656 | 4022895 | 3011103 | 581 |
+
+Both host graphs retained 82048 bytes with integer name handles.
+No additional allocations occurred during warm scans.
+
+Use the UNO step from suite-batch251.py and startup-batch251.py with
+the 589 uno508 inputs and a fresh build directory. The 26 controls
+matched. Relative to 508 require compbase, implbase_ex, typemanager and
+servicemanager changes. The last includes existing catalog work. The
+generated header fixture passed 2973900 pairs and 1229 inherited hits.
+Service XML and type directory checks passed. Compare the four links
+against 589 with uno-batch251.py compare. The baseline matched exactly.
+Each changed variant grew 400 bytes of text with unchanged external
+contracts and dependencies. The shared file remained 952084 bytes.
+verify_services checked 2138 frame records. The reviewed four-link
+digest is caf4f2fe042a9b95a7d49ea2e178761557708324762c9decb4cd99606dc02df8.
+Both pins rejected the other build and accepted their own. No integrated
+guest or hardware savings have been measured for this change.

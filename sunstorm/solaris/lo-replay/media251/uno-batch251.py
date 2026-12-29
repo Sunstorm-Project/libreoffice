@@ -232,7 +232,7 @@ def build(ref, out, reader, manager, commands, service, bases, previous):
     require(len(units)==26 and units=={p.name for p in new.glob('*.o')},
             'helper unit coverage')
     changed = {n for n in units if digest(old/n)!=digest(new/n)}
-    require(changed=={'typemanager.o','servicemanager.o'}, ('helper changes',changed))
+    require(changed=={'compbase.o','implbase_ex.o','typemanager.o','servicemanager.o'}, ('helper changes',changed))
     dest = out/'installed'
     for name in xml:
         (dest/name).parent.mkdir(exist_ok=True,parents=True)

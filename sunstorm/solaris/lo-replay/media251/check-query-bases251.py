@@ -174,6 +174,33 @@ int main() {
             else assert(c == 8);
         }
     }
+    // Compare warm runs with the original per-entry walk, using different
+    // initial offsets and demanding each interface in the actual registry.
+    enum class Result { Found, Absent, Registered };
+    for (int first=1; first<n; first+=17) {
+        int stop=std::min(first+17,n);
+        for (int j=0; j<n; ++j) {
+            int cursor=first, expected=first;
+            sal_IntPtr offset=-1, value=0;
+            for (; expected<stop; ++expected) {
+                value=expected*8;
+                if (original1::recursivelyFindType(&types[j],&types[expected],&value))
+                    break;
+            }
+            int next=first;
+            auto result=graph.lookupRun<Result>(cursor,stop,j,offset,
+                [&](int i,sal_IntPtr& start) {
+                    assert(i==next++);
+                    start=i*8;
+                    return &types[i].key;
+                });
+            assert(next==cursor+1);
+            if (expected==stop)
+                assert(result==Result::Absent && cursor==stop-1 && offset==-1);
+            else
+                assert(result==Result::Found && cursor==expected && offset==value);
+        }
+    }
     assert(reads == n-1 && hits > 0 && multiple > 0);
     std::cout << n << " interfaces, " << multiple << " multiple, "
               << (n-1)*n << " pairs, " << hits << " inherited hits, "
@@ -194,6 +221,40 @@ int main() {
     // Root slots count even when they precede a real parent. Keep the
     // first occurrence of a shared ancestor and use the full branch width.
     Parents extra{{},{0},{0,1,0},{1,2,1},{0,2,3},{4},{5,2}};
+    // Cold misses must refresh a formerly missing target and stop before
+    // another provider is selected. Registered entries split warm runs.
+    {
+        Parents paths{{},{0},{1},{0},{3},{2,4},{9}};
+        int probes=0;
+        Graph lazy({&paths,&probes});
+        int list[]={2,4,5,6};
+        int boundary=3;
+        auto read=[&](int i, sal_IntPtr& off) -> const int* {
+            off=100*i;
+            return i==boundary ? nullptr : &list[i];
+        };
+        int at=0;
+        sal_IntPtr pos=19;
+        assert(lazy.lookupRun<Result>(at,4,3,pos,read)==Result::Absent);
+        assert(at==0 && pos==19 && probes==2);
+        assert(lazy.lookupRun<Result>(at,4,3,pos,read)==Result::Found);
+        assert(at==1 && pos==100 && probes==4);
+        at=0;
+        assert(lazy.lookupRun<Result>(at,4,7,pos,read)==Result::Absent);
+        assert(at==2 && probes==5);
+        at=0;
+        assert(lazy.lookupRun<Result>(at,4,7,pos,read)==Result::Registered);
+        assert(at==3 && pos==100 && probes==5);
+        boundary=1;
+        at=0;
+        assert(lazy.lookupRun<Result>(at,4,3,pos,read)==Result::Registered && at==1);
+        boundary=-1;
+        try { lazy.lookupRun<Result>(at,4,7,pos,read); assert(false); }
+        catch(std::invalid_argument const&) {}
+        assert(at==3 && pos==100);
+        paths[6]={1};
+        assert(lazy.lookupRun<Result>(at,4,1,pos,read)==Result::Found && pos==300);
+    }
     Graph ordered({&extra,nullptr});
     offset = 0;
     assert(ordered.lookup(6,2,offset) && offset == sizeof(void*));

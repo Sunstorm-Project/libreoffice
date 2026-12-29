@@ -7,16 +7,17 @@ here = Path(__file__).resolve().parent
 declarations = '''#include <typelib/typedescription.h>
 #include <com/sun/star/container/XHierarchicalNameAccess.hpp>
 
+namespace cppu { struct type_entry; }
 namespace sst_query251 {
 enum class Result { Registered, Absent, Found };
-Result lookup(typelib_TypeDescriptionReference const* top,
+Result lookup(cppu::type_entry const* entries, sal_Int32& cursor, sal_Int32 count,
               typelib_TypeDescriptionReference const* wanted, sal_IntPtr& offset);
 void install(css::container::XHierarchicalNameAccess* key);
 void revoke(css::container::XHierarchicalNameAccess* key);
 }
 '''
-query = '''        sal_IntPtr baseOffset = pEntries[n].m_offset;
-        switch (sst_query251::lookup(pEntries[n].m_type.typeRef, pDemandedTDR, baseOffset))
+query = '''        sal_IntPtr baseOffset = 0;
+        switch (sst_query251::lookup(pEntries, n, nTypes, pDemandedTDR, baseOffset))
         {
             case sst_query251::Result::Found:
                 return makeInterface(baseOffset, that);

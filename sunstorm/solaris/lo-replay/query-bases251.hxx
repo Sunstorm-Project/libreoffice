@@ -154,30 +154,64 @@ template<class Name, class Offset, class Provider, class Hash = std::hash<Name>>
 public:
     explicit Bases(Provider p): provider(std::move(p)) {}
 
+    // Scan one uninterrupted run of local entries. read() only borrows
+    // immutable type names and offsets. A null name transfers that entry
+    // back to the registered type walk. No provider runs under this lock.
+    // Leave the cursor at the last consumed entry for the caller's loop.
+    template<class Result, class Cursor, class Read>
+    Result lookupRun(Cursor& cursor, Cursor count, Name const& wanted,
+                     Offset& offset, Read read)
+    {
+        std::unique_lock guard(mutex);
+        Index target = 0;
+        bool resolved = false;
+        for (;;) {
+            Offset start = 0;
+            auto const* top = read(cursor, start);
+            if (!top)
+                return Result::Registered;
+            auto id = find(*top, Hash{}(*top));
+            const bool cold = !id;
+            if (cold) {
+                guard.unlock();
+                id = describe(*top, nullptr);
+                guard.lock();
+                // describe may have published the requested parent.
+                resolved = false;
+            }
+            if (rows[id-1].end != (id > 1 ? rows[id-2].end : 0)) {
+                if (!resolved) {
+                    target = find(wanted, Hash{}(wanted));
+                    resolved = true;
+                }
+                Offset slot = 0;
+                if (target && walk(id, target, slot)) {
+                    constexpr Offset step = sizeof(void*);
+                    if (slot > std::numeric_limits<Offset>::max() / step
+                        || start > std::numeric_limits<Offset>::max() - slot * step) {
+                        guard.unlock();
+                        provider.invalid(*top);
+                    }
+                    offset = start + slot * step;
+                    return Result::Found;
+                }
+            }
+            // Provider calls may re-enter registration. Reselect the
+            // manager before inspecting the following entry.
+            if (cold || cursor + 1 == count)
+                return Result::Absent;
+            ++cursor;
+        }
+    }
+
     bool lookup(Name const& top, Name const& wanted, Offset& offset)
     {
-        const auto hash = Hash{}(top);
-        std::unique_lock guard(mutex);
-        auto id = find(top, hash);
-        if (!id) {
-            guard.unlock();
-            id = describe(top, nullptr);
-            guard.lock();
-        }
-        if (rows[id-1].end == (id > 1 ? rows[id-2].end : 0))
-            return false;
-        auto target = find(wanted, Hash{}(wanted));
-        Offset slot = 0;
-        if (!target || !walk(id, target, slot))
-            return false;
-        constexpr Offset step = sizeof(void*);
-        if (slot > std::numeric_limits<Offset>::max() / step
-            || offset > std::numeric_limits<Offset>::max() - slot * step) {
-            guard.unlock();
-            provider.invalid(top);
-        }
-        offset += slot * step;
-        return true;
+        enum class One { Registered, Absent, Found };
+        int cursor = 0;
+        return lookupRun<One>(cursor, 1, wanted, offset, [&](int, Offset& start) {
+            start = offset;
+            return &top;
+        }) == One::Found;
     }
 };
 

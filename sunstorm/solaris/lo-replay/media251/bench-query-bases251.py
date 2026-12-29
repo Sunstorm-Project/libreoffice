@@ -22,5 +22,6 @@ with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp)/tag
         print(tag, flush=True)
         subprocess.run(['c++', '-O2', '-std=c++20', '-I'+str(folder),
+                        *(['-DSST251_RUNS'] if tag=='current' else []),
                         here/'bench-query-bases251.cxx', '-o', exe], check=True)
         subprocess.run([exe], input='\n'.join(data)+'\n', text=True, check=True)

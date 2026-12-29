@@ -32,15 +32,20 @@ def build(commands, helper, service, bases, reader, out, program):
     # Preserve the captured reader and its header for the byte-matched
     # control. Quoted includes resolve next to the including file first.
     query = reader/'cppuhelper/source'
-    trial = out/'query'
-    trial.mkdir()
-    for leaf in ('typemanager.cxx', 'query-local251.inc'):
-        shutil.copyfile(query/leaf, trial/leaf)
-    if ('#include "query-local251.inc"' not in (trial/'typemanager.cxx').read_text()
-            or '#include "query-bases251.hxx"' not in (trial/'query-local251.inc').read_text()
-            or 'mandatoryBases251' not in (trial/'query-local251.inc').read_text()):
-        raise ValueError('review local query provider')
-    shutil.copyfile(here.parent/'query-bases251.hxx', trial/'query-bases251.hxx')
+    # Regenerate both callers and the private query ABI together. Keep
+    # the archived binary provider's mandatory-only reader semantics.
+    root = out/'query'
+    trial = root/'cppuhelper/source'
+    trial.mkdir(parents=True)
+    for leaf in ('compbase.cxx','implbase_ex.cxx','tdmgr.cxx','typemanager.hxx','typemanager.cxx'):
+        shutil.copyfile(original/leaf, trial/leaf)
+    runpy.run_path(str(here.parent/'query-bases.py'))['apply'](root)
+    for leaf in ('typemanager.cxx','typemanager.hxx'):
+        if (trial/leaf).read_bytes() != (query/leaf).read_bytes():
+            raise ValueError('review archived type manager '+leaf)
+    local = trial/'query-local251.inc'
+    local.write_text(runpy.run_path(str(here/'interface-bases251.py'))['mandatory'](
+        local.read_text()))
     manager = helper/'cppuhelper/source/servicemanager.cxx'
     runpy.run_path(str(here/'service-bank251.py'))['generate'](
         program, manager, out/'servicemanager.cxx')
@@ -71,8 +76,8 @@ def build(commands, helper, service, bases, reader, out, program):
             path = out/('objects-'+variant)/(name+'.o')
             args[j] = str(path)
             if variant == 'trial':
-                if name == 'typemanager':
-                    args[args.index('-c')+1] = str(trial/'typemanager.cxx')
+                if name in ('compbase','implbase_ex','typemanager','tdmgr'):
+                    args[args.index('-c')+1] = str(trial/(name+'.cxx'))
                     args.insert(1, '-I'+str(query))
                 if name == 'servicemanager':
                     args[i] = str(out/'servicemanager.cxx')

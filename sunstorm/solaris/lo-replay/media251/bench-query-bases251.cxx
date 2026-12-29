@@ -61,6 +61,42 @@ struct Provider {
     auto bases(Name x) { return parents[x.id]; }
 };
 
+template<typename Graph>
+void scan(Graph& graph) {
+    enum class Result { Found, Absent, Registered };
+    for (int width : {1,4,16,64}) {
+        hashes=comparisons=0;
+        unsigned hits=0, runs=0;
+        const auto allocated=calls;
+        for (int start=1;start<int(names.size());start+=width) {
+            const int end=std::min(start+width,int(names.size()));
+            for (int j=0;j<int(names.size());++j) {
+                int offset=0;
+                for (int i=start;i<end;++i) {
+                    ++runs;
+#ifdef SST251_RUNS
+                    Name top;
+                    auto result=graph.template lookupRun<Result>(i,end,Name{j},offset,
+                        [&](int index,int& base) {
+                            top.id=index;
+                            base=index*8;
+                            return &top;
+                        });
+                    assert(result!=Result::Registered);
+                    if (result==Result::Found) { ++hits; break; }
+#else
+                    offset=i*8;
+                    if (graph.lookup({i},{j},offset)) { ++hits; break; }
+#endif
+                }
+            }
+        }
+        assert(calls==allocated);
+        std::printf("width %d runs %u hits %u comparisons %zu hashes %zu\n",
+                    width,runs,hits,comparisons,hashes);
+    }
+}
+
 int main() {
     std::string name;
     int n;
@@ -92,6 +128,7 @@ int main() {
             }
         assert(hits == 1231 && calls == allocated);
         std::printf("hits %d comparisons %zu hashes %zu\n", hits, comparisons, hashes);
+        scan(graph);
     }
     assert(live == initial);
 }
