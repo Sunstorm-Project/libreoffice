@@ -282,9 +282,9 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
         # The constant table profile removes 44 XML initializers from the
         # desktop and one from Writer. The ABI reference stays unchanged.
         expected = {'libswlo.so':31 if constant_xml else 32, 'libsclo.so':19, 'libsdlo.so':14}
-        # The feature-table links defer five more global constructors.
-        # HostFilter retains its separate non-regex initialization.
-        desktop_count = 103 if feature_tables else (108 if constant_xml else 152)
+        # The feature-table links remove seven more global constructors.
+        # HostFilter and both Kit units retain unrelated initialization.
+        desktop_count = 101 if feature_tables else (108 if constant_xml else 152)
         check(original == (192+2)*4 and prior is not None and
               len(Executable((prior/main).read_bytes()).bytes('.ctors')) ==
               len(exe.bytes('.ctors')) == (desktop_count+2)*4,

@@ -25388,3 +25388,39 @@ fell from 347864 to 346848 bytes. verify_services checked 4349 frames.
 Reviewed pair 15f553d524bc1f9b4b11bc9593ea0d3a774c3400f5334aa25fe430c869853a62.
 Include in the next combined guest run. No measured RAM or paging
 savings, guest qualification or physical tests for this change yet.
+
+### 563 — Remove fixed table startup work and defer Kit state
+
+Use a constexpr PairIndices for ScriptRun and bind each MIME header
+string at its only call site. Keep the original C++ initializers for
+Kit language, locale, timezone, log history and callbacks in separate
+local statics. Language changes must still be visible by reference.
+Do not drop either entire Kit constructor. The SPARC relocations show
+stream initialization, document ID and initial rectangle in comphelper
+and the exported LOKEditViewHistory map in sfx2.
+
+Run python3 -IB check-feature-constructors251.py LO_SOURCE and
+check-desktop-batch251.py LO_SOURCE images_colibre.zip. Sanitized
+host checks exercised the generated accessors with stand-ins, including
+unused and repeat access, all 0x110000 punctuation indices, and the
+existing host filter cases. Checked the four MIME setter literals.
+The desktop replay passed 37 paired routes with stale control rejection.
+The 508 profile uses speed flags for lok and lokhelper, private headers
+for lokhelper alone among these four and split sections for all four.
+
+Run the desktop step of suite-batch251.py with kit39's prior and
+icon archive. All 37 controls reproduced the 508 objects. Across
+the four new objects SPARC size reports text 117777 to 119708,
+data 8997 to 8869 and BSS 1041 to 608 bytes. Includes read-only data
+in text. Run desktop-relink251.sh against shared508 then refresh,
+relink and placement as in 559 with the same 511 and 516 evidence.
+Matched 20688 of 20765 inputs. Verified 4912 moved contributions per
+link and 12963 strong destinations plus weak symbols. Run verify_links
+and check_desktop_abi against 508 before and after placement. Both
+control and trial retained 101 constructors in order and the original
+destructors. Only inetmsg and scrptrun disappeared relative to 560.
+Original and placed trial hashes respectively
+40918fbbcd4bca5f0be070cbfa83982d4a70ecfdbd6c121ce45f098728c1f73f
+and 36f0e4b22f74569fb43c631bf83ad1c193fdb45ce47146c01ee06984e047287b.
+Use the refreshed placement in the next combined package. Guest
+startup, edit, first use, paging and physical verification pending.

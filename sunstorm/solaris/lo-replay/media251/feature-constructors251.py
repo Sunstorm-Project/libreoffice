@@ -22,14 +22,71 @@ tables = {
 }
 
 
-def transform(text, spec):
+
+# External access is through the original functions. Keep local statics
+# independent so a timezone lookup cannot construct language or logging data.
+optional = {
+    'sfx2/source/view/lokhelper.cxx': (
+        ('LanguageTag g_defaultLanguageTag(u"en-US"_ustr, true);','g_defaultLanguageTag',2),
+        ('LanguageTag g_loadLanguageTag(u"en-US"_ustr, true);','g_loadLanguageTag',2),
+        ('OUString g_DefaultTimezone;','g_DefaultTimezone',2),
+        ('::std::list<::std::string> g_logNotifierCache;','g_logNotifierCache',6)),
+    'comphelper/source/misc/lok.cxx': (
+        ('static LanguageAndLocale g_aLanguageAndLocale;','g_aLanguageAndLocale',4),
+        ('static std::function<bool(void*, int)> g_pAnyInputCallback;','g_pAnyInputCallback',3),
+        ('static std::function<int()> g_pMostUrgentPriorityGetter;','g_pMostUrgentPriorityGetter',2),
+        ('static std::function<void(const char*, char*, size_t)> g_pFileSaveDialogCallback;',
+         'g_pFileSaveDialogCallback',3),
+        ('static std::function<void(int)> g_pViewSetter;','g_pViewSetter',3),
+        ('static std::function<int()> g_pViewGetter;','g_pViewGetter',3)),
+}
+mime = 'tools/source/inet/inetmsg.cxx'
+pairs = 'vcl/source/gdi/scrptrun.cxx'
+sources = (*tables, *optional, mime, pairs)
+
+
+def specialize(path, text):
+    if path in tables:
+        return transform(text,tables[path])
+    if path in optional:
+        for spec in optional[path]:
+            text = transform(text,spec,local=True)
+        return text
+    if path == pairs:
+        for key in ('    PairIndices()\n', 'const PairIndices gPairIndices;'):
+            if text.count(key)!=1:
+                raise ValueError('review paired punctuation lookup')
+            text = text.replace(key, '    constexpr PairIndices()\n' if key.startswith(' ')
+                                else 'constexpr PairIndices gPairIndices;')
+        return text
+    if path != mime:
+        raise ValueError(path)
+    # All four keys are literals. Bind the original string at its sole use.
+    name = 'ImplINetMIMEMessageHeaderData'
+    start = text.index('const std::map<InetMessageMime, const char*> '+name+' =\n{\n')
+    end = text.index('\n};',start)+3
+    rows = text[start:end].splitlines()[2:-1]
+    if len(rows)!=4 or text.count(name)!=5 or text.count('std::map')!=1:
+        raise ValueError('review MIME header table')
+    text = text[:start]+text[end:]
+    for row in rows:
+        match = re.fullmatch(r'    \{ (InetMessageMime::[A-Z_]+), ("[A-Za-z-]+")\},?',row)
+        if not match or text.count(name+'.at('+match[1]+')')!=1:
+            raise ValueError(('review MIME field',row))
+        text = text.replace(name+'.at('+match[1]+')',match[2])
+    return text.replace('#include <map>\n','')
+
+
+def transform(text, spec, *, local=False):
     declaration, name, count = spec
     if text.count(declaration) != 1:
         raise ValueError(('review static declaration',name))
     start = text.index(declaration)
     end = text.index(';', start)+1
     value = text[start:end].removeprefix('static ')
-    if not value.endswith(('};','("");')):
+    if local and value!=declaration.removeprefix("static "):
+        raise ValueError(("review local state",name))
+    if not local and not value.endswith(('};','("");')):
         raise ValueError(('review initializer',name))
     token = r'\b'+name+r'\b'
     getter = 'get'+name.removeprefix('g_')+'251()'
@@ -44,12 +101,12 @@ def transform(text, spec):
 
 
 def apply(src, out, control):
-    for path, spec in tables.items():
+    for path in sources:
         data = (src/path).read_text()
         dest = out/path
         dest.parent.mkdir(parents=True,exist_ok=True)
         with dest.open('x') as stream:
-            stream.write(data if control else transform(data,spec))
+            stream.write(data if control else specialize(path,data))
 
 
 def verify_links(previous, current):
@@ -58,7 +115,7 @@ def verify_links(previous, current):
     import runpy
     ops = runpy.run_path(str(Path(__file__).with_name('stream-init251.py')))
     omitted = {('objects/'+path[:-4]+'.o','_GLOBAL__sub_I_'+Path(path).name)
-               for path in tables if path!='tools/source/inet/hostfilter.cxx'}
+               for path in sources if path not in optional and path!='tools/source/inet/hostfilter.cxx'}
 
     def read(root,mode):
         folder = root/'linked'/mode
@@ -70,9 +127,9 @@ def verify_links(previous, current):
     for mode in ('control','trial'):
         before, old_final = read(previous,mode)
         after, new_final = read(current,mode)
-        if (len(before)!=108 or len(after)!=103 or len(omitted)!=5
+        if (len(before)!=108 or len(after)!=101 or len(omitted)!=7
                 or set(before)-set(after)!=omitted or old_final!=new_final
                 or after!=[entry for entry in before if entry not in omitted]):
             raise ValueError(('review deferred desktop constructors', mode,
                               sorted(set(before)-set(after))[:7],sorted(set(after)-set(before))[:7]))
-        print(mode,'five deferred constructors, retained order and destructors verified')
+        print(mode,'seven startup constructors removed, retained order and destructors verified')

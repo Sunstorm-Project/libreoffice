@@ -169,7 +169,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in (*ops['constructors']['tables'], *ops['defaults']['units']):
+    for path in (*ops['constructors']['sources'], *ops['defaults']['units']):
         obj = 'objects/'+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
@@ -229,7 +229,7 @@ with TemporaryDirectory() as tmp:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
         if key == 'itemset':
             assert '-O2' in args and 'svl/source/items/itemset' in (here/'desktop-o2251.list').read_text().splitlines()
-        assert ('-Os' in args)==(not stock and key not in ('itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter'))
+        assert ('-Os' in args)==(not stock and key not in ('itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter','lok','lokhelper'))
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -253,10 +253,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==66 and len((out/'objects.tsv').read_text().splitlines())==33
+    assert len(seen)==74 and len((out/'objects.tsv').read_text().splitlines())==37
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Thirty-three paired routes, stale control rejection and private profile copy passed')
+    print('Thirty-seven paired routes, stale control rejection and private profile copy passed')

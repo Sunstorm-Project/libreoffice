@@ -92,3 +92,84 @@ with TemporaryDirectory() as tmp:
                         f'-DEXPECTED={1-idx}',unit,'-o',root/'filter'],check=True)
         subprocess.run([root/'filter'],check=True)
 print('Six intact initializers, changed-source rejection and both host policy paths passed')
+
+# Exercise the actual accessors with counted stand-ins. A first request
+# must not initialize unrelated state. Setters and readers share one object.
+probe = r'''
+#include <cassert>
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <list>
+#include <string>
+using UChar32=int32_t;
+using namespace std::literals;
+static int tags, locales, zones;
+struct LanguageTag {
+    std::u16string name;
+    LanguageTag(std::u16string n, bool check): name(n) {assert(check); ++tags;}
+};
+struct LanguageAndLocale {LanguageAndLocale(){++locales;}};
+struct OUString {OUString(){++zones;}};
+'''
+for path, specs in ops['optional'].items():
+    text = (src/path).read_text()
+    updated = ops['specialize'](path,text)
+    for decl,key,count in specs:
+        getter = 'get'+key.removeprefix('g_')+'251()'
+        start = updated.index('static auto& '+getter)
+        end = updated.index('\n}',start)+2
+        assert updated.count(getter)==count+1
+        probe += updated[start:end].replace('_ustr','s')+'\n'
+        try:
+            ops['specialize'](path,text+'\n'+key+';')
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(key)
+for mode in ('before','after'):
+    text = (src/ops['pairs']).read_text()
+    if mode=='after':
+        text=ops['specialize'](ops['pairs'],text)
+    probe += 'namespace '+mode+' {\n'+text[text.index('struct PairIndices'):text.index('UScriptCode getScript')]
+    probe += next(s for s in text.splitlines() if s.endswith('PairIndices gPairIndices;'))+'\n}\n'
+probe += r'''
+int main() {
+    assert(tags==0 && locales==0 && zones==0);
+    assert(!getpViewGetter251() && !getpViewSetter251());
+    int view=0;
+    getpViewSetter251()=[&](int v){view=v;};
+    getpViewGetter251()=[&]{return view;};
+    getpViewSetter251()(19);
+    assert(getpViewGetter251()()==19);
+    assert(!getpAnyInputCallback251() && !getpMostUrgentPriorityGetter251());
+    assert(!getpFileSaveDialogCallback251());
+    getlogNotifierCache251().push_back("one");
+    assert(getlogNotifierCache251().front()=="one");
+    assert(tags==0 && locales==0 && zones==0);
+    auto& tag=getdefaultLanguageTag251();
+    assert(tag.name==u"en-US" && tags==1);
+    tag.name=u"it-IT";
+    assert(getloadLanguageTag251().name==u"en-US" && tags==2);
+    assert(getdefaultLanguageTag251().name==u"it-IT" && tags==2);
+    assert(locales==0 && zones==0);
+    for(int i=0;i<3;++i){ getaLanguageAndLocale251(); getDefaultTimezone251(); }
+    assert(locales==1 && zones==1);
+    for(int i=0;i<=0x10ffff;++i)
+        assert(before::gPairIndices.getPairIndex(i)==after::gPairIndices.getPairIndex(i));
+}
+'''
+with TemporaryDirectory() as tmp:
+    exe=Path(tmp)/'features'
+    subprocess.run(['c++','-std=c++20','-O1','-Wall','-Wextra','-Werror',
+                    '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                    '-x','c++','-','-o',exe],input=probe,text=True,check=True)
+    subprocess.run([exe],check=True)
+mime = (src/ops['mime']).read_text()
+fixed = ops['specialize'](ops['mime'],mime)
+for method,field in [('SetMIMEVersion','MIME-Version'),('SetContentType','Content-Type'),
+                     ('SetContentDisposition','Content-Disposition'),
+                     ('SetContentTransferEncoding','Content-Transfer-Encoding')]:
+    start=fixed.index('void INetMIMEMessage::'+method+' ')
+    assert '"'+field+'"' in fixed[start:fixed.index('\n}',start)]
+print('Independent Kit state, punctuation lookup and four MIME fields passed')
