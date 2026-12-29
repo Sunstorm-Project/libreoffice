@@ -27450,3 +27450,65 @@ were 9456, 42166, 42310 versus 9456, 25574, 25718. Moving the interface
 checks before the baseline made both URL deltas about 25 KiB. These
 deltas are sensitive to first-use initialization and cannot establish
 a reduction in total process memory. Package and guest checks pending.
+
+### 611 — Group desktop string literals by activity at their reference sites
+
+The control is the ordered desktop link from kit 56. Its trial text,
+rodata, data.rel.ro and data matched the captured installation from
+604 byte for byte at the same offsets. The merged string seed occupies
+489111 bytes. Of 19518 records, 18610 have a relocation in one or more
+of text, data.rel.ro and data. Keep the other records too. The absence
+of such a relocation cannot prove that a literal is dispensable.
+
+Use desktop-pool251.sh with absolute paths to the ordered work directory,
+SDK usr and a fresh scratch directory, passing proof as argument four.
+Transfer proof, control.proof and the original desktop/profile/pool.bin
+to the host scratch directory. Extra relocation sections change dynamic
+symbol section numbers. Compare loaded content and normalized symbols
+before reading the reference sites. Run from media251 with inputs608
+desktop as D, run605/ram16a/capture as VM, suite604/final as STAGE and
+the scratch directory as TMP. Use a fresh copy of kit 56 placement as P.
+
+    python3 -IB desktop-pool251.py prepare "$D/trial/soffice.bin" "$TMP/proof" \
+        "$TMP/pool.bin" "$D/lookup" "$VM" "$STAGE" "$TMP/selected.bin"
+
+Train on the three opens. For each string, count the reads of distinct
+512-byte sectors containing references to it per editor. Rank by editor
+coverage then total activity within each unprotected run. Keep the
+first 1376 entries covering the historical 329 word reads, revised
+spellings and final partial record fixed. The selected seed SHA-256 is
+414b5d8b4f37fa7224d596ba5b89c7ce6fad70898f27a91ec46979072f84be09.
+18088 indices changed and 18087 records changed address.
+
+Copy selected.bin as pool.bin into a separate new cross-build output
+directory. Run the same shell command there without the fourth argument.
+Transfer the two stripped executables to TMP as control.bin and trial.bin.
+Each new executable must equal the independently reconstructed bytes.
+In each link 64421 instructions, 6601 read-only table pointers and
+345 other data pointers were checked as updated references. No new
+runtime file, extra startup code or increase in executable size.
+
+    python3 -IB desktop-pool251.py seal "$D" "$TMP" "$P/pool.json"
+    python3 -IB check-desktop-pool251.py "$TMP/pool.bin" "$P/pool.json" \
+        "$TMP/selected.bin" "$D/trial/soffice.bin" "$TMP/proof" "$VM" "$STAGE"
+
+The receipt digest is 577257865064ae4a3fd707d535cc4a722eb665e38619cf9d26faab9c858cde6e.
+Seven damaged input cases failed as required. The independent action
+partition reproduced the two launch windows for all editors. The table
+counts distinct 4 KiB pages that contain strings with at least one
+reference site in a fetched sector, including read-ahead.
+
+| Window | Calc | Writer | Draw |
+| --- | ---: | ---: | ---: |
+| Open | 116 to 37 | 119 to 43 | 116 to 36 |
+| Reopen | 117 to 55 | 119 to 63 | 116 to 63 |
+| Edit | 90 to 52 | 103 to 51 | 89 to 62 |
+| Scroll | 76 to 41 | 56 to 34 | 89 to 55 |
+| Save | 107 to 70 | 109 to 66 | 107 to 75 |
+| Exit | 97 to 53 | 91 to 54 | 92 to 60 |
+
+No increase in the model for either alignment of 8 KiB pairs or at
+thresholds of two, four or eight summed sector reads. A fetched sector
+can contain unused references. Actual repeated launch bytes overlapping
+the original seed totaled 7038433 across the six windows. No inference
+of new paging, working set or hardware performance from this model.
