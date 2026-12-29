@@ -25010,3 +25010,49 @@ Batch, function-text, suggestions and addin-text checks passed including
 No guest RAM or paging credit. In the integrated run cover plain editing,
 first and repeated completion, function wizard enumeration, translated
 tips, optional provider failure, saving, reopening and shutdown.
+
+### 553–554 — Integrated startup, panel, desktop and Calc build
+
+Built e2c8b015bdc2bd4a36fe5aebc57ccc8d3239ad4a with the archived 508
+inputs, prior source 3a18629d60e8b36820f62a896539eed28528bb6e and
+the 549 private service. First run suite-batch251.py prepare and build
+without placement (553), then desktop-runs251.py refresh, relink and
+placement as in 535. Prepare again with --placement and build (554).
+Kit manifest digests, first unplaced then placed, are
+
+    6523adbdcb758238ec9f97a5daf95c7c766ce07a486e84d64be19af600fafb54
+    32dc9b2315ba50f4e9893af30c35b7c14d273571acf4d66a4c5572e0c86302a7
+
+The second build reproduced both unplaced and both ordered links.
+1459 contributions moved. The control and trial checks covered 73867
+and 73889 code contributions, with 12963 strong destinations and weak
+symbols checked. The ordered trial executable SHA-256 before staging
+was 0ffbe971a0326ef712c157ea27522fe27388c704864d17c4229a8341fbdf4111.
+It grew from 48999808 to 49139080 bytes versus 545, including 131040
+additional read-only bytes. The visible Calc link matched 552.
+
+Run startup-batch251.py combined, check-suite-stage251.py, and
+suite-stage251.py with the verified private service as in 549.
+At e2c8b015b the last command raised TypeError in check-local-classes251.py
+because the runtime prefix image overwrote the numeric relocation
+prefix before the independent address check. With the verifier variable
+renamed, the identical kit and returned files passed the full stage.
+The 3584 input hashes agreed with the independently computed receipt.
+The runtime lookup model reduced all 140 comparisons. For the 29
+providers, isolated comparisons fell from 34037 to 25277. These are
+models. They do not measure guest CPU, RAM, disk reads or latency.
+
+package-ufs251.py --iso checked 3226 files and owner execute bits.
+The final SHA256SUMS digest is
+be91c19615a1bf5aef1b65553fe74803740b0e5fab98cf79ffebb6c1dc4a487d.
+The native plugin input still matched 545. The installed plugin differed
+from 547, so run check-panel-addresses251.py with the 547 and 554 final
+directories. All changed words were explained by the same symbols and
+offsets in the relocated executable. There were 189 .data.rel.ro targets,
+21 .got, 36 SPARC .plt pairs and two .data targets. All other bytes
+matched. Single high-bit flips in the first byte of .text, .rodata,
+.plt, .got, .data, .data.rel.ro and at .plt + 244 were each rejected.
+The launcher matched and the only exercise script change was including
+stockCorrections251 in the diagnostic filter. Register 554 for the
+same indexed Calc reference without changing the expected pixels.
+Guest qualification and physical verification remain separate.
