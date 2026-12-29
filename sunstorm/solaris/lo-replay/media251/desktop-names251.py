@@ -531,6 +531,8 @@ def rebind(prior, order, current, output, *, cache=False, same_symbols=False, me
         imports = {'FcStrList'+n for n in ('Create','First','Next','Done')}
         if b'execAdvice251 %lu' in after.b:
             imports.add('madvise')
+        if b'SST251_DEP_RANDOM' in after.b:
+            imports.update(('dladdr','dlclose','strrchr'))
         gained = changes(b-a, imports)
         probes['stage']['cache_exports'](lost,gained)
     elif script_runs:

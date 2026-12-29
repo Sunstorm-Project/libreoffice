@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise linked text exchanges independently of a guest or target SDK."""
+from itertools import zip_longest
 from pathlib import Path
 from random import Random
 import runpy
@@ -8,7 +9,7 @@ ops = runpy.run_path(str(Path(__file__).with_name('desktop-runs251.py')))
 refine, augment = ops['refine'], ops['augment']
 
 
-def verify(sizes, blocks, phases, fixed, rounds, distant=0, *, vacancies=False, grouped=False):
+def verify(sizes, blocks, phases, fixed, rounds, distant=0, *, vacancies=False, grouped=False, coordinated=False):
     base = 4096
     rows = []
     for size in sizes:
@@ -42,13 +43,28 @@ def verify(sizes, blocks, phases, fixed, rounds, distant=0, *, vacancies=False, 
         return [sum(bool(bits & scope) for (w,_),bits in visits.items() if w == width)
                 for scope in sorted(set(scopes)) for width in ((4096,0),(8192,0),(8192,4096))]
 
-    before = counts(order)
+    initial = before = counts(order)
     for step in range(rounds+distant):
         order = refine(rows,order,activity,wide,fixed,3,distant=step >= rounds, vacancies=vacancies, grouped=grouped)
         assert sorted(order) == list(range(len(rows)))
         after = counts(order)
         assert all(x <= y for x,y in zip(after,before,strict=True))
         before = after
+    if coordinated:
+        state = ops['balances'](rows,order,wide,phases)
+        for grouped in (False,True):
+            for far in (False,True):
+                order = refine(rows,order,activity,wide,fixed,3,distant=far,grouped=grouped,savings=state)
+                assert sorted(order) == list(range(len(rows)))
+                after = counts(order)
+                assert all(x <= y for x,y in zip(after,initial,strict=True))
+                assert sum(after) <= sum(before)
+                rebuilt = ops['balances'](rows,order,wide,phases)
+                for actual,want in zip(state,rebuilt,strict=True):
+                    assert actual.available == want.available
+                    assert all(a == b for a,b in zip_longest(
+                        actual.planes,want.planes,fillvalue=0))
+                before = after
     return order
 
 
@@ -106,12 +122,41 @@ for _ in range(12):
     sizes = [rng.choice((128,256,512,768,1024,1536,4608)) for _ in range(70)]
     blocks = {i:{0:1<<rng.randrange(279),size-4:1<<rng.randrange(279)}
               for i,size in enumerate(sizes) if rng.randrange(6)}
-    verify(sizes,blocks,phases,{2,5,9},3)
+    verify(sizes,blocks,phases,{2,5,9},3,coordinated=True)
     verify(sizes,blocks,phases,{2,5,9},3,1,grouped=True)
     verify(sizes,blocks,phases,{2,5,9},3,1,vacancies=True)
 for _ in range(4):
     sizes = [512]*360
     blocks = {i:{0:1<<rng.randrange(279)} for i in range(len(sizes))}
-    verify(sizes,blocks,phases,{11,30,55},2,3)
+    verify(sizes,blocks,phases,{11,30,55},2,3,coordinated=True)
     verify(sizes,blocks,phases,{11,30,55},2,3,grouped=True)
-print('Distant and grouped exchanges, unequal runs, protected operations, pinned and split sections passed')
+# Strict exchanges stall after one swap. The second exchange can spend
+# a saving on one window to improve other windows on the same grid.
+phases = {n:255<<(8*(n-1)) for n in range(1,32)}
+blocks = {i:{0:v} for i,v in enumerate([4,11,1,7,3,14,10,13])}
+args = ([2048]*8,blocks,phases,{0,2,4,6},2)
+assert verify(*args) == [0,7,2,3,4,5,6,1]
+assert verify(*args,coordinated=True) == [0,7,2,3,4,1,6,5]
+
+# Exercise carry and borrow independently of the section planner.
+for _ in range(10):
+    pages = {i:rng.getrandbits(131) for i in range(41)}
+    expected = [sum((bits>>i)&1 for bits in pages.values()) for i in range(131)]
+    budget = ops['Savings'](pages,{},3)
+    for step in range(25):
+        available = sum(1<<i for i,c in enumerate(expected) if c and i>=2)
+        assert budget.available == available
+        spending = rng.getrandbits(131) & available
+        gain = rng.getrandbits(131) & ~spending
+        budget.change(gain, spending)
+        budget.refresh()
+        for i in range(131):
+            expected[i] += ((gain>>i)&1) - ((spending>>i)&1)
+            assert expected[i] == sum(((v>>i)&1)<<j for j,v in enumerate(budget.planes))
+try:
+    ops['Savings']({0:3},{0:3,1:1},0)
+except ValueError:
+    pass
+else:
+    raise AssertionError('accepted overspent interval')
+print('Strict and coordinated placement, protected intervals and page accounting passed')

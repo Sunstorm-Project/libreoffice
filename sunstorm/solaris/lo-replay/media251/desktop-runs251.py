@@ -35,7 +35,64 @@ def distant_pairs(peers):
             yield min(i,j), max(i,j)
 
 
-def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacancies=False, grouped=False):
+def visits(rows, order, blocks):
+    """Page intervals for the three grids, including fixed and split inputs."""
+    pos = rows[0][0]
+    single = defaultdict(int)
+    for item in order:
+        for off, bits in blocks.get(item, {}).items():
+            single[(pos+off)//4096] |= bits
+        pos += rows[item][1]
+    aligned, shifted = defaultdict(int), defaultdict(int)
+    for page, mask in single.items():
+        aligned[page//2] |= mask
+        shifted[(page+1)//2] |= mask
+    return single, aligned, shifted
+
+
+class Savings:
+    """Each bit tracks one interval. Store its page saving in binary planes."""
+    def __init__(self, before, after, protected):
+        self.planes = []
+        self.protected = protected
+        for bits in before.values():
+            self.change(bits, 0)
+        for bits in after.values():
+            self.change(0, bits)
+        self.refresh()
+
+    def refresh(self):
+        available = 0
+        for plane in self.planes:
+            available |= plane
+        self.available = available & ~self.protected
+
+    def change(self, gained, spent):
+        # A bit cannot be both gained and spent in one exchange.
+        i = 0
+        while gained or spent:
+            if i == len(self.planes):
+                if spent:
+                    raise ValueError('interval page budget exceeded')
+                self.planes.append(0)
+            plane = self.planes[i]
+            self.planes[i] ^= gained | spent
+            gained &= plane
+            spent &= ~plane
+            i += 1
+
+
+def balances(rows, order, blocks, phases):
+    # Keep every operation and complete editor's page count at least as
+    # good as the strict pass. For the finer windows the original linked
+    # image is the ceiling, independently per interval and alignment.
+    protected = (1 << (len(phases)+3))-1
+    before = visits(rows, range(len(rows)), blocks)
+    after = visits(rows, order, blocks)
+    return [Savings(a,b,protected) for a,b in zip(before,after,strict=True)]
+
+
+def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacancies=False, grouped=False, savings=None):
     # Interval sets on both affected pages have a constant union. A change
     # in the intersection therefore gives the exact change in page visits.
     positions = defaultdict(list)
@@ -130,25 +187,34 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacanc
                 continue
             old = pages[a] & pages[b]
             new = (x | right) & (y | left)
-            if new & ~old:
+            if new & ~old and (not savings or new & ~old & ~savings[0].available):
                 continue
             score = old.bit_count() - new.bit_count()
+            if score < 0:
+                continue
+            delta = [(old & ~new, new & ~old)] if savings else []
             # Each origin pairs the moved page with a different
             # neighbor. If both runs share a pair its union is fixed.
             for shift in (0, 1):
                 peer = ((a+shift)^1)-shift
                 if peer == b:
+                    if savings:
+                        delta.append((0,0))
                     continue
                 p = pages.get(peer, 0)
                 q = pages.get(((b+shift)^1)-shift, 0)
                 old = (pages[a] | p) & (pages[b] | q)
                 new = (x | right | p) & (y | left | q)
-                if new & ~old:
+                gain = old.bit_count() - new.bit_count()
+                if gain < 0 or (new & ~old and
+                        (not savings or new & ~old & ~savings[shift+1].available)):
                     score = 0
                     break
-                score += old.bit_count() - new.bit_count()
+                if savings:
+                    delta.append((old & ~new, new & ~old))
+                score += gain
             if score:
-                choice = (-score,a,b,lo,hi,first,last)
+                choice = (-score,a,b,lo,hi,first,last,delta)
                 # Only one exchange can win for any pair of pages.
                 changes[a,b] = min(choice, changes.get((a,b), choice))
     # A later swap must not change either neighbor used in the score.
@@ -156,9 +222,17 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacanc
     # equal-byte runs need not contain equal numbers of sections.
     replacements = {}
     taken = set()
-    for _,a,b,lo,hi,first,last in sorted(changes.values()):
+    for _,a,b,lo,hi,first,last,delta in sorted(changes.values()):
         if a in taken or b in taken:
             continue
+        if savings:
+            # Other disjoint exchanges can still spend the same saving.
+            pairs = list(zip(savings, delta, strict=True))
+            if any(cost & ~budget.available for budget,(_,cost) in pairs):
+                continue
+            for budget,(gain,cost) in pairs:
+                budget.change(gain,cost)
+                budget.refresh()
         taken.update((a-1,a,a+1,b-1,b,b+1))
         # Commit only the exchanged inputs. Preserve the relative order
         # of all other inputs and the exact byte length of each span.
@@ -322,6 +396,11 @@ def arrange(reference, current, guest, output):
     for distant in (False, True):
         order = refine(rows, order, activity, enriched, fixed, 3,
                        distant=distant, grouped=True)
+    savings = balances(rows, order, enriched, phases)
+    for grouped in (False, True):
+        for distant in (False, True):
+            order = refine(rows, order, activity, enriched, fixed, 3,
+                           distant=distant, grouped=grouped, savings=savings)
     validate(rows, order, blocks, phases)
     # Keep absent selectors in their original positions for future builds.
     for slot,item in enumerate(order):

@@ -24653,3 +24653,36 @@ process-use251.py on both real 538 captures reproduced the archived
 reports exactly. The new entry object cross-compiled for SPARC v7 with
 the 2.5.1 headers. Full relink and target testing are pending. This
 option did not participate in 538 and has no measured savings.
+
+### 544 — Coordinated desktop text placement and direct import checks
+
+After strict equal-byte exchanges compute the page savings separately
+for every interval on the 4 KiB grid and both 8 KiB origins. A later
+exchange can spend savings only on the matching interval and grid.
+Require nonnegative total gain per grid, protect whole operations
+and editor counts, and recheck available savings before applying
+disjoint exchanges. Recount every interval independently from the
+original recorded entry offsets. Preserve pinned and split positions.
+
+Run check-desktop-runs251.py in media251. Tests include a pair that
+stalls with strict exchanges, recomputation from scratch, randomized
+layouts, carry, borrow and exhausted savings. Replaying the 514
+reference against itself reduced the short window 4 KiB sum from
+322158 under the previous pass to 319202. All 18 aggregate counts fell.
+
+The first unplaced 4812ce55d build stopped at check_desktop_abi after
+both desktop links. Compare the new control and trial against 537.
+The only added imports were strrchr from libc.so.1 and dladdr and
+dlclose from libdl.so.1. Both providers already belonged to the link.
+All three are undefined global functions with default visibility and
+version index 1. Weak imports were unchanged. The old check rejected
+the resulting binary and the updated check passed on that same input.
+Keep the exact imports and independent name transition check.
+
+Use the unplaced links for layout only. Repeat the 535 refresh, relink
+and placement with the 514 profile. The transferred model matched
+20704 of 20765 observed inputs by selector and size. Short 4 KiB
+intervals totaled 322507 before and 318641 after. The two links moved
+1405 contributions each. Both checked all 12963 strong destinations
+and weak symbols. Rebuild with the placement receipt before staging.
+These are code layout results. No RAM or paging savings are inferred.
