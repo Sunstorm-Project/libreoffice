@@ -27290,3 +27290,41 @@ retained 31234 bytes versus 35688. Reverse name visits fell from 32 to
 zero across the 30 handles. After expansion both retained 29322 bytes.
 These are fixture allocations. Integrated guest and physical working
 set effects remain unmeasured.
+
+### 607 — Compact UNO interface ancestry and reuse name hashes
+
+For direct queryInterface walks store a single parent in the row. Only
+multiple inheritance requires a separate list with span and cached miss.
+Use the saved hash to split chains during growth and reject mismatched
+names before comparing strings. A hash match still needs exact equality.
+Keep the publication check after each unlocked provider call.
+
+Run bench-query-bases251.py with the 604 kit's uno508/program and
+current directory as the previous code. Both sides use lookupRun.
+Run check-query-bases251.py --binary with that program and the original
+cppuhelper/source. Repeat the 606 UNO batch, including the header-based
+walks, and compare the XML managers against 604. The isolated build
+again printed the two missing Git repository diagnostics. The 26-unit
+control, interface checks and both registry comparisons passed.
+Preserve the historical recipe archive described in 568.
+
+A trial using three-word rows reduced full host storage to 66120 bytes
+but added .div to the SPARC helper. The dependency check rejected it.
+Disassembly showed division in find, walk, describe and lookup. Keep
+a four-word row with the hash. No new import was needed. SPARC size
+reported text 193485 to 192564 and data 27004 to 26980 bytes for
+typemanager.o, with BSS unchanged at 1022.
+
+| Host graph only | 604 | 607 |
+| --- | ---: | ---: |
+| Retained bytes after 512 queries | 30048 | 27856 |
+| Peak bytes after 1024 queries | 74948 | 65268 |
+| Retained bytes after 1727 queries | 81856 | 80368 |
+| Full pair name comparisons | 5801530 | 4049815 |
+
+The installed registry and header tests covered 2984256 and 2973900
+pairs respectively, with 1231 and 1229 inherited hits. Forced collisions,
+hash failures, deep single chains above a branch, width overflow, retry
+and concurrent growth passed. Warm walks allocated nothing. The full
+binary walk still read 1727 interface descriptions. These figures do
+not establish lower guest registry I/O, paging or hardware RAM usage.

@@ -276,6 +276,41 @@ int main() {
     catch(std::invalid_argument const&) {}
     doubled[8]={7};
     assert(narrow.lookup(8,1,narrowOffset) && narrowOffset==0);
+    // A single-parent run can inherit a wide branch. The next sibling
+    // starts after the entire inherited span, including implicit roots.
+    Parents chain{{},{0},{0,0,1}};
+    for (int i=3; i<260; ++i) chain.push_back({i-1});
+    chain.push_back({0});
+    chain.push_back({259,260,259});
+    Graph nested({&chain,nullptr});
+    offset=11;
+    assert(nested.lookup(261,260,offset) && offset==11+3*sizeof(void*));
+    offset=11;
+    assert(nested.lookup(261,1,offset) && offset==11+2*sizeof(void*));
+    // Rehashing a previously published name would throw. Splitting
+    // colliding chains must use only the hash saved on insertion.
+    struct SplitHash {
+        int& failure() const { static int key=0; return key; }
+        size_t operator()(int key) const {
+            if (key==failure()) throw std::runtime_error("hash");
+            return (key%2)*16;
+        }
+    };
+    Parents split(34,{0});
+    int visits=0;
+    sst_query251::Bases<int,sal_IntPtr,Provider,SplitHash> partition({&split,&visits});
+    for (int i=1;i<=16;++i) assert(!partition.lookup(i,1,offset));
+    SplitHash{}.failure()=9;
+    assert(!partition.lookup(17,1,offset));
+    SplitHash{}.failure()=18;
+    try { partition.lookup(18,1,offset);assert(false); }
+    catch(std::runtime_error const&) {}
+    SplitHash{}.failure()=0;
+    for (int i=1;i<=16;++i) assert(!partition.lookup(i,1,offset));
+    assert(visits==17);
+    for (int i=1;i<=33;++i) assert(!partition.lookup(i,1,offset));
+    for (int i=33;i>0;--i) assert(!partition.lookup(i,1,offset));
+    assert(visits==33);
     // A deep shared diamond must take work proportional to the graph.
     Parents shared{{},{0},{0}};
     for (int i=2;i<=30;++i) shared.push_back({i,i});
