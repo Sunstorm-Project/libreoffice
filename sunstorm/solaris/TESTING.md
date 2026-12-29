@@ -26451,3 +26451,31 @@ were byte-identical to 585. The three additions were print3, printdlg
 and genprnpsp. Both links moved 5127 contributions and checked 12963
 strong destinations plus weak symbols. The ordered trial soffice.bin
 SHA-256 was 8c0b7972e7c4935036f0630e2257adc16440eb18c13710b1a26a557b15fbe10f.
+
+### 589 — Integrated document storage and print package
+
+Repeat 586 with the placement in 588 and revision 27727c696.
+Kit SHA-256 0f61d2f50c4630f9f32f396caa5fa694ea0086aa2b0ea6e54f5bc2b895b1ccb6.
+All 52 object pairs matched. The 73843 text spans and 39316 constant
+spans passed verification. The xstor digest matched 587.
+
+The initial editor ABI check rejected two removed destructor aliases
+of the OUString to size_t hash table. Each 586 executable had one
+104-byte weak body at a shared address for D1 and D2. No other export
+or import changed relative to 586. None of the 240 ELF files in its
+program directory imported either alias. Require both exact names in
+the transition from 508. Removing either expected name from the delta
+or adding an unreviewed name failed for both modes. Both executables
+from the fresh sealed build matched the rejected run byte for byte.
+
+Run startup-batch251.py combined, check-suite-stage251.py and
+suite-stage251.py, then check-panel-addresses251.py against 586.
+Staging passed the private weak binding and consumer checks, 157
+private addresses, 992 changed chains and 2873 relative branches in
+11 libraries at two load biases. The same 403 panel targets and both
+launcher scripts matched 586. Of 3226 files, 61 changed. Only two
+file sizes changed. soffice.bin shrank by 824 bytes and libxstor.so
+grew by 208. Manifest SHA-256
+146331f9a8148e9f168687f25e98d90a5e8aa430fdef5370904c4bb5f228bf38.
+These are file sizes. Guest and hardware working sets, paging, response
+times, visual checks and real print submission remain unmeasured.
