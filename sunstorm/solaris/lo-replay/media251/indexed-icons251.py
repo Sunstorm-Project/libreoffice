@@ -1,5 +1,6 @@
 from pathlib import Path
 import argparse
+from hashlib import sha256
 cli=argparse.ArgumentParser()
 cli.add_argument('--source-only',type=Path,metavar='SOURCE_ROOT')
 cli.add_argument('--control',action='store_true',help='reconstruct the archived 508 source for comparison')
@@ -52,6 +53,38 @@ else:
     s=once(s,marker,'''    if(dynamic_cast<IndexedIcons251*>(getCurrentIconSet().maNameAccess.get()))
         return indexedLink251(rLinkHash,rIconName);
 '''+marker)
+    # Only prune candidates when both the archive and the alias directory
+    # prove they cannot exist. A path without a file extension can be
+    # truncated at a dot in a directory by getNameNoExtension.
+    begin=s.index('    std::vector<OUString> sPaths;')
+    end=s.index('    return sPaths;',begin)
+    if sha256(s[begin:end].encode()).hexdigest()!='bb98c54debb342a814f2725fc7654aeb3349f53674fc56dec281dc661a9f2a22':
+        raise ValueError('review upstream image path ordering')
+    s=once(s,s[begin:end],'''    std::vector<OUString> sPaths;
+    const bool pngOnly = indexedPngOnly251 && !indexedSvgLinks251 &&
+        dynamic_cast<IndexedIcons251*>(getCurrentIconSet().maNameAccess.get());
+    auto append = [&](const OUString& candidate) {
+        const auto& real = getRealImageName(candidate);
+        if (pngOnly && real.endsWith(".png"))
+            sPaths.push_back(real);
+        else
+        {
+            OUString base = getNameNoExtension(real);
+            sPaths.emplace_back(base + ".png");
+            if (!pngOnly)
+                sPaths.emplace_back(base + ".svg");
+        }
+    };
+    const sal_Int32 slash = name.lastIndexOf('/');
+    if (slash != -1)
+    {
+        const bool extension = name.lastIndexOf('.') > slash;
+        for (const OUString& locale : rLanguageTag.getFallbackStrings(true))
+            if (!pngOnly || !extension || possibleLocale251(locale))
+                append(createPath(name, slash, locale));
+    }
+    append(name);
+''')
 # Keep at most two scale caches per style. Live widgets retain their
 # Bitmap handles when the image tree releases its own reference.
 s=once(s,'    IconCache& rIconCache = getIconCache(rParameters);',

@@ -27,6 +27,12 @@ using sal_uInt64 = unsigned long long;
 struct OUString : std::string {
     using std::string::string;
     OUString(const std::string& s):std::string(s){}
+    int lastIndexOf(char c) const {return static_cast<int>(rfind(c));}
+    operator std::u16string_view() const {
+        static thread_local std::u16string temp;
+        temp.assign(begin(),end());
+        return temp;
+    }
     bool endsWith(const char* s) const { return ends_with(s); }
     static OUString fromUtf8(std::string_view s) { return OUString(std::string(s)); }
     int getLength() const { return int(size()); }
@@ -67,6 +73,27 @@ struct File {
 };
 }
 LOOKUP
+using sal_Int32 = int;
+struct IndexedIcons251 {
+    bool enabled=true;
+    IndexedIcons251* get() {return enabled ? this : nullptr;}
+    IndexedIcons251& getCurrentIconSet() {return *this;}
+    IndexedIcons251& maNameAccess=*this;
+    std::map<OUString,OUString> links;
+    const OUString& getRealImageName(const OUString& name) {
+        return indexedLink251(links,name);
+    }
+    OUString createPath(const OUString& name, int pos, const OUString& loc) {
+        return name.substr(0,pos+1)+loc+name.substr(pos);
+    }
+    struct LanguageTag {
+        std::vector<OUString> tags;
+        const auto& getFallbackStrings(bool) const {return tags;}
+    };
+    std::vector<OUString> getPaths(OUString const& name, LanguageTag const& rLanguageTag) {
+        GENERATED_PATHS
+    }
+};
 struct Index {
     osl::File file;
     std::mutex lock;
@@ -78,9 +105,31 @@ int main(int argc, char** argv) {
     index.file.data.open(argv[1],std::ios::binary);
     std::map<OUString,OUString> links;
     assert(!indexedSvgLinks251);
+    IndexedIcons251 tree;
+    assert(possibleLocale251(u"") && possibleLocale251(u"foo/bar") &&
+           possibleLocale251(u"xy.z") && possibleLocale251(u"\u00e9"));
+    if(std::string_view(argv[1]).ends_with("images_colibre.zip")) {
+        IndexedIcons251::LanguageTag english{{"en-US","en"}};
+        auto paths=tree.getPaths("cmd/sc_missing-icon-251.png",english);
+        assert(paths.size()==1 && paths[0]=="cmd/sc_missing-icon-251.png");
+        tree.enabled=false;
+        paths=tree.getPaths("cmd/sc_missing-icon-251.png",english);
+        assert(paths.size()==6 && paths[0]=="cmd/en-US/sc_missing-icon-251.png" &&
+               paths[3]=="cmd/en/sc_missing-icon-251.svg" &&
+               paths[5]=="cmd/sc_missing-icon-251.svg");
+        tree.enabled=true;
+    }
     OUString name;
     std::string_view entry;
     while(std::getline(std::cin,name)) {
+        if(name.at(0)=='?') {
+            auto pos=name.find('/');
+            OUString loc=name.substr(1,pos-1);
+            auto paths=tree.getPaths(name.substr(pos+1),{{loc}});
+            assert(paths.size()==2);
+            std::cout<<paths.front()<<'\n';
+            continue;
+        }
         if(name.at(0)=='-') {
             char kind=name.at(1);
             name.erase(0,2);
@@ -127,9 +176,26 @@ int main(int argc, char** argv) {
     }
 }
 '''
-with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as z:
+def exercise(archive):
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as z:
+        run(tmp,z,archive)
+
+
+def run(tmp,z,archive):
     subprocess.run([sys.executable, here/'icon-index251.py',archive],cwd=tmp,check=True)
-    program = '#include <iostream>\n'+fixture.replace('LOOKUP',lookup).replace('READER',reader)
+    source=Path(tmp)/'vcl/source/image/ImplImageTree.cxx'
+    source.parent.mkdir(parents=True)
+    if len(sys.argv)>2:
+        source.write_bytes((Path(sys.argv[2])/'vcl/source/image/ImplImageTree.cxx').read_bytes())
+    else:
+        source.write_bytes(subprocess.check_output(
+            ['git','show','HEAD:vcl/source/image/ImplImageTree.cxx'],cwd=here))
+    subprocess.run([sys.executable,'-IB',here/'indexed-icons251.py','--source-only',tmp],
+                   cwd=tmp,check=True)
+    generated=(Path(tmp)/'ImplImageTree251.cxx').read_text()
+    paths=generated[generated.index('    std::vector<OUString> sPaths;'):
+                    generated.index('    return sPaths;')+len('    return sPaths;')]
+    program = '#include <iostream>\n'+fixture.replace('LOOKUP',lookup).replace('READER',reader).replace('GENERATED_PATHS',paths)
     subprocess.run(['c++','-std=c++20','-fsanitize=address,undefined','-x','c++','-','-lz','-o','check'],
                    cwd=tmp,input=program.encode(),check=True)
     names = [n for n in z.namelist() if n.endswith('.png')]
@@ -159,12 +225,51 @@ with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as z:
                             absent.add(b'-'+kind+candidate)
     assert absent
     requests.extend(sorted(absent))
+    localized=[]
+    for key in sorted(set(aliases)|{n.encode() for n in names}):
+        parts=key.rsplit(b'/',2)
+        if len(parts)==3 and all(parts) and key.endswith(b'.png'):
+            folder,locale,leaf=parts
+            requests.append(b'?'+locale+b'/'+folder+b'/'+leaf)
+            localized.append(aliases.get(key,key)+b'\n')
     result = subprocess.run(['./check',archive],cwd=tmp,input=b'\n'.join(requests)+b'\n',
                             stdout=subprocess.PIPE,check=True)
     payload = b''.join(z.read(n) for n in names)
-    assert result.stdout == b''.join(target+b'\n' for target in aliases.values()) + payload
+    assert result.stdout == b''.join(target+b'\n' for target in aliases.values()) + payload + b''.join(localized)
+    print(len(localized),'directory and alias candidates passed')
     print(len(aliases), 'aliases and', 2*len(names)+len(absent), 'missing requests passed')
     print(len(names), 'PNGs,', len(payload), 'bytes and six error cases passed')
+
+exercise(archive)
+
+# Exercise every nonempty size mask in two buckets with other sizes
+# missing before and after it. Include a common link, localized directories,
+# shared targets, and a one-size-only alias that must not match other sizes.
+with tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)/'sparse.zip'
+    with zipfile.ZipFile(path,'w') as z:
+        for mask in range(1,8):
+            for i,prefix in enumerate(('cmd/sc_', 'cmd/lc_', 'cmd/32/')):
+                if mask & (1<<i):
+                    z.writestr(prefix+str(mask)+'.png',bytes([mask,i]))
+        z.writestr('cmd/ko/sc_1.png',b'localized')
+        z.writestr('cmd/1.png',b'plain')
+        z.writestr('links.txt',b'cmd/sc_alias.png cmd/sc_7.png\n'
+                   b'cmd/lc_alias.png cmd/lc_7.png\ncmd/sc_more.png cmd/sc_7.png\n')
+    exercise(path)
+
+# A valid ZIP can exceed the new 16-bit payload directory. Reject it
+# before publishing any header even when all individual entries fit.
+with tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)/'too-many.zip'
+    with zipfile.ZipFile(path,'w') as z:
+        for i in range(65535//9+1):
+            z.writestr(f'cmd/sc_{i}.png',b'x')
+        z.writestr('links.txt',b'')
+    fail=subprocess.run([sys.executable,'-IB',here/'icon-index251.py',path],
+                        cwd=tmp,stderr=subprocess.PIPE)
+    assert fail.returncode and b'icon directory exceeds index limits' in fail.stderr
+    assert not (Path(tmp)/'icon-index251.hxx').exists()
 
 # The narrow length field must never silently wrap or produce a partial header.
 with tempfile.TemporaryDirectory() as tmp:

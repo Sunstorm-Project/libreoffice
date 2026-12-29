@@ -26687,3 +26687,37 @@ These counts include read-ahead. Sampled brk rose from 2240 KiB after
 the ordinary formula to 2984 after the last repeat and 3360 at save.
 Those samples cannot attribute retained heap to individual providers.
 This diagnostic establishes neither RAM savings nor physical performance.
+
+### 594 — Share command icon names and avoid impossible image paths
+
+In media251 run the following with the sealed 589 images_colibre.zip
+and the upstream tree. Omit the second argument in a Git checkout to
+read the upstream translation unit from HEAD.
+
+    python3 -IB check-indexed-icons251.py "$archive" "$source"
+
+The native UI and desktop batch both generate the directory and reader.
+Keep the archived control intact. The trial stores each command stem once
+per kind and format across sc_, lc_ and 32/. A membership mask preserves
+holes and separate payload ranges retain size-specific ZIP offsets, CRCs
+and alias targets. Only a matching entry needs its payload. The installed
+archive is unchanged. Counting arrays and group fields before linker
+padding, the 589 generator produced 189766 bytes and this one 143657.
+The additional indirection can touch separate pages for names and payloads.
+The difference of 46109 bytes is a table size change only.
+
+Include both aliases and images when computing the language filter.
+Only a clear bit can exclude a directory. For the packaged PNG-only
+index a missing English command with en-US and en candidates produced
+one path. The non-indexed case retained six in the original order.
+Keep probing non-ASCII, dotted and compound locales and names without a
+leaf extension. Review upstream path changes before regenerating.
+
+Host ASan and UBSan exercised the generated path routine and indexed
+reader with fixture strings, file access and language settings. All
+4538 PNGs (2350321 bytes), 2393 aliases, 3658 nested path candidates,
+12910 misses and six error paths passed. The sparse archive exercised
+all seven size combinations and localized entries. Both an oversized
+entry and a payload directory over 65535 bytes failed before header
+publication. The SPARC object, integrated link, display and paging
+comparison remain pending with the next larger batch.

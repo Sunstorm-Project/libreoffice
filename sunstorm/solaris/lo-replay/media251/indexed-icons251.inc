@@ -31,18 +31,26 @@ std::string_view lookup251(char kind, const OUString& path) {
         else if(cmp>0) lo=mid+1;
         else {
             const auto code=rtl_crc32(0,stem.data(),stem.size());
-            const auto slot=g.first+code%g.count;
+            const auto bucket=code%g.count;
+            const auto slot=g.payload+bucket;
             if(!(masks251[slot] & (1u<<((code>>24)&7)))) return {};
-            const auto* p=entries251+offsets251[slot];
-            while(p<entries251+offsets251[slot+1]) {
-                const auto* payload=p+1+p[0];
-                if(p[0]==stem.size() && !std::memcmp(p+1,stem.data(),stem.size())) {
-                    if(kind=='I')
-                        return {reinterpret_cast<const char*>(payload),9};
-                    const auto* target=aliases251+((unsigned(payload[0])<<8)|payload[1]);
-                    return {reinterpret_cast<const char*>(target+1),target[0]};
+            const auto* p=names251+offsets251[g.first+bucket];
+            const auto* end=names251+offsets251[g.first+bucket+1];
+            unsigned offset=payloads251[slot];
+            while(p<end) {
+                const bool present=!g.bit || (*p++ & g.bit);
+                const unsigned length=*p++;
+                if(present) {
+                    if(length==stem.size() && !std::memcmp(p,stem.data(),length)) {
+                        const auto* payload=entries251+offset;
+                        if(kind=='I')
+                            return {reinterpret_cast<const char*>(payload),9};
+                        const auto* target=aliases251+((unsigned(payload[0])<<8)|payload[1]);
+                        return {reinterpret_cast<const char*>(target+1),target[0]};
+                    }
+                    offset+=kind=='I' ? 9 : 2;
                 }
-                p=payload+(kind=='I' ? 9 : 2);
+                p+=length;
             }
             break;
         }
@@ -66,6 +74,18 @@ template<class Links> const OUString& indexedLink251(Links& links,const OUString
             return *link;
     return name;
 }
+// A clear bit rules out both images and aliases. A collision can only
+// cause an extra exact probe. Keep unusual and non-ASCII paths intact.
+bool possibleLocale251(std::u16string_view locale) {
+    if(locale.empty()) return true;
+    unsigned code=0;
+    for(char16_t c : locale) {
+        if(c>127 || c==u'/' || c==u'.') return true;
+        code=(code*31+c)&255;
+    }
+    return localeBits251[code/8] & (1u<<(code%8));
+}
+
 class IndexedIcons251 final : public cppu::WeakImplHelper<container::XNameAccess> {
     osl::File file;
     std::mutex lock;

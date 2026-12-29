@@ -45,51 +45,101 @@ for k,v in sorted(records.items()):
         prefix+=stem[:3]
         stem=stem[3:]
     groups.setdefault((kind,png,prefix),[]).append((stem,v))
-buckets=[]
+# The three command sizes share spellings, but a size can have an image,
+# a link, or neither. Keep the payloads in separate runs so a lookup only
+# reads descriptors for the requested size. Directory ordering stays exact.
+sizes=(b'cmd/sc_', b'cmd/lc_', b'cmd/32/')
+families={}
+for key,items in sorted(groups.items()):
+    kind,png,prefix=key
+    family=(kind,png,sizes if prefix in sizes else (prefix,))
+    families.setdefault(family, {})[key]=items
+
 masks=[]
 directories=bytearray()
-descriptors=[]
+descriptors={}
 targets={}
 aliases=bytearray()
-for (kind,png,prefix),items in sorted(groups.items()):
-    count=(len(items)+5)//6
-    first=len(buckets)
-    descriptors.append((kind[0],int(png),len(directories),len(prefix),first,count))
-    directories.extend(prefix)
-    buckets.extend(bytearray() for _ in range(count))
-    masks.extend([0]*count)
-    for stem,v in items:
-        code=zlib.crc32(stem)
-        slot=first+code%count
-        masks[slot]|=1<<((code>>24)&7)
-        if kind==b'L':
-            if v not in targets:
-                targets[v]=len(aliases)
-                aliases.extend(bytes([len(v)])+v)
-            v=struct.pack('>H',targets[v])
-        buckets[slot]+=bytes([len(stem)])+stem+v
-if max(len(aliases),len(buckets),len(directories),max(len(key[2]) for key in groups))>65535:
-    raise ValueError('icon directory exceeds index limits')
+names=bytearray()
 offsets=[0]
-for b in buckets: offsets.append(offsets[-1]+len(b))
-data=b''.join(buckets)
+payloads=[]
+data=bytearray()
+for (kind,png,prefixes),variants in families.items():
+    rows={}
+    for key,items in variants.items():
+        for stem,v in items:
+            rows.setdefault(stem,{})[key]=v
+    count=(len(rows)+5)//6
+    first=len(offsets)-1
+    buckets=[[] for _ in range(count)]
+    for stem,row in sorted(rows.items()):
+        code=zlib.crc32(stem)
+        buckets[code%count].append((stem,row,1<<((code>>24)&7)))
+    # Each shared spelling has an explicit membership mask. Single-size
+    # families need no mask and retain their original length range.
+    for bucket in buckets:
+        for stem,row,_ in bucket:
+            if len(prefixes)>1:
+                names.append(sum(1<<prefixes.index(k[2]) for k in row))
+            names.append(len(stem))
+            names.extend(stem)
+        offsets.append(len(names))
+    for key in variants:
+        prefix=key[2]
+        bit=1<<prefixes.index(prefix) if len(prefixes)>1 else 0
+        descriptors[key]=(kind[0],int(png),len(directories),len(prefix),
+                          first,count,len(payloads),bit)
+        directories.extend(prefix)
+        for bucket in buckets:
+            payloads.append(len(data))
+            mask=0
+            for _,row,signature in bucket:
+                if key not in row:
+                    continue
+                mask|=signature
+                v=row[key]
+                if kind==b'L':
+                    if v not in targets:
+                        targets[v]=len(aliases)
+                        aliases.extend(bytes([len(v)])+v)
+                    v=struct.pack('>H',targets[v])
+                data.extend(v)
+            masks.append(mask)
+if max(len(aliases),len(payloads),len(offsets)-1,len(data),len(directories),
+       max(len(key[2]) for key in groups))>65535:
+    raise ValueError('icon directory exceeds index limits')
+# createPath inserts the language immediately before the filename.
+# Include aliases even when their image lives in a different directory.
+locale_bits=bytearray(32)
+for key in records:
+    component=key[1:].rpartition(b'/')[0].rpartition(b'/')[2]
+    if component and component.isascii():
+        code=0
+        for c in component:
+            code=(code*31+c)&255
+        locale_bits[code//8]|=1<<(code%8)
 with open('icon-index251.hxx','w') as f:
     png_only=all(item.filename=='links.txt' or item.filename.endswith('.png') for item in z.infolist())
     svg_links=any(key.startswith(b'L') and key.endswith(b'.svg') for key in records)
     print('constexpr bool indexedSvgLinks251 =',str(svg_links).lower(),';',file=f)
     print('constexpr bool indexedPngOnly251 =',str(png_only).lower(),';',file=f)
     print('constexpr unsigned archiveSize251=',len(raw),';',file=f)
-    print('struct IconGroup251 { unsigned char kind,png; unsigned short pos,len,first,count; };',file=f)
+    print('struct IconGroup251 { unsigned char kind,png; unsigned short pos,len,first,count,payload,bit; };',file=f)
     print('constexpr IconGroup251 groups251[]={',file=f)
-    for row in descriptors: print('{'+','.join(map(str,row))+'},',file=f)
+    for _,row in sorted(descriptors.items()): print('{'+','.join(map(str,row))+'},',file=f)
     print('};',file=f)
     print('constexpr unsigned char dirs251[]={',','.join(map(str,directories)),'};',file=f)
     print('constexpr unsigned char masks251[]={',','.join(map(str,masks)),'};',file=f)
-    print('constexpr unsigned offsets251[]={',','.join(map(str,offsets)),'};',file=f)
-    for name,values in [('entries251',data),('aliases251',aliases)]:
+    print('constexpr unsigned char localeBits251[]={',','.join(map(str,locale_bits)),'};',file=f)
+    width='unsigned short' if len(names)<=65535 else 'unsigned'
+    print('constexpr',width,'offsets251[]={',','.join(map(str,offsets)),'};',file=f)
+    print('constexpr unsigned short payloads251[]={',','.join(map(str,payloads)),'};',file=f)
+    for name,values in [('names251',names),('entries251',data),('aliases251',aliases)]:
         print('constexpr unsigned char '+name+'[]={',file=f)
         for i in range(0,len(values),64):
             print(','.join(map(str,values[i:i+64]))+',',file=f)
         print('};',file=f)
 Path('icon-index251.sha256').write_text(digest+'\n')
-print(len(records),'icon and alias records, bytes including targets',len(data)+len(aliases),'largest bucket',max(map(len,buckets)))
+print(len(records),'icon and alias records, stem bytes',len(names),'descriptor bytes',len(data),
+      'table bytes',len(names)+len(data)+len(aliases)+len(directories)+14*len(groups)
+      +(2 if len(names)<=65535 else 4)*len(offsets)+3*len(payloads)+len(locale_bits))
