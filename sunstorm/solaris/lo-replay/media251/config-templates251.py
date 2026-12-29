@@ -103,6 +103,42 @@ def insertion_positions(files):
 ''')
 
 
+def sibling_templates(files):
+    # A successful mapped row consumes the entire body, with no child
+    # parser, schema change or layer change between it and the next row.
+    # Keep one reference per parser, never one per directory or stack slot.
+    files['xcuparser.hxx'] = change(files['xcuparser.hxx'], '    rtl::Reference<Node> source251_, seed251_;',
+        '''    rtl::Reference<Node> source251_, seed251_;
+    SetNode* siblingSet251_ = nullptr;
+    rtl::Reference<Node> siblingTemplate251_;''')
+    x = change(files['xcuparser.cxx'], '''    rtl::Reference< Node > tmpl(
+        data_.getTemplate(valueParser_.getLayer(), templateName));''',
+        '''    // Only adjacent implicit records in this exact set share a lookup.
+    // Consume the reference now. An ignored, live or explicit row ends the run.
+    bool const mapped251 = size251 && !hasNodeType && !trackPath_;
+    rtl::Reference<Node> tmpl;
+    if (mapped251 && siblingSet251_ == set)
+        tmpl = std::move(siblingTemplate251_);
+    else {
+        siblingTemplate251_.clear();
+        tmpl = data_.getTemplate(valueParser_.getLayer(), templateName);
+    }
+    siblingSet251_ = nullptr;''')
+    x = change(x, '''                                    op, finalizedLayer, mandatoryLayer))
+        return;''', '''                                    op, finalizedLayer, mandatoryLayer)) {
+        if (mapped251) {
+            siblingSet251_ = set;
+            siblingTemplate251_ = std::move(tmpl);
+        }
+        return;
+    }''')
+    files['xcuparser.cxx'] = change(x, '    if (frame.insert) {', '''    if (siblingSet251_ && frame.node.get() == siblingSet251_) {
+        siblingSet251_ = nullptr;
+        siblingTemplate251_.clear();
+    }
+    if (frame.insert) {''')
+
+
 def apply(root):
     files = {name: (root/name).read_text() for name in
              ('data.hxx', 'data.cxx', 'components.cxx', 'xcsparser.cxx', 'xcuparser.cxx',
@@ -158,6 +194,7 @@ public:
     if (hasNodeType && !set->isValidTemplate(templateName)) {''')
     insertion_positions(files)
     parser_storage(files)
+    sibling_templates(files)
     for name, code in files.items():
         (root/name).write_text(code)
 

@@ -19,9 +19,18 @@ def replay(root, registry):
     for path in sorted(registry.rglob('*.xcd')):
         raw = path.read_bytes()
         if b'sst-fields251' in raw:
-            for node in ET.fromstring(raw).findall('.//node[@sst-fields251]'):
-                records.append('T' if node.attrib['sst-fields251'].count(':') == 6 else 'F')
-    assert records.count('T') == 185 and records.count('F') == 481
+            for parent in ET.fromstring(raw).iter():
+                if parent.find('node[@sst-fields251]') is None:
+                    continue
+                assert all('sst-fields251' in child.attrib for child in parent)
+                records.extend('T' if node.attrib['sst-fields251'].count(':') == 6 else 'F'
+                               for node in parent)
+                records.append('|')
+    assert records.count('T') == 185 and records.count('F') == 481 and records.count('|') == 30
+    source = root/'xcuparser.cxx'
+    lookup = fragment(source, '    bool const mapped251', '    if (!tmpl.is())')
+    lookup = lookup.replace('rtl::Reference<Node> tmpl;', 'Ref tmpl;').replace(
+        'data_.getTemplate(valueParser_.getLayer(),', 'data.lookup(1,')
     code = r'''
 #include <cassert>
 #include <iostream>
@@ -73,12 +82,29 @@ struct Set {
     const OUString& getDefaultTemplateName() const { return name; }
     bool isValidTemplate(const OUString& s) const { ++checks; return s==name || s==u"B:T"; }
 };
-int selectRow(Data& data, Set* set, bool hasNodeType=false, std::optional<OUString> component={}) {
+struct Ref {
+    int value=0;
+    Ref(int v=0):value(v){}
+    void clear(){ value=0; }
+};
+Ref siblingTemplate251_;
+Set* siblingSet251_=nullptr;
+void closeFrame(Set* set) {
+    struct { struct { Set* p; Set* get() {return p;} } node; } frame{{set}};
+''' + fragment(source,'    if (siblingSet251_ && frame.node.get()', '    if (frame.insert)') + '''
+}
+int selectRow(Data& data, Set* set, bool hasNodeType=false, std::optional<OUString> component={},
+              int size251=0, bool deferred=false, bool trackPath_=false) {
     OUString componentName_=u"A", nodeType=u"T";
 ''' + fragment(root/'xcuparser.cxx','    OUString explicitTemplate251;', '        throw css::uno::RuntimeException') + '''
         return -1;
     }
-    return data.lookup(1,templateName);
+''' + lookup + '''
+    int value=tmpl.value;
+    if (value && deferred) {
+''' + fragment(source, '        if (mapped251) {', '        return;') + '''
+    }
+    return value;
 }
 int main() {
     Data data;
@@ -87,13 +113,24 @@ int main() {
     Set type{u"org.openoffice.TypeDetection.Types:Type"};
     char c, last=0;
     int runs=0;
+    Set* parent=nullptr;
     while (std::cin>>c) {
+        if (c=='|') {
+            closeFrame(parent);
+            assert(!siblingSet251_ && !siblingTemplate251_.value);
+            parent=nullptr;
+            continue;
+        }
         runs+=last!=c;
         last=c;
-        assert(selectRow(data,c=='T'? &type:&filter)==1);
+        Set* next=c=='T'? &type:&filter;
+        assert(!parent || parent==next);
+        parent=next;
+        assert(selectRow(data,parent,false,{},100,true)==1);
+        closeFrame(nullptr);
     }
-    assert(probes==runs && calls==666 && loads==0 && parses==0 && checks==0);
-    std::cout<<calls<<" template lookups, "<<probes<<" pending schema probes"<<std::endl;
+    assert(probes==runs && calls==30 && loads==0 && parses==0 && checks==0);
+    std::cout<<"666 mapped records, "<<calls<<" template lookups, "<<probes<<" pending schema probes"<<std::endl;
     Set a{u"A:T"};
     assert(selectRow(data,&a,true)==1);
     assert(selectRow(data,&a,true,OUString())==-1);
@@ -110,6 +147,25 @@ int main() {
     data.fail=false;
     assert(selectRow(data,&a)==8 && loads==3);
     assert(checks==3 && parses==3);
+    auto row=[&] { return selectRow(data,&a,false,{},5,true); };
+    assert(row()==8);
+    data.templates.value=9;
+    assert(selectRow(data,&a,true,{},5,true)==9 && !siblingSet251_);
+    assert(row()==9);
+    data.templates.value=10;
+    assert(selectRow(data,&a)==10 && !siblingSet251_);
+    assert(row()==10);
+    assert(selectRow(data,&a,false,{},5,false)==10 && !siblingSet251_);
+    data.templates.value=11;
+    assert(row()==11);
+    closeFrame(&a);
+    data.templates.value=12;
+    assert(row()==12);
+    data.templates.value=13;
+    assert(selectRow(data,&a,false,{},5,false,true)==13 && !siblingSet251_);
+    assert(row()==13);
+    data.templates.value=0;
+    assert(!selectRow(data,&type,false,{},5,true) && !siblingSet251_);
 }
 '''
     exe = root/'probe'

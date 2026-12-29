@@ -113,7 +113,7 @@ def stage_order(folder, program, ordered, image, elf, require):
     # Pin each pair of input and ordered links whose code, call and frame mappings
     # were checked against the corresponding unplaced links.
     digests = {
-        'libconfigmgrlo.so': '2b40fa4fa8d39b76844587e0aa37fa91acd7b90fadc0df89997f30a6466e086a',
+        'libconfigmgrlo.so': '921576da0b2ca1df860c8b66a4af554d5bde003824a5288f93cbaf104b327236',
         'libfilterconfiglo.so': 'a74151c93b0644756de9390ec39d40fe8199832f3195808f2335feb2b22aa019',
         'libpackage2.so': 'c9a6fd612f594c7e2ef1c7f0a4535e55704174002733d3bfd0f65ab2bea321ef',
         'libstocserviceslo.so': 'c11ebc55f2679409f79db7aa55dd5bb33cdfb8f1959417a6ea36c91c93608834',

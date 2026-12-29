@@ -46,6 +46,12 @@ def reader(h):
     if sorted(re.findall('starts_with[(](".*?")[)]', old)) != sorted(re.findall('starts_with[(](".*?")[)]', new)):
         raise ValueError('review schema tag set')
     h = change(h, old, new)
+    h = change(h, 'Span record251(sal_Int32 size, bool nested = false)',
+               'Span record251(sal_Int32 size, bool nested = false, bool* label = nullptr)')
+    h = change(h, '        if (std::string_view(pos_ + size, 7) != "</node>")\n            return {};',
+               r'''        if (std::string_view(pos_ + size, 7) != "</node>")
+            return {};
+        if (label) *label = *label && body.starts_with("<prop oor:name=\"UIName\"");''')
     return change(h, '''            if (nested && tag.starts_with("<node "))
                 ++depth;
             else if (nested && tag.starts_with("</node>")) {
@@ -54,6 +60,7 @@ def reader(h):
             } else if (tag.starts_with("<node") || tag.starts_with("</node")
                        || tag.starts_with("<!") || tag.starts_with("<?"))
                 return {};''', '''            if (tag.size() < 2) continue;
+            if (tag[1] == 'p' && i && label && tag.starts_with("<prop")) *label = false;
             if (tag[1] == '!' || tag[1] == '?') return {};
             if (tag[1] == 'n' && tag.starts_with("<node")) {
                 if (!nested || tag.size() < 6 || tag[5] != ' ') return {};
@@ -65,6 +72,13 @@ def reader(h):
 
 
 def parser(x):
+    # The record admission scan already visits every tag boundary.
+    start = x.index('    // Only a verified, single UIName update')
+    end = x.index('    group.state251_.fields = indexed;', start)
+    x = change(x, x[start:end], '')
+    x = change(x, '    auto span = reader.record251(size);',
+               '''    indexed = indexed && fields;
+    auto span = reader.record251(size, false, &indexed);''')
     # Move the marker checks alongside source validation so both use
     # the same resolved name, even for an explicit schema reference.
     start = x.index('    if (size251 && (factory251 != ')

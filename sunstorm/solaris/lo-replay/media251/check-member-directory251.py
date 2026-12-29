@@ -21,6 +21,7 @@ namespace rtl {
 template<class T> class Reference : public std::shared_ptr<T> {
 public:
     using std::shared_ptr<T>::shared_ptr;
+    void clear() { this->reset(); }
     bool is() const {return this->get()!=nullptr;}
 };
 }
@@ -316,6 +317,8 @@ if sys.argv[2:3] == ['--leaves'] and len(sys.argv) == 4:
 #include <vector>
 struct ProbeFrames {
 ''' + state + element + '''
+    Node* siblingSet251_=nullptr;
+    rtl::Reference<Node> siblingTemplate251_;
     std::vector<State> state_;
     void close() {
 ''' + close + '''

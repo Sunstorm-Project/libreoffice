@@ -25150,3 +25150,39 @@ and bss stayed 220 bytes. Refresh placement for the next integrated
 batch. Measure first edit, actual substitution and repeat, scrolling,
 saving, reopening, profile changes and paging. No guest memory or
 latency benefit established for this change.
+
+### 557 — Reuse implicit templates within one mapped set
+
+Keep the default template only after deferring a complete record.
+Consume the reference on the next implicit mapped sibling in that
+set. Clear it on set exit, explicit type, live processing or ignored
+row. Tracking parsers never participate. The two new parser pointers
+are temporary. Keep all layer, marker, source and member checks.
+Check for a single UIName overlay in the existing bounded tag scan,
+eliminating a second traversal of localized bodies.
+
+From media251 with config508 source and build 554's staged registry run
+
+    python3 -IB check-config-templates251.py "$base" "$registry"
+    python3 -IB check-config-records251.py "$base" "$registry"
+
+Host replay with extracted C++ and mock directory under ASan and
+UBSan used 30 lookups for 666 mapped rows across 30 parent sets
+assuming successful deferrals. Prior code did 666 lookups. Pending
+schema probes stayed at 26. Checked scope exit, live rows, tracking,
+missing templates, explicit types, failed loads and retry. Compared
+994 bounded bodies and mutations with the original admission checks
+and single-property predicate. Record and directory checks passed.
+
+Run config-node-build251.sh with config-leaves and kit37's docs508/main.xcd,
+then document-batch251.py build with the same shared508/config,
+buff141 package and 554 private-work/services. Both SPARC builds
+produced candidate ce9d5cd7214317c5b8b7dfca3d3b7ae019d4062270f292812cbac9047ecad22b.
+Only components.o, xcdparser.o and xcuparser.o changed against 554.
+The four link variants passed document-batch251.py interface against
+554 and shared versus ordered, and verify_services checked 4359 frames.
+Only the five configuration outputs changed among 23 documents.
+Shared and ordered text grew from 347604 to 347864 bytes. Reviewed pair
+921576da0b2ca1df860c8b66a4af554d5bde003824a5288f93cbaf104b327236.
+No integrated guest or physical measurement yet. Include configured
+overrides, live and deferred records and first use in the next batch.

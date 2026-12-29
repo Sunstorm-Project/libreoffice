@@ -9,9 +9,11 @@ def scan(header, schema, label):
     text = header.read_text()
     offset = text.index('Span '+('schema251' if schema else 'record251')+'(')
     start = text.index('        int depth = 0;', offset)
+    if not schema and label == 'current0':
+        start = text.index('        if (label)', offset)
     end = text.index('        if (depth)', start)
     code = text[start:end].replace('tag.starts_with(', 'prefix(tag,')
-    return f'bool {label}(std::string_view body, bool nested) {{\n'+code+'return depth == 0;\n}\n'
+    return f'bool {label}(std::string_view body, bool nested, bool* label=nullptr) {{\n'+code+'return depth == 0;\n}\n'
 
 
 def check(src, root, registry):
@@ -33,11 +35,18 @@ bool prefix(std::string_view tag,std::string_view key) {
 long before, after;
 void compare(std::string_view s, int mode, bool valid=false) {
     comparisons=0;
-    bool a=(mode==1 ? old1 : old0)(s,mode==2);
+    bool a=(mode==1 ? old1 : old0)(s,mode==2,nullptr);
     if (valid) { assert(a); before+=comparisons; }
     comparisons=0;
-    bool b=(mode==1 ? current1 : current0)(s,mode==2);
-    if (valid) after+=comparisons;
+    bool label=true;
+    bool b=(mode==1 ? current1 : current0)(s,mode==2,&label);
+    long saved=comparisons;
+    if (b && mode!=1) {
+        assert(label == (s.starts_with("<prop oor:name=\"UIName\"") && s.find("<prop",1)==s.npos));
+        bool disabled=false;
+        assert(current0(s,mode==2,&disabled) && !disabled);
+    }
+    if (valid) after+=saved;
     assert(a==b);
 }
 int main() {
@@ -51,7 +60,7 @@ int main() {
     }
     assert(count && after < before);
     std::cout<<count<<" mapped bodies, prefix checks "<<before<<" -> "<<after<<std::endl;
-    for (std::string s: {"<group </group>","<prop </prop>","<value/>","<value></value>",
+    for (std::string s: {"<prop oor:name=\"UIName\">","<prop oor:name=\"UIName\"><propX","<group </group>","<prop </prop>","<value/>","<value></value>",
                          "<it/>","<it></it>","<node </node>","<!","<?","</nodeX","<node!"}) {
         for (int m=0; m<3; ++m) {
             for (unsigned i=0; i<=s.size(); ++i) compare(std::string_view(s).substr(0,i),m);
