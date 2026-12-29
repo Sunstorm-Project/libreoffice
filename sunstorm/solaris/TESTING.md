@@ -26331,3 +26331,34 @@ comparisons, 871 selections and 4112 coverage checks.
 SPARC fontconfig.o text and constants rose from 42480 bytes in 570 to
 43239. Data and BSS stayed at 1948 and 141. No guest performance,
 screen fidelity or physical hardware result follows from these tests.
+
+### 586 — Integrated SPARC desktop, service and configuration package
+
+Repeat 581 with the placement from 3a59b1021 and revision 5c2e8e04f.
+Sealed kit SHA-256 a75560605bcb09057f08d911ec459702c55a9c227fc7d7f8db1fd68169a26d69.
+All 49 desktop object pairs matched the placement receipt. Only the
+fontconfig.o candidate changed relative to 581. The ordered links
+moved 4895 contributions each. The integrated build verified 73842
+text spans and 39316 constant spans. Both ordered provider pairs
+matched the reviewed digests in 583 and 584.
+
+Run startup-batch251.py combined, check-suite-stage251.py and
+suite-stage251.py on the returned build, then check-panel-addresses251.py
+against 581. The host verified 157 private addresses, 992 changed
+chains, 2873 relative branches across 11 libraries at two load biases
+and the same 403 panel targets. Both launcher scripts matched 581.
+Of 3226 files, 72 changed. Total file bytes fell from 331839129 to
+331711902. The nine registries saved 135483 bytes while the UNO
+helper grew 7392 and soffice.bin grew 864. Manifest SHA-256
+bcda1ce0f29eca4b0754561af13882edcca7d337078c6dc603849835ffff6e0e.
+
+The separate 582 trial on this package passed private-calls251.py
+and check-private-calls251.py including all nine negative cases.
+The 23714 imports, 10909 replacements, 80 affected binaries and
+four symbol page counts matched 582. Trial manifest SHA-256
+c118f5a5ff950204acbab6ee758f823438260301300c3855dcb6cf65bd167ffb.
+Do not mix files from these packages. Both checks used the same
+234 office images and 16 SDK dependencies with the exclusions in 582.
+These are cross-build, file and host replay results. Working set,
+latency, CPU, paging and display behavior remain pending on both
+emulated and physical targets.
