@@ -26402,3 +26402,52 @@ to 531388. stage_order accepted the seven matching libraries and rejected
 the opposite pair with both pins. New xstor pair SHA-256
 dfb8486bda88e7824520d5242689300225f79a5ad07cb3f6d7099cc51a9186bc.
 Full suite assembly and guest and physical I/O measurements remain pending.
+
+### 588 — Printer discovery, page reuse and preview surfaces
+
+Run check-desktop-batch251.py with the original source tree and the
+508 Colibre archive, then check-print-demand251.py with the same tree.
+The host routes passed for all 52 pairs. The generated C++ ran under
+ASan and UBSan with a counted device, page objects and a mock provider.
+
+The original controller constructed six page slots. The new controller
+starts empty and retains at most one reusable page with at most 2048
+actions and an estimated size of at most 65536 bytes. GetSizeBytes is
+an estimate. Neither a document's live page nor nested allocations are
+bounded by this test. A miss releases the prior cache entry before the
+next page is generated. Revisiting a different page can cost another
+render. Preview disablement, parent closure and job completion clear
+the entry. This change concerns the print dialog, separate from the
+Draw page sorter and the Writer preview view.
+
+Both the requested offscreen surface and the nominal cached bitmap
+target are limited to 262144 pixels each. The 300 by 400 preview at
+600 DPI requested 261813 pixels for the temporary device. Repeating
+the same size skipped rendering. Replacement text, allocation failure
+and a subsequent larger resize left no live device. The limit excludes
+backend padding, scaling scratch space and display-side allocations.
+Verify form controls, small text, greyscale and resize quality on 8-bit
+X. The print output path retains its original page dimensions and DPI.
+
+The initial focus hook made zero manager requests over 100 calls before
+printer initialization. After initialization, a disabled hook skipped
+the request and an enabled hook checked for queue changes. Other callers
+can still request the manager. The job fixture covered two copies of
+three files, missing input, failed seek, missing spool stream, failed
+read, short write, flush failure, provider rejection, cancellation and
+entry to spooling with a failed emission status. It verified closure,
+cleanup, stopping subsequent submissions and a successful repeat.
+The provider owns the stream and endSpool still runs after copy errors.
+There is no generic abort interface to rule out partial submission.
+
+The 586 build uses vcl/null/printerinfomanager.o. Both ENABLE_CUPS and
+ENABLE_CPDB are empty. A real queue and PDF output remain unverified.
+The fixture does not establish printer availability, throughput or RAM.
+
+Prepare placement from 03a8467c7 as in 585. Preserve the shared inline
+length table from startup-tables.py for both printdlg variants. Without
+it the original object did not reproduce. All 49 previous object pairs
+were byte-identical to 585. The three additions were print3, printdlg
+and genprnpsp. Both links moved 5127 contributions and checked 12963
+strong destinations plus weak symbols. The ordered trial soffice.bin
+SHA-256 was 8c0b7972e7c4935036f0630e2257adc16440eb18c13710b1a26a557b15fbe10f.
