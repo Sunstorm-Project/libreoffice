@@ -179,7 +179,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in (*ops['constructors']['sources'], *ops['defaults']['units']):
+    for path in (ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
         obj = 'objects/'+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
@@ -216,7 +216,7 @@ with TemporaryDirectory() as tmp:
         stock = key in {Path(k).name for k in xml['stock']}
         mappings = [a for a in args if a.startswith('-fmacro-prefix-map=')]
         expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
-        assert mappings == ([expected] if mode=='trial' and key in ('lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat') else [])
+        assert mappings == ([expected] if mode=='trial' and key in ('langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat') else [])
         assert args.count('-ffunction-sections')==int(not stock)
         assert ('-I'+str(out/mode/'reader') in args)==(
             mode=='trial' and key in {Path(k).name for k in xml['stems']})
@@ -266,10 +266,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==84 and len((out/'objects.tsv').read_text().splitlines())==42
+    assert len(seen)==86 and len((out/'objects.tsv').read_text().splitlines())==43
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Forty-two paired routes, stale control rejection and private profile copy passed')
+    print('Forty-three paired routes, stale control rejection and private profile copy passed')

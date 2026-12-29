@@ -73,7 +73,7 @@ struct OPropertyArrayHelper {
 };
 using IPropertyArrayHelper=OPropertyArrayHelper;
 }
-constexpr int IDGROUP_COUNT=4;
+constexpr int IDGROUP_COUNT=4, IDGROUP_OLDSTYLE=0, IDGROUP_INTERNAL_PATHS=1, IDGROUP_USER_PATHS=2, IDGROUP_WRITE_PATH=3;
 const OUString POSTFIX_INTERNAL_PATHS=u"_internal",POSTFIX_USER_PATHS=u"_user",POSTFIX_WRITE_PATH=u"_writable";
 namespace css::util {
 struct XStringSubstitution {
@@ -165,6 +165,19 @@ struct PathSettings {
     void impl_rebuildPropertyDescriptor(std::unique_lock<std::mutex>&);
     OUString getPropertyValue(OUString const&);
     static OUString impl_convertPath2OldStyle(const PathInfo&);
+    int directHandle=-1;
+    OUString impl_getPathValue(std::unique_lock<std::mutex>& g, int handle){
+        assert(g.owns_lock());
+        directHandle=handle;
+        const auto* path=impl_getPathAccessConst(g, handle);
+        assert(path);
+        switch(handle%4){
+            case 0: return impl_convertPath2OldStyle(*path);
+            case 1: return path->lInternalPaths.at(0);
+            case 2: return path->lUserPaths.at(0);
+            default:return path->sWritePath;
+        }
+    }
     OUString getPropertyValueImpl(std::unique_lock<std::mutex>& g,const OUString& name){
         assert(g.owns_lock());
         for (auto& p:getInfoHelper().properties) if (p.Name==name) return p.Name;
@@ -285,7 +298,8 @@ int main(){
         refresh();
         assert(provider.getPropertyValue(u"Work")==u"working");
         assert(!provider.m_pPropHelp);
-        assert(provider.getPropertyValue(u"Work_writable")==u"Work_writable");
+        assert(provider.getPropertyValue(u"Work_writable")==u"working");
+        assert(!provider.m_pPropHelp);
         auto& info=provider.getInfoHelper();
         assert(cppu::OPropertyArrayHelper::builds==priorBuilds+pass+1);
         assert(info.properties.size()==4*provider.m_lPaths.size());
@@ -330,4 +344,31 @@ int main(){
         PathSettings::PathInfo path{u"Work",false,left,right,write};
         assert(provider.impl_convertPath2OldStyle(path)==baseline(path));
     }
+    {
+        PathSettings s;
+        for(auto key:{u"Work",u"Work_Ext",u"_",u"Nested_user",u"Custom_writable"})
+            s.m_lPaths[key]={key,false,{u"internal"},{u"user"},key};
+        auto update=[&]{std::unique_lock g(s.m_aMutex); s.impl_rebuildPropertyDescriptor(g);};
+        update();
+        for(int i=0;i<s.m_pathNames.getLength();++i){
+            auto key=s.m_pathNames.at(i);
+            for(int n=0;n<3;++n){
+                assert(s.getPropertyValue(key+u"_internal")==u"internal" && s.directHandle==i*4+1);
+                assert(s.getPropertyValue(key+u"_user")==u"user" && s.directHandle==i*4+2);
+                assert(s.getPropertyValue(key+u"_writable")==key && s.directHandle==i*4+3);
+            }
+        }
+        for(auto missing:{u"Work_unknown",u"Work_",u"work_internal",u"Absent_user",u"Work_user_extra"}){
+            try{s.getPropertyValue(missing);assert(false);}catch(UnknownPropertyException const&){}
+        }
+        s.getPropertyValue(u"Nested_user");
+        assert(s.directHandle%4==0 && !s.m_pPropHelp);
+        s.m_lPaths[u"Work_user"]={u"Work_user",true,{},{},u"custom"};
+        update();
+        assert(s.getPropertyValue(u"Work_user")==u"Work_user" && s.m_pPropHelp);
+        s.m_lPaths.erase(u"Work_user");
+        update();
+        assert(s.getPropertyValue(u"Work_user")==u"user" && !s.m_pPropHelp);
+    }
+
 }

@@ -25734,3 +25734,45 @@ against ordered 566. Relative to that trial the new unplaced trial text
 including constants fell by 19905 bytes, data by 504 and BSS by 776.
 The comparison includes 568 and 570 and a different section order.
 Final placement, integrated staging, guest and physical tests remain open.
+
+### 572 — Separate language IDs from labels and resolve individual path properties
+
+The shared AutoCorrect directory scan in acorrcfg.cxx calls
+HasLanguageType for valid language tags. The original first table
+access translated all 425 built-in entries. Keep their IDs in resource
+order, use 16-bit offsets into the UTF-8 catalog, and cache labels in
+blocks of 16 on demand. Keep configured languages and script assignment
+in Build. A reverse lookup can still populate the entire catalog. Save
+the UI locale at Build, release the cache lock for translation hooks
+and discard results from an earlier generation after a nested rebuild.
+
+In run 567 both Writer and Draw logged paths251 descriptors 112 on open
+and reopen. The log does not identify the request. Use the same snapshot
+and handle groups as the UNO helper for named internal, user and writable
+values. An actual name collision still requires the sorted helper. Full
+enumeration and change notifications retain the descriptor contract.
+
+Run check-desktop-languages251.py SOURCE, check-path-storage251.py SOURCE
+and check-desktop-batch251.py SOURCE images_colibre.zip. The sanitizer
+fixture extracts both implementations with adapter IDs and translation
+calls. Counting and testing IDs required 425 versus zero translations.
+All 425 labels matched, including reverse lookup order, dynamic additions,
+a thrown translation, locale refresh and a nested rebuild. The expanded
+path fixture initially counted an earlier multi-value join in its isolated
+single-path assertion. Run the added cases after that assertion. Checked
+all three suffixes, nested names, misses, collision and removal, repeated
+access without enumeration, explicit enumeration, listener snapshots,
+4225 notification cases and 72 joins.
+
+Repeat 571 with langtab.o from the 508 profile and its narrowed headers.
+All 43 SPARC controls reproduced. Only pathsettings.o changed among
+the previous 42 trials. Both links passed the constructor and desktop
+interface gates. Language object text/data/BSS changed by +1790/-4860/+200
+bytes, path settings by +909/+24/0 versus the previous path trial.
+Language object R_SPARC_32 records fell from 857 to 23. These are link
+inputs, not dynamic relocation savings. Neither fixed-address trial
+executable has R_SPARC_RELATIVE entries. The unplaced stripped trial
+grew from 49122152 bytes in 571 to 49125472 here. Keep the executable
+cost separate from potential savings in translated strings. Ordered
+placement, integrated staging, actual path and language use, RAM,
+paging, and physical measurements remain open.

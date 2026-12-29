@@ -265,7 +265,7 @@ PathSettings::PathInfo* PathSettings::lookup251(std::unique_lock<std::mutex>& g,
 }
 
 ''' + mark)
-    s = splice(s, '        auto found = m_lPaths.find(name);', '    }\n    return getPropertyValueImpl',
+    s = splice(s, '        auto found = m_lPaths.find(name);', '    }\n    // Resolve generated names',
                '''        auto path = lookup251(g, name);
         if (!path)
             throw css::beans::UnknownPropertyException(name);
@@ -454,7 +454,7 @@ def compact_settings(s, src):
 css::uno::Any SAL_CALL PathSettings::getPropertyValue(OUString const& name)
 {
     std::unique_lock g(m_aMutex);
-    // Extended and potentially ambiguous names retain UNO descriptor rules.
+    // Plain names have no suffix ambiguity.
     if (name.indexOf('_') == -1)
     {
         auto found = m_lPaths.find(name);
@@ -462,7 +462,34 @@ css::uno::Any SAL_CALL PathSettings::getPropertyValue(OUString const& name)
             throw css::beans::UnknownPropertyException(name);
         return css::uno::Any(impl_convertPath2OldStyle(found->second));
     }
-    return getPropertyValueImpl(g, name);
+    // Resolve generated names from the current ordered snapshot. A
+    // custom path can itself be named e.g. Work_user. Only a collision
+    // requires UNO's sorted descriptor resolution. Never retain the
+    // snapshot across a call that can release m_aMutex.
+    const std::u16string_view key(name);
+    const size_t split = key.rfind(u'_');
+    const auto suffix = key.substr(split);
+    const sal_Int32 group = suffix == POSTFIX_INTERNAL_PATHS ? IDGROUP_INTERNAL_PATHS
+        : suffix == POSTFIX_USER_PATHS ? IDGROUP_USER_PATHS
+        : suffix == POSTFIX_WRITE_PATH ? IDGROUP_WRITE_PATH : IDGROUP_OLDSTYLE;
+    sal_Int32 handle = -1;
+    for (sal_Int32 pos = 0; pos < m_pathNames.getLength(); ++pos)
+    {
+        const auto& base = m_pathNames.getConstArray()[pos];
+        sal_Int32 offset;
+        if (base == name)
+            offset = IDGROUP_OLDSTYLE;
+        else if (group != IDGROUP_OLDSTYLE && key.substr(0, split) == base)
+            offset = group;
+        else
+            continue;
+        if (handle != -1)
+            return getPropertyValueImpl(g, name);
+        handle = pos * IDGROUP_COUNT + offset;
+    }
+    if (handle == -1)
+        throw css::beans::UnknownPropertyException(name);
+    return impl_getPathValue(g, handle);
 }
 
 ::cppu::IPropertyArrayHelper& PathSettings::getInfoHelper()
