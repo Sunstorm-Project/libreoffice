@@ -87,6 +87,8 @@ echo "links251extra ignored"
 echo "paths251 snapshot 28"
 echo "paths251 descriptors 112"
 echo "paths251extra ignored"
+echo "stockMenu251 36055"
+echo "stockMenu251extra ignored"
 echo "$PWD $target" >> "$ROOT/targets"
 /bin/sleep 0.1
 test "$FAIL" != office || exit 5''')
@@ -119,6 +121,9 @@ test "$FAIL" != office || exit 5''')
             image = recipes/'libreoffice/program'/file
             if image.is_file() and mark in image.read_bytes():
                 extra.extend(records)
+        if 'stockMenu251' in (recipes/'exercise251.sh').read_text():
+            assert b'stockMenu251 %u' in (recipes/'libreoffice/program/soffice.bin').read_bytes()
+            extra.append('stockMenu251 36055')
         assert trace == [line for state in for_count for _ in range(2)
                          for line in ('drawing251 created=88 possible=249',
                                       f'editdefaults251 {state} possible=60', *extra)], trace

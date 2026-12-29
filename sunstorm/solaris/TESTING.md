@@ -24257,3 +24257,20 @@ This excludes 238 label-only modifications. File order in Solaris may
 differ. These counts make no prediction about saturated guest reads.
 The pending cross-link needs fresh review of the configuration library
 pair and a full suite run. Package 528 predates these changes.
+
+### Installed menu evidence for the next marked suite
+
+stage-integrated251.py now selects stockMenu251 when the resident
+executable contains its trace. For packages with that selector,
+menu-use251.py checks one generated menu of the installed byte length
+per ordinary open and reopen log. Keep the separate activation exercise
+and earlier archives on their original checks. This assertion is for
+the unmodified packaged XML, not a customized menu.
+
+Run check-menu-use251.py, check-launch251.py TREE and menu-use251.py
+TREE CAPTURE with python3 -IB. Five host trace cases passed, including
+missing, incorrect, duplicate and malformed generated-menu evidence.
+The 524 archived plan still matched all six sessions. A host fixture
+using 528 scripts with the additional selector passed routing and
+failure checks. Neither the host fixture nor an ID reservation proves
+that a guest actually constructed the installed tree.

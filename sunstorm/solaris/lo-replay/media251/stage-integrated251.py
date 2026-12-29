@@ -607,8 +607,11 @@ def assemble(args, *, capture=None):
                 if b'factory251 %s' in helper_trace:
                     groups.append('factory251')
                 groups.append('schema251')
-                if args.resident_core and b'menurows251 %s ' in (args.resident_core/'soffice.bin').read_bytes():
+                desktop_trace = (args.resident_core/'soffice.bin').read_bytes() if args.resident_core else b''
+                if b'menurows251 %s ' in desktop_trace:
                     groups.append('menurows251')
+                if b'stockMenu251 %u' in desktop_trace:
+                    groups.append('stockMenu251')
                 config_trace = selected[program/'libconfigmgrlo.so'].read_bytes()
                 for label in ('discovery251', 'urlFields251', 'predicateFields251',
                               'mediaField251', 'typeRead251'):
@@ -618,7 +621,7 @@ def assemble(args, *, capture=None):
                     groups.append('components251')
                 if b'links251 %s ' in helper_trace:
                     groups.append('links251')
-                if args.resident_core and b'paths251 snapshot ' in (args.resident_core/'soffice.bin').read_bytes():
+                if b'paths251 snapshot ' in desktop_trace:
                     groups.append('paths251')
                 text = text.replace(original, '^('+'|'.join(groups)+')')
                 target.write_text(text)

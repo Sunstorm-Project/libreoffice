@@ -10,8 +10,12 @@ ns = '{http://openoffice.org/2001/menu}'
 event = re.compile(rb'menurows251 (reserve|open) first=(\d+) next=(\d+)')
 
 
+def menu_path(tree, app):
+    return (tree/'libreoffice/share/config/soffice.cfg/modules'/apps[app][0]/'menubar/menubar.xml')
+
+
 def inventory(tree, app):
-    xml = (tree/'libreoffice/share/config/soffice.cfg/modules'/apps[app][0]/'menubar/menubar.xml')
+    xml = menu_path(tree, app)
     counts = {}
     for item in ET.parse(xml).getroot():
         cmd = item.attrib[ns+'id']
@@ -23,7 +27,11 @@ def inventory(tree, app):
     return list(counts.items())[:-2]
 
 
-def audit(entries, raw, edit=False):
+def audit(entries, raw, edit=False, *, stock_bytes=None):
+    if stock_bytes is not None:
+        events = [row for row in raw.splitlines() if row.startswith(b'stockMenu251')]
+        if events != [b'stockMenu251 %d' % stock_bytes]:
+            raise ValueError(('expected one generated menubar', stock_bytes, events))
     planned = {}
     opened = []
     first = 2  # top-level id=1, followed by its first child
@@ -53,15 +61,20 @@ def audit(entries, raw, edit=False):
 
 
 def run(tree, vm, edit):
+    # Earlier packages lacked the selector even when the generator was linked.
+    # Only the marked suite driver uses this selector. Accelerator captures
+    # can use another launcher.
+    marked = not edit and 'stockMenu251' in (tree/'exercise251.sh').read_text()
     for app,(_,folder) in apps.items():
         entries = inventory(tree,app)
+        length = menu_path(tree,app).stat().st_size if marked else None
         if edit:
             capture, = vm.glob(app+'-menu.*/serial')
             paths = [capture]
         else:
             paths = [vm/folder/(app+'-'+mode+'.log') for mode in ('open','reopen')]
         for path in paths:
-            print(app, path.name, *audit(entries,path.read_bytes(),edit))
+            print(app, path.name, *audit(entries,path.read_bytes(),edit,stock_bytes=length))
 
 
 if __name__ == '__main__':

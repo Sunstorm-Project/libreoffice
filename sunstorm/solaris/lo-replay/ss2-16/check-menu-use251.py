@@ -29,6 +29,13 @@ class MenuTrace(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 audit(entries, raw)
 
+    def test_generated_menu(self):
+        event = b'stockMenu251 36055\r\n'
+        self.assertEqual(audit(entries,event+plan,stock_bytes=36055), (3,16,[]))
+        for records in [b'',event*2,b'stockMenu251 42440\n',b'stockMenu251extra 36055\n']:
+            with self.subTest(records=records), self.assertRaises(ValueError):
+                audit(entries,records+plan,stock_bytes=36055)
+
     def test_bad_activation(self):
         for raw in [plan, plan+opened*2, file+edit+opened+view,
                     plan+file.replace(b'reserve', b'open'),
