@@ -25424,3 +25424,35 @@ Original and placed trial hashes respectively
 and 36f0e4b22f74569fb43c631bf83ad1c193fdb45ce47146c01ee06984e047287b.
 Use the refreshed placement in the next combined package. Guest
 startup, edit, first use, paging and physical verification pending.
+
+### 564 — Co-locate desktop symbol records during package assembly
+
+With the 561 capture, 560 executable and matching class.link, run
+core-traffic251.py with --repeat and --repeat-objects. Within phases,
+repeated reads of .dynstr, .dynsym and .hash total 19.02, 6.90 and
+3.36 MiB, including read-ahead. Text accounts for 77.79 MiB and
+sfxbasemodel.o for 1.82 MiB of that text. These figures exclude
+first reads within each phase, even when earlier phases read them.
+
+Use the same page exchange algorithm for names and records. Keep
+editor and desktop probes, optional calls, split records, version
+pages and chain pages fixed. Relaxing the optional call constraint
+in scratch raised modeled misses and was rejected. The new pass
+runs offline during service_records and adds no runtime data.
+
+Run from media251 with the archived 554 and 560 packages separately.
+
+    python3 -IB check-desktop-names251.py exchanges "$suite" \
+        "$inputs/desktop/lookup" "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+
+Both host replays moved 297 records. The inverse recovered every
+byte and six damaged images failed verification. No new 4 or 8 KiB
+page appeared in any of 907 historical intervals, including the
+shifted 8 KiB origin. All 630 editor lookup results were identical
+at both shared and final stages. The 401 relocation groups in each
+stage came from the actual client binaries. Distinct 4 KiB record
+pages summed per group fell from 10033 to 9900 at shared and 8833
+to 8741 at final. The corresponding native SDK total fell from 723
+to 710. The 4 KiB historical interval sum across all three editors
+fell from 12258 to 12213. These are separate models. No new guest
+or hardware results. Verify with the next combined package.

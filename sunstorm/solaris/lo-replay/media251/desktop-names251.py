@@ -192,7 +192,35 @@ def record_visits(elf, active, phases, order):
     return model['pages']([(0,len(elf.b),None,None)],[0],{0:entries},phases)
 
 
-def service_records(elf, records, priority, active, phases, runs):
+def cluster_records(elf, order, active, groups, pinned):
+    # Move a whole record only within its existing SysV chain and
+    # version pages. Leave split records and every protected probe in
+    # place. Each remaining record fits a single 4 KiB page.
+    chain = elf.sec['.hash'][3]+8+4*elf.word(elf.sec['.hash'][4])
+    version = elf.sec['.gnu.version'][3]
+    masks = defaultdict(int)
+    for (i,delta),bits in active.items():
+        if delta != 16:
+            masks[i] |= bits
+    masks = group_masks(masks,groups)
+    members = defaultdict(dict)
+    slots = defaultdict(list)
+    result = list(order)
+    for j,i in enumerate(order):
+        start = elf.ds[3]+16*j
+        page = start//4096
+        if (start+15)//4096 == page:
+            members[page][i] = masks.get(i,0)
+            if j >= elf.ds[7] and i not in pinned:
+                slots[(chain+4*j)//4096,(version+2*j)//4096].append((j,page))
+    swaps = exchange(result,slots,members,masks)
+    check(all(i==result[j] for j,i in enumerate(order) if i in pinned),
+          'displaced protected record')
+    print('desktop record exchanges',swaps)
+    return result
+
+
+def service_records(elf, records, priority, active, phases, runs, groups):
     # Fixed PLT clients normally need only the first two request lists.
     # Give the remaining service probes precedence over full PLT binding.
     # Include unsuccessful probes, without changing any chain's order.
@@ -212,8 +240,11 @@ def service_records(elf, records, priority, active, phases, runs):
         masks[i] |= bits
     # The pinned SS2 workload has 907 intervals. A stable split at 14
     # keeps frequently revisited records together within the cold tail.
-    order = list(front) + sorted((i for i in tail if i not in front),
+    prior = list(front) + sorted((i for i in tail if i not in front),
                                  key=lambda i:masks[i].bit_count() < 14)
+    pinned = fixed_probes(elf,complete,runs)
+    order = cluster_records(elf,prior,active,groups,pinned)
+    validate(record_visits(elf,active,phases,prior),record_visits(elf,active,phases,order))
     result,inverse = lookup['permute'](elf,order)
     check(result.b != elf.b and lookup['permute'](result,inverse)[0].b == elf.b,
           'desktop record round trip')
@@ -254,13 +285,16 @@ def service_reads(elf, path, records=False):
     return (*data, record_activity(source,groups,elf)) if records else data
 
 
-def cluster_service_names(elf, protected, runs, active):
-    # Pin every statically modeled probe, all direct imports, and strings
-    # with suffix aliases. Only exchange entire equal-sized pool entries.
+def fixed_probes(elf, protected, runs):
+    # Keep the desktop and editor lookups, including negative probes.
     pinned = set(protected) | elf.now | elf.plt
     for names in runs.values():
         pinned.update(lookup['walk'](elf,names))
-    page = {}
+    return pinned
+
+
+def cluster_service_names(elf, protected, runs, active):
+    pinned = fixed_probes(elf,protected,runs)
     users = defaultdict(list)
     for i,sym in enumerate(elf.sy):
         start = sym[0]
@@ -293,6 +327,16 @@ def cluster_service_names(elf, protected, runs, active):
         if pos//4096 == (pos+len(elf.names[i]))//4096:
             members[pos//4096][i] = mask
 
+    print('service name exchanges',exchange(order,slots,members,active))
+    result = elf.pack({i:-j for j,i in enumerate(order)})
+    check(all(elf.sy[i]==result.sy[i] for i in pinned),'moved a protected lookup')
+    return result
+
+
+def exchange(order, slots, members, active):
+    # Slot groups enforce type-specific restrictions. Only accept
+    # exchanges that retire visits without adding a page to any group.
+    page = {}
     def update(p):
         seen = repeated = 0
         for bits in members[p].values():
@@ -337,10 +381,7 @@ def cluster_service_names(elf, protected, runs, active):
                     members[dest][new] = active.get(new,0)
                     update(dest)
                 swaps += 1
-    print('service name exchanges',swaps)
-    result = elf.pack({i:-j for j,i in enumerate(order)})
-    check(all(elf.sy[i]==result.sy[i] for i in pinned),'moved a protected lookup')
-    return result
+    return swaps
 
 
 def relocation_lookups(elf, paths, local=None):
@@ -410,16 +451,19 @@ def native_pages(elf, groups):
     return result
 
 
-def cluster_groups(elf, protected, runs, active, groups, label, preserve=None):
+def group_masks(active, groups):
+    # Keep recorded intervals and relocation sections in disjoint bits.
     masks = active.copy()
-    # Keep all historical interval bits. A move must also fit every
-    # destination's existing relocation-section coverage. Preserve
-    # earlier groups even if they are outside the new objective.
-    preserve = preserve or {}
     first = max(mask.bit_length() for mask in active.values())
-    for n,indices in enumerate([*preserve.values(),*groups.values()],first):
+    for n,indices in enumerate(groups,first):
         for i in indices:
             masks[i] = masks.get(i,0) | (1 << n)
+    return masks
+
+
+def cluster_groups(elf, protected, runs, active, groups, label, preserve=None):
+    preserve = preserve or {}
+    masks = group_masks(active,[*preserve.values(),*groups.values()])
     result = cluster_service_names(elf,protected,runs,masks)
     check(not preserve.keys() & groups.keys(), 'ambiguous relocation group')
     before,after = [native_pages(image,{**preserve,**groups}) for image in (elf,result)]
@@ -435,11 +479,15 @@ def cluster_native(elf, protected, runs, active, sdk):
     return cluster_groups(elf,protected,runs,active,dict(native_lookups(elf,sdk)),'native')
 
 
-def cluster_clients(elf, protected, runs, active, sdk, program):
+def client_groups(elf, sdk, program):
     preserve = dict(native_lookups(elf,sdk))
     preserve.update({('shared',*key):ids for key,ids in client_lookups(elf,program).items()})
-    return cluster_groups(elf,protected,runs,active,installed_lookups(elf,program,sdk),
-                          'suite',preserve)
+    return installed_lookups(elf,program,sdk),preserve
+
+
+def cluster_clients(elf, protected, runs, active, sdk, program):
+    groups,preserve = client_groups(elf,sdk,program)
+    return cluster_groups(elf,protected,runs,active,groups,'suite',preserve)
 
 
 def service_names(program, elf, protected, path, records=None, *, sdk):
@@ -488,9 +536,11 @@ def service_names(program, elf, protected, path, records=None, *, sdk):
         print('clustered service visits',clustered)
         native = cluster_native(grouped,protected,runs,active,sdk)
         validate(clustered,visits(native,matched,phases,ranges))
-        clients = cluster_clients(native,protected,runs,active,sdk,program)
+        groups,preserve = client_groups(native,sdk,program)
+        clients = cluster_groups(native,protected,runs,active,groups,'suite',preserve)
         validate(visits(native,matched,phases,ranges),visits(clients,matched,phases,ranges))
-        return service_records(clients,records,priority,history[0],phases,runs)
+        return service_records(clients,records,priority,history[0],phases,runs,
+                               [*preserve.values(),*groups.values()])
     return trial
 
 

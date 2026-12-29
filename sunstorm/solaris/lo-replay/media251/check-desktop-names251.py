@@ -116,7 +116,7 @@ def service_tally(groups, source, elf, observed=None):
     return pages(groups,source,elf,offsets,matched_only=True,observed=observed)
 
 
-def record_tally(groups, source, elf):
+def record_tally(groups, source, elf, observed=None):
     # Walk addresses directly, without using the packer's bit masks,
     # permutations or section arithmetic for individual chain indices.
     def entries(obj):
@@ -138,6 +138,8 @@ def record_tally(groups, source, elf):
                 for size in (4,8,'8+4'):
                     addr = addresses[word]
                     pages[size,phase,j].add((addr+4096)//8192 if size=='8+4' else addr//(1024*size))
+    if observed is not None:
+        observed.update(pages)
     return totals(pages)
 
 
@@ -304,8 +306,69 @@ def native(program, path, *sdk, installed=None):
     print('suite placement verified' if installed is not None else 'native placement verified',sum(a!=b for a,b in zip(image.sy,moved.sy,strict=True)))
 
 
+def exchanges(root, path, *sdk):
+    # Use an archived pre-exchange shared package as the control. Replay
+    # from its class bindings and independently invert the new records.
+    audit = runpy.run_path(str(Path(__file__).with_name('check-shared-classes251.py')))
+    program = Path('tree/libreoffice/program')
+    old, shared, final = [root/tag/program for tag in ('preclass','shared','final')]
+    stage = ops['probes']['stage']
+    src, before = [stage['Executable']((p/'soffice.bin').read_bytes()) for p in (old,shared)]
+    placed = audit['restore_names'](src,audit['restore_symbols'](src,before))
+    _, funcs = audit['ops']['calls']['inventory'](old)
+    after = audit['ops']['desktop_names'](shared,placed,funcs,path,True,sdk=sdk)
+    check_records(audit,before,after)
+    for program in (shared,final):
+        check((program/'soffice.bin').read_bytes()==before.b,'different desktop controls')
+        audit['compare_models'](audit['model'](program),audit['model'](program,desktop=after),
+                                unchanged=True)
+    runs = ops['probes']['streams'](shared,before)
+    check(ops['probes']['measure'](before,runs)==ops['probes']['measure'](after,runs),
+          'changed protected lookup cost')
+    source, intervals = ops['profile']['read'](path/'soffice.bin',path)
+    prior, current = {}, {}
+    rows = [record_tally(intervals,source,before,prior),
+            record_tally(intervals,source,after,current)]
+    check(prior.keys()==current.keys() and all(current[k]<=prior[k] for k in prior),
+          'new symbol page in a recorded interval')
+    ops['validate'](*rows)
+    check(all(rows[1][k][0]<r[0] for k,r in rows[0].items()),'no record interval gain')
+    for k,r in rows[0].items():
+        print('intervals',k,r[0],rows[1][k][0])
+    # Check real relocation groups from both package stages rather than
+    # predicting which rows the final class pass will remove.
+    new = {n:i for i,n in enumerate(after.names)}
+    moved = 0
+    for i,n in enumerate(before.names):
+        j = new[n]
+        if j==i:
+            continue
+        moved += 1
+        for section,width in (('.gnu.version',2),('.hash',4)):
+            h = before.sec[section]
+            start = h[3]+h[5]-width*len(new)
+            check((start+i*width)//4096==(start+j*width)//4096,'displaced auxiliary record')
+    check(moved>0, 'no exchanged records')
+    print('exchanged records',moved)
+    for label,groups in (('native',dict(ops['native_lookups'](before,sdk))),
+                         ('shared',suite_groups(shared,before)),
+                         ('final',suite_groups(final,before))):
+        for width,bias in ((4096,0),(8192,0),(8192,4096)):
+            base = before.ds[3]+bias
+            totals = [0,0]
+            for ids in groups.values():
+                pages = [{(base+16*i+byte)//width for i in indices for byte in (0,15)}
+                         for indices in (ids,(new[before.names[i]] for i in ids))]
+                check(pages[1]<=pages[0],'expanded record set')
+                for j,page in enumerate(pages):
+                    totals[j] += len(page)
+            print(label,width,bias,*totals)
+
+
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['suite']:
+    if sys.argv[1:2] == ['exchanges']:
+        exchanges(*map(Path,sys.argv[2:]))
+    elif sys.argv[1:2] == ['suite']:
         native(*map(Path,sys.argv[3:]),installed=Path(sys.argv[2]))
     elif sys.argv[1:2] == ['native']:
         native(*map(Path,sys.argv[2:]))

@@ -285,9 +285,9 @@ def invalid(old, new, exe, offset, i, excluded):
     reject(lambda: ops['ordinary'](type(old)(bytes(data))), 'nonstandard lookup scope')
 
 
-def model(program):
+def model(program, *, desktop=None):
     _, funcs = ops['calls']['inventory'](program)
-    exe = ops['addr']['Executable']((program/main).read_bytes())
+    exe = desktop if desktop is not None else ops['addr']['Executable']((program/main).read_bytes())
     costs = {}
     for name in stage['apps']:
         image = stage['Elf']((program/name).read_bytes())
