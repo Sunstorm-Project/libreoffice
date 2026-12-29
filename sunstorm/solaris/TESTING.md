@@ -25102,3 +25102,51 @@ and discrete sampling cannot establish a repeatable latency change.
 Peak RSS rose during Calc save despite a lower brk peak. The run
 does not demonstrate a lower RAM requirement or comfortable 16 MiB
 operation. No physical SPARC result.
+
+### 556 — Keep verified stock AutoCorrect entries out of the mutable hash
+
+555 reduced Writer edit brk but saw higher RSS. The 551 shared XML
+path still inserted every nonempty word in an editable table before
+knowing whether any word would match. Retain the same full stream
+comparison and exception handling. For an exact en-US stock match,
+keep the list read-only until the first potential match, enumeration
+or mutation. Changes to user and non-stock data still use their
+regular imports. A new generated directory groups shortcuts by UTF-16
+length, with wildcards in group zero. Sorted UTF-16 keys permit exact
+ContainsPattern queries without expansion.
+
+The probe uses the original matcher with a private start position.
+A match or even a failed match moving that position requires ordered
+replay from the caller's original position. Construct the full hash
+in the prior XML insertion order with the same allocator before
+publishing it, preserving iterator order, subsequent matches, edits,
+sorting and retry after allocation failure. No global list pointer,
+new public API or changed header.
+
+From media251 with the upstream tree, installed share/autocorr and
+the archived Colibre zip run
+
+    python3 -IB check-stock-search251.py "$up"
+    python3 -IB check-stock-corrections251.py "$up" "$lists/acor_en-US.dat"
+    python3 -IB check-autocorrect251.py "$up/editeng/source/misc/svxacorr.cxx" "$up/include/editeng/svxacorr.hxx" "$lists"
+    python3 -IB check-desktop-batch251.py "$up" "$icons"
+
+Host ASan and UBSan with the extracted list, mock strings, collation
+and transliteration passed 4447 probes, exact membership for 2472
+keys, iterator comparisons, insertion, removal, sorting, reset and
+allocation failure on the third page followed by retry. The host
+fixture allocated 89 word pages for eager loading and none for stock
+misses. SPARC's 16-byte stride and 2016-byte payload imply 20 word
+pages for 2472 entries, excluding buckets. A hit still allocates
+those pages. XML callbacks, four language comparisons and the 33
+simulated desktop build routes passed.
+
+With 554's original compile command the prior SPARC object reproduced
+6426b26bd72c188df78b2c03e6b5ef3764bee886e7b150f37b18bdea0de61241.
+The new svxacorr.o is
+2ef206327b7dd056bb12d51b5133ea1c9b877ba708f5db22fec84ce2faeeb043.
+Combined text and read-only data increased 6795 bytes, data 76 bytes
+and bss stayed 220 bytes. Refresh placement for the next integrated
+batch. Measure first edit, actual substitution and repeat, scrolling,
+saving, reopening, profile changes and paging. No guest memory or
+latency benefit established for this change.

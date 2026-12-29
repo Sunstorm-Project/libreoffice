@@ -70,3 +70,26 @@ bool exceptions(Stream& input, List& list, const char (&data)[N], const sal_uInt
             list.insert(word(id));
     return true;
 }
+
+// Binary search within the exact UTF-16 length group. All wildcard
+// shortcuts live in group zero, including the literal spelling of .*.
+static bool contains251(std::u16string_view key)
+{
+    if (key.empty() || key.size() >= 32)
+        return false;
+    const auto group = key.starts_with(u".*") || key.ends_with(u".*") ? 0 : key.size();
+    unsigned first = boundaries[group], last = boundaries[group+1];
+    while (first < last)
+    {
+        auto mid = first + (last-first)/2;
+        auto id = DocumentListIds[2*(candidates[mid]&0x7fff)];
+        int order = std::u16string_view(word(id)).compare(key);
+        if (!order)
+            return true;
+        if (order < 0)
+            first = mid+1;
+        else
+            last = mid;
+    }
+    return false;
+}

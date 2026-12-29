@@ -42,6 +42,33 @@ def escape(s):
     return s.replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace('"','&quot;')
 
 
+def search_index(rows):
+    groups = [[] for _ in range(32)]
+    seen = set()
+    for index,(key,value) in enumerate(rows):
+        if not key or not value:
+            continue
+        if key in seen or index >= 32768:
+            raise ValueError('review stock shortcut order or width')
+        seen.add(key)
+        pattern = key.startswith('.*') or key.endswith('.*')
+        length = 0 if pattern else len(key.encode('utf-16-le'))//2
+        if length >= len(groups):
+            raise ValueError('review stock shortcut length')
+        groups[length].append(index | (32768 if key.startswith(':') and key.endswith(':') else 0))
+    if not seen:
+        raise ValueError('empty stock shortcuts')
+    entries, bounds = [], [0]
+    for group in groups:
+        group.sort(key=lambda tag: rows[tag & 32767][0].encode('utf-16-be'))
+        entries.extend(group)
+        bounds.append(len(entries))
+    def table(name,values):
+        lines = [','.join(map(str,values[i:i+16])) for i in range(0,len(values),16)]
+        return 'static constexpr sal_uInt16 '+name+'[] = {\n'+',\n'.join(lines)+'};'
+    return [table('boundaries',bounds),table('candidates',entries)]
+
+
 def generate(src):
     # Store the variable parts of the packed XML once for byte comparison.
     # Static OUStringLiteral arrays use no per-word pointer relocations.
@@ -55,6 +82,8 @@ def generate(src):
         return (length<<11)+index
     out = ['namespace { namespace StockCorrections251 {']
     for name,rows in lists(src):
+        if name=='DocumentList':
+            out.extend(search_index(rows))
         # One byte gives the wire length. Plain ASCII already exists in
         # the literal pool. Keep UTF-8 and entity spelling only for the rest.
         raw = bytearray()
@@ -117,7 +146,7 @@ def apply(src, source):
         if (stock251)
         {
             rAutoCorrect.refreshBlockList(xStg);
-            StockCorrections251::words(*pAutocorr_List);
+            bindStock251(*pAutocorr_List);
             if (std::getenv("SST251_UI_TRACE"))
                 std::fprintf(stderr, "stockCorrections251 %u\\n", unsigned(std::size(StockCorrections251::DocumentListIds)/2));
         }
@@ -137,7 +166,7 @@ def apply(src, source):
     begin = source.index('                // get filter',source.index(marker))
     last = source.index('                catch( const io::IOException& )',begin)
     last = source.index('\n                }',last)+len('\n                }')
-    return source[:begin]+'''                bool parseXml251 = true;
+    source = source[:begin]+'''                bool parseXml251 = true;
                 if (sShareAutoCorrFile != sUserAutoCorrFile && sShareAutoCorrFile.endsWith(u"_en-US.dat"))
                 {
                     try
@@ -166,3 +195,72 @@ def apply(src, source):
                 {
 '''+indent(source[begin:last],'    ')+'''
                 }'''+source[last:]
+
+    return deferred(source)
+
+
+def deferred(s):
+    # The list's existing nested comparator is defined only in this unit.
+    # Use its private access without exposing any new header or ABI surface.
+    marker = 'struct SvxAutocorrWordList::CompareSvxAutocorrWordList\n{'
+    s = once(s, marker, marker+'''
+    __attribute__((visibility("hidden"))) static void bind251(SvxAutocorrWordList& list);''')
+    s = once(s, '    mutable WordPages251 pages;', '''    bool stock251 = false;
+    mutable WordPages251 pages;''')
+    s = once(s, '        releaseHash251();', '''        stock251 = false;
+        releaseHash251();''')
+    s = once(s, '    void releaseHash251() const', '''    void materialize251()
+    {
+        if (!stock251)
+            return;
+        assert(maHash.empty() && maSortedVector.empty());
+        // Build out of line so allocation failure leaves the stock list
+        // available. Both sets have the same per-list allocator.
+        struct Builder {
+            AutocorrWordHashType pending;
+            void LoadEntry(const OUString& key, const OUString& value, bool text)
+            {
+                pending.emplace(SvxAutocorrWord(key,value,text));
+            }
+        } b{AutocorrWordHashType(maHash.get_allocator())};
+        StockCorrections251::words(b);
+        maHash.swap(b.pending);
+        stock251 = false;
+    }
+
+    void releaseHash251() const''')
+    marker = 'SvxAutocorrWordList::SvxAutocorrWordList()'
+    s = once(s, marker, '''void SvxAutocorrWordList::CompareSvxAutocorrWordList::bind251(SvxAutocorrWordList& list)
+{
+    assert(list.empty());
+    list.mpImpl->stock251 = true;
+}
+
+static void bindStock251(SvxAutocorrWordList& list)
+{
+    SvxAutocorrWordList::CompareSvxAutocorrWordList::bind251(list);
+}
+
+'''+marker)
+    marker = 'SvxAutocorrWordList* SvxAutoCorrectLanguageLists::LoadAutocorrWordList()'
+    s = once(s,marker,'static void bindStock251(SvxAutocorrWordList&);\n\n'+marker)
+    s = once(s, '    return mpImpl->maHash.empty() && mpImpl->maSortedVector.empty();',
+                '    return !mpImpl->stock251 && mpImpl->maHash.empty() && mpImpl->maSortedVector.empty();')
+    s = once(s, '    if (mpImpl->maHash.contains(aShort)) {',
+             """    if (mpImpl->stock251)
+        return StockCorrections251::contains251(aShort);
+    if (mpImpl->maHash.contains(aShort)) {""")
+    for method in ('Insert','LoadEntry','FindAndRemove','getSortedContent'):
+        at = s.index('\n{',s.index('SvxAutocorrWordList::'+method+'('))+2
+        s = s[:at]+'\n    mpImpl->materialize251();'+s[at:]
+    marker = 'std::optional<SvxAutocorrWordList::WordSearchStatus>\nSvxAutocorrWordList::SearchWordsInList('
+    s = once(s,marker,Path(__file__).with_name('stock-search251.inc').read_text()+'\n'+marker)
+    return once(s, '    MatchText251 cache;\n    for (auto it = mpImpl->maHash.begin();',
+                '''    MatchText251 cache;
+    if (mpImpl->stock251)
+    {
+        if (!stockCandidate251(*this,cache,rTxt,rStt,nEndPos))
+            return std::nullopt;
+        mpImpl->materialize251();
+    }
+    for (auto it = mpImpl->maHash.begin();''')
