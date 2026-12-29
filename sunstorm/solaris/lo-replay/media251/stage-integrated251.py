@@ -978,6 +978,11 @@ def assemble(args, *, capture=None, wait_service=None):
             require(b'sst-record251' in config_image, 'missing registry record reader')
             for target, data in records['stage'](out/'libreoffice/share/registry', factories=True).items():
                 replace(out, paths, target.relative_to(out), data)
+        if b'sst-controller251' in config_image:
+            require(b'|sst251|' in config_image, 'missing packed record reader')
+            controllers = runpy.run_path(str(here/'controller-records251.py'))
+            for target, data in controllers['stage'](out/'libreoffice/share/registry'):
+                replace(out, paths, target.relative_to(out), data)
         if b'sst-mode251' in config_image:
             require(b'sst-factory251' in config_image, 'missing factory reader')
             target = out/'libreoffice/share/registry/org.openoffice.Office.UI.ToolbarMode.optional'

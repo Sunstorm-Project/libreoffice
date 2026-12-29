@@ -173,6 +173,8 @@ def staged(ref,out,inputs,tree):
     doc['recipe']['verify'](inputs/doc['documents'],tree/uno['program'])
     runpy.run_path(str(here/'filter-fields251.py'))['verify_packed'](
         tree/'libreoffice/share/registry')
+    runpy.run_path(str(here/'controller-records251.py'))['verify_packed'](
+        tree/'libreoffice/share/registry')
     demand = doc['demand']
     original = inputs/'base'/uno['program']
     reference = demand['expected']({k:doc['Image'](original/k) for k in demand['stock']})

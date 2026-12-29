@@ -26,6 +26,22 @@ for file in "${objects[@]}"; do test -f "$(basename "$file")"; done
 libs=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.so
       -l:libuno_cppuhelpergcc3.so.3 -l:libuno_salhelpergcc3.so.3 -l:libuno_cppu.so.3
       -l:libuno_sal.so.3)
+if [[ ${6:-} == controllers ]]; then
+    c++ "${flags[@]}" -DSST251_CONTROLLERS -no-pie "$here/check-filter-discovery251.cxx" ./*.o "${libs[@]}" -o test-controllers
+    export UBSAN_OPTIONS=halt_on_error=1 SST251_UI_TRACE=1
+    for label in before after; do
+        reg=$3
+        if [[ $label == after ]]; then reg=$4; fi
+        CONFIGURATION_LAYERS="xcsxcu:file://$reg res:file://$reg" ./test-controllers >"$label.rows" 2>"$label.trace"
+        grep '^controllers ' "$label.trace"
+    done
+    cmp before.rows after.rows
+    python3 -IB "$here/check-controller-records251.py" "$3" "$4" "$out"
+    CONFIGURATION_LAYERS="xcsxcu:file://$out/broken res:file://$out/broken" ./test-controllers broken >broken.rows 2>broken.trace
+    grep -v '^PopupMenu' after.rows | cmp - broken.rows
+    bash "$here/check-controller-layers251.sh" "$3" "$4"
+    exit 0
+fi
 if [[ ${6:-} == values ]]; then
     c++ "${flags[@]}" -DSST251_COMPARE_VALUES -no-pie "$here/check-filter-discovery251.cxx" ./*.o "${libs[@]}" -o test-values
     CONFIGURATION_LAYERS="xcsxcu:file://$4 res:file://$4" UBSAN_OPTIONS=halt_on_error=1 ./test-values >values.bin

@@ -106,6 +106,9 @@ public:
 #ifdef SST251_COMPARE_VALUES
 #include "check-default-values251.inc"
 #endif
+#ifdef SST251_CONTROLLERS
+#include "check-controller-records251.inc"
+#endif
 int main(int argc, char**)
 try {
     rtl::Reference<MissingProvider> missing(new MissingProvider);
@@ -114,6 +117,9 @@ try {
     auto context = cppu::createComponentContext(&entry, 1);
     assert(context.is());
     Components components(context);
+#ifdef SST251_CONTROLLERS
+    return checkControllers251(components,argc>1);
+#endif
     Collection filters{new RootAccess(components,
         u"/org.openoffice.TypeDetection.Filter/Filters"_ustr, u"en-US"_ustr, true),
         {u"Type"_ustr, u"FilterService"_ustr, u"DocumentService"_ustr, u"Flags"_ustr}, {}};

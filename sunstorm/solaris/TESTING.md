@@ -26772,3 +26772,64 @@ verify_services checked 2138 frame records. The reviewed four-link
 digest is caf4f2fe042a9b95a7d49ea2e178761557708324762c9decb4cd99606dc02df8.
 Both pins rejected the other build and accepted their own. No integrated
 guest or hardware savings have been measured for this change.
+
+### 596 — Read controller registrations without constructing property trees
+
+All six launches in 592 read PopupMenu and StatusBar. None read ToolBar.
+Only index the two multi-row sets. The one StatusBar row initially cost
+about 5.8 KiB more live host memory with a retained reader. Leave that
+file byte-identical and keep its ordinary loader. Preserve each set's
+existing demand boundary. For the two packed sets retain all commands,
+module keys, service names, optional parameters and row order. Resolve
+scalar requests against the immutable row and its original schema layer.
+Full member access and mutations use the existing detached XML replay.
+A failed set load clears partial rows and leaves the request for retry.
+
+Use the 589 registry as before. Copy to a fresh equal-length path and
+apply controller-records251.py stage to that copy as stage-integrated251.py
+does. From media251 repeat the private and document batches of 584 with
+the 589 recipes plus these changes. Use an empty object directory.
+
+    bash check-filter-discovery251.sh "$config" "$objects" "$after" handoff
+    bash check-schema-branches251.sh "$config" "$objects" "$before" "$after" - controllers
+
+Run check-controller-layers251.sh in the same object directory after
+the row comparison. The controllers mode includes this last step.
+Host ASan and UBSan exercised the generated configuration objects with
+two complete passes over 172 registrations. The test compares all four
+strings to the original XML, checks cold set boundaries, modifies one
+row per set and enumerates all members. The two 344-row dumps matched
+401aec299b927c03bcf9265145c1b2d7c6870055231de7fc9a24090c3a309590.
+A separate resource layer changed the service and supplied a previously
+omitted parameter. Both layered dumps matched
+58ce4f8fc3c0b15db15d71f6d831449496696957a36cb16f2c86ecb0efc9a30c.
+A damaged final popup record failed twice and the other two sets matched.
+The filter handoff checks still reported 613 indexed reads, 428 reuses
+and 428 expansions, including override and missing-provider checks.
+
+| Host observation | Plain | Compact |
+| --- | ---: | ---: |
+| Unused allocated bytes | 400522 | 400522 |
+| Popup first and repeat bytes | 457716 | 444762 |
+| Popup live properties | 557 | 381 |
+| Popup repeat allocation requests | 281 | 415 |
+| Toolbar first and repeat bytes | 521588 | 481756 |
+| Toolbar live properties | 963 | 560 |
+| Toolbar repeat allocation requests | 667 | 968 |
+| All sets fully expanded bytes | 522444 | 522008 |
+
+Each preceding set was fully expanded before moving on. The differences
+are separate observations. Repeated scalar queries trade more temporary
+strings for less retained memory. The synthetic repeat does not model
+the controller factory's own map. No guest savings are inferred.
+
+PopupMenu shrank from 14700 to 8570 file bytes and ToolBar from 36506
+to 22744. An initial build used the wrong modified-child container
+access. The next tripped the ABI check on memchr and an additional RTL
+conversion import. Use the existing span conversion and bounded scan.
+Of 28 document outputs, 23 matched 589 exactly. All five configmgr paths
+passed the interface check. The ordered SPARC library grew from 595696
+to 597252 bytes. The reviewed pair SHA-256 is
+e7b8723b1c4553bfd578c7b717df1def5171176cd1a79f12c3c402aab15bf3a4.
+Both seven-library placement checks accepted their own pair and rejected
+the other. Integrated editor builds and SPARC runtime checks remain pending.
