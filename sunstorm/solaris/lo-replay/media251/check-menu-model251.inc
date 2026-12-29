@@ -293,13 +293,56 @@ template<std::size_t N> void installed(const char* module, const Node (&nodes)[N
         r->endElement(ELEMENT_MENUBAR);
         r->endDocument();
     }
+    const auto saxCalls = requests - calls;
     const auto retained = __sanitizer_get_current_allocated_bytes() - before;
     std::printf("%s %zu rows: %zu live bytes, %u SAX allocation requests\n",
-                module, N, retained, requests - calls);
+                module, N, retained, saxCalls);
     sal_uInt16 next = 1;
     verifyRows(root, nodes, 0, N, next, false, false);
     assert(next == N + 1);
 #ifndef MENU_UPSTREAM
+#ifdef MENU_STOCK
+    std::ifstream xml(std::string(std::getenv("SST_MENU_MODULES")) + "/" + module
+                      + "/menubar/menubar.xml", std::ios::binary);
+    assert(xml);
+    std::string input{std::istreambuf_iterator<char>(xml), std::istreambuf_iterator<char>()};
+    auto open = [&]() {
+        return Reference<css::io::XInputStream>(new comphelper::MemoryInputStream(
+            reinterpret_cast<const sal_Int8*>(input.data()), input.size()));
+    };
+    for (size_t offset : {size_t(0),input.size()/2,input.size()-1})
+    {
+        input[offset] ^= 1;
+        auto custom = open();
+        assert(!stockMenu251(custom).is());
+        assert(Reference<css::io::XSeekable>(custom,UNO_QUERY_THROW)->getPosition()==0);
+        input[offset] ^= 1;
+    }
+    auto stream = open();
+    stream->skipBytes(1);
+    assert(!stockMenu251(stream).is());
+    Reference<css::io::XSeekable> seek(stream,UNO_QUERY_THROW);
+    assert(seek->getPosition()==1);
+    seek->seek(0);
+    auto initial = __sanitizer_get_current_allocated_bytes();
+    auto callsBefore = requests;
+    Container compiled(stockMenu251(stream),UNO_QUERY_THROW);
+    auto live = __sanitizer_get_current_allocated_bytes() - initial;
+    auto allocations = requests - callsBefore;
+    std::printf("%s compiled: %zu live bytes, %u allocations\n", module,live,allocations);
+    assert(live<retained && allocations<saxCalls && seek->getPosition()==seek->getLength());
+    next = 1;
+    verifyRows(compiled, nodes, 0, N, next, false, false);
+    assert(next==N+1);
+    auto original = sub(compiled,0);
+    auto frozen = menuSnapshot251(original,1);
+    auto size = original->getCount();
+    original->removeByIndex(0);
+    assert(frozen->getCount()==size && original->getCount()==size-1);
+    seek->seek(0);
+    root.set(stockMenu251(stream),UNO_QUERY_THROW);
+    assert(sub(root,0)->getCount()==size);
+#endif
     schedule(root, nodes, N, false, false, false);
     schedule(root, nodes, N, true, false, false);
     for (bool filtered : { false, true })

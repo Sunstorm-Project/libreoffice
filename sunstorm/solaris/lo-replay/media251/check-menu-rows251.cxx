@@ -14,6 +14,11 @@
 #include <uielement/rootitemcontainer.hxx>
 #include "upstream.cxx"
 #else
+#ifdef MENU_STOCK
+#include <comphelper/seqstream.hxx>
+#include <fstream>
+#include <iterator>
+#endif
 #include "reader.cxx"
 #endif
 

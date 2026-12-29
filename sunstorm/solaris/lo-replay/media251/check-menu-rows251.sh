@@ -41,9 +41,17 @@ check_reader() {
 if [[ $# == 3 ]]; then
     python3 "$here/check-menu-model251.py" "$modules" "$manager" > fixtures251.inc
     cp "$src/source/fwe/xml/menudocumenthandler.cxx" upstream.cxx
+    export SST_MENU_MODULES="$modules"
     flags+=(-DMENU_INSTALLED)
     echo "Upstream reader"
     check_reader check-upstream -DMENU_UPSTREAM
 fi
 echo "Compact reader"
 check_reader check-rows
+if [[ $# == 3 ]]; then
+    echo "Installed menu reader"
+    cp "$src/source/fwe/xml/menuconfiguration.cxx" loader.cxx
+    python3 -IB "$here/menu-stock251.py" /src reader.cxx loader.cxx
+    c++ "${flags[@]}" -fsyntax-only loader.cxx
+    check_reader check-installed -DMENU_STOCK
+fi

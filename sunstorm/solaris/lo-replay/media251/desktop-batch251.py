@@ -124,6 +124,9 @@ def sources(src, prior, out, archive):
             raise ValueError('review menu mutex owner')
         if mode=='control' and digest(reader)!='1f1f7178fb4a53d31acda96861c67511f90923aaf82000eb5d10bb4fcd7e7856':
             raise ValueError('review archived SAX reader')
+        if mode=='trial':
+            runpy.run_path(str(here/'menu-stock251.py'))['apply'](
+                src,reader,root/'changed/framework/source/fwe/xml/menuconfiguration.cxx')
         form_headers = forms(src,recipes,generated)
         if mode=='control' and any(digest(generated/k)!=v for k,v in prior_icons.items()):
             raise ValueError('non-reproducible Colibre control')
