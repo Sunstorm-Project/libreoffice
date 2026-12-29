@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Locate standard TypeDetection fields without copying or reordering XML."""
+"""Index standard TypeDetection fields and verify the installed value layout."""
 from pathlib import Path
 import re
+import runpy
 import xml.etree.ElementTree as ET
 
 oor = '{http://openoffice.org/2001/registry}'
@@ -83,22 +84,52 @@ def encode(raw):
     return bytes(result)
 
 
+pack = runpy.run_path(str(Path(__file__).with_name('filter-pack251.py')))
+formats = {'field':field, 'prop':prop, 'keys':keys}
+
+
+def plain(raw):
+    if b'">|sst251|' in raw:
+        return pack['convert'](raw, formats, True)
+    return raw
+
+
 def restored(raw):
+    raw = plain(raw)
     original = field.sub(rb' sst-record251="\1">', raw)
     if encode(original) != raw:
         raise ValueError('inconsistent field index')
     return original
 
 
-def stage(root):
+def stage(root, packed=False):
     changes = {}
     for f in sorted(Path(root).rglob('*.xcd')):
         raw = f.read_bytes()
         if b'sst-record251' in raw:
             output = encode(raw)
+            if packed:
+                output = pack['convert'](output, formats)
             if restored(output) != raw:
                 raise ValueError(f)
             changes[f] = output
     if not changes:
         raise ValueError('no filter data')
     return changes
+
+
+def verify_packed(root):
+    """Enforce the paired compact package and reader in the integrated build."""
+    counts = {0:0, 4:0, 6:0}
+    for path in root.rglob('*.xcd'):
+        data = path.read_bytes()
+        if b'sst-fields251' not in data:
+            continue
+        restored(data)
+        for match in field.finditer(data):
+            n = match[2].count(b':')
+            if n not in counts or data.startswith(pack['magic'],match.end())!=bool(n):
+                raise ValueError(('incorrect packed record',path))
+            counts[n] += 1
+    if counts!={0:238,4:243,6:185}:
+        raise ValueError(('unexpected packed filter inventory',counts))

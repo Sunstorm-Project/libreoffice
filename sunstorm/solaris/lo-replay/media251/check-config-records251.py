@@ -20,6 +20,8 @@ for path in sorted(registry.rglob('*.xcd')):
     if b'sst-fields251' not in raw:
         continue
     fields['restored'](raw)
+    # Compare the earlier record layout independently of the current encoding.
+    raw = fields['plain'](raw)
     nodes = ET.fromstring(raw).findall('.//node[@sst-fields251]')
     for hit,node in zip(fields['field'].finditer(raw),nodes,strict=True):
         start = raw.rindex(b'<node ',0,hit.start())

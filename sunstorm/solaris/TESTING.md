@@ -26240,3 +26240,55 @@ The old and new private registry pins each rejected the other link set.
 Reviewed four-link SHA-256
 e684058eb83763ba93b501d2480a08b75ccaed0b2703b7dc0e8687ffac202a4b.
 Integrated package, guest memory pressure and hardware checks pending.
+
+### 584 — Read packaged filter values without property XML
+
+The 581 registry had 203100 bytes of property bodies for 243 filters and
+185 types. Of those, 58995 bytes were scalar or list values. Keep each
+outer XCU node, operation, layer and service key. In the package only,
+replace repeated property markup with one code per property and recompute
+all standard field offsets. Direct lookups use the mapped value bytes.
+Use the normal layered parser for full property access, reconstructing
+one node in a local buffer that outlives its borrowed reader. The 238
+localized changes stay in XML because they may apply to live overrides.
+The supported input grammar rejects reserved delimiters and bodies over
+1024 bytes before packaging. The largest installed body was 805 bytes.
+Review these constraints on an upstream update.
+
+Run the private and document batches with the 581 inputs as in 580.
+Generate the control registry from a copy of the 581 registry, replacing
+indexed fields with filter-fields251.py restored output. Stage that
+registry with packed=True. Reversing the packed bodies and offsets
+recovered the 581 bytes exactly. The final integrated startup audit
+requires the new representation in all 428 replacement records and
+rejects an unconverted registry.
+
+    python3 -IB check-filter-fields251.py "$before" "$packed"
+    python3 -IB check-filter-extensions251.py "$packed" >extensions
+    bash check-filter-discovery251.sh "$config" "$objects" "$packed" handoff
+    bash check-schema-branches251.sh "$config" "$objects" "$control" "$control" - values
+
+From the sanitized object directory, use the same host binaries and
+LD_LIBRARY_PATH as check-schema-branches251.sh. Run test-values again
+with both configuration layers pointing to the packed registry. Compare
+its stdout with values.bin. The two dumps of 2673 filter and 1850 type
+fields matched SHA-256
+730910a24fb70af2e97beef9f4a62fb17c9b522811788cca6336ab536525f046.
+All 269 extension rows matched. The field check verified 1519 values,
+563 defaults, 30 damaged input cases and seven additional malformed
+encodings. ASan and UBSan handoff checked 613 indexed reads, 428 reuses,
+428 expansions, two errors on a damaged index, unrelated reads, an
+override and missing provider behavior. Live properties stayed at 381
+until explicit expansion raised the count to 3050.
+
+Nine XCD files shrank by 135483 bytes total versus 581. The language
+overlay was unchanged. The ordered SPARC configmgr stayed at 595696
+file bytes. Check document-batch251.py interface against all four 581
+links. The extracted build printed two Git repository diagnostics.
+All 23 unrelated outputs of the 28-file document overlay matched 581
+byte for byte. Only the five configmgr paths changed. Verify all seven
+ordered libraries with shared-unwind251.py stage_order. The old pin
+rejected the new pair and the new pin rejected the old pair. New pair
+SHA-256 abc66db32fa7b9d7a11dfd62e3c6ec2d938c222b02f47e9f43e5d91ff78c9c98.
+These figures describe package storage and host behavior. Integrated
+assembly, screen behavior, paging, CPU and physical checks are pending.

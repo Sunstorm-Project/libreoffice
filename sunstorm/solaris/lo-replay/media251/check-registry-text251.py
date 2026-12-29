@@ -1,6 +1,7 @@
 """Exercise the installed filter fragments through the original and revised text helpers."""
 from pathlib import Path
 import subprocess
+import runpy
 import sys
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
@@ -133,9 +134,10 @@ def helpers(path, changed):
 def exercise(old,new,registry):
     check = prefix+'\nnamespace initial {\n'+helpers(old,False)+'\n}\n'
     check += 'namespace revised {\n'+helpers(new,True)+'\n}\n'+driver
+    plain = runpy.run_path(str(here/'filter-fields251.py'))['plain']
     samples = []
     for path in sorted(registry.rglob('*.xcd')):
-        for record in ET.parse(path).getroot().iter():
+        for record in ET.fromstring(plain(path.read_bytes())).iter():
             if not {'sst-record251', 'sst-fields251'}.intersection(record.attrib):
                 continue
             samples.append('-')

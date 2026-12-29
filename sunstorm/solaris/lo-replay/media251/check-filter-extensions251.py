@@ -2,13 +2,15 @@
 """Extract extension ordering inputs from the SS2 registry for check-filter-entry251."""
 from pathlib import Path
 import re
+import runpy
 import sys
 import xml.etree.ElementTree as ET
 
+plain = runpy.run_path(str(Path(__file__).with_name('filter-fields251.py')))['plain']
 types = {}
 rows = []
 for path in sorted(Path(sys.argv[1]).glob('*.xcd')):
-    for text in re.findall(r'<node [^>]*sst-fields251=.*?</node>', path.read_text(), re.S):
+    for text in re.findall(r'<node [^>]*sst-fields251=.*?</node>', plain(path.read_bytes()).decode(), re.S):
         if '"Extensions"' not in text:
             continue
         root = ET.fromstring('<root xmlns:oor="urn:oor" xmlns:xs="urn:xs" '

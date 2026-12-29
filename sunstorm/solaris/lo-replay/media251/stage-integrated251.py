@@ -971,7 +971,8 @@ def assemble(args, *, capture=None, wait_service=None):
                 replace(out, paths, target.relative_to(out), data)
         if b'sst-fields251' in config_image:
             fields = runpy.run_path(str(here/'filter-fields251.py'))
-            for target, data in fields['stage'](out/'libreoffice/share/registry').items():
+            packed = b'|sst251|' in config_image
+            for target, data in fields['stage'](out/'libreoffice/share/registry',packed).items():
                 replace(out, paths, target.relative_to(out), data)
         if b'sst-factory251' in config_image:
             require(b'sst-record251' in config_image, 'missing registry record reader')

@@ -37,7 +37,12 @@ def check(before, after):
         items = [x for x in ET.fromstring(src).iter('node') if 'sst-record251' in x.attrib]
         for match, item in zip(marker.finditer(out), items, strict=True):
             size, *fields = match[1].split(b':')
-            assert int(size) == int(item.attrib['sst-record251'])
+            packed = out.startswith(b'|sst251|',match.end())
+            if packed:
+                counts['packed'] += 1
+                assert int(size) < int(item.attrib['sst-record251'])
+            else:
+                assert int(size) == int(item.attrib['sst-record251'])
             body = out[match.end():match.end()+int(size)]
             assert out[match.end()+len(body):].startswith(b'</node>')
             props = {p.get(name): p.find('value') for p in item}
@@ -62,14 +67,32 @@ def check(before, after):
                 offset, length = map(int, field.split(delimiter))
                 assert 0 < offset <= offset+length <= len(body)
                 assert body[offset:offset+length].decode() == (value.text or '')
-                assert body[offset+length:].startswith(b'</value></prop>')
+                if packed:
+                    code = 'R' if delimiter==b';' else 'ABCDEFGHIJ'[
+                        names.index(key)+(4 if len(names)==6 else 0)]
+                    assert body[offset-2:offset]==b'|'+code.encode()
+                    assert body[offset+length:offset+length+1]==b'|'
+                else:
+                    assert body[offset+length:].startswith(b'</value></prop>')
                 counts['values'] += 1
         reject(api['restored'], marker.sub(b' sst-fields251="1:65535,1">', out, count=1))
         reject(api['encode'], out)
         reject(api['encode'], src.replace(b'sst-record251="', b'sst-record251="1', 1))
     assert (counts['files'], counts['filters'], counts['types'], counts['labels']) == (10,243,185,238)
     assert counts['values'] + counts['defaults'] == 2082
-    print(dict(counts), extra, 'extra bytes, 30 invalid inputs rejected')
+    assert counts['packed'] in (0,428)
+    if counts['packed']:
+        trial = (after/'writer.xcd').read_bytes()
+        magic = api['pack']['magic']
+        begin = trial.index(magic)+len(magic)
+        for bad in (b'?', b'Z', b'x'):
+            reject(api['restored'],trial[:begin]+bad+trial[begin+1:])
+        reject(api['restored'],trial[:begin-1]+b'!'+trial[begin:])
+        reject(api['pack']['expand'],magic+b'aextra|')
+        reject(api['pack']['expand'],magic+b'r|')
+        reject(api['pack']['expand'],magic+b'Atext')
+        print('Seven malformed token and header cases rejected')
+    print(dict(counts), extra, 'byte difference, 30 invalid inputs rejected')
 
 
 if __name__ == '__main__':

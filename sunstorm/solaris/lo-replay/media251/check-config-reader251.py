@@ -15,8 +15,9 @@ oor = '{http://openoffice.org/2001/registry}'
 
 
 def samples(registry):
+    plain = runpy.run_path(str(here/'filter-fields251.py'))['plain']
     for f in sorted(registry.glob('*.xcd')):
-        for component in ET.parse(f).getroot():
+        for component in ET.fromstring(plain(f.read_bytes())):
             if component.get(oor+'package')!='org.openoffice.TypeDetection' or component.get(oor+'name')!='Types':
                 continue
             for node in component.findall('node/node'):
