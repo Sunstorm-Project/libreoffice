@@ -10,7 +10,10 @@ from PIL import Image
 # Select the expected palette from the installed package, never from pixels.
 # The pressure curve checks all three receipt entries against the original
 # manifest, UFS extent map and backing disk before accepting a measurement.
-indexed_manifest = '0787d4304059c7e4c56a0c73684155ba80ab1b2d0bcef70f8088b750ae768315'
+indexed_manifests = {
+    '0787d4304059c7e4c56a0c73684155ba80ab1b2d0bcef70f8088b750ae768315',  # 512
+    'c51b8206a8d80b3681613661a6a0e9aaf4c1f10f0c933dde687fd15cfc012e01',  # 523
+}
 indexed_cells = '2770d18beb17da1885404815e1aef521eb418154e791e98307b9f2f173e1f8f8'
 
 
@@ -18,7 +21,7 @@ def indexed_palette(vm):
     receipt = vm / 'provenance305.txt'
     if not receipt.exists():
         return False
-    return receipt.read_text().splitlines()[0].split('  ', 1)[0] == indexed_manifest
+    return receipt.read_text().splitlines()[0].split('  ', 1)[0] in indexed_manifests
 
 
 def maximized(image):

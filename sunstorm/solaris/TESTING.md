@@ -23986,3 +23986,22 @@ moved 717 sections and verified 12963 strong destinations plus weak
 symbols, constructor order and destructor lists. Pending guest checks
 include interactive open, printing, control creation and enabled and
 disabled logging. Object sizes do not measure RSS or disk traffic.
+
+#### Integrated package 523
+
+Source 6fe190073fd41ff664ca96773f70696d6c93643b, kit manifest
+2da8e5c7ac25c7295b52ecb9138d5abbf2a505f728a6f88da4bb516ba82958fc.
+The sealed build, transfer verification, startup combination and
+suite-stage251.py passed on the host. The package manifest SHA256 is
+c51b8206a8d80b3681613661a6a0e9aaf4c1f10f0c933dde687fd15cfc012e01.
+All 3226 files passed a second shasum check. The launcher tests use
+stand-ins and have no SS2 timing significance.
+
+Use the 513 indexed controls unchanged for 523. Before adding this
+manifest to check-cells251.py, compare both native input and plain
+staged libvclplug_genlo.so against 512 byte for byte. Both matched,
+and display-colors251.py was unchanged since 3795ebc38. The host
+receipt-selection fixture accepted the indexed palette for 512 and
+523, and kept 519 outside the set. Rechecking the archived 513a
+frames matched all 17 probes. These frames are from package 512.
+Package 523 still needs a fresh guest installation and measurements.
