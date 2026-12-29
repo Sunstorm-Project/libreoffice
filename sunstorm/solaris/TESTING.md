@@ -25690,3 +25690,47 @@ text including constants fell from 46412 to 42480 bytes, data grew
 from 1916 to 1948 and BSS stayed at 141. Undefined symbol count dropped
 from 187 to 180. These are relocatable object measurements. Integrated
 link, target rendering, RAM, paging and physical checks remain pending.
+
+### 571 — Remove five more shared desktop startup constructors
+
+Read the ordered 566 trial exec.map with stream-init251.py owners and
+inspect the startup sections and relocations of the owning SPARC objects.
+Table styles, image type helpers, native number conversion, the export
+service map and the style preview cache accounted for 2936, 2396, 724,
+304 and 260 bytes of startup code respectively. These counts include
+initializer helpers. They do not measure disk traffic.
+
+Build one on-demand table from all three 16-field style maps. Preserve
+lexical export order, separate numeric template order, unknown token
+handling and missing-parent exceptions. Generate the image switches
+from the registered names including the existing PDF translation key.
+Keep both number conversion directions and the separate date rules.
+Resolve the six export pairs only on first use, retaining Impress before
+Draw. In the pinned StylesPreviewWindow the JSON map is only cleared.
+Remove its 30 second timer and keep the bitmap map, style invalidation
+and last-client clearing. This does not change page preview storage.
+
+Run check-desktop-formats251.py SOURCE, check-feature-constructors251.py
+SOURCE and check-desktop-batch251.py SOURCE images_colibre.zip. The
+ASan and UBSan host fixture compared all 16 fields with deliberately
+reversed indices, 2097152 conversion results, 144 graphics cases and
+100 preview client cycles using stand-ins. The altered timer was rejected.
+All 42 paired routes passed. The new five controls come directly from
+the 508 profile. Use its private headers for graphichelper, xmlexp and
+StylesPreviewWindow and its speed flags for tablestylesparser and xmlexp.
+
+Repeat the desktop step with the 568 and 570 sources. Independently
+rebuild both binaries with desktop-relink251.sh from the 508 profile.
+Verify with feature-constructors251.py verify_links and editor-batch251.py
+check_desktop_abi. Both links retained 96 constructors in order and
+the original destructors, down from 108 in 508 and 101 in 566. The
+initial ABI check rejected one missing symbol. The former 232 byte weak
+OUString to XMLTokenEnum tree insertion helper came from tablestylesparser.o.
+Only soffice.bin contained its name in the 566 program directory. Require
+this exact removal for the new profile, with all prior checks on weak
+bindings and consumers. Reject both a retained helper and an additional
+loss. Both links passed. No other definition, import or weak import delta
+against ordered 566. Relative to that trial the new unplaced trial text
+including constants fell by 19905 bytes, data by 504 and BSS by 776.
+The comparison includes 568 and 570 and a different section order.
+Final placement, integrated staging, guest and physical tests remain open.

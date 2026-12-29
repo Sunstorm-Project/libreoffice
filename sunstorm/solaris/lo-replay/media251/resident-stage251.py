@@ -194,7 +194,16 @@ model_find = ('_ZNKSt8_Rb_treeISt17basic_string_viewIDsSt11char_traitsIDsEES3_'
               'St9_IdentityIS3_ESt4lessIS3_ESaIS3_EE4findERKS3_')
 
 
-def cache_exports(lost, gained):
+# The table-style importer was the last user of this weak std::map
+# insertion helper. The provider and consumer checks below still apply.
+style_insert = ('_ZNSt8_Rb_treeIN3rtl8OUStringESt4pairIKS1_N6xmloff5token12XMLTokenEnumEE'
+                'St10_Select1stIS7_ESt4lessIS1_ESaIS7_EE24_M_get_insert_unique_posERS3_')
+
+
+def cache_exports(lost, gained, *, formats=True):
+    if formats:
+        check(style_insert in lost, 'unexpected table style map definition')
+        lost = lost - {style_insert}
     # Four owning glyph hash helpers and a path map insertion disappear.
     # The five replacements use references to keys already in the LRU.
     for names, digest in (
@@ -205,7 +214,7 @@ def cache_exports(lost, gained):
 
 
 def check_private_exports(program, missing, metadata_slots, script_runs=False, model_flags=False,
-                          cache=None):
+                          cache=None, *, formats=False):
     expected = word_exports()
     if metadata_slots:
         expected |= metadata_exports()
@@ -216,7 +225,7 @@ def check_private_exports(program, missing, metadata_slots, script_runs=False, m
     gained = set()
     if cache is not None:
         exe, gained = cache
-        cache_exports(missing-expected, gained)
+        cache_exports(missing-expected, gained, formats=formats)
         weak = [n.decode() for n,row in zip(exe.names,exe.sy,strict=True)
                 if row[3:5]==(0x22,0) and row[5] and n.decode() in gained]
         check(Counter(weak)==Counter(gained), 'unexpected cache binding')
@@ -262,7 +271,8 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
         cache = (Executable(((prior or source)/main).read_bytes()),gained)
         added |= gained
     if metadata_slots or old.defs - new.defs or cache:
-        check_private_exports(program, old.defs - new.defs, metadata_slots, script_runs, model_flags, cache)
+        check_private_exports(program, old.defs - new.defs, metadata_slots, script_runs, model_flags, cache,
+                              formats=feature_tables)
     if script_runs:
         removed.add(font_exception)
     check(new.needed == old.needed | {core}
@@ -282,9 +292,9 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
         # The constant table profile removes 44 XML initializers from the
         # desktop and one from Writer. The ABI reference stays unchanged.
         expected = {'libswlo.so':31 if constant_xml else 32, 'libsclo.so':19, 'libsdlo.so':14}
-        # The feature-table links remove seven more global constructors.
+        # The feature-table links remove twelve more global constructors.
         # HostFilter and both Kit units retain unrelated initialization.
-        desktop_count = 101 if feature_tables else (108 if constant_xml else 152)
+        desktop_count = 96 if feature_tables else (108 if constant_xml else 152)
         check(original == (192+2)*4 and prior is not None and
               len(Executable((prior/main).read_bytes()).bytes('.ctors')) ==
               len(exe.bytes('.ctors')) == (desktop_count+2)*4,
