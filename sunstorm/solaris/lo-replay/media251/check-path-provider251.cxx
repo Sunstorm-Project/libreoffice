@@ -97,16 +97,25 @@ struct PathSettings {
         bool bIsReadonly;
         std::vector<OUString> lInternalPaths,lUserPaths;
         OUString sWritePath;
-        bool pending251=false, bIsSinglePath=false;
+        bool pending251=false, bIsSinglePath=false, unopened251=false;
     };
     std::map<OUString,PathInfo> m_lPaths;
     enum EChangeOp {E_UNDEFINED,E_ADDED,E_CHANGED,E_REMOVED};
     OUString configured, oldWrite, newWrite;
-    int notifications=0;
+    int notifications=0, directories=0, metadata=0;
+    bool observing251=false, failDirectory=false;
+    void observe251(std::unique_lock<std::mutex>&);
     EChangeOp impl_updatePath(std::unique_lock<std::mutex>&,const OUString&,bool);
-    PathInfo impl_readNewFormat(std::unique_lock<std::mutex>&,const OUString& name){
+    PathInfo impl_readNewFormat(std::unique_lock<std::mutex>& g,const OUString& name,bool only){
         if(configured.empty()) throw css::container::NoSuchElementException();
-        return {name,false,{},{},configured};
+        assert(g.owns_lock());
+        if(only){
+            ++metadata;
+            return {name,true,{},{},{},false,false,true};
+        }
+        ++directories;
+        if(failDirectory) throw css::uno::RuntimeException();
+        return {name,true,{},{},configured};
     }
     void impl_notifyPropListener(std::unique_lock<std::mutex>& g,const OUString& name,
                                  const PathInfo* previous,const PathInfo* next){
@@ -173,6 +182,10 @@ int main(){
         settings.configured=u"$(work)";
         assert(settings.impl_updatePath(g,u"Work",false)==PathSettings::E_ADDED);
         assert(!settings.requests && !settings.migrations && !settings.notifications);
+        assert(!settings.directories && settings.metadata==1);
+        settings.observe251(g);
+        settings.observe251(g);
+        assert(settings.directories==1 && !settings.migrations);
         settings.configured=u"changed";
         assert(settings.impl_updatePath(g,u"Work",true)==PathSettings::E_CHANGED);
         assert(settings.oldWrite==u"file:///work" && settings.newWrite==u"changed");
@@ -184,6 +197,53 @@ int main(){
         assert(settings.impl_updatePath(g,u"Work",true)==PathSettings::E_ADDED);
         assert(settings.notifications==3 && settings.oldWrite.empty() && settings.newWrite==u"file:///work");
     }
+    {
+        PathSettings settings;
+        std::unique_lock g(settings.m_aMutex);
+        settings.configured=u"initial";
+        for(auto name:{u"Writer",u"Calc",u"Draw",u"Removed"})
+            settings.impl_updatePath(g,name,false);
+        settings.impl_rebuildPropertyDescriptor(g);
+        settings.getInfoHelper();
+        assert(settings.directories==0 && settings.metadata==4);
+        settings.configured.clear();
+        assert(settings.impl_updatePath(g,u"Removed",true)==PathSettings::E_REMOVED);
+        settings.configured=u"live";
+        settings.impl_updatePath(g,u"Calc",true);
+        assert(!settings.notifications && !settings.directories && !settings.migrations);
+        settings.failDirectory=true;
+        try { settings.lookup251(g,u"Calc"); assert(false); }
+        catch(const css::uno::RuntimeException&) {}
+        assert(settings.m_lPaths.at(u"Calc").unopened251);
+        settings.failDirectory=false;
+        for(int i=0;i<3;++i) assert(settings.lookup251(g,u"Calc")->sWritePath==u"live");
+        assert(settings.directories==2 && settings.migrations==1);
+        assert(settings.m_lPaths.at(u"Writer").unopened251);
+        settings.observe251(g);
+        assert(settings.directories==4 && settings.migrations==1);
+        settings.configured=u"next";
+        settings.impl_updatePath(g,u"Draw",true);
+        assert(settings.oldWrite==u"live" && settings.newWrite==u"next");
+    }
+    {
+        PathSettings settings;
+        std::unique_lock g(settings.m_aMutex);
+        settings.configured=u"first";
+        settings.impl_updatePath(g,u"Writer",false);
+        settings.failDirectory=true;
+        try { settings.observe251(g); assert(false); }
+        catch(const css::uno::RuntimeException&) {}
+        assert(!settings.observing251 && !settings.notifications);
+        settings.configured=u"updated";
+        settings.impl_updatePath(g,u"Writer",true);
+        settings.failDirectory=false;
+        settings.observe251(g);
+        assert(settings.observing251 && !settings.migrations);
+        settings.configured=u"last";
+        settings.impl_updatePath(g,u"Writer",true);
+        assert(settings.oldWrite==u"updated" && settings.newWrite==u"last");
+    }
+    const int priorBuilds=cppu::OPropertyArrayHelper::builds;
     PathSettings provider;
     {
         std::unique_lock g(provider.m_aMutex);
@@ -227,7 +287,7 @@ int main(){
         assert(!provider.m_pPropHelp);
         assert(provider.getPropertyValue(u"Work_writable")==u"Work_writable");
         auto& info=provider.getInfoHelper();
-        assert(cppu::OPropertyArrayHelper::builds==pass+1);
+        assert(cppu::OPropertyArrayHelper::builds==priorBuilds+pass+1);
         assert(info.properties.size()==4*provider.m_lPaths.size());
         for(auto const& field:info.properties){
             auto const& key=provider.m_pathNames.at(field.Handle/4);

@@ -9,7 +9,7 @@ import tempfile
 m = runpy.run_path(str(Path(__file__).with_name('path-storage251.py')))
 src = Path(sys.argv[1])
 options = m['compact_options']((src/m['options']).read_text())
-settings = m['compact_settings']((src/m['settings']).read_text())
+settings = m['compact_settings']((src/m['settings']).read_text(), src)
 load = m['skip_unused_handler']((src/m['loadenv']).read_text())
 if any(word in options for word in ('getPropertySetInfo()', 'm_aMapEnumToPropHandle',
                                     'getFastPropertyValue(', 'setFastPropertyValue(')):
@@ -101,8 +101,25 @@ def function(text, prefix):
     start = text.index(prefix)
     return text[start:text.index('\n}',start)+2]
 
+# Verify the real UNO reader separately from the fixture's fake backing store.
+reader = function(settings, 'PathSettings::PathInfo PathSettings::impl_readNewFormat(')
+before, after = reader.split('    if (metadataOnly)')
+if 'getAsProperty()' not in before or 'xPath->getByName(' in before:
+    raise ValueError('path metadata depends on directories')
+if not after.startswith('\n    {\n        aPathVal.unopened251 = true;\n        return aPathVal;\n    }'):
+    raise ValueError('review path metadata return')
+if after[after.index('    // read internal path list'):after.index('    return aPathVal;', after.index('    // read internal path list'))] != original[original.index('    // read internal path list'):original.index('    // analyze finalized/mandatory states')]:
+    raise ValueError('review path directory semantics')
+for start, register in [
+    ('void SAL_CALL addPropertyChangeListener(', 'PathSettings_BASE::addPropertyChangeListener('),
+    ('template<> void SAL_CALL PathSettings_BASE::addPropertiesChangeListener(', 'm_aPropertiesChangeListeners.addInterface('),
+]:
+    offset = settings.rindex(start)
+    if settings.index('observe251(g);', offset) > settings.index(register, offset):
+        raise ValueError('listener installed before snapshot')
+
 provider = Path(__file__).with_name('check-path-provider251.cxx').read_text()
-methods = [join, 'void PathSettings::expand251(', 'void PathSettings::impl_subst(',
+methods = [join, 'void PathSettings::observe251(', 'void PathSettings::expand251(', 'void PathSettings::impl_subst(',
            'void PathSettings::resolve251(', 'PathSettings::PathInfo* PathSettings::lookup251(',
            'PathSettings::PathInfo* PathSettings::impl_getPathAccess(',
            'const PathSettings::PathInfo* PathSettings::impl_getPathAccessConst(',
@@ -119,4 +136,4 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(['c++','-std=c++20','-fsanitize=address,undefined','-fno-sanitize-recover=all',
                         '-x','c++','-','-o',exe],input=program,text=True,check=True)
         subprocess.run([exe],check=True)
-print('28 path spellings, 4225 notifications, four handler combinations, lazy path values, descriptors and 72 joins passed')
+print('28 path spellings, 4225 notifications, four handler combinations, deferred directory reads, observer snapshots, descriptors and 72 joins passed')

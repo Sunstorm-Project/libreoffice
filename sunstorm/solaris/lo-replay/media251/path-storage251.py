@@ -294,7 +294,111 @@ const PathSettings::PathInfo* PathSettings::impl_getPathAccessConst(std::unique_
     return s
 
 
-def compact_settings(s):
+def demand_directories(s, helper):
+    # Specialize just the path provider's final multi-listener method. Use
+    # the already inherited XPathSettings as a tag (FilterNewInterfaces
+    # drops it). Other UNO providers keep their original instantiations.
+    start = helper.index('    void SAL_CALL addPropertiesChangeListener(')
+    end = helper.index('\n    }', start)
+    body = helper[helper.index('\n    {', start):end]
+    if body != '''
+    {
+        std::unique_lock aGuard(this->m_aMutex);
+        m_aPropertiesChangeListeners.addInterface(aGuard, Listener);''' or (
+            'MaybeType<!std::is_base_of_v<Ifc, Base>, Ifc>' not in helper):
+        raise ValueError('review property listener registration')
+    s = once(s, 'css::util::XPathSettings>>;', 'css::util::XPathSettings>, css::util::XPathSettings>;')
+    signature = '''template<> void SAL_CALL PathSettings_BASE::addPropertiesChangeListener(
+    const css::uno::Sequence<OUString>&,
+    const css::uno::Reference<css::beans::XPropertiesChangeListener>& Listener)'''
+    s = once(s, 'class PathSettings : public PathSettings_BASE',
+             '}\n\n' + signature + ';\n\nnamespace {\nclass PathSettings : public PathSettings_BASE')
+    s = once(s, '    explicit PathSettings(', '''    void observe251(std::unique_lock<std::mutex>&);
+    void SAL_CALL addPropertyChangeListener(
+        const OUString& name,
+        const css::uno::Reference<css::beans::XPropertyChangeListener>& listener) override
+    {
+        {
+            std::unique_lock g(m_aMutex);
+            observe251(g);
+        }
+        PathSettings_BASE::addPropertyChangeListener(name, listener);
+    }
+
+    explicit PathSettings(''')
+    mark = 'PathSettings::PathSettings('
+    s = once(s, mark, '''}
+
+''' + signature + '''
+{
+    std::unique_lock g(this->m_aMutex);
+    static_cast<PathSettings*>(this)->observe251(g);
+    m_aPropertiesChangeListeners.addInterface(g, Listener);
+}
+
+namespace {
+''' + mark)
+    s = once(s, '            bool pending251 = false;', '''            bool pending251 = false;
+            bool unopened251 = false;''')
+    s = once(s, '    sal_uInt64 revision251 = 0;', '''    sal_uInt64 revision251 = 0;
+    bool observing251 = false;''')
+    for prefix in ('PathSettings::PathInfo impl_readNewFormat(',
+                   'PathSettings::PathInfo PathSettings::impl_readNewFormat('):
+        i = s.index(prefix)
+        j = s.index(')', i)
+        s = s[:j] + ', bool metadataOnly' + s[j:]
+    i = s.index('    // read internal path list')
+    j = s.index('    // analyze finalized/mandatory states', i)
+    k = s.index('    return aPathVal;', j)
+    s = s[:i] + s[j:k] + '''    if (metadataOnly)
+    {
+        aPathVal.unopened251 = true;
+        return aPathVal;
+    }
+    if (std::getenv("SST251_UI_TRACE"))
+        std::fprintf(stderr, "paths251 directory read\\n");
+''' + s[i:j] + s[k:]
+    s = once(s, '        aPath = impl_readNewFormat(g, sPath);', '''        bNotifyListener = bNotifyListener && observing251;
+        aPath = impl_readNewFormat(g, sPath, !observing251);''')
+    mark = 'void PathSettings::resolve251('
+    s = once(s, mark, '''// Listeners can request both sides of a future change. Capture raw
+// directories before registering the first observer, without forcing
+// substitution or migration. A configuration reconnect can drop the lock.
+void PathSettings::observe251(std::unique_lock<std::mutex>& g)
+{
+    while (!observing251)
+    {
+        const auto revision = revision251;
+        for (auto& entry : m_lPaths)
+        {
+            if (!entry.second.unopened251)
+                continue;
+            OUString name = entry.first;
+            auto value = impl_readNewFormat(g, name, false);
+            if (revision != revision251)
+                break;
+            value.sPathName = name;
+            value.pending251 = true;
+            entry.second = std::move(value);
+        }
+        if (revision == revision251)
+            observing251 = true;
+    }
+}
+
+''' + mark)
+    return once(s, '        auto value = it->second;\n        resolve251(g, value);', '''        auto value = it->second;
+        if (value.unopened251)
+        {
+            value = impl_readNewFormat(g, name, false);
+            if (revision != revision251)
+                continue;
+            value.sPathName = name;
+        }
+        resolve251(g, value);''')
+
+
+def compact_settings(s, src):
     s = demand_substitution(s)
     s = splice(s, '    css::uno::Sequence< css::beans::Property > m_lPropDesc;', '\n',
                '    css::uno::Sequence<OUString> m_pathNames;')
@@ -403,7 +507,7 @@ css::uno::Any SAL_CALL PathSettings::getPropertyValue(OUString const& name)
     s = demand_values(s.replace('member m_lPropDesc', 'property descriptors'))
     if 'm_lPropDesc' in s:
         raise ValueError('descriptor access changed')
-    return s
+    return demand_directories(s, (src/'include/comphelper/propimplhelper.hxx').read_text())
 
 
 def skip_unused_handler(s):
@@ -422,7 +526,7 @@ if __name__ == '__main__':
     if src.resolve() == out.resolve():
         raise ValueError('use a separate output tree')
     files = {path: transform((src/path).read_text()) for path, transform in
-             ((options, compact_options), (settings, compact_settings), (loadenv, skip_unused_handler))}
+             ((options, compact_options), (settings, lambda text: compact_settings(text, src)), (loadenv, skip_unused_handler))}
     for path, contents in files.items():
         (out/path).parent.mkdir(parents=True, exist_ok=True)
         (out/path).write_text(contents)

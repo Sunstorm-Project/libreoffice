@@ -23917,3 +23917,37 @@ Both ordered SPARC links moved 760 sections. All 12963 strong
 destinations and the weak symbols passed verification. The five
 deferred desktop constructors, retained order and destructors matched
 the 508 comparison for each link.
+
+### 522 — Read directory lists on first use
+
+In the six 513a launcher logs, Calc resolved 8/7 paths on open/reopen,
+Draw 9/7 and Writer 9/7. Each process registered 28 names. These
+47 resolutions are distinct from the 168 initial raw directory reads.
+
+Keep the initial name and read-only snapshot. Defer the internal,
+user and writable directories and the single-path flag as a group.
+An unobserved configuration change refreshes the metadata. Before
+registering the first change listener, snapshot the remaining raw
+values so that changes to previously unopened paths have a valid
+old value. Retain that behavior for the provider lifetime. A listener
+can therefore consume the full set. Only the path-specific property
+helper uses the multi-listener registration specialization. Review
+the upstream interface filtering and final registration body on refresh.
+
+Run python3 -IB check-path-storage251.py LO_SOURCE and
+python3 -IB check-desktop-batch251.py LO_SOURCE images_colibre.zip.
+Host sanitizers exercised the generated lookup and observer code
+against a simulated provider, including unused entries, retries,
+overrides, removal, repeat reads, registration failure and notification
+values. The reader check compares the directory field operations to
+upstream and checks both registration paths. All 29 desktop routes
+passed. In the SPARC pair, the other 28 trial objects reproduced 521.
+Relative to the archived control the path object grew by 2576 text
+and 276 data bytes with unchanged BSS. Compare paths251 directory
+read, snapshot, descriptors and resolved events in the next SS2
+run. Include the first settings dialog, editing a directory, restoring
+it, and reopening the document. No runtime savings claimed.
+
+Placement matched 20715 of 20765 observed inputs. Both ordered links
+moved 667 sections and verified 12965 strong destinations plus weak
+symbols. The desktop constructor and destructor comparisons passed.
