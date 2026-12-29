@@ -24457,3 +24457,45 @@ Run check-process-use251.py CAPTURE and check-phase-cost251.py CAPTURE
 from ss2-16 and check-startup-batch251.py from media251. Synthetic
 counter replay on 529b reconciled 1258 rows over 31 phases. The first
 target run with process details remains outstanding.
+
+### 537 — Integrated parser, formatting, executable layout and read policy
+
+The build used db8b4c1e7 and the separately reviewed configuration
+pair in shared-unwind251.py for host staging. Rebuild an unplaced
+suite first and run the 535 refresh, relink and placement steps.
+Pass the resulting placement directory to suite-batch251.py prepare
+with --placement. The selected order digest was
+0b213d60a8ee638569c8f1083d67df588d475199a27bcc94007d6f154c82c2b7.
+The linked control and trial each moved 954 contributions. The
+four-byte-aligned SPARC code checks covered 73857 and 73879
+contributions respectively. On the 4 KiB grid the shortest profile
+interval count went from 323948 to 322384. This is a trace model.
+It does not measure guest disk reads.
+
+The first staging pass rejected the previous configuration pair.
+Compare all four libconfigmgrlo.so variants with the independent
+unplaced build byte for byte. Use document-batch251.py interface
+against 528 for control, unwind, shared and ordered links. Verify
+the shared and ordered interfaces against each other and rerun
+verify_services across the relinked set. Dependencies, definitions,
+references, weak references and the ELF contract matched. The shared
+and ordered text sections each shrank from 348500 to 347604 bytes.
+Only the configuration pair changed among the ordered document links.
+The reviewed shared-plus-ordered SHA-256 is
+2b40fa4fa8d39b76844587e0aa37fa91acd7b90fadc0df89997f30a6466e086a.
+
+The staged SHA256SUMS digest is
+d4d80b57ae6f2230cc55a6f364f957b3e1c3a6cc9a9c916994ad581f8c683d19.
+Host staging and package-ufs251.py verified 3226 files. The sampler
+matched the reviewed cross-built binary. The unindexed display plugin
+and office-run.sh matched 523. The exercise script adds menu and read
+policy records to the serial filter. check-launch251.py passed with
+the staged tree, including profile conflicts and failure propagation.
+
+For run 538 keep SST251_FRAME_CLOCK=1 and SST251_PROCESS_DETAIL=1
+on both 16 MiB arms. Leave both read hints disabled in the control.
+Set SST251_EXEC_RANDOM=1 and SST251_MODULE_RANDOM=1 together in the
+second arm. Check the complete observed mapping lengths with
+check-advice-package251.py TREE CAPTURE, adding --executable --modules
+for the second arm. Compare only matching sampling schedules. The pair
+tests the combined effect of the hints and cannot isolate either one.
