@@ -24305,3 +24305,29 @@ unhinted. No SPARC advice result is claimed.
 The first 529 measurement was interrupted after Writer reopened by an
 in-place edit to a running shell driver. Exclude it from suite totals.
 Use a frozen copy of the driver and helpers for the replacement run.
+
+### 532 — Independent module and executable paging controls
+
+For the local ODF workload only, paired-ufs251.sh accepts
+SST251_MODULE_RANDOM=1 independently of SST251_EXEC_RANDOM=1. Both
+default off. The existing module constructors act after normal loading.
+The 528 tree contains them in the three editor libraries, filterconfig,
+package2 and ucpfile1. All six 524 launch traces read the active editor
+and the three providers. An open or reopen that omits a requested
+marker, repeats one or includes an unrelated editor cannot qualify.
+This check covers the instrumented modules only.
+
+Run python3 -IB check-advice-package251.py TREE CAPTURE with
+--executable and/or --modules matching the requested experiment. Use
+the independently verified installed tree. Check the ELF spans against
+all six guest logs before crediting a comparison. A successful hint is
+not a read count or a resident size. Do not alter the live driver
+while measuring. Archive the exact script revision with the run.
+
+Host checks passed for check-exec-advice251.py, including 48 bad module
+cases, the unhinted 524 archive and a synthetic six-log exercise of
+528 ELF spans. Wrong control flags were rejected. check-launch251.py
+passed on a stand-in fixture with the expanded selector. The archived
+513a and 524 compare-cost251.py comparison passed unchanged accounting.
+Guest checks require newly staged exercise scripts. No new hint was
+requested during the 529 measurement.

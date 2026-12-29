@@ -611,7 +611,7 @@ def assemble(args, *, capture=None):
                 if b'menurows251 %s ' in desktop_trace:
                     groups.append('menurows251')
                 if b'execAdvice251 %lu' in desktop_trace:
-                    groups.append('execAdvice251')
+                    groups.extend(('execAdvice251', 'MADV_RANDOM', 'module read hint'))
                 if b'stockMenu251 %u' in desktop_trace:
                     groups.append('stockMenu251')
                 config_trace = selected[program/'libconfigmgrlo.so'].read_bytes()

@@ -87,6 +87,10 @@ echo "links251extra ignored"
 echo "paths251 snapshot 28"
 echo "paths251 descriptors 112"
 echo "paths251extra ignored"
+echo "execAdvice251 46925566"
+echo "execAdvice251extra ignored"
+echo "MADV_RANDOM /mnt/libreoffice/program/libpackage2.so 713204 bytes"
+echo "module read hint unavailable"
 echo "stockMenu251 36055"
 echo "stockMenu251extra ignored"
 echo "$PWD $target" >> "$ROOT/targets"
@@ -121,6 +125,11 @@ test "$FAIL" != office || exit 5''')
             image = recipes/'libreoffice/program'/file
             if image.is_file() and mark in image.read_bytes():
                 extra.extend(records)
+        if 'execAdvice251' in (recipes/'exercise251.sh').read_text():
+            assert b'execAdvice251 %lu' in (recipes/'libreoffice/program/soffice.bin').read_bytes()
+            extra.extend(['execAdvice251 46925566',
+                          'MADV_RANDOM /mnt/libreoffice/program/libpackage2.so 713204 bytes',
+                          'module read hint unavailable'])
         if 'stockMenu251' in (recipes/'exercise251.sh').read_text():
             assert b'stockMenu251 %u' in (recipes/'libreoffice/program/soffice.bin').read_bytes()
             extra.append('stockMenu251 36055')

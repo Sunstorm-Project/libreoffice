@@ -140,6 +140,8 @@ def main():
         if sum(size * count for size, count in requests.items()) != sum(sum(r[0].values()) for r in result.values()):
             raise ValueError((vm, 'request sizes differ from measured traffic'))
         span = suite['policy']['advice_batch'](vm, suite['apps'])
+        modules = suite['policy']['module_batch'](vm, suite['apps'])
+        print(role, 'module_advice_bytes', sorted(modules.items()))
         print(role, 'execAdvice251_bytes', span, 'read_requests', sum(requests.values()),
               'bytes:count', *(f'{k}:{v}' for k,v in sorted(requests.items())))
         coverage.append((role, result, samples))

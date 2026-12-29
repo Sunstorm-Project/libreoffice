@@ -31,3 +31,26 @@ with tempfile.TemporaryDirectory() as d:
                 continue
             raise AssertionError((log,bad))
         log.write_bytes(valid)
+    modules = suite['policy']['module_batch']
+    assert modules(vm,apps) == {}
+    providers = b'''MADV_RANDOM libfilterconfiglo.so 382524 bytes
+MADV_RANDOM /mnt/libreoffice/program/libucpfile1.so 409588 bytes
+MADV_RANDOM /mnt/libreoffice/program/libpackage2.so 713204 bytes
+'''
+    names = {'calc':'libsclo.so','writer':'libswlo.so','draw':'libsdlo.so'}
+    for log in logs:
+        name = names[log.name.split('-')[0]]
+        log.write_bytes(providers+f'MADV_RANDOM {name} 123 bytes\r\n'.encode())
+    assert len(modules(vm,apps)) == 6
+    for log in logs:
+        good = log.read_bytes()
+        for bad in (b'', providers, good+good, good+b'module read hint unavailable',
+                    good.replace(b'713204',b'0'), good.replace(b'713204',b'12'),
+                    good.replace(b'123 bytes',b'124 bytes'), good+b'MADV_RANDOM other.so 1 bytes'):
+            log.write_bytes(bad)
+            try:
+                modules(vm,apps)
+            except ValueError:
+                continue
+            raise AssertionError((log,bad))
+        log.write_bytes(good)

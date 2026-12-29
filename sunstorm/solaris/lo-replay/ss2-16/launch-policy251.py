@@ -34,6 +34,47 @@ def advice(log):
     return int(lines[0].split()[1])
 
 
+# Only the matched local ODF workload has this fixed module set. A hint
+# must come from the normal constructor, never a load for measurement.
+editors = {'ods':'libsclo.so', 'odt':'libswlo.so', 'odg':'libsdlo.so'}
+providers = {'libfilterconfiglo.so','libpackage2.so','libucpfile1.so'}
+
+
+def modules(log, ext):
+    spans = {}
+    for line in log.read_bytes().splitlines():
+        if line.startswith(b'module read hint'):
+            raise ValueError((log, 'module advice failed', line))
+        if not line.startswith(b'MADV_RANDOM'):
+            continue
+        match = re.fullmatch(rb'MADV_RANDOM (?:[^ ]*/)?([^/ ]+) ([1-9][0-9]*) bytes', line)
+        if not match:
+            raise ValueError((log, 'invalid module advice record', line))
+        name = match[1].decode('ascii')
+        if name in spans:
+            raise ValueError((log, 'duplicate module hint', name))
+        spans[name] = int(match[2])
+    if spans and spans.keys() != providers | {editors[ext]}:
+        raise ValueError((log, 'unexpected module advice', spans))
+    return spans
+
+
+def module_batch(vm, apps):
+    sizes = {}
+    enabled = set()
+    for app,(folder,ext,_) in apps.items():
+        for phase in ('open','reopen'):
+            log = vm/folder/f'{app}-{phase}.log'
+            spans = modules(log, ext.lstrip('.'))
+            enabled.add(bool(spans))
+            for name,size in spans.items():
+                if sizes.setdefault(name,size) != size:
+                    raise ValueError((log, 'module advice size changed', name))
+    if len(enabled) != 1:
+        raise ValueError((vm, 'inconsistent module advice'))
+    return sizes
+
+
 def advice_batch(vm, apps):
     spans = {advice(vm/folder/f'{app}-{phase}.log') for app,(folder,_,_) in apps.items()
              for phase in ('open','reopen')}
@@ -96,9 +137,10 @@ def compare(vms,apps,reference_package=None):
 
 if __name__=='__main__':
     log,mode,profile,ext = sys.argv[1:5]
-    requested = sys.argv[5:] or ['0']
-    if requested != [str(int(bool(advice(Path(log)))))]:
-        raise ValueError((log, 'executable advice mismatch', requested))
+    requested = sys.argv[5:]
+    observed = [str(int(bool(value))) for value in (advice(Path(log)), modules(Path(log),ext))]
+    if len(requested) > 2 or requested + ['0']*(2-len(requested)) != observed:
+        raise ValueError((log, 'advice mismatch', requested, observed))
     actual = read(Path(log))
     if actual!=(mode,profile,ext):
         raise ValueError((log,'unexpected launch policy',actual,mode,profile,ext))
