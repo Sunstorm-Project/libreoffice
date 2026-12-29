@@ -27176,3 +27176,55 @@ and desktop tables were rejected in all six cases. The cross-builder
 was stopped after removing the private 1.3 GiB link directory. Combined
 placement, staging, guest behavior and hardware remain unverified.
 Object size and avoided allocations do not establish working set savings.
+
+### 604 — Combined resident editor package and balanced lookup order
+
+Repeat the 597 build with 599, 600, 602 and 603 together. The first
+attempt at 8c77b7fce introduced an unreviewed weak hash lookup helper
+in both desktop links. Keep the original export checks. The direct
+PNG reader now walks at most two scale entries. Run check-indexed-icons251.py
+with the sealed archive and upstream root. Both scale hits, a localization
+mismatch and a third size miss passed, along with the 4538 packaged PNGs,
+2393 aliases and invalid payload and directory cases. The corrected
+SPARC icon object is 44 bytes smaller than 599. SHA-256
+02d7ee8df84f779761d41e91f0071238e713c2f855f32363ca9018c2d37b7111.
+
+Refresh the desktop placement and run suite-batch251.py prepare and
+build at 43481e032. Kit SHA-256
+a68a452f9f1ea6febdc1b6419cd7083b83c69e4935d9acbc4432cc4bc9c3df5d.
+Both independent desktop links and all 52 object pairs matched.
+The ordered trial moved 5034 contributions. Verify 73852 text spans,
+39317 constant spans and the independent 596 document and 600 UNO
+manifests. Run startup-batch251.py combined and check-suite-stage251.py.
+
+In suite-stage251.py the existing whole-editor ordering raised the
+eight-page Draw call model from 602 to 603 misses. All six whole-editor
+orders regressed for at least one editor. Divide each stream of probed
+indices into quarters after the shared prefix and take each quarter
+in Draw, Writer, Calc order. Preserve the old exact permutation for
+archived probe references. Run suite-stage251.py with the unchanged
+sealed kit, verified returns, combined inputs and updated host
+resident-probes251.py. All ten streams passed at all five capacities.
+Eight-page call misses changed from 415 to 392 for Writer, 694 to 600
+for Calc and 602 to 531 for Draw relative to the unplaced input.
+
+The shared and final comparisons each improved all 630 cases against
+the same build's preclass stage. Separately compare model() from
+check-shared-classes251.py for final 597 and 604.
+
+| Editor | Lower misses | Unchanged | Higher misses |
+| --- | ---: | ---: | ---: |
+| Writer | 90 | 76 | 44 |
+| Calc | 112 | 82 | 16 |
+| Draw | 133 | 39 | 38 |
+
+These are overlapping models, not a measurement of paging. The largest
+increase was 5056 to 5110 misses. Run check-panel-addresses251.py against
+597 and 604. The same 403 targets moved. Run check-font-tags251.py with
+the final program and both ordered links. The ABI and all six negative
+cases passed. Package, dependency, launcher and class checks passed.
+All 3226 paths remain, 69 contents changed and both launch scripts match.
+Only two file sizes changed. The executable shrank by 16136 bytes and
+the UNO helper grew by 1964 bytes. Final manifest SHA-256
+698b62adef0915d278fc26fdab1cb0abcac87da51d530d6a2ac4a6061b9e82ef.
+Guest and hardware verification remain pending.

@@ -77,13 +77,26 @@ def bootstrap(exe, runs):
     return max(seen)+1
 
 
-def plan(exe, runs):
+def plan(exe, runs, *, reference=False):
     prefix = bootstrap(exe, runs)
     order = dict.fromkeys(range(prefix))
-    # Writer, Draw, Calc was the only order in the matched application
-    # profile to avoid increasing any of the individual model costs.
-    for name in ('common', 'libswlo.so-calls', 'libsdlo.so-calls', 'libsclo.so-calls',
-                 'calls', 'optional', 'optional-calls'):
+    order.update(dict.fromkeys(lookup['walk'](exe, runs['common'])))
+    if reference:
+        # The archived name profile is tied to the original permutation.
+        for name in ('libswlo.so-calls', 'libsdlo.so-calls', 'libsclo.so-calls'):
+            order.update(dict.fromkeys(lookup['walk'](exe, runs[name])))
+    else:
+        # Balance early and late probes across the three editors. Include
+        # collisions and failed searches, retaining first encounter order
+        # within each slice. The existing per-stream gates price the result.
+        editors = [list(lookup['walk'](exe, runs[name+'-calls']))
+                   for name in ('libsdlo.so', 'libswlo.so', 'libsclo.so')]
+        for part in range(4):
+            for ids in editors:
+                start = len(ids)*part//4
+                stop = len(ids)*(part+1)//4
+                order.update(dict.fromkeys(ids[start:stop]))
+    for name in ('calls', 'optional', 'optional-calls'):
         order.update(dict.fromkeys(lookup['walk'](exe, runs[name])))
     order.update(dict.fromkeys(range(len(exe.sy))))
     return list(order)
@@ -96,7 +109,7 @@ def place(program, exe, name_order=None, probe_reference=None):
     # only for an exactly matched desktop. Price it against today's imports.
     if probe_reference is not None:
         check(name_order is not None, 'probe reference requires a name profile')
-        order = plan(exe, streams(probe_reference, exe))
+        order = plan(exe, streams(probe_reference, exe), reference=True)
         limit = bootstrap(exe, runs)
         check(order[:limit] == list(range(limit)), 'bootstrap order changed')
     else:
