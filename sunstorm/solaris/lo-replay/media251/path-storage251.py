@@ -295,20 +295,17 @@ const PathSettings::PathInfo* PathSettings::impl_getPathAccessConst(std::unique_
 
 
 def demand_directories(s, helper):
-    # Specialize just the path provider's final multi-listener method. Use
-    # the already inherited XPathSettings as a tag (FilterNewInterfaces
-    # drops it). Other UNO providers keep their original instantiations.
+    # The path provider is the sole instantiation of this exact interface
+    # list. Keep its original type and inline linkage for the SPARC ABI.
     start = helper.index('    void SAL_CALL addPropertiesChangeListener(')
     end = helper.index('\n    }', start)
     body = helper[helper.index('\n    {', start):end]
     if body != '''
     {
         std::unique_lock aGuard(this->m_aMutex);
-        m_aPropertiesChangeListeners.addInterface(aGuard, Listener);''' or (
-            'MaybeType<!std::is_base_of_v<Ifc, Base>, Ifc>' not in helper):
+        m_aPropertiesChangeListeners.addInterface(aGuard, Listener);''':
         raise ValueError('review property listener registration')
-    s = once(s, 'css::util::XPathSettings>>;', 'css::util::XPathSettings>, css::util::XPathSettings>;')
-    signature = '''template<> void SAL_CALL PathSettings_BASE::addPropertiesChangeListener(
+    signature = '''template<> inline void SAL_CALL PathSettings_BASE::addPropertiesChangeListener(
     const css::uno::Sequence<OUString>&,
     const css::uno::Reference<css::beans::XPropertiesChangeListener>& Listener)'''
     s = once(s, 'class PathSettings : public PathSettings_BASE',

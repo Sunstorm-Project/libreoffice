@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Check the batch routing against the 508 source, without a cross compiler."""
 from pathlib import Path
+from textwrap import dedent
 import runpy
 import subprocess
 import sys
@@ -44,6 +45,36 @@ def compare_defaults(out,root):
         old, new = [(out/mode/'changed'/name).read_text() for mode in ('control','trial')]
         assert old==(src/name).read_text() and new==transform(old)
         files[Path(name).stem]=new
+    # Compare the moved statements with upstream separately from the
+    # generator. The normal request must still complete in the caller.
+    def section(source, begin, end):
+        return source.split(begin, 1)[1].split(end, 1)[0]
+    def moved(unit, name):
+        block = section(files[unit], name+' = [&]() __attribute__((noinline, cold))\n',
+                        name+'();')
+        lines = dedent(block).rstrip().splitlines()
+        assert lines[0]=='{' and lines[-1]=='};'
+        return '\n'.join(lines[1:-1]).rstrip()
+    dispatch = (src/'desktop/source/app/dispatchwatcher.cxx').read_text()
+    start = dispatch.index('                if ( xDoc.is() )', dispatch.index('bool DispatchWatcher::executeDispatchRequests('))
+    stop = dispatch.index('                // request is completed',start)
+    assert moved('dispatchwatcher','finishBatch251')==dedent(dispatch[start:stop]).rstrip()
+    assert files['dispatchwatcher'].count('RequestsCompleted();')==dispatch.count('RequestsCompleted();')
+    assert files['dispatchwatcher'].index('finishBatch251();') < files['dispatchwatcher'].rindex('RequestsCompleted();')
+    logger = (src/'vcl/source/uitest/logger.cxx').read_text()
+    event = 'void UITestLogger::logEvent(const EventDescription& rDescription)\n{\n'
+    assert moved('logger','formatEvent251')==dedent(section(logger,event,'\n}'))
+    assert section(files['logger'],event,'auto formatEvent251').strip()=='if (!mbValid)\n        return;'
+    toolkit = (src/'toolkit/source/awt/vclxtoolkit.cxx').read_text()
+    controls = moved('vclxtoolkit','createControl251')
+    switch = '        switch ( eType )'
+    start = toolkit.index(switch,toolkit.index('vcl::Window* VCLXToolkit::ImplCreateWindow('))
+    stop = toolkit.index('\n    }\n\n    // tdf#126717',start)
+    first = toolkit.index('            case WindowType::WORKWINDOW:',start)
+    last = toolkit.index('            case WindowType::CONTROL:',first)
+    assert controls==dedent(toolkit[start:first]+toolkit[last:stop])
+    assert files['vclxtoolkit'].count(toolkit[first:last])==1
+    assert files['vclxtoolkit'].count('case WindowType::')==toolkit.count('case WindowType::')
     assert 'SvtAccessibilityOptions::SetVCLSettings();' in files['app']
     assert 'svtools::ApplyFontSubstitutionsToVcl();' in files['app']
     template = (here/'check-desktop-defaults251.cxx').read_text()
@@ -138,7 +169,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in ops['constructors']['tables']:
+    for path in (*ops['constructors']['tables'], *ops['defaults']['units']):
         obj = 'objects/'+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
@@ -196,7 +227,7 @@ with TemporaryDirectory() as tmp:
             source=out/mode/units[key]
         else:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
-        assert ('-Os' in args)==(not stock and key not in ('fontconfig','app','sfxbasemodel','CommandImageResolver','hostfilter'))
+        assert ('-Os' in args)==(not stock and key not in ('fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter'))
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -220,10 +251,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==58 and len((out/'objects.tsv').read_text().splitlines())==29
+    assert len(seen)==64 and len((out/'objects.tsv').read_text().splitlines())==32
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Twenty-nine paired routes, stale control rejection and private profile copy passed')
+    print('Thirty-two paired routes, stale control rejection and private profile copy passed')

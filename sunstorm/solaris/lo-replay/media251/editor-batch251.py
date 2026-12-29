@@ -29,6 +29,17 @@ def require(ok, why):
         raise ValueError(why)
 
 
+def check_desktop_abi(previous, candidate):
+    # Reject unreviewed template and provider changes before linking editors
+    # or copying the suite. Staging still checks bindings and all consumers.
+    stage = runpy.run_path(str(here/'resident-stage251.py'))
+    old, new = (stage['Image'](path) for path in (previous, candidate))
+    stage['cache_exports'](old.defs - new.defs, new.defs - old.defs)
+    require(new.refs - old.refs == {'FcStrListCreate', 'FcStrListFirst', 'FcStrListNext', 'FcStrListDone'}
+            and old.refs - new.refs == {'FcStrSetMember'} and old.weak_refs == new.weak_refs,
+            ('review desktop imports', candidate))
+
+
 def sheets(active, work, tables, visible, hint, runtime, streams):
     # desktop251 changes cwd during import. Resolve every input first and
     # isolate the link environment from the desktop and startup builds.
@@ -87,6 +98,9 @@ def link(work, previous, sdk, services, active, tables, visible, hint, runtime, 
         placement_ops = runpy.run_path(str(here/'desktop-runs251.py'))
         desktop = placement_ops['replay'](work,sdk,services,placement)
     runpy.run_path(str(here/'feature-constructors251.py'))['verify_links'](previous,desktop)
+    for key in desktops:
+        relative = Path('linked')/key.parent.name/exe
+        check_desktop_abi(previous/relative, desktop/relative)
     sheets(active,work/'calc',tables,visible,hint,runtime,streams)
     export = work/'editors'
     export.mkdir()

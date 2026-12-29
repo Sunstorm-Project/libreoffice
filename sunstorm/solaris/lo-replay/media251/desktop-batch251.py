@@ -16,7 +16,7 @@ here = Path(__file__).resolve().parent
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -148,7 +148,7 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='f9711e14ad19c4044cfbebb6d69b213bafa68d966cffd2c6c4168222d635ecaa':
+    if sha256(manifest.encode()).hexdigest()!='d34201963c07f714a20b9ea327e981a249468263c9b91934157e1fa63e184aa5':
         raise ValueError('desktop control set differs from 508')
 
 

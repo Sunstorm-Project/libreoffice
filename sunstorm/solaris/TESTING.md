@@ -23951,3 +23951,38 @@ it, and reopening the document. No runtime savings claimed.
 Placement matched 20715 of 20765 observed inputs. Both ordered links
 moved 667 sections and verified 12965 strong destinations plus weak
 symbols. The desktop constructor and destructor comparisons passed.
+
+### 523 — Split batch and control paths from interactive launch
+
+The 522 full cross-build succeeded but staging rejected its private
+exports. The extra XPathSettings template argument renamed 27
+definitions and introduced 33 relative to 519. Do not install 522.
+Keep the original type and declare the path-specific multi-listener
+method inline. The pinned tree uses this precise helper instantiation
+only in pathsettings.cxx. Review that assumption when refreshing.
+Both unordered links have the same definitions and imports as 519.
+Run editor-batch251.py check_desktop_abi against both modes from 508
+and each new desktop before linking the other editors. This verified
+the 519 interfaces and rejected 522 in both modes. The final package
+checks still enforce weak symbol bindings and consumer isolation.
+
+Profile 514 visited DispatchWatcher and VCLXToolkit window creation
+during all six launches. Keep batch export, print and cleanup inside
+their existing request branch. Keep top-level frames in the main
+window factory and isolate the other control cases under its original
+Solar mutex. Gate event formatting with the same validity flag as
+other UI test logging methods. The trace saw logEvent on two launches
+and eleven other phases. The disabled path previously formatted events
+before log() checked the flag.
+
+Run python3 -IB check-desktop-batch251.py LO_SOURCE images_colibre.zip.
+All 32 paired routes and comparisons to the original branch bodies
+passed, along with check-path-storage251.py. SPARC object text sizes
+for dispatch, toolkit and logger changed by -6307, -1521 and +384 bytes
+respectively. The revised path object added 2573 text bytes against the
+archived control. The previous 28 unaffected replacements reproduced
+exactly. Placement matched 20708 of 20765 observed inputs. Both links
+moved 717 sections and verified 12963 strong destinations plus weak
+symbols, constructor order and destructor lists. Pending guest checks
+include interactive open, printing, control creation and enabled and
+disabled logging. Object sizes do not measure RSS or disk traffic.

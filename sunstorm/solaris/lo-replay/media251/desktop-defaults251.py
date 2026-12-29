@@ -2,6 +2,7 @@
 """Keep the native system settings and defer disabled document font rules."""
 import re
 import runpy
+from textwrap import dedent, indent
 from pathlib import Path
 
 
@@ -88,7 +89,70 @@ def fonts(text):
         for (const SubstitutionStruct & rSub : pairs251(xHierarchyAccess))''')
 
 
+def separate(body, name):
+    # Immediate invocation preserves capture lifetimes, exceptions and lock
+    # scope. Never move a jump that could target the surrounding function.
+    if re.search(r'\b(return|continue|goto|co_return)\b', body):
+        raise ValueError(('review control flow', name))
+    return ('auto '+name+' = [&]() __attribute__((noinline, cold))\n{\n'
+            +body+'};\n'+name+'();\n')
+
+
+def dispatch(text):
+    text = once(text, '        std::vector<PropertyValue> aArgs;',
+                '''        std::vector<PropertyValue> aArgs;
+        // Referer and three interactive properties. A factory adds one.
+        aArgs.reserve(aDispatchRequest.aPreselectedFactory.isEmpty() ? 4 : 5);''')
+    start = text.index('                if ( xDoc.is() )', text.index('bool DispatchWatcher::executeDispatchRequests('))
+    end = text.index('                // request is completed', start)
+    batch = text[start:end]
+    for op in ('xDoc->print(', 'batchPrint(', 'xClose->close(', 'xComp->dispose('):
+        if batch.count(op) != 1:
+            raise ValueError(('review batch dispatch',op))
+    if 'break;' in batch:
+        raise ValueError('review batch loop')
+    return once(text, batch, indent(separate(dedent(batch), 'finishBatch251'), ' '*16))
+
+
+def toolkit(text):
+    start = text.index('        switch ( eType )', text.index('vcl::Window* VCLXToolkit::ImplCreateWindow('))
+    end = text.index('\n    }\n\n    // tdf#126717', start)
+    body = text[start:end]
+    frames = body[body.index('            case WindowType::WORKWINDOW:'):
+                  body.index('            case WindowType::CONTROL:')]
+    if (re.findall(r'case WindowType::(\w+):', frames) !=
+            ['WORKWINDOW','WINDOW','TOOLKIT_FRAMEWINDOW','DOCKINGWINDOW']
+            or not frames.endswith('            break;\n')
+            or body.count('default:')!=1):
+        raise ValueError('review top level window creation')
+    controls = dedent(once(body, frames, ''))+'\n'
+    return once(text, body, '''        switch ( eType )
+        {
+''' + frames + '''            default:
+            {
+''' + indent(separate(controls, 'createControl251'), ' '*16) + '''                break;
+            }
+        }''')
+
+
+def events(text):
+    # Like logAction and logKeyInput, gate the formatter itself. log()
+    # already rejects disabled output but callers have evaluated its input.
+    mark = 'void UITestLogger::logEvent(const EventDescription& rDescription)\n{\n'
+    start = text.index(mark)+len(mark)
+    end = text.index('\n}', start)
+    code = text[start:end]+'\n'
+    if not code.endswith('    log(aLogLine);\n') or 'if (!mbValid)' not in text:
+        raise ValueError('review UI test event output')
+    return once(text, code, '''    if (!mbValid)
+        return;
+''' + indent(separate(dedent(code), 'formatEvent251'), ' '*4))
+
+
 units = {'desktop/source/app/app.cxx':desktop,
+         'desktop/source/app/dispatchwatcher.cxx':dispatch,
+         'toolkit/source/awt/vclxtoolkit.cxx':toolkit,
+         'vcl/source/uitest/logger.cxx':events,
          'svtools/source/config/apearcfg.cxx':appearance,
          'svtools/source/config/fontsubstconfig.cxx':fonts}
 

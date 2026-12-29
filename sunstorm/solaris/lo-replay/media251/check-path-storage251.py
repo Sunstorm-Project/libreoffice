@@ -112,7 +112,7 @@ if after[after.index('    // read internal path list'):after.index('    return a
     raise ValueError('review path directory semantics')
 for start, register in [
     ('void SAL_CALL addPropertyChangeListener(', 'PathSettings_BASE::addPropertyChangeListener('),
-    ('template<> void SAL_CALL PathSettings_BASE::addPropertiesChangeListener(', 'm_aPropertiesChangeListeners.addInterface('),
+    ('template<> inline void SAL_CALL PathSettings_BASE::addPropertiesChangeListener(', 'm_aPropertiesChangeListeners.addInterface('),
 ]:
     offset = settings.rindex(start)
     if settings.index('observe251(g);', offset) > settings.index(register, offset):
