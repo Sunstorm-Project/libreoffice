@@ -25,6 +25,11 @@ def inputs_manifest(inputs, batch, received, kit):
     editors['verify'](received/'editors',inputs,True)
     if (kit/'placement').is_dir():
         expected = json.loads((kit/'placement/links.json').read_text())['ordered']
+        pool = kit/'placement/pool.json'
+        if pool.is_file():
+            plan = json.loads(pool.read_text())
+            require(plan['before']==expected,'wrong string placement input')
+            expected = plan['after']
         require(expected=={key.parent.name:digest(inputs/key) for key in editors['desktops']},
                 'returned desktop differs from verified placement')
     plugin = 'libvclplug_genlo.so'

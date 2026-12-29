@@ -45,8 +45,11 @@ def validate(root):
             digest(root/'icons/toolbar251.hxx')!=digest(here/'toolbar251.hxx')):
         raise ValueError('toolbar asset mismatch')
     placement = root/'placement'
+    expected = {'links.json','order.ld','order.ld.json'}
+    if (placement/'pool.json').is_file():
+        expected.add('pool.json')
     if placement.exists() and (not placement.is_dir() or
-            {p.name for p in placement.iterdir()}!={'links.json','order.ld','order.ld.json'}):
+            {p.name for p in placement.iterdir()}!=expected):
         raise ValueError('incomplete desktop placement')
     return batch
 
@@ -145,7 +148,8 @@ def build(work,core,modules,details,live):
     # Export only reviewed paths. The Mac independently verifies each
     # receipt and the archived controls before publishing the new inputs.
     desktop = work/'ordered' if (root/'placement').is_dir() else work
-    runpy.run_path(str(media/'constant-owners251.py'))['export'](desktop/'linked/trial',work/'owners')
+    links = desktop/('pooled' if (root/'placement/pool.json').is_file() else 'linked')
+    runpy.run_path(str(media/'constant-owners251.py'))['export'](links/'trial',work/'owners')
     files = ['owners','REVISION','inputs.tsv','desktop/objects.tsv','calc/objects.tsv',
              'panel/SHA256SUMS','panel/trial/libvclplug_genlo.so','editors']
     files.extend(name+'.log' for name in plan)

@@ -99,9 +99,13 @@ def link(work, previous, sdk, services, active, tables, visible, hint, runtime, 
         placement_ops = runpy.run_path(str(here/'desktop-runs251.py'))
         desktop = placement_ops['replay'](work,sdk,services,placement)
     runpy.run_path(str(here/'feature-constructors251.py'))['verify_links'](previous,desktop)
+    links = desktop/'linked'
+    if placement is not None and (placement/'pool.json').is_file():
+        links = runpy.run_path(str(here/'desktop-pool251.py'))['replay'](
+            desktop,sdk,placement/'pool.json')
     for key in desktops:
-        relative = Path('linked')/key.parent.name/exe
-        check_desktop_abi(previous/relative, desktop/relative)
+        relative = key.parent.name+'/'+exe
+        check_desktop_abi(previous/'linked'/relative, links/relative)
     sheets(active,work/'calc',tables,visible,hint,runtime,streams)
     export = work/'editors'
     export.mkdir()
@@ -112,7 +116,7 @@ def link(work, previous, sdk, services, active, tables, visible, hint, runtime, 
             require(digest(work/'calc/baseline'/mode/(calc+'.stripped'))==stock[key],key)
             source = work/'calc/candidate'/mode/(calc+'.stripped')
         else:
-            source = desktop/'linked'/mode/exe
+            source = links/mode/exe
         require(digest(source)!=stock[key],('stale link',key))
         (export/key).parent.mkdir(parents=True)
         shutil.copyfile(source,export/key)

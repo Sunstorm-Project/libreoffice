@@ -189,13 +189,7 @@ def verify(control, trial, proof_path, pool=None):
         spans.extend(pool_spans(old,control/'exec.map',pool))
         spans.sort()
         check(all(b <= c for (_,b,_),(c,_,_) in zip(spans,spans[1:])), 'pool overlap')
-    starts = [a for a,_,_ in spans]
-    def moved(value):
-        i = bisect_right(starts,value)-1
-        if i < 0 or value >= spans[i][1]:
-            return value
-        return value-starts[i]+spans[i][2]
-
+    moved = relocation_map(spans)
     for file in ('entry.o','bind.o','body','libsofficeapp.so'):
         check((control/file).read_bytes() == (trial/file).read_bytes(),file)
     check(old.sec == new.sec, 'ELF extents changed')
@@ -206,22 +200,24 @@ def verify(control, trial, proof_path, pool=None):
         after = live(new,trial/'exec.map',trial_order,name)
         check({key:(moved(a),n) for key,(a,n) in before.items()} == after,
               'unexpected linked placement')
-    # Reconstruct the expected file from the old link. Only assigned
-    # bytes can move. Fixed pointers must follow their original object.
-    expected = bytearray(old.b)
-    for a,b,c in spans:
-        if a == c:
-            continue
-        h = old.sec['.rodata' if a < old.sec['.data.rel.ro'][3] else '.data.rel.ro']
-        delta = h[4]-h[3]
-        expected[c+delta:c+delta+b-a] = old.b[a+delta:b+delta]
-    changes = Counter()
-    # Use an unstripped link with --emit-relocs as an independent index.
-    # Its loadable bytes must match the control. Extra section headers
-    # renumber st_shndx in .dynsym, so compare those by section name.
-    proof = ops['Executable'](proof_path.read_bytes())
+    verify_bytes(old,new,proof_path,spans)
+
+
+def relocation_map(spans):
+    starts = [a for a,_,_ in spans]
+    def moved(value):
+        i = bisect_right(starts,value)-1
+        if i < 0 or value >= spans[i][1]:
+            return value
+        return value-starts[i]+spans[i][2]
+
+    return moved
+
+
+def verify_proof(old,proof):
     for name,h in old.sec.items():
         if h[2]&2 and h[1] != 8 and name != '.dynsym':
+            check(proof.sec[name][3:6] == h[3:6], ('different layout',name))
             check(old.bytes(name) == proof.bytes(name), ('different control',name))
     def symbols(image):
         keys = list(image.sec)
@@ -236,6 +232,25 @@ def verify(control, trial, proof_path, pool=None):
                   and control_symbols[i][1] == addr, 'unexpected end of data')
             control_symbols[i] = (*control_symbols[i][:-1],'.data')
     check(control_symbols == symbols(old), 'different relocation control')
+
+
+def verify_bytes(old,new,proof_path,spans):
+    moved = relocation_map(spans)
+    # Reconstruct the expected file from the old link. Only assigned
+    # bytes can move. Fixed pointers must follow their original object.
+    expected = bytearray(old.b)
+    for a,b,c in spans:
+        if a == c:
+            continue
+        h = old.sec['.rodata' if a < old.sec['.data.rel.ro'][3] else '.data.rel.ro']
+        delta = h[4]-h[3]
+        expected[c+delta:c+delta+b-a] = old.b[a+delta:b+delta]
+    changes = Counter()
+    # Use an unstripped link with --emit-relocs as an independent index.
+    # Its loadable bytes must match the control. Extra section headers
+    # renumber st_shndx in .dynsym, so compare those by section name.
+    proof = ops['Executable'](proof_path.read_bytes())
+    verify_proof(old,proof)
     names = proof.bytes('.strtab')
     syms = list(struct.iter_unpack('>IIIBBH', proof.bytes('.symtab')))
     got, = [v for p,v,_,_,_,_ in syms if names.startswith(b'_GLOBAL_OFFSET_TABLE_\0',p)]
