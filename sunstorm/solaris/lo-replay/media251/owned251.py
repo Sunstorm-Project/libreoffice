@@ -1,5 +1,6 @@
 exec(open('weld-forward251.py').read())
 from xml.etree import ElementTree as ET
+import runpy
 import sys
 output251=P(sys.argv[1]) if len(sys.argv)==2 else P('.')
 families='Widget Container Box Frame Grid Button Dialog Label CheckButton RadioButton Entry ToggleButton ProgressBar LevelBar TextView Scale Scrollbar Spinner SpinButton FormattedSpinButton Calendar Notebook Paned Expander ScrolledWindow ComboBox TreeView IconView Image DrawingArea LinkButton Menu MenuButton Toolbar Popover Assistant MessageDialog'.split()
@@ -303,4 +304,5 @@ methods['create_screenshot_window']='''std::unique_ptr<Window> create_screenshot
 out.extend(methods.values())
 out.extend(emit(['Builder'],methods,'model->file,OUString()'))
 out.append('};')
+out.append(runpy.run_path('interim-forms251.py')['generate'](root.parents[2]))
 (output251/'owned-adapters251.inc').write_text('\n'.join(out)+'\n')

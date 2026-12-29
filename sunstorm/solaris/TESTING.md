@@ -23700,3 +23700,40 @@ These numbers count pages with observed block entries. They are
 neither disk traffic nor process RSS. The new placement is a build
 input only. Both relinks, verification and target measurement remain
 pending.
+
+### 515 — Native interim controls before generic form parsing
+
+The 513a UI reads covered svt/ui/scrollbars.ui, svt/ui/tabbuttons.ui,
+modules/scalc/ui/inputbar.ui and modules/scalc/ui/posbox.ui. The
+separate 514 trace entered FormModel251::parse during all six launch
+phases. File reads alone cannot count instances or prove cold code.
+
+owned251.py now emits these controls and the mirrored tab strip
+directly into the Motif builder from their pinned untranslated XML.
+Compare the resolved file byte for byte on demand before building any
+parts. Repeated fragments share one static dictionary. A different UI
+definition follows the native XML path. Open and read failures reject
+the request. Only the requested control constructs its parts. Keep
+the ordinary native parser available for dialogs and custom resources.
+
+From media251 run check-interim-forms251.py LO_SOURCE, check-form251.py,
+check-form-index251.py GENERATED SOFFICE_CFG and check-desktop-batch251.py
+LO_SOURCE images_colibre.zip with python3 -IB. The host fixture covers
+five models on first and repeat use, RTL icon direction, logical and
+flattened parents, input canvas, cell positions, an unreadable resource,
+short read, missing hook, different length and same-length overrides.
+The callback fixture previously failed to extract the changed label
+signature. It now compiles the actual handler and selection function
+with an Xt stand-in and exercises radio, list, disposal, recursive
+update suppression and page increment. The sanitizer fixtures, 99148
+queries from 1108 UI files and all sixteen desktop routes passed.
+
+The SPARC V7 compiler reproduced package 512's motif-builder251.o
+(da016c4a6d67b99a0de4044e2935160e6090a300dcd98241c6522d1a9bc2e63d).
+The candidate f70a173637f0f1c9b153051dacc93cae2747dd0a9c7ca4015f7b117a47fad2e6
+adds 10401 text/read-only bytes, 156 data bytes and zero BSS bytes
+by target size. Direct XML literals in an earlier experiment added
+24200 bytes in total. The four additional OSL file imports already
+appear in the previous executable map. These checks cover objects
+only. The next combined link and SS2 run must verify appearance,
+scrolling, Calc input and actual paging costs before crediting savings.

@@ -4,16 +4,59 @@ from subprocess import run
 from tempfile import TemporaryDirectory
 root=Path(__file__).resolve().parent
 src=(root/'native-form251.inc').read_text()
+selection=(root/'native-tree251.inc').read_text()
+selection=selection[selection.index('static void sync_selection251'):]
 def section(a,b):
     return src[src.index(a):src.index(b)]
 test=r'''
 #include "form251.h"
 #include <assert.h>
 #include <stdlib.h>
+#include <string.h>
 typedef struct widget { int enabled,checked,pos; } *Widget;
 typedef void *XtPointer;
 #define False 0
-typedef struct { int item_position; } XmListCallbackStruct;
+typedef struct { int item_position,reason,selected_item_count; int *selected_item_positions; } XmListCallbackStruct;
+typedef struct { int reason; } XmScrollBarCallbackStruct;
+typedef struct { int click_count; } XmPushButtonCallbackStruct;
+typedef void *XmString;
+struct widget_binding251 {int watchingRows;};
+enum {XmBROWSE_SELECT,XmMULTIPLE_SELECT,XmEXTENDED_SELECT,
+      XmCR_DECREMENT,XmCR_INCREMENT,XmCR_PAGE_DECREMENT,XmCR_PAGE_INCREMENT,
+      XmCR_DRAG,XmCR_VALUE_CHANGED,XmCR_DEFAULT_ACTION,XmCR_EXTENDED_SELECT,XmARROW_UP};
+#define XmNvalue 1
+#define XmNselectionPolicy 2
+#define XmNuserData 3
+#define XmNarrowDirection 4
+#define XmNsubMenuId 5
+#define XtVaGetValues(w,k,v,end) do {if((k)==XmNselectionPolicy) *(unsigned char*)(v)=XmBROWSE_SELECT; else if((k)==XmNvalue) *(int*)(v)=(w)->pos; else abort();}while(0)
+#define XtVaSetValues(...) abort()
+#define XmListDeselectPos(...) abort()
+#define XtParent(w) (w)
+#define XtNameToWidget(...) (abort(),NULL)
+#define XtManageChild(...) abort()
+#define XtUnmanageChild(...) abort()
+#define XmTextFieldSetString(...) abort()
+#define XmTextFieldSetInsertionPosition(...) abort()
+#define XmTextGetString(...) (abort(),NULL)
+#define XmIsTextField(...) (abort(),0)
+#define XmScaleSetValue(...) abort()
+#define XmListDeleteAllItems(...) abort()
+#define XmListAddItemUnselected(...) abort()
+#define XmStringFree(...) abort()
+#define measure_columns251(...) (abort(),0)
+#define column_row251(...) (abort(),NULL)
+#define watch_rows251(...) abort()
+#define queue_rows251(...) abort()
+#define busy_state251(...) abort()
+#define show_page251(...) abort()
+#define refresh_commands251(...) (abort(),0)
+#define combo_rows251(...) abort()
+#define update_calendar251(...) abort()
+#define wrap_label251(...) abort()
+#define button_icon251(...) (abort(),0)
+static int ranges;
+#define range_resources251(w,a) (++ranges)
 #define XmListPosSelected(w,i) ((w)->pos==(i))
 #define XmListDeselectAllItems(w) ((w)->pos=0)
 #define XmListSelectPos(w,i,notify) do {assert(!(notify)); (w)->pos=(i);}while(0)
@@ -23,8 +66,8 @@ typedef struct { int item_position; } XmListCallbackStruct;
 #define XmToggleButtonGetState(w) ((w)->checked)
 #define XmToggleButtonSetState(w,v,notify) do { assert(!(notify)); (w)->checked=(v); } while(0)
 #define XtSetSensitive(w,v) ((w)->enabled=(v))
-#define label251(w,s) ((void)0)
-''' + section('struct form251 {','static void label251') + section('static struct form251 *live_form251;', 'struct form_session251 {') + r'''
+#define label251(w,s) 0
+''' + section('struct form251 {','static int label251') + selection + section('static struct form251 *live_form251;', 'void sst251_indicator_v1') + section('static void form_change251(Widget w,', 'static void spin_commit251') + r'''
 static int clicks;
 static int change(void *data,int i,const char *value,int state) {
     struct item251 *a=data;
@@ -41,6 +84,10 @@ static int browse(void *data,int i,const char *value,int state) {
     assert(i==35 && !value && state==row);
     a[i].checked=row;
     a[36].checked=-1;
+    return 1;
+}
+static int scroll(void *data,int i,const char *value,int state) {
+    assert(i==35 && state==17 && value && !strcmp(value,"4"));
     return 1;
 }
 static int dispose(void *data,int i,const char *value,int state) {
@@ -60,7 +107,7 @@ int main(void) {
     items[1].checked=1; /* separate group */
     widgets[0].checked=widgets[35].checked=1;
     struct form251 *f=calloc(1,sizeof(*f));
-    *f=(struct form251){items,37,-2,ptrs,change,items};
+    *f=(struct form251){.items=items,.count=37,.result=-2,.widgets=ptrs,.change=change,.model=items};
     struct binding251 b={f,35};
     for(int async=0;async<2;async++) {
         live_form251=async?f:NULL;
@@ -87,6 +134,17 @@ int main(void) {
         assert(f->result==-1);
         f->result=-2;
     }
+    items[35].kind=RADIO251;
+    f->change=scroll;
+    items[35].kind=SCROLL251;
+    widgets[35].pos=17;
+    XmScrollBarCallbackStruct ev={XmCR_PAGE_INCREMENT};
+    f->updating=1;
+    form_change251(ptrs[35],&b,&ev);
+    assert(!ranges);
+    f->updating=0;
+    form_change251(ptrs[35],&b,&ev);
+    assert(ranges==1 && f->result==-2);
     items[35].kind=RADIO251;
     f->change=dispose;
     form_change251(ptrs[35],&b,NULL);

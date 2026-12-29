@@ -1,4 +1,6 @@
 // Private Motif Weld form model.
+#include <osl/file.hxx>
+#include <cstring>
 #include "form251.h"
 #include "scroll251.h"
 #include <vcl/syschild.hxx>
@@ -1255,6 +1257,61 @@ void OwnedSizeGroup251::add_widget(weld::Widget* widget) {
 #include "drag-source251.hxx"
 #include "embedded-scroll251.hxx"
 #include "embedded-strip251.hxx"
+// Compare the resolved UI resource before using the generated definition.
+// An alternate installation or a local override is still native Motif XML.
+// No cache survives a change of resource, and no optional form is opened.
+static bool sameInterim251(const OUString& root, const OUString& file, size_t length,
+                           const unsigned char* pieces, size_t count,
+                           const unsigned short* offsets, const char* literals) {
+    osl::File input(root + file);
+    sal_uInt64 size = 0;
+    if(input.open(osl_File_OpenFlag_Read)!=osl::File::E_None ||
+       input.getSize(size)!=osl::File::E_None)
+        fail251(file,OUString(),"open interim UI");
+    if(size!=length) return false;
+    char bytes[1024];
+    std::string_view remaining;
+    for(size_t i=0;i<count;++i) {
+        std::string_view piece(literals+offsets[pieces[i]]);
+        while(!piece.empty()) {
+            if(remaining.empty()) {
+                const auto n=std::min(sizeof(bytes),length);
+                sal_uInt64 got=0;
+                if(!n || input.read(bytes,n,got)!=osl::File::E_None || got!=n)
+                    fail251(file,OUString(),"read interim UI");
+                remaining={bytes,n};
+                length-=n;
+            }
+            const auto used=std::min(piece.size(),remaining.size());
+            if(std::memcmp(remaining.data(),piece.data(),used)!=0) return false;
+            piece.remove_prefix(used);
+            remaining.remove_prefix(used);
+        }
+    }
+    return length==0 && remaining.empty();
+}
+
+static Part251& interimChild251(FormModel251& m, size_t parent, const OUString& type,
+                                const OUString& id, bool focus, bool visible, int left) {
+    auto& p=m.parts.emplace_back();
+    p.type=type; p.id=id;
+    p.logicalParent=p.parent=&m.parts[parent];
+    while(p.parent && p.parent->kind<0) p.parent=p.parent->parent;
+    p.help=m.file.copy(0,m.file.lastIndexOf('.')) + "/" + id;
+    p.layout.cell[0]=left;
+    p.layout.span[0]=p.layout.span[1]=1;
+    p.layout.width=p.layout.height=-1;
+    p.ops.canFocus=focus;
+    p.visible=visible;
+    return p;
+}
+static void interimCombo251(Part251& p) {
+    p.kind=COMBO251;
+    p.combo=std::make_unique<ComboState251>();
+    p.edit=std::make_unique<edit251>();
+    p.ops.edit=p.edit.get();
+    p.edit->editable=1; p.edit->columns=20;
+}
 #include "owned-adapters251.inc"
 static std::unique_ptr<Container> parentContainer251(const std::shared_ptr<FormModel251>& form,Part251& child) {
     if(child.logicalParent)
@@ -1290,11 +1347,13 @@ std::unique_ptr<Builder> buildPage251(OwnedContainer251& container,const OUStrin
     fail251(file,page.id,"buildPage");
 }
 std::unique_ptr<Builder> tryForm251(vcl::Window* parent,const OUString& root,const OUString& file,bool interim=false){
-    // Dispatch on the actual localized tree. The generated inventory is
-    // a build report, never an allowlist of upstream filenames.
-    MotifTree251 tree(root,file);
     auto model=std::make_shared<FormModel251>();
     model->file=file;
+    if(interim && parent && interimParts251(*model,root)) {
+        model->root=root; model->parent=parent;
+        return std::make_unique<OwnedBuilder251>(model);
+    }
+    MotifTree251 tree(root,file);
     if(interim && !tree.nodes.empty()) {
         const auto& type=tree.nodes.front().type;
         if(type==u"GtkBox" || type==u"GtkGrid" || type==u"GtkFrame") {
