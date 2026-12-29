@@ -26092,3 +26092,25 @@ its Git directory diagnostic. Stage_order rejected the trial with the
 prior pin and rejected the prior pair with the new pin. Run
 check-startup-batch251.py for the 31 replacements and 18 additions.
 The combined suite and 16 MiB workload remain to be checked.
+
+### 581 — Integrated desktop, UNO, configuration and filter changes
+
+Repeat 573 with eed8f915d and sealed kit SHA-256
+f4401fcacb51e6df3243d354990f4f6ce966a66df8042ffd2c9c2a872636f9c9.
+The 49 desktop object pairs reproduced their receipt. Verified 73841
+text spans and 39317 constant spans. The original desktop-lookups251.py
+failed during suite-stage251.py on the optional relocation stream at 64
+pages. Modeled misses changed from 582 to 583 despite improvements at
+8 and 32 pages. Protect all the buckets reached during optional provider
+relocation, including misses. Keep prioritization of remaining lazy calls.
+
+Run check-suite-stage251.py and suite-stage251.py with the corrected host
+recipe and the same kit, combined inputs and returned files. The complete
+lookup comparison passed with 157 private addresses and 992 changed
+chains. Verified 2873 relative branches in 11 libraries at two load
+biases. Host assembly, dependency, launcher and manifest checks passed.
+Against 573, check-panel-addresses251.py verified only same-target changes
+in data.rel.ro (234), PLT (146), GOT (21) and data (2). Both launchers
+were unchanged. All 3226 files present, 69 changed. Manifest SHA-256
+550cb07631493f5cf8c84f998c76109c82c3fc1121b1a0c34d4c4d091071c8c4.
+Guest and hardware performance remain unmeasured for this package.

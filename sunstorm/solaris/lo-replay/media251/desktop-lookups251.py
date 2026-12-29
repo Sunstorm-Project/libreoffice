@@ -34,8 +34,9 @@ def requests(program, placed, runs):
     count = placed.word(placed.sec['.hash'][4])
     bucket = priority['ops']['bucket']
     # A shorter chain can still displace a hot symbol page in the
-    # shared startup stream. Preserve all its successful and missed probes.
-    protected = ['calls', *(app+'-calls' for app in stage['apps'])]
+    # shared startup stream or during first-use provider relocation. Keep
+    # those chains intact and prioritize remaining lazy client calls.
+    protected = ['calls', 'optional', *(app+'-calls' for app in stage['apps'])]
     pinned = {bucket(key, count) for stream in protected for key in runs[stream]}
     return {key for key in names if bucket(key, count) not in pinned}
 
