@@ -310,7 +310,8 @@ def refresh_menus(generated):
              '94a607e28d3bb55deb52a76c78d4f9c9fd843959d21ed5bd01fb8e3517b337b5',
              '1d523001501a7471520d622016404353affc1fe93f2578fe2436ab3bcbeb8141',
              '88478c3dee7ef4da3a6ac3866dca9ea30829bae6992e53271608eebcada82343',
-             'e927254e251c6c3546d009a0239b214b86929f1053b93b3141c199b4e2cfbca9')):
+             'e927254e251c6c3546d009a0239b214b86929f1053b93b3141c199b4e2cfbca9',
+             '9199f286d3285c7912aecd581b90402935ee05b844b122691fad9f059a080e74')):
         path = generated/unit
         source = path.read_text()
         current = (here/part).read_text()
@@ -324,6 +325,14 @@ def refresh_menus(generated):
             if sha256(prior.encode()).hexdigest() not in accepted:
                 raise ValueError(('unexpected menu fragment', unit))
             source = source[:start] + current + source[end:]
+        if unit == 'menudocumenthandler.cxx':
+            anchor = '#include <memory>'
+            if source.count(anchor) != 1:
+                raise ValueError('review menu reader includes')
+            for header in ('algorithm', 'string', 'string_view'):
+                directive = f'#include <{header}>'
+                if directive not in source:
+                    source = source.replace(anchor, directive + '\n' + anchor)
         if unit == 'menubarmanager251.cxx':
             # Fill is outside the embedded menu-plan fragment. Apply the
             # same scoped policy to archived and freshly generated managers.

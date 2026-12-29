@@ -121,8 +121,40 @@ void feed(const Container& root, const OUString& id)
 #endif
 
 #ifndef MENU_UPSTREAM
+static void commandStorage()
+{
+    ShareableMutex mutex;
+    auto* rows = new MenuRows251(mutex);
+    Container live(rows);
+    std::vector<OUString> names{u".uno:LongNameForPolicy"_ustr, u"X"_ustr, u"ExpandedAgain"_ustr,
+                                u"資料"_ustr, OUString(u"abc\\0def", 7), OUString(),
+                                OUString::fromUtf8(std::string(512, 'A'))};
+    for (unsigned i = 0; i < 150; ++i)
+        names.push_back(OUString::fromUtf8(std::string(477, char('A'+i%26))));
+    for (auto const& id : names)
+        rows->append(id, {}, {}, {}, 0, false);
+    auto copy = menuSnapshot251(live, 1);
+    static std::vector<OUString> retained;
+    Reference<css::uno::XInterface> policy;
+    auto keep = [](const OUString& id, const OUString&, Reference<css::uno::XInterface>&) {
+        retained.push_back(id);
+        return true;
+    };
+    assert(menuReserve251(copy, {}, 1, policy, keep)==names.size()+1);
+    assert(names==retained);
+    retained.clear();
+    live->removeByIndex(0);
+    rows->append(u"tail"_ustr, {}, {}, {}, 0, false);
+    for (sal_Int32 i = 0; i < copy->getCount(); ++i)
+    {
+        assert(props(copy,i)[0].Value==Any(names[i]));
+        assert(props(live,i)[0].Value==Any(i+1==live->getCount() ? u"tail"_ustr : names[i+1]));
+    }
+}
+
 static void exercise()
 {
+    commandStorage();
     const OUString id = u".uno:Open"_ustr;
     Container root(new RootItemContainer);
     feed(root, id);

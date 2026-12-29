@@ -220,10 +220,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==56 and len((out/'objects.tsv').read_text().splitlines())==28
+    assert len(seen)==58 and len((out/'objects.tsv').read_text().splitlines())==29
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Twenty-eight paired routes, stale control rejection and private profile copy passed')
+    print('Twenty-nine paired routes, stale control rejection and private profile copy passed')

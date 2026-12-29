@@ -205,6 +205,7 @@ void schedule(const Container& root, const Node* nodes, unsigned count, bool fil
     css::uno::Reference<css::uno::XInterface> shared;
     const auto initial = resolutions;
     const auto flags = flagQueries;
+    const auto planCalls = requests;
     const auto before = __sanitizer_get_current_allocated_bytes();
     for (unsigned i = 0; i < count; i = nodes[i].end)
     {
@@ -250,6 +251,7 @@ void schedule(const Container& root, const Node* nodes, unsigned count, bool fil
         assert(resolutions > initial && flagQueries - flags > resolutions - initial);
         std::printf("  indexed provider: %u flag requests, %u module resolutions\n",
                     flagQueries - flags, resolutions - initial);
+        std::printf("  plan allocations: %u\n", requests - planCalls);
         std::printf("  unused plan: %zu deferred, %zu extra live bytes\n",
                     deferred.size(), retained);
         return;

@@ -24,6 +24,9 @@ def transform(s):
 #include <uielement/rootitemcontainer.hxx>
 #include <com/sun/star/lang/IndexOutOfBoundsException.hpp>
 #include <com/sun/star/lang/IllegalArgumentException.hpp>
+#include <algorithm>
+#include <string>
+#include <string_view>
 #include <memory>
 #include <utility>''')
     method = 'void ReadMenuDocumentHandlerBase::initPropertyCommon('

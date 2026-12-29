@@ -16,7 +16,7 @@ here = Path(__file__).resolve().parent
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -33,7 +33,7 @@ constructors = runpy.run_path(str(here/'feature-constructors251.py'))
 xml = runpy.run_path(str(here/'xml-scopes251.py'))
 original_sources = {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | constructors['tables'].keys()
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
 
 
@@ -114,6 +114,16 @@ def sources(src, prior, out, archive):
         subprocess.run([sys.executable,'-IB',recipes/'icon-index251.py',archive],
                        cwd=generated,check=True)
         shutil.copyfile(recipes/'indexed-icons251.inc',generated/'indexed-icons251.inc')
+        framework = src/'framework'
+        root_header = Path('uielement/rootitemcontainer.hxx')
+        reader = generated/'menudocumenthandler.cxx'
+        subprocess.run([sys.executable,'-IB',recipes/'menu-rows251.py',
+                        framework/'source/fwe/xml'/reader.name,reader,
+                        framework/'inc'/root_header,generated/root_header],check=True)
+        if digest(generated/root_header)!='350089a07886137788f1d5907412030a963df4a45b55daeb9a6f01102ffcf23a':
+            raise ValueError('review menu mutex owner')
+        if mode=='control' and digest(reader)!='1f1f7178fb4a53d31acda96861c67511f90923aaf82000eb5d10bb4fcd7e7856':
+            raise ValueError('review archived SAX reader')
         form_headers = forms(src,recipes,generated)
         if mode=='control' and any(digest(generated/k)!=v for k,v in prior_icons.items()):
             raise ValueError('non-reproducible Colibre control')
@@ -123,7 +133,7 @@ def sources(src, prior, out, archive):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+7+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+8+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
@@ -138,7 +148,7 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='89f61085055111d0f7678b8d6f2197119879b8d50239b67a64c1370b5bed11e9':
+    if sha256(manifest.encode()).hexdigest()!='f9711e14ad19c4044cfbebb6d69b213bafa68d966cffd2c6c4168222d635ecaa':
         raise ValueError('desktop control set differs from 508')
 
 

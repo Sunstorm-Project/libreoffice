@@ -23883,3 +23883,37 @@ with 12963 strong destinations and the weak symbols verified. The
 ordered trial hash is
 5a17e29c01977821ea61a0a551c0aa6c6c5a5cbab327a1329fd1775dd7888d7d.
 No guest RAM or CPU saving is inferred from the fixture or link.
+
+### 521 — Share command storage within each parsed menu
+
+The 519 package passed host staging with 3226 files. Its launcher
+check timed out on the first attempt and passed on an unchanged rerun.
+Neither this result nor the later links qualify a guest.
+
+Run check-menu-rows251.sh against the same XML and menu manager with
+both reader versions and the current check sources. Under host ASan,
+the parsed trees retained the following bytes. Requests count SAX
+allocations. Plan requests cover the first unused plan in each fixture.
+
+| Module | Bytes before | Bytes after | Requests before / after | Plan before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 69900 | 54137 | 2036 / 2253 | 88 / 97 |
+| Calc | 59478 | 45590 | 1698 / 1885 | 85 / 94 |
+| Draw | 49822 | 38356 | 1403 / 1556 | 69 / 79 |
+
+The fixture passed descriptor comparisons, edits, frozen snapshots,
+retaining callbacks, non-ASCII IDs, embedded zeros, oversized pools,
+policy exclusions and repeated activation. Reading a packed ID creates
+a string on demand. The additional requests and conversion cost need
+to be weighed against retained bytes at runtime. The SPARC row size
+assertion changed from 16 to 12 bytes. The reader object grew by
+2035 text and 72 data bytes with unchanged BSS.
+
+All 29 desktop routes passed check-desktop-batch251.py. Refreshing
+the archived reader twice reproduced the fresh transformation exactly.
+The paired build preserved the previous 28 trial objects. The placement
+profile matched 20727 of 20765 observed inputs.
+Both ordered SPARC links moved 760 sections. All 12963 strong
+destinations and the weak symbols passed verification. The five
+deferred desktop constructors, retained order and destructors matched
+the 508 comparison for each link.
