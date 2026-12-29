@@ -89,6 +89,8 @@ def sources(src, prior, out, archive):
     for mode, recipes in [('control',prior), ('trial',here)]:
         root = out/mode
         generated = root/'sources'
+        # Preserve the shared length table from the 508 dialog object.
+        runpy.run_path(str(here.parent/'startup-tables.py'))['length_overlay'](src,root/'lengths')
         budget = runpy.run_path(str(recipes.parent/'cache-budget.py'))
         header = generated/budget['lru']
         header.parent.mkdir(parents=True)
@@ -143,7 +145,7 @@ def sources(src, prior, out, archive):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+8+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+9+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
@@ -262,6 +264,8 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                 overlay = private/'normal' if key in private_units else None
                 args = types['command'](table,src,build,None if original else root,
                                         inventory[name],obj,overlay)
+                if key=='printdlg':
+                    args.insert(1,'-I'+str(root/'lengths/include'))
                 # Kit diagnostics expand __FILE__ in the generated source.
                 # Match the archived control even across private build roots.
                 if mode=='trial' and key in ('print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',

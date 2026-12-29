@@ -218,6 +218,7 @@ with TemporaryDirectory() as tmp:
         expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
         assert mappings == ([expected] if mode=='trial' and key in ('print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
                 'cairopixelprocessor2d','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
+        assert ('-I'+str(out/mode/'lengths/include') in args)==(key=='printdlg')
         assert args.count('-ffunction-sections')==int(not stock)
         assert ('-I'+str(out/mode/'reader') in args)==(
             mode=='trial' and key in {Path(k).name for k in xml['stems']})
