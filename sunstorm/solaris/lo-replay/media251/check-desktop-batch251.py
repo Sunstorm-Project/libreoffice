@@ -180,17 +180,17 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
     for path in (ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
-        obj = 'objects/'+str(Path(path).with_suffix('.o'))
+        obj = ('objects/CxxObject/' if path==ops['print_stem']+'.cxx' else 'objects/')+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
     xml = ops['xml']
     for stem in sorted(xml['stems']):
-        names.append(('objects/CxxObject/' if stem in xml['stock'] else 'objects/')+stem+'.o')
+        names.append(('objects/CxxObject/' if stem in ops['stock'] else 'objects/')+stem+'.o')
     (profile/'body').write_text('\n'.join(names)+'\n')
     commands = root/'commands'
     selected = {}
     with commands.open('w') as log:
-        for name,(stem,file,_) in xml['inventory'](ops['desktop'],profile).items():
+        for name,(stem,file,_) in ops['desktop_inventory'](profile).items():
             key=ops['unit_key'](stem,file)
             if key not in ops['changed']:
                 continue
@@ -198,7 +198,7 @@ with TemporaryDirectory() as tmp:
             (profile/name).parent.mkdir(exist_ok=True,parents=True)
             unit = samples.get(key,units[key])
             (profile/name).write_bytes((out/'control'/unit).read_bytes())
-            if stem in xml['stock']:
+            if stem in ops['stock']:
                 continue
             print(f'sparc-sun-solaris2.7-g++ -mcpu=v7 -fPIC -O2 -I$S/include -I$W/UnoApiHeadersTarget/udkapi/normal -c $S/{stem}.cxx -o $W/CxxObject/{stem}.o',file=log)
 
@@ -213,10 +213,10 @@ with TemporaryDirectory() as tmp:
         mode = target.relative_to(out).parts[0]
         name = str(target.relative_to(out/mode))
         key = selected[name]
-        stock = key in {Path(k).name for k in xml['stock']}
+        stock = key in {Path(k).name for k in ops['stock']}
         mappings = [a for a in args if a.startswith('-fmacro-prefix-map=')]
         expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
-        assert mappings == ([expected] if mode=='trial' and key in ('langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
+        assert mappings == ([expected] if mode=='trial' and key in ('print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
                 'cairopixelprocessor2d','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
         assert args.count('-ffunction-sections')==int(not stock)
         assert ('-I'+str(out/mode/'reader') in args)==(
@@ -267,10 +267,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==98 and len((out/'objects.tsv').read_text().splitlines())==49
+    assert len(seen)==104 and len((out/'objects.tsv').read_text().splitlines())==52
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Forty-nine paired routes, stale control rejection and private profile copy passed')
+    print('Fifty-two paired routes, stale control rejection and private profile copy passed')

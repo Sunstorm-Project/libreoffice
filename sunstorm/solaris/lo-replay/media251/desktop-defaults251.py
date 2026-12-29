@@ -156,6 +156,8 @@ units = {'desktop/source/app/app.cxx':desktop,
          'svtools/source/config/apearcfg.cxx':appearance,
          'svtools/source/config/fontsubstconfig.cxx':fonts}
 
+units.update(runpy.run_path(str(Path(__file__).with_name('print-demand251.py')))['units'])
+
 
 def apply(src, out, control=False):
     for name, transform in units.items():

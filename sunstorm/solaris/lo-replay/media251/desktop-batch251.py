@@ -16,7 +16,7 @@ here = Path(__file__).resolve().parent
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -158,15 +158,28 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='cce69827af9f877dccd0b61e619f4839bcc96103483e0887428f806b0a483453':
+    if sha256(manifest.encode()).hexdigest()!='a11eb6b3a7f362bdd34219ced4f1b22b75ada7e1005b6903d4e62074cc0373f6':
         raise ValueError('desktop control set differs from 508')
+
+
+print_stem = 'vcl/source/gdi/print3'
+stock = xml['stock'] | {print_stem}
+
+
+def desktop_inventory(profile):
+    units = xml['inventory'](desktop,profile)
+    name = 'objects/CxxObject/'+print_stem+'.o'
+    if name not in desktop['inventory'](profile)[0] or name in units:
+        raise ValueError('review stock print controller')
+    units[name] = (print_stem,None,'speed')
+    return units
 
 
 def preflight(profile, commands, private):
     if (digest(profile/'body')!='72a7333c560806d74695154b070d78ddba083c2cfc2effaf2ff0bf8d44af4a43'
             or digest(commands)!='13990303089df5b1e89d27ca023f154eb443c842630005653de7e0c2e2fc6e01'):
         raise ValueError('desktop link inputs or compiler log differ from 508')
-    inventory = xml['inventory'](desktop,profile)
+    inventory = desktop_inventory(profile)
     names = sorted(name for name,(stem,file,_) in inventory.items() if unit_key(stem,file) in changed)
     routed = {unit_key(*inventory[n][:2]) for n in names if (private/'trial'/n).is_file()}
     if routed != private_units or not all((private/d).is_dir() for d in ('inline','normal')):
@@ -206,7 +219,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
     # target while populating the next profile.
     for _ in desktop['files'](profile):
         pass
-    inventory = xml['inventory'](desktop,profile)
+    inventory = desktop_inventory(profile)
     selected = {}
     for name, unit in inventory.items():
         stem, file, options = unit
@@ -214,7 +227,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
         if key not in changed:
             continue
         source = Path('sources')/file if file else Path('changed')/(stem+'.cxx')
-        if source != units[key] or key in selected or (options.endswith('+split') == (stem in xml['stock'])):
+        if source != units[key] or key in selected or (options.endswith('+split') == (stem in stock)):
             raise ValueError(('ambiguous profile input',name,source))
         selected[key] = name
     if selected.keys()!=changed:
@@ -224,7 +237,13 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
               for k in (icon_unit,form_unit)}
     if any(inventory[n][2]!='native+split' for n in native):
         raise ValueError('unexpected native compiler options')
-    table = xml['commands'](desktop,commands,{inventory[n][0] for n in names if n not in native},src,build)
+    table = xml['commands'](desktop,commands,{inventory[n][0] for n in names if n not in native}-{print_stem},src,build)
+    # The overlay log lacks the stock controller. Require a byte-identical
+    # control build using the print dialog's VCL gbuild flags.
+    args = table['vcl/source/window/printdlg'].copy()
+    args[args.index('-c')+1] = str(src/(print_stem+'.cxx'))
+    args[args.index('-o')+1] = str(build/'workdir/CxxObject'/(print_stem+'.o'))
+    table[print_stem] = args
 
     def compile_pair(name):
         for mode in ('control','trial'):
@@ -245,7 +264,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                                         inventory[name],obj,overlay)
                 # Kit diagnostics expand __FILE__ in the generated source.
                 # Match the archived control even across private build roots.
-                if mode=='trial' and key in ('langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
+                if mode=='trial' and key in ('print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
                 'cairopixelprocessor2d','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable'):
                     args.insert(1,f"-fmacro-prefix-map={root/'changed'}={src}")
                 if mode=='trial' and inventory[name][0] in xml['stems']:
