@@ -24757,3 +24757,57 @@ libreoffice/program/prngd changed relative to 545. Retain the same
 indexed GX control. The package manifest digest is
 621070bd3528e7e3088309fcba150486164c0d4d4eba1d2e185e36d8bc500d09.
 Integrated guest timing and physical SPARC qualification are pending.
+
+### 548 — Full 547 workload with private helper accounting, QEMU only
+
+The installed UFS tree matched 3226 files including owner execute bits.
+Use the same stopped base and UFS map for separate 16 MiB SS2 overlays,
+Solaris 2.5.1 CDE, 8-bit GX, 4194304 disk bytes per second. Set phase
+marks, process detail and frame clock to 1, private EGD and fresh profiles
+with norestore. In a leave the three random read controls off. In b
+set SST251_EXEC_RANDOM, SST251_MODULE_RANDOM and SST251_DEP_RANDOM to 1.
+check-advice-package251.py verified all six launches per arm, including
+the 46927750 byte executable span, active editor, three providers and
+nine startup libraries in b. The first b attempt failed before any office
+sample with a 266-byte Calc command including newline. The terminal
+reported an open failure. Exclude that attempt. Remove the three duplicate
+settings supplied by office-run.sh and check line length before typing.
+The shorter command worked on a fresh overlay. Frame timing starts at
+the last key. Disk counters include command entry.
+
+| Metric | 537 control | 547 a | 547 b |
+| --- | ---: | ---: | ---: |
+| Reads MiB | 1094.319 | 1012.807 | 810.374 |
+| Swap reads MiB | 226.719 | 202.570 | 173.922 |
+| Writes MiB | 175.974 | 164.757 | 149.707 |
+| Reads at startup and reopen MiB | 730.727 | 659.678 | 526.236 |
+| Requests excluding editor gaps | 182845 | 168706 | 164875 |
+| Office CPU s | 95.552 | 83.871 | 82.342 |
+| Office major faults | 128031 | 119165 | 120478 |
+| Peak sampled office RSS KiB | 9308 | 9420 | 9420 |
+| Peak sampled brk KiB | 3536 | 3536 | 3536 |
+
+| Host seconds to recurring frame | a open / save / reopen | b open / save / reopen |
+| --- | --- | --- |
+| Calc | 45.787 / 10.618 / 53.812 | 41.766 / 10.626 / 45.758 |
+| Writer | 45.775 / 14.655 / 49.799 | 49.794 / 18.679 / 53.809 |
+| Draw | 53.815 / 10.647 / 57.836 | 49.797 / 10.629 / 49.787 |
+
+Use frame_clock251.py --caret and process-use251.py --helpers for each
+capture. First edit or selection a / b was 6.743 / 2.707 for Calc,
+10.745 / 10.743 for Writer and 2.599 / 1.274 for Draw. Scroll observation
+upper bounds in both directions were under 1.54 seconds for Calc and
+0.52 seconds for Writer and Draw. These discrete host observations can
+move by one sampling interval. Both runs passed 17 content probes,
+seven preview comparisons, saving and reopening all three documents.
+In a versus 537 and b versus a, 24 of 25 frames were identical.
+The only changes were exact 2 by 16 pixel caret inversions in Writer
+edit and Writer open respectively. Both archives verified 120 files.
+
+The 547a first Calc interval used 258 helper CPU ms and 5398 helper
+system calls. All six a intervals combined used 1838 helper CPU ms
+and 52276 calls. The interrupted 546 first Calc sample is diagnostic
+only. Neither a paired speedup for the helper nor attribution of all
+gains to one change is justified. Keep read advice optional. Fewer
+bytes did not eliminate major faults or reduce peak office RAM. No
+physical qualification or claim of interactive usability at 16 MiB.

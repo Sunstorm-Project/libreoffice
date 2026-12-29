@@ -139,8 +139,14 @@ run_app(){
     arg=
     if [[ $mode = reopen || $app = draw ]]; then arg=reopen; fi
     io "$mode-start" 0
-    observe_input "$mode" type_text "${marker}SST251_PROFILE_MODE=$profile SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/exercise251.sh $app $arg
-"
+    # The launcher already exports paint bands, language demand and disk
+    # previews. Duplicating them overflows the SS2 terminal input line.
+    local command="${marker}SST251_PROFILE_MODE=$profile /bin/ksh /mnt/exercise251.sh $app $arg"
+    if (( ${#command} >= 255 )); then
+        echo "SS2 terminal command too long" >&2
+        exit 2
+    fi
+    observe_input "$mode" type_text "$command"$'\n'
     if [[ ${SST251_FRAME_CLOCK-0} == 0 ]]; then sleep 35; fi
     snap "$mode"
     grep -Eiq "$menu" "$out-$mode.ocr" || { echo "Check $mode window"; exit 3; }
