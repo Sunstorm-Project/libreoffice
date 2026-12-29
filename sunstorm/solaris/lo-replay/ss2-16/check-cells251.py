@@ -21,6 +21,7 @@ indexed_manifests = {
     '67ca090e17a33d1ed0e98a6fa2d59d93fbf6f126e8eec2011989a6b1d410659a',  # 560
     'a0e5ca4c5a15c308b8480a2be0167e6bacfe2a6a41a66f853fa7b78e822293b8',  # 566
     'bd7a4b2be01829ccdadb7cf2f723c68cae848a201d1529351e7253ef87cb7107',  # 573
+    '146331f9a8148e9f168687f25e98d90a5e8aa430fdef5370904c4bb5f228bf38',  # 589
 }
 indexed_cells = '2770d18beb17da1885404815e1aef521eb418154e791e98307b9f2f173e1f8f8'
 
@@ -75,4 +76,9 @@ def verify(saved, reopened):
 
 
 if __name__ == '__main__':
-    print('matched cells', verify(*sys.argv[1:]))
+    if len(sys.argv) == 4 and sys.argv[1] == '--check-reference':
+        reference, candidate = map(Path,sys.argv[2:])
+        if indexed_palette(reference) and not indexed_palette(candidate):
+            raise SystemExit('Indexed SS2 reference requires a reviewed package digest in check-cells251.py')
+    else:
+        print('matched cells', verify(*sys.argv[1:]))

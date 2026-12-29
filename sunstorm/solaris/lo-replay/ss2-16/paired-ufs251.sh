@@ -11,6 +11,11 @@ case "$app" in
     draw) ext=odg; menu='Page.*Shape|LibreOfficeDev Draw';;
     *) exit 2;;
 esac
+# Reject a missing indexed package receipt before launching Calc. The
+# saved and reopened cells still have to pass their independent RGB checks.
+if [[ $app == calc && -n ${SST251_NAV_REFERENCE:-} ]]; then
+    python3 check-cells251.py --check-reference "$SST251_NAV_REFERENCE" "$vm"
+fi
 # This diagnostic has extra phase markers and tracing. Never mix it with
 # the normal six-launch cost comparison or an execution profile.
 corrections=
