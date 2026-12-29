@@ -24188,3 +24188,10 @@ page traffic can offset heap savings. All row IDs, styles, nesting,
 snapshot edits, policy and activation checks passed. Verify actual
 stream selection with SST251_UI_TRACE and stockMenu251 on Solaris,
 then measure paging, CPU and rendering with the combined suite.
+
+For the combined SPARC build, the reviewed libconfigmgrlo.so shared
+and ordered pair has SHA-256
+bee7d281b555635b0f1c8e77297bf245659f1085ce8c6446099003ab3a380743.
+Control, unwind, shared and ordered imports, exports and dependencies
+matched build 523. Service validation passed. Ordered .text grew from
+347844 to 348500 bytes. This is a link check only.
