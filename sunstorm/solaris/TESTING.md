@@ -25945,3 +25945,36 @@ records. The reviewed four-link SHA-256 is
 The previous pin rejected the trial and the updated pin rejected the
 old helper. Keep the interface, dependency and frame checks unchanged.
 Integrated guest working set, paging and physical results remain pending.
+
+### 578 — Drawing, spelling and editing startup
+
+Run check-desktop-drawing251.py SOURCE with native Cairo and pkg-config,
+check-feature-constructors251.py SOURCE and check-desktop-batch251.py SOURCE
+images_colibre.zip. The extracted C++ fixture uses host strings and
+reference wrappers. ASan and UBSan passed all 55 application/context
+registrations in both directions, unmapped IDs and names, 25 cursor
+mappings and the default cursor, alternating Unicode and symbol ranges,
+and all eight spelling properties including the two implicit entries.
+It counted zero path contexts before use and one across single, multiple
+and empty paths. Both absent and empty SAL_DISABLE_CAIRO_DOWNSCALE
+passed. The environment value is now sampled on first scaling policy
+use and retained thereafter. Set it before launch.
+
+Repeat desktop-batch251.py and desktop-relink251.sh with the 573 inputs,
+the 575 path change and the new overlay. Derive the expanded control
+manifest from the 508 profile, adding the six objects in desktop-drawing251.py.
+All 49 controls reproduced. Of the prior 43 trials only pathsettings
+changed. The first link retained a Cairo startup entry for iostream
+and the environment lookup and failed the constructor count. Remove
+the unused debug include and defer the lookup. Repeat the paired build.
+
+Run feature-constructors251.verify_links and editor-batch251.check_desktop_abi
+against 508 for both links. Initializers fell from 96 in 573 to 91
+(108 in 508). The five removed owners were cairopixelprocessor2d,
+fontcharmap, iprcache, ITiledRenderable and EnumContext. Order and
+finalizers matched. The two removed EnumContext tree insertion helpers
+were the only export changes versus 573. Imports matched 573.
+Trial soffice.bin text/data/BSS changed from 47077617/2046316/143392
+to 47073054/2046356/143376 bytes including 575. These are link sizes.
+Check first use, repeated editing, rendering and paging in the next
+integrated guest workload. Physical qualification remains pending.

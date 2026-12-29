@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 from textwrap import indent
 
+drawing = runpy.run_path(str(Path(__file__).with_name('desktop-drawing251.py')))['drawing']
 formats = runpy.run_path(str(Path(__file__).with_name('desktop-formats251.py')))['formats']
 
 # Keep each original initializer intact, including array bounds inferred
@@ -48,10 +49,12 @@ optional = {
 }
 mime = 'tools/source/inet/inetmsg.cxx'
 pairs = 'vcl/source/gdi/scrptrun.cxx'
-sources = (*formats, *tables, *optional, mime, pairs)
+sources = (*drawing, *formats, *tables, *optional, mime, pairs)
 
 
 def specialize(path, text):
+    if path in drawing:
+        return drawing[path](text)
     if path in formats:
         return formats[path](text)
     if path in tables:
@@ -121,7 +124,7 @@ def verify_links(previous, current):
     """Check unstripped SPARC constructor names, owners and execution order."""
     ops = runpy.run_path(str(Path(__file__).with_name('stream-init251.py')))
     omitted = {('objects/'+path[:-4]+'.o','_GLOBAL__sub_I_'+Path(path).name)
-               for path in sources if path not in optional and path!='tools/source/inet/hostfilter.cxx'}
+               for path in sources if path not in optional and path not in ('tools/source/inet/hostfilter.cxx','vcl/source/window/DocWindow.cxx')}
 
     def read(root,mode):
         folder = root/'linked'/mode
@@ -133,9 +136,9 @@ def verify_links(previous, current):
     for mode in ('control','trial'):
         before, old_final = read(previous,mode)
         after, new_final = read(current,mode)
-        if (len(before)!=108 or len(after)!=96 or len(omitted)!=12
+        if (len(before)!=108 or len(after)!=91 or len(omitted)!=17
                 or set(before)-set(after)!=omitted or old_final!=new_final
                 or after!=[entry for entry in before if entry not in omitted]):
             raise ValueError(('review deferred desktop constructors', mode,
                               sorted(set(before)-set(after))[:7],sorted(set(after)-set(before))[:7]))
-        print(mode,'twelve startup constructors removed, retained order and destructors verified')
+        print(mode,'seventeen startup constructors removed, retained order and destructors verified')

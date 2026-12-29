@@ -202,8 +202,13 @@ style_insert = ('_ZNSt8_Rb_treeIN3rtl8OUStringESt4pairIKS1_N6xmloff5token12XMLTo
 
 def cache_exports(lost, gained, *, formats=True):
     if formats:
-        check(style_insert in lost, 'unexpected table style map definition')
-        lost = lost - {style_insert}
+        # The two EnumContext maps had distinct weak insertion helpers.
+        removed = {style_insert} | {
+            '_ZNSt8_Rb_treeIN3rtl8OUStringESt4pairIKS1_N3vcl11EnumContext'+kind+
+            'EESt10_Select1stIS7_ESt4lessIS1_ESaIS7_EE24_M_get_insert_unique_posERS3_'
+            for kind in ('7Context','11Application')}
+        check(removed <= lost, 'unexpected style or context map definitions')
+        lost = lost - removed
     # Four owning glyph hash helpers and a path map insertion disappear.
     # The five replacements use references to keys already in the LRU.
     for names, digest in (
@@ -294,7 +299,7 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
         expected = {'libswlo.so':31 if constant_xml else 32, 'libsclo.so':19, 'libsdlo.so':14}
         # The feature-table links remove twelve more global constructors.
         # HostFilter and both Kit units retain unrelated initialization.
-        desktop_count = 96 if feature_tables else (108 if constant_xml else 152)
+        desktop_count = 91 if feature_tables else (108 if constant_xml else 152)
         check(original == (192+2)*4 and prior is not None and
               len(Executable((prior/main).read_bytes()).bytes('.ctors')) ==
               len(exe.bytes('.ctors')) == (desktop_count+2)*4,

@@ -216,7 +216,8 @@ with TemporaryDirectory() as tmp:
         stock = key in {Path(k).name for k in xml['stock']}
         mappings = [a for a in args if a.startswith('-fmacro-prefix-map=')]
         expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
-        assert mappings == ([expected] if mode=='trial' and key in ('langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat') else [])
+        assert mappings == ([expected] if mode=='trial' and key in ('langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
+                'cairopixelprocessor2d','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
         assert args.count('-ffunction-sections')==int(not stock)
         assert ('-I'+str(out/mode/'reader') in args)==(
             mode=='trial' and key in {Path(k).name for k in xml['stems']})
@@ -242,7 +243,7 @@ with TemporaryDirectory() as tmp:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
         if key == 'itemset':
             assert '-O2' in args and 'svl/source/items/itemset' in (here/'desktop-o2251.list').read_text().splitlines()
-        assert ('-Os' in args)==(not stock and key not in ('tablestylesparser','xmlexp','itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter','lok','lokhelper'))
+        assert ('-Os' in args)==(not stock and key not in ('tablestylesparser','xmlexp','itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter','lok','lokhelper','cairopixelprocessor2d'))
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -266,10 +267,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==86 and len((out/'objects.tsv').read_text().splitlines())==43
+    assert len(seen)==98 and len((out/'objects.tsv').read_text().splitlines())==49
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Forty-three paired routes, stale control rejection and private profile copy passed')
+    print('Forty-nine paired routes, stale control rejection and private profile copy passed')

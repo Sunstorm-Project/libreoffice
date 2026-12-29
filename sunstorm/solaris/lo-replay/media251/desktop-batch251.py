@@ -16,7 +16,7 @@ here = Path(__file__).resolve().parent
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -158,7 +158,7 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='4d90374f5d2f12215bc94d1252f365ff962bc5be3a679d5b7fb7a5af6573d4f6':
+    if sha256(manifest.encode()).hexdigest()!='cce69827af9f877dccd0b61e619f4839bcc96103483e0887428f806b0a483453':
         raise ValueError('desktop control set differs from 508')
 
 
@@ -228,7 +228,8 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                                         inventory[name],obj,overlay)
                 # Kit diagnostics expand __FILE__ in the generated source.
                 # Match the archived control even across private build roots.
-                if mode=='trial' and key in ('langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat'):
+                if mode=='trial' and key in ('langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
+                'cairopixelprocessor2d','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable'):
                     args.insert(1,f"-fmacro-prefix-map={root/'changed'}={src}")
                 if mode=='trial' and inventory[name][0] in xml['stems']:
                     args.insert(1,'-I'+str(root/'reader'))
