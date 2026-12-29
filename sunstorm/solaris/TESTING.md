@@ -24408,3 +24408,52 @@ move. Randomized checks cover both exchange directions, split sections
 and distant matches. Run desktop-runs251.py refresh with the verified
 514 reference and the new unplaced desktop before relink and placement.
 Host search results alone cannot establish a target speedup.
+
+### 536 — Completed 529b comparison and process accounting
+
+Use the completed 529b run of package 528. Exclude interrupted 529a.
+Both 524 and 529b used the 16 MiB SS2 emulator, Solaris 2.5.1,
+8-bit X and the 4 MiB/s disk limit. The frozen driver measured each
+editor separately through save, exit, reopen and exit. All 17 content
+probes matched the indexed reference. The saved Calc file contained
+21 and 42 with the doubling formula, Writer had two paragraphs and
+Draw had 24 paragraphs across three pages. The six launcher logs
+collected after measurement confirmed two generated menus for each
+editor. The menu range audit covered 633 Writer, 559 Calc and 475 Draw
+entries per launch. This does not exercise every menu action.
+
+| Metric | 523 in 524 | 528 in 529b |
+| --- | ---: | ---: |
+| Calc guest reads (MiB) | 347.459 | 357.480 |
+| Writer guest reads (MiB) | 339.077 | 376.354 |
+| Draw guest reads (MiB) | 365.516 | 394.060 |
+| Total guest reads (MiB) | 1052.052 | 1127.895 |
+| Swap reads (MiB) | 216.473 | 236.371 |
+| Process CPU (s) | 85.566 | 88.142 |
+| Major faults | 123237 | 131805 |
+| Peak sampled RSS (KiB) | 9368 | 9400 |
+| Peak sampled break extent (KiB) | 3544 | 3536 |
+
+Keep 523 as the performance reference. Startup including reopen accounts
+for 53.800 MiB of the extra 75.843 MiB. Using read-reuse251.py with
+SST251_UFS_PREFIX=/export/home/lo37/ and SST251_BY_SECTION=1, sum
+the LibreOffice installation rows ending at each reopen before exit.
+Additional repeated reads were 6.208 MiB for Calc, 8.914 for Writer and
+7.623 for Draw. Corresponding distinct changes were -0.011, +0.563 and
++0.071 MiB. Read-ahead is included. One comparison cannot isolate a
+specific change as the cause. Physical qualification remains pending.
+
+Guest vmstat includes all processes. For the next paired runs set both
+SST251_PHASE_MARKS=1 and SST251_PROCESS_DETAIL=1 on both arms. Use
+python3 -IB process-use251.py CAPTURE from ss2-16 for per-phase counts
+through the last sampled interval. Block counts are Solaris process
+accounting units. Use the UFS trace for bytes. The sampler uses the
+existing PIOCUSAGE record and serial write. The cross-built control
+matched the original watcher byte for byte and both builds imported
+the same dynamic symbols with libc.so.1 as their sole dependency.
+The suite pins the new watcher separately from historical staging.
+
+Run check-process-use251.py CAPTURE and check-phase-cost251.py CAPTURE
+from ss2-16 and check-startup-batch251.py from media251. Synthetic
+counter replay on 529b reconciled 1258 rows over 31 phases. The first
+target run with process details remains outstanding.

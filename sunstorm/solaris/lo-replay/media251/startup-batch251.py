@@ -33,7 +33,7 @@ def coverage():
             'startup coverage changed')
     require(len(clients)==9 and len(additions)==18,'provider coverage changed')
     return {'uno/overlay':registry,'documents/changes':documents,
-            'providers':clients | {database}}
+            'providers':clients | {database}, 'sampler':{Path('native/watch251')}}
 
 
 def verify(out, inputs, *, installed, hashes=None):
@@ -103,6 +103,21 @@ def build(ref, out, previous, reader, manager, commands, service, bases, package
     out.mkdir()
     def run(script,*args):
         subprocess.run([sys.executable,'-IB',here/script,'build',*args],check=True)
+    # The control must reproduce the installed sampler, including its
+    # Solaris ABI, before exporting the opt-in process counter variant.
+    import shutil
+    watch = Path('native/watch251')
+    stock = uno['package_inputs'](ref/'uno508/inputs508.sha256')[watch]
+    for mode in ('prior','current'):
+        folder = out/('watch-control' if mode=='prior' else 'sampler')
+        target = folder/watch
+        target.parent.mkdir(parents=True)
+        media = ref/mode/'media251'
+        shutil.copyfile(media/'watch251.c',target.with_suffix('.c'))
+        subprocess.run(['bash',media/'watch251.sh',target.parent],check=True)
+        require((digest(target)==stock)==(mode=='prior'),('unexpected phase watcher',mode))
+        target.with_suffix('.c').unlink()
+    (out/'sampler/SHA256SUMS').write_text(f'{digest(target)}  {watch}\n')
     providers = out/'providers'
     runtime = providers/'runtime'
     runtime.mkdir(parents=True)

@@ -90,7 +90,7 @@ def cde_colors(data):
     return automatic + b'</node></node></oor:component-data>'
 
 
-def arguments(argv):
+def arguments(argv, *, process_sampler=False):
     """The complete SS2 build and diagnostic comparisons share one option list."""
     flags = (
         'runtime-only', 'support-priority', 'direct-sdk', 'self-calls', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
@@ -162,7 +162,9 @@ def arguments(argv):
         # The old watcher reports samples but omits available251 before
         # launch. A valid package must support the launch context check.
         require(digest(root/'native/watch251') ==
-                'c5c5043a8e4450d9959f05807f0f023e66a49b4ff2c4398b6f282f618d389102',
+                ('82f0f377289f7e74cd0275f19bbc3f15d42fc52aad5e7042da512ecab1881685'
+                 if process_sampler else
+                 'c5c5043a8e4450d9959f05807f0f023e66a49b4ff2c4398b6f282f618d389102'),
                 'review the SS2 phase watcher')
         # The older 4080-byte allocator has the same ABI but conflicts
         # with heap accounting for the 2032-byte banded pool.

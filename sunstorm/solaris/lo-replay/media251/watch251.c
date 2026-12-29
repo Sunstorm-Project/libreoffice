@@ -16,6 +16,7 @@ static int sample(int argc,char **argv){
     prusage_t usage;
     unsigned interval=getenv("SST251_SAMPLE_1S") ? 1 : 5;
     const char *phase=getenv("SST251_PHASE_MARKS");
+    const char *details=getenv("SST251_PROCESS_DETAIL");
     int marker=-1;
     unsigned seq=0;
     long kb=sysconf(_SC_PAGESIZE)/1024;
@@ -27,6 +28,7 @@ static int sample(int argc,char **argv){
         marker=open("/dev/cua/a",O_WRONLY|O_NOCTTY);
         if(marker<0){perror("phase serial");return 3;}
     }
+    if(details && (marker<0 || strcmp(details,"1")!=0))return 8;
     puts("epoch rssKiB virtKiB brkKiB userMs sysMs minor major");
     for(;;){
         if(ioctl(fd,PIOCPSINFO,&info)<0 || ioctl(fd,PIOCSTATUS,&st)<0 ||
@@ -39,8 +41,16 @@ static int sample(int argc,char **argv){
           usage.pr_minf,usage.pr_majf);
         if(fflush(stdout)!=0)return 4;
         if(marker>=0){
-            char buf[48];
-            int n=sprintf(buf,"\nwatch251 %u\n",++seq);
+            /* Use the same PIOCUSAGE snapshot and the same serial write.
+               These are cumulative process counts, not vmstat rates. */
+            char buf[128];
+            int n=0;
+            ++seq;
+            if(details)
+                n=sprintf(buf,"\nprocess251 %u %lu %lu %lu %lu %lu",seq,
+                    usage.pr_sysc,usage.pr_inblk,usage.pr_oublk,
+                    usage.pr_vctx,usage.pr_ictx);
+            n+=sprintf(buf+n,"\nwatch251 %u\n",seq);
             if(write(marker,buf,n)!=n)return 5;
         }
         sleep(interval);

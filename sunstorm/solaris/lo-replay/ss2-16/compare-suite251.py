@@ -215,6 +215,9 @@ def samples(path):
 
 
 def compare(reference, candidate, frame_reference=None, maximized=False, reference_package=None):
+    detail = runpy.run_path(str(Path(__file__).with_name('process-use251.py')))['coverage']
+    if detail(reference,apps) != detail(candidate,apps):
+        raise ValueError('different process sampling settings')
     clock = runpy.run_path(str(Path(__file__).with_name('frame_clock251.py')))
     if clock['coverage'](reference) != clock['coverage'](candidate):
         raise ValueError('different framebuffer sampling schedules')

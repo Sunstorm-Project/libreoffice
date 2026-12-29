@@ -73,6 +73,6 @@ with tempfile.TemporaryDirectory() as tmp:
     reject(stage,out,inputs,target)
     assert all(digest(root/p)==h for p,h in files.items())
     assert (target/'other').read_bytes()==b'preserve'
-    assert sum(digest(target/p.relative_to('inputs508'))!=h for p,h in files.items())==25
+    assert sum(digest(target/p.relative_to('inputs508'))!=h for p,h in files.items())==26
     assert all((target/key).is_file() for key in batch['additions'])
-    print('verified isolated transfer of 25 replacements and 18 additions and rejection of incomplete, stale and duplicate staging')
+    print('verified isolated transfer of 26 replacements and 18 additions and rejection of incomplete, stale and duplicate staging')
