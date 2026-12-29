@@ -25186,3 +25186,44 @@ Shared and ordered text grew from 347604 to 347864 bytes. Reviewed pair
 921576da0b2ca1df860c8b66a4af554d5bde003824a5288f93cbaf104b327236.
 No integrated guest or physical measurement yet. Include configured
 overrides, live and deferred records and first use in the next batch.
+
+### 558 — Place profiled code across page boundaries
+
+After all equal-length exchanges, rotate contiguous contributions
+within two adjacent pages. Use original block offsets on both sides
+of each proposed split. Leave pinned and unmatched inputs in place.
+The union of activity on the two pages stays fixed. Reject any new
+intersection bit on either the 4 KiB grid or the 8 KiB grid where
+the pair crosses a boundary. The other 8 KiB grid covers both pages
+in one unit. Include the current neighbors and recompute the complete
+page map after both sweeps. The planner runs on the build host only.
+
+Run python3 -IB check-desktop-runs251.py including multi-page inputs,
+incomplete first and last pages, absent observations, pinned addresses,
+and independent counts across all protected windows. Reproduce the
+553 refresh, relink and placement steps on the original unplaced 554
+links using the 511 reference, verified 516 profile and updated planner.
+Compare the two ordered links using
+
+    python3 -IB desktop-runs251.py compare-edges "$reference" "$work554/ordered" "$new/ordered" "$profile"
+
+Both original link hashes matched 553. The new pass accepted 541
+rotations. Control and trial verified 73867 and 73889 contributions,
+4587 moved, 12963 strong destinations plus weak symbols. Ordered trial
+SHA-256 75572ab3d349202375086e527305ad525148825b4f48edd37c3f2d93a2de0462.
+
+Independent replay from the final trial linker addresses matched
+20703 of 20765 observed contributions across 4691 intervals. Across
+31 phases the sum of short-interval page counts fell in every phase
+on each grid. No protected window increased versus the prior order.
+
+| Grid | 554 | 558 |
+| --- | ---: | ---: |
+| 4 KiB | 319990 | 311769 |
+| 8 KiB aligned | 234674 | 232055 |
+| 8 KiB shifted | 240039 | 235662 |
+
+These are predictions from the same trace used for placement. A page
+can count in multiple intervals without ever being evicted. There is
+no measured reduction in memory, faults or disk traffic here. Regenerate
+the placement against the next combined build before guest evaluation.

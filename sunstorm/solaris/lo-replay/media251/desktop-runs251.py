@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Exchange equal-byte groups of sections without moving pinned or split code."""
+"""Arrange profiled SPARC sections while preserving pinned addresses."""
 from bisect import bisect_left
 from collections import defaultdict
 import json
@@ -254,7 +254,7 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacanc
     return result
 
 
-def augment(rows, blocks, phases):
+def interval_tags(phases):
     # Include each operation and complete application as additional
     # intervals, so even their distinct-page totals cannot increase.
     scopes = list(phases.values())
@@ -276,12 +276,120 @@ def augment(rows, blocks, phases):
     scopes.extend(windows)
 
     def tags(mask):
+        if not mask:
+            return 0
         tag = 0
         for i, scope in enumerate(scopes):
             if mask & scope:
                 tag |= 1 << i
         return (mask << len(scopes)) | tag
 
+    return tags
+
+
+def boundaries(rows, order, blocks, phases, fixed):
+    """Rotate adjacent profiled inputs across one page edge at a time.
+
+    Run last. Compressed masks in refine assume split positions are fixed.
+    A rotation can move the split, so charge the original entry offsets.
+    Keep each window within two pages, with every outside address fixed.
+    """
+    tag = interval_tags(phases)
+    result = order.copy()
+    sizes = [row[1] for row in rows]
+    pages = {p:tag(mask) for p,mask in visits(rows,order,blocks)[0].items()}
+    base = rows[0][0]
+    # A pair is either a single aligned 8 KiB page, or the middle halves
+    # of two such pages. The shifted grid has exactly the opposite case.
+    # Score serially so neighbors include every preceding accepted change.
+    changed = 0
+    for direction in (1,-1):
+        starts = [base]
+        for item in result:
+            starts.append(starts[-1]+sizes[item])
+        edges = range(base//4096+1,(starts[-1]+4095)//4096)
+        for p in edges[::direction]:
+            edge = p*4096
+            mid = bisect_left(starts,edge)
+            lo,hi = mid,mid
+            while lo and mid-lo < 6 and starts[lo-1] >= edge-4096:
+                item = result[lo-1]
+                if item in fixed or not blocks.get(item) or starts[lo] > edge+4096:
+                    break
+                lo -= 1
+            while hi < len(result) and hi-mid < 6 and starts[hi+1] <= edge+4096:
+                item = result[hi]
+                if item in fixed or not blocks.get(item):
+                    break
+                hi += 1
+            if hi-lo < 2 or starts[lo] >= edge or starts[hi] <= edge:
+                continue
+            # Bits contributed by immovable neighbors on these two pages.
+            outer = [0,0]
+            first = max(0,bisect_left(starts,edge-4096)-1)
+            stop = min(len(result),bisect_left(starts,edge+4096))
+            for slot in (*range(first,lo),*range(hi,stop)):
+                for off,bits in blocks.get(result[slot],{}).items():
+                    side = (starts[slot]+off)//4096 - p + 1
+                    if 0 <= side < 2:
+                        outer[side] |= bits
+            left,right = map(tag,outer)
+            prior = pages.get(p-1,0) & pages.get(p,0)
+            a,b = pages.get(p-2,0),pages.get(p+1,0)
+            paired = (pages.get(p-1,0)|a) & (pages.get(p,0)|b)
+            if not (prior or paired):
+                continue
+            split = {}
+
+            def cost(items):
+                x,y,pos = left,right,starts[lo]
+                for item in items:
+                    cut = max(0,min(edge-pos,sizes[item]))
+                    key = item,cut
+                    if key not in split:
+                        lmask = rmask = 0
+                        for off,bits in blocks[item].items():
+                            if off < cut:
+                                lmask |= bits
+                            else:
+                                rmask |= bits
+                        split[key] = tag(lmask),tag(rmask)
+                    l,r = split[key]
+                    x |= l
+                    y |= r
+                    pos += sizes[item]
+                return x,y
+
+            span = result[lo:hi]
+            check(cost(span)==(pages.get(p-1,0),pages.get(p,0)), 'inconsistent boundary masks')
+            best = 0
+            for i in range(mid-lo):
+                for j in range(max(i+2,mid-lo),len(span)+1):
+                    if starts[lo+j] <= edge:
+                        continue
+                    for k in range(i+1,j):
+                        proposal = span[:i]+span[k:j]+span[i:k]+span[j:]
+                        x,y = cost(proposal)
+                        now = x & y
+                        pair = (x|a) & (y|b)
+                        if now & ~prior or pair & ~paired:
+                            continue
+                        score = (prior ^ now).bit_count() + (paired ^ pair).bit_count()
+                        if score > best:
+                            best = score
+                            choice = proposal,x,y
+            if best:
+                result[lo:hi],pages[p-1],pages[p] = choice
+                for i in range(lo,hi):
+                    starts[i+1] = starts[i]+sizes[result[i]]
+                changed += 1
+    check({p:tag(mask) for p,mask in visits(rows,result,blocks)[0].items() if mask}
+          == {p:mask for p,mask in pages.items() if mask}, 'boundary replay mismatch')
+    return result,changed
+
+
+def augment(rows, blocks, phases):
+    tags = interval_tags(phases)
     enriched = {}
     activity = {}
     for i, values in blocks.items():
@@ -401,6 +509,10 @@ def arrange(reference, current, guest, output):
         for distant in (False, True):
             order = refine(rows, order, activity, enriched, fixed, 3,
                            distant=distant, grouped=grouped, savings=savings)
+    prior = model['pages'](rows, order, blocks, phases)
+    order, changes = boundaries(rows, order, blocks, phases, fixed)
+    print('boundary rotations', changes, 'prior interval totals',
+          {key:cost[0] for key,cost in prior.items()})
     validate(rows, order, blocks, phases)
     # Keep absent selectors in their original positions for future builds.
     for slot,item in enumerate(order):
@@ -411,6 +523,50 @@ def arrange(reference, current, guest, output):
         for key in plan:
             print('  '+key,file=stream)
         stream.write('}'+tail)
+
+
+def compare_edges(reference, before, after, guest):
+    """Recount short intervals from actual linker addresses on both links."""
+    image = reference/'linked/trial/soffice.bin'
+    profile['verify'](guest,image)
+    old, names, offset, _ = inventory(reference)
+    verified, groups = model['windows']['read'](
+        image,guest/'blocks52',guest/'visits327',guest/'tags52')
+    raw, _, phases = model['masks'](old,offset,verified,groups)
+    tags = runpy.run_path(str(here.parent/'ss2-16/heap-report251.py'))['phases']()[1]
+    check((guest/'tags52').read_text().splitlines()==[f'{i} {name}' for i,name in
+          enumerate(tags,1)] and set(phases)==set(range(1,32)), 'unexpected phases')
+
+    def mapped(root):
+        rows, keys, _, _ = inventory(root)
+        return {k:r[:2] for k,r in zip(keys,rows,strict=True)}
+
+    x,y = mapped(before),mapped(after)
+    check({k:n for k,(_,n) in x.items()}=={k:n for k,(_,n) in y.items()},
+          'different link contributions')
+    matched = [i for i in raw if names[i] in x and old[i][1]==x[names[i]][1]]
+    check(matched,'missing matches')
+    print('matched',len(matched),'of',len(raw))
+    for width,origin in ((4096,0),(8192,0),(8192,4096)):
+        def replay(link):
+            pages = defaultdict(int)
+            for i in matched:
+                addr = link[names[i]][0]
+                for delta,mask in raw[i].items():
+                    pages[(addr+delta-origin)//width] |= mask
+            return pages.values()
+        a,b = replay(x),replay(y)
+        for phase,name in enumerate(tags,1):
+            window = phases[phase]
+            first = (window & -window).bit_length()-1
+            stop = window.bit_length()
+            for size in (1,4,16,64,256,1024,stop-first):
+                for start in range(first,stop,size):
+                    mask = (1 << min(start+size,stop)) - (1 << start)
+                    check(sum(bool(bits & mask) for bits in b) <= sum(bool(bits & mask) for bits in a),
+                          ('linked regression',width,origin,name,start,size))
+            print(width,origin,name,*(sum((bits & window).bit_count() for bits in table)
+                                     for table in (a,b)))
 
 
 def refresh(reference, current, guest, output):
@@ -527,5 +683,5 @@ def verify(old, new, receipt=None):
 
 
 if __name__ == '__main__':
-    {'arrange':arrange,'refresh':refresh,'verify':verify,'relink':relink,
+    {'compare-edges':compare_edges,'arrange':arrange,'refresh':refresh,'verify':verify,'relink':relink,
      'placement':placement,'check-selection':check_selection}[sys.argv[1]](*map(Path,sys.argv[2:]))
