@@ -184,6 +184,23 @@ def verify_receipt(receipt):
     check_controls(rows)
 
 
+def verify_render_inputs(src, build):
+    # The compact cache covers Cairo's resolved FreeType path. Recheck
+    # which fields are consumed and which SyncPattern supplies on updates.
+    generic = src/'vcl/unx/generic'
+    for path, expected in (
+            (build/'workdir/UnpackedTarball/cairo/src/cairo-ft-font.c',
+             'e8d7b8c008a4b1df3d439a00de22961bb2eb52f9332d4a1036de5dd96324bce8'),
+            (generic/'gdi/cairotextrender.cxx',
+             '51167f125f90698705a3ad144ce91bc9e4dd8da00ad7a8776060ae34ad5b5379'),
+            (generic/'glyphs/freetype_glyphcache.cxx',
+             '5013efcbdb6ff029ee5f7baa0172bc06df71b65b0144a6dbcc54ce4991582d0f'),
+            (generic/'fontmanager/fontconfig.cxx',
+             '7bad362f890f737e5169e775d46ce484ecf0a552a655bf2415e9e755dc9e85c1')):
+        if digest(path) != expected:
+            raise ValueError(('review Cairo render option fields',path))
+
+
 def rebuild(src, build, commands, profile, out, units, jobs, private):
     # Reject links before making a copy rather than following an external
     # target while populating the next profile.
@@ -277,6 +294,7 @@ if __name__=='__main__':
     if args.build:
         if not args.private:
             parser.error('--build requires --private for prior UNO headers')
+        verify_render_inputs(args.src,args.build[0])
         preflight(args.build[2],args.build[1],args.private)
     units=sources(args.src,args.prior_media,args.out,args.archive)
     if args.build:
