@@ -3,7 +3,6 @@
 from pathlib import Path
 import os
 import runpy
-import shutil
 import subprocess as sp
 import sys
 
@@ -16,6 +15,7 @@ if not reference.is_file() or reference.name != lib:
     raise ValueError(reference)
 work.mkdir()
 os.environ.update(SST251_LOCAL_CALLS='1', STRICT='1')
+sys.path.insert(0,str(media))
 import desktop251 as desktop
 
 # The object list supplies the link order. Require the current gbuild
@@ -37,10 +37,7 @@ link, = [line.split() for line in log.read_text().splitlines()
 if [arg for arg in link if arg.endswith('.o')] != ['$W/CxxObject/'+str(p) for p in units]:
     raise ValueError('review filter link order and membership')
 
-shutil.copytree(src/folder, work/folder)
-for script in [media.parent/'filter-storage.py', media/'filter-named251.py', media/'filter-entry251.py',
-               media/'filter-detect251.py']:
-    sp.run([sys.executable, script, work], check=True)
+runpy.run_path(str(media/'filter-sources251.py'))['generate'](src,work)
 for unit in units:
     cmd = commands[str(unit.with_suffix(''))]
     cmd[cmd.index('-c')+1] = work/unit.with_suffix('.cxx')

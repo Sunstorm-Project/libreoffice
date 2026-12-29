@@ -15,10 +15,11 @@ Image, require = audit['Image'], audit['require']
 Elf = runpy.run_path(str(here/'check-readonly-frames251.py'))['Elf']
 modes = ('control', 'unwind', 'shared')
 config, storage, files = 'libconfigmgrlo.so', 'libxstor.so', 'libucpfile1.so'
-active = (config, storage, files)
+filters = 'libfilterconfiglo.so'
+active = (config, storage, files, filters)
 demand = runpy.run_path(str(here/'locale-demand251.py'))
 pool = demand['pool']
-relinked = (config,storage,pool)
+relinked = (config,storage,pool,filters)
 documents = Path('runtime/documents')
 locale_paths = {documents/'shared'/name for name in demand['providers']}
 provider = Path('runtime/standard/shared')
@@ -123,7 +124,7 @@ def collect(ref,linked,dest):
     changes[Path('libraries')/pool] = linked/'control'/pool
     for key in locale_paths:
         changes[key] = linked/'shared'/key.name
-    require(len(changes)==23,'document batch coverage')
+    require(len(changes)==28,'document batch coverage')
     dest.mkdir()
     with (dest/'SHA256SUMS').open('x') as out:
         for rel,path in sorted(changes.items()):

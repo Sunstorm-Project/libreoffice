@@ -114,7 +114,7 @@ def stage_order(folder, program, ordered, image, elf, require):
     # were checked against the corresponding unplaced links.
     digests = {
         'libconfigmgrlo.so': '526b422407d80f5f453bb39837edbe2a42263b7e646e73a1e85d6985a909b07b',
-        'libfilterconfiglo.so': 'a74151c93b0644756de9390ec39d40fe8199832f3195808f2335feb2b22aa019',
+        'libfilterconfiglo.so': '727528bd295b772f15f380946e3f566709a2ce87aff93db559db497ca09cd6af',
         'libpackage2.so': 'c9a6fd612f594c7e2ef1c7f0a4535e55704174002733d3bfd0f65ab2bea321ef',
         'libstocserviceslo.so': 'c11ebc55f2679409f79db7aa55dd5bb33cdfb8f1959417a6ea36c91c93608834',
         'libucb1.so': '0d4882ac0f3ddd7c15f5a0d795fcf5f5c9a365ea8ded04528b7325b77cd6d13d',

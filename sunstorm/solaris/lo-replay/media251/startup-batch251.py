@@ -29,7 +29,7 @@ def coverage():
     for name in doc['relinked']:
         documents.update(doc['documents']/mode/name for mode in doc['modes'])
         documents.add(Path('libraries')/name)
-    require(len(registry)==10 and len(documents)==23 and registry.isdisjoint(documents),
+    require(len(registry)==10 and len(documents)==28 and registry.isdisjoint(documents),
             'startup coverage changed')
     require(len(clients)==9 and len(additions)==18,'provider coverage changed')
     return {'uno/overlay':registry,'documents/changes':documents,

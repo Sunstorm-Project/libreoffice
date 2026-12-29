@@ -65,6 +65,7 @@ int main()
     assert(!cache.hasType251(&absent) && cache.m_lTypes.empty() && cache.reads == 0);
     const auto start = __sanitizer_get_current_allocated_bytes();
     cache.loadTypeNames251();
+    const auto directory = __sanitizer_get_current_allocated_bytes() - start;
     assert(cache.m_lTypes.size() == 185 && cache.reads == 0);
     // The default loader receives every name except ones claimed by a
     // custom loader. Neither branch needs a single type property.
@@ -136,7 +137,9 @@ int main()
     for (const auto& entry : cache.m_lTypes) assert(entry.second.pendingType251());
     const auto first = cache.m_lTypes.begin()->first;
     cache.ensureType251(first);
+    const auto selected = __sanitizer_get_current_allocated_bytes() - start;
     cache.ensureType251(first);
+    assert(__sanitizer_get_current_allocated_bytes() - start == selected);
     assert(cache.opens == openedCount + 1);
     assert(cache.reads == 1 && !cache.m_lTypes.at(first).pendingType251());
     assert(checkFields() == coldMatches && cache.reads == 1);
@@ -185,6 +188,7 @@ int main()
         cache.m_lExtensions2Types.each(ext, [&](auto const& key) { found.push_back(key); });
         assert(found == expected);
     }
+    std::printf("Type directory, URL index and first descriptor %zu %zu %zu\n", directory, retained, selected);
     std::printf("URL directory %zu bytes, %zu suffixes, %zu patterns, %u selected rows\n",
                 retained, suffixes.size(), patterns.size(), cache.reads);
 }

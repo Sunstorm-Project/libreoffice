@@ -4,22 +4,28 @@
 class StoredItem251
 {
     std::unique_ptr<CacheItem> m_item;
-    css::uno::Sequence<OUString> m_keys;
-    css::uno::Sequence<css::uno::Any> m_values;
-    // Types add Name (string). Filters substitute Flags (long) for
-    // the provider's list of names, or omit the field when it is void.
-    css::uno::Any m_extra;
-    // Six four-bit selectors. Zero for an ordinary, uncompressed row.
-    sal_uInt32 m_columns = 0;
+    // Name-only rows own neither payload. Keep the immutable projection
+    // separate from the full descriptor, including in transaction copies.
+    struct Standard {
+        css::uno::Sequence<OUString> keys;
+        css::uno::Sequence<css::uno::Any> values;
+        // Name for types, converted Flags or void for filters.
+        css::uno::Any extra;
+        sal_uInt32 columns = 0;
+        Standard(const css::uno::Sequence<OUString>& k,
+                 css::uno::Sequence<css::uno::Any> v, css::uno::Any e)
+            : keys(k), values(std::move(v)), extra(std::move(e)) {}
+    };
+    std::unique_ptr<Standard> m_standard;
     void compactType251();
     const css::uno::Any& field251(sal_Int32 index) const;
 
 public:
     StoredItem251() = default;
-    bool pendingType251() const { return !m_item && !m_keys.hasElements(); }
+    bool pendingType251() const { return !m_item && (!m_standard || !m_standard->keys.hasElements()); }
     StoredItem251(const StoredItem251& other)
         : m_item(other.m_item ? std::make_unique<CacheItem>(*other.m_item) : nullptr)
-        , m_keys(other.m_keys), m_values(other.m_values), m_extra(other.m_extra), m_columns(other.m_columns) {}
+        , m_standard(other.m_standard ? std::make_unique<Standard>(*other.m_standard) : nullptr) {}
     StoredItem251(StoredItem251&&) = default;
     StoredItem251& operator=(StoredItem251&&) = default;
     StoredItem251& operator=(const StoredItem251& other)
@@ -36,12 +42,12 @@ public:
     }
     StoredItem251(const css::uno::Sequence<OUString>& keys,
                   css::uno::Sequence<css::uno::Any> values, css::uno::Any extra)
-        : m_keys(keys), m_values(std::move(values)), m_extra(std::move(extra))
+        : m_standard(std::make_unique<Standard>(keys, std::move(values), std::move(extra)))
     {
-        assert(m_values.getLength() == m_keys.getLength());
-        assert(!m_extra.hasValue() || m_extra.getValueTypeClass() == css::uno::TypeClass_STRING
-               || m_extra.getValueTypeClass() == css::uno::TypeClass_LONG);
-        if (m_values.getLength() == 6 && m_extra.getValueTypeClass() == css::uno::TypeClass_STRING)
+        assert(m_standard->values.getLength() == m_standard->keys.getLength());
+        assert(!m_standard->extra.hasValue() || m_standard->extra.getValueTypeClass() == css::uno::TypeClass_STRING
+               || m_standard->extra.getValueTypeClass() == css::uno::TypeClass_LONG);
+        if (m_standard->values.getLength() == 6 && m_standard->extra.getValueTypeClass() == css::uno::TypeClass_STRING)
             compactType251();
     }
 

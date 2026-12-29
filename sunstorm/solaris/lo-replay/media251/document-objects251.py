@@ -43,7 +43,9 @@ def split(dest, config, filters, package, *, overlays_only=False):
     changes = {'libxstor.so': package/'xstor.list'}
     units = targets
     if overlays_only:
-        units = {name:targets[name] for name in ('libucpfile1.so','libxstor.so')}
+        units = {name:targets[name] for name in ('libucpfile1.so','libxstor.so','libfilterconfiglo.so')}
+        routing = runpy.run_path(str(media/'filter-sources251.py'))
+        routing['generate'](src,dest)
     else:
         changes.update({'libpackage2.so': package/'package.list',
                         'libfilterconfiglo.so': filters/'objects.list'})
@@ -56,6 +58,7 @@ def split(dest, config, filters, package, *, overlays_only=False):
     storage_units = {}
     storage_plain = []
     file_plain = []
+    filter_plain = []
     for name in units:
         base = desk.liblists[name]
         order = [Path(o).relative_to(root) for o in base.read_text().split()]
@@ -82,6 +85,12 @@ def split(dest, config, filters, package, *, overlays_only=False):
                 source = (dest/unit).with_suffix('.cxx')
                 plain[stem] = dest/'plain'/unit.name
                 storage_plain.append(plain[stem])
+            if overlays_only and name == 'libfilterconfiglo.so':
+                if unit.parent != routing['folder'] or obj!=root/unit:
+                    raise ValueError(('review filter cache unit',unit))
+                source = (dest/unit).with_suffix('.cxx')
+                plain[stem] = dest/'plain'/unit.name
+                filter_plain.append(plain[stem])
             sources[stem] = source
         (dest/(name+'.list')).write_text(''.join(str(dest/unit)+'\n' for unit in order))
 
@@ -92,6 +101,10 @@ def split(dest, config, filters, package, *, overlays_only=False):
     (dest/'plain').mkdir()
     (dest/'plain.list').write_text(''.join(str(p)+'\n' for p in file_plain))
     (dest/'xstor-plain.list').write_text(''.join(str(p)+'\n' for p in storage_plain))
+    if overlays_only:
+        if len(filter_plain)!=10:
+            raise ValueError('review filter directory membership')
+        (dest/'filter-plain.list').write_text(''.join(str(p)+'\n' for p in filter_plain))
     tools = runpy.run_path(str(media/'desktop-objects251.py'))
     commands = tools['recipes'](set(sources), src, build, dest/'commands', units.values())
     for stem, path in sources.items():

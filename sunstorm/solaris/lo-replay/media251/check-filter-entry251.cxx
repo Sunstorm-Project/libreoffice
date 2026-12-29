@@ -44,6 +44,15 @@ static void compare(const StoredItem251& row, const CacheItem& expected)
 int main()
 {
     checkExtensions251();
+    static_assert(sizeof(StoredItem251)==2*sizeof(void*));
+    StoredItem251 pending;
+    assert(pending.pendingType251() && !pending.lookup(PROPNAME_NAME));
+    assert(pending.snapshot().empty() && pending.pendingType251());
+    auto copy = pending;
+    copy.edit()[PROPNAME_NAME] <<= u"new"_ustr;
+    assert(!copy.pendingType251() && pending.pendingType251());
+    copy = pending;
+    assert(copy.pendingType251() && !copy.lookup(PROPNAME_NAME));
     const OUString key = u"writer8"_ustr;
     const Sequence<OUString> typeKeys{ PROPNAME_PREFERREDFILTER, PROPNAME_DETECTSERVICE,
         PROPNAME_URLPATTERN, PROPNAME_EXTENSIONS, PROPNAME_PREFERRED, PROPNAME_CLIPBOARDFORMAT };

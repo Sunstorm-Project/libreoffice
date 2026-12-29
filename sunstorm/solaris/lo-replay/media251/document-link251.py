@@ -71,7 +71,8 @@ def build(dest, provider, config, filters, package, locale, *, overlays_only=Fal
     lists = {'libconfigmgrlo.so':config/'objects.list',
              'libxstor.so':dest/'objects/xstor-plain.list'}
     if overlays_only:
-        place = ('libucpfile1.so', 'libxstor.so', 'libconfigmgrlo.so')
+        lists['libfilterconfiglo.so'] = dest/'objects/filter-plain.list'
+        place = ('libucpfile1.so', 'libxstor.so', 'libconfigmgrlo.so', 'libfilterconfiglo.so')
         if locale is not None:
             demand = runpy.run_path(str(media/'locale-demand251.py'))
             lists[demand['pool']] = demand['prepare'](locale,dest/'locales',desk)

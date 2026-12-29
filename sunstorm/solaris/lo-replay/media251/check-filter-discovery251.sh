@@ -1,7 +1,7 @@
 #!/bin/bash
 # Link the actual generated configmgr objects against the native build libraries.
 set -euo pipefail
-# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields|handoff|routes|sharing|detection|compact [original shared]
+# Usage: bash check-filter-discovery251.sh trial empty-output registry prior|current|fields|handoff|routes|sparse|sharing|detection|compact [original shared]
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$(cd "$1" && pwd)
 out=$(cd "$2" && pwd)
@@ -29,18 +29,32 @@ libraries=(-L"$lib" -l:libcomphelper.so -l:libi18nlangtag.so -l:libxmlreaderlo.s
 test -d "$3/res"
 export CONFIGURATION_LAYERS="xcsxcu:file://$3 res:file://$3"
 printf '%s\n' "${objects[@]/%.o/.cxx}" | xargs -P4 -n1 c++ "${flags[@]}" -c
-if [[ $4 == routes ]]; then
-    cache=$5/filter/source/config/cache
-    python3 "$here/check-filter-url251.py" "$cache" routes.cxx
-    c++ "${flags[@]}" -I"$cache" -no-pie routes.cxx "$cache/cacheitem.cxx" \
-        ./*.o "${libraries[@]}" -o test-routes
-    SST251_PHASE_MARKS=1 SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-routes 2>trace.log || { tail -32 trace.log;exit 1; }
-    grep -Fx 'urlFields251 185' trace.log
-    for kind in url predicate media standard; do
-        grep -Ex "typeRead251 $kind 185 [0-9]+" trace.log
-    done
-    grep -E '^predicateFields251 [1-9][0-9]*$' trace.log
-    grep -E '^mediaField251 [1-9][0-9]*$' trace.log
+if [[ $4 == routes || $4 == sparse ]]; then
+    # Reuse the same generated configuration objects in both processes.
+    check_routes() {
+        local cache=$1/filter/source/config/cache log=$2
+        python3 "$here/check-filter-url251.py" "$cache" routes.cxx
+        c++ "${flags[@]}" -I"$cache" -no-pie routes.cxx "$cache/cacheitem.cxx" \
+            ./*.o "${libraries[@]}" -o test-routes
+        SST251_PHASE_MARKS=1 SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 ./test-routes \
+            2>"$log" || { tail -32 "$log";exit 1; }
+        grep -Fx 'urlFields251 185' "$log"
+        for kind in url predicate media standard; do
+            grep -Ex "typeRead251 $kind 185 [0-9]+" "$log"
+        done
+        grep -E '^predicateFields251 [1-9][0-9]*$' "$log"
+        grep -E '^mediaField251 [1-9][0-9]*$' "$log"
+    }
+    if [[ $4 == sparse ]]; then
+        check_routes "$5" original.log | tee original.cost
+        check_routes "$6" trace.log | tee sparse.cost
+        awk '/^Type directory,/ {
+            if (++n==1) {a=$NF; b=$(NF-1); c=$(NF-2)}
+            else if ($NF>=a || $(NF-1)>=b || $(NF-2)>=c) exit 1
+        } END {if(n!=2)exit 1}' original.cost sparse.cost
+    else
+        check_routes "$5" trace.log
+    fi
     exit 0
 fi
 if [[ $4 == sharing || $4 == detection || $4 == compact ]]; then

@@ -12,8 +12,9 @@ static const css::uno::Any* typeConstants251()
 
 void StoredItem251::compactType251()
 {
+    auto& row = *m_standard;
     const auto* constants = typeConstants251();
-    const auto* values = m_values.getConstArray();
+    const auto* values = row.values.getConstArray();
     sal_uInt32 columns = 0;
     sal_Int32 kept = 0;
     for (sal_Int32 i = 0; i < 6; ++i)
@@ -40,15 +41,16 @@ void StoredItem251::compactType251()
     auto* out = packed.getArray();
     for (sal_Int32 i = 0; i < 6; ++i)
         if (!(columns & (8u << (4*i)))) *out++ = values[i];
-    m_values = std::move(packed);
-    m_columns = columns;
+    row.values = std::move(packed);
+    row.columns = columns;
 }
 
 const css::uno::Any& StoredItem251::field251(sal_Int32 index) const
 {
-    if (!m_columns) return m_values[index];
-    const unsigned code = (m_columns >> (4*index)) & 15;
-    return code >= 8 ? typeConstants251()[code - 8] : m_values[code - 1];
+    const auto& row = *m_standard;
+    if (!row.columns) return row.values[index];
+    const unsigned code = (row.columns >> (4*index)) & 15;
+    return code >= 8 ? typeConstants251()[code - 8] : row.values[code - 1];
 }
 
 const css::uno::Any* StoredItem251::lookup(const OUString& key) const
@@ -58,12 +60,14 @@ const css::uno::Any* StoredItem251::lookup(const OUString& key) const
         auto it = m_item->find(key);
         return it == m_item->end() ? nullptr : &it->second;
     }
+    if (!m_standard) return nullptr;
+    const auto& row = *m_standard;
     if (key == PROPNAME_NAME)
-        return m_extra.getValueTypeClass() == css::uno::TypeClass_STRING ? &m_extra : nullptr;
+        return row.extra.getValueTypeClass() == css::uno::TypeClass_STRING ? &row.extra : nullptr;
     if (key == PROPNAME_FLAGS)
-        return m_extra.getValueTypeClass() == css::uno::TypeClass_LONG ? &m_extra : nullptr;
-    for (sal_Int32 i = 0; i != m_keys.getLength(); ++i)
-        if (key == m_keys[i])
+        return row.extra.getValueTypeClass() == css::uno::TypeClass_LONG ? &row.extra : nullptr;
+    for (sal_Int32 i = 0; i != row.keys.getLength(); ++i)
+        if (key == row.keys[i])
             return &field251(i);
     return nullptr;
 }
@@ -89,15 +93,17 @@ CacheItem StoredItem251::snapshot() const
     if (m_item)
         return *m_item;
     CacheItem item;
+    if (!m_standard) return item;
+    const auto& row = *m_standard;
     // Preserve insertion order for the original hash and packed UNO sequences.
     if (const auto* name = lookup(PROPNAME_NAME))
         item[PROPNAME_NAME] = *name;
-    for (sal_Int32 i = 0; i != m_keys.getLength(); ++i)
+    for (sal_Int32 i = 0; i != row.keys.getLength(); ++i)
     {
-        if (m_keys[i] != PROPNAME_FLAGS)
-            item[m_keys[i]] = field251(i);
-        else if (m_extra.hasValue())
-            item[PROPNAME_FLAGS] = m_extra;
+        if (row.keys[i] != PROPNAME_FLAGS)
+            item[row.keys[i]] = field251(i);
+        else if (row.extra.hasValue())
+            item[PROPNAME_FLAGS] = row.extra;
     }
     return item;
 }

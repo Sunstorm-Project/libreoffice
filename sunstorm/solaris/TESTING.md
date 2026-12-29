@@ -26029,3 +26029,66 @@ Prioritize persistent storage and work shared by startup and input.
 Delaying more initialization into first input alone risks adding work
 to an already slow operation. Verify both phases in the next integrated
 run. These are existing 16 MiB QEMU traces only.
+
+### 580 — Keep file-type directory entries small until a descriptor is requested
+
+The directory registers 185 type names before URL matching. A pending
+StoredItem251 now holds only the two ownership pointers. An immutable
+standard projection owns the sequences, extra value and column selectors
+together. Full descriptors continue to use the ordinary CacheItem. Copies
+of a projection preserve shared UNO sequence storage and keep independent
+descriptor state. No change to provider selection or enumeration order.
+
+Use the archived 573 config build and the registry regenerated in 576.
+With the 573 recipes run filter-named-build251.py against the 508
+runtime/documents/control/libfilterconfiglo.so in the preserved builder.
+It reproduced all ten objects' combined 421448-byte stripped library.
+The old recipe needs python3 -B for desktop251 imports. The new one also
+supports -IB. Use document-batch251.py select with the original 508 inputs
+for the next kit. For a previously selected docs508, include the pinned
+inputs508/libraries/libfilterconfiglo.so from that same archive and rerun
+reference. The checksum must also match runtime/documents/control.
+
+Run document-batch251.py build with the refreshed reference, 508 config
+input, package input and 573 private-work/services as in suite-batch251.py.
+Both ordinary and sectioned compiles use the generated filter headers.
+Run the following from a new directory with absolute paths. TRIAL is
+documents/linked/objects. OLD is the prior filter build directory.
+
+    python3 -IB "$media/check-filter-extensions251.py" "$registry" >cases
+    SST251_EXTENSION_TEST="$PWD/cases" bash "$media/check-filter-entry251.sh" "$TRIAL"
+    mkdir sparse
+    bash "$media/check-filter-discovery251.sh" "$config" "$PWD/sparse" "$registry" sparse "$OLD" "$TRIAL"
+
+Native ASan/UBSan passed the pending and editable copy tests, snapshot
+and override comparisons, duplicate ordering and growth, failed provider
+and retry, all six field queries, first and repeat loads, 189 suffixes
+and 12 patterns. Repeated selection did not open another provider or
+increase live bytes. The host allocator reported the following deltas
+from before loading names, including the fixture's live provider state.
+
+| Cumulative host bytes | Previous | Trial |
+| --- | ---: | ---: |
+| Names | 16856 | 9456 |
+| URL index | 49566 | 42166 |
+| First selected descriptor | 49662 | 42310 |
+
+Full enumeration is a tradeoff. Compile both check-filter-sharing251.py
+fixtures with the same 31 configuration objects. Each of three passes
+creates one more allocation per standard row versus 573. First pass live
+bytes for 243 filters rose from 87604 to 89548 and for 185 types from
+41100 to 42580. The 32-bit SPARC compiler checked StoredItem251 with
+static assertions at 28 and 8 bytes. This reduces 185 pending row
+payloads by 3700 bytes before allocator rounding or later descriptors.
+No guest savings inferred.
+
+The 28-file receipt reproduced all 23 prior document outputs and added
+the filter library and its four runtime links. The 4926 frame records
+across four services and ABI checks passed. Ordered filter text including
+constants fell from 384118 to 383326 bytes. Data and BSS stayed at 7560
+and 1568. Independent filter-named-build251.py reproduction matched the
+420656-byte new control. Archived gbuild command discovery still printed
+its Git directory diagnostic. Stage_order rejected the trial with the
+prior pin and rejected the prior pair with the new pin. Run
+check-startup-batch251.py for the 31 replacements and 18 additions.
+The combined suite and 16 MiB workload remain to be checked.
