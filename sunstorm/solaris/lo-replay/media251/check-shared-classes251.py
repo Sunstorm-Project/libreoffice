@@ -410,6 +410,12 @@ def verify(control, candidate, *sdk, service_reads=None, desktop_records=False, 
         program = final/'tree'/root
         stage['verify'](program)
         compare_models(baseline,model(program))
+        if desktop_records:
+            names = runpy.run_path(str(here/'desktop-names251.py'))
+            expected = names['installed_lookups'](desktop,new,sdk)
+            actual = names['client_lookups'](desktop,program)
+            check(expected == actual, 'installed lookup groups differ from placement inputs')
+            print('verified installed desktop lookup groups',len(actual))
 
 
 if __name__ == '__main__':

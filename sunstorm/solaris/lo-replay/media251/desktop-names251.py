@@ -343,27 +343,59 @@ def cluster_service_names(elf, protected, runs, active):
     return result
 
 
+def relocation_lookups(elf, paths, local=None):
+    # A library definition can also resolve to a desktop definition.
+    # Model each allocated relocation section independently, including
+    # misses. Use the same SysV probe semantics as the import model.
+    probe = lookup['probe_table'](elf)
+    for name,path in paths:
+        image = probes['stage']['Elf'](path.read_bytes())
+        removed = local(name,image) if local else {}
+        for section, header in image.sec.items():
+            if header[1] != 4 or not header[2] & 2:
+                continue
+            check(header[9] == 12 and header[6] == list(image.sec).index('.dynsym')
+                  and header[5] % 12 == 0, ('unexpected relocations', name, section))
+            symbols = {info >> 8 for addr,info,_ in struct.iter_unpack('>III',image.bytes(section))
+                       if info >> 8 and (section != '.rela.dyn' or addr not in removed)}
+            if symbols:
+                check(max(symbols) < len(image.names), ('invalid relocation symbol', name, section))
+                keys = (image.names[i] for i in symbols)
+                yield (name, section), set(probe(keys))
+
+
 def native_lookups(elf, sdk):
-    # Native Solaris uses separate allocated relocation sections for GOT,
-    # data and calls. Include defined symbols too, as the executable may
-    # interpose them. This is a placement model, not a load request.
+    paths = {}
     for name in ('libXm.so.3', 'libX11.so.4', 'libXt.so.4', 'libc.so.1',
                  'libnsl.so.1', 'libsocket.so.1', 'libm.so.1'):
         path = next((p/name for p in sdk if (p/name).is_file()), None)
         check(path is not None, ('missing native lookup input', name))
-        image = probes['stage']['Elf'](path.read_bytes())
-        found = False
-        for section, header in image.sec.items():
-            if header[1] != 4 or not header[2] & 2:
-                continue
-            check(header[9] == 12 and header[6] == list(image.sec).index('.dynsym'),
-                  ('unexpected native relocations', name, section))
-            symbols = dict.fromkeys(image.names[info >> 8] for _,info,_ in
-                                    struct.iter_unpack('>III',image.bytes(section)) if info >> 8)
-            if symbols:
-                found = True
-                yield (name,section), set(lookup['walk'](elf,symbols))
-        check(found, ('no native lookup inputs', name))
+        paths[name] = path
+    seen = set()
+    for key, indices in relocation_lookups(elf,paths.items()):
+        seen.add(key[0])
+        yield key, indices
+    check(seen == paths.keys(), ('no native lookup inputs', paths.keys()-seen))
+
+
+def client_lookups(elf, program, local=None):
+    paths = {p.name:p for p in sorted(program.glob('*.so*'))
+             if p.is_file() and not p.is_symlink()}
+    launcher = program.parent.parent/'pipewake/libuno_sal.so.3'
+    check(launcher.is_file() and {launcher.name,*probes['apps']} <= paths.keys(),
+          'incomplete suite lookup inputs')
+    paths['pipewake/'+launcher.name] = launcher
+    return dict(relocation_lookups(elf,paths.items(),local))
+
+
+def installed_lookups(elf, program, sdk):
+    # The last class pass removes some, but not all, defined references.
+    # Group by surviving symbol, even when only one slot still needs it.
+    local = runpy.run_path(str(here/'local-classes251.py'))
+    _, cohort, private = local['owners'](program.parents[1],sdk)
+    def removed(name, image):
+        return local['eligible'](image,private)[1] if name in cohort else {}
+    return client_lookups(elf,program,removed)
 
 
 def native_pages(elf, groups):
@@ -378,23 +410,36 @@ def native_pages(elf, groups):
     return result
 
 
-def cluster_native(elf, protected, runs, active, sdk):
-    groups = dict(native_lookups(elf,sdk))
+def cluster_groups(elf, protected, runs, active, groups, label, preserve=None):
     masks = active.copy()
     # Keep all historical interval bits. A move must also fit every
-    # destination's existing native relocation-section coverage.
+    # destination's existing relocation-section coverage. Preserve
+    # earlier groups even if they are outside the new objective.
+    preserve = preserve or {}
     first = max(mask.bit_length() for mask in active.values())
-    for n,indices in enumerate(groups.values(),first):
+    for n,indices in enumerate([*preserve.values(),*groups.values()],first):
         for i in indices:
             masks[i] = masks.get(i,0) | (1 << n)
     result = cluster_service_names(elf,protected,runs,masks)
-    before,after = [native_pages(image,groups) for image in (elf,result)]
-    check(all(after[k] <= before[k] for k in before), 'expanded native lookup footprint')
+    check(not preserve.keys() & groups.keys(), 'ambiguous relocation group')
+    before,after = [native_pages(image,{**preserve,**groups}) for image in (elf,result)]
+    check(all(after[k] <= before[k] for k in before), ('expanded lookup footprint', label))
     for size,bias in ((4096,0),(8192,0),(8192,4096)):
         old,new = [sum(len(pages[k,size,bias]) for k in groups) for pages in (before,after)]
-        check(new < old, ('no native name locality gain', size,bias))
-        print('native lookup pages',size,bias,old,new)
+        check(new < old, ('no name locality gain', label,size,bias))
+        print(label,'lookup pages',size,bias,old,new)
     return result
+
+
+def cluster_native(elf, protected, runs, active, sdk):
+    return cluster_groups(elf,protected,runs,active,dict(native_lookups(elf,sdk)),'native')
+
+
+def cluster_clients(elf, protected, runs, active, sdk, program):
+    preserve = dict(native_lookups(elf,sdk))
+    preserve.update({('shared',*key):ids for key,ids in client_lookups(elf,program).items()})
+    return cluster_groups(elf,protected,runs,active,installed_lookups(elf,program,sdk),
+                          'suite',preserve)
 
 
 def service_names(program, elf, protected, path, records=None, *, sdk):
@@ -443,7 +488,9 @@ def service_names(program, elf, protected, path, records=None, *, sdk):
         print('clustered service visits',clustered)
         native = cluster_native(grouped,protected,runs,active,sdk)
         validate(clustered,visits(native,matched,phases,ranges))
-        return service_records(native,records,priority,history[0],phases,runs)
+        clients = cluster_clients(native,protected,runs,active,sdk,program)
+        validate(visits(native,matched,phases,ranges),visits(clients,matched,phases,ranges))
+        return service_records(clients,records,priority,history[0],phases,runs)
     return trial
 
 

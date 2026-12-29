@@ -24101,3 +24101,52 @@ fixture exercised 666 lookups and the span checks covered 994 bodies.
 The 24-byte GroupState251 assertion remains in the SPARC build.
 Cross-build, actual provider and override behavior, first-use latency,
 CPU, RAM and disk measurements remain pending with the combined suite.
+
+### 526 — Desktop name lookup for shared and locally bound libraries
+
+In the SS2 desktop-records path, include each suite library's own
+definitions as potential desktop searches. Keep the two SAL copies
+separate and include unsuccessful probes. A loaded library can ask the
+runtime linker to resolve a name that it defines itself. This is an
+offline layout model. It never loads an optional library on the guest.
+
+The first 523 layout based solely on the shared stage added 13 page
+memberships across the three final-stage alignments. Local binding
+eliminates some requests and changes which pages can accept a name.
+Discard that layout. Use local-classes251.py to project surviving
+requests, preserving every earlier group as well. Keep all existing
+protected offsets, including optional imports. The integrated class
+verifier now compares the projection with the actual installed walks.
+
+From media251 with an archived suite directory, its input directory
+and SDK, run
+
+    python3 -IB check-desktop-names251.py suite \
+        "$suite/final/tree/libreoffice/program" "$suite/shared/tree/libreoffice/program" \
+        "$inputs/desktop/lookup" "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+
+On archived 512 and 523 the independent SysV hash and byte walks
+matched 401 groups per stage, including 27224 defined references before
+and 17797 after local binding. Both replays changed 431 name offsets.
+Summed distinct final name pages per relocation section changed from
+18180 to 18031 at 4 KiB and from 12445 to 12361 and 12394 to 12301
+at the two 8 KiB origins. The 907 historical intervals, protected
+lookup costs, symbol identities, chain bytes and missing-input checks
+passed. Counts overlap between sections and include optional callers.
+They do not estimate RAM saved, faults avoided or actual disk reads.
+
+On private copies of the 523 shared and final packages, undo the
+desktop record and name placement against preclass with restore_symbols
+and restore_names, then regenerate desktop_names with desktop_records
+and the same service trace. Restoring only name offsets and the pool
+reproduced the original 523 desktop byte for byte. With the regenerated
+desktop in both copies and updated private manifests, run
+
+    python3 -IB check-shared-classes251.py --desktop-records \
+        --service-reads "$inputs/desktop/lookup" --final "$copy/final" \
+        "$suite/preclass" "$copy/shared" "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+
+All 401 predicted groups matched. Neither stage added any group pages.
+The 630 aligned editor comparisons at each stage passed relative to
+preclass. Those comparisons include the existing class binding gains.
+The combined source rebuild and guest workload remain pending.

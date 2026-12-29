@@ -32,14 +32,21 @@ def requests(elf):
                               struct.iter_unpack('>III', elf.bytes('.rela.dyn')) if info >> 8))
 
 
-def walk(elf, names):
+def probe_table(elf):
+    # One immutable image may supply many independent query streams.
     chains = dict(elf.chains())
     count = elf.word(elf.sec['.hash'][4])
-    for name in names:
-        for index in chains.get(bucket(name, count), []):
-            yield index
-            if elf.names[index] == name and elf.sy[index][-1]:
-                break
+    def probe(names):
+        for name in names:
+            for index in chains.get(bucket(name, count), []):
+                yield index
+                if elf.names[index] == name and elf.sy[index][-1]:
+                    break
+    return probe
+
+
+def walk(elf, names):
+    yield from probe_table(elf)(names)
 
 
 def permute(elf, order):

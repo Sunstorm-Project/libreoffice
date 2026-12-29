@@ -214,7 +214,48 @@ def services(control, candidate, path, records=False, clustered=False):
           'entries changed, independent service walks and negative cases passed')
 
 
-def native(program, path, *sdk):
+def suite_groups(program,image):
+    # Independently enumerate every referenced entry, validating the
+    # provider walk even for locally defined C++ and weak symbols.
+    files = {p.name:p for p in program.iterdir() if '.so' in p.name and
+             p.is_file() and not p.is_symlink()}
+    files['pipewake/libuno_sal.so.3'] = program.parents[1]/'pipewake/libuno_sal.so.3'
+    expected = {}
+    defined = 0
+    buckets = image.word(image.sec['.hash'][4])
+    table = image.sec['.hash'][4]+8
+    for key,path in files.items():
+        source = ops['probes']['stage']['Elf'](path.read_bytes())
+        for section,h in source.sec.items():
+            if h[1]!=4 or not h[2]&2:
+                continue
+            for pos in range(h[4],h[4]+h[5],12):
+                slot = source.word(pos+4)>>8
+                if not slot:
+                    continue
+                found = expected.setdefault((key,section),set())
+                name = source.names[slot]
+                value = 0
+                for c in name:
+                    value = (value<<4)+c
+                    value = (value ^ ((value>>28)<<4)) & 0xfffffff
+                i = image.word(table+4*(value%buckets))
+                while i:
+                    found.add(i)
+                    if image.sy[i][-1] and image.names[i]==name:
+                        break
+                    i = image.word(table+4*(buckets+i))
+                defined += bool(source.sy[slot][-1])
+    check(defined and expected==ops['client_lookups'](image,program),'suite requests differ')
+    check({'pipewake/libuno_sal.so.3','libuno_sal.so.3',*ops['probes']['apps']}
+          <= {k[0] for k in expected}, 'missing suite groups')
+    with TemporaryDirectory() as temp:
+        reject(lambda:ops['client_lookups'](image,Path(temp)), 'incomplete suite lookup inputs')
+    print('suite groups',len(expected),'defined relocation references',defined)
+    return expected
+
+
+def native(program, path, *sdk, installed=None):
     # Re-run just the native pass on an archived, already clustered image.
     probes = ops['probes']
     image = probes['stage']['Executable']((program/'soffice.bin').read_bytes())
@@ -225,7 +266,10 @@ def native(program, path, *sdk):
         editor = probes['stage']['Elf']((program/name).read_bytes())
         protected.update(ops['lookup']['walk'](image,(editor.names[i] for i in editor.now | editor.plt)))
     protected.update(ops['lookup']['walk'](image,(image.names[i] for i in image.now | image.plt)))
-    moved = ops['cluster_native'](image,protected,runs,active,sdk)
+    if installed is not None:
+        moved = ops['cluster_clients'](image,protected,runs,active,sdk,program)
+    else:
+        moved = ops['cluster_native'](image,protected,runs,active,sdk)
     check(image.names == moved.names and image.bytes('.hash') == moved.bytes('.hash'),
           'changed lookup chains')
     check([s[1:] for s in image.sy] == [s[1:] for s in moved.sy], 'changed symbol records')
@@ -243,6 +287,11 @@ def native(program, path, *sdk):
     names = dict(ops['native_lookups'](image,sdk))
     check(set(k[0] for k in names) == {'libXm.so.3','libX11.so.4','libXt.so.4','libc.so.1',
                                      'libnsl.so.1','libsocket.so.1','libm.so.1'}, 'native coverage')
+    if installed is not None:
+        names.update({('shared',*k):ids for k,ids in suite_groups(program,image).items()})
+        actual = suite_groups(installed,image)
+        check(ops['installed_lookups'](image,program,sdk)==actual, 'wrong final lookup projection')
+        names.update(actual)
     for elf in (image,moved):
         for (key,width,bias),expected in ops['native_pages'](elf,names).items():
             actual = set()
@@ -252,11 +301,13 @@ def native(program, path, *sdk):
             check(actual == expected,'native byte coverage')
     reject(lambda:dict(ops['native_lookups'](image,[])),
            str(('missing native lookup input','libXm.so.3')))
-    print('native placement verified',sum(a!=b for a,b in zip(image.sy,moved.sy,strict=True)))
+    print('suite placement verified' if installed is not None else 'native placement verified',sum(a!=b for a,b in zip(image.sy,moved.sy,strict=True)))
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['native']:
+    if sys.argv[1:2] == ['suite']:
+        native(*map(Path,sys.argv[3:]),installed=Path(sys.argv[2]))
+    elif sys.argv[1:2] == ['native']:
         native(*map(Path,sys.argv[2:]))
     elif sys.argv[1:2] in (['services'],['records'],['clustered']):
         services(*map(Path,sys.argv[2:]),records=sys.argv[1]=='records',
