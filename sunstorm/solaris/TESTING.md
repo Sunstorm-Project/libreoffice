@@ -26860,3 +26860,80 @@ With 589 as the indexed reference, check-cells251.py --check-reference
 rejected the new digest before registration, accepted it afterwards
 and rejected an unknown digest. This only selects the expected palette.
 Guest pixels, RAM, CPU, paging, latency and hardware remain unverified.
+
+### 598 — Integrated 597 package under 16 MiB SS2 pressure
+
+Repeat 591 with 597 and the harness at b27117972. Verify the installed
+3226 files and the 81706-row UFS map after the 64 MiB installation boot.
+Use a separate 16 MiB QEMU SS2 overlay with Solaris 2.5.1, CDE, 8-bit
+GX, fresh profiles, norestore, private EGD, process detail, frame clocks,
+no random advice and a 4194304 byte/s disk limit. Check package, map
+and backing image digests before and after the run. Capture manifest
+SHA-256 9fd7f9c20ed00d5f4de3865ac37541cc41a9f4867ef4956e9344f9d587f05e94.
+All 120 archived files verified. All six launch windows recorded zero
+QEMU page-ins and zero host swap-out bytes.
+
+Independent checks covered 31 phases, 267 file records, 17 content
+probes, seven Draw preview strips and the saved ODS, ODT and ODG.
+Compared with 590, 21 of 25 full 1152 by 900 RGB frames matched exactly.
+The others differed only by complete bit inversion in the known caret
+rectangles. Writer edit used (342,220,344,236), second (333,636,335,652),
+down (256,636,258,652) and Draw select (575,217,577,234).
+
+| Capture | Guest reads MiB | Included swap reads MiB | Writes MiB | Office CPU s | Major faults | Peak sampled RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 590 | 986.289 | 193.570 | 161.613 | 81.981 | 116799 | 9532 | 3304 |
+| 598 | 984.454 | 194.844 | 161.327 | 80.108 | 115278 | 9408 | 3288 |
+
+Use frame_clock251.py --sustained on each capture. These are seconds
+to the start of a sustained sampled display match on the host. They
+include polling granularity and cannot establish input readiness.
+
+| Capture and editor | Open | First edit or selection | Save | Reopen |
+| --- | ---: | ---: | ---: | ---: |
+| 590 Calc | 45.777 | 6.757 | 10.630 | 49.764 |
+| 598 Calc | 45.792 | 6.749 | 10.643 | 53.806 |
+| 590 Writer | 37.715 | 10.759 | 14.640 | 49.797 |
+| 598 Writer | 41.746 | 10.753 | 14.653 | 53.796 |
+| 590 Draw | 49.798 | 1.781 | 10.625 | 57.808 |
+| 598 Draw | 49.764 | 2.596 | 10.644 | 57.842 |
+
+Repeat 590 with the 597 ownership maps. All 2110 frequency bins and
+the four repeat categories reconciled. Across the six launch windows,
+distinct installed reads increased from 124.763 to 125.813 MiB and
+repeat reads fell from 279.979 to 275.748 MiB. The repeat component
+of sectors fetched at least eight times fell from 52.371 to 46.637 MiB.
+Opening blank documents alone increased repeats from 127.453 to 128.756
+MiB. Reopening reduced them from 152.526 to 146.992 MiB. By editor,
+Draw accounted for a 5.202 MiB decrease, Calc a 0.300 MiB decrease
+and Writer a 1.271 MiB increase. Executable repeats were still 118.195
+MiB. Across the whole workload, interaction reads increased from
+121.335 to 125.724 MiB. This pair shows no convincing reduction in
+paging or latency. Disk reads include read-ahead. The disk cap does
+not reproduce device latency and physical hardware remains untested.
+
+Repeat 593 on a second private overlay of the same installed 597 base.
+The ordinary Calc capture had no disk reads from the three add-ins,
+introspection or reflection. In the separate add-in capture each provider
+first appeared at its own opening parenthesis. The saved and reopened
+spreadsheet matched all eight expected results. All 68 archived files
+verified against manifest SHA-256
+935699dd146dceb73a53b9a603c251e64776c21ef469510aeb1b29922f966a23.
+
+| Function | Hint recurring / sustained s | First sustained s | Repeat sustained s | Monitored repeat KiB |
+| --- | ---: | ---: | ---: | ---: |
+| DEC2HEX | 6.629 / 46.811 | 6.618 | 2.586 | 108 |
+| ROT13 | 1.282 / 14.663 | 1.770 | 1.786 | 76 |
+| OPT_PROB_HIT | 1.283 / unresolved | 2.582 | 1.793 | 116 |
+
+For the nine hint, first and repeat intervals, check-addins251.py
+--pressure reported 110022656 guest read bytes, including 25088000
+from swap, 18751488 from soffice.bin, 13471744 from libsclo.so and
+1998848 from the five monitored libraries. On repeat alone these were
+33814528, 7700480, 5730304, 5267456 and 307200 bytes respectively.
+Sampled brk increased from 2232 KiB after the ordinary formula to
+2992 KiB after the last repeat and 3360 KiB at save. Neither brk nor
+disk reads establish which objects were retained or unloaded. No
+runtime missing-provider test was performed. All guests halted and
+the temporary overlays, base disk and installation ISO were removed
+after capture verification.
