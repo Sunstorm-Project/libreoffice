@@ -132,7 +132,7 @@ def runtime_clients(program, desktop):
     return streams
 
 
-def runtime_tail(image, desktop, clients):
+def runtime_prefix(image, desktop, clients):
     # Keep the desktop and runtime probes at exactly their previous
     # offsets, including failed probes. Within the remaining names group
     # editor and provider probes ahead of names without these callers.
@@ -145,7 +145,55 @@ def runtime_tail(image, desktop, clients):
                for i,s in enumerate(image.sy)}
     packed = image.pack(weights)
     check(all(packed.sy[i]==image.sy[i] for i in fixed), 'runtime lookup prefix shifted')
-    return packed
+    return packed, fixed
+
+
+def runtime_tail(image, desktop, clients):
+    packed, fixed = runtime_prefix(image, desktop, clients)
+    # Preserve the fixed prefix. Group the remaining names by how many
+    # caller sections visit them, then by the set of those callers. Try
+    # each section as the leading tie breaker to account for page edges.
+    walk = classes['bound']['lookup']['walk']
+    streams = [set(walk(packed, stream)) for stream in clients.values()]
+    width = len(streams)
+    masks = [0]*len(packed.sy)
+    for bit, ids in enumerate(streams):
+        for i in ids:
+            masks[i] |= 1 << bit
+
+    def footprint(obj):
+        counts = []
+        for ids in streams:
+            for size,shift in ((4096,0),(8192,0),(8192,4096)):
+                pages = set()
+                for i in ids:
+                    start = obj.ss[4]+obj.sy[i][0]+shift
+                    pages.update(range(start//size, (start+len(obj.names[i]))//size+1))
+                counts.append(len(pages))
+        return counts
+
+    limit = footprint(packed)
+    best = None
+    for rotation in range(width):
+        weights = {}
+        for i, mask in enumerate(masks):
+            rotated = (mask >> rotation) | ((mask & ((1 << rotation)-1)) << (width-rotation))
+            users = width+1 if i in fixed else mask.bit_count()
+            rank = (users << width) + (0 if i in fixed else rotated)
+            weights[i] = rank*len(packed.t)-packed.sy[i][0]
+        trial = packed.pack(weights)
+        check(all(trial.sy[i]==packed.sy[i] for i in fixed), 'runtime request moved')
+        costs = footprint(trial)
+        if any(a>b for a,b in zip(costs,limit,strict=True)):
+            continue
+        totals = tuple(sum(costs[j::3]) for j in range(3))
+        if any(n>=sum(limit[j::3]) for j,n in enumerate(totals)):
+            continue
+        score = (sum(totals),totals)
+        if best is None or score < best[0]:
+            best = score,trial
+    check(best is not None, 'review runtime name groups against current imports')
+    return best[1]
 
 
 def runtime_names(image, desktop):

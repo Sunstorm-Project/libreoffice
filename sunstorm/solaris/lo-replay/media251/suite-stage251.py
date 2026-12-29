@@ -117,6 +117,8 @@ def assemble(kit, received, inputs, dest, wait_service):
             service_reads=args.service_reads,final=final)
         runpy.run_path(str(here/'check-self-calls251.py'))['compare'](
             root/'plain/tree',sdk,installed=final/'tree')
+        runpy.run_path(str(here/'check-support-index251.py'))['optional_providers'](
+            root/'plain',final/'tree')
         require(receipt==inputs_manifest(inputs,batch,received,kit),'inputs changed while staging')
         root.rename(dest)
 

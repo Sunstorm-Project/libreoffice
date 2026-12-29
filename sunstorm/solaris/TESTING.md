@@ -24852,3 +24852,58 @@ to Writer's first edit. These counts do not distinguish initializers
 in existing images or the cost of calling into shared code. They
 do rule out first reads of new files as the bulk of the traffic.
 No new guest or physical results.
+
+### 550 — Private provider indexes and shared C++ name placement
+
+Use the integrated SS2 stage from 549. Run the following before the
+next assembly from lo-replay/media251 with the unmodified 547 package.
+
+    python3 -IB check-suite-stage251.py
+    python3 -IB check-support-index251.py --optional "$control"
+
+The 29 additional private libraries use definition-index251.py before
+the service binding pass. This bypasses only zero-value, zero-size,
+default-visible global undefined object and function entries in SysV
+export chains. Keep all symbol records, bindings, versions, relocations,
+exports in their prior order and executable instructions. Do not rank
+these providers like the shared startup libraries. The final suite
+audit independently rebuilds the expected chains from the plain
+comparison, checks damaged bytes and compares the installed symbol
+spellings and index. The original 17 support indexes retain their
+separate priority checks.
+
+The host replay removed 4379 import-only chain entries. Looking up
+every distinct nonempty symbol spelling once in its own library took
+34037 comparisons before and 25277 after. This is a synthetic lookup
+workload. Only libxmlsecurity.so among these 29 had attributed traffic
+in 548a (2711552 bytes). No signature check or provider selection
+changed. Do not count dormant libraries as startup savings.
+
+For libstdc++.so.6 keep the 547 placement as the comparison. Group
+remaining strings by number of client relocation sections probing
+the name, then their membership in those sections. Rotate the tie
+order and require no increase for any client section or alignment,
+with a strict reduction in all three totals. The fixed desktop and
+runtime probe offsets must stay unchanged. check-local-classes251.py
+independently follows the lookup chains, reverses string moves and
+checks against both the original and previous placements.
+
+The host replay used 545 shared before local binding and 547 final.
+Restoring and repacking the old layout reproduced the installed
+runtime byte for byte. For Writer, Calc, Draw and six shared clients,
+the distinct name pages summed across 18 relocation streams were
+
+| Page size and offset | Before grouping | 547 | 550 |
+| --- | ---: | ---: | ---: |
+| 4096 + 0 | 312 | 281 | 271 |
+| 8192 + 0 | 188 | 170 | 163 |
+| 8192 + 4096 | 182 | 160 | 156 |
+
+The runtime lookup cost checks passed. A private copy of 547 with
+both changes passed the dependency and manifest checks. All 3226
+file modes matched, exactly 30 file hashes changed and the optional
+indexes matched predictions from 545 plain. The temporary tree was
+discarded. This does not establish a resident RAM, CPU or disk saving.
+Full assembly and SS2 runs remain pending. Include first and repeated
+provider use, missing-provider handling, startup, edits, scrolling,
+save, reopen and shutdown. Physical qualification is separate.

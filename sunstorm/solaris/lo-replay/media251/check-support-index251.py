@@ -137,8 +137,37 @@ def replay_priority(control):
           'missing SAL variant')
 
 
+def optional_providers(control, installed=None):
+    """Check private provider edits in memory or against a later staged tree."""
+    manifest(control)
+    root = control/'tree'
+    total = Counter()
+    for rel, data in support['prepare'](root, support['optional']):
+        before = Elf((root/rel).read_bytes())
+        after = Elf(data)
+        removed = verify(before, after)
+        negative(before, after, removed)
+        # Use the provider's own complete vocabulary, including misses.
+        # No claim about runtime frequency or actual scope traversal.
+        names = sorted(set(before.names)-{b''})
+        counts = measure((before,after), {'names':names})
+        total.update(counts)
+        total['removed'] += len(removed)
+        total['images'] += 1
+        if installed is not None:
+            actual = Elf((installed/rel).read_bytes())
+            check(actual.names == after.names and actual.bytes('.hash') == after.bytes('.hash'),
+                  ('provider index changed after installation',rel))
+    check(total['images']==len(support['optional']) and
+          total['names',0]>total['names',1], 'incomplete optional index')
+    print('providers',total['images'],'imports bypassed',total['removed'],
+          'isolated comparisons',total['names',0],total['names',1])
+
+
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='--priority':
+    if len(sys.argv)==3 and sys.argv[1]=='--optional':
+        optional_providers(Path(sys.argv[2]))
+    elif len(sys.argv)==3 and sys.argv[1]=='--priority':
         replay_priority(Path(sys.argv[2]))
     else:
         audit(*map(Path, sys.argv[1:]))

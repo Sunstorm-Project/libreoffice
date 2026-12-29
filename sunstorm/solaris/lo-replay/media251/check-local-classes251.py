@@ -116,6 +116,8 @@ def compare(control, candidate, *sdk):
                 check(clients==ops['runtime_clients'](candidate/'tree/libreoffice/program',desktop),
                       'runtime client imports changed')
                 verify_runtime_tail(expected,new,desktop,clients)
+                prefix,_ = ops['runtime_prefix'](expected,desktop,clients)
+                verify_runtime_tail(prefix,new,desktop,clients)
                 expected = ops['runtime_tail'](expected,desktop,clients)
             check(expected.b==new.b,'unexpected final lookup layout')
             new = restored

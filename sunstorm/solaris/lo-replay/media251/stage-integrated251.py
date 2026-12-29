@@ -294,7 +294,7 @@ def link_desktop(args, out, paths, capture=None):
         apply(runpy.run_path(str(here/'bound-layout251.py'))['prepare'](root))
     if args.support_index:
         support = runpy.run_path(str(here/'support-index251.py'))
-        for rel, data in support['prepare'](out):
+        for rel, data in support['prepare'](out, support['paths'] + support['optional']):
             replace(out, paths, rel, data)
         resident['verify'](root)
     if args.service_bindings:

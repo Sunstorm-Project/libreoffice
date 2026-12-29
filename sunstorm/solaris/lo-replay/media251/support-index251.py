@@ -20,8 +20,27 @@ providers = (
 paths = (*(program/name for name in providers), Path('pipewake/libuno_sal.so.3'))
 
 
-def prepare(root):
-    for rel in paths:
+# These private libraries are installed independently of the startup set.
+# Keep their existing export order. Never infer eligibility from a glob or
+# rewrite the NSS runtime, SDK, system providers or external plug-ins.
+optional = tuple(program/name for name in (
+    'libxmlsecurity.so', 'libxsec_xmlsec.so',
+    'libucphier1.so', 'libucppkg1.so', 'libcached1.so',
+    'libembobj.so', 'libemboleobj.so', 'libsrtrs1.so',
+    'liblocaledata_es.so', 'liblocaledata_euro.so', 'liblocaledata_others.so',
+    'liblangtag-lo.so.1', 'liblcms2.so.2', 'libxslt.so.1', 'libexslt.so.0',
+    'liborcus-0.21.so.0', 'liborcus-parser-0.21.so.0',
+    'libetonyek-0.1-lo.so.1', 'libwps-0.4-lo.so.4', 'libmwaw-0.3-lo.so.3',
+    'libstaroffice-0.0-lo.so.0', 'libodfgen-0.1-lo.so.1',
+    'libwpd-0.10-lo.so.10', 'libwpg-0.3-lo.so.3',
+    'librevenge-0.0-lo.so.0', 'librevenge-stream-0.0-lo.so.0',
+    'librasqal-lo.so.3', 'librdf-lo.so.0', 'libraptor2-lo.so.0',
+))
+check(len(set(paths+optional)) == len(paths+optional), 'duplicate provider')
+
+
+def prepare(root, selected=paths):
+    for rel in selected:
         target = root/rel
         check(not target.is_symlink() and target.is_file() and
               target.stat().st_nlink == 1 and target.resolve().is_relative_to(root.resolve()), rel)
@@ -51,7 +70,7 @@ def prioritize(root):
 
 def tables(root):
     result = {}
-    for rel in paths:
+    for rel in paths+optional:
         image = idx['Elf']((root/rel).read_bytes())
         result[rel] = {k:image.bytes(k) for k in image.sec if
                        k in ('.hash','.dynsym','.dynstr') or k.startswith('.gnu.version')}
