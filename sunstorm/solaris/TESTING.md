@@ -23816,3 +23816,27 @@ plus weak symbols. Trial SHA256 after placement is
 48a0dfb0876a8d7499644ea074eceb71fc890431fb756165c5ab906c02100b1c.
 This pair still needs integrated packaging and runtime checks, including
 first and repeated use of the affected features. No paging credit yet.
+
+### 519 — Build the feature tables with ordered desktop links
+
+The integrated 0c14b9b78 build reproduced the 518 placement links.
+Host and builder agreed on transfer SHA256
+e32bd41caab02a824290ea0cdc88016b0fca8be789a3a174226ea899163b8c2a.
+The first assembly stopped at the desktop constructor check. It still
+expected the 517 count of 108. Compare the unstripped control and trial
+executables with stream-init251.py tables and owners. Strip only the
+build profile prefix. In both cases the identities removed from 517
+were SchXMLSeries2Context, controlpropertymap, sampletext,
+CommandImageResolver and SvxXTextColumns. All remaining owners, function
+names and their order matched, as did the destructor lists. HostFilter
+keeps an initializer as expected.
+
+The integrated editor link now compares both retained lists to the 508
+reference before export. The same check passed for both 519 ordered and
+520 unordered links against 508. Stage the sealed 519 transfer using
+its original 22-object host recipes plus the suite-stage251.py,
+stage-integrated251.py and resident-stage251.py changes. Use the
+explicit ss2 --feature-tables option for those inputs. Require exactly
+103 desktop constructors and both CRT markers. The constant XML profile
+without that option still requires 108. Keep the original shared ABI
+reference and all three editor counts unchanged.

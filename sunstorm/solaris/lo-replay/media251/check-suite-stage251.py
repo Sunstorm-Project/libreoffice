@@ -57,7 +57,7 @@ def scripts(path):
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
     args = NS(direct_registrations=True,private_tables=True,relative_runs=True,resident_core=True,
-              class_runtime=True,shared_streams=True,constant_xml=True,metadata_slots=True,
+              class_runtime=True,shared_streams=True,constant_xml=True,feature_tables=True,metadata_slots=True,
               script_runs=True,model_flags=True,direct_sdk=True,self_calls=True,desktop_name_order=root/'previous',
               desktop_probe_reference=None,desktop_addresses=False,bound_layout=False,
               support_index=False,service_bindings=False,desktop_lookups=True,shared_classes=True,

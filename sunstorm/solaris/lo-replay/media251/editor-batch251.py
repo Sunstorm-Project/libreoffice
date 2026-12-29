@@ -86,6 +86,7 @@ def link(work, previous, sdk, services, active, tables, visible, hint, runtime, 
     if placement is not None:
         placement_ops = runpy.run_path(str(here/'desktop-runs251.py'))
         desktop = placement_ops['replay'](work,sdk,services,placement)
+    runpy.run_path(str(here/'feature-constructors251.py'))['verify_links'](previous,desktop)
     sheets(active,work/'calc',tables,visible,hint,runtime,streams)
     export = work/'editors'
     export.mkdir()

@@ -88,7 +88,7 @@ def assemble(kit, received, inputs, dest):
         root.mkdir()
         (root/'inputs.sha256').write_text(receipt)
         final = root/'final'
-        args = stage['arguments'](['ss2',str(inputs),str(final),*map(str,sdk)])
+        args = stage['arguments'](['ss2','--feature-tables',str(inputs),str(final),*map(str,sdk)])
         capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk)
         stage['assemble'](args,capture=capture)
         require(tuple(capture.done)==capture.tags,'missing comparison package')

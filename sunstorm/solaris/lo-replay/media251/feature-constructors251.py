@@ -50,3 +50,29 @@ def apply(src, out, control):
         dest.parent.mkdir(parents=True,exist_ok=True)
         with dest.open('x') as stream:
             stream.write(data if control else transform(data,spec))
+
+
+def verify_links(previous, current):
+    """Check unstripped SPARC constructor names, owners and execution order."""
+    from pathlib import Path
+    import runpy
+    ops = runpy.run_path(str(Path(__file__).with_name('stream-init251.py')))
+    omitted = {('objects/'+path[:-4]+'.o','_GLOBAL__sub_I_'+Path(path).name)
+               for path in tables if path!='tools/source/inet/hostfilter.cxx'}
+
+    def read(root,mode):
+        folder = root/'linked'/mode
+        initial,final,*_ = ops['tables'](folder/'exec')
+        owners = ops['owners'](folder/'exec.map')
+        prefix = str(root/'desktop/profile')+'/'
+        return list(zip((s.removeprefix(prefix) for s in owners),initial,strict=True)),final
+
+    for mode in ('control','trial'):
+        before, old_final = read(previous,mode)
+        after, new_final = read(current,mode)
+        if (len(before)!=108 or len(after)!=103 or len(omitted)!=5
+                or set(before)-set(after)!=omitted or old_final!=new_final
+                or after!=[entry for entry in before if entry not in omitted]):
+            raise ValueError(('review deferred desktop constructors', mode,
+                              sorted(set(before)-set(after))[:7],sorted(set(after)-set(before))[:7]))
+        print(mode,'five deferred constructors, retained order and destructors verified')

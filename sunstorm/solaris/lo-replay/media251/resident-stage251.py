@@ -249,7 +249,7 @@ def language_transition(program, old, new):
     return removed
 
 
-def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False,
+def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False, feature_tables=False,
             metadata_slots=False, script_runs=False, model_flags=False):
     old, new = Image(program/core), Image((prior or source)/main)
     check(not script_runs or metadata_slots, 'script cache requires the metadata desktop')
@@ -273,6 +273,7 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
         runpy.run_path(str(here/'check-class-runtime251.py'))['verify'](program, prior, source)
     exe = Executable((source/main).read_bytes())
     original = len(Elf((program/core).read_bytes()).bytes('.ctors'))
+    check(not feature_tables or constant_xml, 'feature tables require constant XML')
     check(not constant_xml or shared_streams, 'invalid XML table profile')
     if shared_streams:
         # The original shared desktop is the ABI reference. The two fixed
@@ -281,7 +282,9 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
         # The constant table profile removes 44 XML initializers from the
         # desktop and one from Writer. The ABI reference stays unchanged.
         expected = {'libswlo.so':31 if constant_xml else 32, 'libsclo.so':19, 'libsdlo.so':14}
-        desktop_count = 108 if constant_xml else 152
+        # The feature-table links defer five more global constructors.
+        # HostFilter retains its separate non-regex initialization.
+        desktop_count = 103 if feature_tables else (108 if constant_xml else 152)
         check(original == (192+2)*4 and prior is not None and
               len(Executable((prior/main).read_bytes()).bytes('.ctors')) ==
               len(exe.bytes('.ctors')) == (desktop_count+2)*4,

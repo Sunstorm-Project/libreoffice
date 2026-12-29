@@ -122,7 +122,7 @@ def arguments(argv):
     parser = argparse.ArgumentParser(
         description='Full profile: stage-integrated251.py ss2 INPUTS DESTINATION SDK [SDK ...]. '
                     'Use individual switches below for controlled comparisons.')
-    for name in (*flags, 'refresh-shared'):
+    for name in (*flags, 'refresh-shared', 'feature-tables'):
         parser.add_argument('--'+name, action='store_true')
     registries = parser.add_mutually_exclusive_group()
     registries.add_argument('--registry-layout', action='store_true')
@@ -138,6 +138,7 @@ def arguments(argv):
     parser.set_defaults(cde_palette=argv[:1] == ['ss2'])
     if argv[:1] == ['ss2']:
         full = argparse.ArgumentParser(prog='stage-integrated251.py ss2')
+        full.add_argument('--feature-tables', action='store_true')
         full.add_argument('inputs', type=Path)
         full.add_argument('destination', type=Path)
         full.add_argument('sdk', nargs='+')
@@ -148,6 +149,8 @@ def arguments(argv):
         for path in root.rglob('*'):
             require(not path.is_symlink() and (path.is_dir() or path.is_file()), path)
         argv = ['--'+name for name in flags]
+        if args.feature_tables:
+            argv.append('--feature-tables')
         for option, path in inputs:
             require((root/path).exists(), path)
             argv.extend(('--'+option, str(root/path)))
@@ -250,7 +253,7 @@ def link_desktop(args, out, paths, capture=None):
     # destinations and name placement must precede the final address checks.
     apply(resident['prepare'](root, args.resident_core, args.class_runtime,
                               shared_streams=args.shared_streams,
-                              constant_xml=args.constant_xml,
+                              constant_xml=args.constant_xml, feature_tables=args.feature_tables,
                               metadata_slots=args.metadata_slots, script_runs=args.script_runs,
                               model_flags=args.model_flags).items())
     if args.direct_sdk:
