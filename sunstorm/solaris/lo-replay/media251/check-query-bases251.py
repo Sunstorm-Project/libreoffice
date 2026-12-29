@@ -60,7 +60,10 @@ struct Named {
     }
 };
 static void checkNames(Parents const& parents) {
-    sst_query251::Bases<Counted,sal_IntPtr,Named> graph(Named{parents});
+    struct Collision {
+        std::size_t operator()(Counted const& n) const { return n.id & 7; }
+    };
+    sst_query251::Bases<Counted,sal_IntPtr,Named,Collision> graph(Named{parents});
     int rows=int(parents.size())-1;
     for(int i=rows;i>0;--i){
         sal_IntPtr offset=0;
@@ -188,6 +191,51 @@ int main() {
     p.push_back({1});
     offset = 0;
     assert(g.lookup(8, 1, offset) && !offset);
+    // Root slots count even when they precede a real parent. Keep the
+    // first occurrence of a shared ancestor and use the full branch width.
+    Parents extra{{},{0},{0,1,0},{1,2,1},{0,2,3},{4},{5,2}};
+    Graph ordered({&extra,nullptr});
+    offset = 0;
+    assert(ordered.lookup(6,2,offset) && offset == sizeof(void*));
+    offset = 0;
+    assert(ordered.lookup(6,1,offset) && offset == 2*sizeof(void*));
+    offset = 13;
+    assert(!ordered.lookup(6,0,offset) && offset==13);
+    assert(!ordered.lookup(6,6,offset) && offset==13);
+    offset = std::numeric_limits<sal_IntPtr>::max();
+    try { ordered.lookup(6,2,offset); assert(false); }
+    catch (std::invalid_argument const&) {}
+    assert(offset==std::numeric_limits<sal_IntPtr>::max());
+    // Width overflow must leave the unpublished row available for retry.
+    Parents doubled{{},{0}};
+    for(int i=1;i<=7;++i) doubled.push_back({i,i});
+    sst_query251::Bases<int,signed char,Provider> narrow({&doubled,nullptr});
+    signed char narrowOffset = 0;
+    try { narrow.lookup(8,1,narrowOffset); assert(false); }
+    catch(std::invalid_argument const&) {}
+    doubled[8]={7};
+    assert(narrow.lookup(8,1,narrowOffset) && narrowOffset==0);
+    // A deep shared diamond must take work proportional to the graph.
+    Parents shared{{},{0},{0}};
+    for (int i=2;i<=30;++i) shared.push_back({i,i});
+    Graph diamond({&shared,nullptr});
+    offset = 0;
+    assert(!diamond.lookup(1,2,offset));
+    assert(!diamond.lookup(31,1,offset) && offset==0);
+    assert(diamond.lookup(31,2,offset) && offset==0);
+    // Concurrent insertions grow every array during lookups.
+    Parents wide{{}, {0}};
+    for(int i=2;i<=2048;++i) wide.push_back({0,1});
+    Graph growth({&wide,nullptr});
+    std::vector<std::thread> writers;
+    for (int i=0;i<8;++i)
+        writers.emplace_back([&,i] {
+            for (int j=2;j<=2048;++j) {
+                sal_IntPtr v=0;
+                assert(growth.lookup(2+(j-2+251*i)%2047,1,v) && v==sizeof(void*));
+            }
+        });
+    for(auto& writer:writers) writer.join();
     Graph concurrent({&p, nullptr});
     std::vector<std::thread> threads;
     for (int i = 0; i < 8; ++i)
@@ -225,7 +273,7 @@ def run(headers, source):
     exercise(names,source)
 
 
-def binary(program, source):
+def binary_names(program):
     # Independent source of the hierarchy for host checks without generated HDL.
     import struct
     tables = runpy.run_path(str(here/'registry-layout251.py'))['directories']
@@ -262,7 +310,7 @@ def binary(program, source):
                         pos += 4
                         for _ in range(count):
                             _,pos = string(pos)
-    exercise(names,source)
+    return names
 
 
 def exercise(names,source):
@@ -293,6 +341,6 @@ def exercise(names,source):
 
 if __name__ == '__main__':
     if sys.argv[1] == '--binary':
-        binary(*map(Path, sys.argv[2:]))
+        exercise(binary_names(Path(sys.argv[2])), Path(sys.argv[3]))
     else:
         run(*map(Path, sys.argv[1:]))

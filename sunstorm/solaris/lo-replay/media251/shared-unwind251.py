@@ -137,7 +137,7 @@ def stage_order(folder, program, ordered, image, elf, require):
 def overlay_baseline(source, name, image, elf, require):
     # Reproduce the unmodified link before checking the three private links.
     reviewed = {
-        'libuno_cppuhelpergcc3.so.3': 'c82ed1441e7e40978bc67f57abac9e5deee0079e4e93c7733671720777b0df4f',
+        'libuno_cppuhelpergcc3.so.3': '3d68043f736e0f3b77608b1f44f0bad790505f58097078cb7e3066572f5fabb9',
         'libxmlreaderlo.so': '0d26428161cad1c5ddb716819ae9e5b8c28a3b9a9608835a9e57c23cdf86e425',
     }
     base, control, unwind, shared = (source/mode/name for mode in

@@ -25894,3 +25894,54 @@ both the actual 573 and new registry produced SHA-256
 730910a24fb70af2e97beef9f4a62fb17c9b522811788cca6336ab536525f046.
 No new guest or physical results. Verify the updated files and path
 service together with the next integrated workload.
+
+### 577 — Shared local UNO interface graph
+
+Build on the 573 helper with query-bases251.hxx in the parent of
+media251. Keep the registered, bootstrap and multi-manager paths intact.
+The local graph still reads mandatory parents from the authoritative
+provider. Store only direct edges, in order. Index immutable names by
+hash and full equality, keeping the rows in blocks. A branch remembers
+one failed target ID to avoid repeated traversal in a diamond. The
+mutex protects the graph and this hint. Registry calls stay outside it.
+
+Run check-query-bases251.py --binary PROGRAM /src/cppuhelper/source
+with the 573 installation and repeat using /tmp/check/workdir/UnoApiHeadersTarget
+in place of --binary PROGRAM. ASan and UBSan passed all three upstream
+walks. The binary fixture had 1728 interfaces, 104 multiple inheritance
+cases, 2984256 pairs, 1231 inherited hits and 1727 registry reads.
+The generated-header fixture had 1725 interfaces, 103 multiple, 2973900
+pairs, 1229 inherited hits and 1724 reads. Checked forced collisions,
+root slots before real bases, overflow and retry, missing and cyclic
+parents, a shared diamond 29 levels deep and parallel graph growth.
+
+Run bench-query-bases251.py PROGRAM PRIOR with the directory holding
+the a9bcaa27f query-bases251.hxx as PRIOR. The host uses integer name
+handles, preloaded UTF-16 spellings and the 32-bit RTL hash calculation.
+Counts exclude string storage, allocator overhead and registry I/O.
+Query count is the number of top-level names so far in sorted order.
+Earlier queries can pull in additional rows.
+
+| Queries | Previous live bytes | Current live bytes | Previous requests | Current requests |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 72 | 4232 | 2 | 4 |
+| 128 | 10328 | 10768 | 307 | 156 |
+| 512 | 42048 | 32832 | 1269 | 593 |
+| 1727 | 138680 | 82048 | 4205 | 1876 |
+
+Host peak bytes fell from 138680 to 82104. A contiguous row array
+peaked at 122884. Both final graphs completed the entire second lookup
+pass without allocations. Name comparisons fell from 50939395 to
+5801530 with 4050432 hash calls. Neither count measures target CPU.
+Small graphs can cost more and target block sizes differ.
+
+Repeat registry-unwind251.sh with the 573 suite inputs. All 26 controls
+reproduced. Only typemanager.o changed against the 573 trials. SPARC
+object text grew by 3836 bytes and data fell by 24. The shared helper
+grew by 4036 file bytes. Compare each mode using uno-batch251.py compare,
+including the identical baseline. verify_services checked 2130 frame
+records. The reviewed four-link SHA-256 is
+3d68043f736e0f3b77608b1f44f0bad790505f58097078cb7e3066572f5fabb9.
+The previous pin rejected the trial and the updated pin rejected the
+old helper. Keep the interface, dependency and frame checks unchanged.
+Integrated guest working set, paging and physical results remain pending.
