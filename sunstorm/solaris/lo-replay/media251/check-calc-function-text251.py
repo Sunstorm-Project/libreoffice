@@ -14,7 +14,9 @@ def resource(src, name):
 
 def walk(src, marker, name):
     begin = src.index(marker)
-    end = src.index('        {\n            pDesc = new ScFuncDesc;', begin)
+    body = ('            if (entry.nFunctionFlags & 1)' if 'Builtins251' in src
+            else '            pDesc = new ScFuncDesc;')
+    end = src.index('        {\n'+body, begin)
     return ('std::vector<int> '+name+'(const ScFuncDescCore (&aDescs)[9]) {\n'
             '    std::vector<int> rows;\n' + src[begin:end] +
             '            rows.push_back(pEntry-aDescs);\n    }\n    return rows;\n}\n')
@@ -66,7 +68,7 @@ OUString ScResId(const char* key) {
 }
 ScFuncDescCore entries[1]{};
 const auto& functionTable251(){return entries;}
-''' + candidate[start:candidate.index('\n}',start)+2] + '\n' + resource(original,'eager') + '\n' + resource(candidate,'lazy') + r'''
+''' + candidate[start:candidate.index('\n}',start)+2] + '\n' + resource(original,'eager') + '\n' + resource(candidate,'lazy').replace('const OUString* name251)', 'const OUString* name251=nullptr)') + r'''
 #define SAL_N_ELEMENTS(a) std::size(a)
 ''' + walk(original,'    // Browse for all possible OpCodes.', 'before') + walk(
     candidate,'    // Iterate the sorted built-in catalogue once.', 'after') + r'''

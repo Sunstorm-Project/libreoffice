@@ -24969,3 +24969,44 @@ repeated use. Verify Writer and Draw substitutions, both exception
 lists, user and changed shared XML, storage errors, edit and save
 traffic, rendering and reopening. Neither integrated Solaris behavior
 nor physical SPARC performance has been established.
+
+### 552 — Calc catalogue and completion, SPARC link and host checks
+
+Generate private offsets for scfuncs.hrc strings and compile the 418
+core rows as constants. Keep per-list names accessible before building
+full descriptors. Create descriptors on demand except where the special
+argument rules need them immediately. Use live names for suggestions,
+add-in updates and unambiguous simple desktop tips. Preserve full
+category and parser semantics for complex or ambiguous calls.
+
+Run calc-batch251.py with the 545 inputs, then editor-batch251.py
+sheets with the same controls. The four changed objects were input,
+formula-global, funcdesc and addincol. Both link modes passed the
+existing constructor and binary checks. Compare stripped visible
+libsclo.so before subsequent suite packaging.
+
+| Metric | 545 | 552 |
+| --- | ---: | ---: |
+| File bytes | 16588252 | 16495076 |
+| .text bytes | 12598664 | 12561116 |
+| .rodata bytes | 529832 | 534312 |
+| .bss bytes | 57880 | 44496 |
+| .rela.dyn bytes | 872448 | 816108 |
+| R_SPARC_RELATIVE | 52759 | 48064 |
+
+The intermediate constant table with pointer resources added 419
+relative relocations. Packing removed that increase. Other relocation
+counts stayed the same. Visible SHA-256
+b37233268179cbd02e9bdf568c944ff5152ccda55984b5605595a536a75aa54f.
+
+Run check-calc-names251.py with catalog/trial and completion/fixed,
+and check-calc-resources251.py with upstream sc/inc/scfuncs.hrc and
+catalog/trial/funcdesc.cxx. The host fixture passed 498 slots, locale
+lifetimes, ordered iteration, tips, add-in updates, retries and teardown.
+The sanitized comparison matched 2348 translation pairs byte for byte.
+Batch, function-text, suggestions and addin-text checks passed including
+1584 resource, 14336 ring and 516 provider comparisons.
+
+No guest RAM or paging credit. In the integrated run cover plain editing,
+first and repeated completion, function wizard enumeration, translated
+tips, optional provider failure, saving, reopening and shutdown.

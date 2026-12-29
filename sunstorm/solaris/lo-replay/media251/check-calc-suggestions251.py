@@ -33,6 +33,10 @@ struct ScFunctionList {
     const Descriptor* GetFunction(unsigned i) const {return &entries.at(i);}
 };
 using sal_Int32=int;
+const OUString* scName251(const ScFunctionList& list,unsigned i,void*){
+    const auto& name=list.GetFunction(i)->mxFuncName;
+    return name ? &*name : nullptr;
+}
 struct ScTypedStrData {
     enum StringType { Value, MRU, Standard, Name, DbName, Header };
     StringType type;
@@ -162,6 +166,10 @@ struct ScFunctionList {
     const ScFuncDesc* GetFunction(unsigned i)const{return &data.at(i);}
 } functions;
 const auto* GetStarCalcFunctionList(){return &functions;}
+const OUString* scName251(const ScFunctionList& list,unsigned i,void*){
+    const auto& name=list.GetFunction(i)->mxFuncName;
+    return name ? &*name : nullptr;
+}
 struct Names {
     std::set<char> maFunctionChar;
     std::set<ScTypedStrData> maFunctionData,maFunctionDataPara;

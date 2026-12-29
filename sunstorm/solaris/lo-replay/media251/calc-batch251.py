@@ -13,7 +13,7 @@ formula = {
     '0-67-formula-global251.o': 'eae53db334084ecb25eddeb053ce570bd3b7a7b6b3ac71d09cff3a3eb084235e',
 }
 catalog = ('funcdesc.o', 'addincol.o', 'cellsh1.o')
-changed = {'funcdesc.o', '0-67-formula-global251.o'}
+changed = {'funcdesc.o', 'input.o', 'addincol.o', '0-67-formula-global251.o'}
 
 
 def digest(file):

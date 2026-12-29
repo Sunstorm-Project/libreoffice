@@ -13,6 +13,7 @@ for arg in ('live', 'dialog', 'base'):
 args = parser.parse_args()
 live, dialog, base = args.live, args.dialog, args.base
 recipe = runpy.run_path(str(Path(__file__).with_name('calc-suggestions251.py')))
+names251 = runpy.run_path(str(dialog/'calc-names251.py'))
 symbols = runpy.run_path(str(dialog/'draw-providers251.py'))['symbols']
 root = Path.cwd()
 objects = (base/'libsclo.so.list').read_text().split()
@@ -32,6 +33,8 @@ for mode in ('control', 'fixed'):
         if mode == 'fixed':
             text = (recipe['alphabet'](text) if unit == 'global'
                     else recipe['adapt'](text, Path('/src')))
+            text = (names251['alphabet'](text) if unit=='global'
+                    else names251['input_handler'](text,Path('/src')))
         (folder/src.name).write_text(text)
         subprocess.run(['bash', '-ec', command.replace('unit=inputhdl\n', 'unit='+unit+'\n')],
                        cwd=folder, check=True)

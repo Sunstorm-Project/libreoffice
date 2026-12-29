@@ -53,5 +53,5 @@ for case in ('spaces', 'lines', 'duplicate', 'missing', 'stale', 'unchanged', 'e
             assert (result/order.name).read_text() == script(expected)
             assert listing.read_text() == sep.join(old)+'\n'
             assert order.read_text() == script(old)
-            assert len((root/'objects.tsv').read_text().splitlines()) == 2
+            assert len((root/'objects.tsv').read_text().splitlines()) == len(batch['changed'])
         print(case, 'passed')

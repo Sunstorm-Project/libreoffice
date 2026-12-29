@@ -126,11 +126,14 @@ class ScFuncDesc;''')
     void append251(sal_Int32);
     bool catalog251(const css::uno::Reference<css::lang::XSingleComponentFactory>&);''')
     (dest/'addincol.hxx').write_text(header)
-    (dest/'addincol.cxx').write_text(collection((source/'sc/source/core/tool/addincol.cxx').read_text(), source))
+    names = runpy.run_path(str(here/'calc-names251.py'))
+    collected = collection((source/'sc/source/core/tool/addincol.cxx').read_text(), source)
+    (dest/'addincol.cxx').write_text(names['addin_updates'](collected))
     # Archived controls can predate the current built-in resource adapter.
     transform = runpy.run_path(str(here/'calc-function-text251.py'))['transform']
     builtin = transform((source/'sc/source/core/data/funcdesc.cxx').read_text())
-    (dest/'funcdesc.cxx').write_text(descriptors(builtin))
+    resources = runpy.run_path(str(here/'calc-resources251.py'))
+    (dest/'funcdesc.cxx').write_text(resources['apply'](names['catalogue'](descriptors(builtin)),source))
     cell = (details/'cellsh1.cxx').read_text()
     cell = once(cell, '                        if (pDesc->nFIndex <= ocLastOpcodeId)\n                            pDesc->initArgumentInfo();',
                 '                        if (!pDesc->bIncomplete)\n                            pDesc->initArgumentInfo();')
