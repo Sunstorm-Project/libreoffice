@@ -26531,3 +26531,59 @@ phase-reuse251.py. All 2165 and 2132 file and frequency bins on 567
 and 574 respectively matched the section report. All four ELF category
 totals matched independently on both. Default action reports remained
 byte-identical. These results are from QEMU only.
+
+### 591 — Package 589 integrated SS2 run, capture 590
+
+Repeat the 574 workload on a verified private 589 installation. Keep
+the 64 MiB setup boot separate. The 16 MiB QEMU SS2 used 8-bit GX,
+4194304 bytes/s disk cap, fresh profiles, private EGD, norestore,
+process detail and frame clocks with all three random advice flags off.
+The first attempt stopped at the Calc reopen check. Both complete RGB
+frames matched 574 exactly. The new package receipt was missing from
+check-cells251.py and selected the old palette. Register the digest
+without changing expected pixels. Exclude this attempt from all costs.
+The new --check-reference guard in paired-ufs251.sh rejects unknown
+and absent candidate receipts with the indexed reference before Calc.
+It passed the real receipt and rejected both negative cases separately.
+
+Use a fresh overlay for all six launches. The installed 3226 files,
+extent map and base image passed before and after the complete run.
+The capture manifest SHA-256 was
+a223a763b6e722c30719d9e2be8bc00f437241c484ea9883945b10db6053b8fc.
+All 120 capture files matched the archive copy. Independent checks
+covered 31 phases, 265 file records, 17 content probes, seven Draw
+preview strips and all three saved documents. Against 574, 19 of 25
+full RGB frames matched exactly. A Writer-only comparison rejected the
+Draw selection caret. Verify all six differences by full RGB inversion
+inside the known caret bounds and equality everywhere else. Draw select
+used (575,217,577,234). Writer open and reopen used (256,220,258,236),
+edit (342,220,344,236), down (256,636,258,652) and End (333,636,335,652).
+
+| Run | Guest reads MiB | Swap reads included MiB | Guest writes MiB | Office CPU s | Major faults | Peak office RSS KiB | Peak brk KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 574 | 979.230 | 194.590 | 159.993 | 79.546 | 114184 | 9536 | 3344 |
+| 590 | 986.289 | 193.570 | 161.613 | 81.981 | 116799 | 9532 | 3304 |
+
+Across the six launch windows, distinct installation reads fell from
+126.175 to 124.763 MiB. Repeat reads rose from 272.291 to 279.979 MiB.
+Repeat bytes at eight or more fetches rose from 43.219 to 52.371 MiB.
+All 2121 file frequency bins matched the section split and the four
+repeat categories matched pressure-curve251.py. Across the full trace
+startup reads rose 13.224 MiB and save reads fell 3.609 MiB. This single
+pair does not establish an improvement or a reproducible regression.
+
+| Editor | Open s | First edit or selection s | Save s | Reopen s |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 45.777 | 6.757 | 10.630 | 49.764 |
+| Writer | 37.715 | 10.759 | 14.640 | 49.797 |
+| Draw | 49.798 | 1.781 | 10.625 | 57.808 |
+
+Use frame_clock251.py --sustained for the sampled visual bounds in host
+seconds. A frame match does not establish write durability or readiness.
+Page Down and return matched within 2.016 and 1.527 s in Calc, 0.518
+and 0.517 s in Writer and 0.518 and 1.016 s in Draw. Writer first edit
+read 33544192 guest bytes. Of 6864896 bytes in soffice.bin, 5885952
+overlapped launch sectors, including 2638000 text bytes and 1161192
+rodata bytes. Disk observations include read-ahead. No inference of
+execution or memory saved is justified. Optional first and repeat use,
+print output and physical SPARC measurements remain outstanding.
