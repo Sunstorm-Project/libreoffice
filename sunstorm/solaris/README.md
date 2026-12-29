@@ -5,6 +5,35 @@ transformations can be reviewed separately from the upstream tree. The base is
 `bed95d99799e0a4b443f92f450857bdbc593b28c`. The application scope is Writer,
 Calc and Draw. Some shared libraries also contain code from other modules.
 
+## Engineering goal
+
+Keep a minimal graphical editor resident for one document application at a
+time. Writer, Calc and Draw must each support responsive editing on a Solaris
+SPARC system with at most 16 MiB of total RAM, 8-bit X and BlueSCSI-class
+storage. This remains an engineering target. See [TESTING.md](TESTING.md)
+for measured results and limitations.
+
+Prioritize whole subsystems over isolated allocation changes. Separate
+optional code from the executable, reduce repeated UNO discovery and service
+construction, and make installed configuration directly accessible while
+preserving user overrides. Use native X and CDE facilities for screen
+rendering and fonts where they preserve document fidelity. Reduce loader
+work across the executable and its clients together.
+
+Keep shared primitives independent of optional providers. Load a provider
+when an operation or a trusted document requires it, or on explicit preload.
+Avoid speculative idle loading. Release temporary import, export, preview
+and print resources when their last user finishes. Never unload code while
+objects, callbacks or worker threads can still reference it. Preserve
+feature availability, trust checks and missing-provider errors.
+
+Evaluate substantial changes together against the same workload. Measure
+time to editable display, first and repeated edits, scrolling, save and
+reopen, rendering accuracy, CPU, resident memory, rereads and swap.
+Compare unused, first-use and repeat-use paths and measure what remains
+after closing the operation. Record QEMU and physical results separately.
+Keep the port reproducible through the Solaris overlays as upstream evolves.
+
 ## What is here
 
 * `lo-first` contains the Solaris 7 starting patch and cross-build inputs.
