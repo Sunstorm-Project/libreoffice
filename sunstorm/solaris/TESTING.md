@@ -25227,3 +25227,31 @@ These are predictions from the same trace used for placement. A page
 can count in multiple intervals without ever being evicted. There is
 no measured reduction in memory, faults or disk traffic here. Regenerate
 the placement against the next combined build before guest evaluation.
+
+### Writer stock substitutions following 558
+
+Keep the six-launch timing comparison unchanged. On a separate
+fresh-profile UFS overlay run paired-ufs251.sh for Writer with
+SST251_CORRECTION_PROBE=1 and SST251_PHASE_MARKS=1. Leave frame
+clock, visual navigation reference, execution tracing, reuse and
+add-in probes unset. Use the actual SS2 memory size in SST251_CURVE_RAM.
+The extra run enables UI tracing for the shared 2473-row en-US stream.
+After typing the normal two pages, type " teh x" twice, sampling
+after each. Check both replacements in the transferred ODT and
+reject an absent stream marker, missing replacement or altered text.
+The marker proves selection of the stock stream. It does not establish
+when the editable hash was allocated. Reopen and capture the end page.
+
+Use phase-cost251.py VM --marked --apps writer --corrections with
+--folder pointing to the diagnostic output. Keep the additional
+checkpoints out of ordinary reports. CPU and page fault counts come
+from the office samples, while the disk totals cover the whole guest.
+These diagnostic intervals include tracing and automation waits.
+
+Host checks passed with bash -n paired-ufs251.sh and
+python3 -IB check-phase-cost251.py CAPTURE555, including extra synthetic
+markers, unchanged aggregate totals and rejection by ordinary analysis.
+A temporary copy of 555's ODT with both substitutions and a simulated
+marker passed check-corrections251.py. Missing first, second or both
+replacements and the exception-list marker were rejected. Guest
+substitution and performance remain unverified.

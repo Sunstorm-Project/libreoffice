@@ -63,13 +63,16 @@ def marked_points(base, tags, count):
     return points
 
 
-def report(vm, app, mode, marked=False, folder=None, *, emit=print, exit_samples=None):
+def report(vm, app, mode, marked=False, folder=None, *, emit=print, exit_samples=None, corrections=False):
     if folder is None:
         folder = vm / ('results' if app == 'calc' else 'warm-' + app)
     rows = counts((folder / f'{app}-{mode}.txt').read_text())
     names = [mode]
     if mode == 'open':
-        names.extend(edits[app] + ['home', 'down', 'back', 'save'])
+        names.extend(edits[app])
+        if corrections:
+            names.extend(['correction-first','correction-repeat'])
+        names.extend(['home', 'down', 'back', 'save'])
     elif app == 'writer':
         names.append('end')
     tags = [app + '-' + name for name in [mode+'-start', *names, mode+'-exit']]
@@ -121,7 +124,10 @@ if __name__ == '__main__':
     p.add_argument('--marked', action='store_true')
     p.add_argument('--folder',type=Path)
     p.add_argument('--curve-ram', type=int, choices=(16,32,48,64), default=16)
+    p.add_argument('--corrections', action='store_true')
     args = p.parse_args()
+    if args.corrections and (args.apps != ['writer'] or not args.marked):
+        p.error('--corrections requires a separate marked Writer run')
     if args.folder and len(args.apps)!=1:
         p.error('--folder requires one application')
     settings = (args.vm/'test-mode.txt').read_text().splitlines()
@@ -133,4 +139,4 @@ if __name__ == '__main__':
         print('phase estimated_end_guest_s peak_rss_KiB active_cpu_ms quiet_cpu_ms major guest_read_B guest_write_B')
     for app in args.apps:
         for mode in args.modes:
-            report(args.vm, app, mode, args.marked, args.folder)
+            report(args.vm, app, mode, args.marked, args.folder, corrections=args.corrections)

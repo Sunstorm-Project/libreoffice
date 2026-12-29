@@ -9,7 +9,7 @@ import tempfile
 m = runpy.run_path(str(Path(__file__).with_name('phase-cost251.py')))
 
 
-def check(vm, app, mode, folder):
+def check(vm, app, mode, folder, corrections=False):
     source = vm / ('results' if app=='calc' else 'warm-'+app)
     base = folder / (app+'-'+mode)
     for name in (base.name+'.txt',app+'-io.tsv'):
@@ -17,6 +17,17 @@ def check(vm, app, mode, folder):
     rows = m['counts'](base.with_suffix('.txt').read_text())
     phases = ([mode,*m['edits'][app],'home','down','back','save'] if mode=='open'
               else [mode,'end'] if app=='writer' else [mode])
+    if corrections:
+        assert (app,mode)==('writer','open')
+        phases[4:4] = ['correction-first','correction-repeat']
+        io = folder/'writer-io.tsv'
+        # Add two checkpoints at the last second-page sample without
+        # inventing disk traffic or altering the aggregate counters.
+        lines = io.read_text().splitlines(True)
+        pos = max(i for i,line in enumerate(lines) if line.startswith('writer-second '))
+        lines[pos+1:pos+1] = [lines[pos].replace('writer-second','writer-'+name,1)
+                              for name in phases[4:6]]
+        io.write_text(''.join(lines))
     tags = [app+'-'+p for p in phases]
     stream = bytearray(b'boot\r\n')
     ends = []
@@ -32,7 +43,14 @@ def check(vm, app, mode, folder):
     out = StringIO()
     coverage = []
     with redirect_stdout(out):
-        m['report'](vm,app,mode,True,folder,exit_samples=lambda *args: coverage.append(args))
+        if corrections:
+            try:
+                m['report'](vm,app,mode,True,folder)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('accepted correction probe as ordinary session')
+        m['report'](vm,app,mode,True,folder,corrections=corrections,exit_samples=lambda *args: coverage.append(args))
     report = [list(map(int,line.split()[1:])) for line in out.getvalue().splitlines()]
     assert [r[1] for r in report] == stops+[len(rows)]
     assert [r[0] for r in report] == [1]+[j+1 for j in stops]
@@ -63,3 +81,4 @@ with tempfile.TemporaryDirectory() as tmp:
     for app in m['edits']:
         for mode in ('open','reopen'):
             check(Path(sys.argv[1]),app,mode,Path(tmp))
+    check(Path(sys.argv[1]),'writer','open',Path(tmp),True)

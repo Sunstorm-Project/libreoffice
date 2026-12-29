@@ -11,6 +11,19 @@ case "$app" in
     draw) ext=odg; menu='Page.*Shape|LibreOfficeDev Draw';;
     *) exit 2;;
 esac
+# This diagnostic has extra phase markers and tracing. Never mix it with
+# the normal six-launch cost comparison or an execution profile.
+corrections=
+case ${SST251_CORRECTION_PROBE-0} in
+    0) ;;
+    1)
+        [[ $app = writer && ${SST251_PHASE_MARKS-0} = 1 &&
+           ${SST251_REUSE_PROFILE-0} = 0 && ${SST251_EXECUTED-0} = 0 &&
+           ${SST251_ADDIN_PROBE-0} = 0 && ${SST251_FRAME_CLOCK-0} = 0 &&
+           -z ${SST251_NAV_REFERENCE-} ]] || exit 2
+        corrections=1 ;;
+    *) exit 2 ;;
+esac
 recovery=${SST251_RECOVERY_MODE-norestore}
 case "$recovery" in
     norestore) ;;
@@ -117,6 +130,7 @@ run_app(){
     fi
     start=$(wc -c <"$vm/serial.log")
     marker="SST251_RECOVERY_MODE=$recovery "
+    if [[ -n $corrections ]]; then marker+="SST251_UI_TRACE=1 "; fi
     if [[ $egd_mode == system ]]; then
         marker+="SST251_EGD_MODE=system "
     fi
@@ -182,7 +196,7 @@ finish(){
                     python3 "$media/../ss2-16/check-addins251.py" "$vm" "$SST251_ADDIN_UFS"
                 fi
             elif [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
-                python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest" --curve-ram "$ram"
+                python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest" --curve-ram "$ram" ${corrections:+--corrections}
             fi
             return
         fi
@@ -221,6 +235,14 @@ case $app in
         snap break
         observe_input second type_text 'Second page'
         snap second
+        if [[ -n $corrections ]]; then
+            # Use the same word, delimiter and following letter both times.
+            # Keep the first page unchanged for the normal ODT transfer check.
+            for step in first repeat; do
+                type_text ' teh x'
+                snap "correction-$step"
+            done
+        fi
         key ctrl-home;;
     calc)
         observe_input first type_text $'21\n'
@@ -284,6 +306,9 @@ else
     finish test
 fi
 python3 "$media/verify-saved.py" "$vm/serial.log" "$out.$ext"
+if [[ -n $corrections ]]; then
+    python3 check-corrections251.py "$out.odt" "$out-open.log"
+fi
 run_app reopen
 if [[ $app = calc ]]; then
     python3 check-cells251.py "$out-save.png" "$out-reopen.png"
