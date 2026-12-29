@@ -63,6 +63,19 @@ case "$ram" in
     64) role=ui-development ;;
     *) exit 2 ;;
 esac
+addin_mode=()
+case ${SST251_ADDIN_PROBE:-0} in
+    0) ;;
+    1)
+        [[ $app == calc && ${SST251_PHASE_MARKS:-0} == 1 && -s ${SST251_ADDIN_UFS:-} &&
+           -z ${SST251_NAV_REFERENCE:-} && ${SST251_EXECUTED:-0} == 0 ]] || exit 2
+        if [[ $ram == 16 && ${SST251_FRAME_CLOCK:-0} == 1 ]]; then
+            addin_mode=(--pressure)
+        elif [[ $ram != 64 ]]; then
+            exit 2
+        fi ;;
+    *) exit 2 ;;
+esac
 grep -qx "ram_MiB=$ram" "$vm/test-mode.txt"
 grep -qx "role=$role" "$vm/test-mode.txt"
 grep -qx disk_bytes_per_second=4194304 "$vm/test-mode.txt"
@@ -198,7 +211,7 @@ finish(){
             cp "$vm/symbol-io.tsv" "$out-io.tsv"
             if [[ ${SST251_ADDIN_PROBE:-0} == 1 && $app == calc ]]; then
                 if [[ $mode == reopen ]]; then
-                    python3 "$media/../ss2-16/check-addins251.py" "$vm" "$SST251_ADDIN_UFS"
+                    python3 "$media/../ss2-16/check-addins251.py" "$vm" "$SST251_ADDIN_UFS" ${addin_mode[@]+"${addin_mode[@]}"}
                 fi
             elif [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
                 python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest" --curve-ram "$ram" ${corrections:+--corrections}
@@ -257,21 +270,20 @@ case $app in
         if [[ ${SST251_ADDIN_PROBE:-0} == 1 ]]; then
             # Separate diagnostic session. Start the provider with an
             # argument hint, then use the function twice and verify the file.
-            [[ $ram == 64 && ${SST251_PHASE_MARKS:-0} == 1 && -s ${SST251_ADDIN_UFS:-} ]] || exit 2
             exercise_addin(){
                 local provider=$1 name=$2 first=$3 again=$4
                 type_text "=$name"
-                key shift-9
+                observe_input "$provider-hint" key shift-9
                 snap "$provider-hint"
                 type_text "$first"
                 key shift-0
-                key ret
+                observe_input "$provider-first" key ret
                 snap "$provider-first"
                 type_text "=$name"
                 key shift-9
                 type_text "$again"
                 key shift-0
-                key ret
+                observe_input "$provider-repeat" key ret
                 snap "$provider-repeat"
             }
             exercise_addin analysis DEC2HEX 255 254

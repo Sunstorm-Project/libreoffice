@@ -26637,3 +26637,53 @@ reopen moved from 57.808 to 61.857 s. Writer first edit still took
 10.749 s. This pair supports reduced name traffic but does not establish
 faster UI response. Keep the experiment isolated pending optional use
 and external ABI review. There is no physical SPARC result.
+
+### 593 — First and repeat Calc provider use under 16 MiB pressure
+
+Use the private package from 592. Keep ordinary activity and add-in
+activity in separate runs. For the latter use a fresh overlay of the
+same installation, private profile and the 592 terminal setup on the
+QEMU SS2 running Solaris 2.5.1 with 16 MiB, CDE, 8-bit GX and a disk
+limit of 4194304 bytes/s. Copy the verified three-field provenance
+record to the guest run directory. From lo-replay/ss2-16 use the
+ordinary capture directory, fresh run directory and matching UFS map.
+
+```sh
+python3 -IB check-addin-demand251.py
+python3 -IB check-addins251.py --ordinary "$ordinary" "$ordinary/map.tsv"
+unset SST251_NAV_REFERENCE
+SST251_CHECK_DEPTH=1 SST251_CURVE_RAM=16 SST251_PHASE_MARKS=1 \
+SST251_PROCESS_DETAIL=1 SST251_FRAME_CLOCK=1 SST251_ADDIN_PROBE=1 \
+SST251_ADDIN_UFS="$map" bash paired-ufs251.sh "$vm" calc "$vm/results"
+python3 -IB check-addins251.py --pressure "$vm" "$map"
+```
+
+Capture manifest SHA-256
+e5570a76d283723dbd1bc698aa72babdef62ce280c8f58c6d74c288241975348.
+All 68 files matched the archive. Ordinary Calc runs in 590 and 592
+had zero UFS reads from Analysis, Date, Pricing, introspection and
+reflection through shutdown. This alone cannot establish service
+absence. Each add-in first appeared on its own opening parenthesis.
+The saved ODS and reopened display matched 21, 42, FF, FE, SS, SR,
+1 and 0. Negative trace checks include absent provider reads. No
+installed provider was removed for a runtime error test.
+
+| Function | Hint recurring / sustained s | First sustained s | Repeat sustained s | Repeat provider and helpers KiB |
+| --- | ---: | ---: | ---: | ---: |
+| DEC2HEX | 6.624 / 50.826 | 6.626 | 1.783 | 104 |
+| ROT13 | 0.768 / 26.705 | 1.775 | 2.594 | 76 |
+| OPT_PROB_HIT | 1.283 / 10.638 | 1.778 | 2.594 | 112 |
+
+Times are host upper bounds from the final key to the sampled frame.
+Hints appeared intermittently, so sustained frames cannot establish
+input readiness. First use continues the hinted expression. Repeat
+enters a full new expression. The 16 MiB diagnostic records rereads.
+The 64 MiB check still rejects monitored repeat reads.
+
+Across those nine intervals the guest read 114422784 bytes, including
+27439104 from swap, 18784256 from soffice.bin, 13910016 from libsclo.so
+and 2048000 from the five monitored libraries combined (1.79%).
+These counts include read-ahead. Sampled brk rose from 2240 KiB after
+the ordinary formula to 2984 after the last repeat and 3360 at save.
+Those samples cannot attribute retained heap to individual providers.
+This diagnostic establishes neither RAM savings nor physical performance.

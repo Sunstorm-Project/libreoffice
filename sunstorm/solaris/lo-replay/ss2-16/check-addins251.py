@@ -2,6 +2,7 @@
 """Check ordinary Calc activity and the separate first and repeat add-in workload."""
 from pathlib import Path
 import argparse
+from collections import Counter
 import runpy
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -60,17 +61,20 @@ providers = ['analysis', 'date', 'pricing']
 libraries = ['lib'+p+'lo.so' for p in providers+['introspection','reflection']]
 
 
-def costs(vm, blockmap, *, ordinary=False):
+def costs(vm, blockmap, *, ordinary=False, pressure=False):
     """Use the same marked CPU, RSS and UFS accounting for both runs."""
     here = Path(__file__).resolve().parent
     phase = runpy.run_path(str(here/'phase-cost251.py'))
     traffic = runpy.run_path(str(here/'suite-traffic251.py'))
     extra = [name+'-'+step for name in providers for step in ('hint','first','repeat')]
     # These are private instances of the readers. Keep their normal workload strict.
-    if ordinary:
+    if pressure and ordinary:
+        raise ValueError('two different workloads')
+    if ordinary or pressure:
         ram, role = 16, 'qualification'
     else:
         ram, role = 64, 'ui-development'
+    if not ordinary:
         phase['edits']['calc'].extend(extra)
         traffic['stages']['edit'].extend(extra)
     settings = (vm/'test-mode.txt').read_text().splitlines()
@@ -113,6 +117,31 @@ def costs(vm, blockmap, *, ordinary=False):
         print('no provider, introspection or reflection reads during ordinary Calc workload')
         return
 
+    check_requests(reads, paths, pressure=pressure)
+    if pressure:
+        prefix = traffic['prefix']+'libreoffice/program/'
+        print('optional_B interval guest swap desktop calc monitored')
+        for interval in ('hint','first','repeat','all'):
+            subtotal = Counter()
+            for tag in extra:
+                if interval=='all' or tag.endswith('-'+interval):
+                    subtotal.update(reads['calc-'+tag])
+            print('optional_B', interval, sum(subtotal.values()), subtotal['[swap]'],
+                  subtotal[prefix+'soffice.bin'], subtotal[prefix+'libsclo.so'],
+                  sum(subtotal[p] for p in paths))
+        clock = runpy.run_path(str(here/'frame_clock251.py'))
+        for tag in extra:
+            path = vm/'results'/('calc-'+tag+'.clock')
+            # Hints can change between samples. Never treat a returning
+            # frame as continuous, or either observation as input readiness.
+            first = clock['bound'](path)
+            sustained = clock['bound'](path,sustained=True)
+            print('frame_s', tag,
+                  first if first is not None else 'unresolved',
+                  sustained if sustained is not None else 'unresolved')
+
+
+def check_requests(reads, paths, *, pressure=False):
     # For this cold, capped, traced run expect reads on demand. UFS reads
     # alone do not identify service creation or prove memory residency.
     for tag in ('calc-open', 'calc-first', 'calc-formula'):
@@ -126,13 +155,21 @@ def costs(vm, blockmap, *, ordinary=False):
             tag = 'calc-' + name + '-' + step
             if any(reads[tag][p] for p in paths[index+1:len(providers)]):
                 raise ValueError(('unrequested provider read', tag))
-        if any(reads['calc-' + name + '-repeat'][p] for p in paths):
+        # A previously requested provider can fault back in at 16 MiB.
+        # Count that traffic separately. Keep the original 64 MiB gate.
+        reread = sum(reads['calc-' + name + '-repeat'][p] for p in paths)
+        if pressure:
+            print('repeat_provider_bytes',name,reread)
+        elif reread:
             raise ValueError(('provider or reflection reread', name))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--ordinary', action='store_true',
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--pressure', action='store_true',
+                      help='16 MiB optional workload including frame clocks and provider rereads')
+    mode.add_argument('--ordinary', action='store_true',
                         help='check the standard 16 MiB run without add-in requests')
     parser.add_argument('vm', type=Path)
     parser.add_argument('ufs', type=Path)
@@ -147,4 +184,4 @@ if __name__ == '__main__':
     else:
         check(results/'calc.ods')
         check_display(results)
-    costs(args.vm, args.ufs, ordinary=args.ordinary)
+    costs(args.vm, args.ufs, ordinary=args.ordinary, pressure=args.pressure)
