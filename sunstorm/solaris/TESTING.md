@@ -25456,3 +25456,47 @@ to 8741 at final. The corresponding native SDK total fell from 723
 to 710. The 4 KiB historical interval sum across all three editors
 fell from 12258 to 12213. These are separate models. No new guest
 or hardware results. Verify with the next combined package.
+
+### 565 — Compact the shared UNO type directory
+
+The older 381 registrations counted in 397 place ordinary operations
+close to the 1536-entry growth boundary. Those counts are historical.
+Keep the 75 percent growth threshold, pointer alignment, 256-entry
+FIFO, mutex and reference ownership. Separate the SPARC pointer from
+a 16-bit tag containing hash bits 8 through 19 and the displacement
+from the initial bucket, capped at 15. Check the exact name on every
+possible match. A saturated displacement requires the original name
+when recovering a bucket. Growth outside the covered bit range does too.
+
+Invoke uno-batch251.py directory with kit39/uno508/program and a fresh
+executable path. Compare to the 564 fixture with its own include.
+ASan and UBSan passed 4315 registered names, 120000 randomized edits,
+10000 forced-collision updates, wraparound deletion and late release,
+and 5000 FIFO acquisitions with reentrant releases. The sorted name
+walk added nine comparisons for same-pointer hits and 19 on paired
+misses. In a separate instrumented host replay inserting the first
+1151 sorted names required 203 name rehashes during growth, and
+draining in insertion order required two. That cost merits attention
+on SPARC. These are synthetic sequences, not application traces.
+
+| Entries | Old SPARC vector payload | New SPARC vector payload |
+| --- | ---: | ---: |
+| 1151 or 1536 | 16384 B | 12288 B |
+| 1537 | 32768 B | 24576 B |
+| 4315 | 65536 B | 49152 B |
+
+Exclude the second vector object, allocator overhead, temporary overlap
+during growth and other type storage. No guest RAM reduction is claimed.
+
+In separate fresh directories run service-unwind251.sh --types-only
+with kit39/uno508/inputs508/runtime/standard/shared and the matching
+base/libreoffice/program, first with the 560 recipes and then the new
+include. The source archive's gbuild command discovery printed a Git
+repository diagnostic in both cases. Isolated recipes() reproduced it
+and emitted identical commands. The unchanged build matched all four
+archived 560 binaries byte for byte. The new baseline matched as well.
+uno-batch251.py compare passed for control, unwind and shared against
+560. Text grew 700 bytes in each. verify_services checked 321 frames.
+Shared libuno_cppu.so.3 SHA256
+bc3ba2308d8268e20373c67a5704eeed4f1c0e5253240050bd8210e33e8982ec.
+Combined package, SS2 CPU and paging, and physical checks remain pending.

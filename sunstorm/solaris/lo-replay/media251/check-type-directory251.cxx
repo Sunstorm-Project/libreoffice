@@ -31,7 +31,31 @@ struct typelib_TypeDescriptionReference {
 };
 struct typelib_TypeDescription { int id; };
 static void typelib_typedescription_release(typelib_TypeDescription*);
+#define SST251_DIRECTORY_TEST
 #include "type-directory251.inc"
+
+namespace {
+struct DirectoryCheck251 {
+    static bool wraps(const char16_t* name) {
+        return (WeakMap_Impl::hashName(name)&63)==61;
+    }
+    static unsigned verify(const WeakMap_Impl& index, std::size_t i) {
+        auto* p = index.slots[i].value;
+        const auto hash = index.hashName(p->pTypeName->buffer);
+        const auto mask = index.slots.size()-1;
+        assert(index.tags.size()==index.slots.size());
+        assert((index.home(i,false)&mask)==(hash&mask));
+        const auto next = mask*2+1;
+        assert((index.home(i,true)&next)==(hash&next));
+        assert(index.tags[i]==index.tag(hash,(i-hash)&mask));
+        return hash;
+    }
+    static std::size_t storage(const WeakMap_Impl& index) {
+        static_assert(sizeof(WeakMap_Impl::Slot)==sizeof(void*));
+        return index.slots.capacity()*4 + index.tags.capacity()*sizeof(WeakMap_Impl::Tag);
+    }
+};
+}
 
 using Ref = typelib_TypeDescriptionReference;
 static std::deque<int> pending;
@@ -86,10 +110,11 @@ static void exercise(unsigned count, unsigned steps) {
             auto p = slot.value;
             if (!p)
                 continue;
+            auto h = DirectoryCheck251::verify(index,&slot-index.entries().data());
             if (!seen)
-                firstHash = slot.hash;
+                firstHash = h;
             else if (collide)
-                assert(slot.hash == firstHash);
+                assert(h == firstHash);
             assert(oracle.at(p->text).get() == p);
             assert(index.find(p->text.c_str()) == p);
             ++seen;
@@ -134,6 +159,39 @@ static void exercise(unsigned count, unsigned steps) {
     std::cout << steps << " updates, forced collisions " << collide << '\n';
 }
 
+// Force a single cluster across zero and beyond the distance field.
+// Exercise deletion on both sides of the wrap and stale frees after
+// replacement, comparing each successive directory with live names.
+static void wraparound() {
+    WeakMap_Impl index;
+    std::vector<std::unique_ptr<Ref>> refs;
+    for (unsigned n=1; refs.size()<45 && n<65536; ++n) {
+        auto key = std::u16string(u"wrap.") + char16_t(n);
+        if (!DirectoryCheck251::wraps(key.c_str()))
+            continue;
+        refs.push_back(std::make_unique<Ref>(key));
+        index.put(refs.back().get());
+    }
+    assert(refs.size()==45 && index.entries().size()==64);
+    for (unsigned n=0;n<45;++n) {
+        auto& old = refs[(n*17)%45];
+        auto next = std::make_unique<Ref>(old->text);
+        index.put(next.get());
+        index.erase(old->name.buffer,old.get());
+        assert(index.find(next->name.buffer)==next.get());
+        index.erase(next->name.buffer,next.get());
+        assert(!index.find(old->name.buffer));
+        old.reset();
+        assert(index.size()==44-n);
+        for (auto& ref:refs)
+            if (ref)
+                assert(index.find(ref->name.buffer)==ref.get());
+        for (std::size_t i=0;i<index.entries().size();++i)
+            if (index.entries()[i].value)
+                DirectoryCheck251::verify(index,i);
+    }
+}
+
 static void actualNames() {
     std::vector<std::unique_ptr<Ref>> names;
     WeakMap_Impl index;
@@ -142,6 +200,15 @@ static void actualNames() {
         assert(!key.empty());
         names.emplace_back(std::make_unique<Ref>(std::u16string(key.begin(), key.end())));
         index.put(names.back().get());
+        if (names.size()==1151 || names.size()==1536 || names.size()==1537 || names.size()==4315) {
+            const auto n=index.entries().size();
+            assert(DirectoryCheck251::storage(index)==6*n);
+            std::cout << names.size() << " entries, SPARC vector payload " << n*8
+                      << " -> " << DirectoryCheck251::storage(index) << " bytes\n";
+            for (std::size_t i=0; i<n; ++i)
+                if (index.entries()[i].value)
+                    DirectoryCheck251::verify(index,i);
+        }
     }
     assert(!names.empty() && index.size() == names.size());
     comparisons = 0;
@@ -167,6 +234,7 @@ static void actualNames() {
 
 int main() {
     actualNames();
+    wraparound();
     comparisons = 0;
     exercise(6000, 120000);
     std::cout << comparisons << " comparisons in churn test\n";

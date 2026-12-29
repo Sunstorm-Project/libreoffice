@@ -5,13 +5,16 @@
 namespace {
 class WeakMap_Impl {
     using Ref = typelib_TypeDescriptionReference;
-    // Keep the hash by the pointer. A collision on the bucket alone
-    // must not make us read a different type's name or descriptor.
-    struct Slot {
-        Ref* value = nullptr;
-        unsigned hash = 0;
-    };
+    // Separate tags keep each reference naturally aligned on SPARC.
+    // A tag contains hash bits 8..19 and the distance from the first
+    // bucket. The distance saturates, never wraps. A tag hit still
+    // requires pointer identity or the complete RTL name comparison.
+    struct Slot { Ref* value = nullptr; };
+    using Tag = unsigned short;
+    static_assert(sizeof(Tag)==2 && sizeof(Slot)==sizeof(Ref*));
+    static constexpr unsigned farSlot = 15;
     std::vector<Slot> slots;
+    std::vector<Tag> tags;
     std::size_t used = 0;
 
     static unsigned hashName(const sal_Unicode* name) {
@@ -25,11 +28,28 @@ class WeakMap_Impl {
         h += h << 6;
         return h ^ (h >> 9);
     }
+    static Tag tag(unsigned hash, std::size_t distance) {
+        return static_cast<Tag>(((hash >> 4) & 0xfff0) |
+                                (distance < farSlot ? distance : farSlot));
+    }
+
+    // Recover the bucket even across index zero. For normal directory
+    // sizes the tag also contains the next growth bit. Never infer a
+    // missing bit or an exact displacement from a saturated tag.
+    unsigned home(std::size_t i, bool growing) const {
+        const auto distance = tags[i] & farSlot;
+        if (distance == farSlot ||
+            (growing && (slots.size() < 256 || slots.size() >= (1u<<20))))
+            return hashName(slots[i].value->pTypeName->buffer);
+        auto bucket = (i-distance) & (slots.size()-1);
+        return bucket | (static_cast<unsigned>(tags[i] & 0xfff0) << 4);
+    }
+
     std::size_t locate(const sal_Unicode* name, unsigned hash) const {
         const auto mask = slots.size() - 1;
         auto i = hash & mask;
         while (slots[i].value) {
-            if (slots[i].hash == hash) {
+            if (tags[i] == tag(hash,(i-hash) & mask)) {
                 const auto* candidate = slots[i].value->pTypeName->buffer;
                 if (candidate == name || !rtl_ustr_compare(candidate, name))
                     break;
@@ -39,6 +59,9 @@ class WeakMap_Impl {
         return i;
     }
 public:
+#ifdef SST251_DIRECTORY_TEST
+    friend struct DirectoryCheck251;
+#endif
     std::size_t size() const { return used; }
     const auto& entries() const { return slots; }
 
@@ -58,19 +81,24 @@ public:
         }
         if (used >= slots.size() - slots.size() / 4) {
             std::vector<Slot> next(slots.empty() ? 32 : 2 * slots.size());
+            std::vector<Tag> nextTags(next.size());
             const auto mask = next.size() - 1;
-            for (const auto& slot : slots) {
-                if (!slot.value)
+            for (std::size_t k=0; k<slots.size(); ++k) {
+                if (!slots[k].value)
                     continue;
-                auto j = slot.hash & mask;
+                const auto h = home(k,true);
+                auto j = h & mask;
                 while (next[j].value)
                     j = (j + 1) & mask;
-                next[j] = slot;
+                next[j] = slots[k];
+                nextTags[j] = tag(h,(j-h) & mask);
             }
             slots.swap(next);
+            tags.swap(nextTags);
             i = locate(name, hash);
         }
-        slots[i] = {value, hash};
+        slots[i].value = value;
+        tags[i] = tag(hash,(i-hash) & (slots.size()-1));
         ++used;
     }
 
@@ -90,9 +118,10 @@ public:
         // Move an entry only if its probe path crossed the hole. This
         // keeps misses bounded by an empty slot even after heavy churn.
         for (auto i = (hole + 1) & mask; slots[i].value; i = (i + 1) & mask) {
-            const auto first = slots[i].hash & mask;
+            const auto first = home(i,false);
             if (((hole - first) & mask) < ((i - first) & mask)) {
                 slots[hole] = slots[i];
+                tags[hole] = tag(first,(hole-first) & mask);
                 hole = i;
             }
         }
