@@ -24564,3 +24564,23 @@ unchanged input and strict timing. For the 538 control Writer edit,
 the two reports gave 46.876 and 10.746 host seconds respectively for
 the same trace. This corrects the observation bound without changing
 the application or establishing a performance improvement.
+
+### 541 — Account for private service CPU separately
+
+The detailed phase watcher takes two Solaris process usage samples
+from the private prngd child. Both use the same descriptor after a PID,
+parent and process name check. System mode supplies no helper PID.
+Use process-use251.py --helpers CAPTURE to separate cumulative service
+cost from the interval observed alongside the editor. The counters
+exclude other processes. Treat pr_rtime as accumulated LWP time, not
+wall time. The interval omits work before and after the endpoints.
+
+Host checks passed with check-launch251.py, check-launch-policy251.py
+on 507 with 506, and check-process-use251.py on 524. Ordinary output
+on 538a was byte identical. A host procfs fixture exercised matching
+identity, wrong parent, wrong name and disappearance. The cross-built
+SPARC watch251 digest is
+17a59712f935621bba6e8e88d0f192fa55cad1288bb1893b4d82ae9fc7a84a61.
+The added imports fputs and getppid resolve in the target libc.
+Package 537 predates this sampler. Target verification remains open
+and no system CPU spikes have been attributed to the helper.

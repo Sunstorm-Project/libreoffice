@@ -102,7 +102,11 @@ if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
 "$base/soffice.bin" "-env:UserInstallation=file://$state/profile" "$@" "$target" >log 2>&1 &
 pid=$!
 echo pid=$pid
-/mnt/watch251 "$pid" >process.log 2>watch.err &
+if test "$egd_mode" = private && test "${SST251_PROCESS_DETAIL-0}" = 1; then
+    /mnt/watch251 "$pid" "$prng_pid" >process.log 2>watch.err &
+else
+    /mnt/watch251 "$pid" >process.log 2>watch.err &
+fi
 sampler=$!
 if test "${SST251_LINGU_TRACE:-0}" = 1; then
     /bin/ksh /mnt/lingu-watch251.sh "$pid" "$target" &

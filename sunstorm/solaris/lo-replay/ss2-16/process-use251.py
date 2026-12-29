@@ -31,8 +31,50 @@ def counters(log, count):
     return records
 
 
+helper_fields = ('elapsed_ms','user_ms','system_ms','syscalls','minor','major')
+
+
+def helper(log):
+    lines = log.read_bytes().splitlines()
+    marks = [(i,line) for i,line in enumerate(lines) if line.startswith(b'helper251')]
+    launches = [i for i,line in enumerate(lines) if line.startswith(b'launch251 ')]
+    watches = [i for i,line in enumerate(lines) if line.startswith(b'watch251 ')]
+    detailed = any(line.startswith(b'process251') for line in lines)
+    private = len(launches)==1 and lines[launches[0]].endswith(b' private')
+    if not (private and detailed):
+        if marks:
+            raise ValueError((log,'unexpected helper records'))
+        return None
+    if (len(marks)!=2 or not watches or
+            not marks[0][0]<watches[0]<=watches[-1]<marks[1][0]<launches[0]):
+        raise ValueError((log,'missing or misplaced helper records'))
+    snapshots = []
+    for point,(_,line) in zip((b'begin',b'end'),marks,strict=True):
+        if not re.fullmatch(rb'helper251 '+point+rb'( [0-9]+){6}',line):
+            raise ValueError((log,'invalid helper record',line))
+        snapshots.append(tuple(map(int,line.split()[2:])))
+    before,after = snapshots
+    if any(not 0<=a<=b<=0xffffffff for a,b in zip(before,after,strict=True)):
+        raise ValueError((log,'invalid helper interval'))
+    return before,tuple(b-a for a,b in zip(before,after,strict=True))
+
+
+def report_helpers(vm):
+    apps = runpy.run_path(str(here/'compare-suite251.py'))['apps']
+    print('launch','interval',*helper_fields)
+    for app,(folder,_,_) in apps.items():
+        for mode in ('open','reopen'):
+            name = app+'-'+mode
+            pair = helper(vm/folder/(name+'.log'))
+            if pair is None:
+                raise ValueError((vm,name,'no private service measurement'))
+            print(name,'before_sample',*pair[0])
+            print(name,'during_sample',*pair[1])
+
+
 def enabled(path):
     log = path.with_suffix('.log')
+    helper(log)
     if not any(line.startswith(b'process251') for line in log.read_bytes().splitlines()):
         return False
     rows = phase['counts'](path.with_suffix('.txt').read_text())
@@ -74,7 +116,9 @@ if __name__ == '__main__':
     if len(sys.argv)==4 and sys.argv[1]=='--check':
         if str(int(enabled(Path(sys.argv[2]))))!=sys.argv[3]:
             raise ValueError('process detail setting mismatch')
+    elif len(sys.argv)==3 and sys.argv[1]=='--helpers':
+        report_helpers(Path(sys.argv[2]))
     elif len(sys.argv)==2:
         report(Path(sys.argv[1]))
     else:
-        raise SystemExit('usage: process-use251.py CAPTURE | --check BASE 0|1')
+        raise SystemExit('usage: process-use251.py [--helpers] CAPTURE | --check BASE 0|1')

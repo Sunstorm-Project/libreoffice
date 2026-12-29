@@ -162,7 +162,7 @@ def arguments(argv, *, process_sampler=False):
         # The old watcher reports samples but omits available251 before
         # launch. A valid package must support the launch context check.
         require(digest(root/'native/watch251') ==
-                ('82f0f377289f7e74cd0275f19bbc3f15d42fc52aad5e7042da512ecab1881685'
+                ('17a59712f935621bba6e8e88d0f192fa55cad1288bb1893b4d82ae9fc7a84a61'
                  if process_sampler else
                  'c5c5043a8e4450d9959f05807f0f023e66a49b4ff2c4398b6f282f618d389102'),
                 'review the SS2 phase watcher')

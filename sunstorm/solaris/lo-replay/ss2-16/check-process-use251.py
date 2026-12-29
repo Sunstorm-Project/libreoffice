@@ -64,3 +64,19 @@ with tempfile.TemporaryDirectory() as d:
     shutil.copyfile(src.with_suffix('.log'),path)
     reject(ops['coverage'],root,apps)
     print('Synthetic process counters reconciled',total,'samples across',len(rows),'phases')
+
+    start = b'helper251 begin 12 3 2 370 1 17\r\n'
+    stop = b'helper251 end 131 23 52 3022 2 48\r\n'
+    sample = b'process251 1 20 1 1 0 0\r\nwatch251 1\r\n'
+    mark = b'launch251 --norestore fresh odg 729 private\r\n'
+    path.write_bytes(start+sample+stop+mark)
+    assert ops['helper'](path)==((12,3,2,370,1,17),(119,20,50,2652,1,31))
+    for bad in (start+sample, sample+mark, start+sample+mark, start+stop+sample+mark,
+                start+sample+stop+stop+mark, start+sample+mark+stop,
+                start+sample+stop+mark.replace(b'private',b'system'),
+                start+sample+stop.replace(b'3022',b'2')+mark,
+                start+sample+stop.replace(b'3022',b'4294967296')+mark,
+                start+sample+stop.replace(b'3022',b'bad')+mark):
+        path.write_bytes(bad)
+        reject(ops['helper'],path)
+    print('Private service interval and rejection cases passed')

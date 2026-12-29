@@ -50,7 +50,7 @@ if test "$FAIL" = vmstat; then exit 1; fi
 echo sample
 if test "$#" = 1; then exec /bin/sleep 20; fi''')
     script(root/'sleep','exit 0')
-    (base/'start-prng.sh').write_text('echo ready >> "$ROOT/events"\n')
+    (base/'start-prng.sh').write_text('prng_pid=4567; echo ready >> "$ROOT/events"\n')
     script(base/'prngcheck','''test "$#" = 1 && test "$1" = /var/run/egd-pool || exit 8
 test -z "${LD_LIBRARY_PATH+x}" || exit 9
 echo checked >> "$ROOT/events"
@@ -60,6 +60,11 @@ test "$FAIL" != service''')
     echo available >> "$ROOT/events"
     echo available251 4096 4096 1024
     exit 0
+fi
+if test "${SST251_PROCESS_DETAIL-0}" = 1 && test "${SST251_EGD_MODE-private}" = private; then
+    test "$#" = 2 && test "$2" = 4567 || exit 16
+else
+    test "$#" = 1 || exit 17
 fi
 echo row
 echo "$$ 0" >watch.done''')
@@ -174,7 +179,11 @@ test "$FAIL" != office || exit 5''')
             assert result.returncode==2 and (root/'events').read_bytes()==before
         print('Default and normal arguments, shared profile and conflicting flags passed')
     if 'SST251_EGD_MODE' in (recipes/'office-run.sh').read_text():
-        managed = dict(env,SST251_EGD_MODE='system',SOLCOMPAT_EGD_SOCKET='/ignored')
+        managed = dict(env,SST251_EGD_MODE='system',SOLCOMPAT_EGD_SOCKET='/ignored',
+                       SST251_PROCESS_DETAIL='1')
+        if '"$prng_pid"' in (recipes/'office-run.sh').read_text():
+            subprocess.run([media/'office-run.sh','writer'],env=dict(env,SST251_PROCESS_DETAIL='1'),
+                           check=True,capture_output=True,timeout=8)
         for app in ('calc','writer','draw'):
             subprocess.run([media/'office-run.sh',app],env=managed,check=True,
                            capture_output=True,timeout=8)
