@@ -27368,3 +27368,15 @@ over all lookups rose from 5188 to 5194 for mandatory bases and from
 maximum, more than one percent growth in either sum or a failure to
 reduce distinct coverage for shared names. The original 348 gates
 also passed. No guest paging or hardware improvement is inferred.
+
+Kit 56 at 90b9957c5 reproduced the separate registry output and the
+four-link UNO digest from 607. Run suite-batch251.py build followed by
+startup-batch251.py combined and suite-stage251.py. All three editors,
+the panel and startup components built. Package assembly, dependencies,
+launcher, class and input checks passed. Against 604 the 3226 paths
+matched exactly. Only libuno_cppuhelpergcc3.so.3 (464 bytes smaller)
+and types/offapi.rdb (same size) changed. Register the package for the
+same indexed display expectations, leaving all reference pixels intact.
+The manifest SHA-256 is
+c9a5abc2b837f6cb8bc6f95a2e2f1023cbd01fba2edf5f5cb09f5bce4505ce40.
+Integrated guest and physical checks remain pending.
