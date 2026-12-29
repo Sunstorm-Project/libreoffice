@@ -24907,3 +24907,65 @@ discarded. This does not establish a resident RAM, CPU or disk saving.
 Full assembly and SS2 runs remain pending. Include first and repeated
 provider use, missing-provider handling, startup, edits, scrolling,
 save, reopen and shutdown. Physical qualification is separate.
+
+### 551 — Shared AutoCorrect words and exceptions on demand
+
+Run from lo-replay/media251 with the upstream source root and the
+verified 547 tree. Use the same Colibre archive as 545.
+
+    ac="$tree/libreoffice/share/autocorr"
+    python3 -IB check-stock-corrections251.py "$src" "$ac/acor_en-US.dat"
+    python3 -IB check-autocorrect251.py "$src/editeng/source/misc/svxacorr.cxx" "$src/include/editeng/svxacorr.hxx" "$ac"
+    python3 -IB check-input-demand251.py
+    python3 -IB check-desktop-batch251.py "$src" "$archive"
+    python3 -IB check-suite-stage251.py
+
+The current desktop recipe generates internal read-only OUStringLiteral
+arrays from extras/source/autocorr/lang/en-US. The 16-bit directory
+identifies a length and slot within that length. No list is populated
+until its existing request. User files and other locales use the original
+importer. For a shared _en-US.dat, compare the whole selected XML stream
+through EOF before using any precomputed values. Match unescaped ASCII
+directly from the literals and retain exact wire spelling for UTF-8
+and XML entities. Stream reads request up to 4096 bytes. Changed shared
+XML goes through its usual parser from byte zero via a new READ stream
+on the same storage for DocumentList and a rewind for exceptions. Keep
+the refreshBlockList callback, LoadEntry order, empty-pair exclusion,
+exception collection, file-change detection, timestamps and edit paths.
+Stop generation for new formatted entries needing GetLongText.
+
+The host sanitizer check used string and stream adapters. All 2472
+replacement callbacks and 126 and 10 exception callbacks matched
+independent XML parsing of the installed lists in order. One empty
+replacement out of 2473 records is skipped as in SvXMLWordContext.
+Short reads, repeated loads, truncation, changed bytes, trailing data
+and injected read failures passed. The existing matching and mutation
+comparisons passed on en-US, en-GB, en-AU and en-ZA. The host desktop
+check exercises 33 paired routes with simulated compiler calls.
+
+Using desktop-batch251.py's inventory, command reconstruction and
+the 545 trial source, the SPARC cross-compiler reproduced svxacorr.o
+before applying the new transform. Object hashes were
+
+    12410df37428b4b4dbd0e397196af8dcc871c77da7317f990a2a5203610234e4  before
+    6426b26bd72c188df78b2c03e6b5ef3764bee886e7b150f37b18bdea0de61241  after
+
+Object section totals in bytes from sparc-sun-solaris2.7-size -A
+
+| Section family | Before | After |
+| --- | ---: | ---: |
+| .rodata | 2118 | 133188 |
+| .text | 77988 | 83436 |
+| .data | 240 | 240 |
+| .bss | 216 | 220 |
+
+The first prototype duplicated all attribute bytes and used 160010
+bytes of .rodata. The extra file-backed pages can offset reduced heap
+use. The installed archive is still read. No measured RAM or paging
+credit. Regenerate the desktop placement before the next full package.
+With SST251_UI_TRACE set, check stockCorrections251 for the selected
+stream's row count (2473, 126 or 10), separately for unused, first and
+repeated use. Verify Writer and Draw substitutions, both exception
+lists, user and changed shared XML, storage errors, edit and save
+traffic, rendering and reopening. Neither integrated Solaris behavior
+nor physical SPARC performance has been established.

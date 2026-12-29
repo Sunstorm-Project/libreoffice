@@ -366,7 +366,10 @@ def refresh_text(src, generated, recipes=here, *, trial=True):
     # Recreate the AutoCorrect overlay from the current upstream source.
     # Older profile archives contain the pre-compaction implementation.
     ac = runpy.run_path(str(recipes/'input-demand251.py'))['autocorrect']
-    (generated/'svxacorr.cxx').write_text(ac((src/'editeng/source/misc/svxacorr.cxx').read_text()))
+    words = ac((src/'editeng/source/misc/svxacorr.cxx').read_text())
+    if trial:
+        words = runpy.run_path(str(recipes/'stock-corrections251.py'))['apply'](src,words)
+    (generated/'svxacorr.cxx').write_text(words)
 
 
 def rebuild(pack, src, build, out, jobs):

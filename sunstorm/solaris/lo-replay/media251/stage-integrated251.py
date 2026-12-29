@@ -616,6 +616,8 @@ def assemble(args, *, capture=None, wait_service=None):
                     groups.extend(('execAdvice251', 'MADV_RANDOM', 'module read hint'))
                 if b'stockMenu251 %u' in desktop_trace:
                     groups.append('stockMenu251')
+                if b'stockCorrections251 %u' in desktop_trace:
+                    groups.append('stockCorrections251')
                 config_trace = selected[program/'libconfigmgrlo.so'].read_bytes()
                 for label in ('discovery251', 'urlFields251', 'predicateFields251',
                               'mediaField251', 'typeRead251'):
