@@ -34,6 +34,7 @@ case ${3:-standard} in
             python3 -IB "$recipes/config-reader251.py" configmgr/source
             python3 -IB "$recipes/config-records251.py" configmgr/source
             python3 -IB "$recipes/config-children251.py" configmgr/source
+            python3 -IB "$recipes/config-query251.py" configmgr/source
             python3 -IB "$recipes/config-templates251.py" configmgr/source
             python3 -IB "$recipes/config-spans251.py" configmgr/source
             python3 -IB "$recipes/config-files251.py" configmgr/source

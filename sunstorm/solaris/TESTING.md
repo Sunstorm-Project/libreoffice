@@ -27413,3 +27413,40 @@ to 1476 despite the added warm queries. Media reads stayed at 1110.
 The initial 185 URL reads remain. The SS2 predicate counter combines
 clipboard and extension queries, so this result alone cannot establish
 any saving on the guest. Integrated package and hardware checks pending.
+
+### 610 — Resolve common configuration read interfaces first
+
+Access::queryInterface now tests four common read types before the weak
+object and remaining interfaces. Use the adjusted interface pointer and
+requested UNO type just as cppu::queryInterface does. Property interfaces
+still require a group. Keep the child and root entry locks, localized
+property checks, update restrictions and interface enumeration unchanged.
+The first group property query previously visited twelve general and two
+other group types before XMultiPropertySet. It now tests one interface.
+
+An experiment using eight rows per XMultiHierarchicalPropertySet call
+increased host allocator requests from 616 to 1497. It required temporary
+paths for each field and still decoded 185 registrations. Discarded.
+
+Repeat the 609 document build with config-query251.py in config-leaves.
+The two isolated Git diagnostics recurred. The 64-unit SPARC batch,
+interface, order and frame checks passed. The 609 filter pair reproduced.
+Against 608 only the five entries each for filterconfig and configmgr
+changed in the 28-output manifest. Ordered configmgr text rose by 416
+bytes, file size by 6636 bytes, data and BSS unchanged. The ordered
+layout estimate for the selected functions stayed at 50 distinct pages,
+with the sum across phases increasing from 760 to 765.
+
+Run check-filter-discovery251.sh routes with SST251_QUERY_BENCH=1.
+Compare the same 609 filter fixture with the 608 and 610 access.cxx
+objects, holding the other 30 native provider units fixed. The ASan
+and UBSan run checks interface identity and availability for editable
+and read-only sets and group members after the allocation checkpoints.
+Five host CPU samples for 100000 queries on one group gave medians of
+42.319 and 19.299 ms. This loop does not include opening a document.
+Both runs reported 185 URL rows, 1476 predicate and 1110 media reads.
+Host live byte increments since immediately before directory loading
+were 9456, 42166, 42310 versus 9456, 25574, 25718. Moving the interface
+checks before the baseline made both URL deltas about 25 KiB. These
+deltas are sensitive to first-use initialization and cannot establish
+a reduction in total process memory. Package and guest checks pending.

@@ -215,4 +215,45 @@ int main()
     std::printf("Type directory, URL index and first descriptor %zu %zu %zu\n", directory, retained, selected);
     std::printf("URL directory %zu bytes, %zu suffixes, %zu patterns, %u selected rows\n",
                 retained, suffixes.size(), patterns.size(), cache.reads);
+    // Validate both read-only and editable providers, including denial
+    // of property interfaces on sets. Query through XInterface so that
+    // the compiler cannot elide the dispatch via a C++ base conversion.
+    for (auto group : {&filters, &types})
+    {
+        Reference<css::uno::XInterface> set(
+            static_cast<css::container::XNameAccess*>(group->root.get()), UNO_QUERY_THROW);
+        auto selected = group->root->getElementNames()[0];
+        Reference<css::uno::XInterface> item(group->root->getByName(selected), UNO_QUERY_THROW);
+        for (const auto& object : {set, item})
+        {
+            Reference<css::container::XNameAccess> named(object, UNO_QUERY_THROW);
+            Reference<css::container::XHierarchicalNameAccess> path(object, UNO_QUERY_THROW);
+            Reference<css::beans::XMultiPropertySet> many(object, css::uno::UNO_QUERY);
+            Reference<css::beans::XPropertySet> single(object, css::uno::UNO_QUERY);
+            Reference<css::container::XNameReplace> update(object, css::uno::UNO_QUERY);
+            assert(many.is() == (object == item) && single.is() == many.is());
+            assert(update.is() == (group == &filters));
+            assert(Reference<css::uno::XInterface>(named, UNO_QUERY_THROW) == object);
+            assert(Reference<css::uno::XInterface>(path, UNO_QUERY_THROW) == object);
+            if (many.is())
+            {
+                assert(Reference<css::uno::XInterface>(many, UNO_QUERY_THROW) == object);
+                assert(Reference<css::uno::XInterface>(single, UNO_QUERY_THROW) == object);
+            }
+        }
+    }
+    if (std::getenv("SST251_QUERY_BENCH"))
+    {
+        Reference<css::uno::XInterface> item(types.root->getByName(first), UNO_QUERY_THROW);
+        for (int i = 0; i < 5; ++i)
+        {
+            auto begin = std::clock();
+            for (unsigned j = 0; j < 100000; ++j)
+            {
+                Reference<XMultiPropertySet> group(item, UNO_QUERY_THROW);
+            }
+            std::printf("100k property queries %.6f\n",
+                        double(std::clock()-begin)/CLOCKS_PER_SEC);
+        }
+    }
 }
