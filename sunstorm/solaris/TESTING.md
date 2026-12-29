@@ -25310,3 +25310,53 @@ all remaining panel bytes identical. Use the existing indexed Calc
 pixel reference for this manifest. Guest and physical qualification
 are outstanding. The new AutoCorrect diagnostic is separate from
 the six-launch baseline and must not contribute to its timing.
+
+### 561 — Build 560 on a 16 MiB emulated SS2
+
+The first installer lost terminal focus before extraction. Discarded
+that overlay. Waited 20 rather than 5 seconds after CDE login, before
+focusing File Manager. During setup a live edit of the title check
+caused a shell error. The active terminal was independently identified
+before installation and Solaris acknowledged terminal, extraction,
+mount, fonts and unmount. The installer halted. qemu-img check and
+package-ufs251.py --installed verified the disk and 3226 files. There
+were 81732 ranges. The 64 MiB setup is excluded from the workload.
+
+Run the 555 procedure using this disk and a fresh private overlay.
+Check the Terminal title before checking the serial echo. The measured
+guest used the longer login wait too. Solaris 2.5.1 reported 16 MiB
+and 8 planes. The SS2 used the 4194304 B/s UFS limit, no random
+advice, fresh profiles, norestore and private EGD. No extra AutoCorrect
+actions. The workload halted. Both copies of the 120-file capture
+passed verification. All 31 phases, 17 content probes and seven preview
+checks passed. Against 555, 21 of 25 images matched exactly. Open,
+edit, break and reopen in Writer differed only by the known 2 by 16
+caret with all RGB bytes inverted inside it. Documents passed the
+content and formula checks. No physical SPARC tests.
+
+| Metric | 555 | 561 |
+| --- | ---: | ---: |
+| Guest reads MiB | 996.768 | 993.076 |
+| Swap reads MiB | 199.102 | 196.816 |
+| Writes MiB | 163.259 | 161.641 |
+| Office CPU s | 81.866 | 83.568 |
+| Major faults | 117665 | 115952 |
+| Peak sampled office RSS KiB | 9632 | 9568 |
+| Peak sampled brk KiB | 3448 | 3392 |
+
+| Application | Reads MiB | Swap reads MiB | Office CPU s | Peak RSS KiB | Host open / save / reopen s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 326.706 | 61.086 | 25.589 | 9568 | 53.812 / 10.631 / 49.801 |
+| Writer | 329.107 | 62.508 | 25.992 | 9292 | 37.727 / 14.654 / 49.787 |
+| Draw | 337.263 | 73.223 | 31.987 | 9264 | 49.782 / 10.644 / 53.787 |
+
+Use frame_clock251.py --sustained and phase-reuse251.py for both
+captures. Writer first edit was 10.759 versus 10.765 host seconds.
+Sampled brk fell from 2312 to 2240 KiB. Extra guest reads were
+5048320 bytes, including 1277952 swap and 2710528 installed suite
+bytes. Of the latter, 2519040 were additional same-phase rereads.
+Writer code and data in libswlo.so accounted for 761856 extra bytes,
+soffice.bin for 618496. These include read-ahead. Aggregate reads
+at startup fell from 653.889 to 646.652 MiB. The small differences
+in one comparison cannot establish a repeatable speedup. Severe
+paging persists and the first-use substitution probe remains separate.
