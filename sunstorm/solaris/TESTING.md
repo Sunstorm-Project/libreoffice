@@ -25255,3 +25255,26 @@ A temporary copy of 555's ODT with both substitutions and a simulated
 marker passed check-corrections251.py. Missing first, second or both
 replacements and the exception-list marker were rejected. Guest
 substitution and performance remain unverified.
+
+### Supplemental timing check against 548a and 555
+
+The 14.778 s Writer first-edit result in 555 required two appearances
+of the same caret state. At 10.765 s the opposite known state was
+already visible and every subsequent sample matched the edited page.
+The 548a comparison had a repeated exact state starting at 10.745 s.
+
+Run check-frame-clock251.py, then frame_clock251.py with --caret
+and separately --sustained on each archive. The new report finds
+the beginning of the last uninterrupted sequence of matching samples.
+It still requires at least one exact hash to recur inside that sequence,
+and permits only the independently verified pairs from 540. An intervening
+different frame discards all earlier observations. An unchanged initial
+image, two different single hits, or a single final hit cannot qualify.
+
+The original --caret output matched both archived logs byte for byte.
+Writer's comparable sustained samples for 548a and 555 respectively were
+41.754 and 41.754 for opening, 10.745 and 10.765 for editing, and
+45.778 and 45.769 for reopening. The previous four-second edit difference
+is explained by sampling the caret. These host observations cannot
+resolve a 20 ms difference or exclude changes between samples. No
+application, guest or rendering acceptance check changed.

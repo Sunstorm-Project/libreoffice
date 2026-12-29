@@ -87,7 +87,7 @@ caret_frames = {
 }
 
 
-def bound(path, *, caret=False):
+def bound(path, *, caret=False, sustained=False):
     header,*rows = path.read_text().splitlines()
     if not re.fullmatch(r'final_key_ns [1-9][0-9]* [a-f0-9]{64}', header) or len(rows) < 2:
         raise ValueError((path,'incomplete frame clock'))
@@ -96,15 +96,26 @@ def bound(path, *, caret=False):
     pair = caret_frames.get(path.stem, ())
     accepted = pair if caret and target in pair else (target,)
     hits = {key: [] for key in accepted}
+    # Supplement the original clock with the start of the final run of
+    # matching samples. Require an exact hash to recur inside that run.
+    first = None
     for row in rows:
         a,b,value = row.split()
         if not last <= int(a) <= int(b) or not re.fullmatch('[a-f0-9]{64}',value):
             raise ValueError((path,'invalid frame sample'))
         last = int(b)
         if value in hits:
+            if first is None:
+                first = last-start
             hits[value].append(last-start)
+        elif sustained:
+            first = None
+            for times in hits.values():
+                times.clear()
     if header.split()[2] in hits:
         return None
+    if sustained:
+        return first/1e9 if any(len(times)>=2 for times in hits.values()) else None
     return min((times[0]/1e9 for times in hits.values() if len(times)>=2), default=None)
 
 
@@ -123,17 +134,21 @@ def coverage(vm):
     return bool(clocks)
 
 
-def report(vm, *, caret=False):
+def report(vm, *, caret=False, sustained=False):
     if not coverage(vm):
         raise ValueError((vm,'no frame clocks'))
+    label = 'recurring frame with either caret (s)' if caret else 'recurring settled frame (s)'
+    if sustained:
+        label = 'start of sustained sampled match (s)'
     for path in paths(vm):
-        elapsed = bound(path, caret=caret)
-        print(path.stem, 'recurring frame with either caret (s)' if caret else 'recurring settled frame (s)',
+        elapsed = bound(path, caret=caret, sustained=sustained)
+        print(path.stem, label,
               'unconfirmed' if elapsed is None else f'{elapsed:.3f}')
 
 
 if __name__ == '__main__':
-    caret = sys.argv[1:2]==['--caret']
+    sustained = sys.argv[1:2]==['--sustained']
+    caret = sustained or sys.argv[1:2]==['--caret']
     if len(sys.argv)!=2+int(caret):
-        raise SystemExit('usage: frame_clock251.py [--caret] CAPTURE')
-    report(Path(sys.argv[-1]),caret=caret)
+        raise SystemExit('usage: frame_clock251.py [--caret|--sustained] CAPTURE')
+    report(Path(sys.argv[-1]),caret=caret,sustained=sustained)

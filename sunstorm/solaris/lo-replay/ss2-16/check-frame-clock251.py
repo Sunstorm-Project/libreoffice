@@ -112,8 +112,17 @@ with tempfile.TemporaryDirectory() as folder:
             assert frames.bound(target,caret=True) is None
             target.write_text(rows.replace(a,other,1))
             assert frames.bound(target,caret=True)==6e-7
+            assert frames.bound(target,caret=True,sustained=True)==4e-7
+            target.write_text(rows.replace(b,other,1))
+            assert frames.bound(target,caret=True)==2e-7
+            assert frames.bound(target,caret=True,sustained=True) is None
             target.write_text(rows.replace(a,other,1).replace(b,other,1))
             assert frames.bound(target,caret=True) is None
+            assert frames.bound(target,caret=True,sustained=True) is None
+            target.write_text(f'final_key_ns 100 {other}\n200 300 {a}\n400 500 {b}\n')
+            assert frames.bound(target,caret=True,sustained=True) is None
+            target.write_text(rows.replace(other,a))
+            assert frames.bound(target,caret=True,sustained=True) is None
             path=vm/'calc-save.clock'
             path.write_text(rows)
             assert frames.bound(path,caret=True)==6e-7
