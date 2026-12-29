@@ -64,6 +64,30 @@ def fixtures():
     print('Process windows, file identities, overlaps and five invalid ranges passed')
 
 
+def action_sources():
+    actions = runpy.run_path(str(here/'action-sources251.py'))
+    proc = Access()
+    proc.add('open','bin',512,512,Counter())
+    events = []
+    for step in ('first','formula','formula'):
+        proc.add(step,'bin',0,1024,Counter(),observe=lambda *event:events.append(event))
+    check(events==[('bin',i*512,kind,bool(i)) for pair in (
+        ('new_range','from_launch'),('from_action','from_action'),('within','within'))
+        for i,kind in enumerate(pair)],'launch history lost')
+    sections = [(4,256,'.text'),(256,480,'.rodata')]
+    rows = [(4,170,('.text','a')),(170,256,('.text','b')),(256,480,('.rodata','b'))]
+    counts = {(0,512):1536}
+    check(actions['attribute'](sections,rows,counts)=={
+        ('.text','a'):498,('.text','b'):258,('.rodata','b'):672,('[outside]','-'):108},
+        'wrong source boundary')
+    try:
+        actions['attribute'](sections,rows[:-1],counts)
+    except ValueError as e:
+        check(str(e)=='unbalanced section ownership','wrong ownership rejection')
+    else:
+        raise ValueError('accepted missing constant owner')
+
+
 def verify(vm, blockmap):
     # Independent launch-only counter uses one mapped extent per sector.
     files = reuse['measure'](blockmap, vm, launch_only=True)
@@ -83,5 +107,6 @@ def verify(vm, blockmap):
 
 if __name__ == '__main__':
     fixtures()
+    action_sources()
     if len(sys.argv) > 1:
         verify(*map(Path, sys.argv[1:]))

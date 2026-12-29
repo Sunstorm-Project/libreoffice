@@ -25978,3 +25978,54 @@ Trial soffice.bin text/data/BSS changed from 47077617/2046316/143392
 to 47073054/2046356/143376 bytes including 575. These are link sizes.
 Check first use, repeated editing, rendering and paging in the next
 integrated guest workload. Physical qualification remains pending.
+
+### 579 — Reuse of launch sectors by source during individual actions
+
+Reject the experimental post-pass on the 564 symbol record exchanges.
+It tried moving all records responsible for one remaining interval on
+a page or adjacent page pair, restricted to the original chain and
+version pages and existing destination intervals. On the archived 573
+shared image, 4 KiB record visits across 907 historical intervals fell
+from 12202 to 12172. Both Writer 8 KiB totals stayed at 2202 and 2279,
+failing the strict improvement check. The 566 replay also failed on both
+Writer grids. No staging change or guest comparison for this experiment.
+
+From ss2-16 use the capture directory and the matching final stage and
+transferred owners directory for each build.
+
+    python3 -IB check-phase-reuse251.py "$vm" "$vm/map.tsv"
+    python3 -IB action-sources251.py "$vm" "$stage" "$owners"
+
+The source report follows soffice.bin only. Check the captured manifest
+and block map digests, installed executable, map transfer and section
+identities. Split each read by the last operation that fetched its
+sector and independently retain whether open or reopen fetched it in
+this process. Within-action repeats can therefore have either value
+of at_launch. Do not add these two classifications. Include read-ahead.
+The launch flag describes observed disk traffic, not page residency,
+code execution, elapsed time or a lower bound on required RAM.
+
+Run 574 matched the archived phase-reuse251.py output byte for byte.
+The overlap and boundary fixtures, missing owner rejection and six
+independent launch counts passed. Sum all origins and both launch flags
+by application and phase. Exclude End because core-traffic251.py groups
+it with reopen. Compare to its first plus repeat rows for edit, scroll,
+save and exit. All 153 section and 9105 object totals matched, including
+non-text as [outside] for the object comparison.
+
+| Operation | 567 launch B | 567 other B | 574 launch B | 574 other B |
+| --- | ---: | ---: | ---: | ---: |
+| Calc first input | 2809856 | 204800 | 2166784 | 221184 |
+| Writer first edit | 5529600 | 897024 | 5599232 | 876544 |
+| Draw selection | 1937408 | 253952 | 1908736 | 294912 |
+| Three saves | 15335424 | 4214784 | 14733312 | 4222976 |
+| All post-launch actions including End and exits | 54390784 | 10641408 | 54030336 | 10825728 |
+
+In 574 Writer first edit, the 5599232 bytes fetched at launch included
+2445856 text, 1170888 rodata, 784416 dynstr and 421440 data.rel.ro.
+The other 876544 bytes included only 315392 text bytes, 39228 of them
+attributed to svxacorr.o. Launch overlap dominates both captures.
+Prioritize persistent storage and work shared by startup and input.
+Delaying more initialization into first input alone risks adding work
+to an already slow operation. Verify both phases in the next integrated
+run. These are existing 16 MiB QEMU traces only.

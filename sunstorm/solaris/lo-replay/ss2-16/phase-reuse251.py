@@ -24,7 +24,7 @@ class Access:
         self.files = {}
         self.entered = {}
 
-    def add(self, tag, file, offset, size, counts):
+    def add(self, tag, file, offset, size, counts, *, observe=None):
         if offset < 0 or size <= 0 or offset % sector or size % sector:
             raise ValueError('invalid file range')
         # A file first read in this operation can also have rereads in it.
@@ -43,6 +43,8 @@ class Access:
                 kind = 'from_launch'
             else:
                 kind = 'from_action'
+            if observe is not None:
+                observe(file, pos, kind, bool(opening))
             if use == 'launch':
                 opening += 1
             elif opening:
@@ -77,7 +79,7 @@ def group(step):
     return name
 
 
-def measure(vm, blockmap):
+def measure(vm, blockmap, *, on_sector=None):
     expected = cost['measure'](vm, blockmap)
     file_ranges = {}
     for row in blockmap.read_text().splitlines():
@@ -99,7 +101,10 @@ def measure(vm, blockmap):
                 return
             raise ValueError('no process window')
         base, offset, name = kind
-        active.add(tag.split('-', 1)[1], name, offset + pos - base, length, output[tag][name])
+        def observe(file, offset, reason, opened):
+            on_sector(tag, file, offset, reason, opened)
+        active.add(tag.split('-', 1)[1], name, offset + pos - base, length, output[tag][name],
+                   observe=observe if on_sector is not None else None)
 
     def checkpoint(tag, values):
         nonlocal active, opening
