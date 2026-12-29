@@ -55,6 +55,16 @@ def state(header):
         }
     }
     NodeMap& directory() noexcept {''')
+    # Keep offsets in the existing flag word. Never store pointers to
+    # XML or values outside the owner of the immutable base span.
+    for flag in ('loading', 'fields', 'scanned'):
+        h = replace(h, f'bool {flag} = false;', f'bool {flag} : 1 = false;')
+    h = replace(h, '    GroupState251() noexcept', '''    struct Positions {
+        unsigned char body, extensions, clipboard;
+    } positions{};
+    GroupState251() noexcept''')
+    h = replace(h, '            fields = indexed;', '''            positions = {};
+            fields = indexed;''')
     h += '''#if defined(SPARC)
 static_assert(sizeof(FilterPart251)==16 && sizeof(GroupState251)==24);
 #endif
@@ -119,6 +129,63 @@ def access(text):
                 return;
             }
         }''')
+    text = replace(text,'    auto& indexed = group.state251_.fields;',
+                   '    bool indexed = group.state251_.fields;')
+    text = replace(text,'    group.state251_.clearStandard251();',
+                   '''    group.state251_.fields = indexed;
+    group.state251_.positions = {};
+    group.state251_.clearStandard251();''')
+    text = replace(text,'projectType251(FilterRecord251&, sal_Int32, sal_Int32);',
+                   'projectType251(FilterRecord251&, GroupState251::Positions&, sal_Int32, sal_Int32);')
+    text = replace(text,'projectType251(FilterRecord251& record, sal_Int32 first,',
+                   'projectType251(FilterRecord251& record, GroupState251::Positions& positions, sal_Int32 first,')
+    text = replace(text,'projectType251(*pending, first,','projectType251(*pending, state251_.positions, first,')
+    text = replace(text,'standardFields251(record, all, first, count);',
+                   'standardFields251(record, all, first, count, &positions);')
+    text = replace(text,'sal_Int32 first = 0, sal_Int32 count = 0)',
+                   'sal_Int32 first = 0, sal_Int32 count = 0, GroupState251::Positions* positions = nullptr)')
+    start = text.index('    constexpr std::string_view tag = ', text.index('static css::uno::Sequence<css::uno::Any> standardFields251('))
+    end = text.index('    auto& pool = ', start)
+    scan = text[start:end]
+    scan = replace(scan,'auto fields = xml.substr', 'fields = xml.substr')
+    scan = replace(scan,'auto length = fieldNumber251(fields);', 'length = fieldNumber251(fields);')
+    text = text[:start] + r'''    // The URL pass validates every column of the immutable type row.
+    // Subsequent single-property predicates only need one descriptor.
+    // Always check the requested value and apply live layer visibility.
+    const bool single = positions && positions->body && count == 1
+        && (first == 3 || first == 5);
+    std::string_view fields;
+    size_t length;
+    if (single) {
+        size_t start = first == 3 ? positions->extensions : positions->clipboard;
+        size_t body = positions->body;
+        if (body < start + 3 || xml.size() < body + 7
+            || xml.substr(body-2, 2) != "\">" || !xml.ends_with("</node>")) badFields251();
+        fields = xml.substr(start, body-2-start);
+        xml.remove_prefix(body);
+        xml.remove_suffix(7);
+        length = xml.size();
+    } else {
+''' + ''.join('    '+line+'\n' for line in scan.strip('\n').splitlines()) + '''    }
+    size_t extensions = 0, clipboard = 0;
+''' + text[end:]
+    text = replace(text,'''    for (sal_Int32 i = 0; i < keys.getLength(); ++i) {
+        if (fields.empty()''','''    for (sal_Int32 i = single ? first : 0; i < (single ? first+1 : keys.getLength()); ++i) {
+        if (positions && !single) {
+            if (i == 3) extensions = fields.data() - part.span.begin;
+            if (i == 5) clipboard = fields.data() - part.span.begin;
+        }
+        if (fields.empty()''')
+    text = replace(text,'    if (!fields.empty()) badFields251();',
+                   '''    if (single && first == 3) {
+        if (fields.empty() || fields.front() != ':') badFields251();
+    } else if (!fields.empty()) badFields251();
+    if (positions && !single) {
+        size_t body = xml.data() - part.span.begin;
+        if (extensions && extensions < clipboard && clipboard < body && body <= 255)
+            *positions = {static_cast<unsigned char>(body), static_cast<unsigned char>(extensions),
+                          static_cast<unsigned char>(clipboard)};
+    }''')
     if '->standard' in text or '.standard ' in text:
         raise ValueError('unconverted cache access')
     return text

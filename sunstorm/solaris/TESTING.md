@@ -24070,3 +24070,34 @@ One run cannot establish a repeatable speedup. Severe paging remains.
 The private measurement guest halted and its disk and ISO were removed.
 Physical SPARC, normal recovery, observer registration and special
 operations such as printing are outside this run.
+
+### 525 — Reuse validated type positions across configuration queries
+
+Run 524 recorded 185 URL projections on each open and reopen. Each
+editing session also recorded 184 single-property predicates. These
+counts do not identify the requested property or prove a paging cost.
+
+The config-leaves transformation in config-records251.py stores three
+byte offsets alongside the packed state flags. The first URL or predicate
+read validates all six descriptors. Later extension and clipboard queries
+can locate their descriptor directly in the same immutable mapped span.
+The selected value still goes through bounds, text and layer checks.
+Long headers retain full validation. Overlay updates clear the offsets.
+No file format change or second copy of a property value is required.
+
+From media251 with source set to shared511/config508 and registry set to
+the installed 523 share/registry, run
+
+    python3 -IB check-config-records251.py "$source" "$registry"
+    python3 -IB check-config-templates251.py "$source" "$registry"
+
+Host sanitizer replay of the extracted reader with mock UNO values
+compared both single-property reads per type against full projections.
+The 370 requests after URL discovery decoded 740 numeric fields versus
+4810 in the original reader. This includes both possible predicates for
+each type, unlike a normal session. First-query, long-header, truncated
+span, damaged selected descriptor and retry checks passed. The template
+fixture exercised 666 lookups and the span checks covered 994 bodies.
+The 24-byte GroupState251 assertion remains in the SPARC build.
+Cross-build, actual provider and override behavior, first-use latency,
+CPU, RAM and disk measurements remain pending with the combined suite.

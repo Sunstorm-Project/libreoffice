@@ -98,6 +98,7 @@ struct GroupNode {
         state251_.scanned=false;
     }
 };
+static int numbers=0;
 #include "read.inc"
 void GroupNode::loadRecord251(const Keys* keys){
     ++loads;
@@ -151,9 +152,53 @@ static void exercise(){
 #else
     assert(startup==666 && Values::empty==851);
 #endif
+    numbers=0;
+    std::vector<std::string> predicates;
+    for(auto& g:groups){
+        if(g->pending251()->first.context!=types)continue;
+        for(auto key:{u"Extensions",u"ClipboardFormat"}){
+            auto v=g->discovery251(Keys{key});
+            assert(v.getLength()==1 && !g->loads);
+            predicates.push_back(v[0]);
+        }
+    }
+    std::cout<<"370 single-property reads decoded "<<numbers<<" numbers"<<std::endl;
+#ifdef TRIAL
+    assert(numbers==370*2);
+#else
+    assert(numbers==370*13);
+#endif
+    // A single property may be the first query. A long XML header must
+    // never truncate an offset into a different column.
+    for(int padding:{0,300}){
+        auto span=groups.back()->pending251()->first.span;
+        std::string raw(span.begin,span.length);
+        raw.insert(raw.find(" sst-fields251"),padding,' ');
+        GroupNode g;
+        g.templateName_=groups.back()->templateName_;
+        g.state251_.defer(types,{raw.data(),int(raw.size())},true);
+        numbers=0;
+        assert(g.discovery251(Keys{u"Extensions"})[0]==predicates.at(368));
+        assert(numbers==13);
+        assert(g.discovery251(Keys{u"ClipboardFormat"})[0]==predicates.at(369));
+#ifdef TRIAL
+        assert(numbers==(padding ? 26 : 15));
+        if(!padding){
+            auto pos=g.state251_.positions.extensions;
+            char saved=raw.at(pos);
+            raw[pos]='!';
+            try { g.discovery251(Keys{u"Extensions"}); assert(false); }
+            catch(const css::uno::RuntimeException&){}
+            raw[pos]=saved;
+            assert(g.discovery251(Keys{u"Extensions"})[0]==predicates.at(368));
+        }
+#endif
+    }
+    auto value=predicates.begin();
     auto& bad=*groups.back();
     auto& span=bad.pending251()->first.span;
     --span.length;
+    try { bad.discovery251(Keys{u"Extensions"}); assert(false); } catch(const css::uno::RuntimeException&){}
     try { bad.discovery251(url); assert(false); } catch(const css::uno::RuntimeException&){}
     ++span.length;
     assert(bad.discovery251(url).getLength()==3 && !bad.loads);
@@ -166,6 +211,8 @@ static void exercise(){
         assert(a.v==b.v && g->discovery251(keys).v==a.v && g->loads==(t?2:1));
         if(t){
             auto v=g->discovery251(url);
+            assert(*value++==a[3]);
+            assert(*value++==a[5]);
             assert(std::equal(v.v.begin(),v.v.end(),a.v.begin()+2));
         }
         g->clear();
@@ -176,6 +223,7 @@ static void exercise(){
         g->state251_.publish(complete);
         assert(!g->pending251() && !g->discovery251(keys).hasElements());
     }
+    assert(value==predicates.end());
 }
 int main(){
     exercise();

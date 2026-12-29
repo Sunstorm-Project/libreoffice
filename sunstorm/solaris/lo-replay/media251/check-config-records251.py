@@ -55,11 +55,15 @@ with tempfile.TemporaryDirectory() as temp:
             records['apply'](root)
         h = (root/'groupnode.hxx').read_text()
         s = (root/'xcuparser.cxx').read_text()
+        if trial:
+            s = runpy.run_path(str(here/'config-spans251.py'))['parser'](s)
         (root/'state.inc').write_text(h[h.index('struct FilterPart251 {'):h.index('class GroupNode : public Node')])
         code = [method(s, sig) for sig in ('static void badFields251(', 'static unsigned fieldNumber251(',
             'static css::uno::Sequence<css::uno::Any> standardFields251(' if trial else 'static bool standardFields251(',
             'static css::uno::Sequence<css::uno::Any> projectType251(FilterRecord251& record',
             'css::uno::Sequence<css::uno::Any> GroupNode::discovery251(')]
+        assert code[1].startswith('static unsigned fieldNumber251(')
+        code[1] = code[1].replace('{','{ ++numbers;',1)
         (root/'read.inc').write_text('\n'.join(code))
         flags = ['-DTRIAL'] if trial else []
         subprocess.run(['clang++','-std=c++20','-O1','-Wall','-Wextra','-Werror',
