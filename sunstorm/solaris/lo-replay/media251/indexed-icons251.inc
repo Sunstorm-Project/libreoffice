@@ -43,10 +43,7 @@ std::string_view lookup251(char kind, const OUString& path) {
                 if(present) {
                     if(length==stem.size() && !std::memcmp(p,stem.data(),length)) {
                         const auto* payload=entries251+offset;
-                        if(kind=='I')
-                            return {reinterpret_cast<const char*>(payload),9};
-                        const auto* target=aliases251+((unsigned(payload[0])<<8)|payload[1]);
-                        return {reinterpret_cast<const char*>(target+1),target[0]};
+                        return {reinterpret_cast<const char*>(payload),kind=='I' ? 9u : 2u};
                     }
                     offset+=kind=='I' ? 9 : 2;
                 }
@@ -57,6 +54,22 @@ std::string_view lookup251(char kind, const OUString& path) {
     }
     return {};
 }
+// Reconstruct at most one UTF-8 target, with no permanent expansion.
+// The generator bounds the original full path to 255 bytes.
+OUString alias251(std::string_view entry) {
+    unsigned ref=(static_cast<unsigned char>(entry[0])<<8)|static_cast<unsigned char>(entry[1]);
+    auto* p=aliases251+(ref&0x3fff);
+    std::string_view stem(reinterpret_cast<const char*>(p+1),*p);
+    const unsigned tag=ref>>14;
+    if(!tag) return OUString::fromUtf8(stem);
+    constexpr char prefixes[][8]={"cmd/sc_","cmd/lc_","cmd/32/"};
+    char path[255];
+    std::memcpy(path,prefixes[tag-1],7);
+    std::memcpy(path+7,stem.data(),stem.size());
+    std::memcpy(path+7+stem.size(),".png",4);
+    return OUString::fromUtf8(std::string_view(path,11+stem.size()));
+}
+
 // The packaged links contain no SVG aliases. Keep the complete key
 // for the existing cache. Only successful resolutions populate it.
 template<class Links> const OUString& indexedLink251(Links& links,const OUString& name) {
@@ -65,7 +78,7 @@ template<class Links> const OUString& indexedLink251(Links& links,const OUString
         if(i!=links.end()) return &i->second;
         auto target=lookup251('L',key);
         if(target.empty()) return nullptr;
-        return &links.emplace(key,OUString::fromUtf8(target)).first->second;
+        return &links.emplace(key,alias251(target)).first->second;
     };
     if(auto* link=find(name.endsWith(".png") ? name : OUString(getNameNoExtension(name)+".png")))
         return *link;
@@ -84,6 +97,50 @@ bool possibleLocale251(std::u16string_view locale) {
         code=(code*31+c)&255;
     }
     return localeBits251[code/8] & (1u<<(code%8));
+}
+
+// The sealed PNG directory is immutable. A request owns the resolved
+// name. Only the legacy reference-returning API needs stable alias storage.
+OUString canonical251(const OUString& name) {
+    OUString key=name.endsWith(".png") ? name : OUString(getNameNoExtension(name)+".png");
+    auto link=lookup251('L',key);
+    return link.empty() ? name : alias251(link);
+}
+
+struct IconMatch251 {
+    OUString path;
+    std::string_view entry; // Refers to the compiled directory, never to the path.
+};
+
+IconMatch251 match251(const OUString& name, const LanguageTag& language,
+                      const OUString* resolved=nullptr) {
+    auto probe=[](const OUString& real) {
+        OUString path=real.endsWith(".png") ? real : OUString(getNameNoExtension(real)+".png");
+        auto entry=lookup251('I',path);
+        return IconMatch251{std::move(path),entry};
+    };
+    const auto slash=name.lastIndexOf('/');
+    if(slash!=-1) {
+        const bool extension=name.lastIndexOf('.')>slash;
+        for(const OUString& locale : language.getFallbackStrings(true)) {
+            if(extension && !possibleLocale251(locale)) continue;
+            auto hit=probe(canonical251(createPath(name,slash,locale)));
+            if(!hit.entry.empty()) return hit;
+        }
+    }
+    return probe(resolved ? *resolved : canonical251(name));
+}
+
+// Don't create scale caches on a miss or retain a second key per alias.
+template<class Scales, class Request>
+bool cached251(Scales& scales, Request& request, const OUString& key) {
+    auto scale=scales.find(request.mnScalePercentage);
+    if(scale==scales.end()) return false;
+    auto found=scale->second.find(key);
+    if(found==scale->second.end() || found->second.first!=request.mbLocalized)
+        return false;
+    request.mrBitmap=found->second.second;
+    return true;
 }
 
 class IndexedIcons251 final : public cppu::WeakImplHelper<container::XNameAccess> {

@@ -26937,3 +26937,45 @@ disk reads establish which objects were retained or unloaded. No
 runtime missing-provider test was performed. All guests halted and
 the temporary overlays, base disk and installation ISO were removed
 after capture verification.
+
+### 599 — Resolve packaged icons once per request
+
+Use action-sources251.py on the 598 capture with the 597 final stage
+and transferred owners. The ImplImageTree251.o constant ranges under
+other/overlay/0645 accounted for around 290 KiB during interaction and
+227 KiB during save, including read-ahead. Ownership of those ranges
+does not show which icons were requested.
+
+For the sealed PNG directory, bitmap, URL and input stream requests
+now probe candidates in language order and stop at the first match.
+Pass the descriptor directly to the reader. Resolve the bitmap cache
+key once and keep alias strings local to the request. The existing
+reference-returning interface retains stable storage and the general
+path enumeration API retains its full list. Keep the localized flag,
+scale selection, size bounds, payload length and CRC checks. The
+archive and document rendering paths are unchanged.
+
+Run check-indexed-icons251.py with the 597 images_colibre.zip and
+upstream source root. The host ASan and UBSan fixture compared direct
+and enumerated paths for all 4538 PNGs, 2393 aliases, 3658 nested
+candidates and missing requests. It checked 2350321 payload bytes,
+12910 misses and six error cases. The sparse fixture also checked
+first-match termination, empty cache misses, localized cache rejection,
+a cross-size target, a missing target and a 255-byte target. The
+generator rejects out-of-range alias offsets before header publication.
+
+Generate both readers with indexed-icons251.py --source-only /src and
+their matching icon-index251.py and indexed-icons251.inc. Compile
+ImplImageTree251.cxx with the desktop-batch251.py native flags and
+-ffunction-sections. The 597 control reproduced object SHA-256
+9187c24b5090dd5e2429708dff0a32ad4a1b50fbb8c64e7d0c03176a7ba90c3e.
+The first streaming version grew by 2523 bytes. Sharing command target
+stems across sc_, lc_ and 32/ reduced the alias pool from 27970 to
+10355 bytes. Use two size bits and a checked 14-bit pool offset.
+Final SPARC object SHA-256
+37859eac49eccb48ffbf9272b2cec8cadda31a18d3e46b14de14e9042f884a20.
+The size tool reported text/data/bss of 166989/5444/205 versus
+182114/5192/205 bytes, 14873 fewer in total. The undefined symbol
+set gained no names. The table size and object reduction overlap.
+Neither measures resident RAM. Combined linking, guest workloads and
+hardware checks remain pending.

@@ -143,6 +143,76 @@ s=once(s,'''    OUString aVariant = createVariant(rParameters);
         if (loadDiskCachedVersion(aVariant, rParameters))
             return true;
     }''')
+if not args.control:
+    # The public getPaths and reference-returning API retain their contracts.
+    # Bypass their containers only for the sealed PNG-only directory.
+    marker='ImplImageTree::ImplImageTree()'
+    s=once(s,marker,'''namespace {
+IndexedIcons251* direct251(container::XNameAccess* access)
+{
+    if constexpr (indexedPngOnly251 && !indexedSvgLinks251)
+        return dynamic_cast<IndexedIcons251*>(access);
+    return nullptr;
+}
+}
+
+'''+marker)
+    s=once(s, 'if (!indexedPngOnly251 || !dynamic_cast<IndexedIcons251*>(getCurrentIconSet().maNameAccess.get())',
+           'if (!direct')
+    marker='    if (iconCacheLookup(rParameters))'
+    s=once(s,marker,'''    auto& current = getCurrentIconSet();
+    rtl::Reference<IndexedIcons251> direct(direct251(current.maNameAccess.get()));
+    OUString resolved;
+    if (direct)
+        resolved = canonical251(rParameters.msName);
+    if (direct ? cached251(current.maScaledIconCaches, rParameters, resolved)
+               : iconCacheLookup(rParameters))''')
+    s=once(s,'    std::vector<OUString> aPaths = getPaths(rParameters.msName, aLanguageTag);','')
+    s=once(s,'        bFound = findImage(aPaths, rParameters);','''        if (direct)
+        {
+            auto hit = match251(rParameters.msName, aLanguageTag, &resolved);
+            if (hit.entry.empty())
+                return false;
+            auto bytes = direct->readEntry(hit.entry);
+            SvMemoryStream stream(bytes.getArray(), bytes.getLength(), StreamMode::READ);
+            loadImageFromStream(stream, hit.path, rParameters);
+            bFound = true;
+        }
+        else
+            bFound = findImage(getPaths(rParameters.msName, aLanguageTag), rParameters);''')
+    s=once(s,'auto key = getRealImageName(rParameters.msName);',
+           'auto key = direct ? resolved : getRealImageName(rParameters.msName);')
+    # Ordinary URL and stream consumers share the same probe sequence.
+    marker='                for (const OUString& rPath: getPaths(rName, aLanguageTag))'
+    if s.count(marker)!=2:
+        raise ValueError('review upstream URL and input stream paths')
+    start=s.index('                        return "vnd.sun.star.zip://"')
+    end=s.index(';',start)+1
+    url=s[start:end]
+    s=once(s,url,'                        return makeUrl(rPath);')
+    before,between,after=s.split(marker)
+    s=before+'''                auto makeUrl = [&](const OUString& rPath) -> OUString {
+'''+url+'''
+                };
+                if (direct251(rNameAccess.get()))
+                {
+                    auto hit = match251(rName, aLanguageTag);
+                    if (!hit.entry.empty())
+                        return makeUrl(hit.path);
+                }
+                else
+'''+marker+between+'''                if (auto* direct = direct251(rNameAccess.get()))
+                {
+                    auto hit = match251(rName, aLanguageTag);
+                    if (!hit.entry.empty())
+                        return uno::Reference<io::XInputStream>(
+                            new comphelper::SequenceInputStream(direct->readEntry(hit.entry)));
+                }
+                else
+'''+marker+after
+    # No links.txt in the generated directory. The aliases are already indexed.
+    marker='    if (rNameAccess->hasByName(aLinkFilename))'
+    s=once(s,marker,'    if (direct251(rNameAccess.get())) return;\n'+marker)
 Path('ImplImageTree251.cxx').write_text(s)
 if root is None:
     p.write_text(once(p.read_text(),'/tmp/check/workdir/CxxObject/vcl/source/image/ImplImageTree.o',str(Path('ImplImageTree251.o').resolve())))

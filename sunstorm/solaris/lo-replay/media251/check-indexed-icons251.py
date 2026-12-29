@@ -72,6 +72,15 @@ struct File {
     }
 };
 }
+struct LanguageTag {
+    std::vector<OUString> tags;
+    const auto& getFallbackStrings(bool) const {return tags;}
+};
+int pathCount=0;
+OUString createPath(const OUString& name, int pos, const OUString& loc) {
+    ++pathCount;
+    return name.substr(0,pos+1)+loc+name.substr(pos);
+}
 LOOKUP
 using sal_Int32 = int;
 struct IndexedIcons251 {
@@ -83,13 +92,6 @@ struct IndexedIcons251 {
     const OUString& getRealImageName(const OUString& name) {
         return indexedLink251(links,name);
     }
-    OUString createPath(const OUString& name, int pos, const OUString& loc) {
-        return name.substr(0,pos+1)+loc+name.substr(pos);
-    }
-    struct LanguageTag {
-        std::vector<OUString> tags;
-        const auto& getFallbackStrings(bool) const {return tags;}
-    };
     std::vector<OUString> getPaths(OUString const& name, LanguageTag const& rLanguageTag) {
         GENERATED_PATHS
     }
@@ -109,7 +111,7 @@ int main(int argc, char** argv) {
     assert(possibleLocale251(u"") && possibleLocale251(u"foo/bar") &&
            possibleLocale251(u"xy.z") && possibleLocale251(u"\u00e9"));
     if(std::string_view(argv[1]).ends_with("images_colibre.zip")) {
-        IndexedIcons251::LanguageTag english{{"en-US","en"}};
+        LanguageTag english{{"en-US","en"}};
         auto paths=tree.getPaths("cmd/sc_missing-icon-251.png",english);
         assert(paths.size()==1 && paths[0]=="cmd/sc_missing-icon-251.png");
         tree.enabled=false;
@@ -119,12 +121,45 @@ int main(int argc, char** argv) {
                paths[5]=="cmd/sc_missing-icon-251.svg");
         tree.enabled=true;
     }
+    // A localized hit must stop before even constructing the next candidate.
+    if(std::string_view(argv[1]).ends_with("sparse.zip")) {
+        pathCount=0;
+        LanguageTag tags{{"ko","ko"}};
+        auto hit=match251("cmd/sc_1.png",tags);
+        assert(pathCount==1 && hit.path=="cmd/ko/sc_1.png" && !hit.entry.empty());
+        auto base=canonical251("cmd/sc_alias.svg");
+        assert(base=="cmd/sc_7.png" && match251("cmd/sc_alias.svg",tags,&base).path==base);
+        assert(tree.links.empty());
+        struct Request { int mnScalePercentage; bool mbLocalized; int mrBitmap; };
+        std::map<int,std::map<OUString,std::pair<bool,int>>> scales;
+        Request req{100,true,0};
+        assert(!cached251(scales,req,base) && scales.empty());
+        scales[100][base]={false,17};
+        assert(!cached251(scales,req,base) && req.mrBitmap==0);
+        req.mbLocalized=false;
+        assert(cached251(scales,req,base) && req.mrBitmap==17);
+        assert(!cached251(scales,req,OUString("absent")) && scales[100].size()==1);
+    }
+    auto compare=[&](const OUString& name,const LanguageTag& tags) {
+        auto hit=match251(name,tags);
+        auto base=canonical251(name);
+        auto cached=match251(name,tags,&base);
+        assert(hit.path==cached.path && hit.entry==cached.entry);
+        for(const auto& path:tree.getPaths(name,tags)) {
+            auto entry=lookup251('I',path);
+            if(entry.empty()) continue;
+            assert(hit.path==path && hit.entry==entry);
+            return;
+        }
+        assert(hit.entry.empty());
+    };
     OUString name;
     std::string_view entry;
     while(std::getline(std::cin,name)) {
         if(name.at(0)=='?') {
             auto pos=name.find('/');
             OUString loc=name.substr(1,pos-1);
+            compare(name.substr(pos+1),{{loc}});
             auto paths=tree.getPaths(name.substr(pos+1),{{loc}});
             assert(paths.size()==2);
             std::cout<<paths.front()<<'\n';
@@ -133,13 +168,16 @@ int main(int argc, char** argv) {
         if(name.at(0)=='-') {
             char kind=name.at(1);
             name.erase(0,2);
+            compare(name,{});
             assert(lookup251(kind,name).empty());
             continue;
         }
         if(name.at(0)=='L') {
             name.erase(0,1);
-            auto alias=lookup251('L',name);
-            assert(!alias.empty());
+            compare(name,{});
+            auto ref=lookup251('L',name);
+            assert(ref.size()==2);
+            auto alias=alias251(ref);
             if(name.endsWith(".png")) {
                 int prior=stripped;
                 auto& link=indexedLink251(links,name);
@@ -159,6 +197,7 @@ int main(int argc, char** argv) {
         absent = OUString("invalid-locale/");
         absent += name;
         assert(lookup251('I',absent).empty());
+        compare(name,{});
         entry=lookup251('I',name);
         auto data=index.readEntry(entry);
         std::cout.write(reinterpret_cast<const char*>(data.getConstArray()),data.size());
@@ -193,6 +232,10 @@ def run(tmp,z,archive):
     subprocess.run([sys.executable,'-IB',here/'indexed-icons251.py','--source-only',tmp],
                    cwd=tmp,check=True)
     generated=(Path(tmp)/'ImplImageTree251.cxx').read_text()
+    assert generated.count('match251(')==3
+    assert 'return makeUrl(hit.path);' in generated
+    assert generated.count('direct->readEntry(hit.entry)')==2
+    assert 'auto key = direct ? resolved :' in generated
     paths=generated[generated.index('    std::vector<OUString> sPaths;'):
                     generated.index('    return sPaths;')+len('    return sPaths;')]
     program = '#include <iostream>\n'+fixture.replace('LOOKUP',lookup).replace('READER',reader).replace('GENERATED_PATHS',paths)
@@ -254,7 +297,10 @@ with tempfile.TemporaryDirectory() as tmp:
                     z.writestr(prefix+str(mask)+'.png',bytes([mask,i]))
         z.writestr('cmd/ko/sc_1.png',b'localized')
         z.writestr('cmd/1.png',b'plain')
-        z.writestr('links.txt',b'cmd/sc_alias.png cmd/sc_7.png\n'
+        z.writestr('links.txt',b'plain.png other/missing.png\n'
+                   b'long.png cmd/32/'+b'a'*244+b'.png\n'
+                   b'other.png cmd/lc_1.png\n'
+                   b'cmd/sc_alias.png cmd/sc_7.png\n'
                    b'cmd/lc_alias.png cmd/lc_7.png\ncmd/sc_more.png cmd/sc_7.png\n')
     exercise(path)
 
@@ -280,4 +326,14 @@ with tempfile.TemporaryDirectory() as tmp:
     fail=subprocess.run([sys.executable,'-IB',here/'icon-index251.py',path],
                         cwd=tmp,stderr=subprocess.PIPE)
     assert fail.returncode and b'review compact Colibre record' in fail.stderr
+    assert not (Path(tmp)/'icon-index251.hxx').exists()
+
+# The two size bits must never alias the beginning of the target pool.
+with tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)/'alias-overflow.zip'
+    with zipfile.ZipFile(path,'w') as z:
+        z.writestr('links.txt',b''.join(b'x%d.png '%i+b'a'*200+b'%d.png\n'%i for i in range(100)))
+    fail=subprocess.run([sys.executable,'-IB',here/'icon-index251.py',path],
+                        cwd=tmp,stderr=subprocess.PIPE)
+    assert fail.returncode and b'review packed icon alias offsets' in fail.stderr
     assert not (Path(tmp)/'icon-index251.hxx').exists()

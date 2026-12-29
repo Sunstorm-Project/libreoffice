@@ -99,10 +99,21 @@ for (kind,png,prefixes),variants in families.items():
                 mask|=signature
                 v=row[key]
                 if kind==b'L':
+                    # Keep the target's size, even for cross-size links.
+                    # Alias targets need not have a corresponding image.
+                    tag=0
+                    if v.endswith(b'.png'):
+                        for i,pre in enumerate(sizes,1):
+                            if v.startswith(pre):
+                                tag=i
+                                v=v[len(pre):-4]
+                                break
                     if v not in targets:
                         targets[v]=len(aliases)
                         aliases.extend(bytes([len(v)])+v)
-                    v=struct.pack('>H',targets[v])
+                    if targets[v]>=1<<14:
+                        raise ValueError('review packed icon alias offsets')
+                    v=struct.pack('>H',(tag<<14)|targets[v])
                 data.extend(v)
             masks.append(mask)
 if max(len(aliases),len(payloads),len(offsets)-1,len(data),len(directories),
