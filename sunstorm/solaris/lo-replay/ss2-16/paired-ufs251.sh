@@ -47,10 +47,33 @@ if [[ -e "$vm/text-profile251.json" || -e "$vm/phase52" || ${SST251_EXECUTED:-0}
 fi
 mkdir "$dest"
 out=$dest/$app
+unset SST251_FRAME_PATH
+case ${SST251_FRAME_CLOCK-0} in
+    0|1) ;;
+    *) exit 2 ;;
+esac
+observe_input(){
+    local phase=$1 action=$2 input=$3
+    if [[ ${SST251_FRAME_CLOCK-0} == 1 ]]; then
+        local delay=2
+        if [[ $phase == open || $phase == reopen ]]; then delay=37; fi
+        if [[ $action == type_text ]]; then
+            SST251_FRAME_PATH="$out-$phase.clock" python3 keys.py "$vm" "$input" "$delay"
+        else
+            SST251_FRAME_PATH="$out-$phase.clock" python3 mouse.py "$vm" "sendkey $input" wait2
+        fi
+    else
+        "$action" "$input"
+    fi
+}
 type_text(){ python3 keys.py "$vm" "$1" 2; }
 key(){ python3 mouse.py "$vm" "sendkey $1" wait2; }
 io(){
-    python3 symbol-io251.py "$vm" "$app-$1" "$2"
+    if [[ ${SST251_FRAME_CLOCK-0} == 1 && -f "$out-$1.clock" ]]; then
+        python3 symbol-io251.py "$vm" "$app-$1" "$2" "$out-$1.clock"
+    else
+        python3 symbol-io251.py "$vm" "$app-$1" "$2"
+    fi
     if [[ ${SST251_EXECUTED:-0} == 1 ]]; then
         python3 mark-executed251.py "$vm" "$app-$1"
     fi
@@ -91,9 +114,9 @@ run_app(){
     arg=
     if [[ $mode = reopen || $app = draw ]]; then arg=reopen; fi
     io "$mode-start" 0
-    type_text "${marker}SST251_PROFILE_MODE=$profile SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/exercise251.sh $app $arg
+    observe_input "$mode" type_text "${marker}SST251_PROFILE_MODE=$profile SST251_PAINT_BANDS=1 SST251_LINGU_DEMAND=1 SST251_PREVIEW_DISK=1 /bin/ksh /mnt/exercise251.sh $app $arg
 "
-    sleep 35
+    if [[ ${SST251_FRAME_CLOCK-0} == 0 ]]; then sleep 35; fi
     snap "$mode"
     grep -Eiq "$menu" "$out-$mode.ocr" || { echo "Check $mode window"; exit 3; }
 }
@@ -160,17 +183,17 @@ fi
 run_app open
 case $app in
     writer)
-        type_text 'Sunstorm SS2'
+        observe_input edit type_text 'Sunstorm SS2'
         snap edit
-        key ctrl-ret
+        observe_input break key ctrl-ret
         snap break
-        type_text 'Second page'
+        observe_input second type_text 'Second page'
         snap second
         key ctrl-home;;
     calc)
-        type_text $'21\n'
+        observe_input first type_text $'21\n'
         snap first
-        type_text $'=A1*2\n'
+        observe_input formula type_text $'=A1*2\n'
         snap formula
         if [[ ${SST251_ADDIN_PROBE:-0} == 1 ]]; then
             # Separate diagnostic session. Start the provider with an
@@ -199,12 +222,12 @@ case $app in
         key ctrl-home;;
     draw)
         key tab
-        key f2
+        observe_input select key f2
         snap select
         key ctrl-a
         type_text 'Sunstorm SS2'
         key esc
-        key esc;;
+        observe_input home key esc;;
 esac
 navigate(){
     if [[ -n ${SST251_NAV_REFERENCE:-} ]]; then
@@ -219,7 +242,7 @@ navigate down pgdn
 snap down
 if [[ $app = draw ]]; then navigate back pgup; else navigate back ctrl-home; fi
 snap back
-key ctrl-s
+observe_input save key ctrl-s
 snap save
 if [[ $app = draw ]]; then
     finish again

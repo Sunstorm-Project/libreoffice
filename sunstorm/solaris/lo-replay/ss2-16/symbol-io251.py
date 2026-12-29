@@ -4,6 +4,12 @@ from pathlib import Path
 vm=Path(sys.argv[1])
 tag=sys.argv[2]
 limit=int(sys.argv[3])
+clock = Path(sys.argv[4]) if len(sys.argv)==5 else None
+if clock:
+    import frame_clock251
+    if not clock.is_file() or clock.stem!=tag:
+        raise ValueError(('missing or mismatched frame clock',clock,tag))
+
 def prompt(sock):
     data=b''
     while not data.endswith(b'(qemu) '):
@@ -18,6 +24,8 @@ def sample():
         prompt(sock)
         sock.sendall(b'info blockstats\n')
         raw=prompt(sock)
+        if clock:
+            frame_clock251.observe(sock,vm,clock)
     counts=[]
     ufs=(vm/'test-mode.txt').read_text().find('disk_bytes_per_second=4194304')>=0
     for label in [b'hd',b'cd']:

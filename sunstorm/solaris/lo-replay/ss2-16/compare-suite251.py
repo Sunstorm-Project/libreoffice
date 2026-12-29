@@ -215,6 +215,9 @@ def samples(path):
 
 
 def compare(reference, candidate, frame_reference=None, maximized=False, reference_package=None):
+    clock = runpy.run_path(str(Path(__file__).with_name('frame_clock251.py')))
+    if clock['coverage'](reference) != clock['coverage'](candidate):
+        raise ValueError('different framebuffer sampling schedules')
     print('launch policy', *policy['compare']([reference,candidate],apps,reference_package))
     runs = [(vm, counters(vm)) for vm in (reference, candidate)]
     if frame_reference is not None:

@@ -24361,3 +24361,32 @@ after using that inventory. The additional control SHA256 is
 83a85bc2fffd6ba8878762b9391de0e87701a01152efa3131847efe0c898361b
 from the archived 508 desktop, independently identical in 528.
 The new source still needs a SPARC build and integrated measurement.
+
+### 534 — Opt-in SS2 visual response measurements
+
+Use SST251_FRAME_CLOCK=1 with paired-ufs251.sh for both sides of a
+comparison and retain the settled screenshots. From ss2-16 run
+python3 -IB frame_clock251.py CAPTURE. For open and reopen the clock
+starts immediately before sending Return. For typed edits it starts
+at the last key. Draw selection and return to the edited slide use F2
+and the final Escape respectively. Save starts at Ctrl-S. These
+numbers exclude typing earlier characters and include monitor latency.
+The clock samples during the normal input waits and at disk counter
+polls. It saves monotonic times and full RGB hashes, removing each
+temporary PPM. The wait for a quiet disk and the normal screenshot
+and saved-document checks still run independently.
+
+Require two observations of the exact settled RGB image and a change
+from the pre-input screen. Report the first such observation as an
+upper bound on visible response only. A moving caret or changing status
+indicator can leave an unconfirmed result. Do not interpret a visible
+change as proof of input readiness or a durable save. Compare-suite
+rejects mixed sampling schedules or partial phase coverage. Scroll
+timing continues to use the independent visual navigation check.
+
+Run python3 -IB check-frame-clock251.py and bash -n paired-ufs251.sh.
+The host monitor fixture exercised text and control keys, unmeasured
+input, disk counter sampling, transient image removal, missing events,
+time ordering, invalid hashes, unchanged screens and a single match.
+The running 529 trial uses its frozen earlier driver. No visual timing
+for these additional events is claimed from that run.
