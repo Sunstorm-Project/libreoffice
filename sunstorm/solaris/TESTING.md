@@ -25500,3 +25500,24 @@ uno-batch251.py compare passed for control, unwind and shared against
 Shared libuno_cppu.so.3 SHA256
 bc3ba2308d8268e20373c67a5704eeed4f1c0e5253240050bd8210e33e8982ec.
 Combined package, SS2 CPU and paging, and physical checks remain pending.
+
+### Reproducible desktop input for 566
+
+The first integrated replay rejected both 563 input hashes before
+ordering. Three lokhelper diagnostics embedded the temporary directory.
+Map the generated source prefix to the original source root for macro
+expansion in this trial unit alone. Keep the quoted include paths,
+source files, controls and both link comparisons unchanged.
+
+Run check-desktop-batch251.py as in 563. The new routing assertion
+failed on the old recipe and passed after the fix. Rebuild the 37
+pairs under a different root using the same archived profile. Only
+the trial lokhelper.o changed. Check the three diagnostic strings
+in the trial executable against /src/sfx2/source/view/lokhelper.cxx.
+Reuse the 563 selectors and run desktop-runs251.py relink and placement
+on the corrected profile. Both links verified 4912 moved contributions
+and 12963 strong destinations plus weak symbols. The original and
+ordered trial hashes are now
+554e012ddd507e5c5f607522fbe2caf771ae8aa04493ced298b1f6792768122b
+and c69b37fb6b1b117dcc575bfce176e1d7e1d2178b82051e543f9be936a593bc29.
+The independent integrated replay is still required.

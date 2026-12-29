@@ -224,6 +224,10 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                 overlay = private/'normal' if key in private_units else None
                 args = types['command'](table,src,build,None if original else root,
                                         inventory[name],obj,overlay)
+                # Kit diagnostics expand __FILE__ in the generated source.
+                # Match the archived control even across private build roots.
+                if mode=='trial' and key=='lokhelper':
+                    args.insert(1,f"-fmacro-prefix-map={root/'changed'}={src}")
                 if mode=='trial' and inventory[name][0] in xml['stems']:
                     args.insert(1,'-I'+str(root/'reader'))
             with obj.with_suffix('.log').open('xb') as log:

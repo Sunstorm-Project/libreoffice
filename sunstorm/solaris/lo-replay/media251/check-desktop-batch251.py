@@ -204,6 +204,9 @@ with TemporaryDirectory() as tmp:
         name = str(target.relative_to(out/mode))
         key = selected[name]
         stock = key in {Path(k).name for k in xml['stock']}
+        mappings = [a for a in args if a.startswith('-fmacro-prefix-map=')]
+        expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
+        assert mappings == ([expected] if (mode,key)==('trial','lokhelper') else [])
         assert args.count('-ffunction-sections')==int(not stock)
         assert ('-I'+str(out/mode/'reader') in args)==(
             mode=='trial' and key in {Path(k).name for k in xml['stems']})
