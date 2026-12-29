@@ -23789,7 +23789,7 @@ This is a host staging result, without an SS2 launch.
 
 Profile 514 visited the six static initialization routines on every
 launch. In particular 13 regex-related contributions in hostfilter.o
-accounted for 10572 bytes of code observed at startup. That is a code
+accounted for 10356 bytes of code observed at startup. That is a code
 size, not a page count. Leave host policy decisions and the original
 empty regex semantics unchanged, but construct that expression when
 the first enabled rule needs it. Keep the CJK sample name map, icon
