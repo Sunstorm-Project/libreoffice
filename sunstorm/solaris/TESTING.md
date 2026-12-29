@@ -25536,3 +25536,44 @@ inventory are identical. check-panel-addresses251.py reconstructed
 the entire panel with only same-target address changes in data.rel.ro
 (205), PLT (94), GOT (21) and data (2). Keep the indexed Calc reference
 unchanged for this manifest. No guest or physical results yet.
+
+### 567 — Build 566 on a 16 MiB emulated SS2
+
+Repeat 561 with the same Solaris 2.5.1 CDE setup, fresh private
+overlays and 4194304 B/s disk limit. Require the Terminal title
+before typing. Installation halted, with 3226 files verified offline
+and 81733 mapped ranges. Exclude this 64 MiB setup from measurements.
+The known firmware interrupt diagnostic remained at boot. The measured
+guest reported 16 MiB and 8 planes, completed all six launches and
+halted. Both 120-file captures verified. All 31 phases, 17 content
+probes and seven preview checks passed. Against 561, 22 of 25 images
+matched exactly. Writer edit, down and reopen differed only by a
+2 by 16 inverted caret, checked across all three channels.
+
+| Metric | 561 | 567 |
+| --- | ---: | ---: |
+| Guest reads MiB | 993.076 | 1005.379 |
+| Swap reads MiB | 196.816 | 200.078 |
+| Writes MiB | 161.641 | 164.353 |
+| Office CPU s | 83.568 | 82.347 |
+| Major faults | 115952 | 118704 |
+| Peak sampled office RSS KiB | 9568 | 9796 |
+| Peak sampled brk KiB | 3392 | 3376 |
+
+| Application | Reads MiB | Swap reads MiB | Office CPU s | Peak RSS KiB | Host open / save / reopen s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 338.713 | 65.605 | 25.107 | 9796 | 45.781 / 14.670 / 53.807 |
+| Writer | 321.095 | 59.344 | 26.313 | 9712 | 41.762 / 14.656 / 45.791 |
+| Draw | 345.571 | 75.129 | 30.927 | 9220 | 49.796 / 10.646 / 53.810 |
+
+Use frame_clock251.py --sustained and phase-reuse251.py on both
+captures. Writer first edit fell from 36422656 to 32654336 read
+bytes, including 5996544 swap bytes in 567. Host time was 10.759
+then 10.748 seconds. Editing reads fell 6.282 MiB across the suite
+and scrolling reads rose 0.864 MiB. Launches added 16.961 MiB,
+including 3.492 MiB swap and 9.764 MiB installed files. Of the
+latter 9.074 MiB were extra within-phase rereads. Across launches
+soffice.bin alone saw 129523712 of 175038464 bytes reread in the
+same phase, including read-ahead. One comparison cannot establish
+a reproducible change or isolate any one patch. No net paging
+saving demonstrated. No physical hardware validation.
