@@ -24417,7 +24417,7 @@ Both 524 and 529b used the 16 MiB SS2 emulator, Solaris 2.5.1,
 editor separately through save, exit, reopen and exit. All 17 content
 probes matched the indexed reference. The saved Calc file contained
 21 and 42 with the doubling formula, Writer had two paragraphs and
-Draw had 24 paragraphs across three pages. The six launcher logs
+Draw had 24 pages with one paragraph each. The six launcher logs
 collected after measurement confirmed two generated menus for each
 editor. The menu range audit covered 633 Writer, 559 Calc and 475 Draw
 entries per launch. This does not exercise every menu action.
