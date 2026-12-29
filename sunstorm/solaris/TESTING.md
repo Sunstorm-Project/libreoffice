@@ -27380,3 +27380,36 @@ same indexed display expectations, leaving all reference pixels intact.
 The manifest SHA-256 is
 c9a5abc2b837f6cb8bc6f95a2e2f1023cbd01fba2edf5f5cb09f5bce4505ce40.
 Integrated guest and physical checks remain pending.
+
+### 609 — Reuse URL registrations for exact extension predicates
+
+Keep original extension strings in registration order. Link only the
+first spelling of a folded key per type into the URL preference chain.
+For a nonempty string sequence and a current URL index, match every
+requested spelling within one type before emitting its name. Preserve
+the ordinary property reader for empty sequences (zero-extension types
+can match), unindexed requests and other fields. Standard and edited
+directories retain their existing validation and invalidation rules.
+
+Repeat document-batch251.py build with kit 56 docs508 and private services,
+then run check-filter-entry251.sh with SST251_EXTENSION_TEST from
+check-filter-extensions251.py and check-filter-discovery251.sh in routes
+mode with the 608 registry. Compare with the original kit 56 routes
+fixture and cache sources against the same configuration implementation.
+The two isolated source Git diagnostics recurred. The 64-unit batch,
+frame, order and ABI checks passed. Only the five filter library entries
+in the 28-output manifest changed. Ordered SPARC text grew 1232 bytes,
+data and BSS stayed fixed and the file grew from 392296 to 395592 bytes.
+An earlier string arena increased retained host bytes by 1852 and was
+discarded. The original trial also introduced a rejected comparison import.
+
+ASan and UBSan passed 720 ordering keys, mixed spelling, embedded zero,
+empty and non-ASCII keys, copies, failed provider and retry. Compared
+189 suffixes, 12 patterns, uppercase MOV and multi-extension queries
+against complete rows. Warm exact requests opened no provider. Both
+runs retained 9456, 42166 and 42310 cumulative host bytes at directory,
+URL index and first descriptor. Predicate field reads fell from 2212
+to 1476 despite the added warm queries. Media reads stayed at 1110.
+The initial 185 URL reads remain. The SS2 predicate counter combines
+clipboard and extension queries, so this result alone cannot establish
+any saving on the guest. Integrated package and hardware checks pending.

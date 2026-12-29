@@ -6,6 +6,20 @@
 
 static void checkExtensions251()
 {
+    ExtensionIndex251 exact;
+    OUString embedded(u"a\0b", 3);
+    for (auto key : {u"Mov"_ustr, u"MOV"_ustr, u"long-λ"_ustr, embedded, OUString()})
+        exact.add(key, u"one"_ustr, false, 2);
+    exact.add(u"mov"_ustr, u"two"_ustr, true, 2);
+    std::vector<OUString> found;
+    exact.each(u"mov"_ustr, [&](auto const& name) { found.push_back(name); });
+    assert((found == std::vector<OUString>{u"two"_ustr, u"one"_ustr}));
+    found.clear();
+    exact.subset({u"MOV"_ustr, u"Mov"_ustr, embedded, OUString(), u"long-λ"_ustr}, found);
+    assert((found == std::vector<OUString>{u"one"_ustr}));
+    found.clear();
+    exact.subset({u"mov"_ustr, u"mov"_ustr}, found);
+    assert((found == std::vector<OUString>{u"two"_ustr}));
     ExtensionIndex251 index;
     CacheItemRegistration reference;
     auto add = [&](OUString const& ext, OUString const& type, bool preferred) {
@@ -13,7 +27,7 @@ static void checkExtensions251()
         auto& types = reference[key];
         if (std::find(types.begin(), types.end(), type) == types.end())
             types.insert(preferred ? types.begin() : types.end(), type);
-        index.add(key, type, preferred, 185);
+        index.add(ext, type, preferred, 185);
     };
     auto check = [&](ExtensionIndex251 const& copy) {
         for (auto const& [ext, expected] : reference)

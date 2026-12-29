@@ -135,6 +135,12 @@ int main()
     cache.loadURL251();
     assert(cache.opens == openedCount && properties() == base && cache.reads == 0);
     for (const auto& entry : cache.m_lTypes) assert(entry.second.pendingType251());
+    for (auto const* query : {&ods, &multiple})
+    {
+        assert(cache.matchTypeField251(*query, matched));
+        assert(matched == coldMatches[query == &ods ? 0 : 3]);
+        assert(cache.opens == openedCount);
+    }
     const auto first = cache.m_lTypes.begin()->first;
     cache.ensureType251(first);
     const auto selected = __sanitizer_get_current_allocated_bytes() - start;
@@ -183,10 +189,28 @@ int main()
     assert(suffixes.size() == 189 && patterns == cache.m_lURLPattern2Types);
     auto actual = cache.m_lURLPattern2Types.begin();
     for (const auto& pair : patterns) assert((actual++)->first == pair.first);
+    const auto warmOpens = cache.opens;
+    auto checkExact = [&](const Sequence<OUString>& wanted) {
+        css::beans::NamedValue query{PROPNAME_EXTENSIONS, css::uno::Any(wanted)};
+        std::vector<OUString> expected;
+        for (const auto& name : cache.getItemNames(URLProbe251::E_TYPE))
+            if (complete.at(name).matches(std::span(&query, 1), true))
+                expected.push_back(name);
+        assert(cache.matchTypeField251(query, matched));
+        assert(matched == expected && cache.opens == warmOpens);
+    };
+    checkExact({u"MOV"_ustr});
     for (const auto& [ext, expected] : suffixes) {
+        checkExact({ext});
         std::vector<OUString> found;
         cache.m_lExtensions2Types.each(ext, [&](auto const& key) { found.push_back(key); });
         assert(found == expected);
+    }
+    for (const auto& [name, row] : complete) {
+        Sequence<OUString> fields;
+        row.getValue(PROPNAME_EXTENSIONS) >>= fields;
+        if (fields.getLength() > 1)
+            checkExact(fields);
     }
     std::printf("Type directory, URL index and first descriptor %zu %zu %zu\n", directory, retained, selected);
     std::printf("URL directory %zu bytes, %zu suffixes, %zu patterns, %u selected rows\n",

@@ -144,6 +144,17 @@ bool FilterCache::matchTypeField251(const css::beans::NamedValue& prop,
     if (m_eFillState & E_CONTAINS_STANDARD)
         return false; // Preserve standard and legacy directory merge rules.
 
+    if (prop.Name == PROPNAME_EXTENSIONS && (m_eFillState & E_URL_INDEX251))
+    {
+        css::uno::Sequence<OUString> requested;
+        if ((prop.Value >>= requested) && requested.hasElements())
+        {
+            std::vector<OUString> matches;
+            m_lExtensions2Types.subset(requested, matches);
+            keys.swap(matches);
+            return true;
+        }
+    }
     const auto revision = m_typeRevision251;
     auto names = getItemNames(E_TYPE);
     const css::uno::Sequence<OUString> field{prop.Name};

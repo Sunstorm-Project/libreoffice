@@ -25,11 +25,11 @@ def adapt(header, code):
     });
 
 '''),
-        ('            std::vector<OUString>& lTypesForExtension', '\n        }',
+        ('            OUString sNormalizedExtension = rExt.toAsciiLowerCase();', '\n        }',
          ['m_lExtensions2Types[sNormalizedExtension]', '::std::find(',
           'lTypesForExtension.insert(lTypesForExtension.begin(), sType);',
           'lTypesForExtension.push_back(sType);'],
-         '            m_lExtensions2Types.add(sNormalizedExtension, sType, bPreferred, m_lTypes.size());')]:
+         '            m_lExtensions2Types.add(rExt, sType, bPreferred, m_lTypes.size());')]:
         if code.count(begin) != 1:
             raise ValueError(begin)
         start = code.index(begin)
