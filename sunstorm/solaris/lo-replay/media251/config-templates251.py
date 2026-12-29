@@ -139,10 +139,89 @@ def sibling_templates(files):
     if (frame.insert) {''')
 
 
+def directories(files):
+    # Each directory has unique keys. Stop at equality, including on
+    # borrowed leaf names. Unrelated comparators retain lower_bound.
+    files['config_map.hxx'] = change(files['config_map.hxx'], '''        if (a.size() == b.size())
+            return a < b;
+        else
+            return a.size() < b.size();''', '''        return compare251(a,b) < 0;
+    }
+    static int compare251(std::u16string_view a, std::u16string_view b)
+    {
+        if (a.size() == b.size()) return a.compare(b);
+        return a.size() < b.size() ? -1 : 1;''')
+    h = files['member-directory251.hxx']
+    h = change(h, '    template<class Query> size_t lower(const Query& key) const {', '''    struct Position { size_t slot; bool found; };
+    template<class Query> Position locate(const Query& key) const {
+        if constexpr (requires { Less::compare251(rows[0]->first,key); }) {
+            size_t first = 0, last = rows.size();
+            while (first < last) {
+                const auto mid = first + (last-first)/2;
+                const auto order = Less::compare251(rows[mid]->first,key);
+                if (!order) return {mid,true};
+                if (order < 0) first = mid+1;
+                else last = mid;
+            }
+            return {first,false};
+        } else {
+            const auto i = lower(key);
+            return {i,matches(i,key)};
+        }
+    }
+    template<class Query> size_t lower(const Query& key) const {''')
+    h = change(h, 'owner->lower(item->first)', 'owner->locate(item->first).slot')
+    h = change(h, '''        size_t i = lower(key);
+        return matches(i,key) ? rows[i] : nullptr;''', '''        auto [i,found] = locate(key);
+        return found ? rows[i] : nullptr;''')
+    h = change(h, '''        size_t i = lower(key);
+        iterator result(this,i);
+        if (!matches(i,key)) result.item = nullptr;''', '''        auto [i,found] = locate(key);
+        iterator result(this,i);
+        if (!found) result.item = nullptr;''')
+    h = change(h, '''        size_t i = lower(value.first);
+        bool added = !matches(i,value.first);''', '''        auto [i,found] = locate(value.first);
+        bool added = !found;''')
+    files['member-directory251.hxx'] = change(h, '''            i = lower(key);
+        return (matches(i,key) ? rows[i] : add(i,Item(key,Value{})))->second;''', '''        {
+            auto [slot,found] = locate(key);
+            return (found ? rows[slot] : add(slot,Item(key,Value{})))->second;
+        }
+        return (matches(i,key) ? rows[i] : add(i,Item(key,Value{})))->second;''')
+    # The map already caches a stable entry. Resolve deferred branches
+    # before consulting it. Never retain a borrowed view or cache a miss.
+    files['nodemap.hxx'] = change(files['nodemap.hxx'],
+        '    mutable NodeMapImpl::value_type* maCache;', '''    NodeMapImpl::value_type* cached251(std::u16string_view name) const;
+    mutable NodeMapImpl::value_type* maCache;''')
+    files['nodemap.cxx'] = change(files['nodemap.cxx'], '''    if (!maCache || maCache->first != name)
+    {
+        auto it = maImpl.find(name);
+        maCache = it == maImpl.end() ? nullptr : &*it;
+    }
+    if (!maCache) return {};
+    auto& ref = maCache->second;''', '''    auto entry = cached251(name);
+    if (!entry) return {};
+    auto& ref = entry->second;''')
+    files['nodemap.cxx'] = change(files['nodemap.cxx'], 'void NodeMap::cloneInto', '''NodeMap::value_type* NodeMap::cached251(std::u16string_view name) const
+{
+    if (!maCache || std::u16string_view(maCache->first) != name) {
+        auto it = maImpl.find(name);
+        maCache = it == maImpl.end() ? nullptr : &*it;
+    }
+    return maCache;
+}
+
+void NodeMap::cloneInto''')
+    files['node.cxx'] = change(files['node.cxx'], '''    auto i = members.maImpl.find(name);
+    if (i == members.maImpl.end()) return {};''', '''    auto i = members.cached251(name);
+    if (!i) return {};''')
+
+
 def apply(root):
     files = {name: (root/name).read_text() for name in
              ('data.hxx', 'data.cxx', 'components.cxx', 'xcsparser.cxx', 'xcuparser.cxx',
-              'xcsparser.hxx', 'xcuparser.hxx', 'nodemap.hxx', 'member-directory251.hxx')}
+              'xcsparser.hxx', 'xcuparser.hxx', 'nodemap.hxx', 'member-directory251.hxx',
+              'config_map.hxx', 'node.cxx', 'nodemap.cxx')}
     h = change(files['data.hxx'], '    std::map<OUString,std::pair<OUString,int>> pending251;',
                '''private:
     std::map<OUString,std::pair<OUString,int>> pendingTrees251;
@@ -193,6 +272,7 @@ public:
     auto const& templateName = hasNodeType ? explicitTemplate251 : set->getDefaultTemplateName();
     if (hasNodeType && !set->isValidTemplate(templateName)) {''')
     insertion_positions(files)
+    directories(files)
     parser_storage(files)
     sibling_templates(files)
     for name, code in files.items():

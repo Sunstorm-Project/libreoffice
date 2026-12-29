@@ -25360,3 +25360,31 @@ soffice.bin for 618496. These include read-ahead. Aggregate reads
 at startup fell from 653.889 to 646.652 MiB. The small differences
 in one comparison cannot establish a repeatable speedup. Severe
 paging persists and the first-use substitution probe remains separate.
+
+### 562 — Shared registry directory lookups
+
+Use the existing single-entry NodeMap cache for borrowed leaf names
+after ensuring deferred branches. Keep frozen-value ownership and
+provider detachment at the caller. Use length then UTF-16 order and
+stop at equality in the unique-key directory. Keep insertion ranks on
+misses. Directory growth stays unchanged. Growing by half after 32
+would save just 26 pointers across the two replayed sets at the cost
+of extra reallocations.
+
+Run python3 -IB check-config-templates251.py with config508 and the
+560 registry. ASan and UBSan passed with 50000 directory operations,
+8000 intervening edits, 512 nested frames, failure on an already
+cached key, deletion, replacement and transfer. Against lower_bound
+plus the reverse comparison, one successful search per installed
+name took 1697 versus 2176 comparisons for 243 filters and 1233
+versus 1596 for 185 types. These are host replay counts.
+
+Use the 557 build procedure with kit39 and 560 services. The independent
+31-unit build and document-batch251.py produced identical SPARC candidates
+8b285c2ceda14c707f888fcc43e62d3d7d97c9bcb15098b146c7b6868a7994d0.
+All four interfaces matched 560 and shared matched ordered. Only the
+five configuration outputs changed among 23. Shared and ordered text
+fell from 347864 to 346848 bytes. verify_services checked 4349 frames.
+Reviewed pair 15f553d524bc1f9b4b11bc9593ea0d3a774c3400f5334aa25fe430c869853a62.
+Include in the next combined guest run. No measured RAM or paging
+savings, guest qualification or physical tests for this change yet.

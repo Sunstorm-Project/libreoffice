@@ -289,7 +289,17 @@ int main() {
         catch(const std::runtime_error&) {}
         data.fail=false;
         assert(parent.groupLeaf251(u"lazy",true)->layer==4 && data.accesses==2);
+        data.fail=true;
+        try { parent.groupLeaf251(u"lazy",true); assert(false); }
+        catch(const std::runtime_error&) {}
         members.owner251=nullptr;
+        members.erase(u"lazy");
+        assert(!parent.groupLeaf251(u"lazy",true).is());
+        members[OUString(leaf)]=make(31);
+        assert(parent.groupLeaf251(leaf,true)->layer==31);
+        members.exchange251(children);
+        assert(!parent.groupLeaf251(leaf,true).is());
+        assert(children.findNode(32,OUString(leaf))->layer==31);
         puts("group leaf views, frozen defaults, provider detachment and lazy retry passed");
     }''')
 if sys.argv[2:3] == ['--leaves'] and len(sys.argv) == 4:
@@ -326,6 +336,10 @@ struct ProbeFrames {
 };
 struct CountLess: LengthContentsCompare {
     static inline unsigned calls;
+    static int compare251(std::u16string_view a,std::u16string_view b) {
+        ++calls;
+        return LengthContentsCompare::compare251(a,b);
+    }
     bool operator()(const OUString& a, const OUString& b) const {
         ++calls;
         return LengthContentsCompare::operator()(a,b);
@@ -384,6 +398,21 @@ int main() {
         assert(directory.at251(u"shared",hint)!=frozen && frozen->frozen);
         std::puts("512 nested frames and 8000 intervening edits passed");
         auto compare=[](std::initializer_list<OUString> names){
+            std::vector<OUString> sorted(names);
+            std::sort(sorted.begin(),sorted.end(),LengthContentsCompare{});
+            sorted.erase(std::unique(sorted.begin(),sorted.end()),sorted.end());
+            MemberDirectory251<OUString,int,CountLess> index;
+            for(const auto& k:sorted) index[k]=1;
+            CountLess::calls=0;
+            for(const auto& k:names) {
+                auto pos=std::lower_bound(sorted.begin(),sorted.end(),k,CountLess{});
+                assert(pos!=sorted.end() && !CountLess{}(k,*pos));
+            }
+            auto original=CountLess::calls;
+            CountLess::calls=0;
+            for(const auto& k:names) assert(index.find(k)!=index.end());
+            assert(CountLess::calls<original);
+            std::printf("%zu hits, name comparisons %u -> %u\\n",names.size(),original,CountLess::calls);
             MemberDirectory251<OUString,int,CountLess> normal,hinted;
             unsigned plain=0,reused=0;
             int i=0;
