@@ -24195,3 +24195,36 @@ bee7d281b555635b0f1c8e77297bf245659f1085ce8c6446099003ab3a380743.
 Control, unwind, shared and ordered imports, exports and dependencies
 matched build 523. Service validation passed. Ordered .text grew from
 347844 to 348500 bytes. This is a link check only.
+
+### 528 — Integrated configuration, lookup and menu package
+
+Source 4f584ad5dbe877989c8c591b1ae1f8eb6732af2b, kit manifest
+29ed1cab8adf48e579391679cff611c71fb9be5763a9ff66339757179ef362f5.
+The preliminary editor build rejected placement from 523 as expected.
+Use desktop-runs251.py refresh with the 512 reference, unordered links
+and verified 514 profile, then relink and placement. Replaying those
+receipts in the full build verified 73879 trial text spans and 39299
+constant spans. Transfer archive SHA256
+ba691089bff8eceafe648b51f0fee5635e1d17d89a7f96cbcf3647999ca9dcc0.
+
+After startup-batch251.py combined, the first suite-stage251.py attempt
+timed out in the host Writer stand-in at eight seconds. check-launch251.py
+passed against 523. A complete repeat of suite-stage251.py on the same
+inputs passed with unchanged limits, including launcher failure paths,
+6597 fixed class pointers and 2873 relative branches in 11 libraries
+at two load biases. No cause was isolated for the first timeout.
+
+Package manifest SHA256
+9ee0a9bc8dcf9430c60a9af34b129768bbeb61e046fab338de3d6671da35ca05.
+Rechecked all 3226 files with shasum and package-ufs251.py --iso.
+The launcher scripts, native plugin and plain stage plugin matched 523
+byte for byte. display-colors251.py was unchanged. Added this receipt
+to the existing indexed palette selection. Checked rejection before
+and selection after, missing and unknown receipts, plus all 17 probes
+on archived 524 frames. No new expected pixels were sampled from 528.
+
+For the integrated run keep all 524 settings. The first Draw invocation
+opens a copy of pages.odg. After the final measured exit, collect
+stockMenu251 lines from /var/tmp/lo251.*/log over serial. The installed
+exercise script omits this header from its trace filter. The matching
+XML byte counts are 36055 for Calc, 42440 for Writer and 30637 for Draw.
