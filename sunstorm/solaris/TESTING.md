@@ -26114,3 +26114,69 @@ in data.rel.ro (234), PLT (146), GOT (21) and data (2). Both launchers
 were unchanged. All 3226 files present, 69 changed. Manifest SHA-256
 550cb07631493f5cf8c84f998c76109c82c3fc1121b1a0c34d4c4d091071c8c4.
 Guest and hardware performance remain unmeasured for this package.
+
+### 582 — Private C++ call names in a temporary package
+
+From media251, run against both the 566 and 573 packages with their
+corresponding lookup inputs.
+
+    python3 -IB private-calls251.py "$suite/final" "$inputs/desktop/lookup" \
+        "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+
+The early 203 experiment disturbed symbol locality. Here require the
+same full SysV ELF hash for each replacement, including lookups that
+miss the executable and continue into another library. Keep dynamic
+symbol indices, bucket chains, version rows and addresses unchanged.
+Preserve pinned strings and check every decoded symbol after repacking.
+Verify all bytes outside name offsets and the dynamic string table.
+Reject duplicate destinations, existing names, unknown sources and
+changed loader hashes. These four negative cases passed on 573.
+The generator also found a second distinct name for a reserved result.
+
+Scan every packaged ELF, restrict definitions to strong unversioned
+desktop functions imported only by bundled lo.so clients, and exclude
+matching native symbols and literal references. Check the desktop and
+library dependency closure before and after in a disposable copy.
+Standalone programs cannot provide definitions to the desktop. The
+separate regview and gengal.bin require libgcc_s.so.1, absent from
+the supplied SDK directories and package. They are outside this
+runtime check. Neither the launcher nor a guest runs this experiment.
+
+Both packages had 244 ELF images, 10909 distinct replacements in the
+executable and 79 libraries, and 234 office images with 16 SDK
+dependencies in check-program251.py. The 4 KiB pages containing
+dynamic symbol names fell from 254 to 137 in soffice.bin, 124 to 66
+in Writer, 119 to 72 in Calc and 80 to 39 in Draw. File sizes did not
+change. All 60 desktop and editor lookup comparisons were equal or
+better with identical symbol probe sequences. Model every byte of
+each matched name touched in a historical interval. On 573 across 907
+intervals the desktop 4 KiB visit sums fell from 6935 to 5171 for
+Calc, 6364 to 4682 for Writer and 6427 to 4854 for Draw. These are
+page sets and modeled visits, not RAM, faults or disk savings.
+
+This changes the private C++ ABI. Never mix individual files with the
+original package. External clients and constructed name lookups cannot
+be ruled out by a static scan. Retain the original integrated package
+and all existing prebinding checks. A separate whole-package trial
+needs original-to-private binding verification, optional first and
+repeat use and a new SS2 workload before considering adoption.
+
+For an isolated SS2 trial use the verified 581 package and corresponding
+trace and SDK. Exclude the transitive library dependencies of standalone
+programs as well as their direct symbols. The trial output is separate
+from the sealed source, with a complete manifest and unchanged modes.
+
+    python3 -IB private-calls251.py "$suite/final" "$inputs/desktop/lookup" \
+        "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib" --output "$trial" \
+        --source-sha256 550cb07631493f5cf8c84f998c76109c82c3fc1121b1a0c34d4c4d091071c8c4
+    python3 -IB check-private-calls251.py "$suite/final" "$trial" \
+        "$sdk/dt/lib" "$sdk/openwin/lib" "$sdk/lib"
+
+All three package replays verified 23714 imports against 10909 desktop
+functions. On 581 the same page counts held. Host launcher checks passed.
+The saved trial passed independent manifest and dependency checks, exact
+reconstruction and four damaged name maps. Substituting the old Writer,
+Calc, Draw, VCL plugin or PDF filter library individually failed the
+binding check. Trial manifest SHA-256
+e5c54c6e15a12d60dfca297e182082bc2fcc8d16bf83a9fc1486b44ea65b4b6f.
+No guest or hardware result for this trial yet.
