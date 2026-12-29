@@ -74,3 +74,30 @@ with TemporaryDirectory() as scratch:
                         *(['-DTRIAL'] if folder==out else []),
                         '-I'+str(out),here/'check-xstor-access251.cxx','-o',out/'access'],check=True)
         subprocess.run([out/'access'],check=True)
+
+    for folder in (src,out):
+        text = (folder/'owriteablestream.cxx').read_text()
+        start = 'static void writeBlock251(' if folder==out else 'static void CopyInputToOutput('
+        copy = part(start, 'bool PackageEncryptionDataLessOrEqual')
+        fill = part('void OWriteStream_Impl::GetFilledTempFileIfNo(',
+                    'uno::Reference< io::XStream > OWriteStream_Impl::GetTempFileAsStream()')
+        a = text.index('    {',text.index('== embed::ElementModes::SEEKABLEREAD )'))
+        probe = text[a:text.index('        uno::Reference< io::XInputStream > xInStream = GetTempFileAsInputStream();',a)]
+        start = text.index('            if ( !m_oTempFile.has_value()', text.index('else if ( !m_bHasInsertedStreamOptimization )'))
+        write = text[start:text.index('            // if the stream exists', start)]
+        (out/'streams.inc').write_text('namespace package {\n'+copy+'}\n'+fill+
+            'void OWriteStream_Impl::seekable()\n'+probe+'''
+        if (!m_xCacheStream.is() && !m_oTempFile.has_value())
+            FillTempGetFileName();
+    }
+    void OWriteStream_Impl::openWrite(){
+        uno::Reference<io::Memory> xStream;
+''' + write + '''
+        assert(xStream.is()==m_xCacheStream.is());
+    }
+''')
+        subprocess.run(['clang++','-std=c++20','-O1','-Wall','-Wextra','-Werror',
+                        '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                        *(['-DTRIAL'] if folder==out else []),
+                        '-I'+str(out),here/'check-xstor-stream251.cxx','-o',out/'streams'],check=True)
+        subprocess.run([out/'streams'],check=True)

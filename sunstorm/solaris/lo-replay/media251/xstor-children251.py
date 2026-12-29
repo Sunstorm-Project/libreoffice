@@ -2,6 +2,7 @@
 """Generate a consistent private storage header for every xstor unit."""
 from pathlib import Path
 import shutil
+import runpy
 
 
 def once(text, before, after):
@@ -74,6 +75,7 @@ static auto childName251(Map& m_aChildrenMap, const OUString& rName, bool m_bRep
                 children.erase(key);''')
     source.write_text(element_kind(header, guarded_directory(header, directory(text))))
     stream_init(dest)
+    runpy.run_path(str(Path(__file__).with_name('xstor-stream251.py')))['apply'](dest)
 
 
 def directory(text):

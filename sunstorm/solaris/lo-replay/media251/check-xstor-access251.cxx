@@ -104,7 +104,16 @@ struct Stream {
     int opens=0;
     uno::Reference<io::XStream> m_xCacheStream;
     struct Temp {bool has_value()const{return false;}} m_oTempFile;
-    void GetFilledTempFileIfNo(uno::Reference<io::XStream>){assert(false);}
+    bool fail=false;
+    int spills=0;
+    io::XStream disk;
+    void GetFilledTempFileIfNo(uno::Reference<io::XStream> input){
+        assert(input.p==backing && !input->position);
+        ++spills;
+        if(fail)throw uno::RuntimeException();
+        m_xCacheStream.p=nullptr;
+        backing=&disk;
+    }
     io::XStream* GetTempFileAsStream(){++opens;return backing;}
 };
 struct OWriteStream {
@@ -115,7 +124,10 @@ struct OWriteStream {
     void CheckInitOnDemand();
     void CheckInitOnWriteDemand(int);
     void bindStreams251();
-    void DeInit(){assert(false);}
+    void DeInit(){
+        m_xInStream.p=m_xOutStream.p=m_xSeekable.p=nullptr;
+        m_bInitOnDemand=true;
+    }
 };
 #include "access.inc"
 template<class Error,class F> void raises(F f){
@@ -178,6 +190,41 @@ int main(){
         assert(stream.position==19 && !w.m_bInitOnDemand && !w.m_nInitPosition);
         for(int i=0;i<4096;++i)init();
         assert(backend.opens==5);
+    }
+    for(int size:{13,14,65536}){
+        OWriteStream w;
+        Stream s;
+        io::XStream cache;
+        s.backing=s.m_xCacheStream.p=&cache;
+        w.m_pImpl=&s;
+        w.CheckInitOnWriteDemand(size);
+        assert(w.m_xSeekable->position==19);
+#ifdef TRIAL
+        assert(s.spills==(size>13));
+        assert(w.m_xSeekable.p==(size>13 ? &s.disk : &cache));
+        w.CheckInitOnWriteDemand(14);
+        assert(s.spills==1 && w.m_xSeekable.p==&s.disk && s.disk.position==19);
+#else
+        assert(s.spills==0);
+#endif
+    }
+    {
+        OWriteStream w;
+        Stream s;
+        io::XStream cache;
+        s.backing=s.m_xCacheStream.p=&cache;
+        w.m_pImpl=&s;
+        w.CheckInitOnDemand();
+        s.fail=true;
+        raises<uno::RuntimeException>([&]{w.CheckInitOnWriteDemand(14);});
+#ifdef TRIAL
+        assert(cache.position==19);
+        s.fail=false;
+        w.CheckInitOnWriteDemand(14);
+        assert(s.spills==2 && s.disk.position==19);
+#else
+        assert(cache.position==0);
+#endif
     }
     std::puts("Storage type, wrapped errors and deferred stream binding passed");
 }

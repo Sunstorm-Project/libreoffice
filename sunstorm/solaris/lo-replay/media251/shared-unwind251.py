@@ -119,7 +119,7 @@ def stage_order(folder, program, ordered, image, elf, require):
         'libstocserviceslo.so': 'c11ebc55f2679409f79db7aa55dd5bb33cdfb8f1959417a6ea36c91c93608834',
         'libucb1.so': '0d4882ac0f3ddd7c15f5a0d795fcf5f5c9a365ea8ded04528b7325b77cd6d13d',
         'libucpfile1.so': '2f61cd1e7d276c25cffbead6ee63705fb29c8bfa56bedc6b91a5d2c7fdb29c36',
-        'libxstor.so': '22e69d5be3d82bb6b8147040543d7c0e6606079de04b16ba2b8dbe9c6ddb9e32',
+        'libxstor.so': 'dfb8486bda88e7824520d5242689300225f79a5ad07cb3f6d7099cc51a9186bc',
     }
     require(set(ordered) == digests.keys(), 'document coverage')
     for name in ordered:

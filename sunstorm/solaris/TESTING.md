@@ -26362,3 +26362,43 @@ Do not mix files from these packages. Both checks used the same
 These are cross-build, file and host replay results. Working set,
 latency, CPU, paging and display behavior remain pending on both
 emulated and physical targets.
+
+### 587 — Package entry lifetime and temporary stream handoff
+
+Build the xstor overlay through document-objects251.py. Rebuild all
+nine private storage units together because the stream no longer keeps
+a second reference for seeking. The captured 141 source differs from
+the matching upstream owriteablestream.cxx only by the 8192-byte copy
+block in package-buffers.py. Review the region hashes in xstor-stream251.py
+when either source changes.
+
+Run check-xstor-children251.py on package/source/xstor with that block
+change applied. The ASan and UBSan fixtures compare the old and generated
+methods with counted stream adapters. The generated code opens a fresh
+seekable source once instead of twice. A repeat reuses the backing store.
+Creating a missing writable entry also opens the provider once. An existing
+writable entry retains its deferred materialization and existence check.
+Missing read entries still fail. The memory threshold stays at 30000.
+
+For a one-byte entry the peak sum of live sequence lengths fell from
+30001 to 1. For 64001 bytes through XInputStream it fell from 38193
+to 30001 because the first buffer is released before copying the tail.
+These counts exclude backing store, allocator capacity and stack buffers.
+A ByteReader returning at most 37 bytes per call reproduced truncation
+at 30038 bytes in the control. The new loop preserved all 64001 bytes.
+The control also skipped the spill check on first deferred write and
+lost the cursor on copy failure. The candidate checked the first write
+at the limit and beyond, restored position on failure and allowed retry.
+The fixture covered 11 lengths on each input path, a missing provider
+entry, wrong-password propagation, malformed counts, tail read failure,
+short writes at three offsets and successful retry. Directory, rename,
+nested locking, revert and repeated stream binding checks passed.
+
+Repeat the private-batch251.sh and document-batch251.py build from 584
+with kit 47 reference inputs. Compare the 28-file change manifest with
+586 and verify interface() for control, unwind, shared and ordered links.
+Only the five xstor paths changed. Ordered libxstor.so grew by 208 bytes
+to 531388. stage_order accepted the seven matching libraries and rejected
+the opposite pair with both pins. New xstor pair SHA-256
+dfb8486bda88e7824520d5242689300225f79a5ad07cb3f6d7099cc51a9186bc.
+Full suite assembly and guest and physical I/O measurements remain pending.
