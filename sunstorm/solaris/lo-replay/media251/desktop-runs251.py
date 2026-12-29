@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Exchange equal-byte runs of hot sections without moving intervening code."""
+"""Exchange equal-byte groups of sections without moving pinned or split code."""
 from bisect import bisect_left
 from collections import defaultdict
 import json
@@ -35,7 +35,7 @@ def distant_pairs(peers):
             yield min(i,j), max(i,j)
 
 
-def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacancies=False):
+def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacancies=False, grouped=False):
     # Interval sets on both affected pages have a constant union. A change
     # in the intersection therefore gives the exact change in page visits.
     positions = defaultdict(list)
@@ -65,6 +65,27 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacanc
                 pinned[(base+delta)//4096] |= mask
         base += rows[item][1]
 
+    # A slot permutation is only a search view. Consider nonadjacent
+    # inputs with similar execution windows inside each movable span.
+    # Never cross a page edge, a pinned slot or an unobserved input
+    # when using a transferred profile.
+    slots_by_rank = {}
+    if grouped:
+        for slots in positions.values():
+            start = 0
+            while start < len(slots):
+                stop = start+1
+                while stop < len(slots) and slots[stop] == slots[stop-1]+1:
+                    stop += 1
+                span = slots[start:stop]
+                if len(span) > 2:
+                    ranked = sorted(span, key=lambda slot: activity.get(order[slot], 0))
+                    slots_by_rank.update(zip(span,ranked))
+                start = stop
+
+    def item_at(rank):
+        return order[slots_by_rank.get(rank, rank)]
+
     buckets = defaultdict(list)
     for page, slots in positions.items():
         for index, start in enumerate(slots):
@@ -72,7 +93,7 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacanc
             for step, last in enumerate(slots[index:index+count]):
                 if last != start + step:
                     break
-                item = order[last]
+                item = item_at(last)
                 bits = activity.get(item, 0)
                 if vacancies and step and bool(bits) != bool(mask):
                     break
@@ -84,7 +105,7 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacanc
         mask = pinned[page]
         for slot in positions[page]:
             if not start <= slot < end:
-                mask |= activity.get(order[slot], 0)
+                mask |= activity.get(item_at(slot), 0)
         return mask
 
     changes = {}
@@ -139,8 +160,14 @@ def refine(rows, order, activity, blocks, fixed, count, *, distant=False, vacanc
         if a in taken or b in taken:
             continue
         taken.update((a-1,a,a+1,b-1,b,b+1))
-        replacements[lo] = (hi,order[first:last])
-        replacements[first] = (last,order[lo:hi])
+        # Commit only the exchanged inputs. Preserve the relative order
+        # of all other inputs and the exact byte length of each span.
+        left = sorted(slots_by_rank.get(k,k) for k in range(lo,hi))
+        right = sorted(slots_by_rank.get(k,k) for k in range(first,last))
+        for outgoing,incoming in ((left,right),(right,left)):
+            for k in outgoing:
+                replacements[k] = (k+1, [])
+            replacements[outgoing[0]] = (outgoing[0]+1,[order[k] for k in incoming])
     result = []
     i = 0
     while i < len(order):
@@ -292,6 +319,9 @@ def arrange(reference, current, guest, output):
         for distant in (False, False, True):
             order = refine(rows, order, activity, enriched, fixed, 3,
                            distant=distant, vacancies=True)
+    for distant in (False, True):
+        order = refine(rows, order, activity, enriched, fixed, 3,
+                       distant=distant, grouped=True)
     validate(rows, order, blocks, phases)
     # Keep absent selectors in their original positions for future builds.
     for slot,item in enumerate(order):

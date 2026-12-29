@@ -8,7 +8,7 @@ ops = runpy.run_path(str(Path(__file__).with_name('desktop-runs251.py')))
 refine, augment = ops['refine'], ops['augment']
 
 
-def verify(sizes, blocks, phases, fixed, rounds, distant=0, *, vacancies=False):
+def verify(sizes, blocks, phases, fixed, rounds, distant=0, *, vacancies=False, grouped=False):
     base = 4096
     rows = []
     for size in sizes:
@@ -44,7 +44,7 @@ def verify(sizes, blocks, phases, fixed, rounds, distant=0, *, vacancies=False):
 
     before = counts(order)
     for step in range(rounds+distant):
-        order = refine(rows,order,activity,wide,fixed,3,distant=step >= rounds, vacancies=vacancies)
+        order = refine(rows,order,activity,wide,fixed,3,distant=step >= rounds, vacancies=vacancies, grouped=grouped)
         assert sorted(order) == list(range(len(rows)))
         after = counts(order)
         assert all(x <= y for x,y in zip(after,before,strict=True))
@@ -65,6 +65,16 @@ assert verify([4096]*4, {i:{0:v} for i,v in enumerate((1,1,2,2))},
 assert verify([3072,512,512,3072,1024],
               {i:{0:mask} for i,mask in enumerate([1,2,2,2,1])},
               phases,{0,3},1) == [0,4,3,1,2]
+# Neither half of the 1024-byte group is adjacent to the other.
+# The 256-byte section in the middle must stay on its original page.
+sizes = [2816,512,256,512,3072,1024]
+blocks = {i:{0:v} for i,v in enumerate((1,2,1,2,2,1))}
+assert verify(sizes,blocks,phases,{0,4},1) == list(range(6))
+assert verify(sizes,blocks,phases,{0,4},1,grouped=True) == [0,5,2,4,1,3]
+assert verify(sizes,blocks,phases,{0,2,4},1,grouped=True) == list(range(6))
+# A missing observation cannot be crossed or used as spare space.
+del blocks[2]
+assert verify(sizes,blocks,phases,{0,4},1,grouped=True) == list(range(6))
 # Only an unobserved pair of sections can accommodate input 1. The
 # ordinary pass cannot move it. The fixed occupants must remain in place.
 sizes = [3072,1024,3072,512,512]
@@ -97,9 +107,11 @@ for _ in range(12):
     blocks = {i:{0:1<<rng.randrange(279),size-4:1<<rng.randrange(279)}
               for i,size in enumerate(sizes) if rng.randrange(6)}
     verify(sizes,blocks,phases,{2,5,9},3)
+    verify(sizes,blocks,phases,{2,5,9},3,1,grouped=True)
     verify(sizes,blocks,phases,{2,5,9},3,1,vacancies=True)
 for _ in range(4):
     sizes = [512]*360
     blocks = {i:{0:1<<rng.randrange(279)} for i in range(len(sizes))}
     verify(sizes,blocks,phases,{11,30,55},2,3)
-print('Distant exchanges, unequal runs, protected operations, pinned and split sections passed')
+    verify(sizes,blocks,phases,{11,30,55},2,3,grouped=True)
+print('Distant and grouped exchanges, unequal runs, protected operations, pinned and split sections passed')

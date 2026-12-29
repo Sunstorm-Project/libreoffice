@@ -24390,3 +24390,21 @@ input, disk counter sampling, transient image removal, missing events,
 time ordering, invalid hashes, unchanged screens and a single match.
 The running 529 trial uses its frozen earlier driver. No visual timing
 for these additional events is claimed from that run.
+
+### 535 — Reorder nonadjacent hot sections within a movable span
+
+After the ordinary placement search, group inputs on a single page
+by their recorded activity. Search equal-byte exchanges in this view
+and apply only the winning groups to the original sequence. Preserve
+all other inputs in relative order. A group cannot cross a pinned
+section, page boundary, split input or unobserved section. Keep the
+three existing grid checks and independent interval recount.
+
+Run python3 -IB check-desktop-runs251.py from media251. The host
+fixture pairs two separated 512-byte inputs with one 1024-byte input
+while leaving the intervening 256-byte input on its original page.
+Pinning the middle section or removing its observation disallows the
+move. Randomized checks cover both exchange directions, split sections
+and distant matches. Run desktop-runs251.py refresh with the verified
+514 reference and the new unplaced desktop before relink and placement.
+Host search results alone cannot establish a target speedup.
