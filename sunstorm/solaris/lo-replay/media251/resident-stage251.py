@@ -200,14 +200,23 @@ style_insert = ('_ZNSt8_Rb_treeIN3rtl8OUStringESt4pairIKS1_N6xmloff5token12XMLTo
                 'St10_Select1stIS7_ESt4lessIS1_ESaIS7_EE24_M_get_insert_unique_posERS3_')
 
 
+# After removing the eager page vectors, print3.o no longer emits
+# either weak destructor alias for its PropertyToIndexMap on SPARC.
+print_destructors = {
+    '_ZNSt10_HashtableIN3rtl8OUStringESt4pairIKS1_jESaIS4_ENSt8__detail10_Select1stE'
+    'St8equal_toIS1_ESt4hashIS1_ENS6_18_Mod_range_hashingENS6_20_Default_ranged_hash'
+    'ENS6_20_Prime_rehash_policyENS6_17_Hashtable_traitsILb1ELb0ELb1EEEED'+variant+'Ev'
+    for variant in ('1','2')}
+
+
 def cache_exports(lost, gained, *, formats=True):
     if formats:
         # The two EnumContext maps had distinct weak insertion helpers.
-        removed = {style_insert} | {
+        removed = {style_insert} | print_destructors | {
             '_ZNSt8_Rb_treeIN3rtl8OUStringESt4pairIKS1_N3vcl11EnumContext'+kind+
             'EESt10_Select1stIS7_ESt4lessIS1_ESaIS7_EE24_M_get_insert_unique_posERS3_'
             for kind in ('7Context','11Application')}
-        check(removed <= lost, 'unexpected style or context map definitions')
+        check(removed <= lost, 'unexpected style, print or context map definitions')
         lost = lost - removed
     # Four owning glyph hash helpers and a path map insertion disappear.
     # The five replacements use references to keys already in the LRU.
