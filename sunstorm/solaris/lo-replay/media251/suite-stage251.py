@@ -76,12 +76,17 @@ class Capture:
             return order
 
 
-def assemble(kit, received, inputs, dest):
+def assemble(kit, received, inputs, dest, wait_service):
     require(not dest.exists() and not dest.is_symlink() and dest.parent==inputs.parent,
             'use a fresh output alongside the input directory')
     base = inputs.parent
     sdk = [base/'toolchain'/d for d in ('dt/lib','openwin/lib','lib')]
     batch = suite['validate'](kit)
+    helper = here/'prng/stage251.py'
+    require(digest(helper)==digest(kit/'current/media251/prng/stage251.py'),
+            'private service audit differs from build kit')
+    policy = runpy.run_path(str(helper))
+    require(digest(wait_service)==policy['trial'], 'expected verified private service')
     receipt = inputs_manifest(inputs,batch,received,kit)
     with tempfile.TemporaryDirectory(dir=base) as scratch:
         root = Path(scratch)/'package'
@@ -91,7 +96,10 @@ def assemble(kit, received, inputs, dest):
         args = stage['arguments'](['ss2','--feature-tables',str(inputs),str(final),*map(str,sdk)],
                                   process_sampler=True)
         capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk)
-        stage['assemble'](args,capture=capture)
+        stage['assemble'](args,capture=capture,wait_service=wait_service)
+        for pkg in (final, *(root/tag for tag in capture.tags)):
+            require(digest(pkg/'tree'/policy['daemon'])==policy['trial'],
+                    ('incorrect private service',pkg))
         require(tuple(capture.done)==capture.tags,'missing comparison package')
         runpy.run_path(str(here/'constant-owners251.py'))['verify'](
             final/'tree'/program/'soffice.bin',received/'owners')

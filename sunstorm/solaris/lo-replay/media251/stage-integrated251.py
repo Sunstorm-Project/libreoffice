@@ -326,7 +326,7 @@ def link_desktop(args, out, paths, capture=None):
         require(ordered == support['tables'](out), 'support lookup layout changed during class binding')
 
 
-def assemble(args, *, capture=None):
+def assemble(args, *, capture=None, wait_service=None):
     if capture is not None:
         require(args.local_classes and args.desktop_name_order and not args.desktop_probe_reference,
                 'capture requires the full desktop binding chain')
@@ -665,6 +665,9 @@ def assemble(args, *, capture=None):
             target.chmod(0o755 if src.stat().st_mode & 0o111 else 0o644)
             require(not target.is_symlink() and digest(target) == expected, rel)
             paths[rel] = expected
+        if wait_service is not None:
+            runpy.run_path(str(here/'prng/stage251.py'))['install'](
+                out, paths, wait_service, args.sdk, replace)
         # The integrated tree can originate from an older package. Apply
         # the same feature policy as package.sh to the new copy only.
         rel = program/'sofficerc'

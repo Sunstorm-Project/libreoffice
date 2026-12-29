@@ -24811,3 +24811,44 @@ only. Neither a paired speedup for the helper nor attribution of all
 gains to one change is justified. Keep read advice optional. Fewer
 bytes did not eliminate major faults or reduce peak office RAM. No
 physical qualification or claim of interactive usability at 16 MiB.
+
+### 549 — Preserve the verified service in integrated SS2 builds
+
+For new kits append the path to the pinned prngd built in 547 as the
+fifth argument to suite-stage251.py. The historical four-argument
+command in 511 predates this change. Use prng/build.sh with the same
+verified source and the current kit's prng files as in 547. Keep the
+original helper in the sealed inputs. The stage verifies both binaries,
+their imports, exports and SDK providers and updates only the private
+tree before producing any comparison. All four outputs must have the
+547 service. Do not run prng/stage251.py again on these packages.
+
+Host checks passed from lo-replay/media251 with the archived 545
+and independently produced 547 packages.
+
+    python3 -IB check-suite-stage251.py
+    python3 -IB prng/check-wait251.py "$source/src.tar"
+    python3 -IB prng/check-stage251.py "$control" "$trial" "$stage/toolchain/"{dt/lib,openwin/lib,lib}
+
+The last check verifies both manifests, runs the private write on
+the real control binary and compares bytes and mode with the trial.
+It rejects the obsolete service and a repeated write. The next full
+assembly must still exercise the changed driver.
+
+Run phase-reuse251.py CAPTURE CAPTURE/map.tsv on each 548 archive.
+The following counts are for installed LibreOffice sectors only.
+The last two columns count ranges fetched earlier in this process,
+including earlier in the same phase. They include filesystem read-ahead.
+
+| Operation | a MiB | b MiB | a repeat MiB | b repeat MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Writer first edit | 20.67 | 14.68 | 17.95 | 12.31 |
+| All editing | 54.49 | 39.16 | 48.52 | 34.01 |
+| All saves | 50.53 | 35.72 | 45.60 | 30.65 |
+| All exits | 62.33 | 46.98 | 58.00 | 43.01 |
+
+Newly encountered files contributed only 381952 and 386048 bytes
+to Writer's first edit. These counts do not distinguish initializers
+in existing images or the cost of calling into shared code. They
+do rule out first reads of new files as the bulk of the traffic.
+No new guest or physical results.
