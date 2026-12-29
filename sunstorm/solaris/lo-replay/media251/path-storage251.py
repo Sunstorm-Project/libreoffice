@@ -184,8 +184,11 @@ def demand_values(s):
 ''' + s[end:]
     # Keep raw values for change listeners, including multi-property listeners
     # registered directly in OPropertyImplHelper. Do not resolve at enumeration.
-    s = once(s, '            bool bIsReadonly;', '''            bool bIsReadonly;
-            bool pending251 = false;''')
+    s = once(s, '                , bIsReadonly   (false)\n', '')
+    s = splice(s, '            /// simple handling of finalized/mandatory states', '    };',
+               '''            bool pending251 = false;
+            bool unopened251 = false;
+''')
     s = once(s, '    PathSettings::PathHash m_lPaths;', '''    PathSettings::PathHash m_lPaths;
     sal_uInt64 revision251 = 0;
     void resolve251(std::unique_lock<std::mutex>&, PathInfo&);
@@ -335,28 +338,24 @@ def demand_directories(s, helper):
 
 namespace {
 ''' + mark)
-    s = once(s, '            bool pending251 = false;', '''            bool pending251 = false;
-            bool unopened251 = false;''')
     s = once(s, '    sal_uInt64 revision251 = 0;', '''    sal_uInt64 revision251 = 0;
     bool observing251 = false;''')
-    for prefix in ('PathSettings::PathInfo impl_readNewFormat(',
-                   'PathSettings::PathInfo PathSettings::impl_readNewFormat('):
-        i = s.index(prefix)
-        j = s.index(')', i)
-        s = s[:j] + ', bool metadataOnly' + s[j:]
-    i = s.index('    // read internal path list')
-    j = s.index('    // analyze finalized/mandatory states', i)
-    k = s.index('    return aPathVal;', j)
-    s = s[:i] + s[j:k] + '''    if (metadataOnly)
-    {
-        aPathVal.unopened251 = true;
-        return aPathVal;
-    }
-    if (std::getenv("SST251_UI_TRACE"))
+    # getElementNames already supplied every initial key. A later event
+    # can mean removal, so check existence on that path only.
+    s = splice(s, '    // analyze finalized/mandatory states', '    return aPathVal;', '')
+    s = once(s, '    // read internal path list', '''    if (std::getenv("SST251_UI_TRACE"))
         std::fprintf(stderr, "paths251 directory read\\n");
-''' + s[i:j] + s[k:]
-    s = once(s, '        aPath = impl_readNewFormat(g, sPath);', '''        bNotifyListener = bNotifyListener && observing251;
-        aPath = impl_readNewFormat(g, sPath, !observing251);''')
+    // read internal path list''')
+    s = once(s, '        aPath = impl_readNewFormat(g, sPath);', '''        if (observing251)
+            aPath = impl_readNewFormat(g, sPath);
+        else
+        {
+            const bool changed = bNotifyListener;
+            bNotifyListener = false;
+            if (changed && !fa_getCfgNew(g)->hasByName(sPath))
+                eOp = E_REMOVED;
+            aPath.unopened251 = true;
+        }''')
     mark = 'void PathSettings::resolve251('
     s = once(s, mark, '''// Listeners can request both sides of a future change. Capture raw
 // directories before registering the first observer, without forcing
@@ -371,7 +370,7 @@ void PathSettings::observe251(std::unique_lock<std::mutex>& g)
             if (!entry.second.unopened251)
                 continue;
             OUString name = entry.first;
-            auto value = impl_readNewFormat(g, name, false);
+            auto value = impl_readNewFormat(g, name);
             if (revision != revision251)
                 break;
             value.sPathName = name;
@@ -387,7 +386,7 @@ void PathSettings::observe251(std::unique_lock<std::mutex>& g)
     return once(s, '        auto value = it->second;\n        resolve251(g, value);', '''        auto value = it->second;
         if (value.unopened251)
         {
-            value = impl_readNewFormat(g, name, false);
+            value = impl_readNewFormat(g, name);
             if (revision != revision251)
                 continue;
             value.sPathName = name;
@@ -421,11 +420,37 @@ def compact_settings(s, src):
     // m_aMutex. Protect only this immutable snapshot with a separate
     // lock. Never enter the path provider while holding it.
     std::mutex m_infoMutex251;
-    css::uno::Sequence<sal_Bool> m_readOnly251;
+    sal_uInt64 infoRevision251 = 0;
+    static bool readOnly251(const css::uno::Reference<css::container::XNameAccess>&,
+                            const OUString&);
     std::unique_ptr<::cppu::OPropertyArrayHelper> m_pPropHelp;
 """)
-    s = once(s, '    m_pPropHelp.reset();', '''    std::lock_guard info(m_infoMutex251);
-    m_pPropHelp.reset();''')
+    # Both the path mutex and the descriptor mutex protect writes
+    # to the provider. Do not release a provider under the descriptor lock.
+    s = once(s, '    m_xCfgNew.clear();\n    m_xCfgNewListener.clear();\n\n    m_pPropHelp.reset();', '''    m_xCfgNewListener.clear();
+    decltype(m_xCfgNew) old;
+    {
+        std::lock_guard info(m_infoMutex251);
+        old = std::move(m_xCfgNew);
+        ++infoRevision251;
+        m_pPropHelp.reset();
+    }''')
+    s = once(s, '    if (aSource.Source == m_xCfgNew)\n        m_xCfgNew.clear();', '''    if (aSource.Source == m_xCfgNew)
+    {
+        decltype(m_xCfgNew) old;
+        {
+            std::lock_guard info(m_infoMutex251);
+            old = std::move(m_xCfgNew);
+            ++infoRevision251;
+        }
+    }''')
+    s = once(s, '        m_xCfgNew = xCfg;', '''        {
+            decltype(m_xCfgNew) old;
+            std::lock_guard info(m_infoMutex251);
+            old = std::move(m_xCfgNew);
+            m_xCfgNew = xCfg;
+            ++infoRevision251;
+        }''')
     # The public base-name getter already holds the key. It needs neither
     # a sorted property list nor a round trip through a transient handle.
     s = once(s, '    explicit PathSettings(', """    css::uno::Any SAL_CALL getPropertyValue(OUString const& name) override;
@@ -435,17 +460,14 @@ def compact_settings(s, src):
                '        css::beans::Property*   pProp = nullptr;', """
     const sal_Int32 count = static_cast<sal_Int32>(m_lPaths.size());
     css::uno::Sequence<OUString> names(count);
-    css::uno::Sequence<sal_Bool> flags(count);
     auto base = names.getArray();
-    auto readOnly = flags.getArray();
     for (auto const& path : m_lPaths)
     {
         *base++ = path.second.sPathName;
-        *readOnly++ = path.second.bIsReadonly;
     }
     std::lock_guard info(m_infoMutex251);
     m_pathNames = std::move(names);
-    m_readOnly251 = std::move(flags);
+    ++infoRevision251;
     if (std::getenv("SST251_UI_TRACE"))
         std::fprintf(stderr, "paths251 snapshot %ld\\n", static_cast<long>(count));
     m_pPropHelp.reset();
@@ -492,32 +514,61 @@ css::uno::Any SAL_CALL PathSettings::getPropertyValue(OUString const& name)
     return impl_getPathValue(g, handle);
 }
 
+bool PathSettings::readOnly251(
+    const css::uno::Reference<css::container::XNameAccess>& config, const OUString& name)
+{
+    css::uno::Reference<css::beans::XProperty> property(config->getByName(name), css::uno::UNO_QUERY);
+    return property.is() &&
+        (property->getAsProperty().Attributes & css::beans::PropertyAttribute::READONLY) != 0;
+}
+
 ::cppu::IPropertyArrayHelper& PathSettings::getInfoHelper()
 {
-    std::lock_guard info(m_infoMutex251);
-    if (m_pPropHelp)
-        return *m_pPropHelp;
-    const sal_Int32 count = m_pathNames.getLength();
-    css::uno::Sequence<css::beans::Property> descriptors(count*IDGROUP_COUNT);
-    auto plPropDesc = descriptors.getArray();
-    sal_Int32 i = 0;
-    for (sal_Int32 pos = 0; pos < count; ++pos)
+    std::unique_lock info(m_infoMutex251);
+    while (!m_pPropHelp)
     {
-        auto const& pathName = m_pathNames.getConstArray()[pos];
-        const bool readOnly = m_readOnly251.getConstArray()[pos];
+        // Callers can already own m_aMutex. Snapshot by value, then call
+        // the provider without holding the descriptor lock.
+        const auto revision = infoRevision251;
+        const auto names = m_pathNames;
+        const auto config = m_xCfgNew;
+        info.unlock();
+        const sal_Int32 count = names.getLength();
+        css::uno::Sequence<css::beans::Property> descriptors(count*IDGROUP_COUNT);
+        auto plPropDesc = descriptors.getArray();
+        sal_Int32 i = 0;
+        try
+        {
+            if (count && !config.is())
+                throw css::uno::RuntimeException();
+            for (sal_Int32 pos = 0; pos < count; ++pos)
+            {
+                auto const& pathName = names.getConstArray()[pos];
+                const bool readOnly = readOnly251(config, pathName);
 """)
     s = once(s, '::cppu::IPropertyArrayHelper& PathSettings::getInfoHelper()\n{\n    return *m_pPropHelp;\n}', '')
-    s = splice(s, '    m_pPropHelp.reset(new ::cppu::OPropertyArrayHelper(m_lPropDesc', '\n',
-               """    m_pPropHelp.reset(new ::cppu::OPropertyArrayHelper(descriptors, false));
-    if (std::getenv("SST251_UI_TRACE"))
-        std::fprintf(stderr, "paths251 descriptors %ld\\n", static_cast<long>(i));
-    return *m_pPropHelp;""")
-    begin = s.index('    auto plPropDesc = descriptors.getArray();')
+    begin = s.index('        css::beans::Property*   pProp = nullptr;', s.index('const bool readOnly = readOnly251('))
     end = s.index('    m_pPropHelp.reset(new ', begin)
     fields = s[begin:end]
     if fields.count('rPath.sPathName') != 4 or fields.count('rPath.bIsReadonly') != 3:
         raise ValueError('review path properties')
-    s = once(s, fields, fields.replace('rPath.sPathName', 'pathName').replace('rPath.bIsReadonly', 'readOnly'))
+    fields = fields.replace('rPath.sPathName', 'pathName').replace('rPath.bIsReadonly', 'readOnly')
+    s = s[:begin] + ''.join('        '+line if line.strip() else line for line in fields.splitlines(True)) + '''        }
+        catch (const css::container::NoSuchElementException&)
+        {
+            info.lock();
+            if (revision == infoRevision251)
+                throw;
+            continue;
+        }
+        info.lock();
+        if (revision != infoRevision251 || m_pPropHelp)
+            continue;
+        m_pPropHelp.reset(new ::cppu::OPropertyArrayHelper(descriptors, false));
+        if (std::getenv("SST251_UI_TRACE"))
+            std::fprintf(stderr, "paths251 descriptors %ld\\n", static_cast<long>(i));
+    }
+    return *m_pPropHelp;''' + s[s.index('\n', end):]
     s = once(s, '    OUStringBuffer sPathVal(256);', """    if (rPath.lInternalPaths.empty() && rPath.lUserPaths.empty())
         return rPath.sWritePath;
     if (rPath.sWritePath.isEmpty())

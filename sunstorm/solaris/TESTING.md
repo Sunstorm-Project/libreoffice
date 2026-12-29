@@ -25842,3 +25842,55 @@ Writer first edit took 10.752 s versus 10.748 s. Writer save and Draw
 open were slower by 8.030 and 12.035 host seconds. One run per build
 does not establish repeatability or attribute savings to individual
 changes. Usability at 16 MiB and physical performance remain unproven.
+
+### 575 — Defer path permission metadata until descriptor use
+
+In 574, each of six logs showed a 28-name snapshot with no descriptors.
+Directory read counts for Calc, Writer and Draw were 8/7, 9/7 and 9/7
+on open/reopen. The previous initial scan still requested all 28 child
+objects and queried XProperty on each one. Keep the initial names from
+getElementNames. Check unobserved change events for removal. Continue
+taking raw directory snapshots before observer registration.
+
+Build the four descriptor groups together on first use. Read finalized
+attributes from the provider with the descriptor lock released. Retry
+a changed snapshot before publishing and propagate a missing entry on
+a stable snapshot. Named reads do not create the descriptor array.
+Test live policy changes and provider reconnection with UNO separately.
+
+Run check-path-storage251.py SOURCE with ASan and UBSan and
+check-desktop-batch251.py SOURCE images_colibre.zip. The new host case
+used 28 names, eight requested directories and zero permission queries
+before enumeration. Checked repeat requests, a failed read, removal and
+addition during enumeration, missing provider and retry, suffix collisions,
+flags and listener snapshots. Rebuild the 43 desktop pairs as in 572
+with the 573 inputs. All control objects matched. Only the pathsettings
+trial differed. SPARC object text/data/BSS changed from 94423/18260/431
+to 94832/18188/427. No measurement of target savings yet.
+
+### 576 — Pack small schema groups within existing deferred branches
+
+Use the 573 registry as the control. In each indexed file expand the
+member and scalar runs with check-schema-scalars251.py and remove the
+branch markers. Require the 573 encoder to reproduce the original bytes.
+Regenerate the top-level reference with index(plain) and the new trial
+with index(plain, True, True, True). The small_groups case fails against
+the old encoder. The trial keeps small groups outside mapped replay intact
+and skips children already included in a member run or indexed separately.
+
+Seven files shrank by 12248 bytes combined. Ordinary packed properties
+rose from 1363 to 1548 and grouped properties from 132 to 135. The shared
+Filter span read on all three blank opens in 574 changed from 4250 to
+3264 bytes. The 261 indexed paths are unchanged.
+
+Compile all 31 generated 573 configuration units with the host sanitizer
+flags from check-filter-discovery251.sh. Run check-schema-branches251.sh
+using the top-level reference and trial, the 353 group list and words411
+dictionary with SST251_CHECK_DEFAULTS and SST251_CHECK_SCALARS enabled.
+Both passes matched all 261 paths. The second created no new properties.
+Frozen defaults, clone edits, layered override and retry passed. All 23
+invalid runs failed twice with the sibling available. In values mode
+both the actual 573 and new registry produced SHA-256
+730910a24fb70af2e97beef9f4a62fb17c9b522811788cca6336ab536525f046.
+No new guest or physical results. Verify the updated files and path
+service together with the next integrated workload.

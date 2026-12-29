@@ -76,16 +76,29 @@ def index(raw, branches=False, scalars=False, members=False):
                     yield child
             groups = [group for child in schema if child.tag in ('component','templates')
                       for group in visit(child)]
+        indexed = {g for g in groups if eligible(g)}
+        # The reader decodes scalar runs within the enclosing replay,
+        # including small child groups without their own branch marker.
+        # Never emit a run in a group parsed directly from the main file.
+        def pack(group):
+            edits.extend(packed['runs'](raw, group, positions))
+            if not members:
+                return
+            combined = list(packed['runs'](raw, group, positions, grouped=True))
+            edits.extend(combined)
+            for child in group.findall('group'):
+                if child not in indexed and not any(
+                        start <= positions[child] < end for start, end, _ in combined):
+                    pack(child)
+
         for group in groups:
-            if not eligible(group):
+            if group not in indexed:
                 continue
             start = positions[group]
             pos = raw.index(b'>', start)
             stop = ends[start]
             if scalars:
-                edits.extend(packed['runs'](raw, group, positions))
-                if members:
-                    edits.extend(packed['runs'](raw, group, positions, grouped=True))
+                pack(group)
             size = stop-pos-1 + sum(len(data)-(end-where) for where,end,data in edits
                                       if pos < where < stop)
             segment = raw[start:stop+8]

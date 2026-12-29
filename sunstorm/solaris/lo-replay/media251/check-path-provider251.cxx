@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -36,6 +37,7 @@ struct OUStringBuffer {
     OUString makeStringAndClear(){return text;}
 };
 namespace css::beans {
+struct XProperty;
 struct UnknownPropertyException {
     UnknownPropertyException()=default;
     explicit UnknownPropertyException(const OUString&){}
@@ -47,7 +49,9 @@ using css::beans::UnknownPropertyException;
 namespace css::uno {
 struct Exception {};
 struct RuntimeException : Exception {};
+constexpr int UNO_QUERY = 1;
 template<class T> struct Reference {
+    Reference(T* ptr=nullptr, int=0): value(ptr) {}
     T* value=nullptr;
     bool is() const {return value!=nullptr;}
     T* operator->() const {assert(is()); return value;}
@@ -91,6 +95,24 @@ struct XStringSubstitution {
     }
 };
 }
+namespace css::beans {
+struct XProperty {
+    bool locked = false;
+    Property getAsProperty() const {
+        Property p;
+        if (locked) p.Attributes=PropertyAttribute::READONLY;
+        return p;
+    }
+};
+}
+namespace css::container {
+struct XNameAccess {
+    std::function<bool()> exists;
+    std::function<css::beans::XProperty*(const OUString&)> read;
+    bool hasByName(const OUString&) {return exists();}
+    css::beans::XProperty* getByName(const OUString& name) {return read(name);}
+};
+}
 struct PathSettings {
     struct PathInfo {
         OUString sPathName;
@@ -106,13 +128,9 @@ struct PathSettings {
     bool observing251=false, failDirectory=false;
     void observe251(std::unique_lock<std::mutex>&);
     EChangeOp impl_updatePath(std::unique_lock<std::mutex>&,const OUString&,bool);
-    PathInfo impl_readNewFormat(std::unique_lock<std::mutex>& g,const OUString& name,bool only){
+    PathInfo impl_readNewFormat(std::unique_lock<std::mutex>& g,const OUString& name){
         if(configured.empty()) throw css::container::NoSuchElementException();
         assert(g.owns_lock());
-        if(only){
-            ++metadata;
-            return {name,true,{},{},{},false,false,true};
-        }
         ++directories;
         if(failDirectory) throw css::uno::RuntimeException();
         return {name,true,{},{},configured};
@@ -158,7 +176,24 @@ struct PathSettings {
     void expand251(std::unique_lock<std::mutex>&,std::vector<OUString>&);
     void impl_subst(std::unique_lock<std::mutex>&,PathInfo&,bool);
     css::uno::Sequence<OUString> m_pathNames;
-    css::uno::Sequence<sal_Bool> m_readOnly251;
+    int infoRevision251=0;
+    css::beans::XProperty prop;
+    std::function<void()> duringMetadata;
+    css::container::XNameAccess config{
+        [this]{return !configured.empty();},
+        [this](const OUString& key){
+            ++metadata;
+            if (duringMetadata) {
+                auto fn = std::move(duringMetadata);
+                duringMetadata = nullptr;
+                fn();
+            }
+            prop.locked=m_lPaths.at(key).bIsReadonly;
+            return &prop;
+        }};
+    css::uno::Reference<css::container::XNameAccess> m_xCfgNew{&config};
+    auto fa_getCfgNew(std::unique_lock<std::mutex>& g){assert(g.owns_lock());return m_xCfgNew;}
+    static bool readOnly251(const css::uno::Reference<css::container::XNameAccess>&, const OUString&);
     std::mutex m_infoMutex251,m_aMutex;
     std::unique_ptr<cppu::OPropertyArrayHelper> m_pPropHelp;
     cppu::IPropertyArrayHelper& getInfoHelper();
@@ -195,7 +230,7 @@ int main(){
         settings.configured=u"$(work)";
         assert(settings.impl_updatePath(g,u"Work",false)==PathSettings::E_ADDED);
         assert(!settings.requests && !settings.migrations && !settings.notifications);
-        assert(!settings.directories && settings.metadata==1);
+        assert(!settings.directories && settings.metadata==0);
         settings.observe251(g);
         settings.observe251(g);
         assert(settings.directories==1 && !settings.migrations);
@@ -217,6 +252,8 @@ int main(){
         for(auto name:{u"Writer",u"Calc",u"Draw",u"Removed"})
             settings.impl_updatePath(g,name,false);
         settings.impl_rebuildPropertyDescriptor(g);
+        assert(!settings.metadata);
+        settings.getInfoHelper();
         settings.getInfoHelper();
         assert(settings.directories==0 && settings.metadata==4);
         settings.configured.clear();
@@ -255,6 +292,43 @@ int main(){
         settings.configured=u"last";
         settings.impl_updatePath(g,u"Writer",true);
         assert(settings.oldWrite==u"updated" && settings.newWrite==u"last");
+    }
+    {
+        PathSettings s;
+        std::unique_lock g(s.m_aMutex);
+        s.configured=u"target";
+        for(int i=0;i<28;++i)
+            s.impl_updatePath(g,OUString(1,char16_t('A'+i)),false);
+        s.impl_rebuildPropertyDescriptor(g);
+        for(int i=0;i<8;++i)
+            for(int repeat=0;repeat<2;++repeat)
+                assert(s.lookup251(g,OUString(1,char16_t('A'+i)))->sWritePath==u"target");
+        assert(!s.metadata && s.directories==8 && !s.m_pPropHelp);
+        s.duringMetadata=[] {throw css::container::NoSuchElementException();};
+        try {s.getInfoHelper();assert(false);} catch(css::container::NoSuchElementException const&) {}
+        assert(!s.m_pPropHelp);
+        s.duringMetadata=[&] {
+            s.m_lPaths.erase(u"A");
+            s.impl_rebuildPropertyDescriptor(g);
+            throw css::container::NoSuchElementException();
+        };
+        assert(s.getInfoHelper().properties.size()==108);
+        assert(s.metadata==29 && s.directories==8);
+        s.impl_rebuildPropertyDescriptor(g);
+        s.duringMetadata=[&] {
+            s.impl_updatePath(g,u"Added",false);
+            s.impl_rebuildPropertyDescriptor(g);
+        };
+        assert(s.getInfoHelper().properties.size()==112);
+        assert(s.metadata==29+27+28);
+        s.getInfoHelper();
+        assert(s.metadata==29+27+28);
+        s.impl_rebuildPropertyDescriptor(g);
+        s.m_xCfgNew={};
+        try{s.getInfoHelper();assert(false);}catch(css::uno::RuntimeException const&){}
+        assert(!s.m_pPropHelp);
+        s.m_xCfgNew={&s.config};
+        assert(s.getInfoHelper().properties.size()==112);
     }
     const int priorBuilds=cppu::OPropertyArrayHelper::builds;
     PathSettings provider;

@@ -103,12 +103,11 @@ def function(text, prefix):
 
 # Verify the real UNO reader separately from the fixture's fake backing store.
 reader = function(settings, 'PathSettings::PathInfo PathSettings::impl_readNewFormat(')
-before, after = reader.split('    if (metadataOnly)')
-if 'getAsProperty()' not in before or 'xPath->getByName(' in before:
-    raise ValueError('path metadata depends on directories')
-if not after.startswith('\n    {\n        aPathVal.unopened251 = true;\n        return aPathVal;\n    }'):
-    raise ValueError('review path metadata return')
-if after[after.index('    // read internal path list'):after.index('    return aPathVal;', after.index('    // read internal path list'))] != original[original.index('    // read internal path list'):original.index('    // analyze finalized/mandatory states')]:
+if 'getAsProperty()' in reader or 'metadataOnly' in reader:
+    raise ValueError('directory lookup should not enumerate properties')
+if settings.count('getAsProperty()') != 1 or 'getAsProperty()' not in function(settings, 'bool PathSettings::readOnly251('):
+    raise ValueError('review descriptor lookup')
+if reader[reader.index('    // read internal path list'):reader.index('    return aPathVal;')].rstrip() != original[original.index('    // read internal path list'):original.index('    // analyze finalized/mandatory states')].rstrip():
     raise ValueError('review path directory semantics')
 for start, register in [
     ('void SAL_CALL addPropertyChangeListener(', 'PathSettings_BASE::addPropertyChangeListener('),
@@ -119,7 +118,7 @@ for start, register in [
         raise ValueError('listener installed before snapshot')
 
 provider = Path(__file__).with_name('check-path-provider251.cxx').read_text()
-methods = [join, 'void PathSettings::observe251(', 'void PathSettings::expand251(', 'void PathSettings::impl_subst(',
+methods = [join, 'bool PathSettings::readOnly251(', 'void PathSettings::observe251(', 'void PathSettings::expand251(', 'void PathSettings::impl_subst(',
            'void PathSettings::resolve251(', 'PathSettings::PathInfo* PathSettings::lookup251(',
            'PathSettings::PathInfo* PathSettings::impl_getPathAccess(',
            'const PathSettings::PathInfo* PathSettings::impl_getPathAccessConst(',

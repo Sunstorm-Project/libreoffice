@@ -45,7 +45,30 @@ def expand(match):
     return b''.join(rows)
 
 
+def small_groups():
+    # The small declarations are safe only inside an indexed ancestor.
+    # Exact one-field groups belong to the parent member run.
+    leaf = b'<prop oor:name="Flag" oor:type="xs:boolean"><value>true</value></prop>'
+    pair = leaf + leaf.replace(b'Flag', b'Other')
+    def group(key, content):
+        return b'<group oor:name="'+key+b'">'+content+b'</group>'
+    small = group(b'Small', pair)
+    one = group(b'One', leaf)
+    body = group(b'Outer', small + one + group(b'Deep', group(b'Inner', pair)))
+    raw = (b'<oor:data xmlns:oor="http://openoffice.org/2001/registry"'
+           b' xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+           b'<oor:component-schema><component>'+small+body+
+           b'</component></oor:component-schema></oor:data>')
+    packed = api['index'](raw, True, True, True)
+    assert packed.count(small) == 1 and len(branch.findall(packed)) == 1
+    assert run.findall(packed) == [b'bFlag=1 bOther=1'] * 2
+    assert members.findall(packed) == [b'One/bFlag=1']
+    assert members.sub(expand, run.sub(expand, branch.sub(b'', packed))) == raw
+    assert api['index'](raw, True, True, False).count(small) == 2
+
+
 def audit(root, reference=None):
+    small_groups()
     changed = runs = props = groups = saved = nested = 0
     grouped = b'sst-members251' in (root/'main.xcd').read_bytes()
     for path in sorted(root.iterdir()):
