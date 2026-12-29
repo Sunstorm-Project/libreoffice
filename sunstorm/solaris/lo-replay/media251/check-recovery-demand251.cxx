@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <cassert>
+#include <map>
 #include <iostream>
 #include <string_view>
 #include <variant>
@@ -63,8 +64,17 @@ using sal_Int32=int;
 namespace css::frame { struct XDispatch {}; }
 namespace css::task { struct XStatusIndicator {}; }
 namespace css::uno { template<class T> using Reference=T*; }
+namespace css::beans { using NamedValue=int; }
+namespace css::uno {
+template<typename T> struct Sequence : std::vector<T> {
+    using std::vector<T>::vector;
+    bool hasElements() const { return !this->empty(); }
+};
+}
+using Data = css::uno::Sequence<css::beans::NamedValue>;
 struct Value {
-    std::variant<bool,int,OUString,css::task::XStatusIndicator*> data;
+    std::variant<bool,int,OUString,Data,css::task::XStatusIndicator*> data;
+    void operator<<=(const Data& x) { data=x; }
     template<class T> bool operator>>=(T& out) const {
         if(auto p=std::get_if<T>(&data)) { out=*p; return true; }
         return false;
@@ -77,6 +87,7 @@ struct Args : std::vector<Item> {
 };
 constexpr OUString PROP_AUTOSAVE_STATE="AutoSaveState", PROP_DISPATCH_ASYNCHRON="DispatchAsynchron",
     PROP_PROGRESS="StatusIndicator", PROP_SAVEPATH="SavePath", PROP_ENTRY_ID="EntryID";
+@LOOKUP@
 struct Probe : css::frame::XDispatch {
     struct Params {
         int m_nWorkingEntryID{};
@@ -91,7 +102,46 @@ struct Probe : css::frame::XDispatch {
 @FIELDS@
     }
 };
+namespace comphelper { using SequenceAsHashMap=std::map<OUString,Value>; }
+namespace utl::MediaDescriptor { constexpr OUString PROP_ENCRYPTIONDATA="EncryptionData"; }
+struct Document {
+    Args raw;
+    int reads=0;
+    Args getArgs() { ++reads; return raw; }
+};
+struct Info { Document* DocumentPtr; };
+struct SvtPathOptions {
+    static inline int reads=0;
+    static inline bool fail=false;
+    OUString GetBackupPath() { ++reads; if (fail) throw 42; return {}; }
+};
+void savePass(int jobs) {
+@PATH@
+    for(int i=0;i<jobs;++i)assert(backup251().empty());
+}
+void implts_generateNewTempURL(OUString, Info& info) {
+    assert(info.DocumentPtr->reads==1);
+    info.DocumentPtr->raw.clear();
+}
+Data save(Args input) {
+    Document doc{input};
+    Info rInfo{&doc};
+    OUString sBackupPath;
+@SAVE@
+    assert(doc.reads==1 && doc.raw.empty());
+    if(lNewArgs.empty())return {};
+    return std::get<Data>(lNewArgs.at("EncryptionData").data);
+}
 int main() {
+    savePass(0); assert(SvtPathOptions::reads==0);
+    savePass(3); assert(SvtPathOptions::reads==1);
+    savePass(1); assert(SvtPathOptions::reads==2);
+    SvtPathOptions::fail=true;
+    try {savePass(1); assert(false);} catch(int e) {assert(e==42);}
+    assert(save({}).empty());
+    assert(save({{"EncryptionData",{Data{1}}},{"EncryptionData",{false}}}).empty());
+    assert(save({{"EncryptionData",{Data{1}}},{"EncryptionData",{Data{9}}}})==Data{9});
+
     for (unsigned i=0;i<128;++i) {
         RecoveryList::entries=i&16;
         SvtModuleOptions::installed=i&32;

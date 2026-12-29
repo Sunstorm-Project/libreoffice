@@ -84,7 +84,7 @@ def conversions(actions):
     return ''.join(helpers)
 
 
-def incoming(text):
+def input_fields(text):
     table = text.split('constexpr SfxFormalArgument aFormalArgs[] = {')[1].split('};')[0]
     formal = []
     factories = {}
@@ -105,12 +105,16 @@ def incoming(text):
     parts = re.split(r'^            (?:else )?if *\( *aName == (\w+|"[A-Za-z]+") *\)\n', body, flags=re.M)
     if parts[0] or 'aName' in ''.join(parts[2::2]) or re.search(r'\b(?:break|continue|goto)\b', body):
         raise ValueError('review media branches')
-    special, cases = [], []
-    actions = parts[2::2]
+    special = [key.strip('"') if key.startswith('"') else constants[key] for key in parts[1::2]]
+    return formal, special, factories, start, end, parts[2::2]
+
+
+def incoming(text):
+    formal, special, factories, start, end, actions = input_fields(text)
+    cases = []
     helpers = conversions(actions)
-    for key, action in zip(parts[1::2], actions):
-        special.append(key.strip('"') if key.startswith('"') else constants[key])
-        cases.append(f'                case {len(special)}: // {special[-1]}\n'+action+'                    break;\n')
+    for number, (name, action) in enumerate(zip(special, actions, strict=True), 1):
+        cases.append(f'                case {number}: // {name}\n'+action+'                    break;\n')
     text = once(text, text[start:end]+'''#ifdef DBG_UTIL
             else
                 --nFoundArgs;

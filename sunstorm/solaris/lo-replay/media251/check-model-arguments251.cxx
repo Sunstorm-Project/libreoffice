@@ -146,7 +146,7 @@ struct Data {Shell m_pObjectShell; Props m_seqArguments;};
 using Map=comphelper::SequenceAsHashMap;
 void TransformParameters(int,const Props& input,SfxAllItemSet& out) {
     ++inputs;
-    for(auto& arg:input) if(arg.Name=="Known") out.extra[arg.Name]=arg.Value;
+    for(auto& arg:input) if(arg.Name=="ReadOnly") out.extra[arg.Name]=arg.Value;
 }
 Map TransformItems(int,const SfxItemSet& rSet) {
     ++transforms;
@@ -254,6 +254,18 @@ static void checkFlags() {
 }
 int main() {
     checkFlags();
+    for (OUString key : Names{@INPUTS@}) {
+        assert(needsMediaItems251({{key,Any{}}}));
+        key+=u".Member";
+        assert(needsMediaItems251({{u"X",Any{}},{key,Any{}}}));
+    }
+    Props custom={{u"",Any{}},{u"X",Any{}},{u"Ωxx",Any{}},{u"Extra",Any{}}};
+    assert(!needsMediaItems251(custom));
+    pool.present=false;
+    assert(needsMediaItems251(custom));
+    pool.present=true;pool.slot.method=false;
+    assert(needsMediaItems251(custom));
+    pool.slot.method=true;
     {
         Any text,enabled;
         text <<= OUString(u"saved");
@@ -278,7 +290,7 @@ int main() {
         items.formal[172]={u"filter"};
 @VALUES@
         Any v; v<<=false;
-        old.d.m_seqArguments={{u"Known",v,3,1},{u"Extra",v,8,1},{u"Extra",v,9,2}};
+        old.d.m_seqArguments={{u"ReadOnly",v,3,1},{u"Extra",v,8,1},{u"Extra",v,9,2}};
         old.d.m_seqArguments.back().Value<<=true;
         now.d=old.d;
         auto expected=old.old(names);
@@ -367,7 +379,7 @@ int main() {
     a.d.m_pObjectShell.active=b.d.m_pObjectShell.active=true;
     for(int i=0;i<100;i++){
         Any v; v<<=sal_Int16(i);
-        a.d.m_seqArguments.push_back({i%3?u"X":u"Known",v,i,1});
+        a.d.m_seqArguments.push_back({i%3?u"X":u"ReadOnly",v,i,1});
     }
     b.d=a.d;
     growth=0;
@@ -378,7 +390,19 @@ int main() {
     auto repeat=a.old({});
     transforms=inputs=0;
     assert(repeat==b.now({}) && a.d.m_seqArguments==b.d.m_seqArguments);
-    assert(inputs==1 && transforms==1);
+    assert(inputs==0 && transforms==1);
+    // A late known property after the purely custom sequence must
+    // immediately re-enter conversion, even with a repeated property.
+    b.d.m_seqArguments.push_back({u"ReadOnly",Any{}});
+    b.d.m_seqArguments.push_back({u"ReadOnly",Any{}});
+    a.d=b.d;
+    auto changed=a.old({});
+    transforms=inputs=0;
+    assert(changed==b.now({}) && a.d.m_seqArguments==b.d.m_seqArguments);
+    assert(inputs==1 && transforms==2);
+    inputs=0;
+    b.now({});
+    assert(!inputs);
     b.d.m_seqArguments.clear();
     inputs=0;b.now({});assert(!inputs);
     for(int i=0;i<1000;i++){

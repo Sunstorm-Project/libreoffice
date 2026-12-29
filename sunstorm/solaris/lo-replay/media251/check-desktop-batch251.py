@@ -20,11 +20,21 @@ def compare_recovery(out,root):
     assert service.index('implts_stopListening();\n        return;') < service.index('const auto& args251 = lArguments;')
     assert 'aCmd.Path = "/disableRecovery";' in app and 'aCmd.Protocol = "vnd.sun.star.autorecovery:";' in app
     assert app.count('impl_hasSavedEntries251()')==3
+    assert service.count('implts_saveOneDoc(backup251(), aInfo, xExternalProgress);')==2
+    assert 'lOldArgs' not in service and 'rMediaDescriptor' not in service
+    assert service.count('read251(utl::MediaDescriptor::PROP_')==7
+    assert service.count('implts_generateNewTempURL(')==3
+    assert 'lPatchDescriptor[utl::MediaDescriptor::PROP_FILTERNAME]' in service
     pieces = {
+        'LOOKUP':section(service,'template<typename Arguments>\nauto recoveryReader251',
+                         'class AutoRecovery  : private cppu::BaseMutex').replace('arg.Value ', 'arg.ValueData '),
+        'PATH':section(service,'    OUString path251;', '    // Set the default timer action'),
+        'SAVE':section(service,'    css::uno::Sequence<css::beans::NamedValue> aEncryptionData;',
+                       '    // Further it must be saved').replace('rInfo.Document->','rInfo.DocumentPtr->'),
         'SAVED':section(app,'bool impl_hasSavedEntries251()', 'Reference< css::frame::XSynchronousDispatch > g_xRecoveryUI;'),
         'BACKING':section(app,'        if ((!rCmdLineArgs.WantsToLoadDocument()', '\n        {'),
         'RECOVER':section(app,'        bExistsRecoveryData = impl_hasSavedEntries251()', '\n        {'),
-        'READER':section(service,'    const auto& args251 = lArguments;', '    // disable/enable AutoSave').replace('arg.Value ', 'arg.ValueData '),
+        'READER':section(service,'    const auto& args251 = lArguments;', '    // disable/enable AutoSave'),
         'FIELDS':section(service,'    bAsync = read251(', '    // Hold this instance alive')
     }
     template = (here/'check-recovery-demand251.cxx').read_text()

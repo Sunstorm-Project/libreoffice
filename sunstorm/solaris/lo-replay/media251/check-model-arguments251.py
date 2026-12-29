@@ -20,6 +20,7 @@ for a, b in [(new, app), (old+old, app),
              (old, app.replace('SID_SUGGESTEDSAVEASNAME, false', 'SID_SUGGESTEDSAVEASNAME, true')),
              (old, app.replace('u"FilterName"_ustr, SID_FILTER_NAME', 'u"FilterName"_ustr, SID_DEFAULTFILENAME')),
              (old, app.replace('pItem->QueryValue(aSequ[rArg.aName])', 'false')),
+             (old, app.replace('nSlotId == SID_OPENDOC', 'nSlotId == SID_RELOAD')),
              (old, app.replace('SID_PREVIEW, false', 'SID_PREVIEW, true')),
              (old, app.replace('SID_LOCK_SAVE, false', 'SID_LOCK_SAVE, true')),
              (old, app.replace('static_cast<sal_Int16>(pItem->GetValue())', 'pItem->GetValue()'))]:
@@ -59,9 +60,19 @@ for i,key in enumerate(fields):
     values.append(f'inherited.fields[{i}]={kind}{{{value}}}; '
                   f'if(mask&{1<<i})items.fields[{i}]={kind}{{{value}}};')
 selection = new[new.index('class RetainArguments251'):new.index('sal_Bool SAL_CALL SfxBaseModel::attachResource(')].split('\n};')[0]+'\n};\n'
-helper = selection + new[new.index('static bool readArgument251('):new.index('Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2(')]
+# Cover every input key independently of the overlay parser.
+constants = dict(re.findall(r'constexpr OUString (\w+) = u"(\w+)"_ustr;',app))
+keys = set(re.findall(r'^    \{ .+?, u"(\w+)"_ustr,',app,re.M))
+actions = app.split('            if ( aName == sModel )')[1].split('#ifdef DBG_UTIL')[0]
+keys.add(constants['sModel'])
+for name in re.findall(r'if\s*\(\s*aName == (.*?)\s*\)',actions):
+    keys.add(name.strip('"') if name.startswith('"') else constants[name])
+assert len(keys)==88
+probe = new[new.index('static bool needsMediaItems251'):new.index('sal_Bool SAL_CALL SfxBaseModel::attachResource(')]
+assert new.count('needsMediaItems251(')==3
+helper = selection + probe + new[new.index('static bool readArgument251('):new.index('Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2(')]
 source = (here/'check-model-arguments251.cxx').read_text()
-for key, value in dict(READER=recipe['reader'], PAIR=recipe['pair_reader'], SLOTS='\n'.join(slots), ORIGINAL='\n'.join(originals),
+for key, value in dict(INPUTS=','.join('u"'+k+'"' for k in sorted(keys)), READER=recipe['reader'], PAIR=recipe['pair_reader'], SLOTS='\n'.join(slots), ORIGINAL='\n'.join(originals),
                        VALUES='\n'.join(values), KEYS=','.join('u"'+s+'"' for s in fields),
                        METHODS=helper+extract(old, 'old')+'\n'+extract(new, 'now')).items():
     source = recipe['one'](source,'@'+key+'@',value)

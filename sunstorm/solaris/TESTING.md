@@ -25577,3 +25577,42 @@ soffice.bin alone saw 129523712 of 175038464 bytes reread in the
 same phase, including read-ahead. One comparison cannot establish
 a reproducible change or isolate any one patch. No net paging
 saving demonstrated. No physical hardware validation.
+
+### 568 — Document arguments and recovery work on demand
+
+Run core-traffic251.py MAP CAPTURE SOFFICE CLASS_LINK --launch-only
+with --repeat and --repeat-objects against 567. Sum the repeat rows
+for all apps and both launch phases. Of 68773380 repeated text bytes,
+1469936 were attributed to sfxbasemodel.o, the largest source object.
+This includes read-ahead and cannot identify individual method calls.
+
+Use the existing media input parser to generate a conservative
+three-character prefix test. Keep qualified names, collisions, debug
+diagnostics, missing or non-method slots on the original conversion
+path. On a definite miss retain the properties and medium initialization
+without constructing a temporary item set. In recovery share one
+reverse reader across five callers, remove three read-only maps and
+the unused temporary URL parameter. Preserve the pre-URL encryption
+snapshot. Resolve the backup directory outside the mutex at the first
+save, once per pass including an empty result. Propagate lookup errors.
+
+Run check-model-arguments251.py SRC, check-media-arguments251.py SRC
+GENERATED and check-desktop-batch251.py SRC images_colibre.zip.
+The new repeat case failed on 566 with one TransformParameters call
+and passed with zero. Checked 88 input names and qualified members,
+late known duplicates, 4096 attachments, 5427 descriptor cases and
+2000 live changes. The generated appuno matched 566 byte for byte.
+Both debug and release media checks covered 4502 names and 8192
+request pairs. Recovery fixtures with both Breakpad settings checked
+unused, first, repeat, new pass and throwing path access and duplicate,
+missing and wrong-type encryption data with stand-ins.
+
+With the 566 archived inputs run the desktop step in a fresh scratch
+directory. All 37 SPARC controls reproduced. Only autorecovery.o and
+sfxbasemodel.o differed from 566 trials. Combined size change was
++2 bytes text including constants, +68 data and unchanged BSS.
+The historical recipe.sha256 already disagreed with 09dc79867 for
+font-demand.py, media251/metadata-demand251.py, model-arguments.py
+and query-bases251.hxx. Preserve the archive, use suite-batch251.py
+for the new kit. Integrated link, guest behavior, RAM, paging and
+physical checks remain outstanding.

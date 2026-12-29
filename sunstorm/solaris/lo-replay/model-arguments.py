@@ -3,6 +3,7 @@
 from hashlib import sha256
 from pathlib import Path
 import re
+import runpy
 import sys
 
 unit = Path('sfx2/source/doc/sfxbasemodel.cxx')
@@ -205,8 +206,56 @@ public:
 '''+marker)
 
 
+def media_probe(source):
+    # Recognize a superset of all incoming property names, including
+    # qualified members. A collision must only cause extra conversion.
+    conversion = source[source.index('static bool isMediaDescriptor('):
+                        source.index('comphelper::SequenceAsHashMap TransformItems(')]
+    if sha256(conversion.encode()).hexdigest() != '8d4bc1a43602d678971748eb391a6c903d386794211338abb5b641ebba964bf0':
+        raise ValueError('review open-document conversion before omitting empty sets')
+    fields = runpy.run_path(str(Path(__file__).with_name('media-arguments.py')))['input_fields']
+    formal, special, *_ = fields(source)
+    masks = [0] * 26
+    for name in formal + special:
+        if not re.fullmatch('[A-Z][a-zA-Z0-9]{2,}', name):
+            raise ValueError('review media prefix '+name)
+        masks[ord(name[0])-65] |= 1 << ((ord(name[1]) + ord(name[2])) & 31)
+    return '''// Three leading characters also cover compound field names. Only
+// negative matches are decisive. Never retain a result across callbacks.
+static bool needsMediaItems251(const Sequence<beans::PropertyValue>& args)
+{
+#ifndef DBG_UTIL
+    static constexpr unsigned prefixes[] = {
+        ''' + ', '.join(hex(bits)+'u' for bits in masks) + '''
+    };
+    for (const auto& arg : args)
+    {
+        std::u16string_view name = arg.Name;
+        if (name.size() >= 3 && name[0] >= u'A' && name[0] <= u'Z'
+            && (prefixes[name[0]-u'A'] & (1u << ((name[1]+name[2]) & 31))))
+            return true;
+    }
+    const auto* slot = SFX_SLOTPOOL().GetSlot(SID_OPENDOC);
+    if (slot && slot->IsMode(SfxSlotMode::METHOD))
+        return false;
+#else
+    (void)args;
+#endif
+    return true;
+}
+
+'''
+
+
 def transform(model, source):
     model = attachment(model)
+    marker = 'sal_Bool SAL_CALL SfxBaseModel::attachResource('
+    model = one(model, marker, media_probe(source)+marker)
+    medium = '        if ( pMedium )\n        {\n            SfxAllItemSet aSet( pObjectShell->GetPool() );'
+    # GetItemSet may initialize the medium even when there is nothing to put.
+    model = one(model, medium, medium.replace('        if ( pMedium )', '''        if (pMedium && !needsMediaItems251(rArgs))
+            (void)pMedium->GetItemSet();
+        else if (pMedium)'''))
     model = one(model, '#include <svl/itemset.hxx>',
                 '#include <svl/itemset.hxx>\n#include <svl/intitem.hxx>\n#include <svl/itempool.hxx>\n#include <sfx2/msg.hxx>')
     start = 'Sequence< beans::PropertyValue > SAL_CALL SfxBaseModel::getArgs2('
@@ -242,7 +291,7 @@ def transform(model, source):
         }
         auto seqArgsNew = TransformItems(SID_OPENDOC, items);
         comphelper::SequenceAsHashMap seqArgsOld;
-        if (all && m_pData->m_seqArguments.hasElements())
+        if (all && m_pData->m_seqArguments.hasElements() && needsMediaItems251(m_pData->m_seqArguments))
         {
             SfxAllItemSet aSet(m_pData->m_pObjectShell->GetPool());
             TransformParameters(SID_OPENDOC, m_pData->m_seqArguments, aSet);
