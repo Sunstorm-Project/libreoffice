@@ -412,9 +412,10 @@ def catalog(program, collision=False):
         for (auto const& entry : active)
             if (entry) visit(entry);
     }
-    bool retire(OUString const& name, Entry* hold = nullptr) {
+    bool retire(OUString const& name, Entry* hold = nullptr, Data* owner = nullptr) {
         auto row = named(name);
         if (!row) return false;
+        if (owner && row->hasSingleton) keep251(*owner, row-rows.data());
         if (row->opened) {
             auto& entry = active[detail251(*row)];
             if (hold) *hold = std::move(entry);
@@ -424,13 +425,14 @@ def catalog(program, collision=False):
         ++removed;
         return true;
     }
-    template<class F> void retireOrigin251(OUString const& uri, F release) {
+    template<class F> void retireOrigin251(OUString const& uri, F release, Data* owner = nullptr) {
         Index begin = 0;
         for (auto const& component : components) {
             if (component.file() == uri) {
                 for (Index i = begin; i < component.end; ++i) {
                     auto& row = rows[i];
                     if (row.retired) continue;
+                    if (owner && row.hasSingleton) keep251(*owner, i);
                     if (row.opened) {
                         auto& entry = active[detail251(row)];
                         release(entry);
@@ -531,11 +533,13 @@ def catalog(program, collision=False):
         replace('if (key & 1)\n            return wide[key >> 1]'+suffix+'\n        Index at = key >> 1;',
                 'if (key >= sizeof(bytes))\n            return wide[key-sizeof(bytes)]'+suffix+
                 '\n        Index at = key;')
-    # Singleton providers need a materialized implementation anyway.
-    # The row flag avoids visiting every alias and open() already decodes
-    # the singleton strings. Iterate owners and aliases in XML order.
+    # A mutable or explicitly expanded registry also needs all aliases.
+    replace('The singleton map is already live after XML bootstrap.',
+            'Defer the singleton map until mutation or expansion.')
+    replace('    catalog251->trace(*this, "expand");',
+            '    catalog251->mirror251(*this);\n    catalog251->trace(*this, "expand");')
     section('    void singletons(Data& data)', '    void keys(Data const& data, ImplementationMap& values) const {',
-            '''    void singletons(Data& data) {
+            (here/'service-context251.inc').read_text()+'''    void singletons(Data& data) {
         ImplementationMap values;
         for (Index i = 0; i < rows.size(); ++i) {
             if (!rows[i].hasSingleton || rows[i].retired)
@@ -544,7 +548,9 @@ def catalog(program, collision=False):
             for (const auto& name : entry->singletons)
                 values[name].push_back(entry);
         }
+        detach251(data);
         data.singletons.swap(values);
+        mirrored251 = true;
     }
 ''')
     # Provider enumerations can share the first exact key across all
@@ -765,17 +771,18 @@ def active_owners(text):
     replace('                data_.catalog251->retireUnused(rUri);',
             '''                data_.catalog251->retireOrigin251(rUri, [&](auto const& entry251) {
                     clear.push_back(entry251);
-                    removeFromImplementationMap(
-                        &data_.singletons, entry251->singletons, entry251);
-                });''')
+                    if (data_.catalog251->mirrored251)
+                        removeFromImplementationMap(
+                            &data_.singletons, entry251->singletons, entry251);
+                }, &data_);''')
     replace('''                    if (!data_.catalog251 || !data_.catalog251->retire(j->first))
                         removeFromImplementationMap(
                             &data_.services, j->second->services, j->second);''',
             '''                    removeFromImplementationMap(
                         &data_.services, j->second->services, j->second);''')
     replace('        bool indexed251 = data_.catalog251 && data_.catalog251->retire(name);',
-            '''        if (data_.catalog251 && data_.catalog251->retire(name, &clear)) {
-            if (clear)
+            '''        if (data_.catalog251 && data_.catalog251->retire(name, &clear, &data_)) {
+            if (clear && data_.catalog251->mirrored251)
                 removeFromImplementationMap(&data_.singletons, clear->singletons, clear);
             return;
         }''')
@@ -785,6 +792,64 @@ def active_owners(text):
                 &data_.services, i->second->services, i->second);''',
             '''        removeFromImplementationMap(
             &data_.services, i->second->services, i->second);''')
+    return text
+
+
+def context_factories(text):
+    def replace(a, b):
+        nonlocal text
+        if text.count(a) != 1:
+            raise ValueError('review singleton lifetime '+a[:60])
+        text = text.replace(a, b)
+
+    # The legacy registry branch still requires all maps. XML only needs
+    # context keys. Mirror before a mutation can replace the selected row.
+    replace('        data_.catalog251->singletons(data_);\n        data_.catalog251->trace(data_, "init");',
+            '        data_.catalog251->trace(data_, "init");')
+    marker = '        data_.namedImplementations.insert('
+    replace(marker, '''        if (data_.catalog251 && !extra.singletons.empty())
+            data_.catalog251->mirror251(data_);
+'''+marker)
+    replace('        data_.catalog251.swap(clear.catalog251);',
+            '''        if (data_.catalog251) data_.catalog251->detach251(data_);
+        data_.catalog251.swap(clear.catalog251);''')
+    marker = '    SingletonFactory(const SingletonFactory&) = delete;'
+    replace(marker, '''    using Data = cppuhelper::ServiceManager::Data;
+    SingletonFactory(rtl::Reference<cppuhelper::ServiceManager> const& manager,
+                     Data& data, std::mutex& mutex, Data::Catalog251::Pending251 const& pending):
+        manager_(manager), data_(&data), mutex_(&mutex), pending_(pending) {}
+
+'''+marker)
+    marker = '        implementation_;\n};\n\ncss::uno::Reference< css::uno::XInterface >\nSingletonFactory::'
+    replace(marker, '''        implementation_;
+    // manager_ owns both objects. Only metadata is resolved under its
+    // lock. Loading, constructors and UNO callbacks run after unlock.
+    Data* data_ = nullptr;
+    std::mutex* mutex_ = nullptr;
+    Data::Catalog251::Pending251 pending_;
+    std::shared_ptr<Data::Implementation> selected251() const {
+        if (!pending_) return implementation_;
+        std::unique_lock guard(*mutex_);
+        return pending_->resolve(*data_);
+    }
+};
+
+css::uno::Reference< css::uno::XInterface >
+SingletonFactory::''')
+    for method in ('createInstance(', 'createInstanceWithArguments('):
+        replace('    manager_->loadImplementation(Context, implementation_);\n    return implementation_->'+method,
+                '    auto selected = selected251();\n    manager_->loadImplementation(Context, selected);\n    return selected->'+method)
+    marker = '    for (const auto& [rName, rImpls] : data_.singletons)'
+    replace(marker, '''    if (data_.catalog251 && !data_.catalog251->mirrored251) {
+        data_.catalog251->contexts251([&](OUString const& name, auto const& ticket) {
+            entries->push_back(cppu::ContextEntry_Init(
+                "/singletons/" + name,
+                css::uno::Any(css::uno::Reference<css::lang::XSingleComponentFactory>(
+                    new SingletonFactory(this, data_, m_aMutex, ticket))), true));
+        });
+        return;
+    }
+'''+marker)
     return text
 
 
@@ -821,7 +886,7 @@ cppuhelper::ServiceManager::Data::Catalog251::registration251(Index i, OUString 
         address251(i), u"gcc3"_ustr, OUString(), {}, file);
 }
 '''
-    target.write_text(parser(active_owners(text).replace(original, catalog(program)+provider)))
+    target.write_text(parser(context_factories(active_owners(text)).replace(original, catalog(program)+provider)))
 
 
 def verify(program):

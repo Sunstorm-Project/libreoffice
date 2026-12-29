@@ -26979,3 +26979,51 @@ The size tool reported text/data/bss of 166989/5444/205 versus
 set gained no names. The table size and object reduction overlap.
 Neither measures resident RAM. Combined linking, guest workloads and
 hardware checks remain pending.
+
+### 600 — Resolve UNO singleton metadata on the first context request
+
+Publish context names from live XML rows. Aliases of one implementation
+share a ticket for that row. A factory resolves its ticket under the
+manager lock before either form of instance creation. Leave loading and
+callbacks outside that lock. Service and singleton requests share the
+same active record. Only surviving factories need to keep the original
+record on removal. A missing registry opens none. Registry expansion,
+legacy data and insertion of mutable singleton registrations still
+require the full singleton map. At disposal, preserve metadata for
+outstanding factories before dropping the catalog. This can open
+previously unused records at teardown without loading their libraries.
+
+Repeat the uno-batch251.py build from 595 using the 597 kit inputs.
+Run check-service-catalog251.py with the build Boost include path.
+Repeat check-service-xml251.sh with the 595 and 600 service managers
+and the same installed XML pair. The first fixture expected 29 names.
+The shipped XML has 30 names and 29 owners. Both script and util
+ServiceDocumenter names must select the same implementation. Force
+the new context lookup through the collision fixture as well as named,
+first and enumeration requests. The host sanitizer checks passed with
+these corrections. Compare all 30 context selections with the full
+map and all 871 expanded implementations with the previous reader.
+Checks include duplicate names, late aliases, held factories, individual
+and registry removal, missing files, extensions and malformed XML.
+
+| Host fixture checkpoint | Live allocator bytes above initial sample |
+| --- | ---: |
+| 595 XML catalog | 10722 |
+| 595 singleton map, 29 owners opened | 25194 |
+| 600 XML catalog | 10754 |
+| 600 context tickets, zero owners opened | 12938 |
+| 600 first and repeat request, one owner opened | 15460 |
+
+The candidate fixture retains a vector of tickets. These figures exclude
+the actual UNO factories and component context. Pending stock component
+origins after discovery increased from 116 to 126. The 12256-byte
+difference at registration cannot be credited as target RAM savings.
+
+Only the three private cppuhelper links changed in the returned UNO
+overlay relative to 595. Their SPARC interfaces, dependencies and
+exception runtime checks passed. The ordered shared helper grew from
+952084 to 954048 bytes. Reviewed four-link SHA-256
+1c1004bfd1a00b37ebbee130e84ce8e62de537bab70f2b6762d46cae1dcc6108.
+The installation check accepted the new set and rejected the old one.
+Integrated startup, actual singleton use, disposal and paging remain
+to be checked in the next combined emulation run. No hardware result.

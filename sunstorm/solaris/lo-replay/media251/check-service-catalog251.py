@@ -378,6 +378,82 @@ int main(){
         for (auto const& name:out) assert(unique.emplace(name,true).second);
         return unique;
     };
+    {
+        // The winning singleton can have another alias or also be
+        // requested as a service. Retain identity across map conversion.
+        D owner;
+        auto& ix=*(owner.catalog251=std::make_shared<C>());
+        assert(ix.insert(u"alpha",1,{},false));
+        ix.append(u"x",C::Singleton);
+        ix.append(u"x",C::Singleton);
+        ix.append(u"also",C::Singleton);
+        ix.append(u"x",C::Service);
+        assert(ix.insert(u"beta",2,{},false));
+        ix.append(u"x",C::Singleton);
+        ix.append(u"Ω",C::Singleton);
+        assert(ix.insert(u"unused",3,{},false));
+        ix.append(u"cold",C::Singleton);
+        std::map<OUString,C::Pending251> slots;
+        ix.contexts251([&](auto const& key,auto const& slot){
+            assert(slots.emplace(key,slot).second);
+        });
+        assert(slots.size()==4 && !ix.opened && owner.singletons.empty());
+        auto a=slots.at(u"x");
+        assert(a==slots.at(u"also"));
+        auto cold=slots.at(u"cold");
+        slots.erase(u"cold");
+        cold.reset();
+        auto first=a->resolve(owner);
+        assert(first->origin==1 && first==ix.first(owner,u"x") && ix.opened==1);
+        assert(a->resolve(owner)==first && ix.opened==1);
+        auto b=slots.at(u"Ω");
+        assert(!b->value);
+        ix.detach251(owner);
+        assert(ix.opened==2 && b->value && b->value->origin==2);
+        ix.mirror251(owner);
+        assert(owner.singletons.at(u"x").size()==3);
+        assert(ix.retire(u"alpha") && a->resolve(owner)==first);
+        owner.catalog251.reset();
+        assert(a->resolve(owner)==first && b->resolve(owner)->origin==2);
+    }
+    {
+        D reg;
+        auto& ix=*(reg.catalog251=std::make_shared<C>());
+        for (int i=1;i<=2;++i) {
+            assert(ix.insert(i==1 ? u"first" : u"second",i,{},false));
+            ix.append(u"shared",C::Singleton);
+        }
+        assert(ix.retire(u"first"));
+        C::Pending251 held;
+        ix.contexts251([&](auto const&,auto const& value){assert(!held);held=value;});
+        assert(held && !ix.opened);
+        reg.expand251();
+        assert(held->resolve(reg)==reg.singletons.at(u"shared")[0]);
+        assert(held->value->origin==2);
+    }
+    {
+        // Removing an unrelated registry or a single implementation
+        // must not instantiate metadata for every registered singleton.
+        D reg;
+        auto& ix=*(reg.catalog251=std::make_shared<C>());
+        for (int n=0;n<3;++n) {
+            OUString name=n==0 ? u"a" : n==1 ? u"b" : u"c";
+            assert(ix.insert(name,n==0 ? 10000 : n,{},false));
+            ix.append(name,C::Singleton);
+        }
+        std::map<OUString,C::Pending251> handles;
+        ix.contexts251([&](auto const& key,auto const& ticket){handles.emplace(key,ticket);});
+        ix.retireOrigin251(u"unknown",[](auto const&){assert(false);},&reg);
+        assert(!ix.opened);
+        ix.retireOrigin251(u"stale",[](auto const& e){assert(e->origin==10000);},&reg);
+        assert(ix.opened==1 && handles.at(u"a")->resolve(reg)->origin==10000);
+        C::Entry held;
+        assert(ix.retire(u"b",&held,&reg) && held==handles.at(u"b")->resolve(reg));
+        assert(ix.opened==2 && !handles.at(u"c")->value && reg.singletons.empty());
+        handles.erase(u"c");
+        ix.detach251(reg);
+        assert(ix.opened==2 && !ix.pending251.capacity());
+    }
     // Shared spellings can be an implementation, a singleton and
     // several services. Neither the count nor emission may open them.
     {
@@ -631,7 +707,8 @@ int main(){
 '''
 # Force every live entry into the same chain without changing the
 # immutable dictionary lookup. The XML tests exercise the real distribution.
-if source.count('tail251(bucket(name))') != 3 or source.count('tail251(b)') != 1 or source.count('tails.set(b, next)') != 1 or source.count('tail251(bucket(item.first))') != 1:
+# Include context alias discovery alongside named, first and enumerate.
+if source.count('tail251(bucket(name))') != 4 or source.count('tail251(b)') != 1 or source.count('tails.set(b, next)') != 1 or source.count('tail251(bucket(item.first))') != 1:
     raise ValueError('review collision fixture')
 collision = generate(Path(sys.argv[1]), collision=True)
 collision = collision.replace('tail251(bucket(name))','tail251(0)').replace('tail251(b)', 'tail251(0)').replace('tails.set(b, next)', 'tails.set(0, next)')

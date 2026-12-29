@@ -81,6 +81,35 @@ template<class Registry>
 void lifecycle251(Registry& catalog, Data& data, OUString const& file, std::size_t base) {
     auto live = [&] {return __sanitizer_get_current_allocated_bytes()-base;};
     auto before = live();
+    if constexpr (requires { typename Registry::Pending251; }) {
+        std::vector<typename Registry::Pending251> liveFactories;
+        catalog.contexts251([&](OUString const&, auto const& owner){
+            liveFactories.push_back(owner);
+        });
+        // ServiceDocumenter owns both the script and util aliases.
+        assert(liveFactories.size()==30 && !catalog.opened && data.singletons.empty());
+        assert(catalog.pending251.size()==29);
+        auto prepared = live();
+        std::size_t count = 0;
+        for (auto const& group : catalog.components)
+            count += !group.pending.isEmpty();
+        assert(count==126);
+        auto const& ticket=liveFactories.front();
+        auto first=ticket->resolve(data);
+        auto used=live();
+        assert(catalog.opened==1 && ticket->resolve(data)==first && live()==used);
+        std::printf("context metadata bytes %zu %zu %zu deferred %zu\n",before,prepared,used,count);
+        std::map<OUString, typename Registry::Pending251> named;
+        catalog.contexts251([&](OUString const& name, auto const& ticket){
+            assert(named.emplace(name,ticket).second);
+        });
+        assert(named.at(u"com.sun.star.script.theServiceDocumenter"_ustr)==
+               named.at(u"com.sun.star.util.theServiceDocumenter"_ustr));
+        catalog.mirror251(data);
+        assert(named.size()==data.singletons.size());
+        for (auto const& [name, handle] : named)
+            assert(handle->resolve(data)==data.singletons.at(name)[0]);
+    }
     catalog.singletons(data);
     assert(catalog.opened==29);
     auto bootstrap = live();
