@@ -23840,3 +23840,46 @@ explicit ss2 --feature-tables option for those inputs. Require exactly
 103 desktop constructors and both CRT markers. The constant XML profile
 without that option still requires 108. Keep the original shared ABI
 reference and all three editor counts unchanged.
+
+### 520 — Inherit XML namespace bindings across the desktop
+
+Profile 514 visited SaxNamespaceFilter::startElement and endElement at
+startup on every launch. The filter copied its parent's map and pushed
+another copy for each ordinary element. Retain one scope per declaration
+level. Children without declarations only increment its depth. Keep
+separate one-entry caches of expanded element and attribute names per
+scope because a default namespace does not apply to attributes. Process
+all declarations before any ordinary attribute. A nested redeclaration
+starts with fresh keys and leaves the parent's cached values intact.
+
+Use check-xml-scopes251.py MODULES NEW_DIRECTORY inside the configured
+builder with the three installed modules. It runs the actual framework
+filter and namespace code with native UNO and sanitizer instrumentation.
+The inputs include all three menus and status bars, default namespaces,
+a late prefix declaration, nested overrides and restoration, 200 levels
+without declarations, 24 nested bindings and six rejected cases.
+The controls and trial returned 4492 identical callback and error records.
+Host counts over this combined fixture were
+
+| Operation | Before | After |
+| --- | ---: | ---: |
+| Namespace object copies | 4481 | 26 |
+| Element name expansions | 4488 | 1387 |
+| Attribute name expansions | 2031 | 987 |
+
+Run check-desktop-batch251.py LO_SOURCE images_colibre.zip. All 28 paired
+routes passed. The new private class layout requires rebuilding every
+instantiating translation unit. Review framework source and header
+includes on refresh. The menu, status bar and accelerator consumers
+use the split profile. The image and toolbox consumers remain unsplit.
+For both stock objects the configured fwk dry run yielded the same
+compile flags as menuconfiguration after replacing input and output.
+The builder reproduced all archived controls and all 22 previous trial
+objects. The new SPARC filter object has 494 fewer text bytes and 108
+fewer data bytes, with unchanged BSS. The five consumers changed code
+but kept their object section sizes. The profile transfer matched
+20741 of 20765 observed inputs. Control and trial each moved 753 sections
+with 12963 strong destinations and the weak symbols verified. The
+ordered trial hash is
+5a17e29c01977821ea61a0a551c0aa6c6c5a5cbab327a1329fd1775dd7888d7d.
+No guest RAM or CPU saving is inferred from the fixture or link.

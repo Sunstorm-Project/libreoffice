@@ -17,7 +17,7 @@ types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
 private_units = {'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
-                 'fontsubstconfig', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
+                 'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
 archive_digest = '9cd6575afa05709eb7e593b66a1c37142b56323002f02a119a699c94c1bd387e'
@@ -30,7 +30,8 @@ prior_icons = {
 form_unit = 'motif-builder251'
 defaults = runpy.run_path(str(here/'desktop-defaults251.py'))
 constructors = runpy.run_path(str(here/'feature-constructors251.py'))
-original_sources = defaults['units'].keys() | constructors['tables'].keys()
+xml = runpy.run_path(str(here/'xml-scopes251.py'))
+original_sources = {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | constructors['tables'].keys()
 original_units = {Path(f).stem for f in original_sources}
 changed = original_units | {'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'loadenv', 'pathoptions'}
@@ -92,6 +93,7 @@ def sources(src, prior, out, archive):
         header.parent.mkdir(parents=True)
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
         runpy.run_path(str(here/'recovery-demand251.py'))['paired'](src,root/'changed',recipes,mode=='control')
+        xml['apply'](src,root,control=mode=='control')
         constructors['apply'](src,root/'changed',control=mode=='control')
         defaults['apply'](src,root/'changed',control=mode=='control')
         runpy.run_path(str(recipes.parent/'media-arguments.py'))['apply'](src,root/'changed')
@@ -121,11 +123,12 @@ def sources(src, prior, out, archive):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+6+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+7+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
     headers.update(Path('sources')/f for f in ('motif-builder251.hxx','owned251.hxx','message-model251.inc','owned-adapters251.inc'))
+    headers.add(xml['header'])
     if delta!={units[k] for k in changed-{form_unit}}|headers:
         raise ValueError(('review generated desktop changes',delta))
     print('changed sources',*sorted(delta),flush=True)
@@ -135,7 +138,7 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='12e552415b9bbe3250acc533fc826c9d15203cbc3022292036b09bb26e953bc8':
+    if sha256(manifest.encode()).hexdigest()!='89f61085055111d0f7678b8d6f2197119879b8d50239b67a64c1370b5bed11e9':
         raise ValueError('desktop control set differs from 508')
 
 
@@ -143,7 +146,7 @@ def preflight(profile, commands, private):
     if (digest(profile/'body')!='72a7333c560806d74695154b070d78ddba083c2cfc2effaf2ff0bf8d44af4a43'
             or digest(commands)!='13990303089df5b1e89d27ca023f154eb443c842630005653de7e0c2e2fc6e01'):
         raise ValueError('desktop link inputs or compiler log differ from 508')
-    _, inventory = desktop['inventory'](profile)
+    inventory = xml['inventory'](desktop,profile)
     names = sorted(name for name,(stem,file,_) in inventory.items() if unit_key(stem,file) in changed)
     routed = {unit_key(*inventory[n][:2]) for n in names if (private/'trial'/n).is_file()}
     if routed != private_units or not all((private/d).is_dir() for d in ('inline','normal')):
@@ -166,7 +169,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
     # target while populating the next profile.
     for _ in desktop['files'](profile):
         pass
-    _, inventory = desktop['inventory'](profile)
+    inventory = xml['inventory'](desktop,profile)
     selected = {}
     for name, unit in inventory.items():
         stem, file, options = unit
@@ -174,7 +177,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
         if key not in changed:
             continue
         source = Path('sources')/file if file else Path('changed')/(stem+'.cxx')
-        if source != units[key] or key in selected or not options.endswith('+split'):
+        if source != units[key] or key in selected or (options.endswith('+split') == (stem in xml['stock'])):
             raise ValueError(('ambiguous profile input',name,source))
         selected[key] = name
     if selected.keys()!=changed:
@@ -184,7 +187,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
               for k in (icon_unit,form_unit)}
     if any(inventory[n][2]!='native+split' for n in native):
         raise ValueError('unexpected native compiler options')
-    table = desktop['commands'](commands,{inventory[n][0] for n in names if n not in native},src,build)
+    table = xml['commands'](desktop,commands,{inventory[n][0] for n in names if n not in native},src,build)
 
     def compile_pair(name):
         for mode in ('control','trial'):
@@ -203,6 +206,8 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                 overlay = private/'normal' if key in private_units else None
                 args = types['command'](table,src,build,None if original else root,
                                         inventory[name],obj,overlay)
+                if mode=='trial' and inventory[name][0] in xml['stems']:
+                    args.insert(1,'-I'+str(root/'reader'))
             with obj.with_suffix('.log').open('xb') as log:
                 subprocess.run(args,cwd=cwd,stdout=log,stderr=subprocess.STDOUT,check=True)
             if (digest(obj)==digest(profile/name)) != (mode=='control'):

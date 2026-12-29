@@ -142,11 +142,14 @@ with TemporaryDirectory() as tmp:
         obj = 'objects/'+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
+    xml = ops['xml']
+    for stem in sorted(xml['stems']):
+        names.append(('objects/CxxObject/' if stem in xml['stock'] else 'objects/')+stem+'.o')
     (profile/'body').write_text('\n'.join(names)+'\n')
     commands = root/'commands'
     selected = {}
     with commands.open('w') as log:
-        for name,(stem,file,_) in ops['desktop']['inventory'](profile)[1].items():
+        for name,(stem,file,_) in xml['inventory'](ops['desktop'],profile).items():
             key=ops['unit_key'](stem,file)
             if key not in ops['changed']:
                 continue
@@ -154,6 +157,8 @@ with TemporaryDirectory() as tmp:
             (profile/name).parent.mkdir(exist_ok=True,parents=True)
             unit = samples.get(key,units[key])
             (profile/name).write_bytes((out/'control'/unit).read_bytes())
+            if stem in xml['stock']:
+                continue
             print(f'sparc-sun-solaris2.7-g++ -mcpu=v7 -fPIC -O2 -I$S/include -I$W/UnoApiHeadersTarget/udkapi/normal -c $S/{stem}.cxx -o $W/CxxObject/{stem}.o',file=log)
 
     private = root/'private'
@@ -167,7 +172,10 @@ with TemporaryDirectory() as tmp:
         mode = target.relative_to(out).parts[0]
         name = str(target.relative_to(out/mode))
         key = selected[name]
-        assert args.count('-ffunction-sections')==1
+        stock = key in {Path(k).name for k in xml['stock']}
+        assert args.count('-ffunction-sections')==int(not stock)
+        assert ('-I'+str(out/mode/'reader') in args)==(
+            mode=='trial' and key in {Path(k).name for k in xml['stems']})
         for folder,public in [('inline',build_src/'include'),
                               ('normal',build_dir/'workdir/UnoApiHeadersTarget/udkapi/normal')]:
             flag = '-I'+str(private/folder)
@@ -188,7 +196,7 @@ with TemporaryDirectory() as tmp:
             source=out/mode/units[key]
         else:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
-        assert ('-Os' in args)==(key not in ('fontconfig','app','sfxbasemodel','CommandImageResolver','hostfilter')) and '-ffunction-sections' in args
+        assert ('-Os' in args)==(not stock and key not in ('fontconfig','app','sfxbasemodel','CommandImageResolver','hostfilter'))
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -212,10 +220,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==44 and len((out/'objects.tsv').read_text().splitlines())==22
+    assert len(seen)==56 and len((out/'objects.tsv').read_text().splitlines())==28
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Twenty-two paired routes, stale control rejection and private profile copy passed')
+    print('Twenty-eight paired routes, stale control rejection and private profile copy passed')
