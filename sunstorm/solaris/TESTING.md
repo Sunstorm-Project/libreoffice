@@ -26479,3 +26479,55 @@ grew by 208. Manifest SHA-256
 146331f9a8148e9f168687f25e98d90a5e8aa430fdef5370904c4bb5f228bf38.
 These are file sizes. Guest and hardware working sets, paging, response
 times, visual checks and real print submission remain unmeasured.
+
+### 590 — Launch read frequency across the memory pressure curve
+
+From ss2-16 run the following on a complete marked capture. Supply the
+matching final stage and transferred owners when splitting ELF sections.
+
+    python3 -IB startup-reuse251.py "$vm/map.tsv" "$vm" --distribution
+    python3 -IB check-phase-reuse251.py "$vm" "$vm/map.tsv"
+    python3 -IB action-sources251.py "$vm" "$stage" "$owners" --launch-frequency
+
+Count installed LibreOffice sectors separately by file offset, application
+and open or reopen. Exclude navigation and the gap between processes.
+For a sector fetched n times, charge 512 distinct bytes and (n-1)*512
+repeat bytes to frequency n. The first read means first observed in the
+window. Read-ahead and data retained across applications both affect these
+counts. They do not measure execution, simultaneous residency or page faults.
+
+Verify each capture manifest and map receipt. The five 513 captures have
+identical package, map and backing disk digests. They use the same 8-bit X
+workload at 4194304 bytes per second. Sum across six launches in MiB.
+The last column includes all additional reads of sectors fetched at least
+eight times in the same launch, including reads two through seven.
+
+| Capture | RAM MiB | Distinct | Repeat | Maximum fetches | Repeat at 8+ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 513a | 16 | 127.005 | 324.019 | 15 | 96.558 |
+| 513b | 16 | 126.666 | 311.488 | 15 | 83.773 |
+| 513 | 32 | 95.297 | 3.911 | 3 | 0 |
+| 513 | 48 | 32.057 | 0.266 | 2 | 0 |
+| 513 | 64 | 29.192 | 0.316 | 2 | 0 |
+| 538 | 16 | 127.122 | 318.269 | 14 | 94.375 |
+| 548a | 16 | 125.974 | 285.671 | 13 | 55.578 |
+| 555 | 16 | 126.538 | 284.457 | 15 | 52.441 |
+| 561 | 16 | 125.819 | 277.810 | 14 | 49.273 |
+| 567 | 16 | 126.509 | 286.884 | 14 | 59.219 |
+| 574 | 16 | 126.175 | 272.291 | 14 | 43.219 |
+
+The later builds are separate observations. Their six repeat totals
+matched the independent pressure-curve251.py ELF classification. The
+distinct volume stayed close to 126 MiB while the high frequency share
+varied substantially. A lower repeat count alone does not prove that
+fewer subsystems were needed. On 574, 25485312 of the 45318144 high
+frequency repeat bytes overlapped soffice.bin. Across all libraries,
+24219000 overlapped executable code and 9306330 overlapped lookup tables.
+The two 16 MiB runs of 513 differed by 12.531 MiB in total repeats.
+
+The fixture checked file, offset and process separation, invalid sizes
+and incomplete runs. The full per-file comparison on 574 passed against
+phase-reuse251.py. All 2165 and 2132 file and frequency bins on 567
+and 574 respectively matched the section report. All four ELF category
+totals matched independently on both. Default action reports remained
+byte-identical. These results are from QEMU only.

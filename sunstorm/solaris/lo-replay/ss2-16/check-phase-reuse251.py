@@ -16,6 +16,29 @@ def check(ok, label):
         raise ValueError(label)
 
 
+def frequencies():
+    prefix = ops['prefix']
+    files = {prefix+'a': {(app, mode, 0): 512 for app in reuse['apps'] for mode in ops['launches']},
+             prefix+'b': {('calc', 'open', 0): 512*9}, '/other': {('calc', 'open', 0): 4096}}
+    files[prefix+'a'].update({('calc', 'open', n): 2048 for n in (512, 1536)})
+    rows = reuse['distribution'](files)
+    check(len(rows)==7 and rows['calc','open','a']=={1:512,4:1024}
+          and rows['calc','reopen','a']=={1:512}
+          and rows['calc','open','b']=={9:512}, 'frequency collisions')
+    for key, n in [(('calc','open',1),512), (('calc','open',0),1),
+                   (('calc','open',0),0), (('writer','end',0),512)]:
+        try:
+            reuse['distribution']({**files, prefix+'x':{key:n}})
+        except ValueError:
+            continue
+        raise ValueError('bad frequency accepted')
+    try:
+        reuse['distribution']({prefix+'b':files[prefix+'b']})
+    except ValueError:
+        return
+    raise ValueError('partial run accepted')
+
+
 def fixtures():
     # Unordered and discontiguous offsets, different files sharing an
     # offset, and a partly overlapping range in the same operation.
@@ -91,6 +114,7 @@ def action_sources():
 def verify(vm, blockmap):
     # Independent launch-only counter uses one mapped extent per sector.
     files = reuse['measure'](blockmap, vm, launch_only=True)
+    freq = reuse['distribution'](files)
     _, rows = ops['measure'](vm, blockmap)
     totals = defaultdict(Counter)
     for name, records in files.items():
@@ -102,10 +126,16 @@ def verify(vm, blockmap):
             tag = app+'-'+mode
             hits = Counter({k: v['within'] for k,v in rows[tag].items()})
             check(set(hits) == set(totals[tag]) and hits == totals[tag], tag)
+            for path, counts in rows[tag].items():
+                bins = freq[app,mode,path.removeprefix(ops['prefix'])]
+                check(sum(bins.values()) == counts['new_file'] and
+                      sum((n-1)*size for n,size in bins.items()) == counts['within'],
+                      ('per-file frequency mismatch', tag, path))
     print('All six independent per-file launch comparisons passed')
 
 
 if __name__ == '__main__':
+    frequencies()
     fixtures()
     action_sources()
     if len(sys.argv) > 1:

@@ -65,14 +65,48 @@ def summarize(counts):
     return total, first, total-first, len(hits)*sector, common, max(counts.values())//sector
 
 
+def distribution(files):
+    """Count distinct sector bytes by fetch frequency, per launch and file.
+
+    Use launch_only=True. Read-ahead is included. The first observation
+    in a launch need not be the first access to a resident page.
+    """
+    prefix = traffic['prefix'] + 'libreoffice/'
+    result = defaultdict(Counter)
+    for path, records in files.items():
+        if not path.startswith(prefix):
+            continue
+        for (app, phase, offset), size in records.items():
+            if (app not in apps or phase not in ('open', 'reopen') or
+                    offset < 0 or offset % sector or size <= 0 or size % sector):
+                raise ValueError(('invalid launch sector', path, app, phase, offset, size))
+            result[app, phase, path[len(prefix):]][size // sector] += sector
+    if {(a, p) for a, p, _ in result} != {(a, p) for a in apps for p in ('open', 'reopen')}:
+        raise ValueError('expected installed sectors in all six launches')
+    return result
+
+
+def print_distribution(files):
+    print('app', 'phase', 'path', 'fetches', 'distinct_B', 'repeat_B', sep='\t')
+    for key, counts in sorted(distribution(files).items()):
+        for fetches, size in sorted(counts.items()):
+            print(*key, fetches, size, (fetches-1)*size, sep='\t')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('map', type=Path)
     parser.add_argument('vm', type=Path)
-    parser.add_argument('--per-launch', action='store_true',
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--distribution', action='store_true',
+                      help='report exact per-file sector fetch frequencies before navigation')
+    mode.add_argument('--per-launch', action='store_true',
                         help='separate each open and reopen (including End navigation)')
     args = parser.parse_args()
-    files = measure(args.map, args.vm)
+    files = measure(args.map, args.vm, launch_only=args.distribution)
+    if args.distribution:
+        print_distribution(files)
+        raise SystemExit
     if not files:
         raise ValueError('no package reads')
     if args.per_launch:

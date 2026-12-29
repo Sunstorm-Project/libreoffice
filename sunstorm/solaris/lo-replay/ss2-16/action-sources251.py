@@ -41,7 +41,7 @@ def attribute(sections, rows, counts):
     return detail
 
 
-def measure(vm, stage, folder):
+def verified_ranges(vm, stage, folder):
     blockmap = vm/'map.tsv'
     manifest = stage/'SHA256SUMS'
     for path,line in zip((manifest,blockmap),(vm/'provenance305.txt').read_text().splitlines()[:2],strict=True):
@@ -55,7 +55,52 @@ def measure(vm, stage, folder):
                       for f in ('class.link','constants.gz'))
     if receipt!=(folder/'SHA256SUMS').read_text():
         raise ValueError('changed desktop map transfer')
-    sections,rows = ranges(image,folder)
+    return ranges(image,folder)
+
+
+def launch_frequency(vm, stage, folder):
+    """Split per-launch file sectors at section and object boundaries.
+
+    A bin with N fetches contributes one distinct span and N-1 repeats.
+    Charge read-ahead to its byte range, without inferring execution.
+    """
+    desktop = verified_ranges(vm,stage,folder)
+    hashes = {name:digest for digest,name in
+              (line.split('  ',1) for line in (stage/'SHA256SUMS').read_text().splitlines())}
+    reuse = runpy.run_path(str(here/'startup-reuse251.py'))
+    files = reuse['measure'](vm/'map.tsv',vm,launch_only=True)
+    expected = reuse['distribution'](files)
+    sector = reuse['sector']
+    for path,records in sorted(files.items()):
+        if not path.startswith(phase['prefix']):
+            continue
+        name = path.removeprefix(phase['prefix'])
+        rel = 'libreoffice/'+name
+        if rel not in hashes or Path(name).is_absolute() or '..' in Path(name).parts:
+            raise ValueError(('unlisted installation file',name))
+        if path == target:
+            sections,rows = desktop
+        else:
+            data = (stage/'tree'/rel).read_bytes()
+            if sha256(data).hexdigest()!=hashes[rel]:
+                raise ValueError(('changed installation file',name))
+            sections = sorted(core['sections'](data)) if data.startswith(b'\x7fELF') else []
+            rows = [(a,b,(kind,'-')) for a,b,kind in sections]
+        bins = defaultdict(Counter)
+        for (app,mode,pos),size in records.items():
+            bins[app,mode,size//sector][pos,sector] = sector
+        for (app,mode,n),offsets in sorted(bins.items()):
+            detail = attribute(sections,rows,offsets)
+            if sum(detail.values()) != expected[app,mode,name][n]:
+                raise ValueError(('frequency mismatch',app,mode,name,n))
+            for (section,obj),size in sorted(detail.items()):
+                if size:
+                    yield app,mode,name,n,section,obj,size,(n-1)*size
+
+
+def measure(vm, stage, folder):
+    blockmap = vm/'map.tsv'
+    sections,rows = verified_ranges(vm,stage,folder)
     reads = defaultdict(Counter)
 
     def collect(tag,file,offset,reason,opened):
@@ -81,6 +126,19 @@ def measure(vm, stage, folder):
 
 
 if __name__=='__main__':
-    print('action','origin','at_launch','section','owner','bytes',sep='\t')
-    for row in measure(*map(Path,sys.argv[1:])):
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('capture',type=Path)
+    parser.add_argument('stage',type=Path)
+    parser.add_argument('owners',type=Path)
+    parser.add_argument('--launch-frequency',action='store_true',
+                        help='group all installed files by launch sector frequency')
+    args = parser.parse_args()
+    if args.launch_frequency:
+        report = launch_frequency
+        print('app','phase','path','fetches','section','owner','distinct_B','repeat_B',sep='\t')
+    else:
+        report = measure
+        print('action','origin','at_launch','section','owner','bytes',sep='\t')
+    for row in report(args.capture,args.stage,args.owners):
         print(*row,sep='\t')
