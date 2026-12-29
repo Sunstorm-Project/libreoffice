@@ -2,6 +2,7 @@
 """Compose the registry recipes, then exercise generated lookups with a mock directory."""
 from pathlib import Path
 import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,37 @@ def fragment(file, start, end):
     text = file.read_text()
     i = text.index(start)
     return text[i:text.index(end, i)]
+
+
+def check_files(src,root,registry):
+    source = root/'components.cxx'
+    text = source.read_text()
+    assert 'lazy.getNextItem' not in text
+    assert text.count('parseXcdFiles(layer, url, &files);') == 1
+    assert text.count('deferSet251(st,') == 9 and text.count('st.fileURL()') == 1 and text.count('st.pending(') == 4
+    assert text.index('resolveFile251(path,entry.key())') < text.index('editPending251().insert(std::move(entry))')
+    code = Path(__file__).with_name('check-config-files251.cxx').read_text()
+    code = code.replace('@ENTRY@',fragment(root/'components.hxx','    struct RegistryFile251 {','    void parseXcdFiles('))
+    previous = (src/'components.cxx').read_text()
+    names = re.findall(r'key=="(org\.openoffice\.[^"]+)"',previous)
+    assert len(names)==57
+    for token, allow in [('TREE',names[:43]),('OPTIONAL',names[43:])]:
+        code = code.replace('@'+token+'@',','.join('u"'+n+'"' for n in allow))
+    code = code.replace('@RESOLVE@',fragment(source,'static bool registered251(', 'void Data::ensure251('))
+    scan = text[text.index('void Components::parseXcdFiles('):]
+    code = code.replace('@SCAN@',scan[scan.index('        OUString file(stat.getFileName());'):
+                                      scan.index('        if (stat.getFileType() !=')])
+    # Use the real extraction and exception boundaries. Replace only the
+    # trace and provider calls with a reentrant loader that can fail.
+    ensure = fragment(source,'void Data::ensure251(', 'void Components::parseXcsXcuLayer(')
+    ensure = ensure[:ensure.index('        if (std::getenv')] + ensure[ensure.index('        try {'):]
+    ensure = (ensure[:ensure.index('            if (url.endsWith')] +
+              '            load(entry.key(), url, layer);\n' + ensure[ensure.index('        } catch (...)'):])
+    code = code.replace('@ENSURE@',ensure)
+    binary = root/'check-files'
+    subprocess.run(['clang++','-std=c++20','-Wall','-Werror','-O1','-fsanitize=address,undefined',
+                    '-fno-sanitize-recover=all','-x','c++','-','-o',binary],input=code,text=True,check=True)
+    subprocess.run([binary],input=''.join(f.name+'\n' for f in sorted(registry.iterdir())),text=True,check=True)
 
 
 def replay(root, registry):
@@ -181,12 +213,13 @@ with tempfile.TemporaryDirectory() as tmp:
         if file.suffix in ('.hxx','.cxx','.inc'):
             shutil.copyfile(file,root/file.name)
     shutil.copytree(src/'xmlreader',root/'xmlreader')
-    for step in ('leaves','reader','records','children','templates','spans'):
+    for step in ('leaves','reader','records','children','templates','spans','files'):
         subprocess.run([sys.executable,'-IB',Path(__file__).with_name('config-'+step+'251.py'),root],check=True)
     subprocess.run([sys.executable,'-IB',Path(__file__).with_name('registry-common251.py'),
                     root,registry/'main.xcd'],check=True)
     subprocess.run([sys.executable,'-IB',Path(__file__).with_name('check-member-directory251.py'),
                     root,'--leaves',registry],check=True)
+    check_files(src,root,registry)
     replay(root,registry)
     import runpy
     runpy.run_path(str(Path(__file__).with_name("check-config-spans251.py")))["check"](src,root,registry)

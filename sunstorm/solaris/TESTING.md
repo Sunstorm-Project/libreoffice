@@ -25616,3 +25616,42 @@ font-demand.py, media251/metadata-demand251.py, model-arguments.py
 and query-bases251.hxx. Preserve the archive, use suite-batch251.py
 for the new kit. Integrated link, guest behavior, RAM, paging and
 physical checks remain outstanding.
+
+### 569 — One registry scan and shared deferred file locations
+
+In the config-leaves pipeline run config-files251.py after config-spans251.py.
+Collect the deferred names during the existing XCD scan. Register them
+in that order after dependency resolution. The vector is temporary.
+Resource-only scans do not collect entries. As with the original XCD scan,
+changes to a directory during enumeration are outside the snapshot.
+Share a pattern per suffix and layer only when the OSL URL exactly
+matches the prefix and file name. Keep escaped or different URLs intact.
+Reconstruct within the exception handler for extracted entries. A failed
+load must restore the row. Keep tree detection by suffix and preserve the
+43 tree and 14 optional allowlist entries and all nine set paths.
+
+Run check-config-templates251.py with config508 and the staged 566
+registry. The ASan and UBSan fixture extracted the scan, URL logic,
+key classifier and retry loop with a mock loader. It checked changed
+and truncated keys, reversed order, canonical and escaped paths, nested
+lookup, first use, repeat access, failure, retry and enumeration. Of 167
+entries, 86 were collected and 76 used the pending directory. With the
+fixture prefix file:///export/home/lo37/libreoffice/share/registry/
+their 6592 UTF-16 units became 244 across four patterns. This excludes
+keys, transient storage, allocator overhead and any later URL creation.
+The distinct-root case retained all 4008 units. Existing directory,
+template, leaf and bounded XML checks passed.
+
+Repeat 562 with kit41, shared508/config and the 566 private services.
+The first map type change dropped two exported tree methods. Alternate
+concatenation expressions added SAL imports. Reject both changes. Keep
+the original map and verify contracts without relaxing symbol checks.
+The independent build and document-batch251.py produced identical
+694324f1058a469fe9efb6cf1c7a1074b90ce6050a58a5ca25c23e7b2441d37a
+candidates. Compared with 566 only five config outputs changed among 23.
+All four interfaces matched. Shared and ordered text fell from 346848
+to 344460 bytes. Checked 4356 frames across three providers. The pair
+526b422407d80f5f453bb39837edbe2a42263b7e646e73a1e85d6985a909b07b
+passed stage_order with the six unchanged 566 pairs. Mixing in the old
+ordered config library failed. Integrated guest checks including overrides,
+first-use latency, RAM and paging remain pending. No physical results.
