@@ -25521,3 +25521,18 @@ ordered trial hashes are now
 554e012ddd507e5c5f607522fbe2caf771ae8aa04493ced298b1f6792768122b
 and c69b37fb6b1b117dcc575bfce176e1d7e1d2178b82051e543f9be936a593bc29.
 The independent integrated replay is still required.
+
+### 566 — Integrated startup, configuration, symbol layout and UNO directory
+
+Use the 559–560 procedure with 3574f382a, corrected placement and
+kit manifest 4c7ace505b3f6678baa41591c5342a7b81b57dcb1abd6407f9d6b0e80c8d7b2d.
+A fresh build reproduced both pairs of links. Verified 73888 text
+and 39298 constant spans. startup-batch251.py combined,
+check-suite-stage251.py and suite-stage251.py passed. All 3226
+files verified against the final manifest with SHA-256
+a0e5ca4c5a15c308b8480a2be0167e6bacfe2a6a41a66f853fa7b78e822293b8.
+Compared to 560, 62 files changed. Both launch scripts and the file
+inventory are identical. check-panel-addresses251.py reconstructed
+the entire panel with only same-target address changes in data.rel.ro
+(205), PLT (94), GOT (21) and data (2). Keep the indexed Calc reference
+unchanged for this manifest. No guest or physical results yet.
