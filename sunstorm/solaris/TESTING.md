@@ -26833,3 +26833,30 @@ to 597252 bytes. The reviewed pair SHA-256 is
 e7b8723b1c4553bfd578c7b717df1def5171176cd1a79f12c3c402aab15bf3a4.
 Both seven-library placement checks accepted their own pair and rejected
 the other. Integrated editor builds and SPARC runtime checks remain pending.
+
+### 597 — Integrated icon directory, UNO and controller build
+
+Repeat 589 with revision 4e4da4382328488434d39c9c2ee64e34debc19cb.
+Refresh the desktop placement for 594 using desktop-runs251.py.
+Only ImplImageTree251.o changed among 104 desktop objects relative to
+589. Both linked modes matched the placement hashes. The integrated
+build reproduced the object list and the separate UNO and document
+manifests from 595 and 596. Kit SHA-256
+e23c5caa2b7761b8d58ff3c69836b6a7191386df79492aa2b4fba84d76f38cf3.
+
+Run startup-batch251.py combined, check-suite-stage251.py and
+suite-stage251.py. Verified 73843 text spans and 39316 constant spans,
+157 private addresses, 992 changed chains and 2873 relative branches
+in 11 libraries at two load biases. Compare with 589 using
+check-panel-addresses251.py. All 354 changed panel references retained
+their targets and all other panel bytes matched. Both launcher scripts
+matched. PopupMenu, ToolBar and StatusBar matched the fixtures from 596.
+
+Of 3226 files, 64 changed. soffice.bin shrank by 44800 bytes, PopupMenu
+by 6130 and ToolBar by 13762. libconfigmgrlo.so grew by 1556 bytes.
+Total file length fell by 63136 bytes. Manifest SHA-256
+fea7f12830d311e0a8cb7a3e3f45686d08fbf04b010a3c6fd719136c7f339bfc.
+With 589 as the indexed reference, check-cells251.py --check-reference
+rejected the new digest before registration, accepted it afterwards
+and rejected an unknown digest. This only selects the expected palette.
+Guest pixels, RAM, CPU, paging, latency and hardware remain unverified.
