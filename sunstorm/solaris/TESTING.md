@@ -25056,3 +25056,49 @@ The launcher matched and the only exercise script change was including
 stockCorrections251 in the diagnostic filter. Register 554 for the
 same indexed Calc reference without changing the expected pixels.
 Guest qualification and physical verification remain separate.
+
+### 555 — 554 on the 16 MiB SS2, QEMU only
+
+Used 64 MiB for installation only. The installer halted, the disk
+passed qemu-img check, package-ufs251.py --installed matched 3226
+files including owner execute bits and ufs-map251.py yielded 81732
+ranges. Verify the manifest, map and stopped base digests. Use a new
+overlay, Solaris 2.5.1 CDE, 16 MiB SS2, 8-plane GX and 4194304 B/s.
+Repeat 548a with all three random controls off, phase marks, detailed
+process and frame sampling, fresh profiles, norestore and private EGD.
+The setup and workload guests both halted and exited. The 120-file
+capture verified again in the archive.
+
+| Metric | 548a (547) | 555 (554) |
+| --- | ---: | ---: |
+| Guest reads MiB | 1012.807 | 996.768 |
+| Swap reads MiB | 202.570 | 199.102 |
+| Writes MiB | 164.757 | 163.259 |
+| Office CPU s | 83.871 | 81.866 |
+| Major faults | 119165 | 117665 |
+| Peak sampled office RSS KiB | 9420 | 9632 |
+| Peak sampled brk KiB | 3536 | 3448 |
+
+| Application | Reads MiB | Swap reads MiB | Office CPU s | Peak RSS KiB | Host open / save / reopen s |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Calc | 329.139 | 62.754 | 24.790 | 9632 | 45.794 / 10.636 / 53.817 |
+| Writer | 326.439 | 61.918 | 25.418 | 9452 | 41.754 / 14.642 / 45.769 |
+| Draw | 341.189 | 74.430 | 31.658 | 9304 | 49.804 / 10.643 / 53.814 |
+
+Use compare-cost251.py --maximized, frame_clock251.py --caret,
+process-use251.py --helpers, phase-reuse251.py and the 548 checks.
+All six launches and 31 phases passed, including 17 content probes,
+seven preview checks and all three saved documents. 22 of 25 frames
+matched 548a exactly. The only differences were full RGB inversions
+at two 2 by 16 Writer carets and one 2 by 17 Draw caret.
+
+Calc first input and formula took 6.739 and 6.729 host seconds to
+the recurring frame. Formula reads fell 6.500 MiB, CPU 373 ms and
+major faults 1014. Writer first edit used 253 ms less CPU but took
+14.778 versus 10.745 host seconds. Draw selection took 1.785 seconds.
+Upper bounds for scroll observations in both directions were 2.042
+seconds in Calc, 0.518 in Writer and 1.017 in Draw. Single trials
+and discrete sampling cannot establish a repeatable latency change.
+Peak RSS rose during Calc save despite a lower brk peak. The run
+does not demonstrate a lower RAM requirement or comfortable 16 MiB
+operation. No physical SPARC result.
