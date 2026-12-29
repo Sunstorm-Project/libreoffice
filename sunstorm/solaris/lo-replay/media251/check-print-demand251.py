@@ -36,6 +36,7 @@ struct Size {
     int w=0,h=0;
     int Width() const { return w; }
     int Height() const { return h; }
+    bool IsEmpty() const {return w<=0 || h<=0;}
     bool operator==(const Size&) const = default;
 };
 struct PrinterController { using PageSize = Size; };
@@ -72,6 +73,83 @@ struct SalGenericInstance : ::SalGenericInstance { void updatePrinterUpdate(); }
 """ + extract(original[0],original[2]) + """
 }
 """ + extract(controller,spool) + section(dialog,'static Size previewExtent251') + r"""
+namespace preview {
+enum class MapUnit { Map100thMM, MapPixel };
+using MapMode=MapUnit;
+using Point=Size;
+namespace DrawModeFlags { enum { GrayLine=1,GrayFill=2,GrayText=4,GrayBitmap=8,GrayGradient=16 }; }
+constexpr int COL_WHITE=1;
+using Wallpaper=int;
+enum class BmpScaleFlag {BestQuality};
+int draws=0,live=0,maximum=0,scales=0;
+bool fail=false;
+struct Bitmap {
+    Size size{};
+    Size GetSizePixel() const {return size;}
+    void Scale(Size target,BmpScaleFlag){assert(!live);size=target;++scales;}
+};
+struct Application {static int* GetDefaultDevice(){static int device;return &device;}};
+struct VirtualDevice {
+    int dpi=0;
+    explicit VirtualDevice(int){assert(!live);++live;}
+    ~VirtualDevice(){--live;}
+    void SetReferenceDevice(int x,int){dpi=x;}
+    Size PixelToLogic(Size size,MapMode) {return {int(2540.*size.w/dpi),int(2540.*size.h/dpi)};}
+    bool SetOutputSizePixel(Size s,bool) {
+        assert(s.w>0 && s.h>0 && s.w*s.h<=262144);
+        maximum=std::max(maximum,s.w*s.h);
+        return !fail;
+    }
+    void EnableOutput(){}
+    void SetBackground(int){}
+    void Erase(){}
+    void SetMapMode(MapMode){}
+    int GetDrawMode(){return 0;}
+    void SetDrawMode(int){}
+    Bitmap GetBitmap(Point,Size s){return {s};}
+};
+template<class T> struct ScopedVclPtrInstance:std::unique_ptr<T> {
+    explicit ScopedVclPtrInstance(int x):std::unique_ptr<T>(new T(x)){}
+    void disposeAndClear(){this->reset();}
+};
+struct GDIMetaFile {
+    void WindStart(){}
+    void Scale(double x,double y){assert(x>0 && x==y);}
+    void Play(VirtualDevice&,Point,Size){++draws;}
+};
+struct PrintDialog {
+    struct PrintPreviewWindow {
+        Size maPreviewSize{300,400},maOrigSize{21000,28000};
+        int mnDPIX=600,mnDPIY=600;
+        Bitmap maPreviewBitmap;
+        bool mbGreyscale=true;
+        struct {bool empty=true; bool isEmpty() const {return empty;}} maReplacementString;
+        GDIMetaFile maMtf;
+        void preparePreviewBitmap();
+    };
+};
+""" + section(dialog,'void PrintDialog::PrintPreviewWindow::preparePreviewBitmap()') + r"""
+void verify() {
+    PrintDialog::PrintPreviewWindow p;
+    p.preparePreviewBitmap();
+    assert(!live && draws==1 && scales==1 && p.maPreviewBitmap.size==p.maPreviewSize);
+    p.preparePreviewBitmap();
+    assert(draws==1);
+    p.maReplacementString.empty=false;
+    p.preparePreviewBitmap();
+    assert(draws==1 && p.maPreviewBitmap.size==Size());
+    p.maReplacementString.empty=true;
+    fail=true;
+    p.preparePreviewBitmap();
+    assert(draws==1 && !live && p.maPreviewBitmap.size==Size());
+    fail=false;
+    p.maPreviewSize={900,1200};
+    p.preparePreviewBitmap();
+    assert(draws==2 && p.maPreviewBitmap.size==previewExtent251(p.maPreviewSize,1.0));
+    assert(!live);
+    printf("Largest requested offscreen surface %d pixels\n",maximum);
+}
+}
 struct Input { size_t left; bool fail=false; };
 using oslFileHandle = Input*;
 constexpr int osl_File_E_None=0;
@@ -172,6 +250,7 @@ void testSubmit() {
 }
 int main() {
     testSubmit();
+    preview::verify();
     {
         before::ImplPageCache cache;
         assert(GDIMetaFile::live==6);
@@ -239,4 +318,4 @@ with TemporaryDirectory() as tmp:
                     '-fno-sanitize-recover=all','-x','c++','-','-o',str(exe)],
                    input=code,text=True,check=True)
     subprocess.run([str(exe)],check=True)
-print('Print cache, extent, focus and stream and job checks passed')
+print('Print cache, extent, focus, stream and job checks passed')
