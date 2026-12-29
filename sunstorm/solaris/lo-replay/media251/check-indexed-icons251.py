@@ -139,6 +139,15 @@ int main(int argc, char** argv) {
         req.mbLocalized=false;
         assert(cached251(scales,req,base) && req.mrBitmap==17);
         assert(!cached251(scales,req,OUString("absent")) && scales[100].size()==1);
+        scales[200][base]={true,27};
+        req={200,false,9};
+        assert(!cached251(scales,req,base) && req.mrBitmap==9);
+        req.mbLocalized=true;
+        assert(cached251(scales,req,base) && req.mrBitmap==27);
+        req.mnScalePercentage=150;
+        assert(!cached251(scales,req,base) && scales.size()==2 && req.mrBitmap==27);
+        req={100,false,0};
+        assert(cached251(scales,req,base) && req.mrBitmap==17);
     }
     auto compare=[&](const OUString& name,const LanguageTag& tags) {
         auto hit=match251(name,tags);

@@ -134,7 +134,11 @@ IconMatch251 match251(const OUString& name, const LanguageTag& language,
 // Don't create scale caches on a miss or retain a second key per alias.
 template<class Scales, class Request>
 bool cached251(Scales& scales, Request& request, const OUString& key) {
-    auto scale=scales.find(request.mnScalePercentage);
+    // At most two sizes survive insertion. Walk them directly so a miss
+    // needs neither a hash lookup nor a scale-cache allocation.
+    auto scale=scales.begin();
+    while(scale!=scales.end() && scale->first!=request.mnScalePercentage)
+        ++scale;
     if(scale==scales.end()) return false;
     auto found=scale->second.find(key);
     if(found==scale->second.end() || found->second.first!=request.mbLocalized)
