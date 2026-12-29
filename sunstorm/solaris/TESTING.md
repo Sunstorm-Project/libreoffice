@@ -27533,3 +27533,29 @@ ebd51a3fba0655131ebb64c01db98cdd9d0e4cbab36da065c4518a74b65f3f00.
 Use the same indexed display reference without changing any pixels.
 The new package still requires a full SS2 comparison against 605 and
 independent physical qualification.
+
+### 612 — Preserve application diagnostics after failed SS2 launches
+
+The 16 MiB SS2 run of package 611 on Solaris 2.5.1 with 8-bit X
+verified Calc's stored cells (21 and 42), formula and reopen. Writer
+reached its save checkpoint. After Ctrl-Q, the process returned 134.
+The log contains the component and link disposal markers and the edit
+and drawing counts seen on 605. They do not establish where the
+failure originated. The 346 process samples in writer-test.failed.txt
+peaked at 9192 KiB RSS and 2440 KiB brk. The exercise stopped before
+copying the saved Writer file, reopening it or starting Draw. Exclude
+this incomplete run from suite comparisons.
+
+With the 611 exercise the launcher printed the tail to the terminal
+but the serial failure report only retained selected markers and
+process samples. On failure, send at most the last 8192 bytes from the
+private office log as a separate uuencoded <sample>.failed.log before
+the failed251 terminator. Keep raw application output out of the serial
+control records. No extra capture runs on successful launches.
+
+Run python3 -IB check-launch251.py with the archived 611 media251
+directory as argument and again with the current recipes. The simulated
+134 exit previously failed the missing-log check. The revised exercise
+passed the exact tail, process report, vmstat failure and prelaunch
+checks as well as all six host launches. This is a harness change.
+It does not establish the cause of the Writer failure or repair it.

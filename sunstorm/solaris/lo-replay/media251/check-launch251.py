@@ -44,7 +44,7 @@ with TemporaryDirectory() as folder:
                            for line in text.splitlines(keepends=True))
         script(media/name,text)
     script(root/'swap','echo swap')
-    script(root/'uuencode','test -s "$1" || exit 8; echo "$2" >> "$ROOT/reports"')
+    script(root/'uuencode','test -s "$1" || exit 8; case "$2" in *.failed.log) cp "$1" "$ROOT/$2";; esac; echo "$2" >> "$ROOT/reports"')
     script(root/'vmstat','''echo "$*" >> "$ROOT/samples"
 if test "$FAIL" = vmstat; then exit 1; fi
 echo sample
@@ -107,7 +107,11 @@ echo "stockMenu251 36055"
 echo "stockMenu251extra ignored"
 echo "$PWD $target" >> "$ROOT/targets"
 /bin/sleep 0.1
-test "$FAIL" != office || exit 5''')
+if test "$FAIL" = office; then
+    printf '%09000d' 0 >&2
+    echo "shutdown diagnostic" >&2
+    exit 134
+fi''')
     env = dict(ROOT=folder, PATH=folder+':/usr/bin:/bin',HOME=folder,
                SST251_PHASE_MARKS='1',FAIL='')
     expected = 0
@@ -197,11 +201,21 @@ test "$FAIL" != office || exit 5''')
             assert result.returncode==status and targets==(root/'targets').read_bytes()
             assert (root/'events').read_bytes()==events+(b'checked\n' if status==1 else b'')
         print('System EGD probe, socket selection and failure handling passed')
+    failed_log = root/'calc-test.failed.log'
+    assert not failed_log.exists()
     for failure in ('available','vmstat','office'):
         before = (root/'targets').read_bytes()
         result = subprocess.run([media/'exercise251.sh','calc'],env=dict(env,FAIL=failure),
                                 capture_output=True,timeout=8)
         assert result.returncode and 'failed251 calc-test' in (root/'serial').read_text()
-        if failure=='available':
+        if failure=='office':
+            assert failed_log.is_file(), 'missing failed office log'
+            assert failed_log.read_bytes() == (b'0'*9000 + b'shutdown diagnostic\n')[-8192:]
+            assert 'calc-test.failed.txt' in (root/'reports').read_text().splitlines()
+        elif failure=='vmstat':
+            assert failed_log.read_bytes().endswith(b'stockMenu251extra ignored\n')
+            failed_log.unlink()
+        elif failure=='available':
+            assert not failed_log.exists()
             assert before == (root/'targets').read_bytes()
     print('Six launches, standalone diagnostics and failure propagation passed')

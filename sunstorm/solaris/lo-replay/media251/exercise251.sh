@@ -44,6 +44,13 @@ run() {
         if test -s "$dir/process.log"; then
             uuencode "$dir/process.log" "$sample.failed.txt" >/dev/cua/a
         fi
+        # Keep stderr separate from trusted phase markers. A failed
+        # capture must still leave the original failure terminator.
+        if test -s "$dir/log"; then
+            if tail -8192c "$dir/log" >"$dir/log.tail" && test -s "$dir/log.tail"; then
+                uuencode "$dir/log.tail" "$sample.failed.log" >/dev/cua/a || :
+            fi
+        fi
         echo "failed251 $sample $status" >/dev/cua/a
         exit "$status"
     fi
