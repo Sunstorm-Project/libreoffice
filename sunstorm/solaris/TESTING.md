@@ -25802,3 +25802,43 @@ The inventory and both launchers match 566. 61 files changed.
 check-panel-addresses251.py verified only same-target address changes
 in data.rel.ro (234), PLT (146), GOT (21) and data (2). Retain the
 indexed Calc image reference. Guest and hardware checks remain pending.
+
+### 574 — Integrated 573 on the emulated SS2
+
+Repeat the 567 procedure using 41509efb0 and the 573 manifest above.
+The installation ISO SHA-256 was
+64c34252b5d68600f9c318f59ca1a8d91d3554c221926cc69de0cf86dd208aa1.
+The 64 MiB installer halted and the offline UFS check verified 3226
+files including execute bits. The private workload guest reported 16 MiB
+and an 8-plane root window. Disk cap 4194304 bytes/s. The firmware
+interrupt diagnostic persisted. All six launches finished and the guest
+halted. Verified two copies of the 120-file capture, 31 phases, 265 file
+records, 17 content probes, saved documents and all seven preview states.
+Of 25 RGB images, 23 matched 567 exactly. Writer open and reopen differed
+only by inversion of the 2 by 16 caret at (256,220).
+
+| Metric | 567 | 574 |
+| --- | ---: | ---: |
+| Guest reads MiB | 1005.379 | 979.230 |
+| Swap reads MiB | 200.078 | 194.590 |
+| Writes MiB | 164.353 | 159.993 |
+| Office CPU s | 82.347 | 79.546 |
+| Major faults | 118704 | 114184 |
+| Peak sampled office RSS KiB | 9796 | 9536 |
+| Peak sampled brk KiB | 3376 | 3344 |
+
+| Application | Reads MiB | Swap reads MiB | Office CPU s | Peak RSS KiB | Host open / save / reopen s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calc | 313.644 | 58.500 | 23.656 | 9536 | 45.778 / 10.626 / 49.776 |
+| Writer | 325.389 | 62.047 | 24.874 | 9428 | 41.741 / 22.686 / 53.776 |
+| Draw | 340.198 | 74.043 | 31.016 | 9224 | 61.831 / 10.631 / 53.786 |
+
+Use phase-reuse251.py and frame_clock251.py --sustained on both runs.
+Launch reads fell from 663.613 to 634.555 MiB. Within-launch installed
+rereads fell from 300819456 to 285517824 bytes including soffice.bin
+129523712 to 121831424. Distinct installed ranges across the launches
+only fell from 132654080 to 132303872 bytes. These include read-ahead.
+Writer first edit took 10.752 s versus 10.748 s. Writer save and Draw
+open were slower by 8.030 and 12.035 host seconds. One run per build
+does not establish repeatability or attribute savings to individual
+changes. Usability at 16 MiB and physical performance remain unproven.
