@@ -35,6 +35,7 @@ def validate(root):
     here = root/'current/media251'
     batch = runpy.run_path(str(here/'startup-batch251.py'))
     batch['uno']['validate'](root/'uno508')
+    batch['types']['validate'](root)
     batch['doc']['reference'](root/'docs508')
     desktop = runpy.run_path(str(here/'desktop-batch251.py'))
     if digest(root/'images_colibre.zip')!=desktop['archive_digest']:
@@ -70,6 +71,8 @@ def prepare(ref, target, *, placement=None):
         shutil.copyfile(ref/'images_colibre.zip',root/'images_colibre.zip')
         for name in ['uno508','docs508','icons']:
             shutil.copytree(ref/name,root/name,symlinks=True)
+        runpy.run_path(str(root/'current/media251/type-consumers251.py'))['prepare'](
+            root,target.parent)
         if placement is not None:
             shutil.copytree(placement,root/'placement',symlinks=True)
         (root/'REVISION').write_text(revision+'\n'+control+'\n')

@@ -48,6 +48,14 @@ with tempfile.TemporaryDirectory() as tmp:
     batch['uno']['prior'][index.name] = digest(index)
     assert batch['uno']['package_inputs'](index)=={p.relative_to('inputs508'):h for p,h in files.items()}
     stage = batch['stage']
+    assert batch['coverage']()['types']=={Path('registry/types/offapi.rdb'),
+                                           Path('registry/output.sha256')}
+    candidate = out/'types/registry/types/offapi.rdb'
+    old = candidate.read_bytes()
+    write(candidate,old+b'corrupt')
+    reject(stage,out,inputs,target)
+    assert not target.exists()
+    write(candidate,old)
     second = out/'documents/changes/SHA256SUMS'
     good = second.read_bytes()
     write(second,good.split(b'\n',1)[1])
@@ -73,6 +81,6 @@ with tempfile.TemporaryDirectory() as tmp:
     reject(stage,out,inputs,target)
     assert all(digest(root/p)==h for p,h in files.items())
     assert (target/'other').read_bytes()==b'preserve'
-    assert sum(digest(target/p.relative_to('inputs508'))!=h for p,h in files.items())==31
+    assert sum(digest(target/p.relative_to('inputs508'))!=h for p,h in files.items())==33
     assert all((target/key).is_file() for key in batch['additions'])
-    print('verified isolated transfer of 31 replacements and 18 additions and rejection of incomplete, stale and duplicate staging')
+    print('verified isolated transfer of 33 replacements and 18 additions and rejection of incomplete, stale and duplicate staging')

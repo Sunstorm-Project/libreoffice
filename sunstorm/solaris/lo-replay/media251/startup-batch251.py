@@ -8,6 +8,7 @@ import sys
 
 here = Path(__file__).resolve().parent
 uno = runpy.run_path(str(here/'uno-batch251.py'))
+types = runpy.run_path(str(here/'type-consumers251.py'))
 doc = runpy.run_path(str(here/'document-batch251.py'))
 private = runpy.run_path(str(here/'private-unwind251.py'))
 bib = runpy.run_path(str(here/'bibliography251.py'))
@@ -32,7 +33,7 @@ def coverage():
     require(len(registry)==10 and len(documents)==28 and registry.isdisjoint(documents),
             'startup coverage changed')
     require(len(clients)==9 and len(additions)==18,'provider coverage changed')
-    return {'uno/overlay':registry,'documents/changes':documents,
+    return {'types':types['outputs'],'uno/overlay':registry,'documents/changes':documents,
             'providers':clients | {database}, 'sampler':{Path('native/watch251')}}
 
 
@@ -127,6 +128,7 @@ def build(ref, out, previous, reader, manager, commands, service, bases, package
     locale = out/'private-work/services'
     subprocess.run([sys.executable,'-IB',here/'bibliography251.py',
                     standard,out/'bibliography'],check=True)
+    types['build'](ref,out)
     run('uno-batch251.py',ref/'uno508',out/'uno',reader,manager,commands,service,bases,previous)
     run('document-batch251.py',ref/'docs508',out/'documents',previous/'config',package,locale)
     (providers/database).parent.mkdir(parents=True)
@@ -169,6 +171,11 @@ def transfer(out, inputs, target, editors, panel):
 def staged(ref,out,inputs,tree):
     verify(out,inputs,installed=True)
     uno['staged'](ref/'uno508',out/'uno/overlay',tree)
+    program = tree/uno['program']
+    require(digest(program/types['registry'])==types['result_hash']
+            and digest(program/'types.rdb')==digest(ref/'uno508/program/types.rdb')
+            and digest(program/'types/oovbaapi.rdb')==digest(inputs/'base'/uno['program']/'types/oovbaapi.rdb'),
+            'wrong staged type providers')
     doc['reference'](ref/'docs508')
     doc['recipe']['verify'](inputs/doc['documents'],tree/uno['program'])
     runpy.run_path(str(here/'filter-fields251.py'))['verify_packed'](

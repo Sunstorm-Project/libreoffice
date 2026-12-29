@@ -27328,3 +27328,43 @@ hash failures, deep single chains above a branch, width overflow, retry
 and concurrent growth passed. Warm walks allocated nothing. The full
 binary walk still read 1727 interface descriptions. These figures do
 not establish lower guest registry I/O, paging or hardware RAM usage.
+
+### 608 — Cluster shared UNO interface records in the build utility
+
+Prepare the kit alongside the verified build508 directory. During
+suite-batch251.py prepare, type-consumers251.py counts exact interface
+spellings in the archived SPARC soffice.bin and three editor DSOs.
+An ASCII or big-endian UTF-16 occurrence is a placement hint only.
+The sealed list contains 326 names referenced by at least two binaries.
+During startup-batch251.py build, reproduce the original registries
+with the native SDK and verify the pinned input hashes. Pass the list
+as the third argument to type-layout-build251.sh. The two-argument
+command still reproduces 348. Only types/offapi.rdb and its output
+receipt change in the package inputs. All 1505 interfaces remain.
+The guest uses standard UNOIDL with no ranking file or new runtime code.
+Use the independently checked 607 digest for the four UNO helper links.
+
+Run the 348 round-trip and lookup checks. Use the 344 build directory
+containing trial as the first argument to both native check scripts.
+Run the page meter against 604 types/offapi.rdb using the same sorted
+queries and call check-type-consumers251.py with the list, prior meter
+output and offapi.rdb.after. Compare the distinct 4096-byte page sets.
+
+| Lookup | All four binaries | At least three | At least two | All records |
+| --- | ---: | ---: | ---: | ---: |
+| Mandatory bases | 51 to 24 | 68 to 32 | 86 to 42 | 99 to 99 |
+| Full reflection | 75 to 24 | 86 to 32 | 96 to 42 | 166 to 166 |
+
+All 5531 native results matched, including precedence, malformed records
+and retry. The upstream writer recovered both original inputs exactly.
+Six corrupted inputs failed the staging test. The revised startup fixture
+covers 33 replacements and 18 additions. Both build paths produced the
+same 677248-byte offapi.rdb, SHA-256
+547b62b157805c565d854bb9a3c4d9a719a607a1fe950fdf40add9b10d654cb0.
+
+Distinct coverage is a locality measure. Summing pages independently
+over all lookups rose from 5188 to 5194 for mandatory bases and from
+22174 to 22246 for full reflection. The comparison flags a higher
+maximum, more than one percent growth in either sum or a failure to
+reduce distinct coverage for shared names. The original 348 gates
+also passed. No guest paging or hardware improvement is inferred.

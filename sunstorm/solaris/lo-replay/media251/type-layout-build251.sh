@@ -3,12 +3,17 @@
 set -euo pipefail
 m=$(cd "$(dirname "$0")" && pwd)
 input=$(cd "$1" && pwd)
+case $# in
+    2) writer=( "$m/type-layout251.py" /src/unoidl/source/unoidl-write.cxx ) ;;
+    3) writer=( "$m/type-consumers251.py" /src/unoidl/source/unoidl-write.cxx "$(realpath "$3")" ) ;;
+    *) exit 2 ;;
+esac
 mkdir "$2"
 cd "$2"
 export LD_LIBRARY_PATH=/tmp/check/instdir_for_build/program
 plain=/tmp/check/instdir_for_build/sdk/bin/unoidl-write
 w=/tmp/check/workdir_for_build
-python3 "$m/type-layout251.py" /src/unoidl/source/unoidl-write.cxx >ordered.cxx
+python3 "${writer[@]}" >ordered.cxx
 c++ -std=c++20 -O2 -Wall -DOSL_DEBUG_LEVEL=0 -DUNX -DLINUX -DCPPU_ENV=gcc3 \
     -DLIBO_INTERNAL_ONLY -I/src/include -I/tmp/check/config_build \
     -I"$w/UnoApiHeadersTarget/udkapi/comprehensive" -I"$w/UnpackedTarball/boost" \
