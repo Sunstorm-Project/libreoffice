@@ -26587,3 +26587,53 @@ overlapped launch sectors, including 2638000 text bytes and 1161192
 rodata bytes. Disk observations include read-ahead. No inference of
 execution or memory saved is justified. Optional first and repeat use,
 print output and physical SPARC measurements remain outstanding.
+
+### 592 — Isolated 589 private-name trial on the 16 MiB SS2
+
+Repeat 582 against the complete 589 package and inputs589/desktop/lookup
+with source manifest 146331f9a8148e9f168687f25e98d90a5e8aa430fdef5370904c4bb5f228bf38.
+Trial manifest 44c6320ed76490a98c62d3ef5ad35f64af2e6393d7cef87781d67e781fc1c7fa.
+Keep the original package and use the trial only as a complete unit.
+Neither the launcher nor the published default staging recipe selects it.
+The independent verifier reproduced all 80 changed images, rejected four
+invalid name maps and five mixed clients, and checked 23714 imports against
+10909 executable functions. Verify each corresponding PLT instruction pair
+and destination with check-private-calls251.py. There were 16844 fixed and
+244 unresolved slots, plus three non-PLT relocation records. These reference
+17089 distinct import rows. The remaining 6625 had no such relocation.
+Do not count symbol table entries as dynamic requests. Name pages in
+soffice.bin fell from 254 to 136. The counts in Writer, Calc and Draw
+changed from 124, 119 and 80 to 66, 72 and 39 respectively.
+
+Repeat 591 with the trial on a new stopped UFS installation. Register
+the trial manifest for the same indexed palette because only symbol
+spellings and their offsets changed. The UFS map digests matched exactly
+and both scripts were unchanged. Capture manifest SHA-256
+d0bac7e44b34431e717fc8bd80337decc22e9343b1e51c1523595a20890888b7.
+All 120 files matched the archive copy. Content checks covered all 17
+probes, seven preview strips, formulas and saved documents. Compare
+25 RGB frames with 590. Only the six documented Writer and Draw caret
+inversions from the indexed controls differed.
+
+| 16 MiB QEMU workload | Original 590 | Private 592 |
+| --- | ---: | ---: |
+| Guest reads MiB | 986.289 | 955.425 |
+| Swap reads included MiB | 193.570 | 191.793 |
+| Guest writes MiB | 161.613 | 158.997 |
+| Office CPU seconds | 81.981 | 77.391 |
+| Office major faults | 116799 | 111628 |
+| Peak sampled office RSS KiB | 9532 | 9432 |
+| Peak sampled brk KiB | 3304 | 3296 |
+| Launch distinct installation MiB | 124.763 | 122.892 |
+| Launch repeat installation MiB | 279.979 | 265.149 |
+| Launch repeat .dynstr bytes | 32043097 | 26184703 |
+| Of those, soffice.bin | 16641976 | 10888992 |
+
+The 590 distribution checks matched all 2116 trial bins. Repeat .dynstr
+traffic fell in each launch. Other reads also varied. The count includes
+read-ahead. Startup reads fell 21.754 MiB but save reads rose 2.146 MiB.
+Fifteen sustained frame observations differed by under 0.05 s. Draw
+reopen moved from 57.808 to 61.857 s. Writer first edit still took
+10.749 s. This pair supports reduced name traffic but does not establish
+faster UI response. Keep the experiment isolated pending optional use
+and external ABI review. There is no physical SPARC result.
