@@ -138,21 +138,27 @@ def check_provider(program,allowed,provider):
     for key in extra:
         i = image.names.index(key)
         check((key in ops['support_rtti'] or (provider==ops['helper'] and
-               key.startswith((b'_ZTIN3com3sun4star',b'_ZTSN3com3sun4star'))))
+               (key.startswith((b'_ZTIN3com3sun4star',b'_ZTSN3com3sun4star')) or key in ops['helper_rtti'])))
               and image.sy[i][3:5] == (33,0) and stage['version'](image,i) == 2,
               'unexpected versioned type')
     check(not list(ops['addr']['slots'](image,{k:allowed[k] for k in extra & allowed.keys()},
                                         shared_classes=True)), 'bound versioned helper')
-    key = min(extra & allowed.keys())
-    i = image.names.index(key)
-    for offset,value in ((image.sec['.gnu.version'][4]+2*i,0x8002),
-                         (image.sec['.gnu.version'][4]+2*i,3),
-                         (image.ds[4]+16*i+12,0x1100),
-                         (image.ds[4]+16*i+12,0x2102)):
-        data = bytearray(image.b)
-        struct.pack_into('>H',data,offset,value)
-        yes,no = ops['inventory'](type(image)(bytes(data)),provider=provider)
-        check(key not in yes and key in no,'accepted incompatible helper type')
+    samples = {min(extra & allowed.keys())}
+    if provider == ops['helper']:
+        # Challenge one implementation type and one name as well as UNO.
+        witnesses = extra & allowed.keys() & ops['helper_rtti']
+        for prefix in (b'_ZTI', b'_ZTS'):
+            samples.add(min(k for k in witnesses if k.startswith(prefix)))
+    for key in sorted(samples):
+        i = image.names.index(key)
+        for offset,value in ((image.sec['.gnu.version'][4]+2*i,0x8002),
+                             (image.sec['.gnu.version'][4]+2*i,3),
+                             (image.ds[4]+16*i+12,0x1100),
+                             (image.ds[4]+16*i+12,0x2102)):
+            data = bytearray(image.b)
+            struct.pack_into('>H',data,offset,value)
+            yes,no = ops['inventory'](type(image)(bytes(data)),provider=provider)
+            check(key not in yes and key in no,'accepted incompatible helper type')
     for offset in (image.ss[4]+image.t.index(b'UDK_3_0_0\0'), image.sec['.gnu.version_d'][4]+19):
         data = bytearray(image.b)
         data[offset] ^= 1
@@ -351,6 +357,47 @@ def restore_names(before, after):
     return type(before)(bytes(data))
 
 
+def check_dependencies(tree, sdk, clients):
+    # Walk each new client's DT_NEEDED graph forward to an original
+    # service with a mandatory desktop import still present after binding.
+    program = tree/'libreoffice/program'
+    modules, _ = ops['calls']['inventory'](program)
+    tools, _ = ops['services']['utilities'](tree,program)
+    roots = set()
+    for name, image, _, _, targets, _, keep, rows in ops['services']['plan'](tree,sdk):
+        ops['services']['check_import'](image,targets,keep,rows)
+        roots.add(name)
+    indirect = clients - roots - set(modules)
+    check(indirect and clients.isdisjoint(tools), 'missing or standalone service client')
+    edges = {}
+    for name in sorted(indirect):
+        image = stage['Elf']((program/name).read_bytes())
+        entries = list(struct.iter_unpack('>II',image.bytes('.dynamic')))
+        edges[name] = {image.t[v:].split(b'\0',1)[0].decode('ascii')
+                       for tag,v in entries if tag == 1}
+        check(ops['mandatory'](image) == edges[name], 'required edge mismatch')
+        offset = image.sec['.dynamic'][4] + 8*next(i for i,(tag,_) in enumerate(entries) if tag==1)
+        for tag in (0x6ffffdfd, 0x7fffffff):
+            bad = bytearray(image.b)
+            struct.pack_into('>I',bad,offset,tag)
+            try:
+                ops['mandatory'](stage['Elf'](bytes(bad)))
+            except ValueError:
+                continue
+            raise ValueError('accepted conditional edge')
+    for name in indirect:
+        pending, seen = [name], set()
+        while pending:
+            current = pending.pop()
+            if current in roots:
+                break
+            seen.add(current)
+            pending.extend((edges[current] & clients) - seen - set(modules))
+        else:
+            raise ValueError(('no mandatory desktop path',name))
+    print('verified indirect desktop clients',sorted(indirect))
+
+
 def verify(control, candidate, *sdk, service_reads=None, desktop_records=False, final=None):
     manifest = ops['addr']['audit']['manifest']
     a,b = map(manifest,(control,candidate))
@@ -361,6 +408,7 @@ def verify(control, candidate, *sdk, service_reads=None, desktop_records=False, 
     for program in (old,new):
         stage['verify'](program)
     _, clients, exe, excluded, allowed = ops['select'](control/'tree',sdk)
+    check_dependencies(candidate/'tree',sdk,clients)
     check_runtime(exe,old)
     check_helper(old,allowed)
     check_locals(old,allowed)

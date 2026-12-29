@@ -27076,3 +27076,56 @@ except optional calls fixed and grouping those probes in runs of 32
 reduced visits only to 19564. Neither change was staged. These are
 host models using historical emulation data, not measured disk or RAM
 savings. No new guest or hardware run.
+
+### 602 — Bind class addresses through mandatory service dependencies
+
+Run check-suite-stage251.py and repeat suite-stage251.py with kit52,
+its verified return and inputs597. Use the 597 host recipe with the
+two updated shared class scripts, a fresh destination and the same
+private wait service. This isolates loader changes from 599 and 600.
+
+A service with a surviving strong desktop import can have dependents
+which themselves have no direct desktop reference. Compute the reverse
+closure over ordinary DT_NEEDED entries at package time. Exclude tool
+dependencies and existing editor clients. Reject conditional loading,
+filters and unfamiliar tags. Independently follow edges forward from
+each new client to a service with its mandatory import still present.
+The host audit rejected lazy and filter tag substitutions. No new
+dependency or speculative load was added.
+
+Allow seven additional implementation types and their names as later
+weak definitions in the versioned UDK helper. Only unversioned matched
+endpoints can be patched. All 14 names matched. Repeat check_helper
+with check-shared-classes251.py on the preclass program and the allowed
+set from select. The extra damaged visibility, binding and version cases
+for the new names passed. Repeat check_dependencies on the final tree.
+The versioned helper itself remains unchanged.
+
+| Shared class pass | 597 | 602 |
+| --- | ---: | ---: |
+| Images changed | 61 | 66 |
+| Loader writes removed | 19039 | 19884 |
+| Eager symbol references removed, once per image and name | 5455 | 5698 |
+
+Compare final programs with check-shared-classes251.py model and inspect
+.rela.dyn sizes and distinct symbol indices before and after. Across
+22 changed files, the additional reduction was 845 records and 243
+per-image names. Calendar, three writerperfect import libraries and
+the XSLT filter account for 727 records and 178 names. The math reader
+was eligible but needed no new bindings. None of the six had attributed
+launch reads in 598. The executable and Writer, Calc and Draw engines
+together lost 47 records and 29 eager names. The instruction sections,
+symbol spelling multisets and dependency sets of changed images matched.
+
+The original comparison with preclass passed all 630 modeled cases
+for both shared and final. Compared directly with 597 final, 341 cases
+improved, 249 matched and 40 worsened. The largest increase was 5616
+to 5631 misses. The largest proportional increase was 34 to 35.
+These overlapping cache and alignment models do not predict a net
+disk or runtime change. Keep the existing preclass gates intact.
+
+Package, dependency, launch and class audits passed. Manifest SHA-256
+8a69ba190b828068bc613ee3fb5b43c35a8cad57634d1382cc03574eb3d0e3da
+covers 3226 files. No new emulation or physical run. Verify exception
+handling, calendar and import paths along with normal editor activity
+in the next integrated batch.

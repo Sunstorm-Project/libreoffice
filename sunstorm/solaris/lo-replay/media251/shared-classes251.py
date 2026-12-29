@@ -52,6 +52,14 @@ support_rtti = {prefix+key for prefix in (b'_ZTI',b'_ZTS') for key in (
     b'St16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE',
     b'St11_Mutex_baseILN9__gnu_cxx12_Lock_policyE1EE',
     b'N9__gnu_cxx7__mutexE', b'St19_Sp_make_shared_tag')}
+# Later UDK copies of these implementation types never supply the
+# executable address. Only accept the audited helper's versioned copies.
+helper_rtti = {prefix+key for prefix in (b'_ZTI', b'_ZTS') for key in (
+    b'N9__gnu_cxx24__concurrence_lock_errorE', b'N9__gnu_cxx26__concurrence_unlock_errorE',
+    b'N4cppu14WeakImplHelperIJN3com3sun4star4lang14XEventListenerEEEE',
+    b'N4cppu14WeakImplHelperIJN3com3sun4star5beans16XPropertySetInfoEEEE',
+    b'N4cppu14WeakImplHelperIJN3com3sun4star9container12XEnumerationEEEE',
+    b'N5boost9container9exceptionE', b'N5boost9container12length_errorE')}
 tool_rtti = {prefix+key for prefix in (b'_ZTIN3com3sun4star3uno',b'_ZTSN3com3sun4star3uno')
              for key in (b'9ExceptionE',b'16RuntimeExceptionE',b'19DeploymentExceptionE')}
 
@@ -129,7 +137,7 @@ def inventory(image, *, strings=False, provider=None):
         # Later, compatible default UDK definitions are witnesses only.
         # Each patched endpoint still requires an unversioned definition.
         duplicate = provider is not None and version==2 and (
-            name in support_rtti or (provider==helper and name.startswith(uno_info)))
+            name in support_rtti or (provider==helper and (name.startswith(uno_info) or name in helper_rtti)))
         section = '.bss' if sequence else '.rodata' if label or empty else '.data.rel.ro'
         if (name in classes or names[name] != 1 or i<image.ds[7] or i not in exported or other
                 or info != 33 or not size or not value or (version != 1 and not duplicate)
@@ -169,6 +177,42 @@ def inventory(image, *, strings=False, provider=None):
     return eligible, blocked
 
 
+def mandatory(image):
+    ordinary(image)
+    # Only the observed SPARC dependency, constructor, lookup, relocation
+    # and version tags. Reject DT_POSFLAG_1 (including lazy loading),
+    # filters, alternate scopes and unreviewed extensions.
+    allowed = {*range(15), 20, 23, 0x6ffffff0, 0x6ffffff9, 0x6ffffffe, 0x6fffffff}
+    dynamic = list(struct.iter_unpack('>II', image.bytes('.dynamic')))
+    check(dynamic and dynamic[-1] == (0,0) and all(tag in allowed for tag,_ in dynamic),
+          'conditional dependency')
+    end = dynamic.index((0,0))
+    check(all(tag for tag,_ in dynamic[:end]) and not any(tag or val for tag,val in dynamic[end:]),
+          'invalid dependency terminator')
+    return {image.t[v:image.t.index(0,v)].decode('ascii') for tag,v in dynamic if tag==1}
+
+
+def dependents(program, roots, tools):
+    # A load of a dependent already requires one of the service roots
+    # with a surviving strong, eager import. Follow only ordinary NEEDED
+    # edges. Never introduce an edge, or infer one from a UNO registration.
+    remaining = {}
+    for path in sorted(program.glob('lib*.so*')):
+        if path.name in roots or path.name in tools or not path.is_file() or path.is_symlink():
+            continue
+        remaining[path.name] = services['image'](path).needed
+    reached = set(roots)
+    while True:
+        added = {name for name, needs in remaining.items() if needs & reached}
+        if not added:
+            return reached - roots
+        for name in sorted(added):
+            image = stage['rel']['read_image'](program,name)
+            check(mandatory(image) == remaining[name], ('dependency mismatch',name))
+            del remaining[name]
+        reached.update(added)
+
+
 def clients(tree, sdk):
     program = tree/'libreoffice/program'
     modules, _ = calls['inventory'](program)
@@ -179,6 +223,7 @@ def clients(tree, sdk):
     cohort = set(modules) | dependencies
     check(not cohort & tools and main not in cohort and not dependencies.intersection(modules),
           'shared class client set')
+    cohort.update(dependents(program, dependencies, tools | set(modules)))
     return program, cohort, standalone
 
 
