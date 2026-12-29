@@ -401,10 +401,16 @@ int main(){
         auto a=slots.at(u"x");
         assert(a==slots.at(u"also"));
         auto cold=slots.at(u"cold");
+        for (int n=0; n<64; ++n)
+            ix.contexts251([&](auto const& key,auto const& ticket){
+                assert(slots.at(key)==ticket);
+            });
+        assert(ix.pending251.size()==3 && !ix.opened);
         slots.erase(u"cold");
         cold.reset();
         auto first=a->resolve(owner);
         assert(first->origin==1 && first==ix.first(owner,u"x") && ix.opened==1);
+        assert(first->singletons.empty() && first->services.empty());
         assert(a->resolve(owner)==first && ix.opened==1);
         auto b=slots.at(u"Ω");
         assert(!b->value);
@@ -412,6 +418,7 @@ int main(){
         assert(ix.opened==2 && b->value && b->value->origin==2);
         ix.mirror251(owner);
         assert(owner.singletons.at(u"x").size()==3);
+        assert(first->singletons.size()==3 && first->services.empty());
         assert(ix.retire(u"alpha") && a->resolve(owner)==first);
         owner.catalog251.reset();
         assert(a->resolve(owner)==first && b->resolve(owner)->origin==2);
@@ -423,10 +430,19 @@ int main(){
             assert(ix.insert(i==1 ? u"first" : u"second",i,{},false));
             ix.append(u"shared",C::Singleton);
         }
-        assert(ix.retire(u"first"));
+        C::Pending251 prior;
+        ix.contexts251([&](auto const&,auto const& value){assert(!prior);prior=value;});
+        assert(ix.retire(u"first",nullptr,&reg));
+        assert(prior->value && prior->value->origin==1 && prior->value->singletons.empty());
         C::Pending251 held;
         ix.contexts251([&](auto const&,auto const& value){assert(!held);held=value;});
-        assert(held && !ix.opened);
+        assert(held && held!=prior && ix.opened==1);
+        assert(ix.pending251.size()==2);
+        std::weak_ptr<C::Ticket251> expired=held;
+        held.reset();
+        assert(expired.expired());
+        ix.contexts251([&](auto const&,auto const& value){assert(!held);held=value;});
+        assert(held && ix.pending251.size()==2 && ix.opened==1);
         reg.expand251();
         assert(held->resolve(reg)==reg.singletons.at(u"shared")[0]);
         assert(held->value->origin==2);
@@ -493,7 +509,8 @@ int main(){
         assert(ix.first(owner,u"same")->origin==4);
     }
     {
-        // Only singleton names are needed to create and dispose a singleton.
+        // A direct open needs neither reverse list. Only the mutable
+        // singleton map needs the reverse singleton names.
         // Provider metadata must survive failure, repeat enumeration and
         // catalog expansion, with exact XML order and duplicate aliases.
         D reg;
@@ -501,13 +518,19 @@ int main(){
         assert(ix.insert(u"factory",1,{},false));
         ix.append(u"factory",C::Service);
         ix.append(u"com.sun.star.frame.Desktop",C::Service);
-        ix.append(u"singleton",C::Singleton);
+        ix.append(u"com.sun.star.util.theServiceDocumenter",C::Singleton);
         ix.append(u"com.sun.star.frame.Frame",C::Service);
         ix.append(u"Å",C::Service);
         ix.append(u"Å",C::Service);
-        ix.singletons(reg);
         auto live=ix.first(reg,u"factory");
-        assert(live && live==reg.singletons.at(u"singleton")[0]);
+        assert(live && live->singletons.empty() && live->services.empty());
+        OUString::failDecode=1;
+        try {ix.mirror251(reg);assert(false);}
+        catch(std::bad_alloc const&) {}
+        assert(!OUString::failDecode && !ix.mirrored251 && reg.singletons.empty());
+        assert(live->singletons.empty() && live->services.empty());
+        ix.mirror251(reg);
+        assert(live && live==reg.singletons.at(u"com.sun.star.util.theServiceDocumenter")[0]);
         assert(live->services.empty() && live->singletons.size()==1);
         assert(ix.first(reg,u"Å")==live && live->services.empty());
         D::Providers result;

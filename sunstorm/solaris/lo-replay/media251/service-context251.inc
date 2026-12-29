@@ -19,8 +19,14 @@
     template<class F> void contexts251(F emit) {
         // Reuse the service chains to choose the first live singleton.
         // Alias keys are interned, including non-ASCII registrations.
+        // Rows are append-only. Count even retired and shadowed rows so
+        // later contexts reuse the same weak slot after a replacement.
+        // Never retain a factory when its last context disappears.
+        Index next = 0;
         for (Index i = 0; i < rows.size(); ++i) {
-            if (!rows[i].hasSingleton || rows[i].retired) continue;
+            if (!rows[i].hasSingleton) continue;
+            const Index position = next++;
+            if (rows[i].retired) continue;
             Pending251 owner;
             for (Index j = firstSlot(i)+1; j < count251(); ++j) {
                 const auto child = record251(j);
@@ -37,8 +43,14 @@
                 if (!first) continue;
                 assert(cursor.current == j+1);
                 if (!owner) {
-                    owner = std::make_shared<Ticket251>(i);
-                    pending251.emplace_back(owner);
+                    if (position >= pending251.size())
+                        pending251.resize(position + 1);
+                    owner = pending251[position].lock();
+                    if (!owner) {
+                        owner = std::make_shared<Ticket251>(i);
+                        pending251[position] = owner;
+                    }
+                    assert(owner->index == i);
                 }
                 emit(name, owner);
             }

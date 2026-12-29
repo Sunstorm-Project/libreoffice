@@ -105,6 +105,13 @@ void lifecycle251(Registry& catalog, Data& data, OUString const& file, std::size
         });
         assert(named.at(u"com.sun.star.script.theServiceDocumenter"_ustr)==
                named.at(u"com.sun.star.util.theServiceDocumenter"_ustr));
+        auto repeatedContexts=live();
+        std::size_t aliases=0;
+        for (const auto& factory : liveFactories)
+            aliases+=factory->resolve(data)->singletons.size();
+        assert(catalog.opened==29 && data.singletons.empty());
+        std::printf("repeat context bytes %zu all owners %zu reverse names %zu slots %zu\n",
+                    repeatedContexts,live(),aliases,catalog.pending251.size());
         catalog.mirror251(data);
         assert(named.size()==data.singletons.size());
         for (auto const& [name, handle] : named)

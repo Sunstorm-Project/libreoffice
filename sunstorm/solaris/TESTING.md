@@ -27262,3 +27262,31 @@ launch reads rose from 644.801 to 653.516 MiB. Host disk cleanup overlapped
 the candidate workload. Treat timing as observational. A single pair
 cannot establish causality. Optional first and repeat use on 604 and
 physical SPARC qualification remain pending.
+
+### 606 — Share context tickets and defer reverse singleton names
+
+Keep one weak ticket slot per singleton owner across context creation.
+Count shadowed and retired owners in row order so a new winner cannot
+inherit the previous owner's factory. Expired tickets can be recreated.
+An ordinary provider open and the active-entry disposal walk need no
+reverse singleton names. Populate them when building the mutable map,
+before a removal can need them. Existing service enumeration and the
+choice of implementation from XML are unchanged.
+
+Repeat the 600 catalog check and uno-batch251.py build with the 604
+kit inputs. Run check-service-xml251.sh again against the generated
+604 and 606 managers. ASan and UBSan fixtures covered 64 repeated
+contexts, dropped owners, replacement, collisions, mutable expansion,
+failure and retry. The initial synthetic alias bypassed decoding. Use
+the installed util ServiceDocumenter spelling to force the allocation
+failure. Both full XML provider dumps matched across 871 implementations
+and 1963 entries. The isolated build printed two Git repository warnings.
+The 26-unit comparison, SPARC links and overlay validation passed.
+
+In the host allocator fixture the first context still retained 12938
+bytes. With two contexts the weak slot count went from 58 to 29 and
+live bytes from 25650 to 23898. Resolving all owners before expansion
+retained 31234 bytes versus 35688. Reverse name visits fell from 32 to
+zero across the 30 handles. After expansion both retained 29322 bytes.
+These are fixture allocations. Integrated guest and physical working
+set effects remain unmeasured.
