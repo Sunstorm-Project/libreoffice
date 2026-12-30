@@ -13,6 +13,8 @@ src = Path(sys.argv[1])
 original = (src/(api['stem']+'.cxx')).read_text()
 queries = runpy.run_path(str(Path(__file__).with_name('locale-queries251.py')))
 code = queries['getters'](api['adapt'](original))
+begin = code.index('{', code.index('lcl_LookupTableHelper::~lcl_LookupTableHelper()'))
+teardown = code[begin:code.index('\n}', begin)+2]
 rows = api['record'].findall(original)
 en = api['Image'](Path(sys.argv[2])/api['english'])
 assert len({n for n in en.defs if n.endswith('_en_US')})==19
@@ -93,15 +95,25 @@ struct OString : std::string {
 };
 int thisModule;
 bool unavailable;
-unsigned calls;
+unsigned calls, resident, wrappers;
 std::string key;
 namespace osl {
 struct Module {
+    bool loaded = false;
+    Module() { ++wrappers; }
+    void release() { assert(loaded); loaded=false; }
+    ~Module() {
+        --wrappers;
+        if (loaded) --resident;
+    }
     std::string path;
     bool loadRelative(int*,const char* name) {
         ++calls;
         path=name;
-        return !unavailable;
+        if (unavailable) return false;
+        loaded=true;
+        ++resident;
+        return true;
     }
     const char* getFunctionSymbol(const char* s) {
         key=s;
@@ -122,7 +134,11 @@ using oslGenericFunction = const char*;
 ''' + (Path(__file__).with_name('locale-symbols251.inc').read_text().replace('public:', '')) + r'''
 void clear() {
     for (auto& slot:symbols251) slot={};
-    for (auto& row:maLookupTable) delete row.module;
+    // Static OUString buffers can still be referenced by later destructors.
+    assert(wrappers==maLookupTable.size() && resident==wrappers);
+    ''' + teardown + r'''
+    assert(wrappers==0 && resident==maLookupTable.size());
+    resident=0; // simulate process termination before the next case
     maLookupTable.clear();
     calls=0;
 }

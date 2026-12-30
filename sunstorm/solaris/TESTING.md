@@ -30196,3 +30196,27 @@ LocaleDataImpl, six fewer NumberFormatCodeMapper and one fewer each for
 StorageFactory and ZipPackage. These are request counts through the
 recorded trace, not counts of live providers or evidence of a smaller
 working set.
+
+### 684. Lifetime of generated locale data
+
+On a fresh child of the same 681 installation, truss recorded SIGSEGV
+(SEGV_MAPERR) at ef439618 in libuno_sal.so.3 on address e9f77cd4,
+then status 139. The same process's pmap placed libsstlocaleus.so at
+e9f70000. At offset 0x7cd4 the installed provider contains an immortal
+rtl_uString (0x40000000, length 3, UTF-16 USD). The SPARC trap window
+held that address in i0 and return site 002732ac in i7. The matched
+class.link and disassembly put this in localedatawrapper.o releasing
+the final currency string before the other members.
+
+The locale table destructor used to unload the generated buffers
+before all static clients had finished. Release the cached module
+handles from their C++ wrappers during table destruction. The OS
+reclaims these mappings at exit. This adds no startup load and does
+not prolong the normal interactive cache lifetime. Failed loads and
+concurrent duplicates still have ordinary temporary ownership.
+
+check-locale-demand251.py now exercises the generated destructor.
+Before the change it failed the resident-module assertion. Afterward
+the sanitizer run passed all 284 locales in both orders, alias pairs,
+failure and retry against inputs508. check-locale-queries251.py passed
+as well. The rebuilt SPARC exit path still needs guest verification.

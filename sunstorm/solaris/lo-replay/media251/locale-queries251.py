@@ -107,6 +107,13 @@ def getters(text):
             text.count('getFunctionSymbol(')!=25 or
             text.count('getFunctionSymbolByName(')!=6):
         raise ValueError(('review locale symbol calls',uses,formats))
+    text = once(text, '        delete item.module;', '''        // Generated OUStrings borrow static buffers in the data library.
+        // Other static destructors (e.g. LocaleDataWrapper) still read their
+        // reference counts after this table is gone. Leave the mapped data
+        // to process teardown, but free the wrapper. Only published modules
+        // reach this table. Failed and redundant loads still use RAII.
+        item.module->release();
+        delete item.module;''')
     marker = '    ::std::vector< LocaleDataLookupTableItem >  maLookupTable;'
     text = once(text,marker,marker+'\n'+Path(__file__).with_name('locale-symbols251.inc').read_text())
     text = once(text,'''                        OString sSymbolName = OString::Concat(pFunction) + "_" +
