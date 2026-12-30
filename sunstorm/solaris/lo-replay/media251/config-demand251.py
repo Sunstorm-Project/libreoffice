@@ -136,6 +136,8 @@ units[model] = arguments['transform'](units[model], (src/arguments['media']).rea
 
 batch = runpy.run_path(str(Path(__file__).with_name('config-batch251.py')))
 units[config] = batch['permissions'](units[config])
+runs = runpy.run_path(str(Path(__file__).with_name('paragraph-runs251.py')))
+units[runs['engine']] = runs['paragraphs'](units[runs['engine']])
 for name, content in units.items():
     target = out/name
     target.parent.mkdir(exist_ok=True, parents=True)

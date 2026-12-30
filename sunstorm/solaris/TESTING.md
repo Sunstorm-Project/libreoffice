@@ -30274,3 +30274,30 @@ tracked split providers on blank launches. The temporary file provider
 first appeared on file open and the SAX writer on save. Their mappings
 remained visible late in those operations. This does not prove prompt
 unloading or cover all optional services. No 16 MiB or hardware claim.
+
+### 686. Shared paragraph direction and script discovery
+
+The 685 survey counted 17 BreakIterator requests during Calc save and
+23 during Draw save. These counts do not establish the callers. Source
+inspection showed that InitScriptTypes acquired the service for every
+nonempty paragraph even though only substituted field text used it.
+Acquire it once at the first nonempty field. For printable ASCII with
+explicit LTR direction, no fields and no script hints, create a single
+script and writing direction run. All-space input retains the default
+language. The shared direction scanner can also represent this LTR
+range without allocating an ICU paragraph. Stop looking for the first
+strong script once found. Keep the full logic for controls, embedded
+runs, field substitutions, script overrides and non-ASCII text.
+
+From media251, run with python3 -IB
+
+    check-paragraph-runs251.py SRC ICU_PREFIX
+    check-desktop-batch251.py SRC COLIBRE COMMAND_TABLE
+
+The host ICU 78 sanitizer comparison passed 9241 cases using extracted
+scanner and EditEngine methods with text and field adapters. All 76
+paired routes and stale control rejection passed. Added the archived
+508 controls for impedit2 (private UNO headers) and scriptchangescanner
+(ordinary headers) to the verified 74-object set. The host route test
+simulates compiler calls. SPARC build, actual request counts and changes
+to CPU, paging and resident memory still need integrated verification.

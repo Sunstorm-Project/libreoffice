@@ -209,7 +209,7 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 
 
 def check_changed(rewritten, units):
-    expected = {'desktop/source/app/app', 'svtools/source/config/apearcfg',
+    expected = {'i18nutil/source/utility/scriptchangescanner', 'desktop/source/app/app', 'svtools/source/config/apearcfg',
                 'svtools/source/config/fontsubstconfig', 'comphelper/source/misc/solarmutex',
                 'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
                 'framework/source/layoutmanager/helpers', 'framework/source/helper/statusindicatorfactory',
@@ -253,7 +253,7 @@ def check_changed(rewritten, units):
 
 
 def changed_sources(src, changed):
-    for recipe in ('desktop-defaults251.py', 'addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
+    for recipe in ('paragraph-runs251.py', 'desktop-defaults251.py', 'addon-demand251.py', 'exchange-demand251.py', 'metadata-demand251.py',
                    'config-batch251.py', 'control-demand251.py', 'dispatch-work251.py',
                    'selection-label251.py', 'ui-storage251.py', 'document-events251.py',
                    'factory-fields251.py', 'format-items251.py', 'solar-depth251.py'):

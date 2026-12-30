@@ -215,7 +215,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in (*ops['locales']['units'],ops['numeric']['scanner'],ops['colors']['unit'],str(ops['doc_ui']['keys']), str(ops['doc_ui']['manager']), *ops['storage']['units'], ops['wrapper_stem']+'.cxx',ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units'],
+    for path in (ops['runs']['scanner'], *ops['locales']['units'],ops['numeric']['scanner'],ops['colors']['unit'],str(ops['doc_ui']['keys']), str(ops['doc_ui']['manager']), *ops['storage']['units'], ops['wrapper_stem']+'.cxx',ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units'],
                  *ops['odf_text']['sources'], *ops['draw_streams']['sources']):
         obj = ('objects/CxxObject/' if path[:-4] in ops['stock'] else 'objects/')+str(Path(path).with_suffix('.o'))
         if obj not in names:
@@ -311,7 +311,7 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(selected)==74 and len((out/'objects.tsv').read_text().splitlines())==74
+    assert len(selected)==76 and len((out/'objects.tsv').read_text().splitlines())==76
     assert seen=={(mode,key) for mode in ('control','trial') for key in ops['changed']}
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
