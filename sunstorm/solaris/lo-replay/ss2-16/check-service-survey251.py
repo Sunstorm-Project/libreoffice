@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Cross-check the nine-launch report against independent guest counters."""
+from collections import Counter
 from pathlib import Path
 import runpy
 import sys
@@ -17,7 +18,23 @@ def rejects(f, *args):
     raise AssertionError(args)
 
 
+def check_demand():
+    header = 'interval implementation plain args reuse returned empty'.replace(' ', '\t')
+    lines = [header,'save a 1 0 0 1 0','save b 0 1 0 1 0','boundary a 0 0 1 1 0',
+             'exit c 1 0 0 1 0']
+    registry = dict(a='one',b='one',c='two')
+    snaps = [(2,3,'edit',{'three'}),(4,5,'save',{'one'}),(7,8,'exit',{'one'})]
+    rows = {r[1]:r[2:] for r in api['demand_rows']('writer-open',
+            [line.replace(' ','\t') for line in lines],registry,snaps,Counter(four=512),
+            {'one','two','three','four'})}
+    require(rows['one']==('requested',3,'save=2,boundary=1',2,'4-5@save','7-8@exit',0),'repeat')
+    require(rows['two']==('unsampled',1,'exit=1',0,'-','-',0),'late')
+    require(rows['three'][0]=='mapped-without-request','unexpected mapped library')
+    require(rows['four']==('unobserved',0,'-',0,'-','-',512),'read-ahead')
+
+
 def check(vm, package):
+    check_demand()
     header = 'implementation plain args reuse returned empty'.replace(' ', '\t')
     lines = [header,'one\t1\t0\t0\t0\t0','one\t0\t0\t0\t1\t0','two\t0\t0\t1\t0\t1']
     counts = api['counts'](lines,{'one':'a.so'})
@@ -34,8 +51,22 @@ def check(vm, package):
         rejects(api['verify'],tmp,package)
         (tmp/'symbol-io.tsv').write_text('calc-new 1 0 0 0 0 0 0 0 0\n')
         rejects(api['disk'],tmp)
+    # Old archives remain usable for totals. Never treat a provider still
+    # built into their executable as an unobserved optional library.
+    program = package/'tree/libreoffice/program'
+    inventory = api['providers']['plan']['inventory']()
+    complete = all((program/name).exists() for name in inventory)
+    if not complete:
+        rejects(api['demand_groups'],program)
+    else:
+        demand = list(api['survey'](vm,package,False,demand=True))[1:]
+        require(len(demand)==9*len(inventory),'provider coverage')
     summary = list(api['survey'](vm,package,False))[1:]
     detail = list(api['survey'](vm,package,True))[1:]
+    if complete:
+        checks = {(r[0],r[1]):(r[2]+r[3],r[5],r[7]) for r in detail}
+        for launch,name,_,requests,_,hits,_,_,size in demand:
+            require(checks.get((launch,name),(0,0,0))==(requests,hits,size),name)
     markers = {row[0]:int(row[2]) for row in
                (line.split() for line in (vm/'symbol-io.tsv').read_text().splitlines())}
     require(len(summary)==9 and {r[0] for r in summary}=={r[0] for r in detail},'launch coverage')

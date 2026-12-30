@@ -104,11 +104,49 @@ def reads(values):
     return result
 
 
-def survey(vm,package,detail):
+def demand_groups(program):
+    plan = providers['plan']
+    groups = plan['inventory']()
+    registered = defaultdict(list)
+    for attrs,_,ctor in plan['rows']((program/plan['registry']).read_bytes()):
+        registered[attrs['uri']].append(ctor)
+    for name,group in groups.items():
+        require(Counter(registered[plan['prefix']+name])==Counter(group.values())
+                and (program/name).is_file(), ('wrong provider package',name))
+    return groups
+
+
+def demand_rows(launch,lines,registry,snaps,values,groups):
+    # A constructor is observed after activation. The samples cannot time
+    # dlopen or prove that an unsampled module was never resident.
+    intervals = defaultdict(Counter)
+    for row in csv.DictReader(lines,delimiter='\t'):
+        name = registry.get(row['implementation'])
+        n = int(row['plain'])+int(row['args'])+int(row['reuse'])
+        if n and name in groups:
+            intervals[name][row['interval']] += n
+    for name in sorted(groups):
+        requests = intervals[name]
+        hits = [(first,last,tag) for first,last,tag,names in snaps if name in names]
+        def point(sample):
+            first,last,tag = sample
+            return f'{first}-{last}@{tag}'
+        state = ('requested' if hits else 'unsampled') if requests else (
+                'mapped-without-request' if hits else 'unobserved')
+        yield (launch,name,state,sum(requests.values()),
+               ','.join(f'{tag}={n}' for tag,n in requests.items()) or '-',
+               len(hits),point(hits[0]) if hits else '-',point(hits[-1]) if hits else '-',
+               values[name])
+
+
+def survey(vm,package,detail,*,demand=False):
     verify(vm,package)
     registry = owners(package/'tree/libreoffice/program')
     io = disk(vm)
-    if detail:
+    if demand:
+        groups = demand_groups(package/'tree/libreoffice/program')
+        yield 'launch','library','observation','requests','intervals','mapped_samples','first_map','last_map','read_bytes'
+    elif detail:
         yield 'launch','library','factory','reuse','empty','mapped_samples','samples','read_bytes'
     else:
         yield 'launch','factory','reuse','empty','mapped_libraries','samples','rss_KiB','brk_KiB','cpu_ms','major','guest_read_bytes','swap_read_bytes'
@@ -125,7 +163,9 @@ def survey(vm,package,detail):
             values = Counter()
             for phase in phases:
                 values.update(reads(io[app,phase]))
-            if detail:
+            if demand:
+                yield from demand_rows(base.name,lines,registry,snaps,values,groups)
+            elif detail:
                 for name in sorted(services.keys()|mapped.keys()|values.keys()):
                     c = services[name]
                     yield (base.name,name,c['plain']+c['args'],c['reuse'],c['empty'],
@@ -142,7 +182,9 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('capture',type=Path)
     parser.add_argument('package',type=Path)
-    parser.add_argument('--libraries',action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--libraries',action='store_true')
+    modes.add_argument('--demand',action='store_true')
     args = parser.parse_args()
-    for row in list(survey(args.capture,args.package,args.libraries)):
+    for row in list(survey(args.capture,args.package,args.libraries,demand=args.demand)):
         print(*row,sep='\t')

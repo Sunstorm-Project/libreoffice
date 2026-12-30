@@ -29879,3 +29879,33 @@ This object is outside 669. Relink with the next batch and check default,
 custom, missing and changed palettes, export and reopening. The 519 KiB
 of libxml2 disk reads in Calc New include read-ahead and other callers.
 No measured library, paging or working-set reduction yet.
+
+### 671–672. Separate on-demand services and verify the SPARC link
+
+The first combined link failed the string placement proof. The new palette
+reader shared a trailing hash with an existing literal. Keep the hash and
+six digits together in the generated table and compare the full XML field.
+All 84 shipped colours matched. Both ordered SPARC links passed the original
+placement checks. The only new paired object since 666 was ColorSets.o.
+
+The provider registry generated independently for the host matched both
+linked registry files byte for byte. With the native service manager and
+loader and inert test providers, both runs exercised 297 implementations,
+567 calls, 27 singleton objects and 21 expected missing-module errors.
+Module loads went from 52 to 21 in this host fixture. Twenty unambiguous
+public requests use service names before a repeat by implementation.
+Overrides, invalid XML and provider order passed the host checks.
+
+The SPARC split moved 28 constructors into 20 libraries, leaving 274 in
+the executable. The executable alone shrank by 409072 bytes compared with
+the same unsplit link. Constructor ownership and dependency boundaries
+passed against the new binaries and remaining 669 program images.
+Full staging, target activation and working-set measurements remain open.
+
+Use ss2-16/service-survey251.py --demand with the matching diagnostic
+capture and package. Compare requests per interval with first and last
+mapping samples and UFS bytes. A sample may miss a short activation and
+read-ahead can touch an unrequested file. The nine 665 launches still
+reconcile for totals and library detail. The new mode rejects that older
+provider inventory. Synthetic cases cover repeats, late requests, mappings
+without requests and unobserved files with reads.
