@@ -30512,3 +30512,23 @@ total 139161 lines and 6144781 bytes. The trial totals 151777 lines
 and 6142307 bytes. Generated AutoCorrect, menu and language data affect
 the line count. This is a subset against the archived desktop control,
 not a complete upstream comparison. No package or runtime result yet.
+
+### 697. Integrated XML package and staging retention
+
+Kit 87 at a4d04b9f4 reproduced the 696 desktop and editor ledgers,
+pooled executable and complete split links. Registry and observer
+binaries matched the service survey inputs. The eleven SPARC binary
+comparisons, class ABI, package checks, provider boundaries including
+fourteen rejection cases, bootstrap and observer checks passed.
+
+Against 693 the same 3247 paths have 66 changed hashes. Only soffice.bin
+and libswlo.so changed .text. Executable sections across the installation
+grew 3756 bytes. Final SHA256SUMS digest
+7ee9e8fc09fa6e5f7c64b387bfe071c3d6a84c986fbe9ed873c0a44c0e8bdfc8
+
+After comparing the four staging steps keep the baseline, active inputs,
+final packages, receipts and captures. Retire superseded generated input
+copies after checking all their file hashes against inputs.sha256. Remove
+obsolete plain, preclass and shared trees after checking their inventories.
+The assembly directory contains shared data, so count reclaimed free
+space at the filesystem level. No new guest or hardware measurement.

@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # XML style dispatch, standalone Draw storage and export resolver ownership.
+    ('56045d93c23eb777709e6cc740dce5a9674f278c12437036be26216da5c9e84e',
+     '6b995e4b22405921ce7d7232f1d56a8b905696c612498f5b4558d97f04c23f2a',
+     'a8390904eb463d06023568f5a9e3de7cb20a05a085091f52cd14c33c6e865990'):
+        'e9a6139b92978fdffb9a72b17907cb0247e59dff26b16c2a1f2e575c9e1d0c2d',
     # Writer input, filtered stream interactions and locale format queries.
     ('9faea1c5580976101cd0af59137adc8519e410a7e181c588d00bfe0fd301e651',
      'e0f6e74504361c00952b6e8e71bcacffc526e73a3c25b12a894647098b169b35',
