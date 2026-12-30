@@ -28775,3 +28775,42 @@ executable mappings accounted for 9,844 and 11,348 KiB respectively.
 These reference counts cannot identify specific libraries or establish
 resident costs. Use the 645 observer with the matching disk identities
 for that breakdown. No physical measurements.
+
+### 648 — Recovery provider lifetimes and SS2 fault diagnosis
+
+The module manager now supplies the factory URL and document service
+from one local registration. Other providers still return a single
+descriptor with the previous duplicate key precedence. Recovery reads
+the filter type before creating the type service, using the load
+environment's typed sequence reader. Permanent disable stops listeners
+and releases the document broadcaster, both listener references and
+both configuration references outside the lock. Temporary stops keep
+their resources. The recovery singleton, saved document list, user
+policy and restore operations remain in place.
+
+Run check-factory-fields251.py SOURCE REGISTRY and the desktop batch
+fixture as in 642. The host exercises 21 module records, duplicate keys
+in an external descriptor and a missing field. The disable fixture
+checks that the five references are released after unlocking and only
+once across repeated disables. The host tests passed. Verify the real
+listener and configuration lifetimes in a live session before estimating
+savings. The paired build adds the archived modulemanager.o control
+from the private UNO header set. The first preflight correctly rejected
+omitting that route. With cbf5edce9 all 57 existing SPARC controls
+matched 647 and the new control matched the 508 profile. Of the original
+57 trial objects only autorecovery.o changed.
+
+For an interrupted development guest, preserve guest.log, serial.log
+and the stopped private overlay until the failure has been diagnosed.
+On the 644 failures the saved input register i7 was f002343c. The exact
+sun4c kernel from the installed disk places this call in prom_reboot
+at offset 0x40. The firmware trap is too late to identify the cause.
+
+From ss2-16 run check-panic-header251.py and then
+panic-header251.py STOPPED_OVERLAY. The latter checks the local parent
+and reads the swap trailer using the installed Solaris 2.5.1 ILP32
+sys/dumphdr.h format. It rejects identical, invalid or cleared trailers.
+The header alone cannot establish that all dump pages survived.
+The host fixture passed and the separate historical panic1 image's
+trailer matched its own console's async memory error. That historical
+fixture does not identify the LibreOffice run's failure.

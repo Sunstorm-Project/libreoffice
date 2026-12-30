@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <cassert>
 #include <map>
+#include <memory>
 #include <iostream>
 #include <string_view>
 #include <variant>
@@ -132,7 +133,36 @@ Data save(Args input) {
     if(lNewArgs.empty())return {};
     return std::get<Data>(lNewArgs.at("EncryptionData").data);
 }
+struct DisabledSession {
+    struct Gate {
+        bool locked=true;
+        void clear(){assert(locked);locked=false;}
+    } g;
+    int releases=0;
+    bool listening=true;
+    struct Handle {
+        DisabledSession* session;
+        explicit Handle(DisabledSession* s):session(s){}
+        ~Handle() {
+            assert(!session->g.locked && !session->listening);
+            ++session->releases;
+        }
+    };
+    std::unique_ptr<Handle> m_xRecoveryCFGListener{new Handle(this)},
+        m_xNewDocBroadcasterListener{new Handle(this)}, m_xNewDocBroadcaster{new Handle(this)},
+        m_xRecoveryCFG{new Handle(this)}, m_xModuleCFG{new Handle(this)};
+    void implts_stopListening() {assert(g.locked);listening=false;}
+    void detach() {
+@DETACH@
+    }
+};
 int main() {
+    DisabledSession disabledSession;
+    disabledSession.detach();
+    assert(disabledSession.releases==5 && !disabledSession.g.locked);
+    disabledSession.g.locked=true;
+    disabledSession.detach();
+    assert(disabledSession.releases==5);
     savePass(0); assert(SvtPathOptions::reads==0);
     savePass(3); assert(SvtPathOptions::reads==1);
     savePass(1); assert(SvtPathOptions::reads==2);

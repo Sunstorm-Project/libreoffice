@@ -29,6 +29,7 @@ def compare_recovery(out,root):
     assert service.count('implts_generateNewTempURL(')==3
     assert 'lPatchDescriptor[utl::MediaDescriptor::PROP_FILTERNAME]' in service
     pieces = {
+        'DETACH':section(service,'        implts_stopListening();\n        auto configListener251', '        return;'),
         'LOOKUP':section(service,'template<typename Arguments>\nauto recoveryReader251',
                          'class AutoRecovery  : private cppu::BaseMutex').replace('arg.Value ', 'arg.ValueData '),
         'PATH':section(service,'    OUString path251;', '    // Set the default timer action'),
