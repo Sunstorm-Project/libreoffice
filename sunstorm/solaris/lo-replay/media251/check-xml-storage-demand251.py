@@ -192,14 +192,14 @@ with tempfile.TemporaryDirectory() as tmp:
     control, trial, archive, clean = (root/k for k in ('control','trial','archive','clean'))
     ops['apply'](src,control,True)
     ops['apply'](src,trial)
-    for path in (ops['unit'],ops['style'],ops['number']):
+    for path in (ops['unit'],ops['shape'],ops['style'],ops['number']):
         (clean/path).parent.mkdir(parents=True,exist_ok=True)
         (clean/path).write_bytes(((control if path==ops['unit'] else src)/path).read_bytes())
     (archive/ops['unit']).parent.mkdir(parents=True)
     (archive/ops['unit']).write_bytes((control/ops['unit']).read_bytes())
     ops['apply'](src,archive,compact=True)
     ops['apply'](clean,clean,compact=True)
-    for path in (ops['unit'],ops['style']):
+    for path in (ops['unit'],ops['shape'],ops['style']):
         assert (control/path).read_bytes()!=(trial/path).read_bytes()
         assert (trial/path).read_bytes()==(archive/path).read_bytes()==(clean/path).read_bytes()
 print('Clean, archived and paired XML importer sources match')

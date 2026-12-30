@@ -50,12 +50,14 @@ code = r"""
 #include <vector>
 #include <map>
 using OUString=int;
+constexpr const char16_t* operator""_ustr(const char16_t* s,std::size_t){return s;}
 using XPropertySetRegistry=int;
 namespace uno {
-enum Query {UNO_SET_THROW};
+struct RuntimeException {explicit RuntimeException(const char16_t*) {}};
 template<class T> struct Reference {
     int value=0;
-    void set(int n, Query) {if(!n)throw 3;value=n;}
+    void operator=(int n){value=n;}
+    bool is() const {return value!=0;}
 };
 }
 namespace ucb {
@@ -108,7 +110,8 @@ int main(){
     for(int i:{1,2,3}){
         manager.fail=i==2;
         ucb::Store::error=i;
-        try {manager.prepareProperties251();assert(false);} catch(int e){assert(e==i);}
+        try {manager.prepareProperties251();assert(false);} catch(int e){assert(e==i && i!=3);}
+        catch(const uno::RuntimeException&){assert(i==3);}
         assert(!manager.propertiesReady251 && manager.m_aDefaultProperties.empty());
         assert(!manager.m_xFileRegistry.value);
     }

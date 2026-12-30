@@ -209,7 +209,7 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 
 
 def check_changed(rewritten, units):
-    expected = {'xmloff/source/style/xmlstyle', 'sfx2/source/bastyp/fltfnc', 'sfx2/source/doc/guisaveas',
+    expected = {'xmloff/source/draw/shapeimport', 'xmloff/source/style/xmlstyle', 'sfx2/source/bastyp/fltfnc', 'sfx2/source/doc/guisaveas',
                 'i18nutil/source/utility/scriptchangescanner', 'desktop/source/app/app', 'svtools/source/config/apearcfg',
                 'svtools/source/config/fontsubstconfig', 'comphelper/source/misc/solarmutex',
                 'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',

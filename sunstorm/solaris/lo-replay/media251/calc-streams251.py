@@ -9,16 +9,7 @@ def once(text, before, after):
     return text.replace(before, after)
 
 
-shape_factory = '''    auto* shapes = new XMLTableShapeImportHelper(*this);
-    if (auto* styles = SvXMLImport::GetAutoStyles())
-        shapes->SetAutoStylesContext(styles);
-    return shapes;'''
-
-
 def reader(text):
-    # The shared importer no longer creates this entire mapper chain
-    # merely to forward the sheet's automatic styles. Bind on first use.
-    text = once(text,'    return new XMLTableShapeImportHelper(*this);',shape_factory)
     # Only XMLTableStylesContext consumes these four mappers. Both the named
     # and automatic style contexts are made via this one factory. Do not infer
     # which tables are needed from a file extension or a sheet count.

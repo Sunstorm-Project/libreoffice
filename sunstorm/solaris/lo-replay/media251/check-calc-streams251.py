@@ -171,7 +171,8 @@ start = sw_imp[sw_imp.index('void SwXMLImport::startDocument()'):sw_imp.index('v
 assert start.index('if( !(getImportFlags() & (SvXMLImportFlags::CONTENT|SvXMLImportFlags::MASTERSTYLES)) )\n        return;') < start.index('GetGraphicStorageHandler()') < start.index('GetEmbeddedResolver()')
 assert set(n for n in shared['readers'] if '.Writer.' in n)=={
     'com.sun.star.comp.Writer.XMLOasisMetaImporter','com.sun.star.comp.Writer.XMLOasisSettingsImporter'}
-assert api['shape_factory'] in reader
+assert 'SetAutoStylesContext' not in reader
+assert shared['shape_binding'] in shared['shape_styles']((src/shared['shape']).read_text())
 code = r"""
 #include <cassert>
 #include <string>
@@ -206,6 +207,7 @@ struct SvXMLImport {
     Ref<Helper> mxShapeImport, mxFormImport;
     Helper text,chart;
     Styles* GetAutoStyles(){return mxAutoStyles.get();}
+    const auto& getImplementationName(){return state.implementationName;}
     Helper* GetTextImport(){return &text;}
     Helper* GetChartImport(){return &chart;}
     Helper* GetShapeImport(){
@@ -224,7 +226,14 @@ def fragment(body, marker, offset=0):
     return body[pos:body.index('\n}',pos)]
 for key,body in [('prior',raw),('current',changed)]:
     code += '    void '+key+'(Styles* pAutoStyles){\n'+fragment(body,'    mxAutoStyles = pAutoStyles;')+'\n    }\n'
-code += '    Helper* createShape(){'+fragment(reader,'ScXMLImport::CreateShapeImport()\n{',len('ScXMLImport::CreateShapeImport()\n{'))+'\n    }\n'
+code += '''    Helper* createShape(){
+        auto& rImporter=*this;
+        auto* result=new XMLTableShapeImportHelper(*this);
+        auto SetAutoStylesContext=[&](Styles* value){result->SetAutoStylesContext(value);};
+''' + shared['shape_binding'] + '''
+        return result;
+    }
+'''
 code += '    Helper* createForm(){'+fragment(changed,'SvXMLImport::CreateFormImport()\n{',len('SvXMLImport::CreateFormImport()\n{'))+'''
     }
 };

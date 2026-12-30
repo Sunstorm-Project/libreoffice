@@ -212,7 +212,10 @@ print_destructors = {
 def cache_exports(lost, gained, *, formats=True):
     if formats:
         # The two EnumContext maps had distinct weak insertion helpers.
-        removed = {style_insert} | print_destructors | {
+        # The XML import rewrite no longer emits either weak deque
+        # destructor alias. Check all consumers in check_private_exports.
+        deque_aliases = {'_ZNSt11_Deque_baseIN3rtl8OUStringESaIS1_EED'+n+'Ev' for n in ('1','2')}
+        removed = {style_insert} | print_destructors | deque_aliases | {
             '_ZNSt8_Rb_treeIN3rtl8OUStringESt4pairIKS1_N3vcl11EnumContext'+kind+
             'EESt10_Select1stIS7_ESt4lessIS1_ESaIS7_EE24_M_get_insert_unique_posERS3_'
             for kind in ('7Context','11Application')}

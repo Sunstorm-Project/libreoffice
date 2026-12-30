@@ -162,6 +162,25 @@ form_factory = '''    auto* forms = new ::xmloff::OFormLayerXMLImport(*this);
     return forms;'''
 
 
+shape = Path('xmloff/source/draw/shapeimport.cxx')
+shape_binding = """    if (auto* styles = rImporter.GetAutoStyles())
+    {
+        const auto name = rImporter.getImplementationName();
+        if (""" + '\n            || '.join('name == u"'+name+'"' for name in sheet_readers) + """)
+            SetAutoStylesContext(styles);
+    }"""
+
+
+def shape_styles(text):
+    # Keep the private setter inside the merged core. Calc must never
+    # depend on a symbol that the SPARC link can localize.
+    start = text.index('XMLShapeImportHelper::XMLShapeImportHelper(')
+    end = text.index('\n}',start)
+    if text[start:end].count('mpPresPagePropsMapper =')!=1:
+        raise ValueError('review shape context binding')
+    return text[:end]+'\n'+shape_binding+text[end:]
+
+
 def auto_styles(text):
     text = once(text,'    OUString implementationName;', '    OUString implementationName;\n'+sheet_query)
     text = once(text,'    return new ::xmloff::OFormLayerXMLImport(*this);',form_factory)
@@ -231,10 +250,12 @@ def apply(src, out, control=False, *, compact=False):
     if not compact:
         base = runpy.run_path(str(here.parent/'startup-tables.py'))['namespaces'](base)
     raw = (src/style).read_text()
+    shapes = (src/shape).read_text()
     if not control:
+        shapes = shape_styles(shapes)
         base = transform(base)
         raw = dispatch(raw,(src/number).read_text())
-    for name, text in ((unit,base), (style,raw)):
+    for name, text in ((unit,base), (style,raw), (shape,shapes)):
         target = out/name
         target.parent.mkdir(parents=True,exist_ok=True)
         with target.open('w' if src==out or (compact and name==unit) else 'x') as stream:

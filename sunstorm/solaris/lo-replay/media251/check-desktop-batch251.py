@@ -207,6 +207,7 @@ with TemporaryDirectory() as tmp:
     names = [line.split()[0] for line in (here/'desktop-overlay251.list').read_text().splitlines()]
     names.extend('objects/'+unit+'.o' for unit in (here/'desktop-o2251.list').read_text().splitlines())
     names.append('objects/xmloff/source/style/xmlstyle.o')
+    names.append('objects/xmloff/source/draw/shapeimport.o')
     names.append('objects/framework/source/loadenv/loadenv.o')
     names.append('objects/framework/source/services/pathsettings.o')
     names.append('objects/framework/source/services/autorecovery.o')
@@ -254,7 +255,7 @@ with TemporaryDirectory() as tmp:
         stock = key in {Path(k).name for k in ops['stock']}
         mappings = [a for a in args if a.startswith('-fmacro-prefix-map=')]
         expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
-        assert mappings == ([expected] if mode=='trial' and key in ('sdxmlexp','sdxmlimp','txtimp','txtparae','print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat','zforscan','syslocale','localedatawrapper','zforlist',
+        assert mappings == ([expected] if mode=='trial' and key in ('shapeimport','sdxmlexp','sdxmlimp','txtimp','txtparae','print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat','zforscan','syslocale','localedatawrapper','zforlist',
                 'cairopixelprocessor2d','dlistimp','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
         assert ('-I'+str(out/mode/'lengths/include') in args)==(key=='printdlg')
         assert args.count('-ffunction-sections')==int(not stock and key not in (ops['command_unit'],'lngsvcmgr'))
@@ -317,7 +318,7 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(selected)==81 and len((out/'objects.tsv').read_text().splitlines())==81
+    assert len(selected)==82 and len((out/'objects.tsv').read_text().splitlines())==82
     assert seen=={(mode,key) for mode in ('control','trial') for key in ops['changed']}
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])

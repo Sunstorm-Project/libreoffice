@@ -30686,3 +30686,26 @@ schema failures, overrides, retry, notifications' cached values, copies,
 moves and 9,000-row listing cases. These checks do not prove that blank
 startup avoids requesting file properties. The new library pair still
 requires review before staging. No SPARC measurement yet.
+
+### 705. SPARC link rejections for 702–704
+
+Kit 89 compiled the importer, Calc and UCP changes. Three interface
+checks stopped the batch. Calc imported SetAutoStylesContext, a setter
+not exported by the merged executable. The XML importer stopped emitting
+two weak OUString deque destructor aliases. The file provider added
+cppu_unsatisfied_iset_msg through UNO_SET_THROW. No staged package.
+
+### 706. Keep demand binding inside the merged core
+
+Bind the current Calc automatic styles in the shared shape constructor.
+Use the 508 private shapeimport.o control, SHA-256
+4ba35ab617662bf7bf98ac9b8d6ddbc0fc91bd1267ef3c94fd7da12cb133a6c0.
+Calc retains the original editor-side factory. A null file registry now
+throws an explicit UNO runtime exception without the extra CPPU helper.
+
+The 705 SPARC control xmlimp.o emitted both weak destructor aliases and
+the trial emitted neither. Against the 696 merged trial only those two
+exports disappeared. No strong or weak references in 255 ELF files in
+the 700 package. Require their exact removal and retain the weak binding
+and consumer checks at staging. The host importer, file and paired
+desktop tests passed with 82 routes. Integrated re-link pending.

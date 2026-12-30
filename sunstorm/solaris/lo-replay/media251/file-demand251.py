@@ -14,7 +14,9 @@ prepare = '''void TaskManager::prepareProperties251()
     if (withConfig251)
     {
         auto factory = ucb::Store::create(m_xContext);
-        registry.set(factory->createPropertySetRegistry(OUString()), uno::UNO_SET_THROW);
+        registry = factory->createPropertySetRegistry(OUString());
+        if (!registry.is())
+            throw uno::RuntimeException(u"UCB file property registry unavailable"_ustr);
     }
     std::unique_lock guard(m_aMutex);
     if (propertiesReady251.load(std::memory_order_relaxed))
