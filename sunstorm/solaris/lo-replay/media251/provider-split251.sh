@@ -33,10 +33,12 @@ for list in libsst*.so.objects; do
         "$(crt crtendS)" "$(crt crtn)" -o "$module"
     "$stripper" --strip-unneeded "$module"
 done
-# Retain only the two shared UNO interface identities and their bases.
+# Retain only the shared UNO interface identities and their bases.
 # Several unrelated filter and migration modules also export these types.
 sparc-sun-solaris2.7-ld -r --gc-sections -u _ZTIN3com3sun4star4task4XJobE \
     -u _ZTIN3com3sun4star8document24XExtendedFilterDetectionE \
+    -u _ZTIN3com3sun4star2io17XActiveDataSourceE \
+    "$profile/objects/sax/source/expatwrap/saxwriter.o" \
     "$profile/objects/CxxObject/framework/source/jobs/shelljob.o" \
     "$profile/objects/CxxObject/framework/source/dispatch/oxt_handler.o" -o interfaces.o
 members=(class_type_info.o si_class_type_info.o vmi_class_type_info.o tinfo.o)
