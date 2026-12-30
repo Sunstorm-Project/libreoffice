@@ -30368,3 +30368,22 @@ The executable also changed. Final SHA256SUMS digest
 fbeca4c7dc198ffe2826ee44485ae6b28747245f035d6460ac54e89488fe6b19
 
 No guest was launched for this batch. No new RAM or paging measurement.
+
+### 690. Writer input and glossary service demand
+
+In the 685 QEMU trace Writer edit reads included 648 KiB from libswlo,
+448 KiB from soffice.bin, 420 KiB from libicuuc, 96 KiB from libicudata
+and 323 KiB from libspelllo. These are disk reads including read-ahead.
+They cannot attribute RSS or individual service costs.
+
+Apply Writer's existing input policy before requesting the sequence
+checker. Preserve its existing lifetime and correction logic. Acquire
+the application comparator only at the first eligible AutoText comparison
+in each completion, group lookup or expansion. Keep the language policy,
+case-sensitive filesystem check, result order and exception propagation.
+
+Run python3 -IB check-writer-input251.py SRC. The host harness passed
+with the generated blocks and instrumented services for suppressed and
+repeated calls, missing checker, failure and retry. The four archived
+Writer inputs need byte-identical controls in the next integrated build.
+This change is outside kit 83.

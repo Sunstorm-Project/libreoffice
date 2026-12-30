@@ -19,6 +19,8 @@ units = {module: (module+'/source/filter/xml/'+stem,)
          for module, (_, _, stem, _, _) in ops['editors'].items()}
 units['sc'] += (reader,writer)
 units['sw'] += tuple(tables['units'])
+typing = runpy.run_path(str(here/'writer-input251.py'))
+units['sw'] += tuple(typing['controls'])
 proofing = runpy.run_path(str(here/'draw-spelling251.py'))
 units['sd'] += (proofing['stem'],)
 models = runpy.run_path(str(here/'model-formats251.py'))
@@ -29,6 +31,10 @@ fixed = Path('/tmp/import249.RoippDLr/fixed')
 
 
 def original(private, stem):
+    if stem == typing['keyboard']:
+        return models['settings']/'candidate4/objects'/(stem+'.o')
+    if stem in typing['glossaries']:
+        return Path('/tmp/check/workdir/CxxObject')/(stem+'.o')
     if stem in models['inputs']:
         return models['inputs'][stem][0]/(stem+'.o')
     if stem == proofing['stem']:
@@ -78,6 +84,13 @@ def compile_editors(output, private):
         with (output/'changed'/(stem+'.cxx')).open('x') as stream:
             stream.write(adapt(source.read_text()))
 
+    for stem in typing['controls']:
+        path = Path(stem+'.cxx')
+        target = output/'changed'/path
+        target.parent.mkdir(parents=True,exist_ok=True)
+        with target.open('x') as stream:
+            stream.write(typing['transform'](stem,(src/path).read_text()))
+
     metadata = models['supplier_types'](src)
     for stem in models['inputs']:
         path = Path(stem+'.cxx')
@@ -88,10 +101,13 @@ def compile_editors(output, private):
 
     def compile_pair(stem):
         module = stem.split('/')[0]
-        split = stem in models['inputs'] or module=='sd' or stem in (reader,writer,'sw/source/filter/xml/xmlimp')
+        split = stem in models['inputs'] or module=='sd' or stem in (
+            reader,writer,'sw/source/filter/xml/xmlimp',typing['keyboard'])
         unit = (stem, None, 'stock+split' if split else 'stock')
         prior = original(private,stem)
         hashes = [sha256(prior.read_bytes()).hexdigest()]
+        if stem in typing['controls'] and hashes[0]!=typing['controls'][stem]:
+            raise ValueError(('review Writer input object',stem))
         if stem in models['inputs'] and hashes[0]!=models['inputs'][stem][1]:
             raise ValueError(('review document model input',stem))
         if stem==proofing['stem'] and hashes[0]!='b5ef1a1968bca719b9fc199f29f05dbb45b5e634ff5df80ed0222693e19a69a8':
@@ -99,8 +115,12 @@ def compile_editors(output, private):
         for mode in ['control','trial']:
             new = output/mode/(stem+'.o')
             new.parent.mkdir(parents=True,exist_ok=True)
-            overlay = None if stem in (reader,item_reader,proofing['stem'],models['writer']) else private/'normal'
+            stock = stem in typing['controls'] or stem in (reader,item_reader,proofing['stem'],models['writer'])
+            overlay = None if stock else private/'normal'
             flags = types['command'](table,src,build,None,unit,new,overlay)
+            if stem == typing['keyboard']:
+                flags[1:1] = ['-I'+str(models['settings']/'candidate/sw/inc'),
+                              '-I'+str((src/stem).parent)]
             if stem in models['inputs']:
                 flags.insert(1,'-I'+str(models['lengths']/'patched/include'))
                 if stem == models['writer']:
@@ -116,7 +136,7 @@ def compile_editors(output, private):
                 # Only the XML units use the inline cached-table visitors.
                 # Model sources also include the original header indirectly
                 # via sibling headers such as sc/inc/optuno.hxx.
-                if stem not in models['inputs']:
+                if stem not in models['inputs'] and stem not in typing['controls']:
                     flags.insert(1,'-I'+str(changed/module/'inc'))
             subprocess.run(flags,check=True,cwd=src)
             hashes.append(sha256(new.read_bytes()).hexdigest())
