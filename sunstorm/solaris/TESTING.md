@@ -30082,3 +30082,17 @@ all editors. Check unsupported queries, aggregated supplier identity,
 type order, first and repeated format access, currency and language
 changes, explicit patterns, invalidation, reopen and missing providers.
 No new target RAM, paging or CPU measurements are implied.
+
+### 680. Remove supplier probes before the combined link
+
+The 679 object import comparison found WeakAggImplHelper_getTypes
+in both model trials and OWeakAggObject acquire/release in Calc.
+Those names were absent from the corresponding installed 677 editor
+imports. Remove the temporary supplier used in 678. Generate metadata
+from the supplier declaration after checking ImplClassData2, fillTypes
+and WeakAggImplHelper_getTypes. Source generation for both models
+confirmed one ordered list containing XNumberFormatsSupplier, XUnoTunnel,
+XTypeProvider, XWeak and XAggregation. Preserve the containing model's
+type sequence and duplicates. The 679 object receipts for the two
+models are superseded. Check the actual linked interfaces and ordered
+runtime types with the next integrated batch.

@@ -78,13 +78,13 @@ def compile_editors(output, private):
         with (output/'changed'/(stem+'.cxx')).open('x') as stream:
             stream.write(adapt(source.read_text()))
 
-    models['validate_supplier'](src)
+    metadata = models['supplier_types'](src)
     for stem in models['inputs']:
         path = Path(stem+'.cxx')
         target = output/'changed'/path
         target.parent.mkdir(parents=True,exist_ok=True)
         with target.open('x') as stream:
-            stream.write(models['transform'](stem,(src/path).read_text()))
+            stream.write(models['transform'](stem,(src/path).read_text(),metadata))
 
     def compile_pair(stem):
         module = stem.split('/')[0]

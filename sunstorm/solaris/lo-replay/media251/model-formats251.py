@@ -2,6 +2,7 @@
 """Keep UNO metadata discovery separate from document number format creation."""
 from hashlib import sha256
 from pathlib import Path
+import re
 
 lengths = Path('/tmp/units434.6ohwoF7s')
 settings = Path('/tmp/options478.TXyYdN5F')
@@ -17,7 +18,7 @@ inputs = {
 }
 
 
-def validate_supplier(src):
+def supplier_types(src):
     # The allowlist depends on both the aggregate's interface list and
     # its single tunnel ID. Review changes before narrowing discovery.
     for path, digest in (
@@ -25,6 +26,24 @@ def validate_supplier(src):
             ('svl/source/numbers/numuno.cxx', '268b0201fcfb400b2a2e6c3e113e0023377864132f347ef1bf735231d9899e21')):
         if sha256((src/path).read_bytes()).hexdigest() != digest:
             raise ValueError(('review number supplier interfaces and tunnel', path))
+    # Reproduce WeakAggImplHelper2::getTypes without constructing either
+    # the supplier or its document. Keep duplicates in the model's result.
+    declaration = (src/'include/svl/numuno.hxx').read_text()
+    args = declaration.split('public cppu::WeakAggImplHelper2<', 1)[1].split('>', 1)[0]
+    first, second = (part.strip() for part in args.split(','))
+    helper = (src/'include/cppuhelper/implbase2.hxx').read_text()
+    entries = helper.split('struct SAL_WARN_UNUSED ImplClassData2', 1)[1].split('return reinterpret_cast', 1)[0]
+    order = re.findall(r'CPPUHELPER_DETAIL_TYPEENTRY\(([^)]+)\)', entries)
+    impl = (src/'cppuhelper/source/implbase_ex.cxx').read_text()
+    body = impl.split('SAL_CALL WeakAggImplHelper_getTypes(', 1)[1].split('\n}', 1)[0]
+    extra = re.findall(r'cppu::UnoType<(\w+)>::get\(\)', body)
+    if (order != ['Ifc1','Ifc2','css::lang::XTypeProvider'] or
+            'types[ n ] = pEntries[ n ].m_type.typeRef;' not in impl or
+            'fillTypes( pTypes, cd );' not in body or extra != ['XWeak','XAggregation']):
+        raise ValueError('review aggregated type ordering')
+    types = [first, second, order[2], *('css::uno::'+name for name in extra)]
+    return 'css::uno::Sequence<css::uno::Type>{\n            ' + ',\n            '.join(
+        'cppu::UnoType<'+name+'>::get()' for name in types) + '}'
 
 
 def replace(text, old, new):
@@ -33,7 +52,7 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
-def transform(stem, text):
+def transform(stem, text, metadata):
     if sha256(text.encode()).hexdigest() != inputs[stem][2]:
         raise ValueError(('review document model', stem))
     # XInterface, XWeak, XTypeProvider and XUnoTunnel belong to the
@@ -42,8 +61,6 @@ def transform(stem, text):
     end = text.index('\n    {', start)
     text = replace(text, text[start:end], '''        && (rType == cppu::UnoType<css::util::XNumberFormatsSupplier>::get()
             || rType == cppu::UnoType<css::uno::XAggregation>::get()))''')
-    # Ask the actual implementation for its ordered types once, independent
-    # of any particular document. Never attach this probe to the live model.
     if stem == writer:
         # Writer already owns the concrete supplier. Going back through
         # the delegator to retrieve that same object is unnecessary.
@@ -75,10 +92,7 @@ def transform(stem, text):
         end = text.index('    return comphelper::concatSequences(', begin)
         return replace(text, text[begin:end], '''    if (m_xNumFormatAgg.is() || (m_pDocShell && m_pDocShell->GetDoc()))
     {
-        static const auto aSupplierTypes = [] {
-            rtl::Reference<SvNumberFormatsSupplierObj> xProbe(new SvNumberFormatsSupplierObj(nullptr));
-            return xProbe->getTypes();
-        }();
+        static const auto aSupplierTypes = ''' + metadata + ''';
         aNumTypes = aSupplierTypes;
     }
 ''')
@@ -91,7 +105,6 @@ def transform(stem, text):
     end = text.index('        return comphelper::concatSequences(', begin)
     return replace(text, text[begin:end], '''        if (pDocShell || xNumberAgg.is())
         {
-            rtl::Reference<SvNumberFormatsSupplierObj> xProbe(new SvNumberFormatsSupplierObj(nullptr));
-            aAggTypes = xProbe->getTypes();
+            aAggTypes = ''' + metadata + ''';
         }
 ''')
