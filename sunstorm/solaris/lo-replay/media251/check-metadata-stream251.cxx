@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Use the build's real UNO sequences, SAX interfaces and AttributeList.
 #include <cassert>
+#include <array>
 #include <memory>
 #include <vector>
 #include <cstdio>
@@ -20,6 +21,7 @@ using css::uno::Reference;
 using Namespaces = css::uno::Sequence<css::beans::StringPair>;
 constexpr OUString s_nsODF = u"office-uri"_ustr;
 constexpr OUString s_nsODFMeta = u"meta-uri"_ustr;
+constexpr OUStringLiteral s_nsXLink = u"http://www.w3.org/1999/xlink";
 constexpr OUString s_nsDC = u"dc-uri"_ustr;
 
 struct SfxDocumentMetaData {
@@ -32,7 +34,7 @@ struct SfxDocumentMetaData {
     int m_AutoloadSecs = 0;
     css::util::DateTime m_TemplateDate;
     bool isValidDateTime(const css::util::DateTime& d) { return d.Month != 0; }
-    bool stream251(const Reference<XDocumentHandler>&, const Namespaces&);
+    bool stream251(const Reference<XDocumentHandler>&, const Namespaces&, const MetaExtras251&);
 };
 #include "metadata-stream251.inc"
 
@@ -58,19 +60,20 @@ struct Capture final : cppu::WeakImplHelper<XDocumentHandler> {
 
 int main() {
     SfxDocumentMetaData doc;
+    MetaExtras251 extra;
     Namespaces ns{{u"dc"_ustr,s_nsDC},{u"office"_ustr,s_nsODF},{u"meta"_ustr,s_nsODFMeta}};
     rtl::Reference<Capture> out = new Capture;
     auto reject = [&](const Namespaces& names) {
-        assert(!doc.stream251(out,names) && out->events.empty());
+        assert(!doc.stream251(out,names,extra) && out->events.empty());
     };
     reject({});
     reject({{u"office"_ustr,s_nsODF}});
     for (const auto& prefix : {u"dc"_ustr,u"office"_ustr,u"meta"_ustr,u"xml"_ustr,u"z:x"_ustr}) {
         reject(comphelper::concatSequences(ns,Namespaces{{prefix,s_nsDC}}));
     }
-    doc.m_DefaultTarget = u"_blank"_ustr;
+    extra.links[2].second.emplace_back(u"xlink:show"_ustr,u"new"_ustr);
     reject(ns);
-    doc.m_DefaultTarget.clear();
+    extra.links[2].second.clear();
     doc.m_xDoc = out;
     reject(ns);
     doc.m_xDoc.clear();
@@ -80,7 +83,7 @@ int main() {
     p.set(u"dc:title"_ustr,u"A & B"_ustr);
     p.replaceStatistics({{u"meta:page-count"_ustr,u"7"_ustr},{u"meta:page-count"_ustr,u"9"_ustr}});
     out->fail = true;
-    try { doc.stream251(out,ns); assert(false); } catch (const css::uno::RuntimeException&) {}
+    try { doc.stream251(out,ns,extra); assert(false); } catch (const css::uno::RuntimeException&) {}
     assert(doc.m_savedNS251==ns && p.elements.size()==2);
     out = new Capture;
     reject(comphelper::concatSequences(ns,Namespaces{{u"other"_ustr,u"extra"_ustr}}));
@@ -88,7 +91,7 @@ int main() {
         auto title = i ? u"Edited"_ustr : u"A & B"_ustr;
         p.set(u"dc:title"_ustr,title);
         out = new Capture;
-        assert(doc.stream251(out,ns));
+        assert(doc.stream251(out,ns,extra));
         assert((out->events==std::vector<OUString>{u"start"_ustr,u"office:document-meta"_ustr,
             u"office:meta"_ustr,u"dc:title"_ustr,title,u"/dc:title"_ustr,
             u"meta:document-statistic"_ustr,u"/meta:document-statistic"_ustr,
@@ -99,5 +102,27 @@ int main() {
         assert(out->attrs[3]->getLength()==1);
         assert(out->attrs[3]->getValueByName(u"meta:page-count"_ustr)==u"9");
     }
-    puts("SAX metadata, retained attributes, namespaces, rejection, exception, retry and repeat save passed");
+    doc.m_savedNS251 = {};
+    out = new Capture;
+    extra.user.first = PendingMeta251::List{u"bonjour"_ustr, u""_ustr};
+    extra.user.second = {{{u"meta:name"_ustr,u"custom"_ustr}},
+                         {{u"meta:name"_ustr,u"empty"_ustr}}};
+    extra.links[0].second.emplace_back(u"xlink:href"_ustr,u"template.ott"_ustr);
+    extra.links[2].second.emplace_back(u"xlink:show"_ustr,u"new"_ustr);
+    reject(ns);
+    auto full = comphelper::concatSequences(ns,Namespaces{{u"xlink"_ustr,OUString(s_nsXLink)}});
+    extra.user.first.getArray()[0] = u"two\nlines"_ustr;
+    reject(full);
+    extra.user.first.getArray()[0] = u"bonjour"_ustr;
+    p.setList(u"meta:keyword"_ustr,{u"A"_ustr,u""_ustr,u"A"_ustr});
+    auto detached = p.list(u"meta:keyword");
+    detached.getArray()[0] = u"edit"_ustr;
+    assert(doc.stream251(out,full,extra));
+    assert(out->attrs.size()==11);
+    assert(out->events[9]==u"A" && out->events[12].isEmpty() && out->events[15]==u"A");
+    assert(out->attrs[7]->getValueByName(u"meta:name"_ustr)==u"custom");
+    assert(out->attrs[8]->getValueByName(u"meta:name"_ustr)==u"empty");
+    assert(out->attrs[9]->getValueByName(u"xlink:href"_ustr)==u"template.ott");
+    assert(out->attrs[10]->getValueByName(u"xlink:show"_ustr)==u"new");
+    puts("SAX metadata, lists, custom fields, links, retained attributes, namespaces, rejection, exception, retry and repeat save passed");
 }

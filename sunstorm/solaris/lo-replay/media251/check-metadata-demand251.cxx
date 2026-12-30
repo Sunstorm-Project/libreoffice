@@ -46,6 +46,10 @@ struct Node {
 Ref::Ref(Ref other, int) : ptr(other->element ? other.ptr : nullptr) {}
 namespace css::xml::dom { struct XElement {}; }
 namespace css::uno {
+    template<class T> struct Sequence : std::vector<T> {
+        using std::vector<T>::vector;
+        bool hasElements() const { return !this->empty(); }
+    };
     template<class T> using Reference = Ref;
     constexpr int UNO_QUERY = 0;
     struct RuntimeException { explicit RuntimeException(View) {} };
@@ -102,6 +106,21 @@ struct SfxDocumentMetaData {
         emitted.emplace_back(name,OUString());
         attrs = *attributes;
     }
+    using List = PendingMeta251::List;
+    List readList(View name) const {
+@LISTREAD@
+        throw 8;
+    }
+    bool setMetaList(Guard& rGuard, const OUString& name,
+                     const List& i_rValue, const void* i_pAttrs) {
+@LIST@
+        for (const auto& value : i_rValue) {
+            emitted.emplace_back(name,value);
+            m_metaList[slot251(name,true)].push_back(Ref(&parent));
+            if (fail==5) throw 5;
+        }
+        return true;
+    }
     void stats(Guard& g, Pairs attributes) {
 @STATS@
     }
@@ -129,7 +148,7 @@ void pending() {
     assert(doc.setMetaText(guard,title,u"second"));
     assert(doc.read(title)==u"second");
     doc.stats(guard,{});
-    assert(doc.m_pending251->elements.back().first==stats);
+    assert(doc.m_pending251->elements.back().name==stats);
     assert(doc.setMetaText(guard,author,u"A & B"));
     assert(doc.setMetaText(guard,title,{}));
     assert(doc.read(title).empty());
@@ -165,6 +184,40 @@ void pending() {
     assert(copy.builds==1 && copy.emitted.size()==4 && !copy.m_pending251);
     assert(copy.emitted[2].first==stats && copy.attrs.empty());
     std::cout << "Deferred metadata, clone independence, ordered replay and retry passed\n";
+}
+void lists() {
+    std::mutex mutex;
+    std::unique_lock guard(mutex);
+    SfxDocumentMetaData doc, clone;
+    auto key=u"meta:keyword"_ustr;
+    auto title=u"dc:title"_ustr;
+    auto author=u"dc:contributor"_ustr;
+    auto stats=u"meta:document-statistic"_ustr;
+    PendingMeta251::List values{u"one",u"",u"one"};
+    assert(!doc.setMetaList(guard,key,{},nullptr) && !doc.m_pending251);
+    assert(doc.setMetaList(guard,key,values,nullptr));
+    assert(doc.setMetaText(guard,title,u"hello"));
+    doc.stats(guard,{});
+    assert(!doc.setMetaList(guard,key,values,nullptr));
+    assert(doc.m_pending251->elements.front().name==key);
+    assert(doc.clone(&clone));
+    assert(doc.setMetaList(guard,key,{u"B",u"A"},nullptr));
+    assert(doc.setMetaList(guard,author,{u"Name"},nullptr));
+    assert(doc.setMetaList(guard,author,{},nullptr));
+    assert(doc.readList(author).empty() && clone.readList(key)==values);
+    assert(doc.builds==0 && clone.builds==0);
+    doc.fail=5;
+    try { doc.ensureDocument251(guard); assert(false); } catch(int e) { assert(e==5); }
+    for (auto& list : doc.m_metaList) assert(list.empty());
+    assert(!doc.m_xDoc.is() && doc.readList(key).size()==2);
+    doc.fail=0;
+    doc.ensureDocument251(guard);
+    assert((doc.emitted==PendingMeta251::Pairs{{title,u"hello"},{stats,{}},{key,u"B"},{key,u"A"}}));
+    clone.setMetaList(guard,author,{u"two\nlines"},nullptr);
+    assert(clone.builds==1 && !clone.m_pending251);
+    assert((clone.emitted==PendingMeta251::Pairs{{key,u"one"},{key,{}},{key,u"one"},
+                                                {title,u"hello"},{stats,{}},{author,u"two\nlines"}}));
+    std::cout << "Deferred lists, ordering, empty and repeated values, clone and rollback passed\n";
 }
 void metadata() {
     std::mutex mutex;
@@ -293,4 +346,4 @@ void paths() {
     assert(obj.conversions==2);
     std::cout << "20 names, reverse order, reinitialization, failure and reuse passed\n";
 }
-int main() { pending(); metadata(); paths(); }
+int main() { pending(); lists(); metadata(); paths(); }

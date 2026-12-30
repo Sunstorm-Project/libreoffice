@@ -28,7 +28,8 @@ def test(src):
     for text, token, count in [
         (doc,'ensureDocument251(',5), (doc,'m_pending251.reset();',4), (doc,'createUserDefined(g);',2),
         (doc,'init(g, createDOM());',0), (doc,'getChildNodeListByName(',0),
-        (doc,'updateUserDefinedAndAttributes(g);',2),
+        (doc,'updateUserDefinedAndAttributes(g, extras251());',1),
+        (doc,'updateUserDefinedAndAttributes(g, extras);',1), (doc,'propsToStrings(props)',1),
         (paths,'value251(nIndex)',2), (paths,'m_pathReady251 = false;',2),
         (paths,'m_aPreDefVarMap',0), (paths,'m_FixedVarNames',0)]:
         if text.count(token) != count:
@@ -39,6 +40,8 @@ def test(src):
     items = {
         'PENDING': section(doc,'struct PendingMeta251 {','class SfxDocumentMetaData:'),
         'WRITE': method('setMetaText','        const auto slot =','        Node251 xNode'),
+        'LIST': method('setMetaList','    if (!m_xDoc.is())', '    assert((i_pAttrs'),
+        'LISTREAD': method('getMetaList','    if (!m_xDoc.is())','    std::vector<css::uno'),
         'READ': method('getMetaText','    if (!m_xDoc.is())','    css::uno::Reference'),
         'ATTR': method('getMetaAttr','    if (!m_xDoc.is())','    css::uno::Reference'),
         'STATS': method('setDocumentStatistics','        if (!m_xDoc.is())','\n    }\n    setModified(true);'),
@@ -56,7 +59,7 @@ def test(src):
         token = '@'+key+'@'
         if text.count(token)!=1:
             raise ValueError(token)
-        text = text.replace(token,indent(code, '    ') if key in ('READ','ATTR','CLONE') else code)
+        text = text.replace(token,indent(code, '    ') if key in ('READ','ATTR','CLONE','LISTREAD','LIST') else code)
     with tempfile.TemporaryDirectory() as tmp:
         source, exe = Path(tmp)/'test.cxx', Path(tmp)/'test'
         source.write_text(text)

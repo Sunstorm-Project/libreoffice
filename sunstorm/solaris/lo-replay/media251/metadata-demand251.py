@@ -2,7 +2,6 @@
 """Stage the same document-property and path changes for new and incremental builds."""
 from pathlib import Path
 import re
-from textwrap import indent
 
 
 class Source:
@@ -57,7 +56,7 @@ size_t slot251(std::u16string_view name, bool list)
     using Namespaces251 = css::uno::Sequence<css::beans::StringPair>;
     Namespaces251 m_savedNS251;
     bool stream251(const css::uno::Reference<css::xml::sax::XDocumentHandler>&,
-                   const Namespaces251&);
+                   const Namespaces251&, const MetaExtras251&);
     /// User-defined properties
 ''')
     s.change('const char* i_name) const', 'std::u16string_view name) const', 4)
@@ -99,13 +98,16 @@ void SfxDocumentMetaData::ensureDocument251(std::unique_lock<std::mutex>& guard)
     // internal helpers never send modification notifications.
     try {
         for (const auto& entry : m_pending251->elements) {
-            if (entry.second.isEmpty())
-                updateElement(guard, entry.first, &m_pending251->statistics);
+            if (entry.values.hasElements())
+                setMetaList(guard, entry.name, entry.values, nullptr);
+            else if (entry.text.isEmpty())
+                updateElement(guard, entry.name, &m_pending251->statistics);
             else
-                setMetaText(guard, entry.first, entry.second);
+                setMetaText(guard, entry.name, entry.text);
         }
     } catch (...) {
         m_meta = {};
+        m_metaList = {};
         m_xParent.clear();
         m_xDoc.clear();
         throw;
@@ -205,8 +207,23 @@ void SfxDocumentMetaData::index251()
             m_pending251->replaceStatistics(std::move(attributes));
         } else {
     ''' + marker + '\n        }')
-    s.change('        // insert new meta data nodes',
-             '        if (i_rValue.hasElements())\n            ensureDocument251(rGuard);\n        // insert new meta data nodes')
+    mark = '    std::vector<css::uno::Reference<css::xml::dom::XNode> > const & vec ='
+    s.change(mark, '''    if (!m_xDoc.is())
+        return m_pending251 ? m_pending251->list(name) : PendingMeta251::List();
+''' + mark)
+    mark = '    assert((i_pAttrs == nullptr) ||'
+    s.change(mark, '''    if (!m_xDoc.is()) {
+        if (!i_pAttrs && std::all_of(i_rValue.begin(), i_rValue.end(), PendingMeta251::plain)) {
+            if (!m_pending251) {
+                if (!i_rValue.hasElements()) return false;
+                m_pending251 = std::make_unique<PendingMeta251>();
+            }
+            return m_pending251->setList(name, i_rValue);
+        }
+        // Materialize before comparing or removing the prior sequence.
+        ensureDocument251(rGuard);
+    }
+''' + mark)
     s.change('    m_xDoc = i_xDoc;', '    m_pending251.reset();\n    m_savedNS251 = {};\n    m_xDoc = i_xDoc;')
     s.change('    m_xDoc.clear();\n    m_xUserDefined.clear();',
              '    m_xDoc.clear();\n    m_savedNS251 = {};\n    m_pending251.reset();\n    m_xUserDefined.clear();')
@@ -226,11 +243,45 @@ void SfxDocumentMetaData::index251()
     }
 
 ''' + marker)
-    bag = s.section('    createUserDefined(g);\n    const css::uno::Reference<css::beans::XPropertySet> xPSet', '    // update elements with attributes')
-    s.change(bag, '''    ensureDocument251(g);
+    # Convert the property bag and the three groups of linked attributes
+    # once, in the original order, before choosing the output representation.
+    s.change('    void updateUserDefinedAndAttributes(std::unique_lock<std::mutex>& rGuard);',
+             '''    MetaExtras251 extras251() const;
+    void updateUserDefinedAndAttributes(std::unique_lock<std::mutex>&, const MetaExtras251&);''')
+    s.change('std::vector<std::pair<OUString, OUString> >* i_pAttrs',
+             'const std::vector<std::pair<OUString, OUString> >* i_pAttrs', 2)
+    s.change('return std::make_pair(comphelper::containerToSequence(values), attrs);',
+             'return std::make_pair(comphelper::containerToSequence(values), std::move(attrs));')
+    update = s.section('void SfxDocumentMetaData::updateUserDefinedAndAttributes(', 'css::uno::Reference<css::xml::dom::XDocument>\nSfxDocumentMetaData::createDOM()')
+    links = Source(update[update.index('    // update elements with attributes'):update.rindex('}')])
+    for index, tag in enumerate(('template', 'auto-reload', 'hyperlink-behaviour')):
+        call = 'updateElement(g, u"meta:'+tag+'"_ustr'
+        links.change(call+', &attributes);\n    } else {\n        '+call+');',
+                     f'result.links[{index}].second.swap(attributes);')
+    links.change('    attributes.clear();\n', '', 3)
+    s.change(update, '''MetaExtras251 SfxDocumentMetaData::extras251() const
+{
+    MetaExtras251 result;
+    if (m_xUserDefined.is()) {
+        const css::uno::Reference<css::beans::XPropertySet> props(
+            m_xUserDefined, css::uno::UNO_QUERY_THROW);
+        result.user = propsToStrings(props);
+    }
+''' + links.text + '''    return result;
+}
+
+void SfxDocumentMetaData::updateUserDefinedAndAttributes(
+    std::unique_lock<std::mutex>& g, const MetaExtras251& data)
+{
+    ensureDocument251(g);
     if (m_xUserDefined.is())
-    {
-''' + indent(bag[bag.index('\n')+1:].rstrip(), '    ') + '\n    }\n\n')
+        setMetaList(g, u"meta:user-defined"_ustr, data.user.first, &data.user.second);
+    for (const auto& [name, attributes] : data.links)
+        updateElement(g, name, attributes.empty() ? nullptr : &attributes);
+}
+
+''')
+    s.change('        updateUserDefinedAndAttributes(g);', '        updateUserDefinedAndAttributes(g, extras251());')
     stats = '    ::std::vector<css::beans::NamedValue> stats;'
     s.change(stats, '''    if (!m_xDoc.is() && (!m_pending251 || m_pending251->statistics.empty()))
         return {};
@@ -251,16 +302,17 @@ void SfxDocumentMetaData::index251()
     s.change(mark, Path(__file__).with_name('metadata-stream251.inc').read_text()+'\n'+mark)
     s.change('''    checkInit(g);
     updateUserDefinedAndAttributes(g);''', '''    checkInit(g);
-    if (stream251(i_xHandler, i_rNamespaces))
+    const auto extras = extras251();
+    if (stream251(i_xHandler, i_rNamespaces, extras))
         return;
-    updateUserDefinedAndAttributes(g);''')
+    updateUserDefinedAndAttributes(g, extras);''')
     s.change('    xSAXable->serialize(i_xHandler, i_rNamespaces);', '''    if (m_savedNS251.hasElements()) {
         xSAXable->serialize(i_xHandler, comphelper::concatSequences(m_savedNS251, i_rNamespaces));
         m_savedNS251 = {};
     } else {
         xSAXable->serialize(i_xHandler, i_rNamespaces);
     }''')
-    if s.text.count('updateElement(') != 10:
+    if s.text.count('updateElement(') != 5:
         raise ValueError('review new metadata element writers before deferral')
     return s.text
 
