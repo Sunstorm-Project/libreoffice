@@ -29935,3 +29935,39 @@ include alignment and link metadata. The split moves code out of startup
 eligibility at the expense of disk space. Measure actual use separately
 on the 64 MiB development guest after the integrated changes. Do not infer
 resident bytes, paging savings or hardware behaviour from staging.
+
+### 674. Operation-scoped number format lookup
+
+In the nine 665 service traces, the three blank launches together made
+34 NumberFormatCodeMapper factory requests. The open through save cases
+made 42 and the reopens 44. These counts include callers outside the
+scanner. Desktop already returns a shared object. LocaleDataImpl owns a
+mutable last lookup. Avoid treating either as a generic singleton candidate.
+
+Move the scanner's only mapper use to dependent keyword initialization.
+Keep the scanner layout unchanged. On success the scanner keeps the
+localized keyword and releases the reference. Failure propagates before
+the initialized flag changes. A later locale switch can request a fresh
+mapper. Keep using the scanner's own component context.
+
+The i18npool mapper now allocates the final UNO sequence directly for both
+bulk queries. Keep the existing four-entry FIFO semantics, including
+empty locales, in an inline array. The old implementation tested size
+greater than three before appending. Check usage zero, unknown names,
+order, default flags, indices and failed fetches against the original.
+
+Run python3 -IB check-number-formats251.py SRC and
+python3 -IB check-desktop-batch251.py SRC COLIBRE COMMAND_TABLE.
+The host ASan/UBSan fixture with stand-in UNO types and 71 paired routes
+passed. Cross-compiled both affected translation units with the desktop
+and locale recipes. Both controls reproduced the archived SPARC objects.
+Makefile.gbuild evaluates a Git build ID for create-partial-info in
+the source snapshot without .git. Its warning also appears in 673.
+Neither object uses that update target. The 71st control is the original
+SVL zforscan.o with SHA256
+8a946c1cbf99f0fb355640a014a1799ebc8cf3680b9146c09ef90cbc70506575.
+
+These objects are outside 673. Include both in the next combined link.
+Check first, repeated and failed requests, system locale changes, date,
+currency and custom formats, recalculation and save/reopen on the 64 MiB
+guest. Measure switching cost and retained memory before claiming savings.

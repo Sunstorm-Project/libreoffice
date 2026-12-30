@@ -148,7 +148,10 @@ def prepare(locale, dest, desk):
     objects = runpy.run_path(str(here/'desktop-objects251.py'))
     service = runpy.run_path(str(here/'locale-services251.py'))
     queries = runpy.run_path(str(here/'locale-queries251.py'))
-    units = queries['units']
+    numeric = runpy.run_path(str(here/'number-formats251.py'))
+    units = {**queries['units'],numeric['mapper']:numeric['formats']}
+    header = 'numberformatcode.hxx'
+    (dest/header).write_text(numeric['header']((src/'i18npool/inc'/header).read_text()))
     table = objects['recipes']({stem,*units},src,work,dest/'commands',['i18npool'])
     baseline = work/'workdir/CxxObject'/(stem+'.o')
     prior = (locale/'main.list').read_text().split()
