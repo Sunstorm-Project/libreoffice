@@ -28944,3 +28944,70 @@ The trace totals 43,025,408 bytes read across the guest including
 10,334,208 from soffice.bin. Calc ran first and Writer and Draw shared
 the warm filesystem cache. RSS includes shared mappings. These figures
 are neither a pressure comparison nor a measurement of the 650 changes.
+
+### 651 — Shared ODF text import and export, combined with 650
+
+The import helper previously probed six style families and three
+object suppliers before reading any content. Each helper now queries
+the original model for the requested family or collection and retains
+the result until helper destruction. The first access sees the current
+model. A negative result is local to the helper. Provider exceptions
+propagate without publishing a failed lookup. Frame name collisions
+resolve in text, graphics, embedded order, with a single owner lookup
+for duplicate detection. Paragraph, character, section and ruby
+mappers are created by their existing getters. The private unused
+import frame mapper is gone. Keep the export frame mapper used in
+txtstyle.cxx and all auto-style registrations.
+
+On export, page and frame anchor indexes are separate from enumeration.
+Retain one access per requested object family, request a fresh enumerator
+per pass and build the filtered index at the first bounds request.
+A failed index build leaves no partial index. The index mark exporter
+is constructed on the first mark. This changes the time at which
+anchors are observed. Check round trips with real Writer documents.
+
+From media251 run check-odf-text251.py SRC and the 650 language checks.
+Host ASan and UBSan tests of generated methods passed including negative
+capabilities, failed requests, retries, frame precedence, two enumeration
+passes, mapper identity and destruction. These use doubles. For a separate
+Writer functional check outside the measured suite, run from ss2-16
+
+    python3 -IB odf-roundtrip251.py features.odt --from-blank PACKAGE/tree/blank.odt
+
+Open a writable copy in Writer, insert Edited251 at the start of the
+first paragraph, save and close. Check the returned file with
+
+    python3 -IB odf-roundtrip251.py SAVED.odt
+
+Reopen and inspect the page and inline frames, the index mark, the
+section, the ruby annotation and the text and paragraph styles. The
+input generated identically from 648 and 651. A simulated edit passed
+and nine deliberately damaged variants failed. No Solaris round trip
+of this new input has been recorded.
+
+Use 7d2659a32 and placement 648 for desktop-batch251.py. Reproduce
+all 61 original SPARC objects, including both ODF text units with
+private UNO headers. The prior placement failed the order check.
+Regenerate via refresh-placement251.py as in 648. Four slots changed
+among 73,482 common selectors. Both pooled links and ABI checks passed.
+Prepare the full suite at 51f6e75b1 with the verified placement. Only
+the host check was added between the two kits. Manifest SHA256
+
+    2c8321f388ed3ec82473814ffcdc7bb499d54a27d340643a5ee65e7a76974e14
+
+Repeat the 648 integrated build, provider link and host assembly with
+the reviewed pair in provider-stage251.py. The desktop receipt matched
+the independent link and the panel binary matched 648. The normalized
+Calc receipt matched. All 16,453 desktop definitions and their binding
+metadata and the direct dependencies matched. Of 24 provider bundle
+files only the desktop and its three ownership files changed. Verified
+73,667 text and 39,036 constant spans. The host suite stage, provider
+boundary, service bootstrap and observer checks passed. The two UFS
+package inventories matched in all 3,239 names and execute bits. 66
+files changed, with only soffice.bin changing size, up 3,400 bytes.
+The final SHA256SUMS digest is
+
+    0548c2cf31b2b4de46f103038ecc57dd471d6cd34076da2f3809006e9faa1540
+
+No guest or physical measurements for 651. Retain the original
+six-launch documents for comparable performance measurements.
