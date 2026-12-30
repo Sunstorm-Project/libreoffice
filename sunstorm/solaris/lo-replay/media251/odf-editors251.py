@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Rebuild native ODF streams against their recorded editor inputs."""
+"""Rebuild native ODF streams and Draw proofing against recorded editor inputs."""
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
@@ -19,11 +19,15 @@ units = {module: (module+'/source/filter/xml/'+stem,)
          for module, (_, _, stem, _, _) in ops['editors'].items()}
 units['sc'] += (reader,writer)
 units['sw'] += tuple(tables['units'])
+proofing = runpy.run_path(str(here/'draw-spelling251.py'))
+units['sd'] += (proofing['stem'],)
 item_reader = 'sw/source/filter/xml/xmlitemi'
 fixed = Path('/tmp/import249.RoippDLr/fixed')
 
 
 def original(private, stem):
+    if stem == proofing['stem']:
+        return Path('/tmp/modules57/split')/(stem+'.o')
     if stem == reader:
         return fixed/'xmlimprt.o'
     if stem == item_reader:
@@ -49,6 +53,11 @@ def compile_editors(output, private):
             with target.open('x') as stream:
                 stream.write(text)
 
+    path = Path(proofing['stem']+'.cxx')
+    (output/'changed'/path).parent.mkdir(parents=True,exist_ok=True)
+    with (output/'changed'/path).open('x') as stream:
+        stream.write(proofing['transform']((src/path).read_text()))
+
     for path,text in tables['generate'](src).items():
         with (output/'changed'/path).open('x') as stream:
             stream.write(text)
@@ -70,10 +79,12 @@ def compile_editors(output, private):
         unit = (stem, None, 'stock+split' if split else 'stock')
         prior = original(private,stem)
         hashes = [sha256(prior.read_bytes()).hexdigest()]
+        if stem==proofing['stem'] and hashes[0]!='b5ef1a1968bca719b9fc199f29f05dbb45b5e634ff5df80ed0222693e19a69a8':
+            raise ValueError('review split Draw proofing input')
         for mode in ['control','trial']:
             new = output/mode/(stem+'.o')
             new.parent.mkdir(parents=True,exist_ok=True)
-            overlay = None if stem in (reader,item_reader) else private/'normal'
+            overlay = None if stem in (reader,item_reader,proofing['stem']) else private/'normal'
             flags = types['command'](table,src,build,None,unit,new,overlay)
             if stem==reader:
                 flags[flags.index('-c')+1] = str(fixed/'xmlimprt.cxx')

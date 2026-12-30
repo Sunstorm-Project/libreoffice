@@ -29804,3 +29804,31 @@ Only Calc started first. The guest totals include swap, read-ahead and
 other processes. Open includes edit, scroll and save. A sampled mapping
 does not establish residency. A warm library can receive factory requests
 with zero disk reads. No savings for 666 or hardware qualification inferred.
+
+### 668. Draw background proofing
+
+The 665 blank Draw trace requested MySpell. The interactive outliner
+excludes empty placeholders, while the old background queue admitted
+every shape with a paragraph object, including generated master prompts.
+The editor replay now filters ordinary and grouped candidates and checks
+again before copying text to the internal outliner. Custom prompts remain
+eligible. Removal uses actual membership because text can change while
+the idle is pending. An empty queue completes through the existing handler
+before acquiring the outliner or scheduling the timer.
+
+    python3 -IB "$media/check-draw-spelling251.py" "$source"
+    python3 -IB "$media/odf-editors251.py" "$scratch/odf" /tmp/heat415.vUD5QOyd/narrow/editors
+
+The counted host fixture reproduced an outliner request for a prompt-only
+scan on the control and none on the trial. It also exercises forced and
+read-only scans, groups, edits, insertion, removal and custom prompts.
+All nine SPARC editor object pairs compiled. The controls matched their
+archives, including the split modules57 drawdoc4 object without the 415
+header overlay. Substitution passed for both 460 Draw link inputs.
+
+    odf/objects.tsv 27182e16522f7433ff5e9637f3220399864395ef791cbb45eacab4199f879915
+
+Verify integrated links and actual blank Draw provider activity with the
+next batch. Also check first and repeated misspellings, grouped text, edits
+to master shapes, dictionary changes, explicit spelling and missing providers.
+Another caller may still request MySpell. No runtime saving established.

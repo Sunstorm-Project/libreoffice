@@ -126,6 +126,7 @@ def build(work,core,modules,details,live):
     inputs = {Path(arg) for args in plan.values() for arg in args if Path(arg).is_absolute()
               and not Path(arg).is_relative_to(work)}
     inputs.update([modules/'commands',modules/'split/sc/source/core/tool/addincol.o',
+                   modules/'split/sd/source/core/drawdoc4.o',
                    live/'formula-demand251.hxx',live/'compile.sh',live/'input.o',
                    *[details/(stem+ext) for stem in ('cellsh1','funcdesc') for ext in ('.o','.cxx')]])
     missing = sorted(str(f) for f in inputs if not f.exists())
