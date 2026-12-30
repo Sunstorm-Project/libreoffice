@@ -80,3 +80,4 @@ typedef int (*change251)(void *,int,const char *,int);
 
 typedef void (*finish251)(void *,int);
 typedef void (*drop251)(void *);
+struct metric_scope251 {void *data; drop251 release;};

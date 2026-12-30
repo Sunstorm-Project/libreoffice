@@ -57,6 +57,7 @@ int native_pending(int fd,void *unused) {
 }
 #ifdef DIALOG_PLUGIN251
 static void drain_form251(void);
+static void close_metrics251(void);
 #endif
 int native_dispatch(int fd,void *unused) {
     if(!native_pending(fd,NULL)) return 0;
@@ -82,6 +83,9 @@ void native_stop(void) {
     while(scrolls) drop_scroll(&scrolls);
     finish_icons251();
     detach_palettes251();
+#ifdef DIALOG_PLUGIN251
+    close_metrics251();
+#endif
     if(display) XtCloseDisplay(display);
     display=NULL; owner=NULL; roleMap=0;
     if(ctx) XtDestroyApplicationContext(ctx);

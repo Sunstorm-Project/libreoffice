@@ -85,11 +85,11 @@ ScopedVclPtr<VirtualDevice> create_virtual_device() const override {
 OutputDevice& metrics251() const {
     return model->parent?*model->parent->GetOutDev():*Application::GetDefaultDevice();
 }
-Size get_pixel_size(const OUString& text) const override {
-    auto& d=metrics251();return Size(d.GetTextWidth(text),d.GetTextHeight());
+Size get_pixel_size(const OUString& text) const override {return model->measure251(part,text);}
+float get_approximate_digit_width() const override {
+    return std::max(1.f,float(model->measure251(part,u"0123456789"_ustr).Width())/10);
 }
-float get_approximate_digit_width() const override {return std::max(1.f,float(metrics251().GetTextWidth(u"0123456789"_ustr))/10);}
-int get_text_height() const override {return metrics251().GetTextHeight();}
+int get_text_height() const override {return model->measure251(part,OUString()).Height();}
 vcl::Font get_font() override {return part.style && part.style->font?*part.style->font:metrics251().GetFont();}
 bool get_direction() const override {return part.rtl;}
 void set_direction(bool rtl) override {

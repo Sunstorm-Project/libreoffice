@@ -107,6 +107,8 @@ def build(listing, assets, runtime, fonts, root):
         if name=='XmCreateSeparator':
             name+='@SUNW_1.2'
         syms[name,'FUNC','GLOBAL','DEFAULT',True,''] += 1
+    for name in stage['measurement_api']:
+        syms[name,'FUNC','GLOBAL','DEFAULT',False,''] += 1
     if contract(root/'trial'/plugin)!=(deps,syms):
         raise ValueError('review native plugin contract')
     (root/'SHA256SUMS').write_text(digest(root/'trial'/plugin)+'  trial/'+plugin+'\n')
@@ -126,7 +128,7 @@ def install(panel,inputs,sdk):
         raise ValueError('stale native transfer')
     before,after = image(dst),image(src)
     stage['motif_contract'](before,after,[sdk,sdk.parents[1]/'dt/lib'])
-    if (after.defs!=before.defs or not stage['span_api'] <= after.defs
+    if (after.defs!=(before.defs | stage['measurement_api']) or not stage['span_api'] <= after.defs
             or after.refs-before.refs!=stage['toolbar_imports'] or before.refs-after.refs!=stage['menu_getters']):
         raise ValueError('expected the current canvas and color release')
     shutil.copyfile(src,dst)

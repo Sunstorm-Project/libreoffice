@@ -207,6 +207,9 @@ span_api = {'sst251_form_v31', 'sst251_begin_form_v31', 'sst251_popup_v5',
             'sst251_embedded_canvas_v3'}
 
 
+measurement_api = {'sst251_text_extent_v1'}
+
+
 # Presentation reads a visible menu row by position. Activation still
 # uses the command ID to revalidate sensitivity and submenu ownership.
 menu_getters = frozenset('_ZNK4Menu'+str(len(n))+n+'Et' for n in (
@@ -234,17 +237,25 @@ def motif_contract(old, new, sdk):
                 for k in ('needed', 'weak_refs', 'soname')),
             'Motif dependencies changed')
     if old.defs != new.defs:
-        require(old.defs - new.defs == pixel_api and new.defs - old.defs == span_api,
+        # A 508 panel already has span callbacks. Older baselines replace
+        # the complete pixel callback group in the same link.
+        removed,added = old.defs-new.defs,new.defs-old.defs
+        require((removed==pixel_api and added in (span_api,span_api|measurement_api))
+                or (not removed and added==measurement_api and span_api<=old.defs),
                 'unexpected Motif export change')
+
+
+def verify_motif_pair(exports, desktop, current):
+    known = pixel_api | span_api | measurement_api
+    requested = {key for key in known if key.encode('ascii') + b'\0' in desktop}
+    require(requested == exports & known and
+            (requested in (span_api,span_api|measurement_api) or (not current and requested==pixel_api)),
+            'mixed Motif canvas or font interfaces')
 
 
 def check_canvas_pair(root, current):
     exports = audit['Image'](root/'libvclplug_genlo.so').defs
-    desktop = (root/'soffice.bin').read_bytes()
-    known = pixel_api | span_api
-    requested = {key for key in known if key.encode('ascii') + b'\0' in desktop}
-    require(requested == exports & known and requested in (pixel_api, span_api)
-            and (not current or requested == span_api), 'mixed Motif canvas interfaces')
+    verify_motif_pair(exports,(root/'soffice.bin').read_bytes(),current)
 
 
 def link_desktop(args, out, paths, capture=None):

@@ -249,7 +249,22 @@ struct FormModel251 {
     VclPtr<SystemChildWindow> strip;
     int stripStart=0,stripEnd=0;
     Part251 *stripCanvas=nullptr,*stripView=nullptr;
-    ~FormModel251(){strip.disposeAndClear();}
+    metric_scope251 measurements{};
+    ~FormModel251(){
+        strip.disposeAndClear();
+        if(measurements.release) measurements.release(measurements.data);
+    }
+    Size measure251(const Part251& part,const OUString& text) {
+        using Extent=int(*)(metric_scope251*,void*,int,const char*,const char*,int*,int*);
+        static const auto extent=reinterpret_cast<Extent>(resolve251("sst251_text_extent_v1"));
+        OString bytes;
+        int width=0,height=0;
+        const char* pattern=part.ops.style?part.ops.style->pattern:nullptr;
+        if(!extent || !encode(text,bytes) ||
+           !extent(&measurements,part.ops.handle,part.kind,pattern,bytes.getStr(),&width,&height))
+            fail251(file,part.id,"Motif text extent");
+        return Size(width,height);
+    }
     std::vector<Peer251*> peers;
 
     std::vector<Part251*> rows;

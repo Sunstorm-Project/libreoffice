@@ -40,6 +40,7 @@ panel = image(baseline)
 contract(old,panel,sdk)
 trial = copy.copy(panel)
 trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator'}
+trial.defs = panel.defs | stage['measurement_api']
 contract(panel,trial,sdk)
 contract(old,trial,sdk)
 for extra,dirs in [(set(),[]),(set(),sdk[:1]),({'XUnexpected251'},sdk),({'_ZNK4Menu11GetItemTextEt'},sdk)]:
@@ -51,3 +52,24 @@ for extra,dirs in [(set(),[]),(set(),sdk[:1]),({'XUnexpected251'},sdk),({'_ZNK4M
     else:
         raise AssertionError('accepted wrong plugin dependency')
 print('Matched generated X11 source, 33-object list, icon assets and 508 baseline. Checked simulated SDK import.')
+
+def names(symbols):
+    return b''.join(n.encode('ascii')+b'\0' for n in sorted(symbols))
+
+for exports in (panel.defs,trial.defs):
+    for requests in (panel.defs,trial.defs):
+        try:
+            stage['verify_motif_pair'](exports,names(requests),True)
+        except ValueError:
+            assert exports!=requests
+        else:
+            assert exports==requests
+bad=copy.copy(trial)
+bad.refs=(panel.refs-stage["menu_getters"])|stage["toolbar_imports"]
+bad.defs=trial.defs|{'sst251_unexpected'}
+try:
+    contract(panel,bad,sdk)
+except ValueError as e:
+    assert 'unexpected Motif export change' in str(e)
+else:
+    raise AssertionError('accepted extra Motif export')
