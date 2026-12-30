@@ -29181,3 +29181,51 @@ identically from the new installation. Final manifest SHA256
 
 No new guest or hardware measurements. The following native font changes
 are separate from this installation.
+
+### 654 native font metrics and bounded list population
+
+The desktop and gen plugin at 529f066e3 must be installed together.
+Unbound controls acquire a shared, unrealized Xt resource tree on first
+measurement. Bound controls use the live widget resources. Explicit
+font bindings share the X font until their final release. Motif list
+population uses at most 32 temporary compound strings per insertion
+and caches at most 4,096 Dimension values during the width pass. This
+bounds the temporary batch, while the model and XmList still own rows.
+
+Run check-native-font251.c with the production includes in media251.
+For a host with Motif development headers, Xvfb and core X fonts use
+
+    cc -std=gnu89 -Wall -Werror check-native-font251.c -o "$probe" -lXm -lXt -lX11
+    xvfb-run -a -s "-screen 0 800x600x8 -nolisten tcp" "$probe"
+
+The host check covers initial and live measurements, replacement
+failure, shared ownership, resource release, list dimensions and
+contents through 2,049 rows. At that length 65 insertion calls suffice.
+This is a call count, with no target timing or RAM claim. The SPARC
+counterpart builds separately with bash check-native-font251.sh PROBE
+in the cross-build environment. Use a new absolute output name.
+Keep the probe out of release media.
+
+For untimed development checks, from ss2-16 run
+
+    python3 -IB odf-suite251.py prepare FINAL PROBE PRIVATE
+    python3 -IB package-ufs251.py PRIVATE --iso PRIVATE_ISO
+
+Use fresh paths on a clone-capable macOS volume. The private copy adds
+only checks251, preserves the original bytes and owner execute bits,
+and has a separate manifest. Verify its stopped UFS installation with
+package-ufs251.py PRIVATE --installed DISK. Boot a private 64 MiB
+development overlay with the normal 4 MiB/s cap. With a focused CDE
+terminal and /mnt free, run bash drive-odf-suite251.sh ABSOLUTE_VM.
+It checks guest memory and root depth, mounts the private installation
+read-only, runs the native probe and edits writable copies through the
+usual launcher. The seven round trips exercise Writer structures,
+drawing resources and side streams. The serial verifier requires every
+case once, a matching launcher receipt per document, a successful
+native check and valid saved archives. Recheck an archived capture with
+
+    python3 -IB odf-suite251.py verify SERIAL NEW_OUTPUT
+
+Host simulations accepted seven transformed archives and rejected six
+bad captures. They do not validate guest editing or display fidelity.
+Keep these captures separate from the timed six-launch comparison.
