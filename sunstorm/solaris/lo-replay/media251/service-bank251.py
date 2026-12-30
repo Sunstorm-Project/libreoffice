@@ -98,13 +98,28 @@ def origins(program):
             data.extend(leaf.encode('ascii'))
         if part=='services.rdb':
             boundary = len(offsets)
-    if len(data)>65535:
+    if len(data)>65535 or len(offsets)>65535:
         raise ValueError('review component address offsets')
     return data,offsets,boundary
 
 
+def origin_peers(libs, locations, boundary):
+    """Link equal installed URIs in registry order without changing their slots."""
+    groups = {}
+    for i, start in enumerate(locations):
+        if start:
+            key = (i < boundary, bytes(libs[start+1:start+1+libs[start]]))
+            groups.setdefault(key, []).append(i)
+    peers = list(range(len(locations)))
+    for group in groups.values():
+        for first, second in zip(group, group[1:]+group[:1], strict=True):
+            peers[first] = second
+    return peers
+
+
 def tables(program):
     libs,locations,boundary = origins(program)
+    peers = origin_peers(libs,locations,boundary)
     factory, factory_starts = factory_prefixes(program)
     data, offsets, _ = dictionary(program)
 
@@ -116,6 +131,7 @@ def tables(program):
                       array('char', 'factoryBytes', factory),
                       array('short', 'factoryStarts', factory_starts),
                       array('char','originBytes251',libs),array('short','originOffsets251',locations),
+                      array('char' if len(peers)<=256 else 'short','originPeer251',peers),
                       f'    static constexpr Index ureCount251 = {boundary};',''])
 
 
@@ -887,7 +903,7 @@ cppuhelper::ServiceManager::Data::Catalog251::registration251(Index i, OUString 
     target.write_text(parser(context_factories(active_owners(text)).replace(original, catalog(program)+provider)))
 
 
-def verify(program):
+def verify(program, *, check_peers=False):
     """Check the service and factory tables in the final SPARC image against the shipped XML."""
     import struct
     helper = (program/'libuno_cppuhelpergcc3.so.3').read_bytes()
@@ -897,7 +913,12 @@ def verify(program):
     packed = b''.join(struct.pack('>HHH', *cell) for cell in cells)
     if helper.count(packed) != 1 or helper.count(struct.pack('>1024H', *directory)) != 1:
         raise ValueError('installed service records differ from staged XML')
-    libs,locations,_ = origins(program)
+    libs,locations,boundary = origins(program)
+    if check_peers:
+        peers = origin_peers(libs,locations,boundary)
+        fmt = 'B' if len(peers)<=256 else 'H'
+        if helper.count(struct.pack('>'+str(len(peers))+fmt,*peers)) != 1:
+            raise ValueError('installed library registration links differ from staged XML')
     for section in (data, factory, libs, struct.pack('>'+str(len(locations))+'H',*locations), *(struct.pack('>'+str(len(w))+'H', *w) for w in (offsets, factory_starts))):
         if helper.count(section) != 1:
             raise ValueError('review installed service name bank')

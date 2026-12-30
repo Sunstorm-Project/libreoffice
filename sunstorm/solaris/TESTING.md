@@ -28216,3 +28216,46 @@ pages. These figures establish neither a minimum working set nor savings
 against 626. Short mappings between snapshots are possible. Activation,
 repeated use, retirement, missing providers and hardware remain unverified.
 The two private guest disks and ISO were removed after verification.
+
+### 634 — Share a provider handle across disjoint registry entries
+
+The 632 split keeps registration order. It places the desktop library in
+27 separate runs. Generate one read-only peer index per component and
+share the registration on first use only among validated pending matches
+in the same registry file and manager. The directory is part of the key.
+Keep implementation identity, singleton state and constructor addresses
+separate. Preserve the loader's process lifetime for successful modules.
+
+Use the 632 registry pair for both builds. Run registry-unwind251.sh
+with the 632 inputs and the new bank. Compare all four links against
+632 with uno-batch251.py compare and verify_services. Run service-bank251.py
+verify on the resulting shared helper and both registries with
+check_peers=True. The baseline matched byte for byte. Only servicemanager.o
+changed among the 26 trial objects. The shared SPARC helper grew by 244
+file bytes, including a 157-byte index. ABI, dependencies, unwind and
+installed table checks passed. The 632 bundle remains pinned.
+
+Run check-service-catalog251.py PROGRAM with Boost headers and
+check-service-names251.py. In the host builder run both scripts with
+fresh output directories. MANAGER and LOADER are overlay roots containing
+cppuhelper/source. OLD and NEW are the generated servicemanager.cxx files.
+
+    bash check-service-xml251.sh MANAGER PROGRAM OLD NEW XML_OUTPUT
+    bash check-provider-load251.sh MANAGER LOADER PROGRAM OLD NEW LOAD_OUTPUT
+
+Registry metadata matched with 871 implementations and 1,963 links,
+including tests for overrides in the middle of a repeated library and
+a second registry file. The catalog and XML tests used ASan and UBSan.
+The full Linux manager test used ASan alone because GCC rejected the
+constexpr mapping array in preloadImplementations with UBSan enabled.
+
+The full manager and loader used inert DSOs with the registered symbols.
+Enumeration and an unknown name opened no fixture library. In reverse
+order, request each of 297 implementations twice. Remove each library
+before first use, require an explicit activation error and restore it
+before retrying. Both versions passed 14 failures and retries, made
+568 constructor calls, retained 26 singleton objects and released all
+fixture objects by manager destruction. Successful provider load calls
+fell from 43 to 14. These count calls into SAL, including repeated opens
+of already mapped libraries. They do not measure physical reads or RAM.
+Real provider operations and Solaris execution of this helper are pending.

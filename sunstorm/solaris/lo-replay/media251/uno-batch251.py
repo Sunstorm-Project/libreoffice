@@ -149,7 +149,7 @@ def collect(ref, out, dest):
     for name in xml:
         require(digest(check/name)==digest(ref/'program'/name),name)
     compare(check/helper,out/'registry/shared'/helper,False)
-    bank['verify'](check)
+    bank['verify'](check,check_peers=True)
     dest.mkdir()
     with (dest/'SHA256SUMS').open('x') as manifest:
         for rel,path in sorted(changes.items()):

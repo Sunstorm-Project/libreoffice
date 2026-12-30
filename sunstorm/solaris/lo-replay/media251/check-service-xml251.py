@@ -59,6 +59,27 @@ for key,value in [('uri','other.so'),('loader','org.test.Loader'),
     if value.encode() not in check('indexed',[base.as_uri(),xml.as_uri()],0):
         raise ValueError(('component override lost',key))
 
+# The desktop can span many non-contiguous runs. Keep its exact position
+# but override one group or cross a registry boundary halfway through.
+indices = [i for i,c in enumerate(ET.parse(office).getroot())
+           if c.attrib['uri'].endswith('/libsofficeapp.so')]
+if len(indices)>1:
+    middle = indices[len(indices)//2]
+    for key,value in [('uri','other.so'),('loader','org.test.Loader'),
+                      ('environment','other'),('prefix','overridden')]:
+        changed = ET.parse(office)
+        changed.getroot()[middle].set(key,value)
+        changed.write(xml,encoding='utf-8')
+        if value.encode() not in check('indexed',[base.as_uri(),xml.as_uri()],0):
+            raise ValueError(('shared library overrode explicit component',key))
+    second = Path('second.rdb').resolve()
+    first_tree,second_tree = ET.parse(office),ET.parse(office)
+    del first_tree.getroot()[middle:]
+    del second_tree.getroot()[:middle]
+    first_tree.write(xml,encoding='utf-8')
+    second_tree.write(second,encoding='utf-8')
+    check('indexed',[base.as_uri(),xml.as_uri(),second.as_uri()],0)
+
 for before,after in [(b' uri="', b' uri="other" uri="'),
                      (b' environment="gcc3"', b''),
                      (b' loader="com.sun.star.loader.SharedLibrary"',b'')]:

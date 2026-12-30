@@ -39,7 +39,20 @@
             [](Index i, Component const& component) { return i < component.end; });
         assert(it != components.end());
         if (!it->pending.isEmpty()) {
-            it->origin = registration251(it-components.begin(),it->pending);
+            // A provider split can leave many disjoint runs of the same
+            // library. Share one URI and successful module handle across
+            // these runs, leaving implementations, factories and IDs alone.
+            // Only validated, local, gcc3 shared-library rows have pending
+            // URLs. Explicit overrides and alien contexts have none.
+            const auto pos = static_cast<Index>(it-components.begin());
+            auto origin = registration251(pos, it->pending);
+            for (Index j = originPeer251[pos]; j != pos; j = originPeer251[j]) {
+                if (j < components.size() && components[j].pending == it->pending) {
+                    components[j].origin = origin;
+                    components[j].pending = OUString();
+                }
+            }
+            it->origin = std::move(origin);
             it->pending = OUString();
         }
         return it->origin;
