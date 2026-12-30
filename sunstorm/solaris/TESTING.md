@@ -28814,3 +28814,48 @@ The header alone cannot establish that all dump pages survived.
 The host fixture passed and the separate historical panic1 image's
 trailer matched its own console's async memory error. That historical
 fixture does not identify the LibreOffice run's failure.
+
+### 648 — Integrated recovery and native Motif package
+
+Rebuild as in 637 from 3f8b84a66 with the 643 reference and layout.
+The initial desktop compilation and placement used cbf5edce9. The only
+later kit changes were the two host fixtures and two diagnostic scripts.
+The old order was rejected. Run refresh-placement251.py as in 637 to
+project the order onto the 73,485 shared selectors, changing four slots.
+The selector test passed 50,362 permutations and presence masks and
+rejected four invalid inputs. The pool order and bytes were retained.
+The final kit manifest SHA256 is
+46f1f0e0e5c485c78ef73e01c5195869009e9b0b640f73b0a776db73dc8563ce.
+
+Repeat the full suite build, deferred provider build and combined
+assembly as in 643. The independent desktop receipt and Motif plugin
+matched. Calc object receipts matched after replacing the absolute work
+directory. The 24 returned provider files differed only in the executable
+and its three ownership files. All 16,453 definitions and direct
+dependencies matched the prior split. The ownership check covered
+73,660 text spans and 39,036 constant spans. Pin the reviewed pair in
+provider-stage251.py before running suite-stage251.py.
+
+check-suite-stage251.py, check-provider-boundaries251.py,
+check-service-bootstrap251.py and check-provider-libraries251.py passed.
+Compare the package-ufs251.py inventories for both final trees.
+The new package retains all 3,239 paths and execute bits. 67 files
+changed and installed size grew 3,208 bytes. Final SHA256SUMS digest
+ec7c0bbf9b50073719231c1acbe403f6d94d1b183c6e4300aa5a573264706bb3.
+
+### 649 — 64 MiB diagnostic media
+
+Add only the 645 page observer to a private copy of 648. The 3,240
+file ISO passed package-ufs251.py including execute permissions.
+SHA256SUMS digest
+bb927f559003cc32bf5b2c614bb6c16dae91af0b0189aaa7a853654c6afd7f33.
+The indexed preflight rejected the unlisted digest before review.
+Both reviewed digests passed and an unknown digest still failed.
+Leave the original RGB checks unchanged.
+
+The third 643 run with observer 644 stopped in the same save phase.
+The swap trailer was identical to the parent. The additional monitor
+could read the boot messages but sometimes could not translate the
+kernel log address. There was no captured panic message. Do not infer
+a cause from the subsequent firmware trap. Keep all page observer
+runs separate from pressure and timing comparisons.
