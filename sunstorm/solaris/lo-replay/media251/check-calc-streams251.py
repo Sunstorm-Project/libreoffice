@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Exercise the generated Calc style lifetimes using stand-in mapper constructors."""
+"""Exercise all three generated ODF gates and Calc mapper lifetimes."""
 from pathlib import Path
 import runpy
 import subprocess
@@ -41,6 +41,29 @@ group = reader[reader.index('    if (!xTableStylesPropertySetMapper.is())'):
                reader.index('    SvXMLImportContext* pContext = new XMLTableStylesContext(')]
 gate = writer[writer.index('    const SvXMLExportFlags modifiers ='):
               writer.index('    pCellStyles.reset( new ScFormatRangeStyles() );')]
+here = Path(__file__).parent
+sw = runpy.run_path(str(here/'writer-streams251.py'))['generate'](src)
+def unit(stem):
+    return sw[Path('sw/source/filter/xml/'+stem+'.cxx')]
+assert 'InitItemImport();' not in unit('xmlimp')
+assert unit('xmlitemi').index('if (!m_pTableItemMapper)') < unit('xmlitemi').index('InitItemImport();') < unit('xmlitemi').index('m_pTableItemMapper->setMapEntries')
+sw_exp = unit('xmlexp')
+sw_gate = sw_exp[sw_exp.index('    const SvXMLExportFlags modifiers ='):sw_exp.index('        InitItemExport();')]
+assert 'm_pTwipUnitConverter.reset(' in (src/'sw/source/filter/xml/xmliteme.cxx').read_text()
+draw = runpy.run_path(str(here/'draw-streams251.py'))
+with tempfile.TemporaryDirectory() as dest:
+    draw['apply'](src,Path(dest))
+    imp,exp = [(Path(dest)/path).read_text() for path in draw['sources']]
+assert imp.index('if(!mxDocDrawPages.is())') < imp.index('if (bSideStream)') < imp.index('GetShapeImport()->enableHandleProgressBar()')
+draw_gate = exp[exp.index('    const SvXMLExportFlags modifiers ='):exp.index('    if (bWriteStyles)')]
+setup = exp[exp.index('void SAL_CALL SdXMLExport::setSourceDocument'):exp.index('// #82003# helper function')]
+assert setup.count('if (bWriteStyles)')==4 and setup.count('if (!bSettingsOnly)')==1
+assert setup.index('if (bWriteStyles)') < setup.index('new XMLSdPropHdlFactory') < setup.index('if (!bSettingsOnly)')
+pages = setup[setup.index('if (!bSettingsOnly)'):setup.index('// add namespaces')]
+assert pages.count('if (bWriteStyles)')==2 and pages.count('ImpRecursiveObjectCount(')==5
+assert pages.index('maDrawNotesPagesHeaderFooterSettings.insert') < pages.index('if(!mnObjectCount)')
+assert 'u"ObjectCount"_ustr, uno::Any(mnObjectCount)' in exp
+assert setup.rindex('if (bWriteStyles)') < setup.index('GetShapeExport()->enableLayerExport()')
 header = (src/'include/xmloff/xmlexp.hxx').read_text()
 flags = header[header.index('enum class SvXMLExportFlags'):header.index('class XMLOFF_DLLPUBLIC SvXMLExport :')]
 code = """
@@ -77,6 +100,17 @@ void start(SvXMLExportFlags flags) {
 """+gate+"""
     ++builds;
 }
+bool writerTable(SvXMLExportFlags nExportFlags) {
+"""+sw_gate+"""
+        return true;
+    return false;
+}
+void drawSetup(SvXMLExportFlags flags,bool styles,bool pages) {
+    auto getExportFlags = [flags]{return flags;};
+"""+draw_gate+"""
+    assert(bWriteStyles == styles);
+    assert(!bSettingsOnly == pages);
+}
 int main(){
     Reader reader;
     assert(!maps && !factories);
@@ -98,7 +132,10 @@ int main(){
         if (i & ~o3tl::typed_flags<SvXMLExportFlags>::mask) continue;
         start(static_cast<SvXMLExportFlags>(i));
         int stream=i&~0x8400;
-        assert(builds==(stream!=1 && stream!=64));
+        const bool styles = stream!=1 && stream!=64;
+        assert(builds==styles);
+        assert(writerTable(static_cast<SvXMLExportFlags>(i))==styles);
+        drawSetup(static_cast<SvXMLExportFlags>(i),styles,stream!=64);
     }
 }
 """
@@ -111,4 +148,4 @@ with tempfile.TemporaryDirectory() as folder:
     subprocess.run(['c++','-I',binary.parent,'-I',src/'include','-x','c++','-std=c++17','-Wall','-Wextra','-Werror','-','-o',binary],
                    input=code,text=True,check=True)
     subprocess.run([binary],check=True)
-print('Calc stream gates, first and repeat styles, four failure positions and retry passed')
+print('Three ODF stream gates, Calc first and repeat styles, four failure positions and retry passed')
