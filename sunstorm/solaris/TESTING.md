@@ -29909,3 +29909,29 @@ read-ahead can touch an unrequested file. The nine 665 launches still
 reconcile for totals and library detail. The new mode rejects that older
 provider inventory. Synthetic cases cover repeats, late requests, mappings
 without requests and unobserved files with reads.
+
+### 673. Integrated 20-provider diagnostic build
+
+Prepared kit76 from 75 with the 672 placement and service tracing at
+e6976da78. Build with suite-batch251.py and provider-batch251.py. The
+desktop receipt and unsplit executable, split executable, adapter, 20
+providers and registry matched 672. The editor comparison matched eleven
+SPARC images and the class ABI. The only changed editor receipt entries
+from 669 were the control and trial desktop binaries.
+
+Run check-suite-stage251.py, suite-stage251.py with the reviewed bundle,
+check-provider-boundaries251.py, check-service-bootstrap251.py and
+ss2-16/check-provider-libraries251.py. These host checks passed including
+the negative cases. The split audit found 28 constructors and ten private
+cache symbols moved, three additional weak symbols and no direct consumers.
+The demand report accepted the final provider inventory. The diagnostic
+manifest contains 3246 entries and hashes to
+e2bccdc969421111e46de5c7ed0301292f98bffcf5a3b83e7bb4422c48913bd8.
+
+Relative to staged 669, soffice.bin decreased by 70160 bytes and the
+adapter by 8016. The registry helper grew by 184 bytes and the selected
+providers together grew from 809456 to 1028344 bytes. These file sizes
+include alignment and link metadata. The split moves code out of startup
+eligibility at the expense of disk space. Measure actual use separately
+on the 64 MiB development guest after the integrated changes. Do not infer
+resident bytes, paging savings or hardware behaviour from staging.

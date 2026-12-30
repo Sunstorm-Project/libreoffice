@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # Service diagnostics with the 20-provider split and document palettes.
+    ('5411f654184e4443a2dd61b4a04eb58eb17cba140deee0a4bbff39eeb8710081',
+     'd8760a7fe63c4fb61d1a79549280983647d41a5a1dc2512e12ace80b7ca470e8',
+     '2fbcad147a05648a0aac662e0cd6dececfdc3427be4c5ac54dd87421781fe23b'):
+        '59acdf3f41df82706d3e5a69bdac790a08a47285a865db656fa3b607dd79f82f',
     # Blank document storage and Draw background spelling, service observer.
     ('71ba287cd6b5d5df9b2e90cc1896d6d8e69810b29a54481f471589f473779ccf',
      'd5d806c95e085b6e591c805387b3b3342d0511a01a0e26a4dff8cf9decf3c6cd',
