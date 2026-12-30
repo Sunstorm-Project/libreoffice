@@ -30096,3 +30096,29 @@ XTypeProvider, XWeak and XAggregation. Preserve the containing model's
 type sequence and duplicates. The 679 object receipts for the two
 models are superseded. Check the actual linked interfaces and ordered
 runtime types with the next integrated batch.
+
+### 680 integrated SPARC link results
+
+Prepared kit79 from 78 with the existing placement at 6fdc413ae.
+Rebuilt the 74 paired desktop units and Calc batch and ran
+editor-batch251.py relink with the eleven editor pairs. Writer, Calc
+and Draw passed the raw and visible link, stream and interface checks.
+The first refresh-placement251.py finish stopped on the constructor
+count. Compared control and trial, before and after ordering, against
+508. The only further omission was objects/svl/source/numbers/zforlist.o
+with _GLOBAL__sub_I_zforlist.cxx. The retained order and destructor
+lists were identical. Kit79a at 30d327fdc differed only in that verifier,
+the revision and the manifest. Repeated finish on the same objects.
+Both modes verified the exact 18 omissions and 90 retained constructors.
+
+Ran provider-split251.sh against the resulting pooled link. The raw
+trial executable was 49099552 bytes before and 48056272 after splitting,
+SHA256 7adb6fabdf9d20bf98486fb618ba0e52798721f5811af1a60fe552c66875e5cb
+after splitting. Compared with 675 the latter grew 4648 bytes. The
+adapter, 20 UNO providers and font subset provider were byte identical.
+The executable map still contains no subset archive contributions.
+Verified all 30 transferred files including placement and object receipts.
+
+Use this refreshed placement for the next integrated package. These are
+link checks only. The most recent complete host staging remains 677,
+and the runtime checks under 678–679 are outstanding.
