@@ -11,6 +11,7 @@ from PIL import Image
 # The pressure curve checks all three receipt entries against the original
 # manifest, UFS extent map and backing disk before accepting a measurement.
 indexed_manifests = {
+    '3e9428fe9f7341d0b7425c8820dae5af746d0b45c479d6666a89bb052ec5d47b',  # 685 locale lifetime diagnostic
     'dd9ff7461c88e128903764f7fb751d1bed99fee3f8392a993ce8de174ffb712a',  # 681 integrated locale and provider diagnostic
     'f228677ae291435a72b4f5f9fa80979ede033b12343a378ac2ba7e870c7677c3',  # 665 deferred document UI diagnostic
     '33ff83d814e36754fc71c1861ce3683808e82c91c6a8ea386f9953c038a5077f',  # 661 service diagnostic

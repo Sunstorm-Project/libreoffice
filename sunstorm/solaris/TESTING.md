@@ -30220,3 +30220,21 @@ Before the change it failed the resident-module assertion. Afterward
 the sanitizer run passed all 284 locales in both orders, alias pairs,
 failure and retry against inputs508. check-locale-queries251.py passed
 as well. The rebuilt SPARC exit path still needs guest verification.
+
+### 685. Integrated build after the locale lifetime fix
+
+Prepared kit81 at e3f5524a1 with the same placement and service trace
+as kit80. Rebuilt the suite and provider bundle. The desktop object
+ledger and executable matched 681. All exported provider binaries
+matched byte for byte. Both owner maps matched after normalizing the
+temporary build root. Only the pool library changed in the document
+batch, across the three link modes and the control copy.
+
+The combined input checks, eleven editor binaries, desktop class ABI,
+suite staging, provider boundaries (including 14 rejection cases),
+bootstrap, observer and package-ufs251.py media checks passed. The final
+3247-file manifest has SHA256 digest
+3e9428fe9f7341d0b7425c8820dae5af746d0b45c479d6666a89bb052ec5d47b.
+Compared the complete manifest against 681 before adding the indexed
+display receipt. Only libreoffice/program/libi18npoollo.so changed.
+No reference pixel or display tolerance changed.

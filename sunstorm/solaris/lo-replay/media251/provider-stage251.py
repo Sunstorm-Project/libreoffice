@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # Preserve provider-backed locale literals through static destruction.
+    ('28434e32a9e687e7e66f4d5720a56a9ce42bc97d65a332a1d539261a51f3f2d1',
+     'fc73185ed4588af169320cb2e601cc0401c594168a4834e6934fb6906a0d8e75',
+     'b65df5d1d6d17bb890d187458ccf8db85d37c303f0915fdccf58e07ca056e86f'):
+        '070f98fe8ade84983dab76ffaf46100f6fe812e17db3f89afa0f0fd3ce1f7025',
     # System locale, currency discovery and Writer/Calc supplier separation.
     ('8dac1afc97cadde9c5b36590b4569accd32d610ffe90d6966d9c3c94a0f99eb6',
      'fc73185ed4588af169320cb2e601cc0401c594168a4834e6934fb6906a0d8e75',
