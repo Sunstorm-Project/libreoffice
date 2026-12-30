@@ -30634,3 +30634,28 @@ batch checks passed, including 81 paired routes. These checks do not
 establish that a real document omits injected handlers or that Draw no
 longer requests ZipPackage. Cross-build and integrated runtime checks
 remain pending. No RAM, CPU or paging reduction credited.
+
+### 703. Keep Calc automatic styles independent of shapes and forms
+
+The previous shared SetAutoStyles called all four helper getters. Calc now
+forwards automatic styles to existing shape and form helpers and binds
+the current context when either is first created. This avoids building
+the shape, paragraph and presentation page property maps for that
+notification alone. Text and chart forwarding and the actual page
+start/end hooks remain unchanged. Draw uses a separate style dispatcher
+and Writer's shape helper also starts its form page.
+
+Writer metadata and settings return before the persistence-aware getter
+checks. These two readers now participate in 702. The text cursor and
+redline setup still run. The three editors' package wrappers can supply
+their own handlers, which retain precedence and their original ownership.
+
+Host check-calc-streams251.py compiled the generated forwarding and factory
+bodies with counting helpers. The initial fixture incorrectly selected
+Calc's shape factory for other editors. After correcting dispatch, all
+12 reader identities passed with four initial helper combinations,
+replacement and clearing. The prior path constructed both helpers.
+check-odf-services.py, check-xml-storage-demand251.py, check-storage-demand251.py,
+check-writer-input251.py and the 81 paired desktop routes passed.
+SPARC build, actual shape/form document round trips and memory effects
+are pending the integrated batch.

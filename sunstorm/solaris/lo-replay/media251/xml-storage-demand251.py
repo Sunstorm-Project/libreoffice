@@ -30,12 +30,14 @@ def once(text, before, after):
     return text.replace(before,after)
 
 
-# Only these concrete readers have no protected getter consumers. Writer
-# checks both getters in startDocument and installs persistence-aware helpers.
+# Writer returns before its protected getter checks on metadata and settings.
+# Content, styles and combined streams still install persistence-aware helpers.
 readers = tuple(prefix + stream + suffix
                 for prefix, suffix in (('XMLDraw','ImportOasis'),
                                        ('com.sun.star.comp.Calc.XMLOasis','Importer'))
-                for stream in ('','Styles','Content','Meta','Settings'))
+                for stream in ('','Styles','Content','Meta','Settings')) + (
+                    'com.sun.star.comp.Writer.XMLOasisMetaImporter',
+                    'com.sun.star.comp.Writer.XMLOasisSettingsImporter')
 resolver_state = '''    bool importing251 = false;
     uno::Reference<document::XGraphicStorageHandler> graphics251;
     uno::Reference<document::XEmbeddedObjectResolver> objects251;
@@ -144,6 +146,32 @@ def import_resolvers(text):
     return text
 
 
+# Calc's form and shape pages are opened by the table contexts. Writer
+# couples them to its shape helper and Draw has its own style dispatcher.
+# Keep those lifecycles separate. The private implementation is only used
+# by xmlimp.cxx and the inline getters still call the same factories.
+sheet_readers = tuple(n for n in readers if '.Calc.' in n)
+sheet_query = '''    bool isSheetReader251() const
+    {
+        return '''+'\n            || '.join('implementationName == u"'+name+'"' for name in sheet_readers)+''';
+    }
+'''
+form_factory = '''    auto* forms = new ::xmloff::OFormLayerXMLImport(*this);
+    if (mpImpl->isSheetReader251() && mxAutoStyles.is())
+        forms->setAutoStyleContext(mxAutoStyles.get());
+    return forms;'''
+
+
+def auto_styles(text):
+    text = once(text,'    OUString implementationName;', '    OUString implementationName;\n'+sheet_query)
+    text = once(text,'    return new ::xmloff::OFormLayerXMLImport(*this);',form_factory)
+    for member, getter, setter in (('mxShapeImport','GetShapeImport','SetAutoStylesContext'),
+                                   ('mxFormImport','GetFormImport','setAutoStyleContext')):
+        call = '    '+getter+'()->'+setter+'( pAutoStyles );'
+        text = once(text,call,'    if ('+member+'.is() || !mpImpl->isSheetReader251())\n    '+call)
+    return text
+
+
 def transform(text):
     # Keep package consistency checks, actual legacy-style consumers and
     # the original exception policy. A new target invalidates the pending
@@ -164,7 +192,7 @@ def transform(text):
     text = once(text,result,'''    if (std::exchange(mpImpl->mbCheckFormat251, false))
     {
 '''+indent(probe,'    ')+'    }\n'+result)
-    text = import_resolvers(text)
+    text = auto_styles(import_resolvers(text))
     return once(text, '    mxModel.clear();', '    mpImpl->mbCheckFormat251 = false;\n    mxModel.clear();')
 
 

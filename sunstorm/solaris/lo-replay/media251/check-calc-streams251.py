@@ -160,3 +160,107 @@ with tempfile.TemporaryDirectory() as folder:
                    input=code,text=True,check=True)
     subprocess.run([binary],check=True)
 print('Three ODF stream gates, Calc first and repeat styles, four failure positions and retry passed')
+
+# Run the real style forwarding and late binding code with independent
+# counters. Exercise both construction orders and replacing the context.
+shared = runpy.run_path(str(here/'xml-storage-demand251.py'))
+raw = (src/shared['unit']).read_text()
+changed = shared['transform'](raw)
+sw_imp = unit('xmlimp')
+start = sw_imp[sw_imp.index('void SwXMLImport::startDocument()'):sw_imp.index('void SwXMLImport::endDocument()')]
+assert start.index('if( !(getImportFlags() & (SvXMLImportFlags::CONTENT|SvXMLImportFlags::MASTERSTYLES)) )\n        return;') < start.index('GetGraphicStorageHandler()') < start.index('GetEmbeddedResolver()')
+assert set(n for n in shared['readers'] if '.Writer.' in n)=={
+    'com.sun.star.comp.Writer.XMLOasisMetaImporter','com.sun.star.comp.Writer.XMLOasisSettingsImporter'}
+assert api['shape_factory'] in reader
+code = r"""
+#include <cassert>
+#include <string>
+#define ENABLE_WASM_STRIP_CHART 0
+struct Styles {};
+template<class T> struct Ref {
+    T* value=nullptr;
+    bool is() const {return value!=nullptr;}
+    T* get() const {return value;}
+    Ref& operator=(T* p){value=p;return *this;}
+};
+struct State {
+    std::u16string implementationName;
+""" + shared['sheet_query'] + """
+};
+struct Helper {
+    Styles* styles=nullptr;
+    int calls=0;
+    Helper()=default;
+    template<class T> explicit Helper(T&){}
+    void setAutoStyleContext(Styles* s){++calls;styles=s;}
+    void SetAutoStylesContext(Styles* s){++calls;styles=s;}
+    void SetAutoStyles(Styles* s){++calls;styles=s;}
+};
+using XMLTableShapeImportHelper=Helper;
+namespace xmloff {using OFormLayerXMLImport=Helper;}
+struct SvXMLImport {
+    bool legacy=false;
+    State state;
+    State* mpImpl=&state;
+    Ref<Styles> mxAutoStyles;
+    Ref<Helper> mxShapeImport, mxFormImport;
+    Helper text,chart;
+    Styles* GetAutoStyles(){return mxAutoStyles.get();}
+    Helper* GetTextImport(){return &text;}
+    Helper* GetChartImport(){return &chart;}
+    Helper* GetShapeImport(){
+        if(!mxShapeImport.is())
+            mxShapeImport=(!legacy && state.isSheetReader251()) ? createShape() : new Helper;
+        return mxShapeImport.get();
+    }
+    Helper* GetFormImport(){
+        if(!mxFormImport.is()) mxFormImport=legacy ? new Helper : createForm();
+        return mxFormImport.get();
+    }
+    ~SvXMLImport(){delete mxFormImport.get();delete mxShapeImport.get();}
+"""
+def fragment(body, marker, offset=0):
+    pos=body.index(marker)+offset
+    return body[pos:body.index('\n}',pos)]
+for key,body in [('prior',raw),('current',changed)]:
+    code += '    void '+key+'(Styles* pAutoStyles){\n'+fragment(body,'    mxAutoStyles = pAutoStyles;')+'\n    }\n'
+code += '    Helper* createShape(){'+fragment(reader,'ScXMLImport::CreateShapeImport()\n{',len('ScXMLImport::CreateShapeImport()\n{'))+'\n    }\n'
+code += '    Helper* createForm(){'+fragment(changed,'SvXMLImport::CreateFormImport()\n{',len('SvXMLImport::CreateFormImport()\n{'))+'''
+    }
+};
+int main(){
+    Styles one,two;
+    for(auto name : {''' + ','.join('u"'+n+'"' for n in shared['readers']) + '''}){
+        for(int mask=0;mask<4;++mask){
+            SvXMLImport item;
+            item.state.implementationName=name;
+            bool calc=item.state.implementationName.find(u".Calc.")!=std::u16string::npos;
+            if(mask&1) item.GetShapeImport();
+            if(mask&2) item.GetFormImport();
+            item.current(&one);
+            assert(item.mxShapeImport.is()==(!calc || bool(mask&1)));
+            assert(item.mxFormImport.is()==(!calc || bool(mask&2)));
+            assert(item.text.styles==&one && item.chart.styles==&one);
+            assert(item.GetShapeImport()->styles==&one && item.GetShapeImport()->calls==1);
+            assert(item.GetFormImport()->styles==&one && item.GetFormImport()->calls==1);
+            item.current(&two);
+            assert(item.GetShapeImport()->styles==&two && item.GetShapeImport()->calls==2);
+            assert(item.GetFormImport()->styles==&two && item.GetFormImport()->calls==2);
+            item.current(nullptr);
+            assert(!item.GetShapeImport()->styles && !item.GetFormImport()->styles);
+        }
+        SvXMLImport before;
+        before.state.implementationName=name;
+        before.legacy=true;
+        before.prior(&one);
+        assert(before.mxShapeImport.is() && before.mxFormImport.is());
+        assert(before.GetShapeImport()->calls==1 && before.GetFormImport()->calls==1);
+    }
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    exe=Path(tmp)/'styles'
+    subprocess.run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-x','c++','-','-o',exe],
+                   input=code,text=True,check=True)
+    subprocess.run([exe],check=True)
+print('Calc automatic styles, independent shape and form demand, replacement and clearing passed')

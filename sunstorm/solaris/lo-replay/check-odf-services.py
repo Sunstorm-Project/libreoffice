@@ -212,7 +212,7 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run([binary],check=True)
 print('ODF export resolver ownership, first use, overrides, retries and failure cleanup passed')
 
-# Exercise the same provider model against the concrete Draw/Calc reader
+# Exercise the same provider model against the concrete editor reader
 # selection, independent first uses, failed queries and disposal on abort.
 imports = runpy.run_path(str(here/'media251/xml-storage-demand251.py'))
 reader = imports['transform']((src/imports['unit']).read_text())
@@ -220,7 +220,8 @@ assert reader.count('mpImpl->graphicsFor251(')==reader.count('mpImpl->objectsFor
 assert reader.count('mpImpl->closeImport251();')==2
 assert reader.index('if( IsPackageURL( rURL ) )',reader.index('SvXMLImport::ResolveEmbeddedObjectURL(')) < reader.index('mpImpl->objectsFor251(')
 for name in imports['readers']:
-    path = 'xmloff/source/draw/sdxmlimp.cxx' if name.startswith('XMLDraw') else 'sc/source/filter/xml/xmlimprt.cxx'
+    path = ('xmloff/source/draw/sdxmlimp.cxx' if name.startswith('XMLDraw') else
+            'sw/source/filter/xml/xmlimp.cxx' if '.Writer.' in name else 'sc/source/filter/xml/xmlimprt.cxx')
     assert 'u"'+name+'"_ustr' in (src/path).read_text()
 fixture = fixture_base + imports['resolver_state'] + '''
     std::u16string implementationName;
@@ -268,4 +269,4 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-x','c++','-','-o',binary],
                    input=fixture,text=True,check=True)
     subprocess.run([binary],check=True)
-print('Draw and Calc import resolver selection, overrides, first use, retry and cleanup passed')
+print('Draw, Calc and Writer side stream import resolver selection, overrides, first use, retry and cleanup passed')
