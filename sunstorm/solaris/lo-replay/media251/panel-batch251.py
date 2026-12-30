@@ -102,6 +102,10 @@ def build(listing, assets, runtime, fonts, root):
         if syms.pop((name,'FUNC','GLOBAL','DEFAULT',True,''),0)!=1:
             raise ValueError(('unexpected menu import',name))
     for name in stage['toolbar_imports']:
+        # The Solaris 7 SDK versions the Motif API in the dynamic table.
+        # Check its exact version here and the provider name at installation.
+        if name=='XmCreateSeparator':
+            name+='@SUNW_1.2'
         syms[name,'FUNC','GLOBAL','DEFAULT',True,''] += 1
     if contract(root/'trial'/plugin)!=(deps,syms):
         raise ValueError('review native plugin contract')
