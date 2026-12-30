@@ -121,7 +121,7 @@ def assemble(kit, received, inputs, dest, wait_service, bundle=None):
                                   process_sampler=True)
         args.providers = providers
         capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk,providers)
-        stage['assemble'](args,capture=capture,wait_service=wait_service)
+        stage['assemble'](args,capture=capture,wait_service=wait_service,cached_tables=True)
         for pkg in (final, *(root/tag for tag in capture.tags)):
             require(digest(pkg/'tree'/policy['daemon'])==policy['trial'],
                     ('incorrect private service',pkg))

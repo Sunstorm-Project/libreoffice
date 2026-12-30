@@ -341,7 +341,7 @@ def link_desktop(args, out, paths, capture=None):
         require(ordered == support['tables'](out), 'support lookup layout changed during class binding')
 
 
-def assemble(args, *, capture=None, wait_service=None):
+def assemble(args, *, capture=None, wait_service=None, cached_tables=False):
     if capture is not None:
         require(args.local_classes and args.desktop_name_order and not args.desktop_probe_reference,
                 'capture requires the full desktop binding chain')
@@ -503,6 +503,13 @@ def assemble(args, *, capture=None, wait_service=None):
         for name in modules:
             old = audit['Image'](font_raw/name)
             new = audit['Image'](engine_base/name)
+            # Native ODF cleanup no longer creates table services. The old
+            # import must disappear from every editor, never from the adapter.
+            retired_cleanup = set()
+            if cached_tables and name in ('libswlo.so','libsclo.so','libsdlo.so'):
+                retired_cleanup.add('_ZN3svx20DropUnusedNamedItemsERKN3com3sun4star3uno9ReferenceINS3_10XInterfaceEEE')
+                require(retired_cleanup <= old.refs-new.refs,
+                        ('expected removal of drawing table factory cleanup',name))
             if args.calc_dialogs and name == 'libsclo.so':
                 provider = audit['Image'](args.calc_dialogs)
                 moved = former.defs if args.split_forui else set()
@@ -518,7 +525,7 @@ def assemble(args, *, capture=None, wait_service=None):
                         'libsstscdialogs.so' not in new.needed and
                         old.needed-dropped == new.needed and new.weak_refs <= old.weak_refs and
                         new.refs-old.refs == {'__wrap__Unwind_Resume'} | extra and
-                        old.refs-new.refs-provider.refs-moved == {'dl_iterate_phdr'} and
+                        old.refs-new.refs-provider.refs-moved == {'dl_iterate_phdr'} | retired_cleanup and
                         new.defs-old.defs <= provider.refs | moved and
                         all(s.startswith(('_ZSt','_ZNSt','_ZNKSt')) for s in old.defs-new.defs) and
                         not any('10FormulaDlg' in s for s in new.refs) and
@@ -553,7 +560,7 @@ def assemble(args, *, capture=None, wait_service=None):
                     'libstdc++.so.6' in new.needed and new.weak_refs <= old.weak_refs and
                     new.refs-old.refs == added and
                     'dl_iterate_phdr' in old.refs-new.refs and
-                    old.refs-new.refs <= removed,
+                    old.refs-new.refs <= removed | retired_cleanup,
                     ('Unexpected engine relink', name))
     if args.shared_fonts:
         require(args.flat_cairo, 'Shared fonts require the flat Cairo control')

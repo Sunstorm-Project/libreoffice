@@ -29062,3 +29062,53 @@ for the live tree. It retains every previous input, with pins from
 and query sources and eight previously unlisted inputs including the
 ODF transform. The 102 replay and four baseline source hashes, Python
 syntax and shell syntax passed. External archives were not checked.
+
+### 652 integrated package and placement
+
+Assemble the cross-build kit from d9c184a2c with the independently
+verified placement for the 652 trial. The kit SHA256SUMS digest was
+aa73c03dae46f366cfe4f2d85810b252167c20c1ce9610e5e7c9d0c275f4f9fa.
+Run suite-batch251.py build and provider-batch251.py as in 651.
+The 120 transfer entries include the ODF object receipt and both
+Writer and Draw variants. The desktop and three editor object
+receipts matched, as did all eight linked outputs. All 16,453
+desktop export bindings, imports and direct dependencies matched
+651 after the provider split. Only soffice.bin and three ownership
+records changed among the 24 bundle files.
+
+Run startup-batch251.py combined, check-editor-batch251.py and the
+652 host suite-stage251.py with the matched bundle. Replaying the
+editor transfer reproduced eleven outputs and rejected missing and
+stale receipts. The former engine comparison rejected the removal of
+DropUnusedNamedItems. The integrated check now requires that exact
+removal for each editor while checking the other contracts unchanged.
+The archived adapter retains the entry point.
+
+The fixed 16-page service name window increased optional-call misses
+from 64,095 to 64,098 at capacity eight. Price distinct orders at
+whole-page cutoffs around 16. Reject any increased lookup cost or
+service interval cost and require a service visit gain in every group.
+The 14-page window passed. The aligned editor models each reported
+630 improvements across the compared placement steps. This is a
+model comparison within 652, not a guest comparison against 651.
+
+Package, provider boundaries, service bootstrap, observer and UFS
+inventory checks passed. The 3,239 paths and execute bits matched 651.
+66 digests changed. Draw grew 4,412 bytes, Writer 2,016 and the
+desktop 2,128, for 8,556 more bytes on disk. Final manifest SHA256
+
+    62e6dcf5f2202c990d57ce3f826b10190f4c8b7667746a62349c686a6fbd990b
+
+Generate three untimed drawing documents separately from the
+six-launch workload. Open and save each in its native editor and
+check the saved directory. The checker follows the rectangle's style
+and gradient references even if renamed, requires the two original
+colors, rejects retention of the unused gradient and checks the Calc
+numeric value.
+
+    python3 -IB "$media/../ss2-16/odf-drawing251.py" "$fixtures" --seeds "$final/tree"
+    python3 -IB "$media/../ss2-16/odf-drawing251.py" "$saved"
+
+All inputs reproduced across both packages. Three simulated renamed
+references passed. Nine simulated broken or unclean saves failed.
+Real guest saves and performance, and physical checks, remain pending.

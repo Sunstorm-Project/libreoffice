@@ -513,19 +513,41 @@ def service_names(program, elf, protected, path, records=None, *, sdk):
         shared = all(mask & launch for launch in starts)
         if group == 4:
             order = -mask.bit_count()
-        elif group == 3 and shared and offset < limit+65536:
-            # Retain the first 16 pages of the prior order for common
+        elif group == 3 and shared and offset < limit+window:
+            # Keep a prefix of the prior order for common
             # negative probes also reached by optional call sequences.
             order = -1
         return 2 if shared else 3,group,order
 
-    order = sorted(range(len(elf.sy)),key=lambda i:elf.sy[i][0])
-    order.sort(key=rank)
-    trial = elf.pack({i:-j for j,i in enumerate(order)})
-    check(trial.b != elf.b and all(elf.sy[i] == trial.sy[i] for i in protected),
-          'unchanged service layout or displaced editor name')
-    validate(probes['measure'](elf,runs),probes['measure'](trial,runs))
-    before, after = [visits(x,matched,phases,ranges) for x in (elf,trial)]
+    # A removed import shifts the end of the protected string prefix.
+    # Price whole-page windows against this link, retaining the historic
+    # 16-page layout when valid. No editor lookup or interval can regress.
+    original = sorted(range(len(elf.sy)),key=lambda i:elf.sy[i][0])
+    baseline = probes['measure'](elf,runs)
+    before = visits(elf,matched,phases,ranges)
+    seen = set()
+    for pages in sorted(range(33),key=lambda n:abs(n-16)):
+        window = pages*4096
+        order = tuple(sorted(original,key=rank))
+        if order in seen:
+            continue
+        seen.add(order)
+        trial = elf.pack({i:-j for j,i in enumerate(order)})
+        check(all(elf.sy[i] == trial.sy[i] for i in protected),'displaced editor name')
+        costs = probes['measure'](trial,runs)
+        after = visits(trial,matched,phases,ranges)
+        penalties = [(k,j,x,y) for prior,current in ((baseline,costs),(before,after))
+                     for k in prior for j,(x,y) in enumerate(zip(prior[k],current[k],strict=True))
+                     if y>x]
+        if penalties or not all(after[k][0] < v[0] for k,v in before.items()):
+            print('rejected service window',pages,penalties[:4],flush=True)
+            continue
+        print('service name window',pages,'pages',flush=True)
+        break
+    else:
+        raise ValueError('no service name window satisfies lookup and interval limits')
+    check(trial.b != elf.b, 'unchanged service layout')
+    validate(baseline,costs)
     validate(before,after)
     check(all(after[k][0] < v[0] for k,v in before.items()), 'no service locality gain')
     print('matched service names',len(active),'before',before,'after',after)
