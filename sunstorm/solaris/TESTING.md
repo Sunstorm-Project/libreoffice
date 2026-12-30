@@ -29153,3 +29153,31 @@ sheet, one populated cell and zero objects. Draw must report three
 objects, including the group. The inputs deliberately claim 91 objects.
 Three synthetic outputs passed and twelve corrupted variants failed.
 These are host fixture checks only. Guest saves remain outstanding.
+
+### 653 integrated build
+
+The first combined editor link exposed a new __cxa_bad_typeid import
+in Calc. At f50e8d08e the exact model check takes an already validated
+reference. Use that revision with the placement from 006fbc83a for a
+clean suite build and provider split. Only the Calc export trial object
+changed compared with the independent eight-pair compile. All controls,
+the other seven trials and the desktop receipt matched. Both editor
+link modes retained the original dependency and symbol checks.
+
+The split and previous package agree on 16,453 desktop exports and
+all imports and dependencies. The 13 provider binaries were unchanged.
+The reviewed provider bundle SHA256 is
+
+    43a16b57a5bf8d20c7d76b5b91660813fca0cad7dce9f796baa36baf667f20d4
+
+Repeat combined assembly and the host staging checks as for 652.
+The launcher, service recipes, ownership, registry routing, negative
+cases and observer fixtures passed. All 3,239 paths and modes matched
+652. Of 66 changed digests, only Writer (+32 bytes) and the executable
+(+120 bytes) changed file size. All seven ODF test inputs regenerated
+identically from the new installation. Final manifest SHA256
+
+    4603251f6ebeeb15d460eeaba7fe328921b1ab074529074b1f96d239fe7cc6bf
+
+No new guest or hardware measurements. The following native font changes
+are separate from this installation.
