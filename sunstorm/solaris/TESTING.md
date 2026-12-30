@@ -29333,3 +29333,41 @@ All 63 paired routes passed, including the language dispatcher and four
 ODF text and drawing routes missing from the older fixture. Actual
 savings require checking provider activity, saved properties and process
 measurements on the new target package.
+
+#### 655 QEMU result and separate desktop link
+
+The stopped UFS installation passed all 3,248 file checks. The fresh
+SPARCstation 2 overlay reported 64 MiB and an 8-plane X root with the
+disk capped at 4,194,304 bytes/s. The target probe passed native list
+heights, row population through 2,049 entries, measurements before
+binding and on live widgets, shared font replacement and release.
+
+All seven documents passed odf-suite251.py verify after interactive
+edits and saves in fresh profiles. Writer retained the edit marker,
+section, formatting, index, ruby and frames. The three drawing cases
+preserved the live fill reference and endpoints #115599 and #eeb633
+and dropped the unused test gradient. The six additional Draw presets
+are referenced by the Shapes, Filled and four colored Filled styles.
+The 8-bit display shows visible bands. Do not infer continuous tone
+from successful XML checks. The stream cases retained titles and
+settings, the Writer table width and fills, the one-cell Calc sheet
+without shapes, and the Draw group and both named children.
+
+The guest halted normally. Fourteen full-screen captures and all seven
+returned packages were retained. Verified all 45 recording entries and
+removed the stopped disks, temporary diagnostic copy and ISO. Capture
+manifest SHA256
+
+    4c5e56b0be21c6a7b6439640f5f29324467204ce72b7012c3e23b76db913daa4
+
+This was an untimed functional run. It does not test reopening, prove
+working-set savings or qualify 16 MiB or physical hardware.
+
+Separately the desktop metadata build at aa843fa7e reproduced all
+63 controls. Only the SfxDocumentMetaData trial object changed.
+The relink, ABI, constructor and placement checks passed using 73,478
+common selectors and eight changed slots. Desktop object receipt SHA256
+
+    ea3269d92536879111f1dfcd112503ce8f61ea64787f6087435e53badf1804db
+
+The metadata changes still need integrated packaging and runtime checks.
