@@ -29405,3 +29405,47 @@ set in check-cells251.py without changing reference pixels. Use the
 649 control procedure without the private observer executable and
 compare the saved ODFs with check-saved-properties251.py. Disk size
 and interface checks alone do not establish any working-set savings.
+
+### 657 — Six-launch 64 MiB SS2 comparison
+
+QEMU SPARCstation 2, Solaris 2.5.1, 8-plane X, 4,194,304 bytes/s disk.
+Use the 649 control procedure and release package above. Keep the kernel
+message monitor, frame clocks and process detail. Leave provider maps
+disabled. Run Calc first, then Writer and Draw in the same guest.
+All 17 indexed content checks, Draw previews, saved document checks
+and check-saved-properties251.py passed. The metadata comparison
+validated both clock values separately before comparing the remaining
+XML structure. Retained 25 full screens. The guest halted normally.
+Verified the recording before removing both disks and the ISO.
+Capture SHA256SUMS digest
+
+    d9cbe820ff1054645a13a65aedd81039f846d2203d17c175fcf88eb55277c123
+
+Run phase-cost251.py CAPTURE --marked --curve-ram 64 and
+suite-files251.py MAP CAPTURE. Each pair below is control 649 then
+candidate 657. RSS includes shared mappings. CPU is process time.
+
+    launch              peak RSS KiB     CPU ms       major faults
+    Calc edit/save       27104 26376     8009 7828      3188 3138
+    Calc reopen          26108 25992     4766 4699       368  360
+    Writer edit/save     29448 29516     7886 7035      1041 1010
+    Writer reopen        27724 27768     4335 4014        33   43
+    Draw edit/save       28092 28220    10338 10027      498  502
+    Draw reopen          26832 26432     5696 5360        17   23
+
+    reads in bytes                 649         657
+    entire guest              43025408    42636288
+    installed paths           39355392    38833152
+    swap                        659456      765952
+    soffice.bin               10334208    10565632
+    libunoxmllo.so open          40960       53248
+    libunoxmllo.so save         318464           0
+    libunoxmllo.so reopen        24576      334848
+
+The save path avoided the observed XML library disk reads, with the
+cost moving to reopen. The full sequence still read 388,096 bytes
+from this library versus 384,000 before. Read-ahead and caching affect
+these numbers. They cannot prove service creation or unloading. Sampled
+process CPU summed to 38,963 ms versus 41,030. The single comparison
+covers multiple changes. Neither repeatable speedup nor a multi-MiB
+working-set reduction is established. No low-memory or physical run.
