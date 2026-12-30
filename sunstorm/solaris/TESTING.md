@@ -29371,3 +29371,37 @@ common selectors and eight changed slots. Desktop object receipt SHA256
     ea3269d92536879111f1dfcd112503ce8f61ea64787f6087435e53badf1804db
 
 The metadata changes still need integrated packaging and runtime checks.
+
+### 657 — Integrated desktop with direct metadata streaming
+
+Build a5a84f3ce using suite-batch251.py prepare from kit70 with the
+new desktop placement from refresh-placement251.py. The independent
+SPARC link reproduced all 63 control objects. Only the trial
+SfxDocumentMetaData.o changed from 655. There were 73,474 common
+selectors and eight changed slots. The integrated build reproduced
+the object receipt and the trial executable. The Calc object list
+(after build directory normalization), editor engine, ODF receipt
+and native panel matched 655.
+
+    kit71 SHA256SUMS 2a2b5703a12de9e08e841955e516abba3c81046f3c12fcc78f23993417c34064
+    desktop objects  6200ffa943830c6d44a9d6195b0450b0c99990409fc93958b48bfa1462328f3e
+    trial executable a068b5651693535bc4a0266f02f0b6378b3fde0b691bd71363f0f299647ca626
+    provider bundle  d87bbed8acc7491412962d9ffacc30c48f74a1761c5a73a6a06360ab7d5b70dc
+    final SHA256SUMS f09ab67b05c1b940e7cd034edca70c04a71b35e6ee5cb8fcb37e7c77dc5656a1
+
+The provider bundle differed only in soffice.bin and three ownership
+files. All 16,453 exported symbols, imports, weak imports and direct
+dependencies matched. The 21 deferred constructors remain in 13
+libraries. Run suite-stage251.py with that exact bundle and the combined
+startup inputs, then check-provider-boundaries251.py and
+check-service-bootstrap251.py on the final program directory.
+These checks passed. Of 3,239 package files, 66 changed contents.
+Only soffice.bin changed size (+6,168 bytes). No mode changed.
+
+package-ufs251.py verified the ISO and the halted Solaris 2.5.1 UFS
+installation on the 64 MiB emulated SS2. The package uses the same
+indexed graphics plugin as 655. Add its exact manifest to the indexed
+set in check-cells251.py without changing reference pixels. Use the
+649 control procedure without the private observer executable and
+compare the saved ODFs with check-saved-properties251.py. Disk size
+and interface checks alone do not establish any working-set savings.
