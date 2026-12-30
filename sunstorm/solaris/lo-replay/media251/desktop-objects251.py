@@ -306,6 +306,7 @@ def refresh_menus(generated):
              '96486338dde0b89c8a8f6beb9f0f6ea6fe4307118f3b62a1a55aa9db5a86b984',
              '44a9c1f19a940539747e61c6b93ecd0dec9f9bb457e42743c593c67dcade414c'),
             ('menudocumenthandler.cxx', 'menu-rows251.inc', 'void ReadMenuDocumentHandlerBase::initPropertyCommon(',
+             '11ffef8507bdf9fe4d37424ad24d0d2fc7ed0757a58b0b0d089bee50419ad003',
              'e7981099be84c19fe75cb84b2f991de4c977c1ef1ac0d32ca1f11a60467a70e7',
              '94a607e28d3bb55deb52a76c78d4f9c9fd843959d21ed5bd01fb8e3517b337b5',
              '1d523001501a7471520d622016404353affc1fe93f2578fe2436ab3bcbeb8141',

@@ -331,6 +331,42 @@ template<std::size_t N> void installed(const char* module, const Node (&nodes)[N
     auto allocations = requests - callsBefore;
     std::printf("%s compiled: %zu live bytes, %u allocations\n", module,live,allocations);
     assert(live<retained && allocations<saxCalls && seek->getPosition()==seek->getLength());
+    // Snapshot and filter before opening any descendants. Subsequent
+    // edits must preserve identities already handed out to UNO clients.
+    schedule(compiled, nodes, N, true, false, true);
+    {
+        auto editable = Container(stockMenu251(open()), UNO_QUERY_THROW);
+        bool tested = false;
+        sal_Int32 top = 0;
+        for (unsigned i = 0; i < N && !tested; i = nodes[i].end, ++top)
+        {
+            auto parent = sub(editable, top);
+            sal_Int32 index = 0;
+            for (unsigned j = i+1; j < nodes[i].end; j = nodes[j].end, ++index)
+            {
+                if (!nodes[j].menu || nodes[j].end == j+1)
+                    continue;
+                auto beforeEdit = menuSnapshot251(parent, 1);
+                auto child = sub(parent, index);
+                const auto count = child->getCount();
+                assert(count && sub(parent, index) == child);
+                child->removeByIndex(0);
+                auto afterEdit = menuSnapshot251(parent, 1);
+                assert(sub(beforeEdit, index)->getCount() == count);
+                assert(sub(afterEdit, index)->getCount() == count-1);
+                parent->insertByIndex(0, Any(props(parent,index)));
+                assert(sub(parent, index+1) == child);
+                parent->removeByIndex(0);
+                assert(sub(parent, index) == child);
+                auto copy = sub(beforeEdit,index);
+                reject<css::uno::RuntimeException>([&] {copy->removeByIndex(0);});
+                assert(sub(beforeEdit,index) == copy);
+                tested = true;
+                break;
+            }
+        }
+        assert(tested);
+    }
     next = 1;
     verifyRows(compiled, nodes, 0, N, next, false, false);
     assert(next==N+1);

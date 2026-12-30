@@ -4,6 +4,23 @@
 // the exact property order, handles, values and types supplied by the user.
 namespace
 {
+// Immutable, indexed sibling ranges shared by all windows. Only the
+// installed reader supplies a source, after comparing the full XML stream.
+struct MenuSource251
+{
+    struct Item { sal_uInt16 command; unsigned char branch, style; };
+    struct Range { sal_uInt16 first, count; };
+    const char* commands;
+    const sal_Int16* styles;
+    const Item* items;
+    const Range* ranges;
+
+    const Item& at(sal_uInt16 branch, sal_Int32 i) const
+    {
+        return items[ranges[branch].first + i];
+    }
+};
+
 class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
 {
     struct Row
@@ -27,10 +44,10 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
         sal_Int16 style = 0;
         sal_uInt16 offset = Separator;
 
-        OUString command(const std::string& ids) const
+        OUString command(const char* ids) const
         {
             if (offset < Extended)
-                return OUString::createFromAscii(ids.c_str() + offset);
+                return OUString::createFromAscii(ids + offset);
             return offset == Extended ? details->command : OUString();
         }
 
@@ -42,7 +59,7 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
               details(other.details ? std::make_unique<Details>(*other.details) : nullptr),
               style(other.style), offset(other.offset) {}
 
-        Any descriptor(const Reference<XIndexContainer>& source, const std::string& ids) const
+        Any descriptor(const Reference<XIndexContainer>& source, const char* ids) const
         {
             if (offset == Custom)
                 return Any(details->custom);
@@ -68,6 +85,22 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
         std::string ids;
     };
     std::shared_ptr<Rows> rows;
+    // The generated catalog is shared by the whole translation unit.
+    // Branch zero denotes ordinary SAX rows with a private string pool.
+    static constexpr MenuSource251 source{};
+    const char* commands() const { return branch ? source.commands : rows->ids.c_str(); }
+    sal_Int32 count() const {
+        return rows ? sal_Int32(rows->entries.size()) : source.ranges[branch].count;
+    }
+
+    static Row decoded(const MenuSource251& data, const MenuSource251::Item& item)
+    {
+        Row row;
+        if (item.command)
+            row.offset = item.command;
+        row.style = data.styles[item.style];
+        return row;
+    }
     // Physical row numbers never change in a frozen view. Store only
     // submenus and hidden entries. A null child marks a hidden row.
     struct Slot
@@ -78,35 +111,64 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
     std::vector<Slot> slots;
     sal_Int32 hidden = 0;
     bool frozen = false;
+    unsigned char branch = 0;
     sal_uInt16 first = 0;
 
     std::vector<Row>& editable()
     {
         if (frozen)
             throw css::uno::RuntimeException(u"Read-only menu view"_ustr);
-        if (rows.use_count() > 1)
+        if (!rows)
+        {
+            // Materialize only the edited level. Previously returned child
+            // references keep their identity, including any descendant edits.
+            auto data = std::make_shared<Rows>();
+            data->entries.reserve(count());
+            for (sal_Int32 i = 0; i < count(); ++i)
+            {
+                Row row;
+                sal_Int32 physical = i;
+                auto child = resolve(physical, row);
+                row.child = std::move(child);
+                data->entries.push_back(std::move(row));
+            }
+            rows = std::move(data);
+            slots.clear();
+        }
+        else if (rows.use_count() > 1)
             rows = std::make_shared<Rows>(*rows);
         return rows->entries;
     }
 
-    sal_Int32 visible() const { return sal_Int32(rows->entries.size()) - hidden; }
+    sal_Int32 visible() const { return count() - hidden; }
 
-    // Translate a checked visible index, skipping excluded rows. Leaves
-    // have no slot, so an ordinary leaf menu needs no secondary array.
-    const Reference<XIndexContainer>& resolve(sal_Int32& index) const
+    // Slots are ordered by physical row. Only an actual request for a
+    // child publishes its UNO identity. Never alias the editable child
+    // of a frozen snapshot. All slot mutations hold the root mutex.
+    Reference<XIndexContainer> resolve(sal_Int32& index, Row& scratch)
     {
-        if (!hidden && !rows->entries[index].child.is())
-            return rows->entries[index].child;
-        for (const auto& slot : slots)
+        if (rows && !hidden && !rows->entries[index].child.is())
+            return {};
+        auto pos = slots.begin();
+        for (; pos != slots.end() && pos->index <= index; ++pos)
         {
-            if (slot.index > index)
-                break;
-            if (!slot.child.is())
+            if (!pos->child.is())
                 ++index;
-            else if (slot.index == index)
-                return slot.child;
+            else if (pos->index == index)
+                break;
         }
-        return rows->entries[index].child;
+        const bool cached = pos != slots.end() && pos->index == index;
+        if (rows)
+            return cached ? pos->child : rows->entries[index].child;
+        const auto& item = source.at(branch, index);
+        scratch = decoded(source, item);
+        if (!item.branch)
+            return {};
+        if (cached)
+            return pos->child;
+        Reference<XIndexContainer> child(new MenuRows251(mutex, item.branch, frozen));
+        slots.insert(pos, Slot{index, child});
+        return child;
     }
 
     // All parsed children use the root's mutex. No external UNO calls
@@ -115,9 +177,10 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
     {
         auto* view = new MenuRows251(mutex, rows, start);
         Reference<XIndexContainer> result(view);
+        view->branch = branch;
         view->hidden = hidden;
         sal_Int32 count = 0;
-        if (!frozen)
+        if (!frozen && rows)
         {
             for (const auto& row : rows->entries)
             {
@@ -126,7 +189,7 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
                 count += row.child.is();
             }
         }
-        view->slots.reserve(frozen ? slots.size() : size_t(count));
+        view->slots.reserve((frozen || !rows) ? slots.size() : size_t(count));
         auto freeze = [&](sal_Int32 index, const Reference<XIndexContainer>& child) {
             auto* sub = dynamic_cast<MenuRows251*>(child.get());
             if (!sub)
@@ -137,7 +200,7 @@ class MenuRows251 final : public cppu::WeakImplHelper<XIndexContainer>
             view->slots.push_back({index, std::move(copy)});
             return true;
         };
-        if (frozen)
+        if (frozen || !rows)
         {
             for (const auto& slot : slots)
             {
@@ -184,6 +247,9 @@ public:
     explicit MenuRows251(const ShareableMutex& guard)
         : mutex(guard), rows(std::make_shared<Rows>()) {}
 
+    MenuRows251(const ShareableMutex& guard, unsigned char range, bool snapshot = false)
+        : mutex(guard), frozen(snapshot), branch(range) {}
+
     sal_uInt16 firstId() const { return first; }
 
     Reference<XIndexContainer> snapshot(sal_uInt16 start)
@@ -199,7 +265,7 @@ public:
         OUString text;
         sal_Int32 capacity = 0;
 
-        const OUString& expand(const Row& row, const std::string& ids)
+        const OUString& expand(const Row& row, const char* ids)
         {
             if (row.offset >= Row::Extended)
             {
@@ -207,7 +273,7 @@ public:
                     return row.details->command;
                 return empty;
             }
-            const std::string_view key(ids.c_str() + row.offset);
+            const std::string_view key(ids + row.offset);
             const auto n = static_cast<sal_Int32>(key.size());
             if (!n)
                 return empty;
@@ -232,30 +298,41 @@ public:
         const OUString empty;
     };
 
-    // Only used before the new snapshot is published. The live tree
-    // detaches on mutation. Never call command policy under its mutex.
-    sal_uInt16 reserveIds(PolicyCommand& scratch, const OUString& module, sal_uInt16 next,
-                          css::uno::Reference<css::uno::XInterface>& policy,
-                          bool (*include)(const OUString&, const OUString&, css::uno::Reference<css::uno::XInterface>&))
+    using Policy = css::uno::Reference<css::uno::XInterface>;
+    using Include = bool (*)(const OUString&, const OUString&, Policy&);
+
+    // Compute depth-first IDs on the unpublished snapshot. A branch
+    // without edits or exclusions needs no UNO object during this walk.
+    // No policy callback runs under the root mutex.
+    sal_uInt16 scan(PolicyCommand& scratch, const OUString& module, sal_uInt16 next,
+                    Policy& policy, Include include, unsigned char range, const Rows* data,
+                    std::vector<Slot>& state, sal_Int32& omitted)
     {
-        if (!frozen)
-            throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
-        std::vector<sal_Int32> excluded;
-        auto slot = slots.begin();
-        sal_Int32 logical = 0;
-        for (sal_Int32 i = 0; i < sal_Int32(rows->entries.size()); ++i)
+        // A recursive call without a child object always scans a stock
+        // range. Mutable rows can occur only at this object's own level.
+        const auto n = data ? sal_Int32(data->entries.size()) : source.ranges[range].count;
+        size_t cursor = 0;
+        for (sal_Int32 i = 0; i < n; ++i)
         {
-            const Slot* current = nullptr;
-            if (slot != slots.end() && slot->index == i)
+            const bool current = cursor < state.size() && state[cursor].index == i;
+            if (current && !state[cursor].child.is())
             {
-                current = &*slot++;
-                if (!current->child.is())
-                    continue;
+                ++cursor;
+                continue;
             }
-            const sal_Int32 index = logical++;
-            if (!include(scratch.expand(rows->entries[i], rows->ids), module, policy))
+            const auto* item = data ? nullptr : &source.at(range, i);
+            Row local;
+            if (item)
+                local = decoded(source, *item);
+            const auto& row = item ? local : data->entries[i];
+            if (!include(scratch.expand(row, commands()), module, policy))
             {
-                excluded.push_back(index);
+                if (current)
+                    state[cursor].child.clear();
+                else
+                    state.insert(state.begin() + cursor, Slot{i, {}});
+                ++cursor;
+                ++omitted;
                 continue;
             }
             if (next == SAL_MAX_UINT16)
@@ -263,55 +340,36 @@ public:
             ++next;
             if (current)
             {
-                // snapshotLocked constructs every child as a MenuRows251.
-                auto* sub = dynamic_cast<MenuRows251*>(current->child.get());
+                auto* sub = dynamic_cast<MenuRows251*>(state[cursor++].child.get());
                 if (!sub)
                     throw css::uno::RuntimeException(u"Invalid frozen menu descriptor"_ustr);
                 next = sub->reserveIds(scratch, module, next, policy, include);
             }
+            else if (item && item->branch)
+            {
+                std::vector<Slot> nested;
+                sal_Int32 skipped = 0;
+                next = scan(scratch, module, next, policy, include, item->branch, nullptr, nested, skipped);
+                if (!nested.empty())
+                {
+                    auto* child = new MenuRows251(mutex, item->branch, true);
+                    Reference<XIndexContainer> owner(child);
+                    child->slots.swap(nested);
+                    child->hidden = skipped;
+                    state.insert(state.begin() + cursor, Slot{i, std::move(owner)});
+                    ++cursor;
+                }
+            }
         }
-        if (!excluded.empty())
-            exclude(excluded);
         return next;
     }
 
-    // Merge ordered visible exclusions with prior physical slots. Do
-    // not detach or copy the XML rows, even for repeated filtering.
-    void exclude(const std::vector<sal_Int32>& excluded)
+    sal_uInt16 reserveIds(PolicyCommand& scratch, const OUString& module, sal_uInt16 next,
+                          Policy& policy, Include include)
     {
-        ShareGuard lock(mutex);
         if (!frozen)
             throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
-        if (excluded.empty())
-            return;
-        std::vector<Slot> merged;
-        merged.reserve(slots.size() + excluded.size());
-        auto old = slots.begin();
-        sal_Int32 skipped = 0;
-        sal_Int32 previous = -1;
-        for (sal_Int32 index : excluded)
-        {
-            check(index);
-            if (index <= previous)
-                throw css::uno::RuntimeException(u"Unordered menu exclusions"_ustr);
-            previous = index;
-            while (old != slots.end() && old->index <= index + skipped)
-            {
-                if (!old->child.is())
-                    ++skipped;
-                else if (old->index == index + skipped)
-                {
-                    ++old;
-                    break;
-                }
-                merged.push_back(*old++);
-            }
-            merged.push_back({index + skipped, {}});
-        }
-        while (old != slots.end())
-            merged.push_back(*old++);
-        slots.swap(merged);
-        hidden += sal_Int32(excluded.size());
+        return scan(scratch, module, next, policy, include, branch, rows.get(), slots, hidden);
     }
 
     void append(const OUString& command, const OUString& help,
@@ -326,6 +384,7 @@ public:
         if (!separator)
         {
             const std::u16string_view text(command);
+            assert(!branch);
             auto& ids = rows->ids;
             if (text.size() < Row::Extended - ids.size()
                 && std::all_of(text.begin(), text.end(), [](char16_t c) { return c && c < 128; }))
@@ -351,6 +410,8 @@ public:
     bool compact()
     {
         ShareGuard lock(mutex);
+        if (!rows)
+            return true;
         for (const auto& row : rows->entries)
             if (row.offset == Row::Custom)
                 return false;
@@ -362,11 +423,12 @@ public:
     {
         ShareGuard lock(mutex);
         check(index);
-        const auto& nested = resolve(index);
-        const auto& row = rows->entries[index];
+        Row scratch;
+        const auto nested = resolve(index, scratch);
+        const auto& row = rows ? rows->entries[index] : scratch;
         if (row.offset == Row::Custom)
             return false;
-        command = row.command(rows->ids);
+        command = row.command(commands());
         if (row.details)
             label = row.details->label;
         else
@@ -398,8 +460,10 @@ public:
     {
         ShareGuard lock(mutex);
         check(index);
-        const auto& nested = resolve(index);
-        return rows->entries[index].descriptor(nested, rows->ids);
+        Row scratch;
+        const auto nested = resolve(index, scratch);
+        const auto& row = rows ? rows->entries[index] : scratch;
+        return row.descriptor(nested, commands());
     }
 
     void SAL_CALL insertByIndex(sal_Int32 index, const Any& value) override

@@ -28104,3 +28104,31 @@ macro mode override, including void. A provider reply cannot outlive its
 lookup. No filter or loader selection is cached across callbacks.
 The host fixture does not exercise a live UNO provider. Integrated links,
 64 MiB functional checks and working-set measurements are still pending.
+
+### 631 — Shared stock menu descriptors across the three editors
+
+Run check-menu-rows251.sh with an empty build directory, the installed
+modules directory and the generated menubarmanager251.cxx. The Linux UNO
+sanitizer run used the three 626 menu XML files and compared the 626
+reader with the indexed reader. Figures are live allocation bytes in the
+fixture. The unused plan column is additional to the stock menu column.
+
+| Editor | Stock before → after | Allocation requests | Unused plan | SAX before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Writer | 31,152 → 5,400 | 218 → 46 | 7,064 → 1,064 | 54,625 → 54,137 |
+| Calc | 28,972 → 5,388 | 209 → 46 | 6,824 → 1,064 | 46,062 → 45,590 |
+| Draw | 24,056 → 4,936 | 167 → 43 | 5,096 → 896 | 38,716 → 38,356 |
+
+The policy walk still visits all 1,758 rows across these cases. It can
+assign IDs and skip hidden commands without constructing every child.
+Checks covered untouched branches, child identity after edits, frozen
+snapshots, repeat filtering, reverse activation, add-ons and ID overflow.
+The SAX column uses the same XML via the parser, so it does not predict
+the size of an arbitrary customization.
+
+The host desktop batch passed all 53 paired routes and stale control
+rejection. In the SPARC desktop-batch251.py cross-build against 630,
+only the trial menudocumenthandler.o changed in objects.tsv. Its SHA-256 is
+29010439497d2ffffd87dc0e2be5437ab2a72eb2b5a7caa39323215c78c54b5d.
+These are object and host checks. They do not measure mapped data,
+Solaris working set or paging. Integrated package verification is pending.

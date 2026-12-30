@@ -29,6 +29,18 @@ def tables(src):
     add(b'')
     tokens, rows, bars = [], [], []
     flags = {}
+    # Keep siblings contiguous for indexed UNO access. A zero branch
+    # means a leaf. An empty popup still has its own nonzero branch.
+    ranges = [(0,0)]
+    def group(items):
+        start = len(rows)
+        branch = len(ranges)
+        ranges.append((start,len(items)))
+        rows.extend([None]*len(items))
+        for i,item in enumerate(items):
+            rows[start+i] = visit(item)
+        return branch
+
     def visit(item):
         command = item.get(ns+'id','')
         style = item.get(ns+'style','')
@@ -43,30 +55,25 @@ def tables(src):
                     or item[0].attrib):
                 raise ValueError('unexpected popup')
             children = item[0]
-        count = len(children) if item.tag==ns+'menu' else 255
-        if len(children)>=255:
-            raise ValueError('oversize submenu')
         bits = ' | '.join('css::ui::ItemStyle::'+styles[s] for s in style.split('+')) if style else '0'
-        rows.append((add(command.encode()),count,flags.setdefault(bits,len(flags))))
-        for child in children:
-            visit(child)
+        return (add(command.encode()), group(children) if item.tag==ns+'menu' else 0,
+                flags.setdefault(bits,len(flags)))
     for project,module in [('sw','swriter'),('sc','scalc'),('sd','sdraw')]:
         data = (src/project/'uiconfig'/module/'menubar/menubar.xml').read_bytes()
         root = ET.fromstring(data)
         if (root.tag!=ns+'menubar' or root.attrib!={ns+'id':'menubar'} or not len(root)
                 or any(item.tag!=ns+'menu' for item in root)):
             raise ValueError(('review menubar',module))
-        first, start = len(rows), len(tokens)
-        for child in root:
-            visit(child)
+        start = len(tokens)
+        first = group(root)
         # Reuse command spellings while retaining exact XML including escapes.
         for part in re.split(rb'(?<=menu:id=")([^"]*)',data):
             if part:
                 tokens.append(add(part))
         if b''.join(pool[i:pool.index(0,i)] for i in tokens[start:])!=data:
             raise ValueError('menu replay differs')
-        bars.append((len(data),start,len(tokens),first,len(root)))
-    if (len({b[0] for b in bars})!=len(bars) or
+        bars.append((len(data),start,len(tokens),first))
+    if (max(len(ranges),len(flags))>256 or len({b[0] for b in bars})!=len(bars) or
             max(len(pool),len(tokens),len(rows),*(b[0] for b in bars))>=65533):
         raise ValueError('review menu table bounds')
     lines = ['constexpr char stockText251[] =']
@@ -74,12 +81,14 @@ def tables(src):
     lines += [';', 'constexpr sal_uInt16 stockTokens251[] = {']
     lines.extend('    '+','.join(map(str,tokens[i:i+20]))+',' for i in range(0,len(tokens),20))
     lines += ['};','constexpr sal_Int16 stockStyles251[] = {'+', '.join(flags)+'};',
-              'struct StockRow251 { sal_uInt16 command; unsigned char children, style; };',
-              'constexpr StockRow251 stockRows251[] = {']
+              'constexpr MenuSource251::Item stockRows251[] = {']
     lines.extend('    {%s,%s,%s},'%row for row in rows)
-    lines += ['};','struct StockBar251 { sal_uInt16 bytes, begin, end, first, count; };',
+    lines += ['};','constexpr MenuSource251::Range stockRanges251[] = {']
+    lines.extend('    {%s,%s},'%entry for entry in ranges)
+    lines += ['};','constexpr MenuSource251 stockSource251{stockText251,stockStyles251,stockRows251,stockRanges251};',
+              'struct StockBar251 { sal_uInt16 bytes, begin, end, branch; };',
               'constexpr StockBar251 stockBars251[] = {']
-    lines.extend('    {%d,%d,%d,%d,%d},'%bar for bar in bars)
+    lines.extend('    {%d,%d,%d,%d},'%bar for bar in bars)
     print('stock menus',len(rows),'rows',len(pool),'text bytes',len(tokens),'verification tokens')
     return '\n'.join(lines+['};',''])
 
@@ -94,16 +103,9 @@ def apply(src, reader, configuration):
 #include <cstdio>
 #include <cstdlib>''')
     text = once(text,'class MenuRows251 final',tables(src)+'class MenuRows251 final')
-    text = once(text,'        std::string ids;', '''        std::string ids;
-        bool installed = false;
-        const char* commands() const { return installed ? stockText251 : ids.c_str(); }''')
-    text = once(text,'const std::string& ids','const char* ids',3)
-    text = once(text,'ids.c_str() +','ids +',2)
-    text = once(text,'rows->ids)', 'rows->commands())',3)
-    text = once(text,'            auto& ids = rows->ids;', '''            assert(!rows->installed);
-            auto& ids = rows->ids;''')
-    build, match = Path(__file__).with_suffix('.inc').read_text().split('// Stream reader\n')
-    text = once(text,'    bool compact()',build+'    bool compact()')
+    text = once(text, 'static constexpr MenuSource251 source{};',
+                'static constexpr MenuSource251 source{stockText251,stockStyles251,stockRows251,stockRanges251};')
+    match = Path(__file__).with_suffix('.inc').read_text()
     text = once(text,'// Only the Solaris menubar',match+'\n// Only the Solaris menubar')
     reader.write_text(text)
     if configuration:

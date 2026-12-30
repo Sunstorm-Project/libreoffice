@@ -26,10 +26,16 @@ using namespace framework;
 #ifndef MENU_UPSTREAM
 void menuExclude251(const Reference<XIndexAccess>& rows, sal_Int32 index)
 {
-    auto* menu = dynamic_cast<MenuRows251*>(rows.get());
-    if (!menu)
-        throw css::uno::RuntimeException(u"Missing menu snapshot"_ustr);
-    menu->exclude({index});
+    // In this fixture only the last sibling has descendants. Its first
+    // three policy calls are therefore the three physical siblings.
+    rows->getByIndex(index);
+    static sal_Int32 position;
+    position = index;
+    Reference<css::uno::XInterface> policy;
+    menuReserve251(rows, {}, 1, policy,
+        [](const OUString&, const OUString&, Reference<css::uno::XInterface>&) {
+            return position-- != 0;
+        });
 }
 
 #endif
@@ -204,16 +210,18 @@ static void exercise()
     for (unsigned mask = 0; mask != 8; ++mask)
     {
         Access subset = menuSnapshot251(live, 7);
-        auto* rows = dynamic_cast<MenuRows251*>(subset.get());
-        assert(rows);
-        std::vector<sal_Int32> hidden;
+        static unsigned hidden;
+        hidden = mask;
         sal_uInt16 expected = 7;
         for (sal_Int32 i = 0; i != 3; ++i)
-            if (mask & (1u << i))
-                hidden.push_back(i);
-            else
+            if (!(mask & (1u << i)))
                 expected += i == 2 ? 2 : 1;
-        rows->exclude(hidden);
+        const auto filter = [](const OUString&, const OUString&, Reference<css::uno::XInterface>&) {
+            const bool include = (hidden & 1) == 0;
+            hidden >>= 1;
+            return include;
+        };
+        assert(menuReserve251(subset, {}, 7, state, filter) == expected);
         Access copy = menuSnapshot251(subset, 9);
         assert(copy.is() && menuFirst251(copy) == 9);
         assert(menuReserve251(subset, {}, 7, state, keep) == expected);
