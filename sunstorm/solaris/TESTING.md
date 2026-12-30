@@ -30577,3 +30577,41 @@ No reference pixels or comparison tolerances changed.
 
 SHA256SUMS digest
 9fa95bcfd66ff9eb03039e430f2a43f9494890e93bf683a5329cc6d2f098d2cf
+
+### 701. Integrated 64 MiB SS2 service comparison
+
+Installed package 700 on Solaris 2.5.1, checked all 3247 files and
+81817 mapping rows. service-suite251.sh completed all nine launches
+with 8-plane GX CDE, fresh profiles and 4194304 B/s storage. Matched
+all 17 indexed content probes, Draw previews and the saved Calc formula,
+Writer paragraphs and 24 Draw pages. Verified capture hashes before
+retiring both halted overlays and the installation ISO.
+
+Ran check-service-survey251.py and both --phases and --demand reports
+from service-survey251.py with the corresponding captures and packages.
+The baseline 685 phase report matched its archived copy. Whole-process
+peak sampled RSS in KiB includes shutdown.
+
+| Editor | Blank 685 to 701 | Open through save 685 to 701 | Reopen 685 to 701 |
+| --- | ---: | ---: | ---: |
+| Calc | 21844 to 21896 | 27440 to 27444 | 26308 to 26348 |
+| Writer | 23064 to 23572 | 29284 to 29640 | 27924 to 27800 |
+| Draw | 24836 to 24732 | 28016 to 28152 | 26108 to 26532 |
+
+Plain plus argument factory calls fell from 1877 to 1583. Desktop
+and UUI each fell by 81, BreakIterator by 33, TypeDetection and
+FilterFactory each by 24. The blank pre-exit intervals retained exactly
+the same sets of requested implementations in both runs. Calc requested
+56, Writer 61 and Draw 61. Draw still requested both StorageFactory and
+ZipPackage. Deferring the standalone style probe did not eliminate them.
+Across all nine launches 114 distinct implementations became 113.
+None of the 20 tracked providers had a request or sampled mapping in
+the blank launches. The temporary file provider appeared on open and
+the SAX writer on save. Sampling cannot establish prompt unloading.
+
+Sampled process CPU totaled 49638 to 53979 ms, major faults 4989 to
+5127, guest read bytes 42769408 to 43076608, swap reads 974848 to
+839680 and repeated package bytes 191488 to 310272. Writer reached
+29224 KiB at save and 29640 on exit. The observer file changed and
+both runs used a warming filesystem cache. This pair does not establish
+causation or a RAM improvement. No 16 MiB or hardware qualification.
