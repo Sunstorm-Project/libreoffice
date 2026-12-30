@@ -85,53 +85,85 @@ void ScUnoAddInFuncData::aliases251() const
     bCompInitialized = true;
 }
 
-// Use the enumerated factory, retaining service precedence. Never dispatch a
-// method using a catalog position without checking its name and signature.
+// The metadata and invocation paths share the enumerated factory.
+// Never publish a provider until identity and locale setup succeed.
+struct ScAddInBinding251
+{
+    ScAddInProvider251& provider;
+    const OUString& name;
+    void require(bool ok) const
+    {
+        if (!ok)
+            throw uno::RuntimeException(u"Invalid Calc add-in provider for "_ustr + name);
+    }
+    ScAddInBinding251(ScAddInProvider251& p, const OUString& key)
+        : provider(p), name(key)
+    {
+        require(!p.resolving);
+        p.resolving = true;
+    }
+    ~ScAddInBinding251() { provider.resolving = false; }
+    void prepare() const
+    {
+        auto& p = provider;
+        if (p.object.hasValue())
+            return;
+        auto object = p.factory->createInstanceWithContext(comphelper::getProcessComponentContext());
+        uno::Reference<sheet::XAddIn> addIn(object, uno::UNO_QUERY_THROW);
+        uno::Reference<lang::XServiceName> service(object, uno::UNO_QUERY_THROW);
+        uno::Reference<lang::XServiceInfo> info(object, uno::UNO_QUERY_THROW);
+        require(service->getServiceName() == p.service && info->getImplementationName() == p.service + "Impl");
+        addIn->setLocale(LanguageTag(LANGUAGE_ENGLISH_US).getLocale());
+        p.object <<= addIn;
+    }
+};
+
+// The sealed catalog already has the provider's exact IDL spelling.
+// Tooltips need XAddIn text, never an invocable method. Runtime-discovered
+// functions and previously bound methods keep their own object and name.
+const uno::Any& ScUnoAddInFuncData::help251(OUString& method) const
+{
+    if (xFunction.is())
+    {
+        method = xFunction->getName();
+        return aObject;
+    }
+    if (!provider251)
+        throw std::logic_error("missing Calc add-in method");
+    ScAddInBinding251 binding(*provider251, aOriginalName);
+    binding.prepare();
+    method = aOriginalName.copy(provider251->service.getLength() + 1);
+    return provider251->object;
+}
+
+// Execution always validates the live method, even after a successful tip.
 void ScUnoAddInFuncData::resolve251() const
 {
     if (!provider251 || xFunction.is())
         return;
     auto& p = *provider251;
-    auto require = [&](bool ok) {
-        if (!ok)
-            throw uno::RuntimeException(u"Invalid Calc add-in provider for "_ustr + aOriginalName);
-    };
-    require(!p.resolving);
-    struct Reset
-    {
-        bool& value;
-        ~Reset() { value = false; }
-    } reset{p.resolving};
-    p.resolving = true;
+    ScAddInBinding251 binding(p, aOriginalName);
+    binding.prepare();
     if (!p.methods.hasElements())
     {
-        auto context = comphelper::getProcessComponentContext();
-        auto object = p.factory->createInstanceWithContext(context);
-        uno::Reference<sheet::XAddIn> addIn(object, uno::UNO_QUERY_THROW);
-        uno::Reference<lang::XServiceName> name(object, uno::UNO_QUERY_THROW);
-        uno::Reference<lang::XServiceInfo> info(object, uno::UNO_QUERY_THROW);
-        require(name->getServiceName() == p.service && info->getImplementationName() == p.service + "Impl");
-        addIn->setLocale(LanguageTag(LANGUAGE_ENGLISH_US).getLocale());
-        uno::Any value(addIn);
-        auto access = beans::theIntrospection::get(context)->inspect(value);
-        require(access.is());
+        auto access = beans::theIntrospection::get(comphelper::getProcessComponentContext())->inspect(p.object);
+        binding.require(access.is());
         auto methods = access->getMethods(beans::MethodConcept::ALL);
-        require(methods.getLength() == p.slots);
-        p.object = value;
+        binding.require(methods.getLength() == p.slots);
         p.methods = std::move(methods);
     }
-    require(slot251 < p.methods.getLength());
+    binding.require(slot251 < p.methods.getLength());
     const auto& method = p.methods.getConstArray()[slot251];
-    require(method.is() && p.service + "." + method->getName() == aOriginalName
+    binding.require(method.is() && p.service + "." + method->getName() == aOriginalName
             && lcl_ValidReturnType(method->getReturnType()));
     const auto params = method->getParameterInfos();
-    require(params.getLength() == nArgCount + (nCallerPos >= 0));
+    binding.require(params.getLength() == nArgCount + (nCallerPos >= 0));
     sal_Int32 pos = 0;
     for (sal_Int32 i = 0; i < params.getLength(); ++i)
     {
         const auto& arg = params[i];
         const auto expected = i == nCallerPos ? SC_ADDINARG_CALLER : pArgDescs[pos++].eType;
-        require(arg.aMode == reflection::ParamMode_IN && lcl_GetArgType(arg.aType) == expected);
+        binding.require(arg.aMode == reflection::ParamMode_IN && lcl_GetArgType(arg.aType) == expected);
     }
     const_cast<ScUnoAddInFuncData*>(this)->SetFunction(method, p.object);
 }

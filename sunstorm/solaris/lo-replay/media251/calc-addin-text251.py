@@ -115,6 +115,7 @@ def generate(source, details, dest):
     header = once(header, marker, '''    bool deferText251 = false;
     sal_uInt16 slot251 = 0, alias251 = 0;
     std::shared_ptr<ScAddInProvider251> provider251;
+    const css::uno::Any& help251(OUString& method) const;
     void resolve251() const;
     void aliases251() const;
 

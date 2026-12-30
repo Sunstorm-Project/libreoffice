@@ -61,7 +61,7 @@ providers = ['analysis', 'date', 'pricing']
 libraries = ['lib'+p+'lo.so' for p in providers+['introspection','reflection']]
 
 
-def costs(vm, blockmap, *, ordinary=False, pressure=False):
+def costs(vm, blockmap, *, ordinary=False, pressure=False, split_binding=False):
     """Use the same marked CPU, RSS and UFS accounting for both runs."""
     here = Path(__file__).resolve().parent
     phase = runpy.run_path(str(here/'phase-cost251.py'))
@@ -117,7 +117,7 @@ def costs(vm, blockmap, *, ordinary=False, pressure=False):
         print('no provider, introspection or reflection reads during ordinary Calc workload')
         return
 
-    check_requests(reads, paths, pressure=pressure)
+    check_requests(reads, paths, pressure=pressure, split_binding=split_binding)
     if pressure:
         prefix = traffic['prefix']+'libreoffice/program/'
         print('optional_B interval guest swap desktop calc monitored')
@@ -141,12 +141,20 @@ def costs(vm, blockmap, *, ordinary=False, pressure=False):
                   sustained if sustained is not None else 'unresolved')
 
 
-def check_requests(reads, paths, *, pressure=False):
+def check_requests(reads, paths, *, pressure=False, split_binding=False):
     # For this cold, capped, traced run expect reads on demand. UFS reads
     # alone do not identify service creation or prove memory residency.
     for tag in ('calc-open', 'calc-first', 'calc-formula'):
         if any(reads[tag][p] for p in paths):
             raise ValueError(('unexpected early read', tag))
+    # Only the first provider is cold. Previously used runtime pages
+    # may be read again at any point on the 16 MiB machine.
+    if split_binding:
+        for path in paths[len(providers):]:
+            if reads['calc-analysis-hint'][path]:
+                raise ValueError(('early binding read', path))
+            if not reads['calc-analysis-first'][path]:
+                raise ValueError(('missing first binding read', path))
     for index, name in enumerate(providers):
         hint = 'calc-' + name + '-hint'
         if not reads[hint][paths[index]]:
@@ -171,9 +179,13 @@ if __name__ == '__main__':
                       help='16 MiB optional workload including frame clocks and provider rereads')
     mode.add_argument('--ordinary', action='store_true',
                         help='check the standard 16 MiB run without add-in requests')
+    parser.add_argument('--split-binding', action='store_true',
+                        help='require cold introspection and reflection reads at execution only')
     parser.add_argument('vm', type=Path)
     parser.add_argument('ufs', type=Path)
     args = parser.parse_args()
+    if args.split_binding and args.ordinary:
+        parser.error('split binding requires the add-in exercise')
     results = args.vm/'results'
     if args.ordinary:
         here = Path(__file__).resolve().parent
@@ -184,4 +196,5 @@ if __name__ == '__main__':
     else:
         check(results/'calc.ods')
         check_display(results)
-    costs(args.vm, args.ufs, ordinary=args.ordinary, pressure=args.pressure)
+    costs(args.vm, args.ufs, ordinary=args.ordinary, pressure=args.pressure,
+          split_binding=args.split_binding)

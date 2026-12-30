@@ -18,16 +18,16 @@ def trace():
     return rows
 
 
-def exercise(rows, pressure):
+def exercise(rows, pressure, split=False):
     out = StringIO()
     with redirect_stdout(out):
-        check(rows, paths, pressure=pressure)
+        check(rows, paths, pressure=pressure, split_binding=split)
     return out.getvalue().splitlines()
 
 
-def reject(rows, pressure, message):
+def reject(rows, pressure, message, split=False):
     try:
-        exercise(rows, pressure)
+        exercise(rows, pressure, split)
     except ValueError as err:
         if err.args[0][0] != message:
             raise
@@ -60,3 +60,16 @@ assert exercise(rows, True) == ['repeat_provider_bytes analysis 9216',
                                'repeat_provider_bytes date 0',
                                'repeat_provider_bytes pricing 0']
 print('Early, missing, out-of-order and repeat provider checks passed')
+
+rows = trace()
+for path in paths[len(providers):]:
+    rows['calc-analysis-first'][path] = 4096
+exercise(rows, True, True)
+for path in paths[len(providers):]:
+    rows['calc-analysis-hint'][path] = 512
+    reject(rows, True, 'early binding read', True)
+    rows['calc-analysis-hint'][path] = 0
+    rows['calc-analysis-first'][path] = 0
+    reject(rows, True, 'missing first binding read', True)
+    rows['calc-analysis-first'][path] = 4096
+print('Cold tooltip and first execution boundaries passed')

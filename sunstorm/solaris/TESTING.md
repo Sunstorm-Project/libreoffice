@@ -27641,3 +27641,33 @@ frame_clock251.py --sustained first matched Writer at 41.762 seconds,
 Calc at 49.796 and Draw at 53.819. These are sampled display timings,
 not exact edit readiness. This is emulation only. First and repeat
 optional operations and physical qualification remain outstanding.
+
+### 618 — Separate Calc add-in help from method binding
+
+The first analysis hint in 598 read 161792 bytes attributed to UNO
+introspection and 212992 to reflection. Once the en-US catalog selects
+a bundled add-in, its service name and exact method spelling are already
+known. Fetch the live description and argument text using XAddIn on
+the enumerated factory's instance. Share that instance with invocation
+after service name, implementation and locale checks. Do not inspect
+methods or publish an invocable function for a tooltip. On execution
+retain the full slot, name, result, arity, mode and parameter checks.
+Previously bound and runtime-discovered methods use their existing
+object and method name. Collection reset still owns the lifetime.
+
+Run calc-addin-build251.py with modules57 and the 256 fixed details.
+Run check-calc-binding251.py on trial/addincol.cxx and
+check-calc-addin-text251.py on /src/sc/source/core/tool and trial.
+check-calc-addin-users251.py takes trial and a fresh directory.
+All 113 signatures and names, 516 description comparisons, missing or
+wrong provider, locale failure, reentry, retry and repeat binding checks
+passed. Nine other SPARC consumers matched byte for byte. The isolated
+command extraction reported a missing Git repository. Compared with
+616 the two changed objects grew a combined 518 text and 32 data bytes.
+
+For the next integrated add-in measurement, repeat 593 and pass both
+--pressure and --split-binding to check-addins251.py on the capture
+and its UFS map. check-addin-demand251.py checks both sides of that
+boundary. The additional check rejects 598 on the early introspection
+read as expected. File reads cannot establish service ownership or
+unloading. Retain the separate ordinary workload and runtime checks.

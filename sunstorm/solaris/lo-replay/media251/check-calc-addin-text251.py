@@ -105,7 +105,7 @@ struct ScAddInArgDesc {OUString aName,aDescription;bool bOptional;int eType;};
 struct Method { OUString getName() const { return "method"; } };
 struct ScUnoAddInFuncData {
     bool deferText251=false, available=true, complete=true;
-    void resolve251() const {}
+    void resolve251() const {assert(false && "help bound a method");}
     std::vector<ScAddInArgDesc> args;
     int caller=-1;
     OUString description;
@@ -127,6 +127,7 @@ struct ScUnoAddInFuncData {
             dest.obj=provider; return provider;
         }
     };
+    Object help251(OUString& name) const {name="method"; return GetObject();}
     Object GetObject() {return {available?&service:nullptr};}
     Object GetObject() const {return const_cast<ScUnoAddInFuncData*>(this)->GetObject();}
 };
