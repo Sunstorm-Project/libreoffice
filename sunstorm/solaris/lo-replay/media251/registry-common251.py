@@ -35,7 +35,7 @@ def common_names(main):
             name = node.get(oor+'name')
             if name and name.isascii() and name.isprintable() and len(name)<=128:
                 yield name, True
-        if any(a in node.attrib for a in ('sst-branch251','sst-default251','sst-members251',
+        if any(a in node.attrib for a in ('sst-branch251','sst-sets251','sst-default251','sst-members251',
                                           'sst-fields251','sst-scalars251','sst-factory251')):
             return
         for child in node:

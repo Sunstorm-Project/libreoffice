@@ -28482,3 +28482,38 @@ unwind interfaces matched. The shared link SHA256 is
 One dynamic constructor disappeared. Text fell by 316 bytes, BSS by
 88 and read-only data grew by 248. These are linked sizes. No additional
 package, guest or physical measurement was made for this batch.
+
+### 640 — Keep set templates with their deferred configuration groups
+
+The config-leaves build now preserves the component name on shared
+record contexts for groups with empty set declarations. Original
+component overrides remain in XML. Only a reader advertising sst-sets251
+gets these additional spans. Groups with node references or set items
+remain on the original parser path. Schema reads still use the mapped
+source and publish only a successfully parsed member directory.
+
+Run document-batch251.py build with the 639 inputs. Compile the 31 host
+objects with the check-filter-discovery251.sh sanitizer flags. Then run
+
+    bash check-schema-branches251.sh CONFIG OBJECTS PRIOR TRIAL unused sets
+
+PRIOR is the 637 registry. For the host comparison TRIAL was generated
+by reversing the 637 schema encoding, checking byte-exact reconstruction
+of the previous package and running schema-groups251.py stage with all
+four capabilities enabled. The remaining data and sidecars stayed fixed.
+The new audit found 368 groups in 39 files including 107 new groups.
+ASan and UBSan comparisons passed for first and repeat traversal,
+template identities, member ordering, values and a History override.
+A missing set name after valid fields raised twice without publishing
+partial data or blocking a sibling. In separate host processes using
+the same revised provider with equal-length registry paths, unused live
+property counts were 381 and 365. Sanitizer live allocation totals were
+400,166 and 394,332 bytes. This compares registry representations only.
+
+The Solaris cross-build reproduced the control, preserved the interface
+and checked ordered code and frames for 886 profiled functions. Only
+the five configuration outputs changed among the 28 compared to 639.
+The ordered library SHA256 is
+4197215ef9bc68f6fdd4e09045ce9734b51223ce04583c7c83de942d88a84a38.
+Full staging, guest and hardware results remain pending. Host allocation
+figures exclude resident file mappings and cannot predict SS2 paging.

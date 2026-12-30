@@ -973,7 +973,9 @@ def assemble(args, *, capture=None, wait_service=None):
             branches = b'sst-branch251' in config_image
             scalars = b'sst-scalars251' in config_image
             members = b'sst-members251' in config_image
-            for target, data in schema['stage'](out/'libreoffice/share/registry', branches, scalars, members).items():
+            sets = b'sst-sets251' in config_image
+            registry = out/'libreoffice/share/registry'
+            for target, data in schema['stage'](registry, branches, scalars, members, sets).items():
                 replace(out, paths, target.relative_to(out), data)
         if b'sst-default251' in config_image:
             defaults = runpy.run_path(str(here/'branch-index251.py'))

@@ -206,6 +206,69 @@ static void templateCopies251()
 int main(int argc, char** argv)
 try
 {
+    if (argc == 3 && std::string_view(argv[1]) == "--sets-invalid")
+    {
+        rtl::Reference<MissingProvider> provider(new MissingProvider);
+        layers(argv[2]);
+        Components c(context(provider.get()));
+        auto history = lookup(c, "component org.openoffice.Office.Common History");
+        auto count = live();
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            try { history->getMembers(); assert(false); }
+            catch (css::uno::RuntimeException const& ex)
+            {
+                assert(ex.Message.startsWith("no set name attribute in "));
+            }
+            assert(live() == count);
+        }
+        assert(lookup(c, "component org.openoffice.Office.Common Passwords Store")->kind()
+               == Node::KIND_SET);
+        return 0;
+    }
+    if (argc == 3 && std::string_view(argv[1]) == "--sets-unused")
+    {
+        rtl::Reference<MissingProvider> provider(new MissingProvider);
+        layers(argv[2]);
+        Components c(context(provider.get()));
+        assert(provider->requests.empty());
+        std::printf("Unused %s properties %zu live host bytes %zu\n",
+                    argv[2], live(), __sanitizer_get_current_allocated_bytes());
+        return 0;
+    }
+    if (argc == 6 && std::string_view(argv[1]) == "--sets")
+    {
+        rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);
+        layers(argv[2]);
+        Components prior(context(left.get()));
+        layers(argv[3]);
+        Components trial(context(right.get()));
+        std::ifstream list(argv[4]);
+        size_t count = 0;
+        for (std::string path; std::getline(list,path); ++count)
+        {
+            std::fprintf(stderr, "checking %s\n", path.c_str());
+            auto a = lookup(prior, path);
+            auto b = lookup(trial, path);
+            compare(prior, trial, a, b);
+            auto loaded = live();
+            assert(lookup(trial, path) == b);
+            compare(prior, trial, a, b);
+            assert(live() == loaded);
+        }
+        assert(count == 107 && left->requests == right->requests);
+        OUString url = "file://" + OUString::fromUtf8(argv[3]);
+        rtl::Bootstrap::set(u"CONFIGURATION_LAYERS"_ustr,
+            "xcsxcu:" + url + " res:" + url + " res:file://" + OUString::fromUtf8(argv[5]));
+        Components edited(context(right.get()));
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            auto node = lookup(edited, "component org.openoffice.Office.Common History PickListSize");
+            assert(static_cast<PropertyNode*>(node.get())->getValue(edited) == Any(sal_Int32(43)));
+        }
+        std::printf("%zu schema groups compared twice including set templates and values\n", count);
+        return 0;
+    }
     if (argc == 5 && std::string_view(argv[1]) == "--factories")
     {
         rtl::Reference<MissingProvider> left(new MissingProvider), right(new MissingProvider);

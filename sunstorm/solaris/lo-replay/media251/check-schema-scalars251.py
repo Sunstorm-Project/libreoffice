@@ -12,7 +12,7 @@ import sys
 api = runpy.run_path(str(Path(__file__).with_name('schema-groups251.py')))
 run = re.compile(rb'<prop sst-scalars251="([^"]+)"/>')
 members = re.compile(rb'<prop sst-members251="([^"]+)"/>')
-branch = re.compile(rb' sst-branch251="([0-9]+)"')
+branch = re.compile(rb' sst-(?:branch|sets)251="([0-9]+)"')
 
 
 def expand(match):
@@ -70,21 +70,26 @@ def small_groups():
 def audit(root, reference=None):
     small_groups()
     changed = runs = props = groups = saved = nested = 0
+    sets = b'sst-sets251' in (root/'main.xcd').read_bytes()
+    owners = 0
     grouped = b'sst-members251' in (root/'main.xcd').read_bytes()
     for path in sorted(root.iterdir()):
         if not path.is_file():
             continue
         raw = path.read_bytes()
-        if b'sst-scalars251' not in raw and b'sst-members251' not in raw:
+        if not branch.search(raw):
+            assert not run.search(raw) and not members.search(raw)
             if reference:
                 assert raw == (reference/path.name).read_bytes()
             continue
         plain = members.sub(expand, run.sub(expand, branch.sub(b'', raw)))
         nested += sum(len(x.split()) for x in members.findall(raw))
-        original = api['index'](plain, True)
+        extra = path.suffix == '.xcd' and path.name != 'main.xcd'
+        original = plain if extra else api['index'](plain, True)
+        owners += raw.count(b' sst-sets251=')
         if reference:
             assert (reference/path.name).read_bytes() == original
-        assert api['index'](plain, True, True, grouped) == raw
+        assert api['index'](plain, True, True, grouped, sets, extra) == raw
         assert branch.sub(b'', original) == plain
         groups += len(branch.findall(raw))
         for match in branch.finditer(raw):
@@ -99,7 +104,10 @@ def audit(root, reference=None):
     split = [(root/('org.openoffice.Office.'+name+'.tree251')).is_file()
              for name in ('Linguistic','UI.WindowContentFactories')]
     assert split[0] == split[1]
-    assert (changed,groups) == (24 if split[0] else 22,261)
+    if sets:
+        assert (changed, groups, owners) == (39, 368, 107)
+    else:
+        assert (changed,groups) == (24 if split[0] else 22,261)
     assert props > runs > 0 and saved > 0
     if grouped:
         assert nested > 0

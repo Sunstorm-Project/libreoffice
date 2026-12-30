@@ -18,7 +18,7 @@ def words(root):
         name = node.get(oor+'name')
         if name and node.tag in ('node','group','set','prop'):
             count[name] += 1
-        if 'sst-branch251' in node.attrib or 'sst-default251' in node.attrib:
+        if any(k in node.attrib for k in ('sst-branch251', 'sst-sets251', 'sst-default251')):
             return
         if 'sst-fields251' in node.attrib:
             if node.get(oor+'op') == 'replace':

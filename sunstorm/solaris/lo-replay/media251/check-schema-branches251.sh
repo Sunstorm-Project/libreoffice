@@ -76,6 +76,10 @@ if [[ ${6:-} == access ]]; then
     exit 0
 fi
 c++ "${flags[@]}" -no-pie "$here/check-schema-branches251.cxx" ./*.o "${libs[@]}" -o test-branches
+if [[ ${6:-} == sets ]]; then
+    UBSAN_OPTIONS=halt_on_error=1 python3 -IB "$here/check-schema-sets251.py" "$3" "$4" "$out/test-branches"
+    exit 0
+fi
 if [[ ${6:-} == factories ]]; then
     fixture=$(mktemp -d "$out/factories.XXXXXXXX")
     mkdir -p "$fixture/res"

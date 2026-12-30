@@ -40,6 +40,7 @@ case ${3:-standard} in
             python3 -IB "$recipes/config-files251.py" configmgr/source
             python3 -IB "$recipes/filter-pack251.py" configmgr/source
             python3 -IB "$recipes/controller-records251.py" configmgr/source
+            python3 -IB "$recipes/schema-sets251.py" configmgr/source
             if [[ $# == 4 ]]; then
                 [[ $4 = /* ]] && test -f "$4" || exit 2
                 python3 -IB "$recipes/registry-common251.py" configmgr/source "$4"
