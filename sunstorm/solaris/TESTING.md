@@ -30709,3 +30709,25 @@ exports disappeared. No strong or weak references in 255 ELF files in
 the 700 package. Require their exact removal and retain the weak binding
 and consumer checks at staging. The host importer, file and paired
 desktop tests passed with 82 routes. Integrated re-link pending.
+
+### 707. Integrated SPARC links for file and XML demand
+
+Kit 90 SHA256SUMS digest
+0e9ca25177f9545747b9bb4cb977c5e8afcd5d7ebc1d99b7405bdee83e40cdec.
+The independent editor runner originally passed its shared unwind
+environment into the document control link. A nested Python command
+also wrote bytecode into the input tree. The control and sealed-input
+checks rejected those runs. Repeat from the pristine kit with isolated
+processes and PYTHONDONTWRITEBYTECODE=1 as in suite-batch251.py.
+
+The 82 paired desktop routes reproduced all previous controls and
+the additional private shape control. Only xmlimp and shapeimport trial
+objects changed relative to 696. Both pooled executables passed the
+desktop interface checks. Trial before provider separation
+98ab78ee412d71e0b4baeb97010b3d099f7f062523dac3c558691e7978dedd42.
+All 15 editor receipt rows and all provider libraries matched 696.
+The 28 document outputs matched 700 apart from ordered libucpfile1.so.
+Its control and ordered ABI checks passed. Staging now recognizes the
+independently reviewed file pair. Copied receipts verified before
+removing the 705 and 707 container scratch trees. Final suite staging
+and runtime verification remain pending. No new guest or hardware data.

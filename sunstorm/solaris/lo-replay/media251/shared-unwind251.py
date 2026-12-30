@@ -131,6 +131,9 @@ def stage_order(folder, program, ordered, image, elf, require):
         if name == 'libconfigmgrlo.so' and b'sst-sets251' in data:
             expected = 'e9a3a8fb59f1bda362047337524d6e556aebb8169b715d485538008000805f24'
         pairs = {expected}
+        if name == 'libucpfile1.so':
+            # 707 keeps the file provider interface and defers property setup.
+            pairs.add('f346912e2f29a9866e8e148294733057bc09e66e82f26eb0ded3bf082381dffd')
         if name == 'libfilterconfiglo.so':
             # 689 preserves the 685 interface and changes detector ownership.
             pairs.add('8e922594eeb6cf0ab91dac5cec5ff8abfed6dc516cb22543191e16731267c5f1')
