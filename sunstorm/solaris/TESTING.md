@@ -28442,3 +28442,43 @@ previously tracked provider rows matched. The first Calc open read
 link closure, as was the third. Neither a service request nor a RAM
 cost follows from those totals. The new observer still needs a Solaris
 64 MiB session. No pressure or hardware run was made.
+
+### 639 — Locale queries across the three editors
+
+The locale-demand251.py build now reproduces the original classification,
+break iterator, numbering and locale-data objects before substituting
+the four changes. Keep the same public interfaces and calendar imports.
+Use the existing 637 document build with the updated media recipes.
+For a host check supply the matching source tree and unsplit reference.
+
+    python3 -IB check-locale-demand251.py SRC INPUTS508/base/libreoffice/program
+    python3 -IB check-locale-queries251.py SRC
+
+A successful locale symbol lookup can be reused under the lifetime of
+the owning module. Index the 19 private literal getters without walking
+the table or opening a provider. Each slot checks the actual module,
+locale and getter identities. Keep no negative result. Recheck module
+ownership when concurrent loads meet. The helper retains no additional
+module references. The cache adds a mutex acquisition on a locale hit.
+Measure that tradeoff in the integrated suite. The 32 entries take 512
+bytes on SPARC. They are included in the section figures below.
+
+The host sanitizer fixture made 19 symbol requests for 1,900 lookups
+of one locale. Failed resolution retried. All 284 locales and pairs
+passed in both traversal orders. The classification scan copied 3
+records instead of 131 in the 32-entry fixture. The original break
+iterator returned the preceding locale's service after failed discovery
+and retry. The change resolved the newly available provider and retained
+country, variant and Chinese regional order. All 75 numbering entries
+matched for type, language flags, absent symbols and UTF-8 bytes.
+
+The isolated cross-build initially omitted the parent filter-storage.py
+script. Restore the complete replay directory and reuse the verified
+configuration build. The source export reported missing Git metadata.
+The original objects reproduced, all 28 document outputs verified, and
+only the four i18npool copies changed from 637. Control, shared and
+unwind interfaces matched. The shared link SHA256 is
+3c6a59dd31d371fdc60b12fdec0bae59d86231a991dc3d2aa677c35cc40ef72d.
+One dynamic constructor disappeared. Text fell by 316 bytes, BSS by
+88 and read-only data grew by 248. These are linked sizes. No additional
+package, guest or physical measurement was made for this batch.

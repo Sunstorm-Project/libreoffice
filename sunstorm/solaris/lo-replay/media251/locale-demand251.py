@@ -147,12 +147,14 @@ def prepare(locale, dest, desk):
     dest.mkdir()
     objects = runpy.run_path(str(here/'desktop-objects251.py'))
     service = runpy.run_path(str(here/'locale-services251.py'))
-    table = objects['recipes']({stem},src,work,dest/'commands',['i18npool'])
+    queries = runpy.run_path(str(here/'locale-queries251.py'))
+    units = queries['units']
+    table = objects['recipes']({stem,*units},src,work,dest/'commands',['i18npool'])
     baseline = work/'workdir/CxxObject'/(stem+'.o')
     prior = (locale/'main.list').read_text().split()
     old, = [Path(x) for x in prior if Path(x).name=='localedata.o']
     changed = dest/'localedata.cxx'
-    changed.write_text(adapt((src/(stem+'.cxx')).read_text()))
+    changed.write_text(queries['getters'](adapt((src/(stem+'.cxx')).read_text())))
     nm = 'sparc-sun-solaris2.7-nm'
     def defined(path):
         return {s.split()[-1] for s in subprocess.check_output(
@@ -174,8 +176,20 @@ def prepare(locale, dest, desk):
         service['expose'](obj,expose,public)
         if not trial:
             subprocess.run(['cmp',old,public],check=True)
+    replacements = {str(old):str(public)}
+    for key,transform in units.items():
+        original, = [item for item in prior if item.endswith('/'+key+'.o')]
+        file = Path(key).name+'.cxx'
+        (dest/file).write_text(transform((src/(key+'.cxx')).read_text()))
+        for trial in (False,True):
+            obj = dest/(Path(key).name+('.o' if trial else '.stock.o'))
+            unit = (key,file if trial else '', 'speed')
+            subprocess.run(objects['gbuild_unit'](table,src,dest,dest,unit,obj),check=True)
+            if not trial:
+                subprocess.run(['cmp',original,obj],check=True)
+        replacements[original] = str(obj)
     result = dest/'main.list'
-    result.write_text('\n'.join(str(public) if x==str(old) else x for x in prior)+'\n')
+    result.write_text('\n'.join(replacements.get(x,x) for x in prior)+'\n')
     return result
 
 

@@ -11,7 +11,8 @@ import tempfile
 api = runpy.run_path(str(Path(__file__).with_name('locale-demand251.py')))
 src = Path(sys.argv[1])
 original = (src/(api['stem']+'.cxx')).read_text()
-code = api['adapt'](original)
+queries = runpy.run_path(str(Path(__file__).with_name('locale-queries251.py')))
+code = queries['getters'](api['adapt'](original))
 rows = api['record'].findall(original)
 en = api['Image'](Path(sys.argv[2])/api['english'])
 assert len({n for n in en.defs if n.endswith('_en_US')})==19
@@ -117,7 +118,10 @@ struct LocaleDataLookupTableItem {
 };
 std::mutex maMutex;
 std::vector<LocaleDataLookupTableItem> maLookupTable;
+using oslGenericFunction = const char*;
+''' + (Path(__file__).with_name('locale-symbols251.inc').read_text().replace('public:', '')) + r'''
 void clear() {
+    for (auto& slot:symbols251) slot={};
     for (auto& row:maLookupTable) delete row.module;
     maLookupTable.clear();
     calls=0;
