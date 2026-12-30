@@ -79,11 +79,12 @@ esac
 maps=
 case ${SST251_PROVIDER_MAPS-0} in
     0) ;;
-    1)
+    1|pages)
         [[ $ram == 64 && ${SST251_PHASE_MARKS-0} == 1 &&
            ${SST251_EXECUTED-0} == 0 && ${SST251_ADDIN_PROBE-0} == 0 ]] || exit 2
+        maps=$SST251_PROVIDER_MAPS
         source provider-libraries251.sh
-        maps=1 ;;
+        if [[ $maps == pages && -n $corrections ]]; then exit 2; fi ;;
     *) exit 2 ;;
 esac
 grep -qx "ram_MiB=$ram" "$vm/test-mode.txt"

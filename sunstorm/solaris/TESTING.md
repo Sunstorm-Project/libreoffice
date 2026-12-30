@@ -28629,3 +28629,59 @@ SHA256SUMS digest is
 
 This is host staging of SPARC binaries. No new guest or hardware
 measurements are included. File size does not measure active memory.
+
+### 644 — Page reference windows in a private 64 MiB guest
+
+The ordinary RSS log counts resident pages, including shared mappings.
+A separate development probe reads Solaris PIOCOPENPD using the same
+descriptor until exit. Discard the initial baseline. Preserve the kernel
+timestamps and report virtual, hardware-mapped, referenced and modified
+KiB separately for each interval. Referenced and modified flags can
+overlap. Never sum them or assume that a referenced page remains mapped.
+Mappings removed between reads can be missed. The probe starts after
+launch and does not cover the first instruction. Neither total RSS nor
+a single reference window proves a minimum RAM requirement.
+
+Build with bash resident251.sh DIRECTORY page-window251 in the 2.5.1
+builder. Copy the verified 643 tree and SHA256SUMS to a private package.
+Add the executable as tree/page-window251 and append its digest from
+the tree directory. Do not change the shipping manifest. Repeat the
+633 preparation and capture with SST251_PROVIDER_MAPS=pages in place
+of 1. The two observers are mutually exclusive and the .maps records
+exclude either from paired timing comparisons. Run page-window251.py
+CAPTURE to export per-launch intervals. The four binary labels use
+device and inode identity. The brk and stack groups require the kernel
+mapping flags. Remaining groups use protection flags, with execute
+taking precedence over write. They can include unidentified files and
+anonymous memory. Treat each row as an observation on a running process.
+
+The Solaris 2.5.1 cross-link needed only libc.so.1. On the host,
+check-provider-libraries251.py passed the existing observer cases and
+the new page-record checks. Reprocessing the 633 capture reproduced
+its provider table byte for byte.
+
+Use the unchanged indexed 513 reference for the two manifest digests in
+check-cells251.py. The first preflight rejected the unregistered package.
+Both 643 and the reviewed 632 package have the same launcher, fonts,
+blank documents and package paths. The diagnostic tree matches all
+3,239 entries of 643 and adds only the probe, SHA256
+f6497b274376981184f4b2f9dbffb98395524874d9f67151055923bf583778bc.
+The ISO and stopped installation matched 3,240 files including execute
+bits. An unknown digest still failed preflight.
+
+The first Calc launch exposed two assumptions in the reader. Solaris
+2.5.1 in QEMU returned pr_tstamp seconds 194 through 370 while time(0)
+was 1797212433 through 1797212613. Use elapsed nanoseconds from the
+first page sample and bound the span by the watch lifetime. Do not
+align those origins. PG_HWMAPPED stayed clear even with positive RSS.
+Emit NA in that case. Require actual editor references after baseline.
+Neither MA_BREAK nor MA_STACK identified a region in this trace.
+Do not interpret empty groups as evidence of an empty heap or stack.
+The original trace now passes alongside synthetic rejection cases.
+
+The incomplete Calc open through exit captured 36 samples. Its largest
+post-baseline interval reported 19,172 KiB referenced, including 5,292
+for the desktop, 2,236 for Calc and 10,284 for other executable mappings.
+Mapping permissions alone cannot distinguish code, data or shared pages.
+Peak watch RSS was 26,568 KiB. This partial run did not reach reopen.
+These are emulated observations, not a memory saving or hardware result.

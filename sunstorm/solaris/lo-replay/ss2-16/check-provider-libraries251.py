@@ -106,3 +106,38 @@ with TemporaryDirectory() as root:
     mounted(base/'calc-reopen')
     guest_loop(base)
 print('Host ksh observer loop and compressed mounted lists passed')
+
+
+def page_windows(base):
+    windows = runpy.run_path(str(Path(__file__).with_name('page-window251.py')))['windows']
+    trace = base.with_suffix('.maps')
+    zero = ' 0 0 0 0' * 7
+    good = ('pages251 37 4096\n'
+            f'window251 0 1 0 10 6 6 6 0 4 4 4 0{zero}\n'
+            f'window251 1 3 0 10 6 3 2 0 4 2 1 1{zero}\n'
+            'stopped251 37 2\ndone251 calc-reopen\n')
+    trace.write_text(good)
+    rows = windows(base,'calc')
+    assert len(rows)==9 and rows[0][4:]==('desktop',24,12,8,0)
+    assert rows[1][4:]==('calc',16,8,4,4)
+    distinct = good.replace('0 1 0 10','0 194 0 10').replace('1 3 0 10','1 199 0 10')
+    trace.write_text(distinct.replace('6 3 2 0','6 0 2 0').replace('4 2 1 1','4 0 1 1'))
+    row = windows(base,'calc')[0]
+    assert row[2:] == (0,5000000000,'desktop',24,'NA',8,0)
+    for before,after in [('1 3 0 10','1 13 0 10'),('37 4096','38 4096'),('37 4096','37 0'),('1 3 0 10','1 1 0 10'),
+                         ('1 3 0 10','2 3 0 10'),('1 3 0 10','1 3 0 11'),
+                         ('6 3 2 0','6 3 7 0'),('4 2 1 1','4 0 0 0'),
+                         ('4 2 1 1','4 2 1'),('37 2\n','37 3\n'),('done251','')]:
+        trace.write_text(good.replace(before,after))
+        try:
+            windows(base,'calc')
+        except ValueError:
+            continue
+        raise AssertionError(before)
+
+
+with TemporaryDirectory() as root:
+    base = Path(root)/'calc-reopen'
+    test(base)
+    page_windows(base)
+print('Page interval baseline, PID, time, totals and incomplete trace checks passed')

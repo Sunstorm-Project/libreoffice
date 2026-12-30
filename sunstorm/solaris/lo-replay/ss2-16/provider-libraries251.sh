@@ -2,10 +2,16 @@
 # For a fresh 64 MiB diagnostic overlay only. Keep the installed tree read-only.
 # Run from the same CDE terminal as the workbook. No process-id guesses in
 # the host. The observer samples the one office process in this guest.
+observer=provider-libraries251
+require_binary=/usr/proc/bin/pldd
+if [[ $maps == pages ]]; then
+    observer=page-window251
+    require_binary=/export/home/lo37/page-window251
+fi
 prepare_maps(){
     local script offset
-    script=$(cat provider-libraries251.ksh)
-    type_text $'cd /var/tmp && umask 077 && mkdir maps251 && test -x /usr/proc/bin/pldd && echo mapready251 >/dev/cua/a\n'
+    script=$(cat "$observer.ksh")
+    type_text $'cd /var/tmp && umask 077 && mkdir maps251 && test -x '"$require_binary"$' && echo mapready251 >/dev/cua/a\n'
     grep -aq '^mapready251' "$vm/serial.log"
     type_text $'cat >maps251/watch\n'
     type_text "$script"$'\n'
@@ -13,7 +19,7 @@ prepare_maps(){
     offset=$(wc -c <"$vm/serial.log")
     type_text $'cat maps251/watch >/dev/cua/a\n'
     tail -c "+$((offset+1))" "$vm/serial.log" | tr -d '\r' >"$vm/maps251.received"
-    cmp provider-libraries251.ksh "$vm/maps251.received"
+    cmp "$observer.ksh" "$vm/maps251.received"
 }
 collect_maps(){
     local name="$app-$mode" offset
@@ -23,7 +29,7 @@ collect_maps(){
     for i in {1..30}; do
         tail -c "+$((offset+1))" "$vm/serial.log" >"$out-$mode.maps"
         if grep -aq "^done251 $name" "$out-$mode.maps"; then
-            python3 -IB provider-libraries251.py --check "$out-$mode" "$app"
+            python3 -IB "$observer.py" --check "$out-$mode" "$app"
             return
         fi
         sleep 1

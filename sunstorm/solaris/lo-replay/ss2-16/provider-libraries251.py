@@ -49,7 +49,7 @@ def mounted(lines, pid):
     return result
 
 
-def snapshots(base, app, *, complete=False):
+def launch(base, app):
     log = base.with_suffix('.log').read_bytes()
     pids = re.findall(rb'(?m)^launch251 \S+ \S+ \S+ (\d+) (?:system|private)\r*$',log)
     if len(pids)!=1:
@@ -64,6 +64,11 @@ def snapshots(base, app, *, complete=False):
         raise ValueError((base,'unknown provider workload'))
     tags = [app+'-'+step for step in steps]
     points = phase['marked_points'](base,tags,len(samples))
+    return pid, samples, tags, points
+
+
+def snapshots(base, app, *, complete=False):
+    pid, samples, tags, points = launch(base, app)
     trace = base.with_suffix('.maps').read_text().splitlines()
     if not trace or trace.pop()!='done251 '+base.name:
         raise ValueError((base,'missing end of mapping trace'))
