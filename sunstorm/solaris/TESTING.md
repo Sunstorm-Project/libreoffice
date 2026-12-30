@@ -30414,3 +30414,26 @@ including the actual SimpleFileAccessInteraction interception switch,
 parent lifetime, context, missing and empty handlers, reentry, retries,
 and 1280 currency and date comparisons. check-desktop-batch251.py
 passed 79 paired routes and stale control rejection. No guest results.
+
+### 692. Writer and shared service links
+
+On SPARC kit 84 reproduced the archived controls for all four Writer
+input objects and 79 paired desktop routes. Against 688 the desktop
+changes are ucbhelper, ucbstreamhelper and localedatawrapper. All
+earlier editor pairs matched. Both links preserved constructor order.
+The executable changed. The split core library and 21 optional provider
+libraries matched the prior link exactly.
+
+### 693. Integrated input and locale build
+
+Kit 85 uses the 692 placement at 2e93f47e6. The SPARC build reproduced
+the independent desktop and editor receipts, pooled executable, service
+registry and split providers. The host matched eleven SPARC binaries
+and checked the class ABI, service bootstrap, provider ownership,
+registry routing, fourteen rejection cases and observation scripts.
+Of the 3247 paths in the final package, 66 file hashes changed from
+689. Apart from the executable, only libswlo.so has different .text.
+Final SHA256SUMS digest
+24bd014813ba52846d49ec1d422462f66233ae1934cecb9f4f7feaa4c3d336c0
+
+No new guest measurement. Retain 685 as the last runtime comparison.

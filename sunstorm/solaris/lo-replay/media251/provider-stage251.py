@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # Writer input, filtered stream interactions and locale format queries.
+    ('9faea1c5580976101cd0af59137adc8519e410a7e181c588d00bfe0fd301e651',
+     'e0f6e74504361c00952b6e8e71bcacffc526e73a3c25b12a894647098b169b35',
+     'fb6236913a339300e693847de5c62e1486f22feebb2251e3d2059284d5bf2f3e'):
+        '58d9af247ac92b43bba3271fa1ef309397f4096a73f3543d4d5c2cf76eb7b6d0',
     # Paragraph runs, named filter lookup and detector lifetime.
     ('01ad179f93c924276c8ea13ebdeb7aeb1c3e4a9a29b28b57211152f875ada8aa',
      'dc853e1bf0433592c74e0bf0ba5814da265bbd77c89cbd0ba87ff2048cdd841e',
