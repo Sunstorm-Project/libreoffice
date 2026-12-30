@@ -17,7 +17,7 @@ font_tags = runpy.run_path(str(here/'font-tags251.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'objmisc', 'uiconfigurationmanager', 'documentacceleratorconfiguration', 'ucbhelper', 'embeddedobjectcontainer', 'sdxmlexp', 'sdxmlimp', 'txtimp', 'txtparae', 'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'zforlist', 'localedatawrapper', 'objmisc', 'uiconfigurationmanager', 'documentacceleratorconfiguration', 'ucbhelper', 'embeddedobjectcontainer', 'sdxmlexp', 'sdxmlimp', 'txtimp', 'txtparae', 'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'modulemanager', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -44,7 +44,8 @@ doc_ui = runpy.run_path(str(here/'document-ui251.py'))
 storage = runpy.run_path(str(here/'storage-demand251.py'))
 colors = runpy.run_path(str(here/'document-colors251.py'))
 numeric = runpy.run_path(str(here/'number-formats251.py'))
-original_sources = {numeric['scanner'], colors['unit'], str(doc_ui['keys'])} | set(storage['units']) | set(draw_streams['sources']) | set(odf_text['sources']) | {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
+locales = runpy.run_path(str(here/'locale-discovery251.py'))
+original_sources = set(locales['units']) | {numeric['scanner'], colors['unit'], str(doc_ui['keys'])} | set(storage['units']) | set(draw_streams['sources']) | set(odf_text['sources']) | {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
 changed = original_units | {'objmisc', 'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
@@ -181,6 +182,7 @@ def sources(src, prior, out, archive, command_table):
         if mode=='trial':
             runpy.run_path(str(here/'menu-stock251.py'))['apply'](
                 src,reader,root/'changed/framework/source/fwe/xml/menuconfiguration.cxx')
+        locales['apply'](src,root/'changed',mode=='control')
         numeric['apply'](src,root/'changed',mode=='control')
         colors['apply'](src,root/'changed',mode=='control')
         form_headers = forms(src,recipes,generated)
@@ -211,7 +213,7 @@ def sources(src, prior, out, archive, command_table):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='c1b78983db1a4c4f36fcd208a963a7ffc67840f21dba9557713ab0dca3c477d2':
+    if sha256(manifest.encode()).hexdigest()!='f116353fd60c8b5868dafd14ee71bfc30b7ef702ddfd75f853fafda7cf76f88f':
         raise ValueError('desktop control set differs from 508')
 
 
@@ -338,7 +340,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                     args.insert(1,'-I'+str(root/'lengths/include'))
                 # Kit diagnostics expand __FILE__ in the generated source.
                 # Match the archived control even across private build roots.
-                if mode=='trial' and key in ('sdxmlexp','sdxmlimp','txtimp','txtparae','print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat','zforscan',
+                if mode=='trial' and key in ('sdxmlexp','sdxmlimp','txtimp','txtparae','print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat','zforscan','syslocale','localedatawrapper','zforlist',
                 'cairopixelprocessor2d','dlistimp','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable'):
                     args.insert(1,f"-fmacro-prefix-map={root/'changed'}={src}")
                 if mode=='trial' and inventory[name][0] in xml['stems']:

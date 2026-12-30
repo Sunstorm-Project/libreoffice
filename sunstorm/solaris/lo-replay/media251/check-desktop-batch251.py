@@ -215,7 +215,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in (ops['numeric']['scanner'],ops['colors']['unit'],str(ops['doc_ui']['keys']), str(ops['doc_ui']['manager']), *ops['storage']['units'], ops['wrapper_stem']+'.cxx',ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units'],
+    for path in (*ops['locales']['units'],ops['numeric']['scanner'],ops['colors']['unit'],str(ops['doc_ui']['keys']), str(ops['doc_ui']['manager']), *ops['storage']['units'], ops['wrapper_stem']+'.cxx',ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units'],
                  *ops['odf_text']['sources'], *ops['draw_streams']['sources']):
         obj = ('objects/CxxObject/' if path[:-4] in ops['stock'] else 'objects/')+str(Path(path).with_suffix('.o'))
         if obj not in names:
@@ -253,7 +253,7 @@ with TemporaryDirectory() as tmp:
         stock = key in {Path(k).name for k in ops['stock']}
         mappings = [a for a in args if a.startswith('-fmacro-prefix-map=')]
         expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
-        assert mappings == ([expected] if mode=='trial' and key in ('sdxmlexp','sdxmlimp','txtimp','txtparae','print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat','zforscan',
+        assert mappings == ([expected] if mode=='trial' and key in ('sdxmlexp','sdxmlimp','txtimp','txtparae','print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat','zforscan','syslocale','localedatawrapper','zforlist',
                 'cairopixelprocessor2d','dlistimp','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
         assert ('-I'+str(out/mode/'lengths/include') in args)==(key=='printdlg')
         assert args.count('-ffunction-sections')==int(not stock and key not in (ops['command_unit'],'lngsvcmgr'))
@@ -311,7 +311,7 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(selected)==71 and len((out/'objects.tsv').read_text().splitlines())==71
+    assert len(selected)==74 and len((out/'objects.tsv').read_text().splitlines())==74
     assert seen=={(mode,key) for mode in ('control','trial') for key in ops['changed']}
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])

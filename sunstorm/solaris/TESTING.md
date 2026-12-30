@@ -30040,3 +30040,45 @@ bytes and libi18npoollo.so from 945972 to 945312. The separate 789020-byte
 font provider makes those three files together 149784 bytes larger.
 These are host measurements of SPARC files. The 675 Solaris runtime
 checks remain open. No guest or hardware savings have been established.
+
+### 678–679. Document discovery and system locale demand
+
+The 665 blank Writer, Calc and Draw traces contained 10, 10 and 14
+NumberFormatCodeMapper requests respectively. Counts include multiple
+callers. They do not establish which request built a document formatter.
+
+For Writer and Calc the delegated supplier adds XNumberFormatsSupplier
+and XAggregation to the interfaces already covered by the model. Guard
+the supplier header and tunnel implementation. Ask a transient supplier
+with a null formatter for the real type sequence, retaining the original
+order and multiplicity. Route other queries and unrelated tunnel IDs
+without creating the formatter. Keep Writer's detach and rebind paths.
+Draw has no equivalent number supplier aggregate in unomodel.cxx.
+
+Defer system locale data until its first consumer. Configuration changes
+refresh materialized objects in place. Explicit patterns bypass the date
+provider. Default patterns use one successful query, with the previous
+second chance after an exception. Installed locale enumeration asks the
+provider directly. IsLocaleInstalled uses the currency loop's original
+unfiltered language IDs without populating currencies or caching a full
+wrapper for each installed locale. Actual currency table creation still
+uses the original order, configured currency and legacy entries.
+
+Run check-locale-discovery251.py SRC and check-desktop-batch251.py SRC
+COLIBRE COMMAND_TABLE with python3 -IB. The ASan/UBSan stand-ins passed
+concurrent first use, overrides, refresh, failed creation, retry and
+duplicate IDs. The 74-route host check passed. The three new desktop
+control objects reproduced 508 with the private headers for zforlist
+and localedatawrapper only. The first Calc trial mixed the ODF visitor
+header with the original docuno.hxx via optuno.hxx. Keep model sources
+on the original include path. Rebuilt all eleven editor pairs with
+odf-editors251.py. Controls matched, trials differed from controls and
+all nine existing receipts matched 677 unchanged.
+
+The new objects are outside package 677. Refresh placement and verify
+the integrated links before runtime testing. On the 64 MiB development
+guest compare mapper, LocaleDataImpl and native number requests across
+all editors. Check unsupported queries, aggregated supplier identity,
+type order, first and repeated format access, currency and language
+changes, explicit patterns, invalidation, reopen and missing providers.
+No new target RAM, paging or CPU measurements are implied.

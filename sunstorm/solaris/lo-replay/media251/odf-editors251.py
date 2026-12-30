@@ -112,8 +112,12 @@ def compile_editors(output, private):
             if mode == 'trial':
                 changed = output/'changed'
                 flags[flags.index('-c')+1] = str(changed/(stem+'.cxx'))
-                flags[1:1] = ['-I'+str(changed/module/'inc'), '-iquote', str((src/stem).parent),
-                              f'-fmacro-prefix-map={changed}={src}']
+                flags[1:1] = ['-iquote', str((src/stem).parent), f'-fmacro-prefix-map={changed}={src}']
+                # Only the XML units use the inline cached-table visitors.
+                # Model sources also include the original header indirectly
+                # via sibling headers such as sc/inc/optuno.hxx.
+                if stem not in models['inputs']:
+                    flags.insert(1,'-I'+str(changed/module/'inc'))
             subprocess.run(flags,check=True,cwd=src)
             hashes.append(sha256(new.read_bytes()).hexdigest())
         if hashes[0]!=hashes[1] or hashes[1]==hashes[2]:
