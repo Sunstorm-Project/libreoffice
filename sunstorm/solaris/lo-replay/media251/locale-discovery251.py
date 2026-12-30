@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Separate locale discovery, system settings and currency formatting."""
 from hashlib import sha256
+from textwrap import indent
 
 system = 'unotools/source/misc/syslocale.cxx'
 wrapper = 'unotools/source/i18n/localedatawrapper.cxx'
@@ -54,7 +55,38 @@ CharClass& SvtSysLocale_Impl::GetCharClass()''')
         moLocaleData.emplace(rLanguageTag, getDateAcceptancePatternsConfig());''')
 
 
+def format_pass(text):
+    # Keep the immutable wrapper layout and its lock-free getters. Move the
+    # two private scans into loadData so they share one operation-local UNO
+    # mapper and its format table. Separate scopes release each result and
+    # preserve early returns from either scan.
+    factory = '    css::uno::Reference< css::i18n::XNumberFormatCode > xNFC = i18n::NumberFormatMapper::create( m_xContext );\n'
+    if text.count(factory) != 2:
+        raise ValueError('review locale mapper construction')
+    for method, usage in [('loadCurrencyFormats','CURRENCY'), ('loadDateOrders','DATE')]:
+        start = text.index('void LocaleDataWrapper::'+method+'()\n{\n')
+        end = text.index('\n}',start)+2
+        body = text[text.index('{\n',start)+2:end-2]
+        if (not body.startswith(factory) or body.count('xNFC')!=2
+                or 'xNFC->getAllFormatCode( KNumberFormatUsage::'+usage+',' not in body):
+            raise ValueError(('review locale format scan',method))
+        text = text[:start]+text[end:]
+        scan = '    [this, &xNFC]() {\n'+indent(body[len(factory):],'    ')+'\n    }();'
+        if usage=='CURRENCY':
+            scan = factory+scan
+        else:
+            scan += '\n    xNFC.clear();'
+        text = once(text, '    '+method+'();', scan)
+    # The date parser calls a file-local helper defined below loadData.
+    decl = 'static DateOrder getDateOrderFromLongDateOrder( LongDateOrder eLong )'
+    if text.count(decl)!=1:
+        raise ValueError('review locale date conversion helper')
+    entry = 'void LocaleDataWrapper::loadData()'
+    return once(text, entry, decl+';\n\n'+entry)
+
+
 def data(text):
+    text = format_pass(text)
     # Locale enumeration needs the service, never a fully populated wrapper.
     # Keep service construction outside the catch, just like the constructor.
     start = text.index('const css::uno::Sequence< css::lang::Locale > & LocaleDataWrapper::getAllInstalledLocaleNames()')

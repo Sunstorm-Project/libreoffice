@@ -316,7 +316,7 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(selected)==78 and len((out/'objects.tsv').read_text().splitlines())==78
+    assert len(selected)==79 and len((out/'objects.tsv').read_text().splitlines())==79
     assert seen=={(mode,key) for mode in ('control','trial') for key in ops['changed']}
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])

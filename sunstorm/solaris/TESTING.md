@@ -30387,3 +30387,30 @@ with the generated blocks and instrumented services for suppressed and
 repeated calls, missing checker, failure and retry. The four archived
 Writer inputs need byte-identical controls in the next integrated build.
 This change is outside kit 83.
+
+### 691. Filtered interactions and locale construction
+
+In the 685 blank launches the three applications together requested 33
+UUI handlers. Seven Calc requests fell inside the module UI configuration
+initialization. The trace does not identify individual callers.
+
+For command environments and both filtered stream entry points, let
+SimpleFileAccessInteraction intercept ordinary file errors before asking
+for a parent UI service. Keep the original component context and parent
+window on the individual operation. Forward the original request for
+authentication, certificates and other prompts. Direct stream requests
+still receive the full service, including its additional interfaces.
+Do not hold the publication lock across creation or forwarding.
+
+LocaleDataWrapper now uses one mapper and its format table across currency
+and date scans during construction. Keep the calendar query between them.
+Release both format results separately and clear the mapper before the
+remaining locale properties. The wrapper retains its immutable layout.
+
+From media251 run check-storage-demand251.py, check-writer-input251.py,
+check-locale-discovery251.py, check-locale-pass251.py and
+check-number-formats251.py with the source tree. Host fixtures passed,
+including the actual SimpleFileAccessInteraction interception switch,
+parent lifetime, context, missing and empty handlers, reentry, retries,
+and 1280 currency and date comparisons. check-desktop-batch251.py
+passed 79 paired routes and stale control rejection. No guest results.

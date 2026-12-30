@@ -220,7 +220,7 @@ def sources(src, prior, out, archive, command_table):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='6fd53a4fa96826252fa73d69c58e832fe0f5bdb0ad0d17322e2a9db81f9e3633':
+    if sha256(manifest.encode()).hexdigest()!='dc17a9b7ec39ec48519d44b8582c3f443e580b02b27d3da2cd0af9b4584523e0':
         raise ValueError('desktop control set differs from 508')
 
 

@@ -9,11 +9,43 @@ def once(text, old, new):
     return text.replace(old, new)
 
 
+prompt = '''SAL_DLLPRIVATE css::uno::Reference<css::task::XInteractionHandler> filePolicy251(
+    const css::uno::Reference<css::uno::XComponentContext>& context,
+    const css::uno::Reference<css::awt::XWindow>& window)'''
+
+
+def streams(s):
+    # Only the filtered path hides its parent behind XInteractionHandler.
+    # Direct clients may query arbitrary additional UI interfaces.
+    s = once(s, 'namespace utl\n{', 'namespace utl\n{\n' + prompt + ';')
+    for ensure in ('true /* bEnsureFileExists */', '!bFileExists'):
+        tail = '    return lcl_CreateStream( rFileName, eOpenMode, xIHScoped,'
+        start = s.index('    // related tdf#99312')
+        end = s.index('\n}',start)
+        block = s[start:end]
+        if (block.count('InteractionHandler::createWithParent(')!=1 or
+                block.count('new comphelper::SimpleFileAccessInteraction(xIH)')!=1 or
+                block.count(ensure)!=2 or tail not in block or
+                'if (!bUseSimpleFileAccessInteraction)' not in block):
+            raise ValueError('review stream interaction scope')
+        s = once(s,block,'''    auto context = comphelper::getProcessComponentContext();
+    Reference<XInteractionHandler> handler;
+    if (bUseSimpleFileAccessInteraction)
+        handler = filePolicy251(context, xParentWin);
+    else
+        handler = css::task::InteractionHandler::createWithParent(context, xParentWin);
+    return lcl_CreateStream(rFileName, eOpenMode, handler, '''+ensure+''');''')
+    return s
+
+
 def commands(s):
     # A content provider is free to retain the environment. Preserve the
     # context and the per-environment identity of the interception policy.
     s = once(s, '#include <vector>', '''#include <vector>
 #include <mutex>
+#include <cppuhelper/implbase.hxx>
+#include <com/sun/star/awt/XWindow.hpp>
+#include <com/sun/star/task/XInteractionRequest.hpp>
 #include <com/sun/star/ucb/XProgressHandler.hpp>
 #include <com/sun/star/uno/XComponentContext.hpp>''')
     start = s.index('    css::uno::Reference< css::task::XInteractionHandler > xIH(')
@@ -22,32 +54,76 @@ def commands(s):
     if body.count('new comphelper::SimpleFileAccessInteraction( xIH )') != 1 or body.count('InteractionHandler::createWithParent(') != 1:
         raise ValueError('review file interaction policy')
     s = once(s, body, '''    return new FileEnvironment251;''')
-    anchor = 'OUString canonic(OUString const & url) {'
-    return once(s, anchor, '''// Do not construct a task handler, its request table and a UI service
-// for each successful IsFolder, IsDocument or property query.
-class FileEnvironment251 final : public ucbhelper::CommandEnvironment_Base
+    marker = 'namespace {'
+    s = once(s,marker,'namespace utl {\n'+prompt+';\n}\n\n'+marker)
+    default = 'css::uno::Reference< css::ucb::XCommandEnvironment > utl::UCBContentHelper::getDefaultCommandEnvironment()'
+    s = once(s, default, 'namespace utl {\n'+prompt+'''
 {
-    css::uno::Reference<css::uno::XComponentContext> const context =
-        comphelper::getProcessComponentContext();
+    css::uno::Reference<css::task::XInteractionHandler> prompt = new FilePrompt251(context, window);
+    return new comphelper::SimpleFileAccessInteraction(prompt);
+}
+}
+
+''' + default)
+    anchor = 'OUString canonic(OUString const & url) {'
+    return once(s, anchor, '''// Retained by one command only. Service construction and forwarding may
+// enter UNO again, so neither runs under the publication lock.
+class FileHandlerSlot251
+{
+    using Handler = css::uno::Reference<css::task::XInteractionHandler>;
     std::mutex mutex;
-    css::uno::Reference<css::task::XInteractionHandler> handler;
+    Handler handler;
 
 public:
-    css::uno::Reference<css::task::XInteractionHandler> SAL_CALL getInteractionHandler() override
+    template<class Factory> Handler get(Factory make)
     {
         {
             std::lock_guard guard(mutex);
             if (handler.is())
                 return handler;
         }
-        // Resolve outside the lock. Constructors may invoke other services.
-        auto parent = css::task::InteractionHandler::createWithParent(context, nullptr);
-        css::uno::Reference<css::task::XInteractionHandler> candidate =
-            new comphelper::SimpleFileAccessInteraction(parent);
+        Handler candidate = make();
         std::lock_guard guard(mutex);
         if (!handler.is())
             handler = candidate;
         return handler;
+    }
+};
+
+// SimpleFileAccessInteraction handles ordinary file errors itself. Only
+// requests it forwards (including authentication and certificates) need UI.
+class FilePrompt251 final : public cppu::WeakImplHelper<css::task::XInteractionHandler>
+{
+    css::uno::Reference<css::uno::XComponentContext> const context;
+    css::uno::Reference<css::awt::XWindow> const window;
+    FileHandlerSlot251 parent;
+
+public:
+    FilePrompt251(const css::uno::Reference<css::uno::XComponentContext>& ctx,
+                  const css::uno::Reference<css::awt::XWindow>& win)
+        : context(ctx), window(win) {}
+
+    void SAL_CALL handle(const css::uno::Reference<css::task::XInteractionRequest>& request) override
+    {
+        auto target = parent.get([this] {
+            return css::task::InteractionHandler::createWithParent(context, window);
+        });
+        if (!target.is())
+            throw css::uno::RuntimeException(u"Missing file interaction handler"_ustr);
+        target->handle(request);
+    }
+};
+
+class FileEnvironment251 final : public ucbhelper::CommandEnvironment_Base
+{
+    css::uno::Reference<css::uno::XComponentContext> const context =
+        comphelper::getProcessComponentContext();
+    FileHandlerSlot251 policy;
+
+public:
+    css::uno::Reference<css::task::XInteractionHandler> SAL_CALL getInteractionHandler() override
+    {
+        return policy.get([this] { return utl::filePolicy251(context, {}); });
     }
 
     css::uno::Reference<css::ucb::XProgressHandler> SAL_CALL getProgressHandler() override
@@ -160,6 +236,7 @@ def model(s):
 
 
 units = {'unotools/source/ucbhelper/ucbhelper.cxx': commands,
+         'unotools/source/ucbhelper/ucbstreamhelper.cxx': streams,
          'sfx2/source/doc/objembed.cxx': shell,
          'comphelper/source/container/embeddedobjectcontainer.cxx': container}
 
