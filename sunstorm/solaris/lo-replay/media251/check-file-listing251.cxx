@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+#include <atomic>
 #include <cassert>
 #include <cstdio>
 #include <memory>
@@ -112,6 +113,13 @@ struct TaskManager {
     int m_aDefaultProperties=0;
     ContentMap m_aContent;
     std::mutex m_aMutex;
+    std::atomic<bool> propertiesReady251{false};
+    int setups=0;
+    void prepareProperties251() {
+        std::unique_lock guard(m_aMutex);
+        ++setups;
+        propertiesReady251=true;
+    }
     int creatable251_=0,loads=0,bad=-1;
     ContentMap::iterator insertDefaultProperties(std::unique_lock<std::mutex>&,int path) {
         if (path==bad) throw 42;
@@ -237,6 +245,17 @@ int main() {
         assert(tracked.m_aContent.at(4)==osl::FileStatus::Regular);
         assert(tracked.m_aContent.at(5)==osl::FileStatus::Directory);
         assert(osl::resolves==(TRIAL?2:10));
+        assert(tracked.setups==TRIAL);
+    }
+    {
+        TaskManager fresh;
+        XResultSet_impl urls(&fresh);
+        urls.m_sProperty.n=0;
+        urls.m_aFolder.limit=9;
+        std::unique_lock guard(urls.m_aMutex);
+        while(urls.OneMore(guard)) {}
+        assert(!fresh.setups);
+        if (TRIAL) assert(fresh.m_aContent.empty());
     }
     task.bad=2;
     std::unique_lock lock(set.m_aMutex);

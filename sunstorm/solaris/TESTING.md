@@ -30659,3 +30659,30 @@ check-odf-services.py, check-xml-storage-demand251.py, check-storage-demand251.p
 check-writer-input251.py and the 81 paired desktop routes passed.
 SPARC build, actual shape/form document round trips and memory effects
 are pending the integrated batch.
+
+### 704. UCP file property and command demand
+
+All three blank 701 launches requested UcbStore. The provider previously
+opened its registry, built 15 default properties and constructed nine
+command descriptors at task manager creation. BaseContent registered its
+notifier and immediately read persisted properties. The new overlay
+separates registration from metadata access. Read and write property
+operations prepare the registry and defaults, as do copy, move and remove
+before changing files. A zero-column directory scan still refreshes
+observed entries. Command information is first constructed on info_c.
+
+The UNO factory runs outside the task mutex. The first complete schema
+and registry are published together. Concurrent initial requests may
+consult the factory more than once. NoConfig skips it, exceptions leave
+initialization retryable and later registrations mark a path for refresh.
+The existing shared definitions, status snapshots and override merge
+remain in use.
+
+Run check-file-demand251.py and check-file-listing251.py against
+ucb/source/ucp/file and check-file-properties251.py with that directory
+and the upstream include root. The host checks passed including the
+counted registry and schema adapters, 12 concurrent callers, lookup and
+schema failures, overrides, retry, notifications' cached values, copies,
+moves and 9,000-row listing cases. These checks do not prove that blank
+startup avoids requesting file properties. The new library pair still
+requires review before staging. No SPARC measurement yet.
