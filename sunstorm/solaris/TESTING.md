@@ -30460,3 +30460,36 @@ desktop route checks. The host fixtures passed 144 binding variants
 and 202 style comparisons. Clean, archived and paired source paths
 matched. All 81 simulated desktop routes passed. Cross-compilation and
 runtime verification of these XML changes remain pending.
+
+### 695. Installed code census and export stream ownership
+
+Run package-footprint251.py with the original lo-full/desktop.tar.gz
+and the suite693/final directory. The archive digest starts eff1e8c94df1.
+The independent lo-replay rebuild at 2c92d5cfb3a9 has identical code
+and .text totals. Count all regular files inside libreoffice, including
+optional providers. Check archive and staged file hashes before comparing.
+
+| Bytes | Original Solaris package | 693 |
+| --- | ---: | ---: |
+| Executable allocated sections | 168261836 | 153722836 |
+| .text | 167371168 | 152988912 |
+| File-backed allocated sections | 276217724 | 247847355 |
+| Installed regular files | 433287200 | 331790977 |
+
+There were 209 ELF files originally and 261 in 693. Linking moved code
+between the launcher and libraries. These are whole-installation static
+sizes. Neither resident pages nor runtime performance follow from them.
+
+The XML exporter now borrows supplied resolvers and scopes its own to
+exportDoc. Resolve graphics on stream access or image storage and resolve
+objects on supported object URLs. Dispose owned components in original
+order and retain the primary exception on failure. Keep Writer's special
+handlers for content and mixed exports. Skip local setup on the same
+dedicated metadata and settings paths as Writer's table mapper.
+
+Host checks passed with check-odf-services.py and media251 checks
+check-calc-streams251.py, check-xml-storage-demand251.py,
+check-storage-demand251.py, check-writer-input251.py and
+check-desktop-batch251.py. Includes nested scopes, injected providers,
+missing resolver, retry, duplicate access, two disposal failures and
+81 paired routes. SPARC build and guest verification remain pending.

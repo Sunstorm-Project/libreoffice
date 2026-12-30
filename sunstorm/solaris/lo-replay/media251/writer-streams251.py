@@ -31,10 +31,20 @@ def items(text):
 def writer(text):
     # Column widths and brush export also use the shared twip converter.
     # Only the two dedicated side streams can omit the complete group.
-    return once(text,'    InitItemExport();','''    const SvXMLExportFlags modifiers = SvXMLExportFlags::OASIS | SvXMLExportFlags::PRETTY;
-    const SvXMLExportFlags stream = nExportFlags & ~modifiers;
-    if (stream != SvXMLExportFlags::META && stream != SvXMLExportFlags::SETTINGS)
-        InitItemExport();''')
+    gate = """    const SvXMLExportFlags modifiers = SvXMLExportFlags::OASIS | SvXMLExportFlags::PRETTY;
+    const SvXMLExportFlags stream = FLAGS & ~modifiers;
+    const bool sideStream = stream == SvXMLExportFlags::META || stream == SvXMLExportFlags::SETTINGS;
+"""
+    text = once(text,'    InitItemExport();',gate.replace('FLAGS','nExportFlags') +
+                '    if (!sideStream)\n        InitItemExport();')
+    # Keep Writer's filter name and persistence-aware helpers for document
+    # streams. Metadata and settings use the shared demand path.
+    anchor = '    rtl::Reference<SvXMLGraphicHelper> xGraphicStorageHandler;'
+    text = once(text, anchor, gate.replace('FLAGS','getExportFlags()') + anchor)
+    for getter in ('GraphicStorageHandler', 'EmbeddedResolver'):
+        check = '!Get' + getter + '().is()'
+        text = once(text, check, '!sideStream && ' + check)
+    return text
 
 
 units = {'sw/source/filter/xml/'+name:fn for name,fn in

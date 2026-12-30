@@ -50,6 +50,10 @@ assert 'InitItemImport();' not in unit('xmlimp')
 assert unit('xmlitemi').index('if (!m_pTableItemMapper)') < unit('xmlitemi').index('InitItemImport();') < unit('xmlitemi').index('m_pTableItemMapper->setMapEntries')
 sw_exp = unit('xmlexp')
 sw_gate = sw_exp[sw_exp.index('    const SvXMLExportFlags modifiers ='):sw_exp.index('        InitItemExport();')]
+sw_resolvers = sw_exp[sw_exp.rindex('    const SvXMLExportFlags modifiers ='):
+                      sw_exp.index('    rtl::Reference<SvXMLGraphicHelper> xGraphicStorageHandler;')]
+for getter in ('GraphicStorageHandler', 'EmbeddedResolver'):
+    assert sw_exp.count('!sideStream && !Get'+getter+'().is()') == 1
 assert 'm_pTwipUnitConverter.reset(' in (src/'sw/source/filter/xml/xmliteme.cxx').read_text()
 draw = runpy.run_path(str(here/'draw-streams251.py'))
 with tempfile.TemporaryDirectory() as dest:
@@ -106,6 +110,11 @@ bool writerTable(SvXMLExportFlags nExportFlags) {
         return true;
     return false;
 }
+bool writerResolvers(SvXMLExportFlags flags) {
+    auto getExportFlags = [flags]{return flags;};
+"""+sw_resolvers+"""
+    return !sideStream;
+}
 void drawSetup(SvXMLExportFlags flags,bool styles,bool pages) {
     auto getExportFlags = [flags]{return flags;};
 """+draw_gate+"""
@@ -136,6 +145,7 @@ int main(){
         const bool styles = stream!=1 && stream!=64;
         assert(builds==styles);
         assert(writerTable(static_cast<SvXMLExportFlags>(i))==styles);
+        assert(writerResolvers(static_cast<SvXMLExportFlags>(i))==styles);
         drawSetup(static_cast<SvXMLExportFlags>(i),styles,stream!=64);
     }
 }

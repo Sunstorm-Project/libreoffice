@@ -115,3 +115,96 @@ with tempfile.TemporaryDirectory() as temp:
                    input=code,text=True,check=True)
     subprocess.run([binary],check=True)
 print('ODF host checks passed for 192 cache combinations, numeric binding and URI factory placement')
+
+assert trial.count('mpImpl->graphicHandler(') == 3
+assert trial.count('mpImpl->objectResolver(') == 2
+assert trial.count('mxGraphicStorageHandler->') == trial.count('mxEmbeddedResolver->') == 0
+assert trial.index('resolvers(mpImpl->stream)') < trial.index('mxHandler->startDocument();')
+assert trial.index('mxHandler->endDocument();') < trial.index('resolvers.close();')
+scope = trial[trial.index('    struct StreamResolvers'):trial.index('    // Non-style streams')]
+fixture = """
+#include <cassert>
+#include <memory>
+#define SAL_WARN(a,b) ++warnings
+const char16_t* operator""_ustr(const char16_t* s, std::size_t) { return s; }
+int warnings, created[2], disposed[2];
+bool failClose, missing;
+struct Provider {
+    int id;
+    explicit Provider(int i): id(i) { ++created[id]; }
+    void dispose() { ++disposed[id]; if (failClose) throw id; }
+    std::shared_ptr<Provider> createInstance(const char16_t*) {
+        return missing ? nullptr : std::make_shared<Provider>(1);
+    }
+};
+namespace uno {
+enum Query { UNO_QUERY_THROW };
+struct RuntimeException { explicit RuntimeException(const char16_t*) {} };
+template<class T> struct Reference {
+    std::shared_ptr<T> p;
+    Reference() = default;
+    Reference(std::shared_ptr<T> obj): p(obj) {}
+    Reference(const Reference& r, Query q) { set(r.p,q); }
+    void set(std::shared_ptr<T> obj, Query) { if (!obj) throw 7; p=obj; }
+    bool is() const { return bool(p); }
+    void clear() { p.reset(); }
+    T* operator->() const { return p.get(); }
+};
+}
+namespace lang { using XComponent=Provider; using XMultiServiceFactory=Provider; }
+namespace document { using XGraphicStorageHandler=Provider; using XEmbeddedObjectResolver=Provider; }
+namespace frame { using XModel=Provider; }
+enum class SvXMLGraphicHelperMode { Write };
+struct SvXMLGraphicHelper {
+    static auto Create(void*, SvXMLGraphicHelperMode) { return std::make_shared<Provider>(0); }
+};
+struct Impl {
+""" + scope + """
+};
+int main() {
+    Impl impl;
+    using Scope = Impl::StreamResolvers;
+    uno::Reference<Provider> none, supplied(std::make_shared<Provider>(0));
+    created[0]=0;
+    assert(!impl.graphicHandler(none).is() && !impl.objectResolver(none,none).is());
+    for (int i=0;i<2;++i) {
+        Scope stream(impl.stream);
+        assert(impl.graphicHandler(supplied).p==supplied.p);
+        assert(impl.objectResolver(supplied,none).p==supplied.p);
+        stream.close();
+    }
+    assert(!impl.stream && !created[0] && !created[1] && !disposed[0]);
+    for (int i=1;i<=2;++i) {
+        Scope stream(impl.stream);
+        missing=true;
+        try { impl.objectResolver(none,supplied); assert(false); } catch (int n) { assert(n==7); }
+        missing=false;
+        for (int j=0;j<3;++j) {
+            assert(impl.objectResolver(none,supplied).is());
+            assert(impl.graphicHandler(none).is());
+        }
+        { Scope nested(impl.stream); assert(impl.stream==&nested); }
+        assert(impl.stream==&stream && created[0]==i && created[1]==i);
+        stream.close();
+        assert(!impl.stream && disposed[0]==i && disposed[1]==i);
+    }
+    failClose=true;
+    for(int n: {0,9}) {
+        try {
+            Scope stream(impl.stream);
+            impl.graphicHandler(none);
+            impl.objectResolver(none,supplied);
+            if (n) throw n;
+            stream.close();
+            assert(false);
+        } catch (int error) { assert(error==n); }
+    }
+    assert(!impl.stream && warnings==3 && disposed[0]==4 && disposed[1]==4);
+}
+"""
+with tempfile.TemporaryDirectory() as temp:
+    binary = Path(temp)/'resolvers'
+    subprocess.run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-x','c++','-','-o',binary],
+                   input=fixture,text=True,check=True)
+    subprocess.run([binary],check=True)
+print('ODF export resolver ownership, first use, overrides, retries and failure cleanup passed')
