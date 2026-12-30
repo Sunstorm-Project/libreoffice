@@ -125,7 +125,7 @@ class Providers:
                     == (self.source/registry).read_bytes(), 'wrong office registry')
             for name in (registry,main,resident['core']):
                 put(name,(self.source/name).read_bytes())
-            for name in plan['inventory']():
+            for name in plan['libraries']():
                 rel = uno['program']/name
                 require(rel not in paths and not (out/rel).is_symlink(),rel)
                 with (out/rel).open('xb') as stream:
@@ -153,7 +153,7 @@ def collect(link, links, dest):
         root = Path(scratch)/'bundle'
         program = root/'program'
         (program/'services').mkdir(parents=True)
-        for name in (main,resident['core'],registry,*plan['inventory']()):
+        for name in (main,resident['core'],registry,*plan['libraries']()):
             shutil.copyfile(link/name,program/name)
         for mode in ('baseline',*uno['modes']):
             folder = root/'links'/mode
@@ -167,6 +167,11 @@ def collect(link, links, dest):
         for name in (main,'exec.map'):
             (work/name).symlink_to((link/name).resolve(strict=True))
         digest, rows = runpy.run_path(str(here/'class-map251.py'))['rows'](work)
+        objects = {str(obj) for _,_,obj,_ in rows}
+        require(not any('libharfbuzz-subset.a' in name for name in objects)
+                and any(name.endswith('/subset-client.o') for name in objects)
+                and any('libharfbuzz.a:' in name for name in objects),
+                'review shaping and subset ownership')
         with (work/'class.link').open('x') as stream:
             print(digest,'-',file=stream)
             for pos,size,obj,_ in rows:

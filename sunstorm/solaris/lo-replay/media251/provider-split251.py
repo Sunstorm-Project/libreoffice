@@ -7,6 +7,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 here = Path(__file__).resolve().parent
+fonts = runpy.run_path(str(here/'font-subset251.py'))
 core = runpy.run_path(str(here/'resident-core251.py'))
 require = core['require']
 prefix = core['prefix']
@@ -83,6 +84,10 @@ def partition(blob, groups):
     return result.replace(parser_xml, shared_parser)
 
 
+def libraries():
+    return (*inventory(),fonts['library'])
+
+
 def prepare(profile, linked, program, dest):
     groups = inventory()
     selected = {profile/obj for group in groups.values() for obj in group}
@@ -98,12 +103,22 @@ def prepare(profile, linked, program, dest):
             sorted(retained+list(moved))==core['interface'](program/registry),
             'incomplete service adapter')
     core['generate'](retained,dest)
+    # Keep the original archive position so shaping is resolved by the
+    # same libharfbuzz.a, with no second copy in the export provider.
+    archive = str(profile/fonts['subset'])
+    shaping = str(profile/fonts['core'])
+    require(body.count(archive)==body.count(shaping)==1 and body.index(archive)<body.index(shaping),
+            'review HarfBuzz archive order')
+    fonts['build'](profile,dest)
+    body[body.index(archive)] = str(dest/'subset-client.o')
     (dest/'body').write_text(''.join(x+'\n' for x in body if Path(x) not in selected))
     # The new executable must not reclaim an object through a linker selector.
     order = (linked/'order.ld').read_text().splitlines()
     generated = {linked/name:dest/name for name in ('entry.o','bind.o')}
     kept = []
     for line in order:
+        if archive in line:
+            continue
         path = Path(line.strip().split('(',1)[0])
         if path not in selected:
             if path in generated:

@@ -41,7 +41,15 @@ def boundaries(groups, rows, images):
             resident.add(name)
             if name in images:
                 pending.extend(images[name].needed)
+    fonts = plan['fonts']
+    lib = fonts['library']
+    require(lib in images and images[lib].soname==lib and images[lib].defs=={fonts['entry']},
+            'missing or incompatible subset provider')
+    require(images[lib].needed<=resident and not any(n.startswith('hb_') for n in
+            images[lib].refs | images[lib].weak_refs), 'unexpected subset engine dependency')
     for name,image in images.items():
+        require(lib not in image.needed and fonts['entry'] not in image.refs | image.weak_refs,
+                ('eager subset provider',name))
         require(not groups.keys() & image.needed, ('eager provider',name))
         if name in groups:
             require(image.needed <= resident, ('extra provider dependency',name,image.needed-resident))
@@ -58,6 +66,9 @@ def installed(program):
                 if stream.read(4)==b'\x7fELF':
                     images[path.name] = Image(path)
     boundaries(plan['inventory'](),plan['rows']((program/plan['registry']).read_bytes()),images)
+    data = (program/stage['main']).read_bytes()
+    require(all(plan['fonts'][key].encode()+b'\0' in data for key in ('library','entry')),
+            'unmatched desktop subset loader')
     return images
 
 

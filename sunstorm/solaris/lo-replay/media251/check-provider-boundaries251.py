@@ -42,7 +42,19 @@ def test(program):
     provider = copy.copy(images[module])
     provider.needed = provider.needed | {'liboptional-test.so'}
     reject('extra provider dependency',files={**images,module:provider})
-    print('Provider ownership, registry routing and ten rejection cases passed')
+    fonts = plan['fonts']
+    lib = fonts['library']
+    reject('missing or incompatible subset',files={k:v for k,v in images.items() if k!=lib})
+    broken = copy.copy(images[lib])
+    broken.defs = {'sst_hb_subset_v0'}
+    reject('missing or incompatible subset',files={**images,lib:broken})
+    broken = copy.copy(images[lib])
+    broken.refs = broken.refs | {'hb_font_create'}
+    reject('unexpected subset engine dependency',files={**images,lib:broken})
+    client = copy.copy(images['soffice.bin'])
+    client.weak_refs = client.weak_refs | {fonts['entry']}
+    reject('eager subset provider',files={**images,'soffice.bin':client})
+    print('Provider ownership, registry routing and fourteen rejection cases passed')
 
 
 if __name__=='__main__':
