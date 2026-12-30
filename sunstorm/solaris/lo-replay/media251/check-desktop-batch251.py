@@ -285,6 +285,11 @@ with TemporaryDirectory() as tmp:
             source=out/mode/units[key]
         else:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
+        if key == 'impedit2':
+            include = out/mode/'sources/config/include'
+            assert args.index('-I'+str(include)) < args.index('-I'+str(private/'inline'))
+            assert 'GetForEditEngine251()' in (include/'editeng/acorrcfg.hxx').read_text()
+            assert 'SvxAutoCorrCfg::GetForEditEngine251()' in source.read_text()
         if key == 'itemset':
             assert '-O2' in args and 'svl/source/items/itemset' in (here/'desktop-o2251.list').read_text().splitlines()
         assert ('-Os' in args)==(not stock and key not in ('ColorSets','txtimp','txtparae','tablestylesparser','xmlexp','itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter','lok','lokhelper','cairopixelprocessor2d'))

@@ -153,8 +153,9 @@ def sources(src, prior, out, archive, command_table):
                 language/'lngsvcmgr.cxx',tags)
             for name in ('lngsvcmgr.cxx','lngsvcmgr.hxx'):
                 desktop['copy'](language/name,generated/'language'/name)
-            engine = Path(runs['engine'])
-            desktop['copy'](config/engine,generated/'config'/engine)
+            # The shared AutoCorrect accessor is declared only in this overlay.
+            for rel in (Path(runs['engine']), Path('include/editeng/acorrcfg.hxx')):
+                desktop['copy'](config/rel,generated/'config'/rel)
             for name in ('sfxbasemodel.cxx','printhelper.hxx'):
                 rel = Path('sfx2/source/doc')/name
                 desktop['copy'](config/rel,generated/'config'/rel)
@@ -200,7 +201,7 @@ def sources(src, prior, out, archive, command_table):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+18+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+19+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
