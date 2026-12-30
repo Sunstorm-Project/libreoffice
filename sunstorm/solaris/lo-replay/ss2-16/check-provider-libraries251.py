@@ -52,6 +52,23 @@ def mounted(base):
     trace.write_text(good)
     sample = snapshots(base,'calc',complete=True)
     assert len(sample)==3 and sample[0][-1]==sample[1][-1]
+    # Keep factory launches distinguishable even with an identical sequence
+    # of mounted providers. The actual launch and marker must agree.
+    new = base.with_name('calc-new')
+    for suffix in ('.maps','.txt','.offsets','.log'):
+        new.with_suffix(suffix).write_bytes(base.with_suffix(suffix).read_bytes().replace(
+            b'calc-reopen',b'calc-new'))
+    log = new.with_suffix('.log')
+    raw = log.read_bytes()+b'begin 600 calc-new.vmstat\r\n'
+    for target in (b'ods',b'private:factory/sdraw',b'private:factory/scalc?slot=1'):
+        log.write_bytes(raw.replace(b' ods ',b' '+target+b' '))
+        try:
+            snapshots(new,'calc',complete=True)
+        except ValueError:
+            continue
+        raise AssertionError(target)
+    log.write_bytes(raw.replace(b' ods ',b' private:factory/scalc '))
+    assert [s[2] for s in snapshots(new,'calc',complete=True)] == ['calc-new']*3
     package = dict.fromkeys(sample[0][-1]|sample[2][-1])
     changes = events(sample,package)
     assert changes['libxmlsecurity.so']==[2,1,1,'1-1@calc-reopen','3-4@calc-reopen']

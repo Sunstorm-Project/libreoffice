@@ -40,7 +40,7 @@ sleep 1
 python3 -c 'from PIL import Image;import sys;im=Image.open(sys.argv[1]);assert any(im.getpixel((112,y))==(178,77,122) and im.getpixel((570,y))==(178,77,122) for y in (35,60))' "$vm/screen.ppm"
 python3 keys.py "$vm" $'mount -F lofs -o ro /cdrom/cdrom0 /mnt; cd /var/tmp; umask 077\n' 2
 
-python3 keys.py "$vm" "$mode SST251_SAMPLE_1S=1 SST251_UI_TRACE=1 PIPE251=1 /bin/ksh /mnt/office-run.sh draw &"$'\n' 2
+python3 keys.py "$vm" "$mode SST251_SAMPLE_1S=1 SST251_UI_TRACE=1 PIPE251=1 /bin/ksh /mnt/office-run.sh fixture-draw &"$'\n' 2
 sleep 66
 python3 mouse.py "$vm" wait1; sleep 1
 magick "$vm/screen.ppm" -crop 790x25+180+27 -scale 300% png:- | tesseract stdin stdout --psm 7 2>/dev/null

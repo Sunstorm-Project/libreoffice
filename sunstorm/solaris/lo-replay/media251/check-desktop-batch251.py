@@ -56,8 +56,15 @@ def compare_recovery(out,root):
 def compare_loader(out,root):
     unit = 'changed/framework/source/loadenv/loadenv.cxx'
     old,new = [(out/mode/unit).read_text() for mode in ('control','trial')]
-    transform = runpy.run_path(str(here/'load-arguments251.py'))['transform']
-    assert new==transform(old)
+    loader = runpy.run_path(str(here/'load-arguments251.py'))
+    assert new==loader['transform'](old)
+    guard = loader['new_document']
+    search = new.index('LoadEnv::impl_searchAlreadyLoaded()')
+    assert search < new.index(guard('m_aURL.Complete')) < new.index('xSupplier->getFrames()',search)
+    assert new.count('impl_searchRecycleTarget()')==old.count('impl_searchRecycleTarget()')>0
+    desktop = (out/'trial/changed/desktop/source/app/app.cxx').read_text()
+    start = desktop.index('OUString GetURL_Impl(')
+    assert start < desktop.index(guard('rName')) < desktop.index('smartRel2Abs(',start)
     assert old.count('comphelper::SequenceAsHashMap')==14
     assert new.count('comphelper::SequenceAsHashMap')==3
     assert new.count('providerValue251(')==7
@@ -66,7 +73,8 @@ def compare_loader(out,root):
         assert new.count(call)==old.count(call)>0
     code = new[new.index('template<typename Rows, typename T>'):new.index('comphelper::SequenceAsHashMap addModelArgs(')]
     fixture=root/'loader.cxx'
-    fixture.write_text((here/'check-load-arguments251.cxx').read_text().replace('@READERS@',code))
+    fixture.write_text((here/'check-load-arguments251.cxx').read_text()
+                       .replace('@READERS@',code).replace('@FACTORY@',guard('name')))
     subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-O1',
                     '-fsanitize=address,undefined','-fno-sanitize-recover=all',
                     fixture,'-o',root/'loader'],check=True)

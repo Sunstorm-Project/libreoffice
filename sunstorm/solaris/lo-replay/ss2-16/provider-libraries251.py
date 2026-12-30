@@ -60,6 +60,11 @@ def launch(base, app):
         steps = ['open',*phase['edits'][app],'home','down','back','save']
     elif base.name==app+'-reopen':
         steps = ['reopen','end'] if app=='writer' else ['reopen']
+    elif base.name==app+'-new':
+        policy = runpy.run_path(str(here/'launch-policy251.py'))
+        if policy['read'](base.with_suffix('.log'))[2]!='private:factory/s'+app:
+            raise ValueError((base,'wrong factory request'))
+        steps = ['new']
     else:
         raise ValueError((base,'unknown provider workload'))
     tags = [app+'-'+step for step in steps]

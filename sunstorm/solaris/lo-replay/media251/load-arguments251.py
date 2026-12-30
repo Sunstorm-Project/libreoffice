@@ -6,6 +6,12 @@ import runpy
 here = Path(__file__).resolve().parent
 pair = runpy.run_path(str(here.parent/'model-arguments.py'))['pair_reader']
 
+# These are the canonical File > New requests shipped by new-menu251.py.
+# Do not generalize to template paths, slots, queries or external factories.
+def new_document(url):
+    return '(' + ' || '.join(f'{url} == u"private:factory/s{app}"_ustr'
+                             for app in ('writer','calc','draw')) + ')'
+
 
 provider_reader = '''// Use the same duplicate-key and conversion rules as SequenceAsHashMap.
 // Never retain pointers into a model or provider reply across a UNO call.
@@ -36,6 +42,12 @@ T providerValue251(const uno::Any& reply, const OUString& name, T absent)
 
 def transform(text):
     once = runpy.run_path(str(here/'path-storage251.py'))['once']
+    # New has no existing document URL. The subsequent frame recycling
+    # decision (including the backing frame) still belongs to LoadEnv.
+    text = once(text, '''        (ProtocolCheck::isProtocol(m_aURL.Complete, EProtocol::PrivateObject ))
+        /*TODO should be private:factory here tested too? */''',
+                '''        (ProtocolCheck::isProtocol(m_aURL.Complete, EProtocol::PrivateObject )) ||
+        ''' + new_document('m_aURL.Complete'))
     anchor = 'comphelper::SequenceAsHashMap addModelArgs('
     text = once(text, anchor, provider_reader + anchor)
     # An explicit void macro mode still replaces the caller's value. A typed

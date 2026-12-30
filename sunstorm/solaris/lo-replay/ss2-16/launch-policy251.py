@@ -14,7 +14,9 @@ def record_for(log):
     if len(found)!=1:
         raise ValueError((log,'multiple launch records'))
     pos = found[0]
-    match = re.fullmatch(rb'launch251 (--nologo|--norestore) (fresh|initialize|reuse) (ods|odt|odg) ([1-9][0-9]*)(?: (private|system))?',lines[pos])
+    match = re.fullmatch(rb'launch251 (--nologo|--norestore) (fresh|initialize|reuse) '
+                         rb'(ods|odt|odg|private:factory/s(?:calc|writer|draw)) '
+                         rb'([1-9][0-9]*)(?: (private|system))?',lines[pos])
     if not match:
         raise ValueError((log,'invalid launch record'))
     flag, profile, ext, _ = [item.decode('ascii') for item in match.groups()[:4]]
@@ -165,7 +167,14 @@ if __name__=='__main__':
         row = record_for(Path(log))
         if service not in ('system','private') or not row or row[1]!=service:
             raise ValueError((log,'EGD service mode mismatch',service,row))
-    names = modules(Path(log),ext).keys()
+    if ext in {'private:factory/s'+app for app in ('calc','writer','draw')}:
+        # New has no mandatory import providers. Require plain module policy.
+        if any(line.startswith((b'MADV_RANDOM', b'module read hint'))
+               for line in Path(log).read_bytes().splitlines()):
+            raise ValueError((log,'unexpected module advice on new document'))
+        names = set()
+    else:
+        names = modules(Path(log),ext).keys()
     observed = [str(int(bool(value))) for value in (advice(Path(log)), providers & names, dependencies & names)]
     if len(requested) > 3 or requested + ['0']*(3-len(requested)) != observed:
         raise ValueError((log, 'advice mismatch', requested, observed))

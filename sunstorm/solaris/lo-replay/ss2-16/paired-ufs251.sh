@@ -57,6 +57,17 @@ case ${SST251_EXEC_RANDOM-0}:${SST251_MODULE_RANDOM-0} in
     *) exit 2 ;;
 esac
 ram=${SST251_CURVE_RAM:-16}
+new_only=0
+if [[ $# != 3 ]]; then
+    # Separate startup diagnostic. Keep the six-launch workload intact.
+    [[ $# == 4 && $4 == --new && $ram == 64 &&
+       ${SST251_PHASE_MARKS:-0} == 1 && ${SST251_REUSE_PROFILE:-0} == 0 &&
+       ${SST251_EXECUTED:-0} == 0 && ${SST251_ADDIN_PROBE:-0} == 0 &&
+       ${SST251_PROVIDER_MAPS:-0} != pages && -z $corrections &&
+       -z ${SST251_NAV_REFERENCE:-} && ${SST251_EXEC_RANDOM:-0} == 0 &&
+       ${SST251_DEP_RANDOM:-0} == 0 && ${SST251_MODULE_RANDOM:-0} == 0 ]] || exit 2
+    new_only=1
+fi
 case "$ram" in
     16) role=qualification ;;
     32|48) role=memory-development ;;
@@ -114,7 +125,7 @@ observe_input(){
     local phase=$1 action=$2 input=$3
     if [[ ${SST251_FRAME_CLOCK-0} == 1 ]]; then
         local delay=2
-        if [[ $phase == open || $phase == reopen ]]; then delay=37; fi
+        if [[ $phase == open || $phase == reopen || $phase == new ]]; then delay=37; fi
         if [[ $action == type_text ]]; then
             SST251_FRAME_PATH="$out-$phase.clock" python3 keys.py "$vm" "$input" "$delay"
         else
@@ -180,7 +191,8 @@ run_app(){
         : >"$out-$mode.offsets"
     fi
     arg=
-    if [[ $mode = reopen || $app = draw ]]; then arg=reopen; fi
+    if [[ $mode = new ]]; then arg=new
+    elif [[ $mode = reopen || $app = draw ]]; then arg=reopen; fi
     io "$mode-start" 0
     # The launcher already exports paint bands, language demand and disk
     # previews. Duplicating them overflows the SS2 terminal input line.
@@ -210,7 +222,9 @@ finish(){
            python3 "$media/metrics251.py" "$out-$mode.log" "$app-$sample.txt" "$out-$mode.txt" 2>"$out-$mode.err"; then
             if [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
                 python3 process-use251.py --check "$out-$mode" "${SST251_PROCESS_DETAIL-0}"
-                python3 launch-policy251.py "$out-$mode.log" "$recovery" "$profile" "$ext" "${SST251_EXEC_RANDOM-0}" "${SST251_MODULE_RANDOM-0}" "${SST251_DEP_RANDOM-0}" "$egd_mode"
+                local route=$ext
+                if [[ $mode == new ]]; then route=private:factory/s$app; fi
+                python3 launch-policy251.py "$out-$mode.log" "$recovery" "$profile" "$route" "${SST251_EXEC_RANDOM-0}" "${SST251_MODULE_RANDOM-0}" "${SST251_DEP_RANDOM-0}" "$egd_mode"
             fi
             if [[ $profile != fresh ]]; then
                 home=$(awk -v mode="$profile" '$1=="profile251" && $2==mode {print $3}' "$out-$mode.log" | tr -d '\r')
@@ -238,7 +252,7 @@ finish(){
     echo "Missing completed $mode metrics" >&2
     exit 4
 }
-if [[ ${SST251_CHECK_DEPTH:-0} == 1 ]]; then
+if [[ $new_only == 1 || ${SST251_CHECK_DEPTH:-0} == 1 ]]; then
     # Check the actual qualification display before starting disk counters.
     offset=$(wc -c <"$vm/serial.log")
     if [[ -n ${SST251_CURVE_RAM:-} ]]; then
@@ -255,8 +269,13 @@ if [[ ${SST251_CHECK_DEPTH:-0} == 1 ]]; then
         grep -Ei "^Memory size: +$ram +Megabytes" "$out-depth.txt"
     fi
 fi
-if [[ -n $maps && $app == calc ]]; then prepare_maps; fi
+if [[ -n $maps && ( $app == calc || $new_only == 1 ) ]]; then prepare_maps; fi
 type_text $'cd /var/tmp; umask 077; mount -F lofs -o ro /export/home/lo37 /mnt\n'
+if [[ $new_only == 1 ]]; then
+    run_app new
+    finish new
+    exit 0
+fi
 if [[ $app = draw ]]; then
     type_text $'cp /mnt/pages.odg draw.odg; chmod 600 draw.odg\n'
 fi

@@ -5,6 +5,28 @@ case ${SST251_RECOVERY_MODE-norestore} in
     normal) test "${OOO_DISABLE_RECOVERY+x}" != x || exit 2 ;;
     *) exit 2 ;;
 esac
+# Distinguish File > New from the reproducible file-import workload.
+# Only the latter needs a named, writable ODF before the first edit.
+case ${1-writer} in
+    writer|calc|draw) target=private:factory/s${1-writer} ;;
+    fixture-writer) fixture=blank.odt ;;
+    fixture-calc) fixture=blank.ods ;;
+    fixture-draw) fixture=blank.odg ;;
+    reopen)
+        test "$#" = 2 || exit 2
+        target=$2
+        test -f "$target" || { echo "Missing document: $target" >&2; exit 1; }
+        case "$target" in /*) ;; *) target=$PWD/$target ;; esac
+        ;;
+    version) ;;
+    *) exit 2 ;;
+esac
+if test "${1-writer}" != reopen; then test "$#" -le 1 || exit 2; fi
+sample=0
+if test "${SST251_PHASE_MARKS:-0}" = 1 || test "${SST251_SAMPLE_1S:-0}" = 1 ||
+   test "${SST251_PROCESS_DETAIL:-0}" = 1 || test "${SST251_LINGU_TRACE:-0}" = 1; then
+    sample=1
+fi
 umask 077
 ulimit -c 0
 d=/var/tmp/lo251.$$
@@ -54,9 +76,11 @@ fi
 export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
 export HOME=$state TMPDIR=$d SAL_USE_VCLPLUGIN=gen FONTCONFIG_FILE=/mnt/fonts.conf FONTCONFIG_PATH=/mnt
 cd "$d"
-echo "$d"
-uname -a
-swap -s || echo swap-report-status=$?
+if test "$sample" = 1; then
+    echo "$d"
+    uname -a
+    swap -s || echo swap-report-status=$?
+fi
 # The system service belongs to the administrator. Never create, stop or
 # replace it here. Use the same readiness probe as the private service.
 egd_mode=${SST251_EGD_MODE-private}
@@ -72,20 +96,18 @@ case "$egd_mode" in
     *) echo "Invalid SST251_EGD_MODE" >&2; exit 2 ;;
 esac
 if test "${1:-}" = version; then
-"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" --version
+    "$base/soffice.bin" "-env:UserInstallation=file://$state/profile" --version
+    exit 0
 fi
+case ${1-writer} in
+    fixture-*)
+        target=$d/$fixture
+        cp "/mnt/$fixture" "$target"
+        chmod 600 "$target"
+        ;;
+esac
 export SST251_CONCURRENCY=4 SAL_NO_XINITTHREADS=1
-case ${1:-writer} in
-  writer|version) target="$d/blank.odt";;
-  calc) target="$d/blank.ods";;
-  draw) target="$d/blank.odg";;
-  reopen) target="$2"; test -f "$target";;
-  *) exit 2;;
-esac
-case ${1:-writer} in
-  writer|version|calc|draw) cp "/mnt/${target##*/}" "$target"; chmod 600 "$target";;
-esac
-echo "$target"
+if test "$sample" = 1; then echo "$target"; fi
 # Keep the historical six-launch command reproducible. A normal run
 # omits the disable switch and uses the profile's recovery settings.
 case ${SST251_RECOVERY_MODE-norestore} in
@@ -101,24 +123,25 @@ fi
 if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
 "$base/soffice.bin" "-env:UserInstallation=file://$state/profile" "$@" "$target" >log 2>&1 &
 pid=$!
-echo pid=$pid
-if test "$egd_mode" = private && test "${SST251_PROCESS_DETAIL-0}" = 1; then
-    /mnt/watch251 "$pid" "$prng_pid" >process.log 2>watch.err &
-else
-    /mnt/watch251 "$pid" >process.log 2>watch.err &
-fi
-sampler=$!
-if test "${SST251_LINGU_TRACE:-0}" = 1; then
-    /bin/ksh /mnt/lingu-watch251.sh "$pid" "$target" &
-fi
-# The exercise parent already records system paging for the entire run.
-# Keep the short console sample for standalone diagnostics only.
-if test "${SST251_PARENT_VMSTAT:-0}" != 1; then
-    sleep 5
-    tail -5 log
-    vmstat 5 6 | tee "$d/startup.vmstat"
-    tail -5 log
-    tail -4 process.log
+if test "$sample" = 1; then
+    echo pid=$pid
+    if test "$egd_mode" = private && test "${SST251_PROCESS_DETAIL-0}" = 1; then
+        /mnt/watch251 "$pid" "$prng_pid" >process.log 2>watch.err &
+    else
+        /mnt/watch251 "$pid" >process.log 2>watch.err &
+    fi
+    sampler=$!
+    if test "${SST251_LINGU_TRACE:-0}" = 1; then
+        /bin/ksh /mnt/lingu-watch251.sh "$pid" "$target" &
+    fi
+    # The exercise parent already records system paging for the entire run.
+    if test "${SST251_PARENT_VMSTAT:-0}" != 1; then
+        sleep 5
+        tail -5 log
+        vmstat 5 6 | tee "$d/startup.vmstat"
+        tail -5 log
+        tail -4 process.log
+    fi
 fi
 wait "$pid" || {
     status=$?
@@ -144,7 +167,7 @@ if test "${SST251_PHASE_MARKS:-0}" = 1; then
     fi
     echo "launch251 $1 ${SST251_PROFILE_MODE:-fresh} ${target##*.} $pid $egd_mode" >/dev/cua/a
 fi
-if test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
+if test "$sample" = 1 && test "${SST251_PROFILE_MODE:-fresh}" != fresh; then
     test -s "$state/profile/user/registrymodifications.xcu"
     echo "profile251 $SST251_PROFILE_MODE $state" >/dev/cua/a
     for cache in "$state"/.cache/fontconfig/*; do

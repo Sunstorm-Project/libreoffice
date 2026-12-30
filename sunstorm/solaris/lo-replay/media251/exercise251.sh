@@ -68,15 +68,23 @@ if test "$1" = draw && test "${2:-}" = fixture; then
     run reopen "/var/tmp/$sample.odg"
     grep '^DRAW251 ' "lo251.$process/log" >/dev/cua/a || :
     uuencode "lo251.$process/process.log" "$sample.txt" >/dev/cua/a
+elif test "${2:-}" = new; then
+    # This is a distinct, untitled launch. There is no save destination.
+    test "$#" = 2 || exit 2
+    sample="$1-new"
+    run "$1"
+    uuencode "lo251.$process/process.log" "$sample.txt" >/dev/cua/a
 elif test "${2:-}" = reopen; then
     sample="$1-again"
     run reopen "/var/tmp/$1.$ext"
     uuencode "lo251.$process/process.log" "$1-again.txt" >/dev/cua/a
-else
+elif test "$#" = 1; then
     sample="$1-test"
-    run "$1"
+    run "fixture-$1"
     cp "lo251.$process/blank.$ext" "$1.$ext"
     chmod 600 "$1.$ext"
     uuencode "$1.$ext" "saved.$ext" >/dev/cua/a
     uuencode "lo251.$process/process.log" "$1-test.txt" >/dev/cua/a
+else
+    exit 2
 fi

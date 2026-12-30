@@ -53,6 +53,13 @@ template<typename T> void fields() {
     assert(providerValue251({rows},u"Absent",17)==17);
 }
 int main() {
+    const auto factory = [](OUString name) { return @FACTORY@; };
+    for (auto uri : {u"private:factory/swriter",u"private:factory/scalc",u"private:factory/sdraw"})
+        assert(factory(uri));
+    for (auto uri : {u"private:factory/swriter?slot=21053",u"private:factory/swriter/web",
+                     u"private:factory/scalc#Sheet1",u"private:factory/simpress",
+                     u"private:stream",u"file:///tmp/existing.odt",u""})
+        assert(!factory(uri));
     fields<beans::PropertyValue>();
     fields<beans::NamedValue>();
     assert(providerValue251({},u"Name",77)==77);

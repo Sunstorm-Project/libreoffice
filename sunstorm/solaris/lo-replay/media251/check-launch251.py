@@ -69,7 +69,12 @@ fi
 echo row
 echo "$$ 0" >watch.done''')
     script(base/'soffice.bin','''target="${!#}"
-test -s "$target" || exit 7
+case "$target" in
+    private:factory/swriter|private:factory/scalc|private:factory/sdraw)
+        test ! -e blank.odt && test ! -e blank.ods && test ! -e blank.odg || exit 7 ;;
+    --version) test "$#" = 2 || exit 7; echo version >> "$ROOT/events"; exit 0 ;;
+    *) test -s "$target" || exit 7 ;;
+esac
 case "$1" in -env:UserInstallation=file://"$HOME/profile") ;; *) exit 8;; esac
 case "${SST251_RECOVERY_MODE-norestore}" in
     norestore) test "$#" = 4 && test "$2" = --norestore && test "$3" = --nologo || exit 9 ;;
@@ -163,7 +168,7 @@ fi''')
         def switches():
             return [line.split()[:4] for line in (root/'policy').read_text().splitlines()]
         assert switches()==[['launch251','--norestore','fresh',ext]
-                            for ext in ('odt','odt','ods','ods','odg','odg','odt')]
+                            for ext in ('odt','odt','ods','ods','odg','odg','private:factory/swriter')]
         home=tmp/'lo251suite.1234'
         home.mkdir()
         normal=dict(env,SST251_RECOVERY_MODE='normal',SST251_SESSION_HOME=str(home))
@@ -219,3 +224,41 @@ fi''')
             assert not failed_log.exists()
             assert before == (root/'targets').read_bytes()
     print('Six launches, standalone diagnostics and failure propagation passed')
+    # Real New must work without the import fixtures. Conversely an explicitly
+    # requested file must never become an untitled document on failure.
+    for ext in ('ods','odt','odg'):
+        (media/('blank.'+ext)).unlink()
+    for app in ('writer','calc','draw'):
+        subprocess.run([media/'exercise251.sh',app,'new'],env=env,check=True,
+                       capture_output=True,timeout=8)
+        assert (root/'reports').read_text().splitlines()[-1] == app+'-new.txt'
+        assert switches()[-1]==['launch251','--norestore','fresh','private:factory/s'+app]
+    # An ordinary session must not require a diagnostic program or write a
+    # serial receipt. Use an existing relative path with whitespace too.
+    (media/'watch251').unlink()
+    samples=(root/'samples').read_bytes()
+    receipt=(root/'policy').read_bytes()
+    doc=tmp/'existing file.odt'
+    doc.write_text('existing')
+    for args,target in [([], 'private:factory/swriter'),
+                        (['writer'], 'private:factory/swriter'),
+                        (['calc'], 'private:factory/scalc'),
+                        (['draw'], 'private:factory/sdraw'),
+                        (['reopen',doc.name],str(doc))]:
+        subprocess.run([media/'office-run.sh',*args],env=unmarked,cwd=tmp,check=True,
+                       capture_output=True,timeout=8)
+        cwd,actual=(root/'targets').read_text().splitlines()[-1].split(' ',1)
+        if args and args[0]=='reopen':
+            assert Path(actual).is_absolute() and Path(actual).samefile(doc), (actual,target)
+        else:
+            assert actual==target, (actual,target)
+        assert not list(Path(cwd).glob('blank.*'))
+        assert not any((Path(cwd)/f).exists() for f in ('watch.err','process.log','watch.done'))
+    assert (root/'samples').read_bytes()==samples and (root/'policy').read_bytes()==receipt
+    before=(root/'targets').read_bytes()
+    subprocess.run([media/'office-run.sh','version'],env=unmarked,check=True,capture_output=True,timeout=8)
+    assert (root/'events').read_text().splitlines()[-1]=='version'
+    for args in (['reopen','missing.odt'],['reopen'],['fixture-draw'],['draw','bad'],['base'],['']):
+        result=subprocess.run([media/'office-run.sh',*args],env=unmarked,cwd=tmp,capture_output=True,timeout=8)
+        assert result.returncode and before==(root/'targets').read_bytes()
+    print('Untitled documents, optional monitoring, explicit files and missing inputs passed')

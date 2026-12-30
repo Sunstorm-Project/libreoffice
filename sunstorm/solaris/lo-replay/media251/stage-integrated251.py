@@ -433,11 +433,10 @@ def assemble(args, *, capture=None, wait_service=None, cached_tables=False):
         require(marker in prior.read_bytes() and marker not in args.compact_sal.read_bytes(),
                 'Review string diagnostics')
         selected[rel] = args.compact_sal
+    # The launcher and its workload must agree on new vs file-backed runs.
+    selected[Path('exercise251.sh')] = here/'exercise251.sh'
     if args.phase_watch:
         selected[Path('watch251')] = args.phase_watch
-        selected[Path('exercise251.sh')] = here/'exercise251.sh'
-    else:
-        selected[Path('exercise251.sh')] = args.support/'exercise251.sh'
     if args.installed_fonts:
         require(args.font_cache and args.graphics_calls and args.phase_watch,
                 'installed fonts require the setup utility, graphics link and workload trace')

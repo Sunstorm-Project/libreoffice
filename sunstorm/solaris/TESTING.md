@@ -29449,3 +29449,51 @@ these numbers. They cannot prove service creation or unloading. Sampled
 process CPU summed to 38,963 ms versus 41,030. The single comparison
 covers multiple changes. Neither repeatable speedup nor a multi-MiB
 working-set reduction is established. No low-memory or physical run.
+
+### 658 — Untitled startup and explicit document import
+
+The previous standalone office-run.sh copied blank.odt, blank.ods or
+blank.odg to a temporary directory and opened that named file. The
+historical paired driver consequently measures ODF import for Calc
+and Writer and loads pages.odg for Draw. Keep all three as file
+workloads. Their startup numbers cannot represent File > New.
+
+The ordinary writer, calc and draw commands now give the desktop the
+same private:factory/swriter, private:factory/scalc and private:factory/sdraw
+URLs as the installed New menu. No argument selects Writer. Only those
+three literal URLs bypass filesystem resolution and the already-open
+document scan. Keep frame recycling, type and filter selection, default
+templates, model initialization and interaction handlers in the normal
+loader. A configured template can still trigger a real import. Use
+reopen PATH for a file. A missing file must fail. With an untitled
+document the first save needs a destination.
+
+The launcher samples only when phase marks, one-second sampling,
+process detail or linguistic diagnostics are requested. The ordinary
+launcher keeps the entropy service lifecycle and office exit checks.
+The exercise driver explicitly requests fixture-writer, fixture-calc
+or fixture-draw when it needs a named copy, and the historical Draw
+UI comparison requests fixture-draw. Keep the launcher and driver
+from the same revision on all media.
+
+For the next integrated 64 MiB diagnostic, run from ss2-16 with a
+fresh private overlay, capped disk and focused CDE terminal per app.
+
+    SST251_CURVE_RAM=64 SST251_PHASE_MARKS=1 SST251_PROCESS_DETAIL=1 \
+        SST251_PROVIDER_MAPS=1 bash paired-ufs251.sh VM APP OUTPUT --new
+
+Use calc, writer or draw for APP. This separate startup and close
+probe records the factory URL, 8-plane display, menu, frame, process
+samples, disk counters and periodic pldd lists. Use maps=0 for timing.
+Do not use the page observer. The six-launch comparison still requires
+the file-backed edit, scroll, save and reopen probes. A factory request
+alone does not prove which services ran or which pages stayed resident.
+
+Host checks passed with check-launch251.py, check-desktop-batch251.py,
+check-suite-stage251.py and check-provider-libraries251.py. The launcher
+fixtures exercise all three factories with no blank files, standalone
+use without watch251, paths with spaces, missing files, invalid requests,
+version only, marked imports, profiles and failure reports. Synthetic
+mapping checks reject file and incorrect factory launch records. The
+657 phase report reproduced byte for byte. SPARC build, visible
+untitled documents, first Save As and resource impact remain unverified.

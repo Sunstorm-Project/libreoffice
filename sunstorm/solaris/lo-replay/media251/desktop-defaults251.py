@@ -26,6 +26,11 @@ def settings(text, signature, expected, body):
 
 def desktop(text):
     text = runpy.run_path(str(Path(__file__).with_name('recovery-demand251.py')))['desktop'](text)
+    # The three canonical factories are already absolute. They do not
+    # require path conversion or an osl::DirectoryItem lookup.
+    factory = runpy.run_path(str(Path(__file__).with_name('load-arguments251.py')))['new_document']
+    marker = '    // if rName is a vnd.sun.star.script URL do not attempt to parse it'
+    text = once(text, marker, '    if (' + factory('rName') + ')\n        return rName;\n\n' + marker)
     # This virtual hook is also called on later system settings changes.
     return settings(text,'void Desktop::OverrideSystemSettings( AllSettings& rSettings )',
                     ['Window::Drag','Menu::FollowMouse','Menu::ShowIconsInMenues',

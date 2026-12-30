@@ -73,7 +73,7 @@ def report(vm, app, mode, marked=False, folder=None, *, emit=print, exit_samples
         if corrections:
             names.extend(['correction-first','correction-repeat'])
         names.extend(['home', 'down', 'back', 'save'])
-    elif app == 'writer':
+    elif mode == 'reopen' and app == 'writer':
         names.append('end')
     tags = [app + '-' + name for name in [mode+'-start', *names, mode+'-exit']]
     records = [(key, list(group)[-1][1]) for key, group in
@@ -120,12 +120,15 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('vm', type=Path)
     p.add_argument('--apps', nargs='+', choices=tuple(edits), default=list(edits))
-    p.add_argument('--modes', nargs='+', choices=('open','reopen'), default=['open','reopen'])
+    p.add_argument('--modes', nargs='+', choices=('open','reopen','new'), default=['open','reopen'])
     p.add_argument('--marked', action='store_true')
     p.add_argument('--folder',type=Path)
     p.add_argument('--curve-ram', type=int, choices=(16,32,48,64), default=16)
     p.add_argument('--corrections', action='store_true')
     args = p.parse_args()
+    if 'new' in args.modes and (args.modes != ['new'] or args.curve_ram != 64
+                                or not args.marked or args.corrections):
+        p.error('new requires a separate marked 64 MiB run')
     if args.corrections and (args.apps != ['writer'] or not args.marked):
         p.error('--corrections requires a separate marked Writer run')
     if args.folder and len(args.apps)!=1:
