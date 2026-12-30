@@ -29,7 +29,8 @@ wrapper = api['wrapper']((xml/'xmlwrap.cxx').read_text())
 assert wrapper.index('rDoc.CreateAllNoteCaptions();') < wrapper.index('if (rDoc.GetDrawLayer())') < wrapper.index('xDPS->getDrawPages()')
 assert wrapper.count('xmloff::FixZOrder(')==1
 assert writer.index('pSharedData.reset(new ScMySharedData(nTableCount));') < writer.index('if (pDoc && !pDoc->GetDrawLayer()') < writer.index('xDrawPageSupplier->getDrawPage()')
-assert writer.count('typeid(ScModelObj)')==2
+assert writer.count('typeid(model) == typeid(ScModelObj)')==1
+assert writer.count('isNativeSheetModel(*GetModel().get())')==2
 for change, text in [(api['reader'],reader),(api['writer'],writer),(api['wrapper'],wrapper)]:
     try:
         change(text)

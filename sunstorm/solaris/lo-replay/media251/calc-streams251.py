@@ -69,13 +69,20 @@ def writer(text):
     text = once(text,tracking,'    if (xScPropHdlFactory.is())\n    '+tracking)
     # Keep the sheet count and shared ranges. A sheet page query calls
     # MakeDrawLayer even if no shapes, forms or notes exist.
+    marker = 'void ScXMLExport::CollectSharedData(SCTAB& nTableCount, sal_Int32& nShapesCount)'
+    text = once(text,marker,'''static bool isNativeSheetModel(const css::frame::XModel& model)
+{
+    return typeid(model) == typeid(ScModelObj);
+}
+
+'''+marker)
     shared = '    pSharedData.reset(new ScMySharedData(nTableCount));'
     count = text.index('    nTableCount = xIndex->getCount();')
     index = text.index(shared,count)
     loop = text.index('    for (SCTAB nTable = 0; nTable < nTableCount; ++nTable)',index)
     if 'ScDocument* pDoc = GetDocument();' not in text[index:loop]:
         raise ValueError('review shape collection')
-    text = text[:loop]+'''    if (pDoc && !pDoc->GetDrawLayer() && typeid(*GetModel().get()) == typeid(ScModelObj))
+    text = text[:loop]+'''    if (pDoc && !pDoc->GetDrawLayer() && isNativeSheetModel(*GetModel().get()))
         return;
 
 '''+text[loop:]
@@ -83,7 +90,7 @@ def writer(text):
     # named table. Other model implementations may supply their own.
     return once(text,'    SvXMLExport::ExportStyles_(bUsed);','''    const ScDocument* pStyleDoc = GetDocument();
     if (!pStyleDoc || pStyleDoc->GetDrawLayer() || !GetModel().is()
-        || typeid(*GetModel().get()) != typeid(ScModelObj))
+        || !isNativeSheetModel(*GetModel().get()))
         SvXMLExport::ExportStyles_(bUsed);''')
 
 
