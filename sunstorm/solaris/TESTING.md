@@ -28595,3 +28595,37 @@ matched. The external provider fixture retained its own list. The fixture
 uses provider and graphics doubles. Integrated linking, live provider
 overrides, storage rebinding, rendering, CPU and resident memory on
 Solaris still need verification.
+
+### 643 — Integrated locale, configuration and command images
+
+Use d994477be with the 637 reference kit and placement. Repeat the
+desktop links from 637 with the existing order.ld and pool permutation.
+No selector projection was needed. Verify both layouts and the class
+map, then seal the updated placement. The trial had 73,859 contributions
+with 5,865 moved and 19,518 constant groups with 18,087 moved. Rebuild
+the complete kit with this placement and use the 637 procedure for
+suite-batch251.py, provider-batch251.py and startup-batch251.py combined.
+
+The new kit manifest digest is
+a537c5ba9529b38e42573a7387ee887f0e415aab38e0f1c2058d2c4ea1117539.
+Compare the 24 returned bundle files with 637. Only soffice.bin and
+the class link, compressed constant map and checksum file in owners
+changed. Verify the ownership maps with constant-owners251.py. The
+split executable retained the same 16,453 symbol definitions checked
+by check-provider-split251.py and the same direct dependency set.
+All 13 provider binaries, the adapter, registry and helper links
+matched 637 byte for byte. Pin the complete tuple in provider-stage251.py.
+Run check-suite-stage251.py including the mismatched pair checks.
+
+Stage with suite-stage251.py using the reviewed bundle. Repeat the
+637 provider boundary, service bootstrap and observer checks. Compare
+both final trees with package-ufs251.py inventory and run verify from
+check-schema-sets251.py on the two installed registry directories.
+All passed. The 107 additional groups reconstructed the previous
+registry exactly. All 3,239 file paths and execute bits matched, 92
+files changed and the total size grew by 2,524 bytes. The 643 final
+SHA256SUMS digest is
+93e4074212fd6e08ac05f999b31a45adc5cf06ba06d90aab4ff13e23f1277af6.
+
+This is host staging of SPARC binaries. No new guest or hardware
+measurements are included. File size does not measure active memory.
