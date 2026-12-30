@@ -128,6 +128,8 @@ def verify_links(previous, current):
     ops = runpy.run_path(str(Path(__file__).with_name('stream-init251.py')))
     omitted = {('objects/'+path[:-4]+'.o','_GLOBAL__sub_I_'+Path(path).name)
                for path in sources if path not in optional and path not in ('tools/source/inet/hostfilter.cxx','vcl/source/window/DocWindow.cxx')}
+    # locale-discovery251 builds the installed language set on first lookup.
+    omitted.add(('objects/svl/source/numbers/zforlist.o', '_GLOBAL__sub_I_zforlist.cxx'))
 
     def read(root,mode):
         folder = root/'linked'/mode
@@ -139,9 +141,10 @@ def verify_links(previous, current):
     for mode in ('control','trial'):
         before, old_final = read(previous,mode)
         after, new_final = read(current,mode)
-        if (len(before)!=108 or len(after)!=91 or len(omitted)!=17
+        if (len(before)!=108 or len(after)!=90 or len(omitted)!=18
                 or set(before)-set(after)!=omitted or old_final!=new_final
                 or after!=[entry for entry in before if entry not in omitted]):
             raise ValueError(('review deferred desktop constructors', mode,
-                              sorted(set(before)-set(after))[:7],sorted(set(after)-set(before))[:7]))
-        print(mode,'seventeen startup constructors removed, retained order and destructors verified')
+                              sorted(set(before)-set(after)-omitted)[:7],
+                              sorted(omitted-(set(before)-set(after)))[:7],sorted(set(after)-set(before))[:7]))
+        print(mode,'eighteen startup constructors removed, retained order and destructors verified')
