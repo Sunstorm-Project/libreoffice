@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 708. Shared XML import and UCP property demand with the 700 observer.
+    ('7796e84380b4aa7729b8ef354426abd538b24f90004fd8a84307118d75e51bcf',
+     '79201ea4463719237cc08097a4be98d0ffccda0285ad9864a2982a692c5705ce',
+     '98ab78ee412d71e0b4baeb97010b3d099f7f062523dac3c558691e7978dedd42'):
+        'a2688b46acf38a2db59401848b2dcd9f00b22f38afccc54f6f5993aca2b15bb9',
     # 697 with the service recorder redirected to the dedicated sampler file.
     ('cea3b713ecaeb34f6685b39246fdd40d54c172da7a6560aee65954034daf5320',
      '6b995e4b22405921ce7d7232f1d56a8b905696c612498f5b4558d97f04c23f2a',

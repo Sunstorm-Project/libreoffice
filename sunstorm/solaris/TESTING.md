@@ -30731,3 +30731,37 @@ Its control and ordered ABI checks passed. Staging now recognizes the
 independently reviewed file pair. Copied receipts verified before
 removing the 705 and 707 container scratch trees. Final suite staging
 and runtime verification remain pending. No new guest or hardware data.
+
+### 708. Complete shared import and file provider diagnostic package
+
+Build d14630822 using suite-batch251.py prepare with the 707 placement
+and --trace-services. Kit 91 SHA256SUMS digest
+7796e84380b4aa7729b8ef354426abd538b24f90004fd8a84307118d75e51bcf.
+Run the integrated SPARC cross-build, provider-batch251.py and
+startup-batch251.py combined. Compared the 82 desktop rows, 15 editor
+rows, both pooled executables, document changes and split provider
+binaries with 707. Compared panel, watcher, startup providers, type
+inputs and registry overlay with 700. The only changed document output
+is ordered libucpfile1.so. The class ABI and eleven staged binary checks
+passed. Verified the complete transfer before deleting the duplicate
+archive and container scratch tree.
+
+Run check-suite-stage251.py, suite-stage251.py, check-provider-boundaries251.py,
+check-service-bootstrap251.py, ss2-16/check-provider-libraries251.py
+and check-launch251.py on the relevant recipes and final tree. Provider
+ownership and 14 rejection cases, bootstrap negatives, mounted lists,
+page interval handling and host launcher checks passed. Recomputed all
+3,247 file hashes and compared the path set with 700. Across all four
+staging phases only soffice.bin and libucpfile1.so changed executable
+code. Of 66 changed final files, the remaining 64 are relinked libraries.
+All three editor libraries and libvclplug_genlo.so have unchanged text
+and read-only data. Registered the package for the indexed palette and
+checked reference selection without changing expected pixels. Retired
+700's intermediate input and staging trees after comparison.
+
+Final SHA256SUMS digest
+0555dfd63d151d910172a0856b6a0a868e01b52e8b5b6d3c50569047ad7a1aed.
+The sum of installed file lengths increased by 8,636 bytes. This is a
+diagnostic build. No guest was started. The actual UcbStore and shape
+helper demand, save and reopen behavior, working set and paging still
+require integrated runtime verification.
