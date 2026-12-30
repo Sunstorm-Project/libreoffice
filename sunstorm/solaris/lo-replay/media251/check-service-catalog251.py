@@ -410,7 +410,7 @@ int main(){
         cold.reset();
         auto first=a->resolve(owner);
         assert(first->origin==1 && first==ix.first(owner,u"x") && ix.opened==1);
-        assert(first->singletons.empty() && first->services.empty());
+        assert(first->singletons.size()==3 && first->services.empty());
         assert(a->resolve(owner)==first && ix.opened==1);
         auto b=slots.at(u"Ω");
         assert(!b->value);
@@ -433,7 +433,7 @@ int main(){
         C::Pending251 prior;
         ix.contexts251([&](auto const&,auto const& value){assert(!prior);prior=value;});
         assert(ix.retire(u"first",nullptr,&reg));
-        assert(prior->value && prior->value->origin==1 && prior->value->singletons.empty());
+        assert(prior->value && prior->value->origin==1 && prior->value->singletons.size()==1);
         C::Pending251 held;
         ix.contexts251([&](auto const&,auto const& value){assert(!held);held=value;});
         assert(held && held!=prior && ix.opened==1);
@@ -509,8 +509,8 @@ int main(){
         assert(ix.first(owner,u"same")->origin==4);
     }
     {
-        // A direct open needs neither reverse list. Only the mutable
-        // singleton map needs the reverse singleton names.
+        // The service manager decides disposal before the first map
+        // expansion. Failure must leave the unopened owner retryable.
         // Provider metadata must survive failure, repeat enumeration and
         // catalog expansion, with exact XML order and duplicate aliases.
         D reg;
@@ -522,14 +522,16 @@ int main(){
         ix.append(u"com.sun.star.frame.Frame",C::Service);
         ix.append(u"Å",C::Service);
         ix.append(u"Å",C::Service);
-        auto live=ix.first(reg,u"factory");
-        assert(live && live->singletons.empty() && live->services.empty());
         OUString::failDecode=1;
-        try {ix.mirror251(reg);assert(false);}
+        try {ix.first(reg,u"factory");assert(false);}
         catch(std::bad_alloc const&) {}
-        assert(!OUString::failDecode && !ix.mirrored251 && reg.singletons.empty());
-        assert(live->singletons.empty() && live->services.empty());
+        assert(!OUString::failDecode && !ix.opened && !ix.mirrored251 && reg.singletons.empty());
+        auto live=ix.first(reg,u"factory");
+        assert(live && !live->isSingleInstance && live->singletons.size()==1);
+        assert(live->services.empty() && reg.singletons.empty());
+        auto alias=live->singletons.begin();
         ix.mirror251(reg);
+        assert(alias==live->singletons.begin());
         assert(live && live==reg.singletons.at(u"com.sun.star.util.theServiceDocumenter")[0]);
         assert(live->services.empty() && live->singletons.size()==1);
         assert(ix.first(reg,u"Å")==live && live->services.empty());

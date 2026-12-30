@@ -463,10 +463,14 @@ def catalog(program, collision=False):
         auto id = text(record251(begin).name);''')
     replace('std::move(symbol), row.single);', 'std::move(symbol), bool(row.single));')
     section('        for (Index i = row.first+1;', '        // The normal disposal walk',
-            '')
-    replace('    Entry open(Data& data, Index index) {', '''    // Every alias stays in the catalog. Decode only the list required
-    // by this consumer. Disposal walks active entries directly. Only
-    // the mutable singleton map and removal from it need reverse aliases.
+            '''        // shallDispose() also checks singleton membership for
+        // ordinary service requests. Publish it before returning the
+        // owner and never mutate that list behind a live caller.
+        if (row.hasSingleton)
+            entry->singletons = namesFor251(index, begin, Singleton, entry);
+''')
+    replace('    Entry open(Data& data, Index index) {', '''    // Leave unused owners in the catalog and defer reverse service
+    // names until enumeration. The singleton map itself stays lazy.
     Names namesFor251(Index index, Index begin, Kind kind, Entry const& entry) const {
         Names result;
         const Name idKey = record251(begin).name;
@@ -544,8 +548,6 @@ def catalog(program, collision=False):
             if (!rows[i].hasSingleton || rows[i].retired)
                 continue;
             auto entry = open(data, i);
-            if (entry->singletons.empty())
-                entry->singletons = namesFor251(i, firstSlot(i), Singleton, entry);
             for (const auto& name : entry->singletons)
                 values[name].push_back(entry);
         }

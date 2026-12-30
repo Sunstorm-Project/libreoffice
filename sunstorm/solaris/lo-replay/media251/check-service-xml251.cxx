@@ -112,6 +112,14 @@ void lifecycle251(Registry& catalog, Data& data, OUString const& file, std::size
         assert(catalog.opened==29 && data.singletons.empty());
         std::printf("repeat context bytes %zu all owners %zu reverse names %zu slots %zu\n",
                     repeatedContexts,live(),aliases,catalog.pending251.size());
+        // A normal service request must schedule disposal even if no
+        // singleton was requested and the reverse map was never built.
+        auto desktop=catalog.first(data,u"com.sun.star.frame.Desktop"_ustr);
+        assert(desktop && !desktop->isSingleInstance && desktop->shallDispose());
+        assert(desktop==named.at(u"com.sun.star.frame.theDesktop"_ustr)->resolve(data));
+        assert(data.singletons.empty());
+        for (auto const& factory : liveFactories)
+            assert(factory->resolve(data)->shallDispose());
         catalog.mirror251(data);
         assert(named.size()==data.singletons.size());
         for (auto const& [name, handle] : named)

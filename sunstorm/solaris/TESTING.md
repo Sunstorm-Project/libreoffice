@@ -27559,3 +27559,38 @@ directory as argument and again with the current recipes. The simulated
 passed the exact tail, process report, vmstat failure and prelaunch
 checks as well as all six host launches. This is a harness change.
 It does not establish the cause of the Writer failure or repair it.
+
+### 613–616 — Restore disposal of singleton providers opened as services
+
+613 repeated the 611 package and 16 MiB workload unchanged through
+the Writer failure. Retrieving the private log before halt showed an
+uncaught UNO RuntimeException. A diagnostic throw wrapper in 614 broke
+unwinding at startup. Discard that result. In 615 a SPARC tail transfer
+removed the wrapper frame before entering the real throw routine.
+That private Writer run reached the original exit 134. The message
+reported a missing com.sun.star.frame.XTerminateListener description.
+Using the matching unstripped desktop link and the executable load base
+0x10000, the exception came from Desktop::removeTerminateListener via
+linguistic::AppExitListener::Deactivate and DicList::~DicList during
+SpellCheckerDispatcher and SpellDummy_Impl destruction in __cxa_finalize.
+Neither diagnostic library is part of the package.
+
+The 606 assumption about reverse singleton names was wrong.
+Implementation::shallDispose checks isSingleInstance OR a nonempty
+singleton list. Desktop is registered both as a service and as theDesktop
+but lacks the single-instance flag. Deferring the list until mutation
+prevented the ordinary service path from retaining its disposal target.
+Decode this list only for the opened owner before publication. Leave
+other owners, reverse service names and the global singleton map lazy.
+No change to the context's handling of singleton requests.
+
+Run check-service-catalog251.py with kit57/uno508/program and Boost from
+workdir_for_build. The 611 catalog failed the first owner membership
+assertion. The revised synthetic registry passed, including failure and
+retry before publication. Run check-service-xml251.sh using the 362
+manager headers, the same registry and the generated 611 and 616
+managers. The real 611 Desktop failed the disposal check before map
+expansion. The 616 UNO batch passed that check, the provider comparison
+and the 26-unit SPARC build with the unchanged baseline. The isolated
+build again emitted two missing Git repository warnings. Host reverse
+name visits across 30 tickets are back to 32. Guest verification pending.
