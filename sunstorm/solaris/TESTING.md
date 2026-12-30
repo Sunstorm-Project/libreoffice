@@ -29112,3 +29112,44 @@ numeric value.
 All inputs reproduced across both packages. Three simulated renamed
 references passed. Nine simulated broken or unclean saves failed.
 Real guest saves and performance, and physical checks, remain pending.
+
+### 653 — ODF side streams across all three editors
+
+Use the 652 placement as the initial input. The first Draw trial failed
+because the complement of a combined flag expression used an o3tl wrapper
+with no deducible complement operator. The corrected version names an
+explicit SvXMLExportFlags value first. Build the desktop with 006fbc83a
+and use its verified placement at bed30c119 (only host checks changed).
+Both new Draw controls and all 61 preexisting desktop pairs matched.
+The independent editor build reproduced eight controls, including the
+original deferred Calc formula compiler, the private Writer XML import
+and export objects and the stock Writer XML item importer.
+
+Run from media251 with a path to the original LibreOffice source tree.
+
+    python3 -IB check-calc-streams251.py "$src"
+
+The host fixture uses upstream typed flag operators for every valid
+combination. Dedicated metadata and settings exports avoid constructing
+table and shape mappers. Draw still computes the recursive object count
+for metadata. Writer retains its width converter for all other streams.
+The test checks generated guards and source structure, including Calc
+mapper creation, reuse and retry after each of four constructor errors.
+It does not execute the SPARC export implementations.
+
+For the next untimed 64 MiB run, prepare inputs separately from the
+timing media. Save writable copies in the native editor, preserving the
+filenames. Make an edit outside the test objects to force a save. For
+Calc, leave the sheet with one populated cell. For Draw, leave the
+single group and both rectangles in place. Capture the saved files in
+a separate directory.
+
+    python3 -IB "$media/../ss2-16/odf-streams251.py" "$inputs" --seeds "$final/tree"
+    python3 -IB "$media/../ss2-16/odf-streams251.py" "$saved"
+
+Check the title and ApplyUserData=false setting in every output. Writer
+must retain the 8 cm table width and cell fills. Calc must report one
+sheet, one populated cell and zero objects. Draw must report three
+objects, including the group. The inputs deliberately claim 91 objects.
+Three synthetic outputs passed and twelve corrupted variants failed.
+These are host fixture checks only. Guest saves remain outstanding.
