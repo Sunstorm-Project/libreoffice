@@ -30493,3 +30493,22 @@ check-storage-demand251.py, check-writer-input251.py and
 check-desktop-batch251.py. Includes nested scopes, injected providers,
 missing resolver, retry, duplicate access, two disposal failures and
 81 paired routes. SPARC build and guest verification remain pending.
+
+### 696. Shared XML and Writer SPARC links
+
+Kit 86 at 930833463 reproduced all 81 desktop controls. Against 692,
+only xmlimp, xmlstyle and xmlexp changed in the desktop trial. Across
+the editor objects only Writer's xmlexp trial changed. All three editor
+links passed. The desktop ledger SHA256 is
+6b995e4b22405921ce7d7232f1d56a8b905696c612498f5b4558d97f04c23f2a.
+The pooled executable SHA256 before the provider split is
+a8390904eb463d06023568f5a9e3de7cb20a05a085091f52cd14c33c6e865990.
+All split shared libraries matched 692 byte for byte. Verified the
+placement, report and object ledgers before retiring the temporary build.
+
+For the desktop source comparison count the changed, sources and reader
+directories of each paired build with wc -lc. The 130 control inputs
+total 139161 lines and 6144781 bytes. The trial totals 151777 lines
+and 6142307 bytes. Generated AutoCorrect, menu and language data affect
+the line count. This is a subset against the archived desktop control,
+not a complete upstream comparison. No package or runtime result yet.
