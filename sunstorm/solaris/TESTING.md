@@ -29229,3 +29229,37 @@ native check and valid saved archives. Recheck an archived capture with
 Host simulations accepted seven transformed archives and rejected six
 bad captures. They do not validate guest editing or display fidelity.
 Keep these captures separate from the timed six-launch comparison.
+
+The independent desktop comparison reproduced all 63 control objects
+from 653. Only motif-builder251.o changed on the trial side. Refresh
+the desktop ordering using refresh-placement251.py finish. The common
+set has 73,478 selectors and eight changed slots. Use suite-batch251.py
+prepare with 529f066e3 and that placement. Kit manifest SHA256
+
+    f215a82f0640632b7000f78ff3ab31a3118e83b12b64ac16be2d831e5e7521c8
+
+Repeat the full suite and deferred provider builds as for 653. The
+desktop receipts and plugin reproduced the independent build. The ODF
+receipts and editor engines matched 653. After the split, 73,664 text
+spans and 39,036 constant spans passed. All 16,453 desktop exports,
+imports and dependencies matched 653. Only the executable and three
+owner files changed among the 24 returned files. Provider bundle SHA256
+
+    66839a7799dab55ababbfd9c40682182bd020ec4c944e408fce33438005522ce
+
+Apply the reviewed provider-stage251.py tuple and repeat suite staging.
+The assembly, provider boundaries, bootstrap and observer checks passed.
+The same 3,239 paths and execute bits were present. Among 66 changed
+digests only soffice.bin (+3,032 bytes) and libvclplug_genlo.so (+2,504)
+changed size. Final manifest SHA256
+
+    adde886a3fc1196d0095d9a6a15dad08ee7bebc914fd3422743aceacfecbbe86
+
+The standalone SPARC probe SHA256 was
+8213f136de44c8f0687ce932e6e69163a42e1019fc9eda0125c87d32d7e16beb.
+All 3,248 files including execute bits passed private ISO readback.
+Private manifest SHA256
+
+    9d729b4da6f4ff2b5e871a9fcb322ecaaa635556c4860780de97db64bb92b83e
+
+These are package checks. Runtime costs remain unmeasured for 654.
