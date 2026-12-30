@@ -18,10 +18,14 @@ prepare_maps(){
 collect_maps(){
     local name="$app-$mode" offset
     offset=$(wc -c <"$vm/serial.log")
-    type_text "cat maps251/$name maps251/$name.err >/dev/cua/a && echo done251 $name >/dev/cua/a"$'\n'
+    # Let the private observer record process exit before copying its file.
+    type_text "wait; cat maps251/$name maps251/$name.err >/dev/cua/a && echo done251 $name >/dev/cua/a"$'\n'
     for i in {1..30}; do
         tail -c "+$((offset+1))" "$vm/serial.log" >"$out-$mode.maps"
-        if grep -aq "^done251 $name" "$out-$mode.maps"; then return; fi
+        if grep -aq "^done251 $name" "$out-$mode.maps"; then
+            python3 -IB provider-libraries251.py --check "$out-$mode" "$app"
+            return
+        fi
         sleep 1
     done
     echo "Incomplete provider trace for $name" >&2

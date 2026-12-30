@@ -37,6 +37,72 @@ def test(base):
         raise AssertionError(bad)
 
 
+def mounted(base):
+    events = runpy.run_path(str(Path(__file__).with_name('provider-working-set251.py')))['events']
+    trace = base.with_suffix('.maps')
+    first = ('mounted251 37 /var/tmp/lo251.31\nsnapshot251 37 2 2 /var/tmp/lo251.31\n'
+             'list251 4\n/mnt/pipewake/libuno_sal.so.3\n/mnt/libreoffice/program/libsofficeapp.so\n'
+             '/mnt/libreoffice/program/../program/libsclo.so\n'
+             '/mnt/libreoffice/program/libxmlsecurity.so\nend251 37\n')
+    same = 'snapshot251 37 3 3 /var/tmp/lo251.31\nsame251 4\nend251 37\n'
+    last = first[first.index('snapshot251'):].replace('2 2 /','4 5 /').replace(
+        'libxmlsecurity','libsstgrid')
+    done = 'stopped251 37\ndone251 calc-reopen\n'
+    good = first+same+last+done
+    trace.write_text(good)
+    sample = snapshots(base,'calc',complete=True)
+    assert len(sample)==3 and sample[0][-1]==sample[1][-1]
+    package = dict.fromkeys(sample[0][-1]|sample[2][-1])
+    changes = events(sample,package)
+    assert changes['libxmlsecurity.so']==[2,1,1,'1-1@calc-reopen','3-4@calc-reopen']
+    assert changes['libsstgrid.so']==[1,1,0,'3-4@calc-reopen','-']
+    assert events(sample+sample,package)['libxmlsecurity.so'][:3]==[4,2,2]
+    for bad in [same+done, first+done.split('\n',1)[1], first+same.replace('31','32')+done,
+                first+same.replace('4','5')+done, good.replace('list251 4','list251 3'),
+                good.replace('libxmlsecurity','libsclo'),good.replace('mounted251 37','mounted251 73'),
+                good.replace('pipewake','old'),good.replace('libuno_sal','libsstgrid'),
+                good.replace('stopped251 37','stopped251 38'),good.replace('list251','same251'),
+                first.split('list251',1)[0]+'same251 4\nend251 37\n'+done]:
+        trace.write_text(bad)
+        try:
+            snapshots(base,'calc',complete=True)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+
+
+def guest_loop(root):
+    # Keep the loop, filename handling and serial encoding intact. Replace
+    # only Solaris process discovery, timing and pldd with deterministic input.
+    import ast
+    import subprocess
+    script = Path(__file__).with_name('provider-libraries251.ksh').read_text()
+    keyboard = ast.parse(Path(__file__).with_name('keys.py').read_text())
+    keys, = [ast.literal_eval(n.value) for n in keyboard.body if isinstance(n,ast.Assign)
+             and any(isinstance(t,ast.Name) and t.id=='k' for t in n.targets)]
+    assert all(c.isalnum() or c in keys for c in script)
+    assert max(map(len,script.splitlines()))<255
+    body = script[script.index('echo mounted251'):]
+    body = body.replace('while kill -0 $id 2>/dev/null','while test "$i" -le 3')
+    body = body.replace('/usr/proc/bin/pldd $id','cat fixture$i').replace('sleep 7','i=$((i+1))')
+    data = ('37: /mnt/libreoffice/program/soffice.bin\n/usr/lib/libc.so.1\n'
+            '/mnt/libreoffice/program/libsofficeapp.so\n/mnt/pipewake/libuno_sal.so.3\n'
+            '/mnt/libreoffice/program/../program/libsclo.so\n')
+    for i in range(1,4):
+        (root/f'fixture{i}').write_text(data+('/mnt/libreoffice/program/libxmlsecurity.so\n' if i==3 else ''))
+    (root/'process.log').write_text('header\nsample\n')
+    output = subprocess.check_output(['/bin/ksh','-ec',
+        'id=37;dir=/var/tmp/lo251.31;i=1\n'+body],cwd=root,text=True)
+    assert output.count('list251 ')==2 and output.count('same251 3')==1
+    base = root/'calc-reopen'
+    base.with_suffix('.maps').write_text(output+'done251 calc-reopen\n')
+    samples = snapshots(base,'calc',complete=True)
+    assert len(samples)==3 and samples[2][-1]-samples[0][-1]=={'libxmlsecurity.so'}
+
+
 with TemporaryDirectory() as root:
-    test(Path(root)/'calc-reopen')
-print('Matched guest PID, sample intervals, completion and library identity checks passed')
+    base = Path(root)
+    test(base/'calc-reopen')
+    mounted(base/'calc-reopen')
+    guest_loop(base)
+print('Host ksh observer loop and compressed mounted lists passed')

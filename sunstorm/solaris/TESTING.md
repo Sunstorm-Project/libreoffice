@@ -28407,3 +28407,38 @@ The executable grew by 2,480 bytes and the registry helper by 8,508,
 bringing total file bytes to 332,130,994. This development package
 has no new guest or physical measurements. Active memory, latency,
 paging and operation-specific loading remain unverified.
+
+### 638 — Distinguish package mappings from disk activity
+
+Use the 633 development workload with SST251_PROVIDER_MAPS=1. The
+observer records all mounted package libraries from pldd. A repeated
+list requires an exact cmp against the preceding observation. The host
+checks process identity, observation bounds, the launcher directory,
+list sizes, mounted adapter, pipewake SAL and completion. The observer
+is excluded from ordinary timing comparisons. Do not use a filtered
+633 trace as evidence of absence for other providers.
+
+    python3 -IB check-provider-libraries251.py
+    python3 -IB provider-working-set251.py FINAL CAPTURE
+
+The report checks the package manifest and UFS map against capture
+provenance. Desktop and editor scopes reflect transitive DT_NEEDED
+edges within that package. Other libraries may still be required by
+the operation. Entries and departures are observed transitions only.
+They do not identify constructors, short mappings between samples,
+physical residency or the cause of an unload. The process executable
+itself has no pldd counts. Disk columns are bytes including read-ahead.
+The interval between launches is excluded. The first and last markers
+identify the next checkpoint after the observation starts.
+
+Host ksh with simulated pldd output, count and transition tests passed.
+The historical 633 provider report reproduced byte for byte. The new
+report rejected that filtered trace and the mismatched 637 package.
+Using --disk-only with 632 and 633 produced 1,476 launch records with
+unavailable mapping fields. All six phase totals for each of 150
+previously tracked provider rows matched. The first Calc open read
+610,304 bytes of libi18npoollo.so, 526,336 of libconfigmgrlo.so and
+280,576 of libxmlsecurity.so. The first two were outside the package
+link closure, as was the third. Neither a service request nor a RAM
+cost follows from those totals. The new observer still needs a Solaris
+64 MiB session. No pressure or hardware run was made.
