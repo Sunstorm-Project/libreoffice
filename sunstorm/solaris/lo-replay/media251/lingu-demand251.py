@@ -98,14 +98,88 @@ code=code.replace(loop,loop+'\n        if (!(mask & (1u << k))) continue;')
 code=code.replace('        OUString const & aService = apServices[k];','''        OUString const & aService = apServices[k];
         if (std::getenv("SST251_LINGU_TRACE"))
             std::fprintf(stderr, "lingu251 discover %d\\n", k);''')
-# A notification can arrive before first use, including during discovery.
-# Let the first getter initialize all configured locales in that case.
-entries='    const uno::Sequence< OUString > aThesaurusListEntries( GetNodeNames( aThesaurusList ) );'
-notify='            if (lcl_SeqHasString( aThesaurusListEntries, aKeyText ))'
-assert code.count(entries)==code.count(notify)==1
-code=code.replace(entries,'').replace(notify,'''            if (!mxThesDsp.is())
-                continue;
-            if (lcl_SeqHasString( GetNodeNames( aThesaurusList ), aKeyText ))''')
+# Keep directory snapshots local to one service merge. Individual properties
+# still use the original ConfigItem and the language mutex. Normalize names
+# before membership checks because a configured key can be a locale alias.
+def change(old,new):
+    global code
+    if code.count(old)!=1:
+        raise ValueError('review service merge '+old[:60])
+    code = code.replace(old,new)
+
+
+configured = code.split('LngSvcMgr::getConfiguredServices(',1)[1].split('return aSvcImplNames;',1)[0]
+for service, branch, reader in [('SPELLCHECKER','SpellChecker','GetLangSvcList'),
+                                ('GRAMMARCHECKER','GrammarChecker','GetLangSvc'),
+                                ('HYPHENATOR','Hyphenator','GetLangSvc'),
+                                ('THESAURUS','Thesaurus','GetLangSvcList')]:
+    block = configured.split('if ( rServiceName == SN_'+service+' )',1)[1].split('else if',1)[0]
+    if ('u"ServiceManager/'+branch+'List"_ustr' not in block or
+            'aSvcImplNames = '+reader+'(aValues[0]);' not in block):
+        raise ValueError('review language property schema '+service)
+
+change('            Sequence< OUString > aCfgSvcs( getConfiguredServices( aService, aLocale ));',
+'''            Sequence< OUString > aCfgSvcs;
+            {
+                osl::MutexGuard guard251(GetLinguMutex());
+                OUString key251 = LanguageTag::convertToBcp47(aLocale);
+                if (!key251.isEmpty() && (key251 == rNodeName || lcl_SeqHasString(aNodeNames, key251)))
+                {
+                    auto values251 = GetProperties(Sequence<OUString>{aActiveList + "/" + key251});
+                    if (values251.hasElements())
+                        aCfgSvcs = (aService == SN_SPELLCHECKER || aService == SN_THESAURUS)
+                            ? GetLangSvcList(values251[0]) : GetLangSvc(values251[0]);
+                }
+            }''')
+change('            const OUString &rLastFoundList ,',
+       '            const OUString &rLastFoundList, const Sequence<OUString>& aNodeNames,')
+change('        Sequence< OUString > aNodeNames( rCfg.GetNodeNames(rLastFoundList) );\n','')
+change('        for (const Locale& rAvailLocale : aAvailLocales)',
+'''        if (!aAvailLocales.hasElements())
+            continue;
+        const auto lastNames251 = aCfg.GetNodeNames(aLastFoundList);
+        for (const Locale& rAvailLocale : aAvailLocales)''')
+change('lcl_GetLastFoundSvcs( aCfg, aLastFoundList , aCfgLocaleStr )',
+       'lcl_GetLastFoundSvcs( aCfg, aLastFoundList, lastNames251, aCfgLocaleStr )')
+
+# These sequences were overwritten unconditionally on every query. Keep the
+# shared class layout, but let only the caller retain the result.
+begin = code.index('    uno::Sequence< lang::Locale >  *pAvailLocales')
+end = code.index('    return aRes;',begin)
+if (any(code.count('aAvail'+kind+'Locales')!=1 for kind in ('Spell','Grammar','Hyph','Thes'))
+        or code[begin:end].count('GetAvailLocales(')!=1):
+    raise ValueError('review locale result ownership')
+code = code[:begin]+"""    if (rServiceName == SN_SPELLCHECKER || rServiceName == SN_GRAMMARCHECKER
+        || rServiceName == SN_HYPHENATOR || rServiceName == SN_THESAURUS)
+        aRes = GetAvailLocales(getAvailableServices(rServiceName, lang::Locale()));
+
+""" + code[end:]
+
+# The three private dispatchers read their entire current list at first
+# construction. Never create one merely to deliver a partial list. Writer
+# may already hold the shared proofreading iterator outside this manager.
+for label, dispatcher in [('SpellChecker','Spell'), ('GrammarChecker',None),
+                          ('Hyphenator','Hyph'), ('Thesaurus','Thes')]:
+    name = 'a'+label+'List'
+    entries = f'    const uno::Sequence< OUString > {name}Entries( GetNodeNames( {name} ) );'
+    notify = f'            if (lcl_SeqHasString( {name}Entries, aKeyText ))'
+    if code.count(entries)!=1 or code.count(notify)!=1:
+        raise ValueError('review linguistic notification '+label)
+    code = code.replace(entries, f'    std::optional<uno::Sequence<OUString>> {name}Entries;')
+    condition = ''
+    if dispatcher:
+        getter = 'Get'+label+'Dsp_Impl'
+        if (f'mx{dispatcher}Dsp = new ' not in code or
+            f'SetCfgServiceLists( *mx{dispatcher}Dsp );' not in code or
+            code.count(getter+'( false );')!=1):
+            raise ValueError('review private dispatcher ownership '+label)
+        condition = f'            if (!mx{dispatcher}Dsp.is())\n                continue;\n'
+        start = code.index('                '+getter+'( false );',code.index(notify))
+        code = code[:start]+code[code.index('\n',start)+1:]
+    code = code.replace(notify, condition + f"""            if (!{name}Entries)
+                {name}Entries.emplace(GetNodeNames( {name} ));
+            if (lcl_SeqHasString( *{name}Entries, aKeyText ))""")
+code = '#include <optional>\n'+code
 for method,service in [('getSpellChecker','SN_SPELLCHECKER'),('getHyphenator','SN_HYPHENATOR'),
         ('getThesaurus','SN_THESAURUS'),
         *[(name,'rServiceName') for name in ('getAvailableLocales','getAvailableServices','getConfiguredServices','setConfiguredServices')]]:

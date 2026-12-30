@@ -109,7 +109,8 @@ print('Host ksh observer loop and compressed mounted lists passed')
 
 
 def page_windows(base):
-    windows = runpy.run_path(str(Path(__file__).with_name('page-window251.py')))['windows']
+    api = runpy.run_path(str(Path(__file__).with_name('page-window251.py')))
+    windows = api['windows']
     trace = base.with_suffix('.maps')
     zero = ' 0 0 0 0' * 7
     good = ('pages251 37 4096\n'
@@ -135,6 +136,14 @@ def page_windows(base):
     assert windows(base,'calc',aliases,detail)[6][7:] == (12,4)
     assert len(detail)==2 and detail[0][-1].endswith('/libXm.so.3')
     assert detail[1][-1].endswith('/libc.so.1')
+    aliases['u',51].add('/usr/lib/libc.so')
+    mixed = extended.replace('6 u 51 2 1', '6 u 51 1 1\nfile251 1 7 u 51 1 0')
+    mixed = mixed.replace(' 3 2 3 1 0 0 0 0', ' 2 2 2 1 1 0 1 0')
+    trace.write_text(mixed)
+    ranked = list(api['owners'](base,'calc',aliases))
+    assert [row[4:8] for row in ranked] == [
+        (24,8,'group',0), (24,8,'u',51), (24,4,'group',0), (24,4,'p',51)]
+    assert ranked[1][-1] == '/usr/lib/libc.so|/usr/lib/libc.so.1'
     for before,after in [('44 51','45 51'),('6 p 51','6 - 51'),
                          ('file251 1','file251 2'),('6 p 51 1 0','6 p 51 2 0'),
                          ('file251 1 6 u 51 2 1\n','')]:

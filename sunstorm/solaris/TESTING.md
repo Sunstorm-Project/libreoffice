@@ -28859,3 +28859,61 @@ could read the boot messages but sometimes could not translate the
 kernel log address. There was no captured panic message. Do not infer
 a cause from the subsequent firmware trap. Keep all page observer
 runs separate from pressure and timing comparisons.
+
+### 650 — Language service lifetime and page accounting
+
+Rebuild desktop-batch251.py with the same 508 controls and prior recipes
+as 648. The manifest now includes objects/overlay/2215/lngsvcmgr.o.
+Compile it in sources/language with the original native flags and the
+extension listener guard. Keep the manager header identical in the two
+arms because the spell and hyphenation units include it too.
+
+A settings notification invalidates the relevant provider cache even
+when the private dispatcher has never been requested. For spelling,
+hyphenation and thesaurus, let the normal first getter read the entire
+current configuration. A shared proofreading iterator may exist in
+Writer already, so continue delivering grammar changes. Enumerate the
+affected list at most once per notification batch. Within one discovery
+pass reuse configured locale names and enumerate last-found names once
+only when available locales exist. Keep the per-locale value reads and
+canonical BCP 47 lookup. Name additions during a pass are visible on
+the next directory read. Explicit locale queries still ask providers
+for fresh data but no longer retain a second reference in the manager.
+
+Generate both desktop source trees and run from media251
+
+    python3 -IB check-lingu-demand251.py OUT/trial/sources/language/lngsvcmgr.cxx
+
+Host generation passed. The manifest matched 58 original control
+digests from 648 plus the archived SPARC manager object and rejected
+the shorter list. ASan and UBSan doubles passed 128 discovery and
+256 notification combinations, failure and retry, missing and changing
+properties, aliases and both service list formats. These are host
+checks. Reproduction by the cross-compiler, profile linkage and
+operation checks on Solaris remain pending.
+
+From ss2-16 use a verified inode inventory for the installed image
+
+    python3 -IB check-provider-libraries251.py
+    python3 -IB page-window251.py CAPTURE --inodes INODES --owners --launch calc-open
+
+Omit --launch to require all six complete launches. The explicit
+selector permits analysis of completed launches from an interrupted
+session. Combine spans by slice and inode within each interval. Count
+aliases once and retain unresolved references. Never add overlapping
+intervals or equate the referenced pages with RSS. The first 649 Calc
+interval after baseline covered 19,144 KiB over 5.029 seconds, including
+5,264 desktop, 2,232 Calc, 1,436 brk and 80 stack. The corresponding
+reopen interval covered 21,992 KiB. The host fixture passed including
+identical inode numbers on distinct slices, aliases, mixed mapping
+permissions and incomplete observations.
+
+On the 64 MiB SS2 use the 649 UFS image capped at 4 MiB/s. The private
+host diagnostic retained only the Solaris message ring after unlinking
+the shared memory file. In the page observer run Solaris reported a
+recursive mutex_enter on f0217e2c at f001611c during Writer save.
+The installed kernel maps these to sunm_mutex and sunm_pteload+0x10.
+The failed SCSI dump and reboot trap followed the panic. With page
+observation disabled the same package saved Writer and exited.
+This implicates the observation path but does not isolate the cause.
+Do not use PIOCOPENPD for ordinary suite validation or timing.

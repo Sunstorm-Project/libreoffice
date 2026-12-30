@@ -40,7 +40,7 @@ wrapper_stem = icons['wrapper']
 command_unit = icons['native']
 original_sources = {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
 
 
@@ -124,6 +124,15 @@ def sources(src, prior, out, archive, command_table):
             config = Path(scratch)/'config'
             subprocess.run([sys.executable,'-IB',recipes/'config-demand251.py','--sources',src,config],
                            check=True)
+            language = Path(scratch)/'language'
+            subprocess.run([sys.executable,'-IB',recipes/'lingu-demand251.py','--sources',src,language],
+                           check=True)
+            tags = language/'SmartTagMgr.cxx'
+            shutil.copyfile(src/'svx/source/smarttags/SmartTagMgr.cxx',tags)
+            runpy.run_path(str(recipes.parent/'extension-policy.py'))['adapt'](
+                language/'lngsvcmgr.cxx',tags)
+            for name in ('lngsvcmgr.cxx','lngsvcmgr.hxx'):
+                desktop['copy'](language/name,generated/'language'/name)
             for name in ('sfxbasemodel.cxx','printhelper.hxx'):
                 rel = Path('sfx2/source/doc')/name
                 desktop['copy'](config/rel,generated/'config'/rel)
@@ -162,7 +171,7 @@ def sources(src, prior, out, archive, command_table):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+15+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+16+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
@@ -180,7 +189,7 @@ def sources(src, prior, out, archive, command_table):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='f35611a8770a288f3f4c9488dc483efc3b783c116404466a92e9d92199a7f123':
+    if sha256(manifest.encode()).hexdigest()!='2875e3a651e939c1364b2f4d833d596ea4b3cfd32118754529a754d202cc57df':
         raise ValueError('desktop control set differs from 508')
 
 
@@ -252,7 +261,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
         if key not in changed:
             continue
         source = Path('sources')/file if file else Path('changed')/(stem+'.cxx')
-        split = stem not in stock and key != command_unit
+        split = stem not in stock and key not in (command_unit,'lngsvcmgr')
         if source != units[key] or key in selected or options.endswith('+split') != split:
             raise ValueError(('ambiguous profile input',name,source))
         selected[key] = name
@@ -263,6 +272,9 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
               for k in (icon_unit,form_unit)}
     if any(inventory[n][2]!='native+split' for n in native):
         raise ValueError('unexpected native compiler options')
+    if inventory[selected['lngsvcmgr']][2] != 'native':
+        raise ValueError('unexpected linguistic manager compiler options')
+    native[selected['lngsvcmgr']] = desktop['native_flags'](src,build,'lngsvcmgr')
     if inventory[selected[command_unit]][2] != 'native':
         raise ValueError('unexpected catalog compiler options')
     native[selected[command_unit]] = desktop['native_flags'](src,build,'command-index')
@@ -283,8 +295,9 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
             obj = root/name
             obj.parent.mkdir(parents=True,exist_ok=True)
             if name in native:
-                cwd = root/'sources'
-                args = [desktop['compiler'],*native[name],'-c',inventory[name][1],'-o',str(obj)]
+                source = root/'sources'/inventory[name][1]
+                cwd = source.parent
+                args = [desktop['compiler'],*native[name],'-c',source.name,'-o',str(obj)]
                 if inventory[name][2].endswith('+split'):
                     args.append('-ffunction-sections')
             else:

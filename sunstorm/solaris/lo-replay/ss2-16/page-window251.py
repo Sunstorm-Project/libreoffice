@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Report intervals of observed Solaris reference bits on a diagnostic guest."""
+from collections import Counter, defaultdict
 from pathlib import Path
 import runpy
 import sys
@@ -110,6 +111,33 @@ def windows(base, app, files=None, detail=None):
     return result
 
 
+def owners(base, app, files):
+    """Rank contributors within each interval. Never sum windows as unique pages."""
+    detail = []
+    summary = windows(base, app, files, detail)
+    by_window = defaultdict(Counter)
+    expected = Counter()
+    times = {}
+    for _, index, start, end, group, _, _, refs, _ in summary:
+        times[index] = (start, end)
+        expected[index] += refs
+        if group in groups[:6]:
+            by_window[index][('group', 0, group)] += refs
+    for _, index, _, mount, inode, refs, _, paths in detail:
+        # Fold executable and writable spans of the same file. Hard links
+        # share one inventory entry, even when more than one name is known.
+        by_window[index][(mount, inode, paths)] += refs
+    for index, total in expected.items():
+        counts = by_window[index]
+        if sum(counts.values()) != total:
+            raise ValueError(('unbalanced reference attribution', index))
+        if not total:
+            yield base.name, index, *times[index], 0, 0, '-', 0, 'no references'
+        for (mount, inode, name), refs in counts.most_common():
+            if refs:
+                yield base.name, index, *times[index], total, refs, mount, inode, name
+
+
 if __name__ == '__main__':
     if len(sys.argv) == 4 and sys.argv[1] == '--check':
         windows(Path(sys.argv[2]),sys.argv[3])
@@ -118,10 +146,18 @@ if __name__ == '__main__':
         parser = argparse.ArgumentParser()
         parser.add_argument('root', type=Path)
         parser.add_argument('--inodes', type=Path)
+        parser.add_argument('--owners', action='store_true')
+        parser.add_argument('--launch', choices=[app+'-'+mode for app in
+                            ('calc','writer','draw') for mode in ('open','reopen')])
         args = parser.parse_args()
         root = args.root
         files = inventory(args.inodes) if args.inodes else None
-        if files is not None:
+        if args.owners:
+            if not files:
+                parser.error('--owners requires --inodes')
+            print('launch','interval','start_ns','end_ns','interval_referenced_KiB',
+                  'owner_referenced_KiB','slice','inode','owner',sep='\t')
+        elif files is not None:
             print('launch','interval','group','slice','inode','referenced_KiB',
                   'modified_KiB','paths',sep='\t')
         else:
@@ -129,7 +165,14 @@ if __name__ == '__main__':
                   'referenced_KiB','modified_KiB',sep='\t')
         for app, folder in [('calc','results'),('writer','warm-writer'),('draw','warm-draw')]:
             for mode in ('open','reopen'):
+                base = root/folder/f'{app}-{mode}'
+                if args.launch and base.name != args.launch:
+                    continue
+                if args.owners:
+                    for row in owners(base,app,files):
+                        print(*row,sep='\t')
+                    continue
                 detail = [] if files is not None else None
-                summary = windows(root/folder/f'{app}-{mode}',app,files,detail)
+                summary = windows(base,app,files,detail)
                 for row in detail if files is not None else summary:
                     print(*row,sep='\t')
