@@ -124,6 +124,26 @@ def page_windows(base):
     trace.write_text(distinct.replace('6 3 2 0','6 0 2 0').replace('4 2 1 1','4 0 1 1'))
     row = windows(base,'calc')[0]
     assert row[2:] == (0,5000000000,'desktop',24,'NA',8,0)
+    aliases = {('p',44):{'/export/home/lo37/libreoffice/program/soffice.bin'},
+               ('u',51):{'/usr/lib/libc.so.1'},('p',51):{'/export/home/cde/lib/libXm.so.3'}}
+    extended = good.replace('pages251 37 4096','pages-by-file251 37 4096\nanchors251 44 51')
+    extended = extended.replace('window251 1 3 0 10','file251 1 6 p 51 1 0\n'
+                                'file251 1 6 u 51 2 1\nwindow251 1 3 0 13')
+    extended = extended.replace('4 2 1 1'+zero, '4 2 1 1'+' 0 0 0 0'*4+' 3 2 3 1'+' 0 0 0 0'*2)
+    trace.write_text(extended)
+    detail = []
+    assert windows(base,'calc',aliases,detail)[6][7:] == (12,4)
+    assert len(detail)==2 and detail[0][-1].endswith('/libXm.so.3')
+    assert detail[1][-1].endswith('/libc.so.1')
+    for before,after in [('44 51','45 51'),('6 p 51','6 - 51'),
+                         ('file251 1','file251 2'),('6 p 51 1 0','6 p 51 2 0'),
+                         ('file251 1 6 u 51 2 1\n','')]:
+        trace.write_text(extended.replace(before,after))
+        try:
+            windows(base,'calc',aliases,[])
+        except ValueError:
+            continue
+        raise AssertionError(before)
     for before,after in [('1 3 0 10','1 13 0 10'),('37 4096','38 4096'),('37 4096','37 0'),('1 3 0 10','1 1 0 10'),
                          ('1 3 0 10','2 3 0 10'),('1 3 0 10','1 3 0 11'),
                          ('6 3 2 0','6 3 7 0'),('4 2 1 1','4 0 0 0'),

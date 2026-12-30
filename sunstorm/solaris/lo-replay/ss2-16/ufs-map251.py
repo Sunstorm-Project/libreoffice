@@ -7,6 +7,9 @@ if not __debug__:
     raise RuntimeError('UFS checks require assertions')
 inventory = '--inventory' in sys.argv[2:]
 qcow = '--qcow2' in sys.argv[2:]
+inodes = '--inodes' in sys.argv[2:]
+if inodes and inventory:
+    raise ValueError('choose one inventory format')
 @contextmanager
 def source():
     if qcow:
@@ -39,12 +42,18 @@ def mounted(base,capacity):
         else:
             for i in range(2048**level):yield 0
     def walk(ino,path):
-        if ino in visited:return
-        visited.add(ino)
         group,i=divmod(ino,ipg)
         addr=base+(group*fpg+cgoff*(group&~cgmask)+iblk)*fsize+i*128
         mode,=unpack('H',addr)
         if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):return
+        if inodes and stat.S_ISREG(mode):
+            if path.startswith((prefix,'/export/home/cde/lib/','/usr/')):
+                if any(ch in path for ch in '\r\n\t'):
+                    raise ValueError(path)
+                print('u' if mount=='/usr' else 'p',ino,path,sep='\t')
+            return
+        if ino in visited:return
+        visited.add(ino)
         size,=unpack('Q',addr+8)
         assert size<=capacity
         pos=0
@@ -85,8 +94,8 @@ def mounted(base,capacity):
             verify.remove(name)
         for child in children:walk(*child)
     walk(2,mount)
-stage=None if inventory else Path(sys.argv[2])/'libreoffice/program'
-verify=set() if inventory else {'libsofficeapp.so','libsclo.so','libconfigmgrlo.so','libvclplug_genlo.so','soffice.bin'}
+stage=None if inventory or inodes else Path(sys.argv[2])/'libreoffice/program'
+verify=set() if inventory or inodes else {'libsofficeapp.so','libsclo.so','libconfigmgrlo.so','libvclplug_genlo.so','soffice.bin'}
 with source() as disk:
     assert unpack('H',508)==(0xdabe,)
     heads,sectors=unpack('HH',436)
@@ -95,6 +104,6 @@ with source() as disk:
         if i==2 or not count:continue
         base=cylinder*heads*sectors*512
         if unpack('H',142+4*i)==(3,):
-            if not inventory: print(base,count*512,0,'[swap]',sep='\t')
+            if not inventory and not inodes: print(base,count*512,0,'[swap]',sep='\t')
         else:mounted(base,count*512)
 assert not verify,verify

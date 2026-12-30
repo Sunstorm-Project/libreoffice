@@ -28685,3 +28685,34 @@ for the desktop, 2,236 for Calc and 10,284 for other executable mappings.
 Mapping permissions alone cannot distinguish code, data or shared pages.
 Peak watch RSS was 26,568 KiB. This partial run did not reach reopen.
 These are emulated observations, not a memory saving or hardware result.
+
+### 645 — Resolve page owners on the next integrated diagnostic image
+
+Build page-window251 as in 644. The new observer cross-linked against
+Solaris 2.5.1 libc alone, SHA256
+c62fe13c25e7f13ffdd7baef3fc756cc040ffaea56ee55316c4062df0a26ecd7.
+Use this with a new, independently reviewed diagnostic package. Leave
+the running 644 guest unchanged. Before starting the diagnostic overlay,
+verify the stopped package and backing disk hashes as in 633. Save the
+identity map alongside the disk receipt and verify its digest at analysis.
+
+    SST251_UFS_PREFIX=/export/home/lo37/ python3 -IB ufs-map251.py BASE --qcow2 --inodes > inodes.tsv
+    python3 -IB page-window251.py CAPTURE --inodes inodes.tsv > owners.tsv
+
+The detail rows partition only the last three groups in the ordinary
+window report. Never add them again to the totals. Sum records per
+interval by slice and inode. Multiple hard links share one identity.
+Report unresolved mappings as unidentified. The CDE libraries on this
+image live on /export/home alongside the installed suite. The /usr
+slice has independent inode numbers. Check both anchor files. A label
+identifies the original backing object, including possible private
+copies. New overlay files and reallocated inodes are outside the
+verified inventory. The live address and page snapshots are not atomic.
+Use only pages fully inside the reported process heap or stack bounds
+when the mapping lacks a kernel label.
+
+The 644 backing disk produced 16,441 file identities. The ordinary
+block map reproduced byte for byte and the installed file check passed.
+Run check-provider-libraries251.py for the two formats, overlapping inode
+numbers, damaged counts and incorrect anchors. These host checks and
+the earlier 644 Calc record passed. New probe execution is pending.
