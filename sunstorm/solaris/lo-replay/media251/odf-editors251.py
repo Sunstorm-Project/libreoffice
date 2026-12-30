@@ -21,11 +21,16 @@ units['sc'] += (reader,writer)
 units['sw'] += tuple(tables['units'])
 proofing = runpy.run_path(str(here/'draw-spelling251.py'))
 units['sd'] += (proofing['stem'],)
+models = runpy.run_path(str(here/'model-formats251.py'))
+for model in models['inputs']:
+    units[model.split('/')[0]] += (model,)
 item_reader = 'sw/source/filter/xml/xmlitemi'
 fixed = Path('/tmp/import249.RoippDLr/fixed')
 
 
 def original(private, stem):
+    if stem in models['inputs']:
+        return models['inputs'][stem][0]/(stem+'.o')
     if stem == proofing['stem']:
         return Path('/tmp/modules57/split')/(stem+'.o')
     if stem == reader:
@@ -73,19 +78,34 @@ def compile_editors(output, private):
         with (output/'changed'/(stem+'.cxx')).open('x') as stream:
             stream.write(adapt(source.read_text()))
 
+    models['validate_supplier'](src)
+    for stem in models['inputs']:
+        path = Path(stem+'.cxx')
+        target = output/'changed'/path
+        target.parent.mkdir(parents=True,exist_ok=True)
+        with target.open('x') as stream:
+            stream.write(models['transform'](stem,(src/path).read_text()))
+
     def compile_pair(stem):
         module = stem.split('/')[0]
-        split = module=='sd' or stem in (reader,writer,'sw/source/filter/xml/xmlimp')
+        split = stem in models['inputs'] or module=='sd' or stem in (reader,writer,'sw/source/filter/xml/xmlimp')
         unit = (stem, None, 'stock+split' if split else 'stock')
         prior = original(private,stem)
         hashes = [sha256(prior.read_bytes()).hexdigest()]
+        if stem in models['inputs'] and hashes[0]!=models['inputs'][stem][1]:
+            raise ValueError(('review document model input',stem))
         if stem==proofing['stem'] and hashes[0]!='b5ef1a1968bca719b9fc199f29f05dbb45b5e634ff5df80ed0222693e19a69a8':
             raise ValueError('review split Draw proofing input')
         for mode in ['control','trial']:
             new = output/mode/(stem+'.o')
             new.parent.mkdir(parents=True,exist_ok=True)
-            overlay = None if stem in (reader,item_reader,proofing['stem']) else private/'normal'
+            overlay = None if stem in (reader,item_reader,proofing['stem'],models['writer']) else private/'normal'
             flags = types['command'](table,src,build,None,unit,new,overlay)
+            if stem in models['inputs']:
+                flags.insert(1,'-I'+str(models['lengths']/'patched/include'))
+                if stem == models['writer']:
+                    flags[2:2] = ['-I'+str(models['settings']/'candidate/sw/inc'),
+                                  '-I'+str((src/stem).parent)]
             if stem==reader:
                 flags[flags.index('-c')+1] = str(fixed/'xmlimprt.cxx')
                 flags.append('-I'+str((src/stem).parent))
