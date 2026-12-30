@@ -17,7 +17,7 @@ font_tags = runpy.run_path(str(here/'font-tags251.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'ucbhelper', 'embeddedobjectcontainer', 'sdxmlexp', 'sdxmlimp', 'txtimp', 'txtparae', 'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'uiconfigurationmanager', 'documentacceleratorconfiguration', 'ucbhelper', 'embeddedobjectcontainer', 'sdxmlexp', 'sdxmlimp', 'txtimp', 'txtparae', 'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'modulemanager', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -40,10 +40,11 @@ wrapper_stem = icons['wrapper']
 command_unit = icons['native']
 odf_text = runpy.run_path(str(here/'odf-text251.py'))
 draw_streams = runpy.run_path(str(here/'draw-streams251.py'))
+doc_ui = runpy.run_path(str(here/'document-ui251.py'))
 storage = runpy.run_path(str(here/'storage-demand251.py'))
-original_sources = set(storage['units']) | set(draw_streams['sources']) | set(odf_text['sources']) | {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
+original_sources = {str(doc_ui['keys'])} | set(storage['units']) | set(draw_streams['sources']) | set(odf_text['sources']) | {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
 
 
@@ -122,6 +123,8 @@ def sources(src, prior, out, archive, command_table):
         odf_text['apply'](src,root/'changed',control=mode=='control')
         constructors['apply'](src,root/'changed',control=mode=='control')
         icons['apply'](src,root/'changed',mode=='control',command_table)
+        doc_ui['apply'](src,root/'changed',mode=='control')
+        shutil.copyfile(here/'pending-ui251.hxx',generated/'pending-ui251.hxx')
         defaults['apply'](src,root/'changed',control=mode=='control')
         dictionary['apply'](src,root,control=mode=='control')
         languages['apply'](src,root/'changed',control=mode=='control')
@@ -145,7 +148,7 @@ def sources(src, prior, out, archive, command_table):
         desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
         if mode=='trial':
             model = generated/'config/sfx2/source/doc/sfxbasemodel.cxx'
-            model.write_text(storage['model'](model.read_text()))
+            model.write_text(doc_ui['model'](storage['model'](model.read_text())))
             font = generated/'fontconfig.cxx'
             font.write_text(font_tags['specialize'](font.read_text()))
         runpy.run_path(str(recipes/'metadata-demand251.py'))['apply'](src,root/'changed')
@@ -179,13 +182,14 @@ def sources(src, prior, out, archive, command_table):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+16+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+17+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
     headers.update(Path('sources')/f for f in ('motif-builder251.hxx','owned251.hxx','message-model251.inc','owned-adapters251.inc',
         'form251.h','hierarchy251.hxx','columns251.hxx','commands-owned251.hxx'))
     headers.add(Path('changed')/icons['resolver'].with_suffix('.hxx'))
+    headers.add(Path('changed')/doc_ui['header'])
     headers.add(xml['header'])
     headers.add(dictionary['header'])
     if delta!={units[k] for k in changed-{form_unit}}|headers:
@@ -197,7 +201,7 @@ def sources(src, prior, out, archive, command_table):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='0daab41d4e10d7c9e501e5432654df6872ad0cdc2e5dd5c6634c4f2a3cc487ee':
+    if sha256(manifest.encode()).hexdigest()!='e325181f89d50a589d155a35b4e37bfbb8776733e17fa210618413a2c0768388':
         raise ValueError('desktop control set differs from 508')
 
 
@@ -317,7 +321,8 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                 overlay = private/'normal' if key in private_units else None
                 args = types['command'](table,src,build,None if original else root,
                                         inventory[name],obj,overlay)
-                if mode=='trial' and key in ('imagemanager','imagemanagerimpl','CommandImageResolver'):
+                if mode=='trial' and key in ('imagemanager','imagemanagerimpl','CommandImageResolver',
+                                                'uiconfigurationmanager','documentacceleratorconfiguration','sfxbasemodel'):
                     args.extend(['-iquote',str(root/'sources')])
                 if key=='printdlg':
                     args.insert(1,'-I'+str(root/'lengths/include'))

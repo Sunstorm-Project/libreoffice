@@ -29676,3 +29676,29 @@ Recompute linked placement before building the next integrated kit.
 Verify the unused and first interaction paths, document configuration
 writes, embedding, save and reopen under the 64 MiB diagnostic survey.
 No runtime or memory result is inferred from this cross-build.
+
+### 664. Empty document UI storage
+
+Only defer the built-in configuration manager when the initialized model
+has no backing storage and still expects an empty temporary package.
+File-backed, embedded, preview, fuzzing and replacement managers retain
+their original initialization, including legacy UI migration. Set macro
+policy before either path. New menu queries, image lookups and document
+key lookups can use the empty state. The first actual mutation, mode
+query or independent shortcut manager requires the real document root.
+The existing StorageChanged listener assigns the media type and rebinds
+cached children. An explicit detach must cancel weak links.
+
+Run check-document-ui251.py SRC, check-storage-demand251.py SRC and
+check-desktop-batch251.py SRC COLIBRE COMMAND_TABLE from media251.
+The additional 508 controls are the document UI and document accelerator
+managers. Both used private UNO headers. Both image implementation units
+must compile against the same private header. Use the real captured
+control objects when regenerating the 68-object receipt.
+
+In the integrated 64 MiB survey check the unused storage path from New
+separately from file open. Verify document image and shortcut customization,
+save and reopen, a storage switch, a document with embedded UI overrides,
+a missing provider and the untrusted macro policy before qualification.
+The host fixture models synchronous callback binding. It cannot establish
+that the guest avoided a package or saved memory.

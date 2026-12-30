@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Exercise the generated document binding protocol with synchronous storage events."""
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+r = runpy.run_path(str(here/'document-ui251.py'))
+src = Path(sys.argv[1])
+doc = r['configuration'](r['ui']['document']((src/r['manager']).read_text()))
+keys = r['shortcuts']((src/r['keys']).read_text())
+model = r['model']((src/'sfx2/source/doc/sfxbasemodel.cxx').read_text())
+block = r['block']
+policy = block(model,'        auto* shell251 =','        Reference< embed::XStorage > xConfigStorage;')
+for guard in ('bInitialized','m_bCreateTempStor','!state251->m_xDocStorage.is()',
+              '!shell251->IsPreview()', '!comphelper::IsFuzzing()', '!= SfxObjectCreateMode::EMBEDDED'):
+    assert guard in policy
+assert model.index('framework::setDocumentMacroCallsAllowed(\n') < model.index(policy)
+assert model.index(policy) < model.index('u"Configurations"_ustr',model.index(policy))
+assert 'pending251.reset()' in block(doc,'void SAL_CALL UIConfigurationManager::dispose()', 'void SAL_CALL UIConfigurationManager::addEventListener')
+assert doc.count('else if ( isReadOnly() )') == 3
+assert keys.count('pending251.ensure();') == 9
+assert keys.index('pending251.clear();') < keys.index('m_xDocumentRoot = xStorage;')
+for method in ('getSettings','hasSettings','getShortCutManager','getImageManager'):
+    assert 'ensureRoot251()' not in block(doc,'UIConfigurationManager::'+method+'(', '\n}')
+for method in ('isReadOnly','hasStorage','createShortCutManager'):
+    assert 'ensureRoot251()' in block(doc,'UIConfigurationManager::'+method+'(', '\n}')
+binding = block(doc,'    std::optional<WeakReference<css::document::XStorageBasedDocument>> pending251;', '\nprivate:')
+child = block((here/'pending-ui251.hxx').read_text(),'class PendingUI251','\n};')
+source = r'''
+#include <cassert>
+#include <memory>
+#include <optional>
+#include <functional>
+#include <stdexcept>
+struct SolarMutexGuard {};
+struct DisposedException {};
+constexpr int operator""_ustr(const char16_t*,size_t) {return 0;}
+namespace css {
+namespace uno { struct RuntimeException { explicit RuntimeException(int) {} }; }
+namespace document { struct XStorageBasedDocument {std::function<void()> getDocumentStorage;}; }
+namespace ui {struct XUIConfigurationStorage {std::function<bool()> hasStorage;};}
+}
+template<class T> struct Reference {
+    std::shared_ptr<T> p;
+    bool is() const {return bool(p);}
+    T* operator->() const {return p.get();}
+};
+namespace css::uno {
+template<class T> struct WeakReference {
+    std::weak_ptr<T> p;
+    WeakReference(const Reference<T>& value):p(value.p){}
+    operator Reference<T>() const {return {p.lock()};}
+};
+}
+using css::uno::WeakReference;
+using Parent251 = Reference<css::ui::XUIConfigurationStorage>;
+using Document251 = Reference<css::document::XStorageBasedDocument>;
+''' + child + r'''
+};
+struct Manager {
+    Reference<int> m_xDocConfigStorage;
+''' + binding + r'''
+};
+int main() {
+    Manager manager;
+    PendingUI251 images,keys;
+    Document251 model{std::make_shared<css::document::XStorageBasedDocument>()};
+    Parent251 owner{std::make_shared<css::ui::XUIConfigurationStorage>()};
+    int opens = 0;
+    owner->hasStorage = [&] {manager.ensureRoot251();return manager.m_xDocConfigStorage.is();};
+    model->getDocumentStorage = [&] {
+        if (++opens == 1) return;
+        manager.pending251.reset();
+        manager.m_xDocConfigStorage.p = std::make_shared<int>(3);
+        keys.clear();
+        images.clear();
+    };
+    manager.pending251.emplace(model);
+    images.bind(owner);
+    keys.bind(owner);
+    assert(!opens);
+    try {keys.ensure();assert(false);} catch (css::uno::RuntimeException const&) {}
+    assert(opens==1 && manager.pending251);
+    images.ensure();
+    keys.ensure();
+    manager.ensureRoot251();
+    assert(opens==2 && *manager.m_xDocConfigStorage.p==3);
+    images.bind(owner);
+    images.clear();
+    owner.p.reset();
+    images.ensure();
+    manager.pending251.emplace(model);
+    model.p.reset();
+    try {manager.ensureRoot251();assert(false);} catch (DisposedException const&) {}
+    assert(opens==2);
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp)/'verify'
+    subprocess.run(['c++','-std=c++20','-x','c++','-','-o',exe],input=source,text=True,check=True)
+    subprocess.run([exe],check=True)
+print('Document UI guards, empty reads, missing storage, retry, child attachment and release passed')
