@@ -324,6 +324,15 @@ int main(){
     add(u"other",u"GenericCommands",u"GenericCategories",u"other");
     assert(provider(c.getByName(u"other")).get()==c.m_xGenericUICommands.at(lang).get());
     External ext;
+    Any first, second;
+    int reads251=fields, descriptions251=descriptors;
+    framework::factoryPair251(local.get(),writer,u"ooSetupFactoryCommandConfigRef",
+                              u"ooSetupFactoryWindowStateConfigRef",first,second);
+    assert(fields==reads251+2 && descriptors==descriptions251);
+    assert(first.a.has_value() && second.a.has_value());
+    framework::factoryPair251(&ext,u"k",u"k",u"missing",first,second);
+    int duplicate251=0;
+    assert((first >>= duplicate251) && duplicate251==2 && !second.a.has_value());
     Any a;
     int n=0;
     assert(!framework::factoryField251(&ext,u"bad",u"k",a));

@@ -131,6 +131,50 @@ auto recoveryReader251(const Arguments& args251)
             raise ValueError('review recovery descriptor use')
         s.change(block,updated.text)
 
+    # Read the module's URL and document service together. Do not materialize
+    # the complete local factory record, or ask an override twice.
+    factories = runpy.run_path(str(here/'factory-fields251.py'))
+    s.text = factories['declare'](s.text)
+    s.change('''    ::comphelper::SequenceAsHashMap lModuleDescription(xManager->getByName(rInfo.AppModule));
+    lModuleDescription[CFG_ENTRY_PROP_EMPTYDOCUMENTURL] >>= rInfo.FactoryURL;
+    lModuleDescription[CFG_ENTRY_PROP_FACTORYSERVICE] >>= rInfo.FactoryService;''',
+             '''    css::uno::Any url251, service251;
+    framework::factoryPair251(xManager.get(), rInfo.AppModule,
+        CFG_ENTRY_PROP_EMPTYDOCUMENTURL, CFG_ENTRY_PROP_FACTORYSERVICE, url251, service251);
+    url251 >>= rInfo.FactoryURL;
+    service251 >>= rInfo.FactoryService;''')
+    # Share the load environment's typed UNO reply reader. Each reply is
+    # released before looking up the next service.
+    provider = runpy.run_path(str(here/'load-arguments251.py'))['provider_reader']
+    for ns in ('uno', 'beans', 'lang'):
+        provider = provider.replace(ns+'::', 'css::'+ns+'::')
+    s.change('#include <com/sun/star/frame/ModuleManager.hpp>',
+             '#include <com/sun/star/frame/ModuleManager.hpp>\n#include <com/sun/star/lang/IllegalArgumentException.hpp>')
+    s.change('template<typename Arguments>\nauto recoveryReader251',provider+'template<typename Arguments>\nauto recoveryReader251')
+    filters = s.section('        css::uno::Reference< css::container::XNameAccess > xFilterCFG(',
+                        '        if (lExtensions.hasElements())')
+    type_start = filters.index('        css::uno::Reference< css::container::XNameAccess > xTypeCFG(')
+    old = filters.index('        ::comphelper::SequenceAsHashMap')
+    if (filters.count('createInstanceWithContext(')!=2 or filters.count('getByName(')!=2
+        or filters.count('getUnpackedValueOrDefault(')!=2):
+        raise ValueError('review recovery filter and type lookups')
+    s.change(filters,filters[:type_start]+'''        OUString sTypeRegistration = providerValue251(xFilterCFG->getByName(rInfo.DefaultFilter),
+            FILTER_PROP_TYPE, OUString());
+''' + filters[type_start:old]+'''        auto lExtensions = providerValue251(xTypeCFG->getByName(sTypeRegistration),
+            TYPE_PROP_EXTENSIONS, css::uno::Sequence<OUString>());
+''')
+    # A permanent disable removes both listeners. Release the detached
+    # references outside the mutex. Temporary stops still keep the sources.
+    s.change('''        implts_stopListening();
+        return;''','''        implts_stopListening();
+        auto configListener251 = std::move(m_xRecoveryCFGListener);
+        auto documentListener251 = std::move(m_xNewDocBroadcasterListener);
+        auto broadcaster251 = std::move(m_xNewDocBroadcaster);
+        auto config251 = std::move(m_xRecoveryCFG);
+        auto modules251 = std::move(m_xModuleCFG);
+        g.clear();
+        return;''')
+
     # The temporary URL generator never consumed the old descriptor.
     # Take the same snapshot before generating the URL, and release it
     # before the actual save rather than pinning it through every retry.

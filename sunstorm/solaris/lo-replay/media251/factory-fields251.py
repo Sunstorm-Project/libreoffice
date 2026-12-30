@@ -19,6 +19,9 @@ def span(text, a, b):
 signature = '''namespace framework {
 SAL_DLLPRIVATE bool factoryField251(css::frame::XModuleManager2* manager,
     const OUString& module, const OUString& key, css::uno::Any& value, bool asMap = false);
+SAL_DLLPRIVATE void factoryPair251(css::frame::XModuleManager2* manager,
+    const OUString& module, const OUString& first, const OUString& second,
+    css::uno::Any& a, css::uno::Any& b);
 }
 '''
 
@@ -78,6 +81,24 @@ ModuleManager::factory251(const OUString& sName)
 ''')
     marker = 'extern "C" SAL_DLLPUBLIC_EXPORT css::uno::XInterface *'
     return once(s, marker, signature+'''
+void framework::factoryPair251(css::frame::XModuleManager2* manager,
+    const OUString& module, const OUString& first, const OUString& second,
+    css::uno::Any& a, css::uno::Any& b)
+{
+    // Resolve the two fields from one live registration. An external
+    // manager owns the descriptor and its duplicate-key ordering.
+    if (auto* local = dynamic_cast<ModuleManager*>(manager))
+    {
+        auto row = local->factory251(module);
+        a = row->hasByName(first) ? row->getByName(first) : css::uno::Any();
+        b = row->hasByName(second) ? row->getByName(second) : css::uno::Any();
+        return;
+    }
+    comphelper::SequenceAsHashMap properties(manager->getByName(module));
+    a = properties.getValue(first);
+    b = properties.getValue(second);
+}
+
 bool framework::factoryField251(css::frame::XModuleManager2* manager,
     const OUString& module, const OUString& key, css::uno::Any& value, bool asMap)
 {

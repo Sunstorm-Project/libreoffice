@@ -7,10 +7,7 @@ here = Path(__file__).resolve().parent
 pair = runpy.run_path(str(here.parent/'model-arguments.py'))['pair_reader']
 
 
-def transform(text):
-    once = runpy.run_path(str(here/'path-storage251.py'))['once']
-    anchor = 'comphelper::SequenceAsHashMap addModelArgs('
-    text = once(text, anchor, '''// Use the same duplicate-key and conversion rules as SequenceAsHashMap.
+provider_reader = '''// Use the same duplicate-key and conversion rules as SequenceAsHashMap.
 // Never retain pointers into a model or provider reply across a UNO call.
 template<typename Rows, typename T>
 T loadValue251(const Rows& args251, const OUString& name, T absent)
@@ -34,7 +31,13 @@ T providerValue251(const uno::Any& reply, const OUString& name, T absent)
         u"Any contains wrong type."_ustr, uno::Reference<uno::XInterface>(), -1);
 }
 
-''' + anchor)
+'''
+
+
+def transform(text):
+    once = runpy.run_path(str(here/'path-storage251.py'))['once']
+    anchor = 'comphelper::SequenceAsHashMap addModelArgs('
+    text = once(text, anchor, provider_reader + anchor)
     # An explicit void macro mode still replaces the caller's value. A typed
     # accessor cannot distinguish that case from a missing field.
     text = once(text, '''        comphelper::SequenceAsHashMap aModelArgs(xModel->getArgs());

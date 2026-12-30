@@ -17,7 +17,10 @@ def compare_recovery(out,root):
     before = out/'control/changed'/recovery['unit']
     assert recovery['service'](before.read_text())==service
     assert 'const auto args251 = xDocument->getArgs2(' in service
-    assert service.index('implts_stopListening();\n        return;') < service.index('const auto& args251 = lArguments;')
+    assert service.index('implts_stopListening();') < service.index('auto configListener251') < service.index('g.clear();\n        return;') < service.index('const auto& args251 = lArguments;')
+    assert service.count('providerValue251(')==3 and service.count('factoryPair251(')==2
+    assert service.index('xFilterCFG->getByName(') < service.index('u"com.sun.star.document.TypeDetection"_ustr')
+    assert 'lModuleDescription' not in service and 'lFilterProps' not in service and 'lTypeProps' not in service
     assert 'aCmd.Path = "/disableRecovery";' in app and 'aCmd.Protocol = "vnd.sun.star.autorecovery:";' in app
     assert app.count('impl_hasSavedEntries251()')==3
     assert service.count('implts_saveOneDoc(backup251(), aInfo, xExternalProgress);')==2
@@ -197,6 +200,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/framework/source/loadenv/loadenv.o')
     names.append('objects/framework/source/services/pathsettings.o')
     names.append('objects/framework/source/services/autorecovery.o')
+    names.append('objects/framework/source/services/modulemanager.o')
     names.append('objects/framework/source/services/substitutepathvars.o')
     names.extend('objects/svtools/source/config/'+name+'.o' for name in ('apearcfg','fontsubstconfig'))
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
@@ -294,10 +298,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==114 and len((out/'objects.tsv').read_text().splitlines())==57
+    assert len(seen)==116 and len((out/'objects.tsv').read_text().splitlines())==58
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Fifty-seven paired routes, stale control rejection and private profile copy passed')
+    print(len(selected), 'paired routes, stale control rejection and private profile copy passed')

@@ -40,7 +40,7 @@ wrapper_stem = icons['wrapper']
 command_unit = icons['native']
 original_sources = {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
 
 
@@ -104,6 +104,10 @@ def sources(src, prior, out, archive, command_table):
         header.parent.mkdir(parents=True)
         header.write_text(budget['charge_keys']((src/budget['lru']).read_text()))
         runpy.run_path(str(here/'recovery-demand251.py'))['paired'](src,root/'changed',recipes,mode=='control')
+        manager = Path('framework/source/services/modulemanager.cxx')
+        manager_text = runpy.run_path(str(recipes/'factory-fields251.py'))['manager']
+        with (root/'changed'/manager).open('x') as stream:
+            stream.write(manager_text((src/manager).read_text()))
         items = Path('svl/source/items/itemset.cxx')
         target = root/'changed'/items
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -176,7 +180,7 @@ def sources(src, prior, out, archive, command_table):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='5864ea0f82a3c81ee90ab5f447036b0668be57d513e4b50006901078ba40a72d':
+    if sha256(manifest.encode()).hexdigest()!='f35611a8770a288f3f4c9488dc483efc3b783c116404466a92e9d92199a7f123':
         raise ValueError('desktop control set differs from 508')
 
 
