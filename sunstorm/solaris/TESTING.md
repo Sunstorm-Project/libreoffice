@@ -30174,3 +30174,25 @@ dd9ff7461c88e128903764f7fb751d1bed99fee3f8392a993ce8de174ffb712a.
 The 3247 paths match 677. 66 file hashes changed after integrated
 linking and address specialization. package-ufs251.py verified the
 installation media input. This establishes no runtime savings.
+
+### 681. Calc shutdown failure on the emulated SS2
+
+The 64 MiB Solaris 2.5.1 development guest used 8-bit X and a 4 MiB/s
+disk cap. The installed UFS tree matched the 3247-file manifest above.
+Added that manifest to the indexed display check after comparing the
+panel references, Colibre archive and VCL plugin code and read-only
+data with 665. Address specialization changed the plugin file digest.
+The expected cells and pixel checks remain unchanged.
+
+The first untitled Calc window rendered. After Quit the office process
+returned 139. The launcher failed and the observer reported a missing
+private helper during its usage query. Do not treat this run as a
+successful exit or use it for resource comparisons. Writer and Draw
+were not reached.
+
+Counting only numbered plain and args factory records in calc-new.log
+gave 126 attempts versus 143 in 665. The differences were nine fewer
+LocaleDataImpl, six fewer NumberFormatCodeMapper and one fewer each for
+StorageFactory and ZipPackage. These are request counts through the
+recorded trace, not counts of live providers or evidence of a smaller
+working set.
