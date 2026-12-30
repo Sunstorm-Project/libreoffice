@@ -30765,3 +30765,30 @@ The sum of installed file lengths increased by 8,636 bytes. This is a
 diagnostic build. No guest was started. The actual UcbStore and shape
 helper demand, save and reopen behavior, working set and paging still
 require integrated runtime verification.
+
+### SS2 interactive CDE actions
+
+With the SS2 package mounted read-only at /mnt in a private CDE guest,
+run `/bin/ksh /mnt/cde251/open.sh` as the desktop user. The folder
+contains executable CDE action files for Writer, Calc and Draw. Open
+one editor at a time. These are diagnostic launches with fresh profiles.
+The package includes the artwork and definitions, but only this explicit
+setup step registers actions or opens File Manager. Existing conflicting
+definitions stop setup.
+
+The 32x32 XPMs derive from the matching sysui/desktop/icons/hicolor
+LibreOffice application PNGs. For 8-bit X, threshold alpha at 50 percent,
+quantize to eight colors without dithering, then map opaque RGB sums
+below 260 to black, above 550 to white and the rest to the application's
+primary color. Use explicit medium pixmap paths. On the 64 MiB SS2 QEMU
+desktop with build 708 the original custom-color icons were blank.
+With the reduced XPMs and explicit paths all three icons rendered and
+Writer opened from its action. This observation used separately mounted
+setup media. It does not verify the new integrated package, Calc or Draw
+launches, or physical hardware.
+
+Run `python3 -IB check-launch251.py` from media251 and again with the
+new staged tree as its argument. The host fixture checks repeat registration,
+action conflicts, 32x32 pixel data and routing through office-run.sh for
+each editor. On a fresh CDE desktop confirm all three launch, close and
+reopen with the installed files and verify the indexed display.

@@ -1,0 +1,27 @@
+ACTION LoWriter
+{
+    LABEL Writer
+    ICON /mnt/cde251/LoWriter.m.pm
+    TYPE COMMAND
+    EXEC_STRING /bin/ksh /mnt/office-run.sh writer
+    WINDOW_TYPE NO_STDIO
+    DESCRIPTION Open a new LibreOffice Writer document.
+}
+ACTION LoCalc
+{
+    LABEL Calc
+    ICON /mnt/cde251/LoCalc.m.pm
+    TYPE COMMAND
+    EXEC_STRING /bin/ksh /mnt/office-run.sh calc
+    WINDOW_TYPE NO_STDIO
+    DESCRIPTION Open a new LibreOffice Calc document.
+}
+ACTION LoDraw
+{
+    LABEL Draw
+    ICON /mnt/cde251/LoDraw.m.pm
+    TYPE COMMAND
+    EXEC_STRING /bin/ksh /mnt/office-run.sh draw
+    WINDOW_TYPE NO_STDIO
+    DESCRIPTION Open a new LibreOffice Draw document.
+}

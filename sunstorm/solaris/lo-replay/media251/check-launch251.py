@@ -280,3 +280,44 @@ fi''')
         result=subprocess.run([media/'office-run.sh',*args],env=unmarked,cwd=tmp,capture_output=True,timeout=8)
         assert result.returncode and before==(root/'targets').read_bytes()
     print('Untitled documents, optional monitoring, explicit files and missing inputs passed')
+
+    if (recipes/'cde251').is_dir():
+        # Run the actual registration script twice with a private CDE home.
+        home = root/'CDE user'
+        cde = recipes.resolve()/'cde251'
+        desktop = (cde/'open.sh').read_text().replace('/mnt/cde251',str(cde))
+        desktop = desktop.replace('/mnt/',str(media)+'/').replace('/usr/dt/bin/',str(root)+'/')
+        script(root/'dtaction', 'test "$1" = ReloadActions')
+        script(root/'dtfile', 'test "$1" = -folder && test -d "$2" && echo "$2" > "$ROOT/folder"')
+        session = dict(unmarked, HOME=str(home), DISPLAY=':0')
+        def register():
+            return subprocess.run(['bash','-c',desktop],env=session,capture_output=True,timeout=8)
+        for _ in range(2):
+            register().check_returncode()
+        folder = Path((root/'folder').read_text().strip())
+        definitions = home/'.dt/types/sunstorm-office.dt'
+        actions = definitions.read_text().split('ACTION ')[1:]
+        assert len(actions)==3 and len(list(folder.iterdir()))==3
+        for app in ('Writer', 'Calc', 'Draw'):
+            name = 'Lo'+app
+            assert os.access(folder/name,os.X_OK) and not (folder/name).stat().st_size
+            action, = [a for a in actions if a.startswith(name+'\n')]
+            fields = dict(line.strip().split(' ',1) for line in action.splitlines() if line.startswith(' '))
+            assert fields['LABEL']==app and fields['ICON']=='/mnt/cde251/'+name+'.m.pm'
+            xpm = (cde/(name+'.m.pm')).read_text().splitlines()
+            width,height,count,cpp = map(int,xpm[2].strip('",').split())
+            assert (width,height,cpp)==(32,32,1)
+            palette = {line[1]:line[5:].split('"')[0] for line in xpm[3:3+count]}
+            assert set(palette.values()) <= {'None','black','white','green','blue','yellow'}
+            pixels = [line[1:33] for line in xpm[3+count:] if line.startswith('"')]
+            assert len(pixels)==32 and all(len(row)==32 for row in pixels)
+            assert {'None','white',{'Writer':'blue','Draw':'yellow','Calc':'green'}[app]} <= {
+                palette[pixel] for row in pixels for pixel in row}
+            command = fields['EXEC_STRING'].split()
+            assert command==['/bin/ksh','/mnt/office-run.sh',app.lower()]
+            subprocess.run([media/'office-run.sh',command[-1]],env=unmarked,cwd=tmp,
+                           check=True,capture_output=True,timeout=8)
+            assert (root/'targets').read_text().splitlines()[-1].endswith(' private:factory/s'+app.lower())
+        definitions.write_text('user action')
+        assert register().returncode and definitions.read_text()=='user action'
+        print('CDE registration, 8-bit icons, editor targets and action conflicts passed')

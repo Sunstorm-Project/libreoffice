@@ -588,6 +588,10 @@ def assemble(args, *, capture=None, wait_service=None, cached_tables=False):
         font = runpy.run_path(str(here/'cairo251/one-font.py'))
         font['select'](args.shared_fonts, selected, base, program, font_raw, audit['Image'])
     selected[Path('office-run.sh')] = here/'office-run.sh'
+    if args.cde_palette:
+        for leaf in ('open.sh', 'office.dt', 'LoWriter.m.pm', 'LoCalc.m.pm', 'LoDraw.m.pm'):
+            rel = Path('cde251')/leaf
+            selected[rel] = here/rel
     for src in selected.values():
         require(src.is_file(), src)
     require((base/program/'soffice.bin').is_file(), 'Missing base launcher')
