@@ -28917,3 +28917,28 @@ The failed SCSI dump and reboot trap followed the panic. With page
 observation disabled the same package saved Writer and exited.
 This implicates the observation path but does not isolate the cause.
 Do not use PIOCOPENPD for ordinary suite validation or timing.
+
+### 649 control results — package 648 with the diagnostic executable unused
+
+With SST251_PROVIDER_MAPS=0, process details, frame clocks and the
+same kernel log monitor, the 64 MiB QEMU SS2 finished all six launches.
+All 17 indexed content probes matched. Draw preview checks and saved
+file checks passed for the Calc formula and values 21 and 42, both
+Writer paragraphs and all 24 Draw paragraphs. The guest halted normally.
+Verified both recording manifests before removing the two stopped disks.
+The complete control capture manifest SHA256 is
+7fb62343e566aaf1be99258d5a0f680aecfe11d874c1476e4d259fdba40285aa.
+
+Run phase-cost251.py CAPTURE --marked --curve-ram 64 and
+suite-files251.py MAP CAPTURE. From the six process logs, sampled
+maximum RSS in KiB and cumulative process CPU in ms were
+
+    editor   edit/save RSS   reopen RSS   edit/save CPU   reopen CPU
+    Calc             27104        26108            8009         4766
+    Writer           29448        27724            7886         4335
+    Draw             28092        26832           10338         5696
+
+The installation accounted for 43,025,408 bytes read including
+10,334,208 from soffice.bin. Calc ran first and Writer and Draw shared
+the warm filesystem cache. RSS includes shared mappings. These figures
+are neither a pressure comparison nor a measurement of the 650 changes.
