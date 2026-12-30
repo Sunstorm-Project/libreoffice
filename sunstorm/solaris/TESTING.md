@@ -29641,3 +29641,38 @@ service manager. The generated registry from the 661 kit differs only by
 that implementation's single-instance attribute. Check its first request
 and reuse counts in the next survey. Leave URI factories with component
 contexts and locale objects with mutable calendar state independent.
+
+### 663. On-demand document storage and content interactions
+
+The blank Calc 661 trace has 12 UUIInteractionHandler requests between
+ModuleUIConfigurationManager entry and return (events 245 to 322).
+FileEnvironment251 captures the command's component context. Each
+environment now constructs its own SimpleFileAccessInteraction and UNO
+parent on the first interaction request. The file provider can still ask
+for authentication and the existing interception policy remains in force.
+No prompt, credential or error decision is shared across operations.
+
+For initialized models still waiting for a temporary document store,
+let the embedded container retain its link permissions and in-memory
+object maps without asking for a ZIP. Its first persistence operation
+uses the weak owner and the normal model storage method. SwitchPersistence
+cancels that deferred lookup. Existing backing stores and pre-initialization
+imports retain their normal attachment path. A read-only child probe or
+child-name enumeration alone cannot populate an empty temporary store.
+Other callers, including a writable UI configuration request, can still
+materialize the package.
+
+From media251 run check-storage-demand251.py SRC and
+check-desktop-batch251.py SRC COLIBRE COMMAND_TABLE. Both passed with
+the 661 source inputs. The first runs extracted C++ against counting
+providers, including release, missing providers, retry and a synchronous
+storage switch. The latter verifies routing and rejects a stale control.
+Run desktop-batch251.py with the desktop arguments in suite-batch251.py.
+All 66 SPARC controls matched their archived objects. The control digest
+now includes unotools ucbhelper, objembed and embeddedobjectcontainer.
+The only other changed trial object versus 661 was sfxbasemodel.
+
+Recompute linked placement before building the next integrated kit.
+Verify the unused and first interaction paths, document configuration
+writes, embedding, save and reopen under the 64 MiB diagnostic survey.
+No runtime or memory result is inferred from this cross-build.

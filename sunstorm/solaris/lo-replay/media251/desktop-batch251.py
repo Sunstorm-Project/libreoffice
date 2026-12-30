@@ -17,7 +17,7 @@ font_tags = runpy.run_path(str(here/'font-tags251.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'sdxmlexp', 'sdxmlimp', 'txtimp', 'txtparae', 'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'ucbhelper', 'embeddedobjectcontainer', 'sdxmlexp', 'sdxmlimp', 'txtimp', 'txtparae', 'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'modulemanager', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -40,7 +40,8 @@ wrapper_stem = icons['wrapper']
 command_unit = icons['native']
 odf_text = runpy.run_path(str(here/'odf-text251.py'))
 draw_streams = runpy.run_path(str(here/'draw-streams251.py'))
-original_sources = set(draw_streams['sources']) | set(odf_text['sources']) | {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
+storage = runpy.run_path(str(here/'storage-demand251.py'))
+original_sources = set(storage['units']) | set(draw_streams['sources']) | set(odf_text['sources']) | {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
 changed = original_units | {'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
@@ -115,6 +116,7 @@ def sources(src, prior, out, archive, command_table):
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open('x') as stream:
             stream.write(runpy.run_path(str(recipes/'dispatch-work251.py'))['items']((src/items).read_text()))
+        storage['apply'](src,root/'changed',control=mode=='control')
         xml['apply'](src,root,control=mode=='control')
         draw_streams['apply'](src,root/'changed',control=mode=='control')
         odf_text['apply'](src,root/'changed',control=mode=='control')
@@ -142,6 +144,8 @@ def sources(src, prior, out, archive, command_table):
                 desktop['copy'](config/rel,generated/'config'/rel)
         desktop['refresh_text'](src,generated,recipes,trial=mode=='trial')
         if mode=='trial':
+            model = generated/'config/sfx2/source/doc/sfxbasemodel.cxx'
+            model.write_text(storage['model'](model.read_text()))
             font = generated/'fontconfig.cxx'
             font.write_text(font_tags['specialize'](font.read_text()))
         runpy.run_path(str(recipes/'metadata-demand251.py'))['apply'](src,root/'changed')
@@ -193,7 +197,7 @@ def sources(src, prior, out, archive, command_table):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='0bea55e3fc4c7ef70721d2afcaa74a394ff39e332254194997e87850c28a3757':
+    if sha256(manifest.encode()).hexdigest()!='0daab41d4e10d7c9e501e5432654df6872ad0cdc2e5dd5c6634c4f2a3cc487ee':
         raise ValueError('desktop control set differs from 508')
 
 
