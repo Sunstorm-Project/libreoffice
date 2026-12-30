@@ -30949,3 +30949,28 @@ Final manifest 6744b24acd0768bdb4df71dd949852640a75d418f72063f133e8f9624947fafd
 contains 3252 files. Across all four layouts only soffice.bin and
 libvclplug_genlo.so changed .text. Keep the prior indexed Calc
 expectation. Package checks give no guest or memory credit.
+
+### 714. Interactive results for 713
+
+Verified all 3252 installed files offline and mapped 81824 UFS rows.
+On a private, capped 64 MiB SS2 QEMU overlay in 8-bit CDE, run
+/usr/openwin/bin/xset m 1 1 in the test session, initialize the Sun
+mouse and start a fresh maximized blank editor. With the pointer
+outside the controls, run from ss2-16 on the host, once per editor
+
+    python3 -IB exercise-controls251.py "$vm" "$app" "$out/$app"
+
+Use a new output path. A failed assertion preserves the last observed
+frame for inspection. Check the application's log after any failure.
+
+Calc passed the formula-line click, first key and 12345 commit to A1.
+Additional interactive checks selected those digits by dragging out
+of the formula bar and releasing over the sheet. Enter committed the
+replacement 987. After focusing the grid, Edit > Undo restored 12345.
+The toolbar Redo attempt did not visibly restore 987. Menu activation
+after formula entry also needs investigation. No cause established.
+
+Writer failed. The verified Color button opened the notebook builder
+path but buildPage rejected cui/ui/charnamepage.ui for tabcontrol/font.
+Writer aborted before the Character dialog could be dismissed. Draw
+was not exercised in this session. No timing or hardware claims.
