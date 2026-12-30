@@ -11,7 +11,7 @@ key='    return std::make_unique<SalInstanceBuilder>(pParentWidget, rUIRoot, rUI
 assert s.count(key)==1
 s=s.replace(key,'''    if(!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())
     {
-        if(auto* page=dynamic_cast<weld::OwnedContainer251*>(pParent);page && page->wizardPage251())
+        if(auto* page=dynamic_cast<weld::OwnedContainer251*>(pParent);page && page->pageHost251())
             return weld::buildPage251(*page,rUIRoot,rUIFile);
         if(auto builder=weld::tryForm251(pParentWidget,rUIRoot,rUIFile)) return builder;
         weld::fail251(rUIFile,OUString(),"CreateBuilder");

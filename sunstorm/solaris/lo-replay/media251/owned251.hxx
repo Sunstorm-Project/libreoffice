@@ -274,12 +274,33 @@ struct FormModel251 {
     int fields=0, def=-1, cancel=-1, defaultId=-1;
     bool running=false,popup=false,embedded=false,interimHost=false;
     Part251* wizard=nullptr;
-    std::weak_ptr<FormModel251> wizardOwner;
-    Part251* wizardPage=nullptr;
+    std::weak_ptr<FormModel251> pageOwner;
+    Part251* pageHost=nullptr;
 
 #include "message-model251.inc"
     int answerOverride=-1;
-    std::shared_ptr<FormModel251> livePage;
+    // Hold just the active embedded models while Xt borrows their rows.
+    // Each model has a separate namespace for controls and callbacks.
+    struct MountedPage {
+        std::shared_ptr<FormModel251> model;
+        size_t first,limit;
+    };
+    std::vector<MountedPage> mounted;
+    FormModel251& rowModel(size_t i) {
+        for(auto& page:mounted)
+            if(i>=page.first && i<page.limit) return *page.model;
+        return *this;
+    }
+    bool mountPage(Part251& host) {
+        auto child=host.content.lock();
+        if(!child || child->pageHost!=&host) return false;
+        for(auto* peer:child->peers) if(!peer->supported251()) return false;
+        std::vector<Part251*> local;
+        child->collect251(local,false);
+        mounted.push_back({child,rows.size(),rows.size()+local.size()});
+        rows.insert(rows.end(),local.begin(),local.end());
+        return true;
+    }
     unsigned long popupWindow=0;
     int anchorX=0,anchorY=0;
     drop251 drop=nullptr;
@@ -872,16 +893,23 @@ struct FormModel251 {
         for(auto* peer:peers) if(!peer->supported251()) return false;
         rows.clear(); items.clear(); def=cancel=-1;
         collect251(rows,false);
-        livePage.reset();
+        mounted.clear();
         if(wizard) {
             int index=wizard->layout.value;
             if(index<0 || index>=int(wizard->pages.size())) return false;
             auto& page=*wizard->pages[index];
-            livePage=page.content.lock();
-            if(!livePage) return false;
-            for(auto* peer:livePage->peers) if(!peer->supported251()) return false;
+            if(!mountPage(page)) return false;
             if(!page.text.isEmpty() && !encode(title+u" - "_ustr+page.text,caption)) return false;
-            livePage->collect251(rows,false);
+        }
+        // Appending an active page can introduce another notebook.
+        for(size_t i=0;i<rows.size();++i) {
+            auto& page=*rows[i];
+            if(page.kind!=PAGE251 || page.content.expired()) continue;
+            auto* book=page.parent;
+            if(!book || book->kind!=BOOK251) return false;
+            int current=book->layout.value;
+            if(current>=0 && size_t(current)<book->pages.size() &&
+               book->pages[current]==&page && !mountPage(page)) return false;
         }
         fields=rows.size();
         std::vector<Part251*> buttons;
@@ -908,10 +936,14 @@ struct FormModel251 {
         layout.clear();
         for(auto* row:rows) row->layout.sizeGroup[0]=row->layout.sizeGroup[1]=0;
         assignSizes(sizeSets);
-        if(livePage) assignSizes(livePage->sizeSets);
+        for(auto& page:mounted) assignSizes(page.model->sizeSets);
         for(auto* p:rows) {
-            if(p->parent && p->kind!=ACTION251) {
-                auto it=std::find(rows.begin(),rows.end(),p->parent);
+            auto& model=rowModel(layout.size());
+            auto* parentRow=p->parent;
+            if(!parentRow && model.pageHost && model.pageHost->kind==PAGE251)
+                parentRow=model.pageHost;
+            if(parentRow && p->kind!=ACTION251) {
+                auto it=std::find(rows.begin(),rows.end(),parentRow);
                 if(it==rows.end() || size_t(it-rows.begin())>=layout.size()) return false;
                 p->layout.parent=it-rows.begin();
             }
@@ -958,7 +990,7 @@ struct FormModel251 {
                 items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->calendarState251()),0});
                 continue;
             }
-            auto& localPeers=livePage?livePage->peers:peers;
+            auto& localPeers=model.peers;
             if(p->kind==SPIN251 && std::count_if(localPeers.begin(),localPeers.end(),[p](Peer251* w){return w->spin251()==p;})!=1) return false;
             if(p->ranged()) {
                 if(!p->validRange()) return false;
@@ -989,6 +1021,8 @@ struct FormModel251 {
         auto& s=*static_cast<FormModel251*>(ptr);
         if(index<0 || index>=s.fields) return 0;
         auto& p=*s.rows[index];
+        auto& origin=s.rowModel(index);
+        const int oldPage=p.kind==BOOK251?p.layout.value:-1;
         auto* editEvent=p.kind==LIST251 && active==-3?reinterpret_cast<const celledit251*>(value):nullptr;
         if(editEvent) { /* dispatched to the owning tree peer below */ }
         else if(p.kind==TOOLS251 || p.kind==MENU251) {
@@ -1089,11 +1123,10 @@ struct FormModel251 {
             p.text=OStringToOUString(OString(value),osl_getThreadTextEncoding());
             p.dirtyText=true;
         } else if(p.kind==TOGGLE251 || p.kind==CHECK251 || p.kind==RADIO251)
-            (s.livePage?*s.livePage:s).activate(p,p.kind==RADIO251 || active);
+            origin.activate(p,p.kind==RADIO251 || active);
         else return 0;
         auto keep=s.owner;
-        auto page=s.livePage;
-        auto& current=page?page->peers:s.peers;
+        auto& current=origin.peers;
         if(p.kind==PUSH251 && p.click) {
             auto click=p.click;
             click();
@@ -1108,7 +1141,12 @@ struct FormModel251 {
             if(!s.running) return -1;
         }
         if(p.ranged()) p.rangeState251().reason=0;
-        if(p.kind==BOOK251 && p.requested>=0) {p.layout.value=p.requested;p.requested=-1;}
+        if(p.kind==BOOK251) {
+            if(p.requested>=0) {p.layout.value=p.requested;p.requested=-1;}
+            // Do not destroy a widget from inside its own Xt callback.
+            if(oldPage!=p.layout.value && std::any_of(p.pages.begin(),p.pages.end(),
+                [](Part251* page){return !page->content.expired();})) return REMOUNT251;
+        }
         for(size_t i=0;i<s.rows.size();i++) {
             auto& row=*s.rows[i];
             s.items[i].enabled=row.enabled;
@@ -1239,7 +1277,9 @@ struct FormModel251 {
         while(fn && prepare()){
             running=true;
             if(trace()) std::fprintf(stderr,"owned251 sync %s fields=%d\n",OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr(),fields);
-            int answer=result(fn(handle(),caption.getStr(),items.data(),fields,items.size(),def,cancel,change,this,layout.data()));
+            int index=fn(handle(),caption.getStr(),items.data(),fields,items.size(),def,cancel,change,this,layout.data());
+            if(index==REMOUNT251) {running=false;continue;}
+            int answer=result(index);
             running=false;
             if(dispatchWizard(answer)) {
                 if(answerOverride>=0) return answerOverride;
@@ -1270,6 +1310,17 @@ struct FormModel251 {
     static void finishImpl(void* ptr,int index){
         auto& s=*static_cast<FormModel251*>(ptr);
         auto keep=s.owner;
+        if(index==REMOUNT251 && s.running) {
+            if(s.drop) {auto end=s.drop;s.drop=nullptr;end(&s);}
+            s.running=false;
+            auto cb=std::move(s.callback);
+            s.owner.reset();
+            if(!s.begin(keep,cb)) {
+                std::fprintf(stderr,"weld251 failed to mount notebook page\n");
+                cb(RET_CANCEL);
+            }
+            return;
+        }
         const int id=s.result(index);
         if(!s.running) return;
         if(id==RET_HELP && !s.rows[index]->click){ s.help(); return; }
@@ -1389,9 +1440,9 @@ static void interimCombo251(Part251& p) {
 static std::unique_ptr<Container> parentContainer251(const std::shared_ptr<FormModel251>& form,Part251& child) {
     if(child.logicalParent)
         return std::make_unique<OwnedContainer251>(form,*child.logicalParent);
-    if(form->wizardPage)
-        if(auto outer=form->wizardOwner.lock())
-            return std::make_unique<OwnedContainer251>(outer,*form->wizardPage);
+    if(form->pageHost)
+        if(auto outer=form->pageOwner.lock())
+            return std::make_unique<OwnedContainer251>(outer,*form->pageHost);
     return nullptr;
 }
 MessageDialog* directMessage251(vcl::Window* parent,const Prompt251& stock,const OUString& text) {
@@ -1410,10 +1461,10 @@ std::unique_ptr<Builder> buildPage251(OwnedContainer251& container,const OUStrin
         MotifTree251 tree(root,file);
         auto inner=std::make_shared<FormModel251>();
         inner->embedded=true;inner->file=file;
-        if(!tree.nodes.empty() && (tree.nodes.front().type==u"GtkBox" || tree.nodes.front().type==u"GtkGrid") &&
+        if(!tree.nodes.empty() && (tree.nodes.front().type==u"GtkBox" || tree.nodes.front().type==u"GtkGrid" || tree.nodes.front().type==u"GtkFrame") &&
             inner->parse(tree)) {
             inner->root=root;inner->file=file;inner->parent=outer->parent;
-            inner->wizardOwner=outer;inner->wizardPage=&page;page.content=inner;
+            inner->pageOwner=outer;inner->pageHost=&page;page.content=inner;
             return std::make_unique<OwnedBuilder251>(inner);
         }
     }

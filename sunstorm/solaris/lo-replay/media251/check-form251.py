@@ -29,7 +29,7 @@ enum {XmBROWSE_SELECT,XmMULTIPLE_SELECT,XmEXTENDED_SELECT,
 #define XmNuserData 3
 #define XmNarrowDirection 4
 #define XmNsubMenuId 5
-#define XtVaGetValues(w,k,v,end) do {if((k)==XmNselectionPolicy) *(unsigned char*)(v)=XmBROWSE_SELECT; else if((k)==XmNvalue) *(int*)(v)=(w)->pos; else abort();}while(0)
+#define XtVaGetValues(w,k,v,end) do {if((k)==XmNselectionPolicy) *(unsigned char*)(v)=XmBROWSE_SELECT; else if((k)==XmNvalue || (k)==XmNuserData) *(int*)(v)=(w)->pos; else abort();}while(0)
 #define XtVaSetValues(...) abort()
 #define XmListDeselectPos(...) abort()
 #define XtParent(w) (w)
@@ -95,6 +95,10 @@ static int scroll(void *data,int i,const char *value,int state) {
     assert(i==35 && state==17 && value && !strcmp(value,"4"));
     return 1;
 }
+static int remount(void *data,int i,const char *value,int state) {
+    assert(i==35 && !value && state==2);
+    return REMOUNT251;
+}
 static int dispose(void *data,int i,const char *value,int state) {
     free(live_form251);
     live_form251=NULL;
@@ -154,6 +158,15 @@ int main(void) {
     f->updating=0;
     form_change251(ptrs[35],&b,&ev);
     assert(ranges==1 && f->result==-2);
+    items[35].kind=BOOK251;
+    widgets[35].pos=3;
+    f->change=remount;
+    for(int async=0;async<2;async++) {
+        live_form251=async?f:NULL;
+        form_change251(ptrs[35],&b,NULL);
+        assert(f->result==REMOUNT251);
+        f->result=-2;
+    }
     items[35].kind=RADIO251;
     f->change=dispose;
     form_change251(ptrs[35],&b,NULL);

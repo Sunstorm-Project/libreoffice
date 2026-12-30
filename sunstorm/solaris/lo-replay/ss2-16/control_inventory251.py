@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: MPL-2.0
+"""List individual control occurrences in the installed SS2 UI, including hidden ones."""
+from collections import Counter
+from pathlib import Path
+import json
+import sys
+import xml.etree.ElementTree as ET
+
+MENU = '{http://openoffice.org/2001/menu}'
+TOOL = '{http://openoffice.org/2001/toolbar}'
+HREF = '{http://www.w3.org/1999/xlink}href'
+EDITORS = {'swriter': 'writer', 'scalc': 'calc', 'sdraw': 'draw'}
+
+
+def menu(node, path=()):
+    for child in node:
+        if child.tag == MENU+'menuseparator':
+            continue
+        if child.tag == MENU+'menupopup':
+            yield from menu(child, path)
+            continue
+        command = child.attrib[MENU+'id']
+        if child.tag == MENU+'menu':
+            yield 'cascade', command, path, ''
+            yield from menu(child, path+(command,))
+        elif child.tag == MENU+'menuitem':
+            yield 'item', command, path, ''
+        else:
+            raise ValueError(child.tag)
+
+
+def toolbar(root, compiled):
+    visible = []
+    for node in root:
+        if node.tag in (TOOL+'toolbarseparator', TOOL+'toolbarbreak', TOOL+'toolbarspace'):
+            continue
+        if node.tag != TOOL+'toolbaritem':
+            raise ValueError(node.tag)
+        command = node.attrib[HREF]
+        hidden = node.get(TOOL+'visible') == 'false'
+        if not hidden:
+            visible.append(command)
+        yield 'tool', command, (), 'hidden' if hidden else 'native' if compiled else 'other'
+    if compiled is not None and visible != [cmd for group in compiled for cmd in group]:
+        raise ValueError('staged toolbar differs from native command list')
+
+
+def form(root):
+    for node in root.iter('object'):
+        kind = node.attrib['class']
+        if kind == 'GtkSeparatorMenuItem' or not kind.endswith(('Button', 'MenuItem')):
+            continue
+        command = node.findtext("property[@name='action-name']", '')
+        yield kind, command, (), node.get('id', '')
+
+
+def controls(cfg, bars):
+    for module, app in EDITORS.items():
+        directory = cfg/'modules'/module
+        if not (directory/'menubar/menubar.xml').is_file():
+            raise ValueError(module)
+        for name in bars[module]:
+            if not (directory/'toolbar'/(name+'.xml')).is_file():
+                raise ValueError((module, name))
+        for area in ('menubar', 'popupmenu', 'toolbar'):
+            for file in sorted((directory/area).glob('*.xml')):
+                root = ET.parse(file).getroot()
+                rows = toolbar(root, bars[module].get(file.stem)) if area == 'toolbar' else menu(root)
+                yield from occurrences(cfg, app, area, file, rows)
+    # Include shared dialogs and optional forms once. Presence does not prove reachability.
+    for file in sorted(cfg.rglob('*.ui')):
+        parts = file.relative_to(cfg).parts
+        app = EDITORS.get(parts[1], 'optional') if parts[0] == 'modules' else 'shared'
+        yield from occurrences(cfg, app, 'form', file, form(ET.parse(file).getroot()))
+
+
+def occurrences(cfg, app, area, file, rows):
+    for index, (kind, command, path, detail) in enumerate(rows, 1):
+        yield dict(control=f'{file.relative_to(cfg)}#{index}', app=app, area=area,
+                   kind=kind, command=command, parents=path, detail=detail)
+
+
+if __name__ == '__main__':
+    package, compiled = map(Path, sys.argv[1:])
+    counts = Counter()
+    for row in controls(package/'share/config/soffice.cfg', json.loads(compiled.read_text())):
+        counts[row['app'], row['area']] += 1
+        print(json.dumps(row, ensure_ascii=False))
+    for key, total in sorted(counts.items()):
+        print(*key, total, file=sys.stderr)

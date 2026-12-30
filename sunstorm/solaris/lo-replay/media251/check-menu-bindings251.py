@@ -38,8 +38,27 @@ lookup = lookup.replace('if ( maItemList[ i ]->nId','++comparisons; if ( maItemL
 methods = block(header,'    MenuItemData*   GetData(', '\n\n    MenuItemData*   SearchItem').rsplit('\n',1)[0]
 code = code.replace('// LIST',methods).replace('// MODEL',lookup+'\n'+'\n'.join(accessors))
 code = code.replace('// PANELS', fixture(prior,'Old')+'\n'+fixture(trial,'New'))
+cases = []
+if len(sys.argv) == 3:
+    import json
+    from collections import defaultdict
+    groups = defaultdict(list)
+    for line in Path(sys.argv[2]).read_text().splitlines():
+        row = json.loads(line)
+        if row['area'] not in ('menubar','popupmenu'):
+            continue
+        key = (row['area'],row['control'].rsplit('#',1)[0],tuple(row['parents']))
+        groups[key].append((int(row['kind']=='cascade'),row['command']))
+    if {k[0] for k in groups} != {'menubar','popupmenu'}:
+        raise ValueError('missing menu inventory')
+    for (area,_,_),entries in groups.items():
+        cases.append(f"{int(area=='popupmenu')} {len(entries)}")
+        for cascade,cmd in entries:
+            cases.append(f"{cascade} {json.dumps(cmd,ensure_ascii=True)}")
+elif len(sys.argv)!=2:
+    raise ValueError(sys.argv)
 with tempfile.TemporaryDirectory() as d:
     exe = Path(d)/'menus'
     subprocess.run(['c++','-std=c++20','-Wall','-Werror','-O1','-fsanitize=address,undefined',
                     '-fno-sanitize-recover=all','-x','c++','-','-o',exe],input=code,text=True,check=True)
-    subprocess.run([exe],check=True)
+    subprocess.run([exe],input='\n'.join(cases),text=True,check=True)

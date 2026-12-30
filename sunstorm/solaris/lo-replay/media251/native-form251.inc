@@ -201,7 +201,9 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
                          e->item_position-1);
         }
     } else ok=f->change(f->model,i,NULL,XmToggleButtonGetState(w));
-    if (ok<0 || (async && f!=live_form251)) return;
+    if (async && f!=live_form251) return;
+    if (ok==REMOUNT251) { f->result=REMOUNT251; return; }
+    if (ok<0) return;
     if (!ok) { f->result=-1; return; }
     for (i=0;i<f->count;i++) {
         struct item251 *a=f->items+i;
@@ -456,7 +458,9 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     }
     f=&s->f; f->layout=layout; choices=s->choices; binds=s->binds;
     f->bindings=binds; f->items=items; f->count=count; f->change=change; f->model=model; f->result=-2;
-    shell=XtVaAppCreateShell("dialog","Office",popup?overrideShellWidgetClass:topLevelShellWidgetClass,display,
+    /* Popups can host the same input-method clients as ordinary dialogs. */
+    shell=XtVaAppCreateShell("dialog","Office",topLevelShellWidgetClass,display,
+        XtNoverrideRedirect,popup?True:False,
         XtNtitle,*title?title:"LibreOffice",XmNdeleteResponse,XmDO_NOTHING,
         XtNmappedWhenManaged,False,NULL);
     s->shell=shell;

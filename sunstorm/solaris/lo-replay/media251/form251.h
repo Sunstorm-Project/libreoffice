@@ -76,6 +76,8 @@ struct item251 {
 };
 /* SPIN251 sends text edits as value, or NULL with state -1/+1 to step
    and 0 to commit using the application formatter. */
+/* Deliver page replacement through the form loop after Xt dispatch. */
+enum { REMOUNT251 = -3 };
 typedef int (*change251)(void *,int,const char *,int);
 
 typedef void (*finish251)(void *,int);

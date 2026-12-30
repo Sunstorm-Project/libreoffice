@@ -9,6 +9,7 @@ panel = Path(__file__).with_name('native-panel.c').read_text()
 callbacks = panel[panel.index('extern void native_command251'):panel.index('int native_place(')]
 code = r'''
 #include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "icons251.h"
@@ -108,6 +109,7 @@ typedef void (*action)(Widget,XtPointer,XtPointer);
 struct node { Widget parent; XtPointer state, closure; action callback; };
 static struct node gadget;
 static int released,called;
+static const char *expected;
 #define XtParent(w) (((struct node*)(w))->parent)
 #define XtVaGetValues(w,k,p,end) (*(p)=((struct node*)(w))->state)
 #define XtVaSetValues(w,k,p,end) (((struct node*)(w))->state=(p))
@@ -123,7 +125,7 @@ void native_release_tools251(void *ptr) {
 }
 void native_command251(void *ptr,const char *cmd) {
     struct node *parent=gadget.parent;
-    assert(ptr==&called && !strcmp(cmd,".uno:Save"));
+    assert(ptr==&called && !strcmp(cmd,expected));
     ++called;
     parent->callback(parent,parent->closure,NULL);
 }
@@ -139,11 +141,31 @@ static void check_toolbar(void) {
     handle=native_tools251(&parent,&called);
     assert(handle && handle==parent.state);
     assert(!native_tool(handle,"Invalid",0,-1,".uno:Invalid"));
+    expected=".uno:Save";
     assert(native_tool(handle,"Save",1,0,".uno:Save"));
     finish_icons251();
     gadget.callback(&gadget,gadget.closure,NULL);
     assert(called==1 && released==2 && !palettes251);
 }
+#ifdef FULL_TOOLBARS
+#define nullptr NULL
+typedef struct Tool251 Tool251;
+#include <toolbar251.hxx>
+#undef nullptr
+static void check_commands(const struct Tool251 *tool) {
+    for(;tool->command;++tool) {
+        struct node parent={0};
+        int before=called,prior=released;
+        void *handle=native_tools251(&parent,&called);
+        expected=tool->command;
+        assert(handle && native_tool(handle,tool->label,tool->boundary,tool->icon,tool->command));
+        finish_icons251();
+        /* Dispatch destroys the toolbar, as can happen during a real callback. */
+        gadget.callback(&gadget,gadget.closure,NULL);
+        assert(called==before+1 && released==prior+1 && !palettes251 && !live);
+    }
+}
+#endif
 int main(void) {
     int n=sizeof(bits251)/sizeof(bits251[0]),i;
     struct tool_palette251 *p,*q,*r,*s,*t;
@@ -205,6 +227,12 @@ int main(void) {
     assert(!palettes251 && freed==n+4);
     check_toolbar();
     assert(!live && !palettes251);
+#ifdef FULL_TOOLBARS
+    check_commands(swriterTools);
+    check_commands(scalcTools);
+    check_commands(sdrawTools);
+    printf("native toolbar callbacks: %d\n",called-1);
+#endif
     /* One shareable cell on an otherwise writable map. The server may
        move the selected RGB, and the reference must be shared. */
     full=1;
@@ -222,6 +250,9 @@ int main(void) {
 '''
 with tempfile.TemporaryDirectory() as tmp:
     binary = Path(tmp)/'probe'
-    subprocess.run(['cc','-std=gnu89','-Werror','-fsanitize=address,undefined','-I'+sys.argv[1],'-x','c','-','-o',binary],
+    flags = ['-DFULL_TOOLBARS'] if sys.argv[2:] == ['--all-tools'] else []
+    if sys.argv[2:] and not flags:
+        raise ValueError(sys.argv[2:])
+    subprocess.run(['cc',*flags,'-std=gnu99' if flags else '-std=gnu89','-Werror','-fsanitize=address,undefined','-I'+sys.argv[1],'-x','c','-','-o',binary],
                    input=code,text=True,check=True)
     subprocess.run([binary],check=True)

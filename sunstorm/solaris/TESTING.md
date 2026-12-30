@@ -30880,3 +30880,50 @@ Calc pixel expectation. Host checks passed for suite assembly, provider
 boundaries including 14 rejection cases, bootstrap recipes, provider
 libraries, CDE resources and launchers. These checks establish neither
 runtime correctness nor a reduction in memory or latency.
+
+### 712. Interactive controls on the 64 MiB SS2
+
+Installed 711 in a fresh Solaris 2.5.1 overlay, verified all 3252 files
+offline and recorded 81823 UFS map entries. Booted a separate private
+64 MiB 8-bit development overlay capped at 4194304 bytes/s. No CPU
+calibration. CDE File Manager showed Calc, Draw and Writer with the
+installed icons. Launched Writer through the action. Clicking Color
+at (392,93) in the maximized blank editor reached CreateBuilder for
+cui/ui/charnamepage.ui and terminated with signal 6. This is beyond
+the previous missing Apply error. Tab pages were being built as
+standalone dialogs. Route notebook page containers through the same
+embedded builder as assistant pages. Keep row callbacks local to
+the issuing model and replace active page widgets after Xt dispatch.
+
+Calc accepted a click in the input line at (150,119) without reporting
+grab_mouse. Typing digits then terminated it. Solaris truss showed a
+SIGSEGV at PC ec131b80 accessing zero before SIGABRT. The second trace
+included mmap and reproduced the same PC. The executable mapping at
+ec0c0000 covered 1630208 bytes. Its writable segment at ec22d000
+mapped offset 1429504 for 127460 bytes. Matched this to the installed
+/export/home/cde/lib/libXm.so.3 and decoded offset 71b80 as the load
+through the result of _XmGetWidgetExtData in XmImMbLookupString.
+Use a VendorShell subclass with overrideRedirect for embedded canvases
+and popup forms. Recheck Compose, input, focus and window placement
+after rebuilding. Both overlays halted. No physical or 16 MiB run.
+
+For a staged LibreOffice directory and generated icon directory run
+from media251 with the upstream tree in source.
+
+    python3 -IB ../ss2-16/control_inventory251.py "$lo" "$icons/toolbar251.json" > "$out/controls.jsonl"
+    (cd "$icons" && python3 -IB "$media/test-toolbar251.py" "$lo")
+    python3 -IB check-icon-upload251.py "$icons" --all-tools
+    python3 -IB check-menu-bindings251.py "$source" "$out/controls.jsonl"
+    python3 -IB check-form251.py
+
+Host checks passed for all 193 native toolbar callbacks, including
+destruction on dispatch, and 3117 menu binding occurrences (1480
+menubar and 1637 context rows including cascades). These are synthetic
+enabled rows from the package, with real binding code and simulated
+dispatch. Hidden buttons and other toolbars remain in the inventory.
+Dialog and shared UI entries are candidates, not runtime coverage.
+Runtime additions, disabled states, selection prerequisites, button
+effects, command outcomes and reopening still require guest checks.
+The form handler exercised synchronous and asynchronous page change
+requests. The generated adapters passed the 72 tab layouts and 1108
+file lookup checks. Neither reported crash is cleared by host checks.

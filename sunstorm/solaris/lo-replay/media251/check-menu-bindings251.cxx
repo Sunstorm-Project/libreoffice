@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <cassert>
 #include <iostream>
+#include <iomanip>
 #include <memory>
 #include <string>
 #include <vector>
@@ -54,6 +55,8 @@ struct MenuItemList {
     // LIST
 };
 std::function<void()> dispatch;
+Menu* expectedOwner=nullptr;
+sal_uInt16 expectedId=0;
 struct Menu {
     int refs=0;
     bool disposed=false;
@@ -69,7 +72,10 @@ struct Menu {
     OUString GetItemText(sal_uInt16)const;
     OUString GetItemCommand(sal_uInt16)const;
     bool isDisposed()const{return disposed;}
-    void HandleMenuCommandEvent(Menu*,sal_uInt16){dispatch();}
+    void HandleMenuCommandEvent(Menu* owner,sal_uInt16 id){
+        if(expectedOwner) assert(owner==expectedOwner && id==expectedId);
+        dispatch();
+    }
     void HandleMenuActivateEvent(Menu*){dispatch();}
     void HandleMenuDeActivateEvent(Menu*){}
 };
@@ -99,7 +105,66 @@ void drain(void(*release)(void*)){
     for(auto p:callbacks) release(p);
     callbacks.clear();
 }
+// Replay each installed sibling group through actual native binding code.
+// This fixture ends at the VCL event boundary. It cannot validate UNO effects.
+void installed(){
+    unsigned total=0, count;
+    int popup;
+    while(std::cin>>popup>>count){
+        assert(count>0 && count<65536);
+        Menu root,child;
+        std::vector<std::unique_ptr<Menu>> submenus;
+        for(unsigned i=0;i<count;++i){
+            int cascade;
+            std::string command;
+            assert(std::cin>>cascade>>std::quoted(command));
+            auto row=std::make_unique<MenuItemData>();
+            row->nId=i+1;
+            row->aCommandStr.assign(command.begin(),command.end());
+            row->aText=row->aCommandStr;
+            row->bVisible=row->bEnabled=true;
+            if(cascade) row->pSubMenu=submenus.emplace_back(std::make_unique<Menu>()).get();
+            child.pItemList->maItemList.push_back(std::move(row));
+        }
+        VclPtr<Menu> selected;
+        Context251 context{&root,&selected,0};
+        if(popup) context251=&context;
+        output.clear();
+        New::populate(&root,&child,nullptr);
+        assert(callbacks.size()==count && output.size()==count);
+        for(unsigned i=0;i<count;++i){
+            auto* row=child.pItemList->maItemList[i].get();
+            int fired=0;
+            dispatch=[&]{++fired;};
+            expectedOwner=&child;
+            expectedId=row->nId;
+            assert(output[i].text==menuText251(MnemonicGenerator::EraseAllMnemonicChars(row->aText)));
+            assert(bool(output[i].sub)==bool(row->pSubMenu.get()));
+            if(output[i].sub){
+                auto binding=static_cast<New::Binding*>(callbacks[i])->action();
+                assert(binding.owner.get()==&child && binding.id==expectedId);
+                New::native_fill(callbacks[i],nullptr);
+                assert(fired==1);
+            }else{
+                New::native_activate(callbacks[i]);
+                if(popup) assert(!fired && context.id==expectedId && selected.get()==&child);
+                else assert(fired==1);
+            }
+            ++total;
+        }
+        drain(New::native_free);
+        expectedOwner=nullptr;
+        context251=nullptr;
+        dispatch={};
+        child.pItemList->maItemList.clear();
+    }
+    assert(std::cin.eof());
+    if(total) std::cout<<"native menu bindings: "<<total<<"\n";
+}
 int main(){
+    installed();
+    output.clear();
+    comparisons=conversions=0;
     Menu sub,root,child;
     for(unsigned i=0;i<128;++i){
         auto p=std::make_unique<MenuItemData>();
