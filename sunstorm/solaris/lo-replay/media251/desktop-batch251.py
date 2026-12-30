@@ -66,7 +66,8 @@ def forms(src, recipes, generated):
     runpy.run_path(str(here/"selection-label251.py"))["check_builder"](src)
     subprocess.run([sys.executable,'-IB',here/'motif-builder251.py','--source-only',src],
                    cwd=generated,check=True)
-    if digest(generated/'motif-builder251.cxx')!='62f026cd50329a599419edfdce7569a9867efa176cc0f623c13dfd952de119bf':
+    builder = generated/'motif-builder251.cxx'
+    if digest(builder)!='7e3f29191a99c9cdaed05db08c04d6790a34764106a69248a781d0eb280cce4e':
         raise ValueError('unexpected Motif builder input')
     # Run each revision's adapter generator with its matching fragments.
     # The archived generator predates the source-root and adapters-only
@@ -76,6 +77,10 @@ def forms(src, recipes, generated):
                        env={**os.environ,'SST251_UI_SOURCE':str(src),'SST251_ADAPTERS_ONLY':'1'},
                        check=True)
     else:
+        # The 508 control exposes only the original assistant page predicate.
+        builder.write_text(builder.read_text().replace('page->pageHost251()', 'page->wizardPage251()'))
+        if digest(builder)!='62f026cd50329a599419edfdce7569a9867efa176cc0f623c13dfd952de119bf':
+            raise ValueError('unexpected 508 Motif builder input')
         script = (recipes/'owned251.py').read_text()
         script = (script[:script.index('\nfiles=set()')] +
                   f'\nroot=P({str(src.resolve())!r})/"include/vcl/weld"\n' +
@@ -213,7 +218,7 @@ def sources(src, prior, out, archive, command_table):
     headers.add(Path('changed')/doc_ui['header'])
     headers.add(xml['header'])
     headers.add(dictionary['header'])
-    if delta!={units[k] for k in changed-{form_unit}}|headers:
+    if delta!={units[k] for k in changed}|headers:
         raise ValueError(('review generated desktop changes',delta))
     print('changed sources',*sorted(delta),flush=True)
     return units
