@@ -27961,3 +27961,78 @@ for the following manifest digest only after verifying the installed
 UFS inventory and capture provenance. Runtime verification pending.
 
     694ff68f25d7707f3d3a19512c5582f0f51070349d35e848bc26a6e19e928a91
+
+### 627 — Integrated 626 qualification on the 16 MiB emulated SS2
+
+Repeat 620 with fd2468a01, the 626 package and the same indexed
+reference. The 64 MiB installation guest halted and the offline UFS
+inventory matched all 3226 files and execute bits. Performance runs
+used separate 16 MiB Solaris 2.5.1 SS2 overlays with 8-bit CDE and
+4194304 B/s storage. No physical SPARC measurements.
+
+All six launches, 17 content probes, document checks and 120 capture
+hashes passed. Compared with 620, 21 of 25 RGB captures matched
+exactly. Each other frame had one inverted 2 by 16 Writer caret.
+Run action-sources251.py --launch-frequency, startup-reuse251.py
+--distribution and check-phase-reuse251.py with the new owner map
+and installation. The 2158 frequency bins and all four ELF category
+totals agreed. The ordinary Calc provider gate passed.
+
+| Six launches and edits | 619 | 626 |
+| --- | ---: | ---: |
+| Guest reads, MiB | 959.411 | 981.241 |
+| Included swap reads, MiB | 191.867 | 198.434 |
+| Distinct suite launch reads, MiB | 123.849 | 123.794 |
+| Repeated suite launch reads, MiB | 266.914 | 276.139 |
+| Repeats on sectors fetched at least eight times, MiB | 42.535 | 55.141 |
+| Startup reads, MiB | 627.397 | 645.719 |
+| Interaction reads, MiB | 117.884 | 116.658 |
+| Major faults | 112407 | 116482 |
+| Peak sampled office RSS, KiB | 9524 | 9636 |
+| Office CPU, seconds | 85.053 | 81.169 |
+
+Draw alone rose from 325.954 to 348.988 MiB of guest reads. Its open
+and reopen windows added 2.920 and 3.370 MiB of repeated suite reads.
+Across editors, soffice.bin added 5.141 MiB of repeats, including
+3.215 MiB of code and 1.088 MiB of constants. The UNO helper decreased
+0.316 MiB and configmgr increased 0.578 MiB. The first sustained
+sampled open matches were 49.806 s Calc, 37.710 s Writer and 53.831 s
+Draw. One pair does not establish causation. The repeat increase
+was smaller than the 12.531 MiB spread between two runs of 513 in
+590. The modeled lookup and spelling improvements have not established
+a smaller active working set.
+
+Run the separate check-addins251.py --pressure --split-binding test.
+All eight cells passed. The date and pricing hint frames matched 620
+and the analysis hint differed by an inverted 2 by 14 caret. First
+analysis hint reads included 344064 provider bytes and zero introspection
+or reflection bytes. First execution read 141312 and 192512 respectively.
+Repeat execution reread 57344 reflection bytes. Across the nine optional
+intervals, guest reads rose from 107334656 to 115611648 bytes including
+27136000 swap bytes in 627. This does not demonstrate provider unloading.
+
+Repeat the missing analysis provider diagnostic from 620 on a disposable
+overlay. The missing hint matched exactly, including #NAME?. The saved
+formula retained Err:504 and the next value 77 survived. After restoration
+the stopped UFS inventory matched. The inconsistent error wording remains.
+
+In parallel with the missing-provider diagnostic only, start another
+private overlay for standalone tool checks. Mount the installation
+read-only, use a fresh private HOME and TMPDIR, private PRNG service
+and LD_LIBRARY_PATH=/mnt/libreoffice/program:/usr/openwin/lib:/usr/dt/lib.
+Invoke regview without arguments, unopkg.bin --version and gengal.bin
+--help, passing the installed redirectrc to both .bin commands. All
+three failed to load librt.so.1 before reaching the UNO code. The 619
+and 626 program and SDK dependency walks both lack that library.
+Regview and gengal also require absent libgcc_s.so.1. The strong import
+names without definitions in the available closure matched across both
+builds, with 1 for regview, 31 for unopkg and 36 for gengal. The
+standalone checks failed and cannot validate the helper changes.
+
+Archived ordinary, optional and missing-provider capture manifests
+in that order under work/lo-stage479/run627. Verified all three after
+copying. Removed all five stopped private disks and the installation ISO.
+
+    19cae3c5a875185a146aba1889903a62aaa03503fb156769d79861217f3ba916
+    d4fd08170dd5ae51e898847c9b88b242ef55f31bb2f90fd629a8dedf586806e2
+    e7be8fe1ae218c5508ee3e2d7bd04c3c0ce0e13f5baa895cf12cf46452d3bb5a
