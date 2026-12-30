@@ -122,7 +122,9 @@ assert trial.count('mxGraphicStorageHandler->') == trial.count('mxEmbeddedResolv
 assert trial.index('resolvers(mpImpl->stream)') < trial.index('mxHandler->startDocument();')
 assert trial.index('mxHandler->endDocument();') < trial.index('resolvers.close();')
 scope = trial[trial.index('    struct StreamResolvers'):trial.index('    // Non-style streams')]
-fixture = """
+fixture_base = """
+#include <utility>
+#include <string>
 #include <cassert>
 #include <memory>
 #define SAL_WARN(a,b) ++warnings
@@ -154,12 +156,13 @@ template<class T> struct Reference {
 namespace lang { using XComponent=Provider; using XMultiServiceFactory=Provider; }
 namespace document { using XGraphicStorageHandler=Provider; using XEmbeddedObjectResolver=Provider; }
 namespace frame { using XModel=Provider; }
-enum class SvXMLGraphicHelperMode { Write };
+enum class SvXMLGraphicHelperMode { Write, Read };
 struct SvXMLGraphicHelper {
     static auto Create(void*, SvXMLGraphicHelperMode) { return std::make_shared<Provider>(0); }
 };
 struct Impl {
-""" + scope + """
+"""
+fixture = fixture_base + scope + """
 };
 int main() {
     Impl impl;
@@ -208,3 +211,61 @@ with tempfile.TemporaryDirectory() as temp:
                    input=fixture,text=True,check=True)
     subprocess.run([binary],check=True)
 print('ODF export resolver ownership, first use, overrides, retries and failure cleanup passed')
+
+# Exercise the same provider model against the concrete Draw/Calc reader
+# selection, independent first uses, failed queries and disposal on abort.
+imports = runpy.run_path(str(here/'media251/xml-storage-demand251.py'))
+reader = imports['transform']((src/imports['unit']).read_text())
+assert reader.count('mpImpl->graphicsFor251(')==reader.count('mpImpl->objectsFor251(')==3
+assert reader.count('mpImpl->closeImport251();')==2
+assert reader.index('if( IsPackageURL( rURL ) )',reader.index('SvXMLImport::ResolveEmbeddedObjectURL(')) < reader.index('mpImpl->objectsFor251(')
+for name in imports['readers']:
+    path = 'xmloff/source/draw/sdxmlimp.cxx' if name.startswith('XMLDraw') else 'sc/source/filter/xml/xmlimprt.cxx'
+    assert 'u"'+name+'"_ustr' in (src/path).read_text()
+fixture = fixture_base + imports['resolver_state'] + '''
+    std::u16string implementationName;
+    void start() {
+        auto* mpImpl = this;
+''' + imports['begin_import'] + '''
+    }
+};
+int main() {
+    Impl impl;
+    uno::Reference<Provider> none, supplied(std::make_shared<Provider>(0));
+    created[0]=0;
+    impl.implementationName=u"custom";
+    impl.start();
+    assert(!impl.importing251);
+    for(auto name : {''' + ','.join('u"'+name+'"' for name in imports['readers']) + '''}) {
+        impl.implementationName=name;
+        impl.start();
+        assert(impl.importing251);
+        assert(impl.graphicsFor251(supplied).p==supplied.p);
+        assert(impl.objectsFor251(supplied,none).p==supplied.p);
+        impl.closeImport251();
+        assert(!impl.importing251 && !created[0] && !created[1] && !disposed[0]);
+    }
+    for(int i=1;i<=2;++i) {
+        impl.start();
+        missing=true;
+        try { impl.objectsFor251(none,supplied); assert(false); } catch(int n){ assert(n==7); }
+        missing=false;
+        for(int j=0;j<3;++j) assert(impl.objectsFor251(none,supplied).is());
+        assert(created[1]==i && created[0]==i-1);
+        for(int j=0;j<3;++j) assert(impl.graphicsFor251(none).is());
+        assert(created[0]==i);
+        failClose=i==2;
+        try { impl.closeImport251(); assert(!failClose); } catch(int n){ assert(failClose && n==0); }
+        impl.closeImport251();
+        assert(!impl.importing251 && disposed[0]==i && disposed[1]==i);
+        assert(!impl.graphicsFor251(none).is() && !impl.objectsFor251(none,none).is());
+    }
+    assert(warnings==1);
+}
+'''
+with tempfile.TemporaryDirectory() as temp:
+    binary = Path(temp)/'reader'
+    subprocess.run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-x','c++','-','-o',binary],
+                   input=fixture,text=True,check=True)
+    subprocess.run([binary],check=True)
+print('Draw and Calc import resolver selection, overrides, first use, retry and cleanup passed')

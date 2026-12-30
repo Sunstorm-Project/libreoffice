@@ -30,6 +30,120 @@ def once(text, before, after):
     return text.replace(before,after)
 
 
+# Only these concrete readers have no protected getter consumers. Writer
+# checks both getters in startDocument and installs persistence-aware helpers.
+readers = tuple(prefix + stream + suffix
+                for prefix, suffix in (('XMLDraw','ImportOasis'),
+                                       ('com.sun.star.comp.Calc.XMLOasis','Importer'))
+                for stream in ('','Styles','Content','Meta','Settings'))
+resolver_state = '''    bool importing251 = false;
+    uno::Reference<document::XGraphicStorageHandler> graphics251;
+    uno::Reference<document::XEmbeddedObjectResolver> objects251;
+
+    const auto& graphicsFor251(const uno::Reference<document::XGraphicStorageHandler>& supplied)
+    {
+        if (supplied.is() || !importing251)
+            return supplied;
+        if (!graphics251.is())
+        {
+            graphics251 = SvXMLGraphicHelper::Create(nullptr, SvXMLGraphicHelperMode::Read);
+            if (!graphics251.is())
+                throw uno::RuntimeException(u"Cannot create XML graphic storage handler"_ustr);
+        }
+        return std::as_const(graphics251);
+    }
+
+    const auto& objectsFor251(const uno::Reference<document::XEmbeddedObjectResolver>& supplied,
+                              const uno::Reference<frame::XModel>& model)
+    {
+        if (supplied.is() || !importing251)
+            return supplied;
+        if (!objects251.is())
+        {
+            uno::Reference<lang::XMultiServiceFactory> factory(model, uno::UNO_QUERY_THROW);
+            objects251.set(factory->createInstance(
+                u"com.sun.star.document.ImportEmbeddedObjectResolver"_ustr), uno::UNO_QUERY_THROW);
+        }
+        return std::as_const(objects251);
+    }
+
+    void closeImport251()
+    {
+        importing251 = false;
+        auto graphics = std::move(graphics251);
+        auto objects = std::move(objects251);
+        try
+        {
+            if (graphics.is())
+                uno::Reference<lang::XComponent>(graphics, uno::UNO_QUERY_THROW)->dispose();
+        }
+        catch (...)
+        {
+            try
+            {
+                if (objects.is())
+                    uno::Reference<lang::XComponent>(objects, uno::UNO_QUERY_THROW)->dispose();
+            }
+            catch (...) { SAL_WARN("xmloff.core", "Secondary XML import cleanup failure"); }
+            throw;
+        }
+        if (objects.is())
+            uno::Reference<lang::XComponent>(objects, uno::UNO_QUERY_THROW)->dispose();
+    }
+'''
+begin_import = '    if ('+'\n        || '.join('mpImpl->implementationName == u"'+name+'"' for name in readers)+''')
+    {
+        mpImpl->importing251 = true;
+        return;
+    }
+'''
+
+
+def import_resolvers(text):
+    text = once(text,'    bool mbOwnGraphicResolver;',resolver_state+'\n    bool mbOwnGraphicResolver;')
+    ready = '    if (mxGraphicStorageHandler.is() && mxEmbeddedResolver.is())'
+    text = once(text,ready,begin_import+ready)
+    finish = '    if( mpImpl->mbOwnGraphicResolver )'
+    text = once(text,finish,'    mpImpl->closeImport251();\n'+finish)
+    dispose = '    mxModel.clear();'
+    text = once(text,dispose,'''    try
+    {
+        mpImpl->closeImport251();
+    }
+    catch (...)
+    {
+        SAL_WARN("xmloff.core", "XML import cleanup failed during model disposal");
+    }
+'''+dispose)
+    # Keep repair handling, package checks and external URL handling in
+    # their original scopes. No embedded resolver for an external link.
+    for method, field, expr, anchor, count in (
+        ('loadGraphicByURL','mxGraphicStorageHandler','graphicsFor251(mxGraphicStorageHandler)',
+         '        if (mxGraphicStorageHandler.is())',3),
+        ('loadGraphicFromBase64','mxGraphicStorageHandler','graphicsFor251(mxGraphicStorageHandler)',
+         '    if (mxGraphicStorageHandler.is())',3),
+        ('GetStreamForGraphicObjectURLFromBase64','mxGraphicStorageHandler','graphicsFor251(mxGraphicStorageHandler)',
+         '    Reference< document::XBinaryStreamResolver >',1),
+        ('ResolveEmbeddedObjectURL','mxEmbeddedResolver','objectsFor251(mxEmbeddedResolver, mxModel)',
+         '        if ( mxEmbeddedResolver.is() )',2),
+        ('GetStreamForEmbeddedObjectURLFromBase64','mxEmbeddedResolver','objectsFor251(mxEmbeddedResolver, mxModel)',
+         '    if( mxEmbeddedResolver.is() )',2),
+        ('ResolveEmbeddedObjectURLFromBase64','mxEmbeddedResolver','objectsFor251(mxEmbeddedResolver, mxModel)',
+         '    if( mxEmbeddedResolver.is() )',2)):
+        start = text.index('SvXMLImport::'+method+'(')
+        end = text.index('\n}',start)
+        body = text[start:end]
+        if body.count(field)!=count or body.count(anchor)!=1:
+            raise ValueError('review XML resolver consumer '+method)
+        pos = body.index(anchor)
+        body = (body[:pos]+re.match(' *',anchor).group()+'const auto& resolver251 = mpImpl->'+expr+';\n'
+                +body[pos:].replace(field,'resolver251'))
+        text = text[:start]+body+text[end:]
+    if text.count('mxGraphicStorageHandler')!=9 or text.count('mxEmbeddedResolver')!=9:
+        raise ValueError('review additional XML resolver reads')
+    return text
+
+
 def transform(text):
     # Keep package consistency checks, actual legacy-style consumers and
     # the original exception policy. A new target invalidates the pending
@@ -50,6 +164,7 @@ def transform(text):
     text = once(text,result,'''    if (std::exchange(mpImpl->mbCheckFormat251, false))
     {
 '''+indent(probe,'    ')+'    }\n'+result)
+    text = import_resolvers(text)
     return once(text, '    mxModel.clear();', '    mpImpl->mbCheckFormat251 = false;\n    mxModel.clear();')
 
 

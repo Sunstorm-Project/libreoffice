@@ -30615,3 +30615,22 @@ Sampled process CPU totaled 49638 to 53979 ms, major faults 4989 to
 29224 KiB at save and 29640 on exit. The observer file changed and
 both runs used a warming filesystem cache. This pair does not establish
 causation or a RAM improvement. No 16 MiB or hardware qualification.
+
+### 702. First-use XML import handlers for Draw and Calc
+
+The shared importer used to request both missing handlers in startDocument.
+The ten built-in Draw and Calc OASIS entry points now defer those requests
+to three graphic and three embedded-object consumers. Supplied references
+remain caller-owned. External object links stay outside the package branch.
+Owned references are released at endDocument or model disposal. Writer's
+protected getter checks and persistence-aware setup remain unchanged.
+
+Host checks with check-odf-services.py exercised the generated private state
+with counting adapters, including unrelated readers, supplied references,
+missing service, retry, repeated use and two failing disposals. The source
+route checks in check-xml-storage-demand251.py matched clean, archive and
+paired output. The Calc streams, storage demand, Writer input and desktop
+batch checks passed, including 81 paired routes. These checks do not
+establish that a real document omits injected handlers or that Draw no
+longer requests ZipPackage. Cross-build and integrated runtime checks
+remain pending. No RAM, CPU or paging reduction credited.
