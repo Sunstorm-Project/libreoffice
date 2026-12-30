@@ -34,16 +34,16 @@ with tempfile.TemporaryDirectory() as scratch:
         except ValueError:
             continue
         raise AssertionError('accepted bad object list')
-sdk = [root/'toolchain/openwin/lib']
+sdk = [root/'toolchain/openwin/lib',root/'toolchain/dt/lib']
 old = image(root/'inputs508/runtime/fonts/shared'/name)
 panel = image(baseline)
 contract(old,panel,sdk)
 trial = copy.copy(panel)
-trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors','XtCreateWidget','XtGetValues'}
+trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator'}
 contract(panel,trial,sdk)
 contract(old,trial,sdk)
-for extra,dirs in [(set(),[]),({'XUnexpected251'},sdk),({'_ZNK4Menu11GetItemTextEt'},sdk)]:
-    trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors','XtCreateWidget','XtGetValues'} | extra
+for extra,dirs in [(set(),[]),(set(),sdk[:1]),({'XUnexpected251'},sdk),({'_ZNK4Menu11GetItemTextEt'},sdk)]:
+    trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator'} | extra
     try:
         contract(old,trial,dirs)
     except ValueError as error:

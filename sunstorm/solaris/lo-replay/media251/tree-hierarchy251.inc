@@ -139,28 +139,53 @@ void set_clicks_to_toggle(int clicks) override {
 void set_toggle(const TreeIter& it,TriState state,int col) override {
     auto& h=hierarchy251();
     auto& node=h.nodes[checkRow251(it)];
-    if(col<-1 || (node.toggle && node.column!=col)) fail251(model->file,part.id,__func__);
-    node.toggle=true;node.column=col;node.state=state;
+    if(col<-1 || col>32766) fail251(model->file,part.id,__func__);
+    if(col<0) {
+        node.toggle=true;
+        node.state=state;
+    } else {
+        auto& cell=cell251(checkRow251(it),col);
+        cell.toggle=true;
+        cell.state=state;
+    }
     part.optionsChanged=true;
 }
 TriState get_toggle(const TreeIter& it,int col) const override {
     if(!part.tree) return TRISTATE_INDET;
     auto& node=part.tree->nodes[checkRow251(it)];
-    if(node.toggle && node.column==col) return node.state;
-    return part.tree->toggle && col==-1?TRISTATE_FALSE:TRISTATE_INDET;
+    if(col==-1) {
+        if(node.toggle) return node.state;
+        if(part.tree->toggle) return TRISTATE_FALSE;
+    }
+    if(node.cells && col>=0 && col<int(node.cells->size()) && (*node.cells)[col].toggle)
+        return static_cast<TriState>((*node.cells)[col].state);
+    return TRISTATE_INDET;
 }
 void treeEvent251(const TreeIter& it,int action) {
     auto& h=*part.tree;
     int index=checkRow251(it);
     auto& node=h.nodes[index];
-    if(action==3 || ((h.toggle || node.toggle) &&
-       ((action==5 && h.clicks==2) || (action==0 && h.clicks==1)))) {
-        int col=node.toggle?node.column:-1;
-        TriState value=get_toggle(it,col);
-        if(h.radio && value==TRISTATE_TRUE) return;
-        set_toggle(it,value==TRISTATE_TRUE?TRISTATE_FALSE:TRISTATE_TRUE,col);
-        signal_toggled({it,col});
-        return;
+    if(action==3 || ((action==5 && h.clicks==2) || (action==0 && h.clicks==1))) {
+        int col=action==3?h.focusToggle:-1;
+        auto usable=[&](int c) {
+            return c>=0 && node.cells && c<int(node.cells->size()) &&
+                (*node.cells)[c].toggle && part.columns && c<int(part.columns->specs.size())
+                && part.columns->specs[c].visible;
+        };
+        if(!usable(col)) {
+            col=-1;
+            if(!h.toggle && !node.toggle && node.cells)
+                for(int c=0;c<int(node.cells->size());++c)
+                    if(usable(c)) {col=c;break;}
+        }
+        if(!node.separator && (col>=0 || h.toggle || node.toggle)) {
+            TriState value=get_toggle(it,col);
+            bool radio=col<0?h.radio:part.columns->specs[col].radio;
+            if(radio && value==TRISTATE_TRUE) return;
+            set_toggle(it,value==TRISTATE_TRUE?TRISTATE_FALSE:TRISTATE_TRUE,col);
+            signal_toggled({it,col});
+            return;
+        }
     }
     if(action==0) {signal_selection_changed();return;}
     if(action==5 && !h.branch(index)) {signal_item_activated(it);return;}

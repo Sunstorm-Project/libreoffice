@@ -3,7 +3,7 @@ struct Column251 {
     OUString title;
     OString caption;
     int width=0,align=0;
-    bool visible=true;
+    bool visible=true,radio=false;
     TriState indicator=TRISTATE_INDET;
 };
 struct Columns251 {

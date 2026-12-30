@@ -213,8 +213,9 @@ menu_getters = frozenset('_ZNK4Menu'+str(len(n))+n+'Et' for n in (
     'GetItemId','GetItemText','GetItemBits','GetAccelKey','IsItemChecked','GetItemCommand'))
 
 
-# Toolbar resource lists and colormap cleanup use the existing Xt and Xlib.
-toolbar_providers = {'libX11.so.4': {'XFreeColors'},
+# Controls, toolbar resources and palette cleanup use the existing Motif, Xt and Xlib.
+toolbar_providers = {'libXm.so.3': {'XmCreateSeparator'},
+                     'libX11.so.4': {'XFreeColors'},
                      'libXt.so.4': {'XtCreateWidget', 'XtGetValues'}}
 toolbar_imports = frozenset().union(*toolbar_providers.values())
 

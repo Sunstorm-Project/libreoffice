@@ -121,7 +121,7 @@ def install(panel,inputs,sdk):
     if value==old or receipt.read_text()!=value+'  trial/'+plugin+'\n':
         raise ValueError('stale native transfer')
     before,after = image(dst),image(src)
-    stage['motif_contract'](before,after,[sdk])
+    stage['motif_contract'](before,after,[sdk,sdk.parents[1]/'dt/lib'])
     if (after.defs!=before.defs or not stage['span_api'] <= after.defs
             or after.refs-before.refs!=stage['toolbar_imports'] or before.refs-after.refs!=stage['menu_getters']):
         raise ValueError('expected the current canvas and color release')

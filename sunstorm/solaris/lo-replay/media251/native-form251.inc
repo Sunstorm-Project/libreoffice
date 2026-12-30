@@ -1,6 +1,7 @@
 #include <Xm/Frame.h>
 #include "form251.h"
 #include <Xm/Label.h>
+#include <Xm/Separator.h>
 #include <Xm/MessageB.h>
 #include <Xm/Scale.h>
 #include <Xm/ScrollBar.h>
@@ -185,15 +186,19 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
         }
         {
             char action[2]={0,0};
+            struct celltoggle251 cell={'T',-1};
+            if(e->reason<=-6 && e->reason>=-32772)
+                cell.column=-e->reason-6;
             if(e->reason==XmCR_DEFAULT_ACTION) action[0]='5';
             if(e->reason<0 && e->reason>=-4) action[0]='0'-e->reason;
-            if(!action[0] && f->layout && f->layout[i].selection) {
+            if(cell.column<0 && !action[0] && f->layout && f->layout[i].selection) {
                 struct selection251 *sel=f->layout[i].selection;
                 sel->dirty=1;
                 sel->count=e->reason==XmCR_EXTENDED_SELECT?e->selected_item_count:0;
                 sel->positions=sel->count?e->selected_item_positions:NULL;
             }
-            ok=f->change(f->model,i,action[0]?action:NULL,e->item_position-1);
+            ok=f->change(f->model,i,cell.column>=0?(const char *)&cell:action[0]?action:NULL,
+                         e->item_position-1);
         }
     } else ok=f->change(f->model,i,NULL,XmToggleButtonGetState(w));
     if (ok<0 || (async && f!=live_form251)) return;
@@ -205,7 +210,7 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
             if(title && a->text && *a->text) {label251(title,a->text);XtManageChild(title);}
             else if(title) XtUnmanageChild(title);
         }
-        if(a->kind==GROUPBOX251 || a->kind==GRID251) {
+        if(a->kind==GROUPBOX251 || a->kind==GRID251 || a->kind==SEPARATOR251) {
             XtSetSensitive(f->widgets[i],a->enabled);
             continue;
         }
@@ -490,6 +495,18 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
             }
         }
         if (i<fields) { binds[i].form=f; binds[i].index=i; }
+        if(a->kind==SEPARATOR251) {
+            Arg sep[2];
+            if(!layout) {retire_form251(s);return NULL;}
+            XtSetArg(sep[0],XmNorientation,layout[i].vertical?XmVERTICAL:XmHORIZONTAL);
+            XtSetArg(sep[1],XmNtraversalOn,False);
+            w=XmCreateSeparator(column,"separator",sep,2);
+            if(!w) {retire_form251(s);return NULL;}
+            XtManageChild(w);
+            f->widgets[i]=w;
+            XtSetSensitive(w,a->enabled);
+            continue;
+        }
         if(a->kind==GRID251) {
             f->widgets[i]=XtVaCreateManagedWidget("grid",xmFormWidgetClass,column,
                 XmNresizePolicy,XmRESIZE_ANY,NULL);

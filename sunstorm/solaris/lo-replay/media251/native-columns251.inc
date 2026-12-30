@@ -75,6 +75,41 @@ static int measure_columns251(Widget list,struct layout251 *l,struct item251 *a,
     if(total>0) XtVaSetValues(list,XmNwidth,total,NULL);
     return 1;
 }
+/* Use precisely the same proportional-font space rounding when the
+   user clicks a cell and when the list string is constructed. */
+static int cell_pad251(struct column251 *c,int tag,int width,int target,int used,int space) {
+    int align=(tag&15)?(tag&15)-1:c->align;
+    int slack=c->measured-width-4;
+    int pad=target-used;
+    if(slack>0) pad+=align==2?slack:align==1?slack/2:0;
+    return pad>0?(pad+space/2)/space:target?1:0;
+}
+static int toggle_at251(struct layout251 *l,XmFontList font,const char *row,int x) {
+    int j,used=0,target=0,space=1;
+    const char *p=row+strlen(row)+1;
+    if(font) {
+        used=cell_width251(font,row);
+        space=cell_width251(font," ");
+        if(space<1) space=1;
+    }
+    for(j=0;j<l->ncols;j++) {
+        struct column251 *c=&l->columns[j];
+        int tag=*p++;
+        if(c->visible) {
+            if(!font) {
+                if(tag&16) return j;
+            } else {
+                int width=cell_width251(font,p);
+                used+=cell_pad251(c,tag,width,target,used,space)*space;
+                if((tag&16) && x>=used && x<used+prefix_width251(font,p,3)) return j;
+                target+=c->measured;
+                used+=width;
+            }
+        }
+        p+=strlen(p)+1;
+    }
+    return -1;
+}
 static XmString column_row251(Widget list,struct layout251 *l,const char **next) {
     const char *p=*next;
     int j,used,target=0,space;
@@ -92,15 +127,12 @@ static XmString column_row251(Widget list,struct layout251 *l,const char **next)
     p=*next;
     for(j=0;j<l->ncols;j++) {
         struct column251 *c=l->columns+j;
-        int align=*p?*p-1:c->align;
-        int width,pad,slack;
+        int tag=*p;
+        int width,pad;
         size_t len=strlen(++p);
         if(!c->visible) {p+=len+1;continue;}
         width=cell_width251(font,p);
-        slack=c->measured-width-4;
-        pad=target-used;
-        if(slack>0) pad+=align==2?slack:align==1?slack/2:0;
-        pad=pad>0?(pad+space/2)/space:target?1:0;
+        pad=cell_pad251(c,tag,width,target,used,space);
         out=XtRealloc(out,n+pad+len+1);
         memset(out+n,' ',pad);
         memcpy(out+n+pad,p,len+1);

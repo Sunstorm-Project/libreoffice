@@ -10,6 +10,7 @@ static int prefix_width251(XmFontList fonts,const char *row,int n) {
     XmStringFree(label);XtFree(text);
     return width;
 }
+static int toggle_at251(struct layout251 *,XmFontList,const char *,int);
 static void tree_input251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
     struct binding251 *binding=(struct binding251 *)data;
     struct form251 *f=binding->form;
@@ -40,7 +41,13 @@ static void tree_input251(Widget w,XtPointer data,XEvent *event,Boolean *dispatc
         KeySym sym=XLookupKeysym(&event->xkey,0);
         if(hit->branch && sym==XK_Left) action=1;
         if(hit->branch && sym==XK_Right) action=2;
-        if(hit->toggle && sym==XK_space) action=3;
+        if(hit->toggle && sym==XK_space) {
+            if(hit->toggle&1) action=3;
+            else {
+                int col=toggle_at251(f->layout+i,NULL,hit->row,0);
+                if(col>=0) action=6+col;
+            }
+        }
     } else if(hit->branch || hit->toggle) {
         Position x,y;
         Dimension width,height;
@@ -53,8 +60,12 @@ static void tree_input251(Widget w,XtPointer data,XEvent *event,Boolean *dispatc
         if(dx<0 || (n && dx<prefix_width251(fonts,hit->row,n))) return;
         if(hit->branch && dx<prefix_width251(fonts,hit->row,n+3)) action=4;
         if(hit->branch) n+=4;
-        if(!action && hit->toggle && dx>=prefix_width251(fonts,hit->row,n) &&
+        if(!action && (hit->toggle&1) && dx>=prefix_width251(fonts,hit->row,n) &&
            dx<prefix_width251(fonts,hit->row,n+3)) action=3;
+        if(!action && (hit->toggle&2)) {
+            int col=toggle_at251(f->layout+i,fonts,hit->row,dx);
+            if(col>=0) action=6+col;
+        }
     }
     if(!action) return;
     *dispatch=False;

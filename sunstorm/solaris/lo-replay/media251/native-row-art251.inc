@@ -69,7 +69,7 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
         size=height>16?16:height;
         if(!size) continue;
         if(hit) {
-            prefix=hit->indent+4*(hit->toggle+hit->branch);
+            prefix=hit->indent+4*((hit->toggle&1)+hit->branch);
             if(l->ncols) cell+=strlen(cell)+1;
             else cell+=prefix;
         }
@@ -81,7 +81,7 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
             const char *text=cell;
             if(l->ncols) {
                 if(!cell) break;
-                align=*cell?*cell-1:l->columns[j].align;
+                align=(*cell&15)?(*cell&15)-1:l->columns[j].align;
                 text=cell+1;
                 cell=text+strlen(text)+1;
                 if(!l->columns[j].visible) continue;

@@ -1,6 +1,11 @@
 // Preorder storage. Flat lists pay no per-row hierarchy cost.
 struct Hierarchy251 {
-    struct Cell {OUString text;int align=-1;};
+    struct Cell {
+        OUString text;
+        signed char align=-1;
+        unsigned char state=TRISTATE_INDET;
+        bool toggle=false;
+    };
     struct Decoration {
         struct Art {int column;OUString name;Bitmap image;};
         std::vector<Art> images;
@@ -24,7 +29,6 @@ struct Hierarchy251 {
         std::shared_ptr<std::vector<Cell>> cells;
         unsigned short depth=0;
         unsigned char indent=0;
-        int column=-1;
         TriState state=TRISTATE_FALSE;
         bool toggle=false;
         bool open=false,lazy=false,disabled=false,separator=false;
@@ -33,7 +37,7 @@ struct Hierarchy251 {
     std::vector<int> visible;
     std::vector<treehit251> hits;
     bool expanders=true,toggle=false,radio=false;
-    int clicks=0,action=0;
+    int clicks=0,action=0,focusToggle=-1;
     int size() const {return int(nodes.size());}
     int end(int i) const {
         if(i<0) return size();

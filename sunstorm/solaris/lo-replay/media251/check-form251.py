@@ -86,6 +86,11 @@ static int browse(void *data,int i,const char *value,int state) {
     a[36].checked=-1;
     return 1;
 }
+static int toggle_column(void *data,int i,const char *value,int state) {
+    assert(i==35 && state==4 && value && *value=='T');
+    assert(((const struct celltoggle251 *)value)->column==32766);
+    return 1;
+}
 static int scroll(void *data,int i,const char *value,int state) {
     assert(i==35 && state==17 && value && !strcmp(value,"4"));
     return 1;
@@ -128,6 +133,10 @@ int main(void) {
         form_change251(ptrs[35],&b,&e);
         assert(widgets[35].pos==row+1 && !widgets[36].pos && f->result==-2);
     }
+    f->change=toggle_column;
+    XmListCallbackStruct lastColumn={5,-32772};
+    form_change251(ptrs[35],&b,&lastColumn);
+    f->change=browse;
     for(int bad=0;bad<=13;bad+=13) {
         XmListCallbackStruct e={bad};
         form_change251(ptrs[35],&b,&e);

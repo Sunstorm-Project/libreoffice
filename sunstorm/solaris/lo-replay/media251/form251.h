@@ -1,6 +1,6 @@
 #pragma once
 #include "local-window251.h"
-enum kind251 { LABEL251, FIELD251, CHECK251, ACTION251, RADIO251, LIST251, SPIN251, TOGGLE251, METER251, MULTILINE251, RANGE251, SCROLL251, BUSY251, CALENDAR251, BOOK251, PAGE251, SPLIT251, PANE251, VIEW251, EXPAND251, COMBO251, CANVAS251, LINK251, TOOLS251, MENU251, MESSAGE251, PUSH251, GROUPBOX251, GRID251 };
+enum kind251 { LABEL251, FIELD251, CHECK251, ACTION251, RADIO251, LIST251, SPIN251, TOGGLE251, METER251, MULTILINE251, RANGE251, SCROLL251, BUSY251, CALENDAR251, BOOK251, PAGE251, SPLIT251, PANE251, VIEW251, EXPAND251, COMBO251, CANVAS251, LINK251, TOOLS251, MENU251, MESSAGE251, PUSH251, GROUPBOX251, GRID251, SEPARATOR251 };
 struct command251 { const char *text; int kind,visible,enabled,active; struct canvas251 *icon; int redraw; };
 struct canvas251 {
     int width,height;
@@ -20,6 +20,9 @@ enum widgetop251 {APPLY251,FOCUS251,HASFOCUS251,HASCHILDFOCUS251,GRAB251,HASGRAB
 struct style251 { const char *pattern,*hint,*caption; int roleSet,role,overwrite,wrap,inkSet,ink; struct widgetops251 *mnemonic; };
 struct combo251 {struct canvas251 **icons; const char *rows,*entry; const int *indices; int recent,maxRows; void *owner; struct canvas251 *(*render)(void *,int,int); int (*menu)(void *,int,unsigned long,int,int);};
 struct adjustment251 {int value,upper,page,step,jump,thickness,mask;};
+/* Synchronous LIST251 event. The tag distinguishes it from header (H)
+   and row actions (1..5) without formatting a column number. */
+struct celltoggle251 {char tag; int column;};
 struct celledit251 {int row,col; const char *text;};
 struct edit251 {
     void *owner;

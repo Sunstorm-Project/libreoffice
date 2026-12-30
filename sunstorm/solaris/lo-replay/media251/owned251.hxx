@@ -383,6 +383,7 @@ struct FormModel251 {
                 auto* list=parentPart;
                 if(!list) return false;
                 if(!list->columns) list->columns=std::make_unique<Columns251>();
+                n.partIndex=n.parent->partIndex;
                 auto& cols=*list->columns;
                 cols.headers=property251(n.parent->props,u"headers-visible"_ustr)!=u"False";
                 auto& col=cols.at(cols.specs.size());
@@ -391,7 +392,23 @@ struct FormModel251 {
                 col.width=std::max(0,int(property251(n.props,u"fixed-width"_ustr).toInt32()));
                 continue;
             }
-            if(n.parent && n.parent->type==u"GtkTreeViewColumn" && n.type==u"GtkCellRendererText") continue;
+            // Renderers belong to the column currently being parsed.
+            // The Weld controller populates the cells after construction.
+            if(n.parent && n.parent->type==u"GtkTreeViewColumn") {
+                if(!parentPart || !parentPart->columns || parentPart->columns->specs.empty())
+                    return false;
+                if(n.type==u"GtkCellRendererToggle") {
+                    parentPart->columns->specs.back().radio |= property251(n.props,u"radio"_ustr)==u"True";
+                    continue;
+                }
+                if(n.type==u"GtkCellRendererText" || n.type==u"GtkCellRendererPixbuf") continue;
+                return false;
+            }
+            if(n.parent && n.parent->type==u"GtkTreeView" && n.type==u"GtkTreeSelection") {
+                // Empty internal selection objects use the list's selection model.
+                if(!parentPart || n.props.begin()!=n.props.end()) return false;
+                continue;
+            }
             if(n.parent && (n.parent->type==u"GtkComboBox" || n.parent->type==u"GtkComboBoxText")) {
                 if(n.type==u"GtkCellRendererText" || n.type==u"GtkCellRendererPixbuf") continue;
                 if(n.type==u"GtkEntry" && n.internal=="entry" && parentPart && parentPart->edit) {
@@ -488,6 +505,12 @@ struct FormModel251 {
                 if(n.type!=u"GtkLabel" || p.logicalParent->frameTitle) return false;
                 p.logicalParent->frameTitle=&p;
                 p.layout.frame=2;
+            }
+            if(n.type==u"GtkSeparator") {
+                p.kind=SEPARATOR251;
+                p.layout.vertical=property251(props,u"orientation"_ustr)==u"vertical";
+                p.ops.canFocus=0;
+                continue;
             }
             if(n.type==u"GtkLabel") p.kind=LABEL251;
             else if(n.type==u"GtkRadioButton") p.kind=RADIO251;
@@ -784,7 +807,15 @@ struct FormModel251 {
                 for(int col=0;col<p.layout.ncols;++col) {
                     const auto* cells=p.tree?p.tree->nodes[i].cells.get():nullptr;
                     auto* cell=cells && col<int(cells->size())?&(*cells)[col]:nullptr;
-                    rows.append(char(cell && cell->align>=0?cell->align+1:0));
+                    bool toggle=cell && cell->toggle && !p.tree->nodes[i].separator;
+                    int align=cell && cell->align>=0?cell->align+1:0;
+                    rows.append(char(align | (toggle?16:0)));
+                    if(toggle) {
+                        if(p.layout.columns[col].visible) p.tree->hits[j].toggle|=2;
+                        if(p.columns->specs[col].radio)
+                            rows.append(cell->state==TRISTATE_TRUE?"(*) ":"( ) ");
+                        else rows.append(cell->state==TRISTATE_TRUE?"[x] ":cell->state==TRISTATE_INDET?"[-] ":"[ ] ");
+                    }
                     if(col && p.tree && p.tree->nodes[i].decor && p.tree->nodes[i].decor->hasImage(col))
                         rows.append("      ");
                     if(!col) rows.append(bytes);
@@ -946,7 +977,15 @@ struct FormModel251 {
         else if(p.kind==LIST251) {
             if(p.tree) {
                 if(active<0 || active>=int(p.tree->visible.size())) return 1;
-                p.tree->action=value?value[0]-48:0;
+                if(value && *value=='T') {
+                    int col=reinterpret_cast<const celltoggle251*>(value)->column;
+                    if(col<0 || col>=p.layout.ncols) return 0;
+                    p.tree->action=3;
+                    p.tree->focusToggle=col;
+                } else {
+                    p.tree->action=value?value[0]-48:0;
+                    p.tree->focusToggle=-1;
+                }
                 active=p.tree->visible[active];
                 if(active>=p.tree->size() || p.tree->nodes[active].disabled) return 1;
             }
