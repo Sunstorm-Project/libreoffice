@@ -27687,3 +27687,82 @@ check-calc-suggestions251.py on fixed/formula-inputhdl251.cxx.
 The host checks passed 498 slots and 14336 suggestion ring comparisons.
 SPARC input.o text grew 610 bytes and data 52 bytes relative to 616.
 These tests do not check actual failure presentation on Solaris.
+
+### 620 — Integrated Calc binding change on the 16 MiB SS2
+
+Repeat 617 with 929c1f4c4 and the 616 staging inputs and placement.
+Only libreoffice/program/libsclo.so changed among 3226 installed files.
+Manifest SHA256SUMS digest
+2ba1ca112ef007660963f2902a36851006777ae5e920bd46100e02b2b7862842.
+Both desktop links matched 616. The launcher fixture passed. Use
+635136c5f for the indexed receipt. After halting the installation
+guest, the offline UFS inventory matched, including owner execute bits.
+
+Run 620 used Solaris 2.5.1 under QEMU, 8-bit CDE and a 4194304 B/s
+disk cap. All six launches, document checks and 17 preview checks
+passed. All 120 capture hashes verified, manifest digest
+6ff38d2a8cf2dba8f83a7497c73096bc8b8d772c2635cb51ba2a49832217a599.
+Against 617, 22 of 25 frames matched exactly. Writer open, reopen
+and end each differed by one inverted 2 by 16 caret. The ordinary
+check-addins251.py --ordinary trace recorded zero reads for the three
+optional providers, introspection and reflection. This does not prove
+that services were unloaded.
+
+| Six launches and edits | 616 | 619 |
+| --- | ---: | ---: |
+| Guest reads, MiB | 958.476 | 959.411 |
+| Swap reads included above, MiB | 190.312 | 191.867 |
+| Repeated installed suite launch reads, MiB | 268.062 | 266.914 |
+| Startup reads, MiB | 631.777 | 627.397 |
+| Interaction reads, MiB | 115.263 | 117.884 |
+| Major faults | 112544 | 112407 |
+| Peak sampled office RSS, KiB | 9496 | 9524 |
+| Office CPU, seconds | 78.886 | 85.053 |
+
+No demonstrated reduction in ordinary total reads or peak RSS.
+The first sustained display matches were 37.728 s for Writer,
+45.804 s for Calc and 49.808 s for Draw. These are sampled frame
+observations from one run and do not establish exact input readiness.
+
+For the separate 16 MiB optional workload, repeat the 598 procedure
+with --pressure --split-binding. All eight saved cells passed.
+Compare decoded 1152 by 900 RGB pixels in the three *-hint.png files
+against 598. Each matched exactly. At the first DEC2HEX hint the
+introspection and reflection libraries recorded zero reads. On first
+execution they recorded 141312 and 192512 bytes respectively. Repeat
+execution still read 57344 reflection bytes. The analysis provider
+itself read 339968 bytes at hint time.
+
+| Optional intervals, guest read bytes | 598 | 620 |
+| --- | ---: | ---: |
+| Three hints | 42553344 | 42583040 |
+| First evaluations | 33654784 | 33603584 |
+| Repeat evaluations | 33814528 | 31148032 |
+| Total | 110022656 | 107334656 |
+| Included swap reads | 25088000 | 24834048 |
+
+The first DEC2HEX hint matched at 6.605 s and matched continuously
+from 46.776 s in the sampled frames, compared with 6.629 and 46.811 s.
+First and repeat evaluations matched from 6.621 and 1.790 s. The
+two launches use different builds with intervening changes. This
+establishes the shift in lookup reads but cannot attribute overall
+timing or paging differences to the split.
+
+For a separate failure diagnostic, use a disposable overlay on the
+verified base. Before starting Calc, move libanalysislo.so out of its
+installed name on that overlay only. Verify absence through the
+read-only mount. Repeat the ordinary 21 and =A1*2 entries, then
+type =DEC2HEX( and capture the hint. Complete 255), commit and enter
+77 on the following row. Save, exit, reopen and exit. Restore the
+library on the overlay and verify the stopped installed tree again.
+Do not use this modified guest for package performance comparisons.
+
+The hint showed #NAME? with the failed component URL. The saved file
+contained 21, 42, of:=DEC2HEX(255) with an error value displayed as
+Err:504, and 77. The discrepancy in error wording remains open.
+The guest recorded both absence and restoration and the offline
+inventory matched all 3226 files. Capture manifests after verifying
+68 optional and 50 failure-diagnostic files respectively:
+
+    02b26c8daefa552e13d2db51de4912bf08ca0f16e083d2b8405a0d56d0fab384
+    b5b2b57183707f4aa9d8aa24b6856bdeb3f22e6ea75192f217d34d12a726cb6a
