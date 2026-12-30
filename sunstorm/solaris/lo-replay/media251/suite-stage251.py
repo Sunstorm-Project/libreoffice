@@ -51,7 +51,7 @@ def inputs_manifest(inputs, batch, received, kit, providers=None):
     require(digest(received/'panel/trial'/plugin)==expected and
             (received/'panel/SHA256SUMS').read_text()==f'{expected}  trial/{plugin}\n',
             'panel transfer mismatch')
-    changed = {*changes,*editors['desktops'],*editors['engines'],editors['placed'],key}
+    changed = {*changes,*editors['desktops'],*editors['engines'],*editors['placed'],key}
     stock = batch['uno']['package_inputs'](kit/'uno508/inputs508.sha256')
     found = {}
     for f in sorted(inputs.rglob('*')):

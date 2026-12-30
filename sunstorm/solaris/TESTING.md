@@ -29018,7 +29018,7 @@ Run the host overlay check on the unmodified upstream export. Generate
 the three native import objects in an empty replay scratch directory.
 
     python3 -IB "$media/../check-odf-services.py" "$source"
-    (cd "$scratch" && python3 -IB "$media/odf-editors251.py")
+    python3 -IB "$media/odf-editors251.py" "$scratch/odf" /tmp/heat415.vUD5QOyd/narrow/editors
 
 The old cleanup requested six drawing tables in each editor even for
 documents with no named drawing items. The new visitors use the model
@@ -29031,8 +29031,34 @@ exception handler on the first nonempty, nonfragment reference.
 
 The host harness checked 192 cache combinations and numeric supplier
 binding using stand-ins. All three import pairs compiled for SPARC.
-Writer and Calc controls matched the original gbuild objects and Draw
-matched the split object in modules57. The fresh source recipe applies
-all seven files. The 251 desktop batch includes the export change.
-The three revised editor objects still need integration into the
-archived editor links. No runtime savings have been measured.
+The first pass matched the original Writer and Calc gbuild objects and
+the split Draw object. For the editor links the recipe uses the private
+415 headers for both sides. All three control objects matched those
+inputs. Keep the 478 Writer settings and 460 Draw scanner lists, the
+492 Calc control and the Calc catalog and input changes. Using the
+older 434 lists instead passed the symbol checks but failed the
+archived binary comparisons.
+
+Run editor-batch251.py with the usual suite arguments. The new links
+remove only the import of svx::DropUnusedNamedItems in each raw and
+visible library. The exported symbols and direct dependencies matched.
+All six control links reproduced the archived 508 binaries. Stream
+consolidation retained 31 Writer, 19 Calc and 14 Draw constructors.
+Both desktop links passed the independent ABI and placement checks.
+The host transfer into a private copy of the 508 inputs changed just
+the three placed editors in the placement group. After full assembly
+repeat the transfer and negative cases against the staged inputs with
+
+    python3 -IB "$media/check-editor-batch251.py" "$assembly" "$candidate_inputs"
+
+The trial desktop SHA256 was
+f2b48d454c1930c1a8d06096fd14e8b6a8521686434a12849cb71ad768cdb056.
+The integrated provider package and runtime verification remain pending.
+
+The historical recipe.sha256 belongs to verify-final.py and its
+build-recipe archive. The offline verifier now uses replay-source.sha256
+for the live tree. It retains every previous input, with pins from
+5f75f5572 for the revised apply script, font, metadata, model argument
+and query sources and eight previously unlisted inputs including the
+ODF transform. The 102 replay and four baseline source hashes, Python
+syntax and shell syntax passed. External archives were not checked.

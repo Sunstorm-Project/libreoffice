@@ -5,7 +5,9 @@ if sys.argv[1:] not in ([], ['--build-inputs']):
     raise SystemExit('Usage: verify-source.py [--build-inputs]')
 full = bool(sys.argv[1:])
 root=Path(__file__).resolve().parent
-for folder,manifest in [('lo-replay','lo-replay/recipe.sha256'),('lo-first','lo-full/recipe-baseline.sha256')]:
+# The original recipe.sha256 belongs to the immutable build-recipe
+# archive checked by verify-final.py. Verify the live source separately.
+for folder,manifest in [('lo-replay','lo-replay/replay-source.sha256'),('lo-first','lo-full/recipe-baseline.sha256')]:
     count=0
     tarballs=set()
     for line in (root/manifest).read_text().splitlines():

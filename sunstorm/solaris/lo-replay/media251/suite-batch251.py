@@ -150,7 +150,7 @@ def build(work,core,modules,details,live):
     desktop = work/'ordered' if (root/'placement').is_dir() else work
     links = desktop/('pooled' if (root/'placement/pool.json').is_file() else 'linked')
     runpy.run_path(str(media/'constant-owners251.py'))['export'](links/'trial',work/'owners')
-    files = ['owners','REVISION','inputs.tsv','desktop/objects.tsv','calc/objects.tsv',
+    files = ['owners','REVISION','inputs.tsv','desktop/objects.tsv','calc/objects.tsv','odf/objects.tsv',
              'panel/SHA256SUMS','panel/trial/libvclplug_genlo.so','editors']
     files.extend(name+'.log' for name in plan)
     files.extend('startup/'+name for name in batch['coverage']())

@@ -1,76 +1,72 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Compile the three native import paths in a disposable Solaris replay directory."""
+"""Rebuild native ODF import with the exact private UNO headers of the editor links."""
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+import re
 import runpy
-import shlex
 import subprocess
+import sys
 
-def compile_editors(src, output, ops):
-    units = {module: module+'/source/filter/xml/'+stem
-             for module, (_, _, stem, _, _) in ops['editors'].items()}
-    work = Path('/tmp/check/workdir')
-    args = ['bash','/out/make.sh','-n','verbose=t']
-    for unit in units.values():
-        args.extend(['-W',str(src/(unit+'.cxx'))])
-    libraries = Path('/tmp/desktop251-local/stock251/members').read_text().split()
-    for lib in libraries+['libswlo.so','libsclo.so','libsdlo.so']:
-        args.extend(['-o',str(work/'Headers/Library'/lib)])
-    for folder in [work/'ExternalProject',src/'external']:
-        for item in folder.iterdir():
-            args.extend(['-o',str(work/'ExternalProject'/item.name/'build')])
-    args.extend(['Library_sw','Library_sc','Library_sd'])
-    with (output/'commands').open('x') as log:
-        subprocess.run(args,stdout=log,check=True,cwd=output)
-    lines = (output/'commands').read_text().splitlines()
+here = Path(__file__).resolve().parent
+ops = runpy.run_path(str(here.parent/'odf-services.py'))
+types = runpy.run_path(str(here/'type-desktop251.py'))
+units = {module: module+'/source/filter/xml/'+stem
+         for module, (_, _, stem, _, _) in ops['editors'].items()}
+
+
+def compile_editors(output, private):
+    src, build = Path('/src'), Path('/tmp/check')
+    output.mkdir()
+    table = types['desktop']['recipes'](set(units.values()), src, build, output/'commands', units)
     for path, text in ops['generate'](src).items():
         if path.parts[0] in units:
             target = output/'changed'/path
-            target.parent.mkdir(parents=True,exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
             with target.open('x') as stream:
                 stream.write(text)
 
-    def build(module):
-        unit = units[module]
-        line, = [s for s in lines if ' -c $S/'+unit+'.cxx ' in s]
-        command = line[line.index('sparc-sun-solaris2.7-g++ '):]
-        for var, folder in [('S',src),('W',work),('B',work.parent),('I',work.parent/'instdir')]:
-            command = command.replace('$'+var+'/',str(folder)+'/')
-        flags = shlex.split(command)
-        old = work/'CxxObject'/(unit+'.o')
-        obj = flags.index('-o')+1
-        source = flags.index('-c')+1
-        if (flags[obj]!=str(old) or flags[source]!=str(src/(unit+'.cxx')) or
-                '-fPIC' not in flags or set(flags) & {'&&','-MD','-MMD','-MF'}):
-            raise ValueError(unit)
-        prior = Path('/tmp/modules57/split')/(unit+'.o')
-        if prior.is_file():
-            flags.append('-ffunction-sections')
-        else:
-            prior = old
+    def compile_pair(module):
+        stem = units[module]
+        unit = (stem, None, 'stock+split' if module == 'sd' else 'stock')
+        prior = private/'trial'/(stem+'.o')
         hashes = [sha256(prior.read_bytes()).hexdigest()]
         for mode in ['control','trial']:
-            new = output/mode/(unit+'.o')
+            new = output/mode/(stem+'.o')
             new.parent.mkdir(parents=True,exist_ok=True)
-            flags[obj] = str(new)
-            if mode=='trial':
-                flags[source] = str(output/'changed'/(unit+'.cxx'))
-                flags[1:1] = ['-I'+str(output/'changed'/module/'inc'),
-                              '-I'+str((src/unit).parent)]
+            flags = types['command'](table,src,build,None,unit,new,private/'normal')
+            if mode == 'trial':
+                changed = output/'changed'
+                flags[flags.index('-c')+1] = str(changed/(stem+'.cxx'))
+                flags[1:1] = ['-I'+str(changed/module/'inc'), '-iquote', str((src/stem).parent),
+                              f'-fmacro-prefix-map={changed}={src}']
             subprocess.run(flags,check=True,cwd=src)
             hashes.append(sha256(new.read_bytes()).hexdigest())
-        if hashes[1]==hashes[2]:
-            raise ValueError(('stale editor object',unit))
-        print(prior,*hashes,flush=True)
-        return hashes
+        if hashes[0]!=hashes[1] or hashes[1]==hashes[2]:
+            raise ValueError(('review editor control or stale trial',stem,hashes))
+        return '\t'.join([stem,*hashes])+'\n'
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(build,units))
-    if any(row[0]!=row[1] for row in results):
-        raise ValueError('review editor control identity before relinking')
+        (output/'objects.tsv').write_text(''.join(pool.map(compile_pair,units)))
+
+
+def substitute(module, active, output, private):
+    name = 'lib'+module+'lo.so'
+    obj = units[module]+'.o'
+    old, new = private/'trial'/obj, output/'trial'/obj
+    if old.read_bytes() != (output/'control'/obj).read_bytes() or old.read_bytes()==new.read_bytes():
+        raise ValueError(('stale ODF object',obj))
+    folder = output/'links'/module
+    folder.mkdir(parents=True)
+    for suffix, boundary in [('.list', r'(?=\s|$)'), ('.ld', r'(?=\s*\()')]:
+        path = name+suffix
+        text = (active/path).read_text()
+        changed, count = re.subn(r'(?<!\S)'+re.escape(str(old))+boundary,lambda _:str(new),text)
+        if not count or (suffix=='.list' and count!=1) or str(old) in changed or str(new) in text:
+            raise ValueError(('review ODF object placement',path,count))
+        (folder/path).write_text(changed)
+    return folder
 
 
 if __name__ == '__main__':
-    ops = runpy.run_path(str(Path(__file__).resolve().parent.parent/'odf-services.py'))
-    compile_editors(Path('/src'),Path.cwd(),ops)
+    compile_editors(*(Path(arg).resolve(strict=False) for arg in sys.argv[1:]))

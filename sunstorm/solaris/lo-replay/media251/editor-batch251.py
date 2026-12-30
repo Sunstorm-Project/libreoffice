@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Link both editor batches, then regenerate Calc placement in the private host copy."""
+"""Link all three editors, then regenerate placement in the private host copy."""
 import argparse
 import importlib.util
 from hashlib import sha256
@@ -12,12 +12,13 @@ import sys
 import tempfile
 
 here = Path(__file__).resolve().parent
-calc = 'libsclo.so'
 exe = 'soffice.bin'
 adapter = 'libsofficeapp.so'
 desktops = tuple(Path('desktop')/mode/exe for mode in ('control','trial'))
-engines = tuple(Path('engine')/mode/calc for mode in ('raw','visible'))
-placed = Path('engine/placed')/calc
+modules = ('sc','sw','sd')
+libraries = tuple('lib'+app+'lo.so' for app in modules)
+engines = tuple(Path('engine')/mode/name for mode in ('raw','visible') for name in libraries)
+placed = tuple(Path('engine/placed')/name for name in libraries)
 
 
 def digest(file):
@@ -41,7 +42,7 @@ def check_desktop_abi(previous, candidate):
             ('review desktop imports', candidate))
 
 
-def sheets(active, work, tables, visible, hint, runtime, streams):
+def relink(active, work, tables, visible, hint, runtime, streams):
     # desktop251 changes cwd during import. Resolve every input first and
     # isolate the link environment from the desktop and startup builds.
     os.environ.update(SST251_LOCAL_CALLS='1',STRICT='1',SST251_SHARED_UNWIND=str(runtime),
@@ -51,39 +52,73 @@ def sheets(active, work, tables, visible, hint, runtime, streams):
     spec.loader.exec_module(desk)
     ops = runpy.run_path(str(here/'stream-init251.py'))
     contract = runpy.run_path(str(here/'module-private251.py'))['contract']
-    omit = {'libicui18n.so.78','liborcus-parser-0.21.so.0','libtextconversiondlgslo.so','libforuilo.so'}
+    overlays = runpy.run_path(str(here/'odf-editors251.py'))
+    private = Path('/tmp/heat415.vUD5QOyd/narrow/editors')
+    # Writer includes the 443 enum and 478 settings changes. Draw must
+    # retain the 460 deferred scanner. Both supersede the 434 lists.
+    writer = Path('/tmp/options478.TXyYdN5F/candidate4')
+    draw = Path('/tmp/views460.1Z71T1kp/trial')
+    odf = work/'odf'
+    overlays['compile_editors'](odf,private)
+    profiles = {
+        'sc': (active,work/'calc/isolated-isolated',visible,hint,
+               {'libicui18n.so.78','liborcus-parser-0.21.so.0','libtextconversiondlgslo.so','libforuilo.so'}),
+        'sw': (writer/'ordered',writer/'ordered',Path('/tmp/writer319.Nsmj6PRE'),
+               desk.root/'preview-demand/hint.o',
+               {'libmsfilterlo.so','libicglo.so','libtextconversiondlgslo.so'}),
+        'sd': (draw,draw,Path('/tmp/preview341.cxN1AoYh'),
+               desk.root/'preview-demand/hint.o',
+               {'libxmlsecurity.so','libicglo.so','libtextconversiondlgslo.so','libmsfilterlo.so','libooxlo.so'}),
+    }
     flags = [*desk.flags,'-Wl,-T,'+str(here/'readonly-frames251.ld'),'-Wl,--gc-sections']
-    desk.start = [*desk.start,hint]
+    start = desk.start
 
     def link(out, extra):
         desk.logs = out/'logs'
         desk.logs.mkdir(parents=True)
-        desk.liblists[calc] = objects/(calc+'.list')
-        desk.flags = [*flags,*extra,'-Wl,--version-script='+str(scope/'maps'/(calc+'.map')),
-                         '-Wl,--section-ordering-file='+str(objects/(calc+'.ld')),
-                         '-Wl,-Map='+str(out/(calc+'.layout'))]
-        if desk.link(calc,out,omit=omit):
-            raise RuntimeError((out/'logs'/calc).read_text()[-1600:])
-        result = out/(calc+'.stripped')
-        subprocess.run(['sparc-sun-solaris2.7-strip','--strip-unneeded','-o',result,out/calc],check=True)
+        desk.liblists[name] = objects/(name+'.list')
+        desk.flags = [*flags,*extra,'-Wl,--version-script='+str(scope/'maps'/(name+'.map')),
+                         '-Wl,--section-ordering-file='+str(objects/(name+'.ld')),
+                         '-Wl,-Map='+str(out/(name+'.layout'))]
+        if desk.link(name,out,omit=omit):
+            raise RuntimeError((out/'logs'/name).read_text()[-1600:])
+        result = out/(name+'.stripped')
+        subprocess.run(['sparc-sun-solaris2.7-strip','--strip-unneeded','-o',result,out/name],check=True)
         return result
 
-    for mode,scope in [('raw',tables),('visible',visible)]:
-        for label,objects in [('baseline',active),('candidate',work/'isolated-isolated')]:
-            folder = work/label/mode
-            old = folder/'original'
-            before = link(old,[])
-            script = folder/'streams.ld'
-            ops['prepare'](old/(calc+'.layout'),script)
-            require(script.read_bytes()==(streams/mode/'sc/streams.ld').read_bytes(),
-                    ('constructor ownership changed',label,mode))
-            after = link(folder,['-Wl,-T,'+str(script)])
-            ops['verify'](old/calc,old/(calc+'.layout'),folder/calc,folder/(calc+'.layout'))
-            require(contract(before)==contract(after) and digest(before)!=digest(after),
-                    ('stream consolidation changed interface',label,mode))
-        control = work/'baseline'/mode/(calc+'.stripped')
-        require(contract(after)==contract(control) and digest(after)!=digest(control),
-                ('review Calc interface or stale link',mode))
+    for module in modules:
+        name = 'lib'+module+'lo.so'
+        active, base, visible, extra, omit = profiles[module]
+        desk.start = [*start,extra]
+        out = odf/module
+        candidate = overlays['substitute'](module,base,odf,private)
+        for mode,scope in [('raw',tables),('visible',visible)]:
+            for label,objects in [('baseline',active),('candidate',candidate)]:
+                folder = out/label/mode
+                old = folder/'original'
+                before = link(old,[])
+                script = folder/'streams.ld'
+                ops['prepare'](old/(name+'.layout'),script)
+                reference = writer/'engine-links' if module=='sw' else streams
+                expected = (reference/mode/module/'streams.ld').read_text()
+                if label == 'candidate':
+                    unit = overlays['units'][module]+'.[o]'
+                    expected = expected.replace(str(private/'trial'/unit),str(odf/'trial'/unit))
+                require(script.read_text()==expected,
+                        ('constructor ownership changed',module,label,mode))
+                after = link(folder,['-Wl,-T,'+str(script)])
+                ops['verify'](old/name,old/(name+'.layout'),folder/name,folder/(name+'.layout'))
+                require(contract(before)==contract(after) and (digest(before)==digest(after))==(module=='sd'),
+                        ('stream consolidation changed interface',label,mode))
+            control = out/'baseline'/mode/(name+'.stripped')
+            deps, old_symbols = contract(control)
+            current, symbols = contract(after)
+            removed = old_symbols-symbols
+            added = symbols-old_symbols
+            cleanup = '_ZN3svx20DropUnusedNamedItemsERKN3com3sun4star3uno9ReferenceINS3_10XInterfaceEEE'
+            require(current==deps and not added and sum(removed.values())==1 and
+                    all(key[0]==cleanup and key[4] for key in removed) and digest(after)!=digest(control),
+                    ('review editor interface',module,mode,removed,added))
 
 
 def link(work, previous, sdk, services, active, tables, visible, hint, runtime, streams, manifest, *, placement=None):
@@ -106,19 +141,20 @@ def link(work, previous, sdk, services, active, tables, visible, hint, runtime, 
     for key in desktops:
         relative = key.parent.name+'/'+exe
         check_desktop_abi(previous/'linked'/relative, links/relative)
-    sheets(active,work/'calc',tables,visible,hint,runtime,streams)
+    relink(active,work,tables,visible,hint,runtime,streams)
     export = work/'editors'
     export.mkdir()
     lines = []
     for key in (*desktops,*engines):
         mode = key.parent.name
         if key in engines:
-            require(digest(work/'calc/baseline'/mode/(calc+'.stripped'))==stock[key],key)
-            source = work/'calc/candidate'/mode/(calc+'.stripped')
+            folder = work/'odf'/key.name[3:5]
+            require(digest(folder/'baseline'/mode/(key.name+'.stripped'))==stock[key],key)
+            source = folder/'candidate'/mode/(key.name+'.stripped')
         else:
             source = links/mode/exe
         require(digest(source)!=stock[key],('stale link',key))
-        (export/key).parent.mkdir(parents=True)
+        (export/key).parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source,export/key)
         lines.append(f'{digest(source)}  {key}\n')
     (export/'SHA256SUMS').write_text(''.join(lines))
@@ -138,7 +174,7 @@ def verify(export, inputs, installed):
 
 def install(export, inputs, program):
     # Invoked only inside the unpublished clone. The ordering passes take
-    # the complete engine group, including the archived Writer and Draw.
+    # the complete engine group, including the unchanged desktop adapter.
     verify(export,inputs,False)
     engine = inputs/'engine'
     with tempfile.TemporaryDirectory(dir=inputs.parent) as tmp:
@@ -156,8 +192,9 @@ def install(export, inputs, program):
             inventory = {f.name for f in (engine/'placed').iterdir()}
             require({f.name for f in prior.iterdir()}==inventory,'placement inventory changed')
             changed = {name for name in inventory if digest(prior/name)!=digest(engine/'placed'/name)}
-            require(changed==({calc} if mode=='candidate' else set()),('placement changed',mode,changed))
-        shutil.copyfile(prior/calc,inputs/placed)
+            require(changed==(set(libraries) if mode=='candidate' else set()),('placement changed',mode,changed))
+        for key in placed:
+            shutil.copyfile(prior/key.name,inputs/key)
     verify(export,inputs,True)
     runpy.run_path(str(here/'check-class-runtime251.py'))['verify'](
         program,inputs/'desktop/control',inputs/'desktop/trial')
