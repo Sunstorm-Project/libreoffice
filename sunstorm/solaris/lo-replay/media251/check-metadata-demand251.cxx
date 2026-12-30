@@ -77,6 +77,7 @@ struct SfxDocumentMetaData {
     std::unique_ptr<PendingMeta251> m_pending251;
     Pairs emitted, attrs;
     Ref m_xUserDefined;
+    int m_savedNS251 = 0;
     OUString m_TemplateName, m_TemplateURL, m_AutoloadURL, m_DefaultTarget;
     int m_TemplateDate = 0, m_AutoloadSecs = 0;
     bool isValidDateTime(int d) { return d != 0; }
@@ -135,7 +136,8 @@ void pending() {
     assert(doc.setMetaText(guard,title,u"third"));
     doc.stats(guard,{{pages,u"7"},{pages,u"8"}});
     assert(doc.attr(stats,pages)==u"8" && doc.attr(title,pages).empty());
-    assert(doc.clone(&copy));
+    doc.m_savedNS251 = 42;
+    assert(doc.clone(&copy) && copy.m_savedNS251 == 42);
     assert(copy.setMetaText(guard,title,u"copy"));
     copy.stats(guard,{});
     assert(copy.attr(stats,pages).empty() && doc.attr(stats,pages)==u"8");

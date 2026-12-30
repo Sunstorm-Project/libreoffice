@@ -207,7 +207,8 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in (ops['wrapper_stem']+'.cxx',ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
+    for path in (ops['wrapper_stem']+'.cxx',ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units'],
+                 *ops['odf_text']['sources'], *ops['draw_streams']['sources']):
         obj = ('objects/CxxObject/' if path[:-4] in ops['stock'] else 'objects/')+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
@@ -244,10 +245,10 @@ with TemporaryDirectory() as tmp:
         stock = key in {Path(k).name for k in ops['stock']}
         mappings = [a for a in args if a.startswith('-fmacro-prefix-map=')]
         expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
-        assert mappings == ([expected] if mode=='trial' and key in ('print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
+        assert mappings == ([expected] if mode=='trial' and key in ('sdxmlexp','sdxmlimp','txtimp','txtparae','print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
                 'cairopixelprocessor2d','dlistimp','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
         assert ('-I'+str(out/mode/'lengths/include') in args)==(key=='printdlg')
-        assert args.count('-ffunction-sections')==int(not stock and key!=ops['command_unit'])
+        assert args.count('-ffunction-sections')==int(not stock and key not in (ops['command_unit'],'lngsvcmgr'))
         assert ('-I'+str(out/mode/'reader') in args)==(
             mode=='trial' and key in {Path(k).name for k in xml['stems']})
         for folder,public in [('inline',build_src/'include'),
@@ -260,6 +261,9 @@ with TemporaryDirectory() as tmp:
         if key==ops['command_unit']:
             assert kwargs['cwd']==out/mode/'sources' and source.name=='command-index251.cxx'
             source=out/mode/units[key]
+        elif key=='lngsvcmgr':
+            assert kwargs['cwd']==out/mode/'sources/language' and source.name=='lngsvcmgr.cxx'
+            source=kwargs['cwd']/source
         elif key==ops['icon_unit']:
             assert kwargs['cwd']==out/mode/'sources' and source.name=='ImplImageTree251.cxx'
             assert '-I/src/vcl/source/image' in args
@@ -275,7 +279,7 @@ with TemporaryDirectory() as tmp:
             assert source==out/mode/units[key] and kwargs['cwd']==build_src
         if key == 'itemset':
             assert '-O2' in args and 'svl/source/items/itemset' in (here/'desktop-o2251.list').read_text().splitlines()
-        assert ('-Os' in args)==(not stock and key not in ('tablestylesparser','xmlexp','itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter','lok','lokhelper','cairopixelprocessor2d'))
+        assert ('-Os' in args)==(not stock and key not in ('txtimp','txtparae','tablestylesparser','xmlexp','itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter','lok','lokhelper','cairopixelprocessor2d'))
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -299,7 +303,8 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==116 and len((out/'objects.tsv').read_text().splitlines())==58
+    assert len(selected)==63 and len((out/'objects.tsv').read_text().splitlines())==63
+    assert seen=={(mode,key) for mode in ('control','trial') for key in ops['changed']}
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()

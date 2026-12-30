@@ -54,6 +54,10 @@ size_t slot251(std::u16string_view name, bool list)
     std::unique_ptr<PendingMeta251> m_pending251;
     void ensureDocument251(std::unique_lock<std::mutex>& guard);
     void index251();
+    using Namespaces251 = css::uno::Sequence<css::beans::StringPair>;
+    Namespaces251 m_savedNS251;
+    bool stream251(const css::uno::Reference<css::xml::sax::XDocumentHandler>&,
+                   const Namespaces251&);
     /// User-defined properties
 ''')
     s.change('const char* i_name) const', 'std::u16string_view name) const', 4)
@@ -203,11 +207,11 @@ void SfxDocumentMetaData::index251()
     ''' + marker + '\n        }')
     s.change('        // insert new meta data nodes',
              '        if (i_rValue.hasElements())\n            ensureDocument251(rGuard);\n        // insert new meta data nodes')
-    s.change('    m_xDoc = i_xDoc;', '    m_pending251.reset();\n    m_xDoc = i_xDoc;')
+    s.change('    m_xDoc = i_xDoc;', '    m_pending251.reset();\n    m_savedNS251 = {};\n    m_xDoc = i_xDoc;')
     s.change('    m_xDoc.clear();\n    m_xUserDefined.clear();',
-             '    m_xDoc.clear();\n    m_pending251.reset();\n    m_xUserDefined.clear();')
+             '    m_xDoc.clear();\n    m_savedNS251 = {};\n    m_pending251.reset();\n    m_xUserDefined.clear();')
     s.change('        m_xDoc.clear();\n        m_xUserDefined.clear();',
-             '        m_xDoc.clear();\n        m_pending251.reset();\n        m_xUserDefined.clear();')
+             '        m_xDoc.clear();\n        m_savedNS251 = {};\n        m_pending251.reset();\n        m_xUserDefined.clear();')
     marker = '    // NB: do not copy the modification listeners, only DOM'
     s.change(marker, '''    // A fresh clone has no listeners and starts unmodified. Keep
     // attributes requiring serialization and external property bags
@@ -215,6 +219,7 @@ void SfxDocumentMetaData::index251()
     if (!m_xDoc.is() && !m_xUserDefined.is() && m_TemplateName.isEmpty()
         && m_TemplateURL.isEmpty() && !isValidDateTime(m_TemplateDate)
         && m_AutoloadURL.isEmpty() && !m_AutoloadSecs && m_DefaultTarget.isEmpty()) {
+        pNew->m_savedNS251 = m_savedNS251;
         if (m_pending251)
             pNew->m_pending251 = std::make_unique<PendingMeta251>(*m_pending251);
         return css::uno::Reference<css::util::XCloneable>(pNew);
@@ -230,6 +235,31 @@ void SfxDocumentMetaData::index251()
     s.change(stats, '''    if (!m_xDoc.is() && (!m_pending251 || m_pending251->statistics.empty()))
         return {};
 ''' + stats)
+    s.change('#include <comphelper/compbase.hxx>', '''#include <comphelper/compbase.hxx>
+#include <comphelper/attributelist.hxx>
+#include <rtl/ref.hxx>
+#include <com/sun/star/xml/sax/XDocumentHandler.hpp>
+#include <com/sun/star/beans/StringPair.hpp>''')
+    s.change('''        g.unlock();
+        std::unique_lock g2(pNew->m_aMutex);
+        pNew->init(g2, xDoc);''', '''        auto namespaces = m_savedNS251;
+        g.unlock();
+        std::unique_lock g2(pNew->m_aMutex);
+        pNew->init(g2, xDoc);
+        pNew->m_savedNS251 = std::move(namespaces);''')
+    mark = 'void SAL_CALL SfxDocumentMetaData::serialize('
+    s.change(mark, Path(__file__).with_name('metadata-stream251.inc').read_text()+'\n'+mark)
+    s.change('''    checkInit(g);
+    updateUserDefinedAndAttributes(g);''', '''    checkInit(g);
+    if (stream251(i_xHandler, i_rNamespaces))
+        return;
+    updateUserDefinedAndAttributes(g);''')
+    s.change('    xSAXable->serialize(i_xHandler, i_rNamespaces);', '''    if (m_savedNS251.hasElements()) {
+        xSAXable->serialize(i_xHandler, comphelper::concatSequences(m_savedNS251, i_rNamespaces));
+        m_savedNS251 = {};
+    } else {
+        xSAXable->serialize(i_xHandler, i_rNamespaces);
+    }''')
     if s.text.count('updateElement(') != 10:
         raise ValueError('review new metadata element writers before deferral')
     return s.text
