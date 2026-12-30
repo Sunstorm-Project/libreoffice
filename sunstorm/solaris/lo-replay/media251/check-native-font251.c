@@ -127,7 +127,13 @@ static void check_rows(struct metric_scope251 *scope,Widget parent) {
             XtSetArg(args[4],XmNlistMarginHeight,2);
             binding.w=XmCreateScrolledList(parent,"choices",args,highlight<0?2:5);
             XtVaGetValues(binding.w,XmNheight,&height,NULL);
-            assert(sst251_list_height_v1(scope,&binding,NULL,rows)==height);
+            {
+                int actual=sst251_list_height_v1(scope,&binding,NULL,rows);
+                if(actual!=height)
+                    fprintf(stderr,"rows %d highlight %d expected %d got %d\n",
+                            rows,highlight,(int)height,actual);
+                assert(actual==height);
+            }
             if(highlight<0) assert(sst251_list_height_v1(scope,NULL,NULL,rows)==height);
             XtDestroyWidget(XtParent(binding.w));
         }

@@ -195,21 +195,46 @@ int sst251_text_extent_v1(struct metric_scope251 *scope,void *handle,int kind,
     return 1;
 }
 
-/* XmList reserves highlight space above and below the rows and shares
-   a highlight band between adjacent entries. An enabled highlight has a
-   one-pixel gap. Query the widget resources even for an empty list. */
+/* Ask this Motif implementation to negotiate an empty list. Font extents
+   alone do not define the default row pitch on Solaris CDE. Keep probes
+   off the live form so measurement cannot resize it or change selection. */
 int sst251_list_height_v1(struct metric_scope251 *scope,void *handle,const char *pattern,int rows) {
     struct widget_binding251 *binding=(struct widget_binding251 *)handle;
-    Widget w;
-    Dimension margin=0,border=0,highlight=0,spacing=0;
-    int x,y,band;
-    long long total;
-    if(rows<=0 || !sst251_text_extent_v1(scope,handle,LIST251,pattern,"",&x,&y)) return 0;
-    w=binding?binding->w:metric_role251(scope,LIST251);
-    if(!w || !XmIsList(w)) return 0;
+    struct style_font251 *face=NULL;
+    Widget reference,w,probe;
+    XmFontList font=NULL;
+    Dimension margin=0,border=0,highlight=0,spacing=0,height=0;
+    int visible=0;
+    Arg args[8];
+    if(!display || !scope || rows<=0 || (binding && (!binding->w || !XmIsList(binding->w)))) return 0;
+    reference=metric_role251(scope,LIST251);
+    w=binding?binding->w:reference;
     XtVaGetValues(w,XmNlistMarginHeight,&margin,XmNshadowThickness,&border,
-                    XmNhighlightThickness,&highlight,XmNlistSpacing,&spacing,NULL);
-    band=highlight?highlight+1:0;
-    total=2*(margin+border+band)+(long long)rows*y+(long long)(rows-1)*(spacing+band);
-    return total>2147483647LL?0:(int)total;
+                    XmNhighlightThickness,&highlight,XmNlistSpacing,&spacing,
+                    XmNvisibleItemCount,&visible,XmNfontList,&font,NULL);
+    if(!font) return 0;
+    if(!binding && !pattern && visible==rows) {
+        XtVaGetValues(reference,XmNheight,&height,NULL);
+        return height;
+    }
+    if(!binding && pattern) {
+        face=acquire_face251(display,font,pattern);
+        if(!face) return 0;
+        font=face->list;
+    }
+    XtSetArg(args[0],XmNvisibleItemCount,rows);
+    XtSetArg(args[1],XmNselectionPolicy,XmBROWSE_SELECT);
+    XtSetArg(args[2],XmNlistSizePolicy,XmCONSTANT);
+    XtSetArg(args[3],XmNlistMarginHeight,margin);
+    XtSetArg(args[4],XmNshadowThickness,border);
+    XtSetArg(args[5],XmNhighlightThickness,highlight);
+    XtSetArg(args[6],XmNlistSpacing,spacing);
+    XtSetArg(args[7],XmNfontList,font);
+    probe=XmCreateScrolledList(metric_tree251.panel,"choices",args,8);
+    if(probe) {
+        XtVaGetValues(probe,XmNheight,&height,NULL);
+        XtDestroyWidget(XtParent(probe));
+    }
+    if(face) drop_face251(face);
+    return height;
 }

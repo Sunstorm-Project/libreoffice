@@ -29263,3 +29263,20 @@ Private manifest SHA256
     9d729b4da6f4ff2b5e871a9fcb322ecaaa635556c4860780de97db64bb92b83e
 
 These are package checks. Runtime costs remain unmeasured for 654.
+
+#### 654 Solaris development result
+
+The 64 MiB QEMU SS2 installation boot halted and all 3,248 installed
+paths, hashes, sizes and owner execute bits passed offline verification.
+A fresh capped overlay reported 64 MiB and an 8-plane root. The native
+probe failed check-native-font251.c line 130 when comparing the computed
+bound list height with the XmList height. No document ran. The capture
+does not identify which highlight or row count failed. Both private
+disks and the ISO were removed after archiving the failure.
+
+The follow-up change asks Motif to size an unrealized list using the
+requested visible count and the reference widget's resources. This
+avoids assuming a portable relationship between XmString extents and
+empty-list geometry. The probe now prints the requested rows, highlight,
+expected and measured heights on mismatch. The complete 8-bit host
+Motif check passed again. Solaris verification is pending.
