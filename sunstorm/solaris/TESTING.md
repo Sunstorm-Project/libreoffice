@@ -29832,3 +29832,50 @@ Verify integrated links and actual blank Draw provider activity with the
 next batch. Also check first and repeated misspellings, grouped text, edits
 to master shapes, dictionary changes, explicit spelling and missing providers.
 Another caller may still request MySpell. No runtime saving established.
+
+### 669. Combined blank storage and Draw proofing diagnostic
+
+Kit 75 built from 8eda5ba1c with the 665 service observer. All 69
+desktop and nine editor object receipts matched the independent trials.
+The editor comparison reproduced eleven SPARC binaries and the desktop
+class ABI. The new provider bundle differs from 665 in soffice.bin and
+the three ownership files alone. The initial host stage rejected this
+unregistered pair. After reviewing the transferred inputs, register the
+complete kit, object list, desktop and provider hashes together.
+
+Run suite-stage251.py with the returned bundle, check-suite-stage251.py,
+check-provider-boundaries251.py and check-service-bootstrap251.py, then
+ss2-16/check-provider-libraries251.py. Staging, mixed-pair rejection,
+registry and provider routing, service recipe and observer checks passed.
+Final 3,239-file diagnostic SHA256SUMS digest
+
+    1f1de7e0a5a1942935375cb27c24d44c09e4dab6e11224542888e2ba033d9866
+
+No guest results for this package. Keep the 665 launch trace as the
+comparison. Future development runs use 64 MiB and 8-bit X.
+
+### 670. Document palette reads for the next integrated build
+
+The 665 Calc New trace read all seven .theme files and sectors containing
+XmlWalker::open. Calc retains the document colour snapshot used for
+deferred table styles. Preserve its timing, file order and custom XML.
+The scanner now verifies the entire input against the source palettes,
+sharing identical markup. An exact match uses the existing colour and
+theme-key conversions without building a libxml2 tree. All other formats
+still go through XmlWalker at offset zero. Short reads fail. This only
+affects document colours, never the desktop palette.
+
+    python3 -IB check-document-colors251.py SRC INSTALLED_SHARE_THEMES
+    python3 -IB check-desktop-batch251.py SRC COLIBRE COMMAND_TABLE
+
+Host checks passed for all 84 entries, same-size byte mutations, truncation,
+trailing data and 70 object routes. Cross-build preflight verified the
+expanded 508 profile. ColorSets.o reproduced its archived SPARC control.
+Trial digest
+
+    8b4df3533b3cdc86d4e210de8f41b2d048a9157e004b76aebdbdfdaa37ab9ea6
+
+This object is outside 669. Relink with the next batch and check default,
+custom, missing and changed palettes, export and reopening. The 519 KiB
+of libxml2 disk reads in Calc New include read-ahead and other callers.
+No measured library, paging or working-set reduction yet.

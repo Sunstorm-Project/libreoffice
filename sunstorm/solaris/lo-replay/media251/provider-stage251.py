@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # Blank document storage and Draw background spelling, service observer.
+    ('71ba287cd6b5d5df9b2e90cc1896d6d8e69810b29a54481f471589f473779ccf',
+     'd5d806c95e085b6e591c805387b3b3342d0511a01a0e26a4dff8cf9decf3c6cd',
+     '0d7744c09e7560b29136f752e8c657fa7ca8f5aeb947ce153580aee77ca791a8'):
+        '7dc37cb8f0011ad3a38ead5011df6f35d20a27825be048295fc0ae21aae53aec',
     # Empty document UI, single-write observer and shared URL parser.
     ('22c8734b45196562310b3e981ea1810dcc0e6a14cf71066b37bf414813416f36',
      '33cdb4affb7bf30ddf90e4f8df32d63b4d2b3e5a9e5da6a29ba2162d700b0b37',
