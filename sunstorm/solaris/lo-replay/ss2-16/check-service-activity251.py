@@ -2,6 +2,7 @@
 """Exercise service reporting with diagnostic and invalid launch records."""
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 
 here = Path(__file__).resolve().parent
@@ -48,6 +49,7 @@ def test(base, app, mode):
     for wrong in ('', events[:-10], events+events, events.replace('end 6','end 5'),
                   events.replace('1 plain','1 returned'),events.replace('2 returned','3 returned'),
                   events.replace('tick 3','tick 6'),events.replace('plain','invalid'),
+                  events.replace('2 returned test.Service\nuno251 tick', '2 returneduno251 tick'),
                   events.replace('test.Service','file:///tmp/path'),events+'uno251 invalid\n'):
         path.write_text(log+wrong)
         try:
@@ -59,6 +61,44 @@ def test(base, app, mode):
 
 with tempfile.TemporaryDirectory() as folder:
     vm = Path(folder)
+    # Simulate an independent sampler appending immediately after every
+    # write. Even the longest label must remain one complete record.
+    exe = vm/'emit'
+    subprocess.run(['c++','-std=c++17','-x','c++','-','-I',here.parent/'media251','-o',exe],
+                   check=True, text=True, input=r'''
+#include <mutex>
+#include <string>
+#include <unistd.h>
+#include <cerrno>
+struct OUString : std::u16string {
+    using std::u16string::u16string;
+    bool isEmpty() const { return empty(); }
+    int getLength() const { return size(); }
+};
+static std::string output;
+static int calls;
+static ssize_t append251(int fd, const void* data, size_t size) {
+    if (fd != STDERR_FILENO) return -1;
+    if (!calls++) { errno = EINTR; return -1; }
+    output.append(static_cast<const char*>(data),size);
+    output += "uno251 tick " + std::to_string(calls-1) + "\n";
+    return size;
+}
+#define write append251
+#include <service-activity251.inc>
+#undef write
+int main() {
+    setenv("SST251_UNO","1",1);
+    OUString name(255,u'A');
+    serviceActivity251("reuse",&name);
+    serviceActivity251("returned",&name);
+    serviceActivity251("end");
+    std::string label(255,'A');
+    return output != "uno251 1 reuse " + label + "\nuno251 tick 1\nuno251 2 returned "
+        + label + "\nuno251 tick 2\nuno251 end 2\nuno251 tick 3\n";
+}
+''')
+    subprocess.run([exe], check=True)
     (vm/'test-mode.txt').write_text('ram_MiB=64\n')
     cost = runpy.run_path(str(here/'compare-cost251.py'))['require_uninstrumented']
     cost(vm)

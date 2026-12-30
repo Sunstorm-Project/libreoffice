@@ -29615,3 +29615,29 @@ It runs New, named-file editing and reopening for each editor with the
 checked pldd observer and UNO sampler. Archive new-calc, new-writer,
 new-draw and their driver logs with the usual results and warm folders.
 No pressure or performance comparisons can be made from this diagnostic.
+
+### 662. Service trace integrity and URL parser lifetime
+
+In 661 on a 64 MiB emulated SS2, Calc New, edit/save and reopen
+completed. The three service logs contained 29, 31 and 31 plain
+URLTransformer requests respectively. Even New created StorageFactory
+and ZipPackage. The trace identifies the services but does not establish
+which caller caused the first package access.
+
+Writer New displayed the document and exited. The sampler inserted tick
+2 inside event 34. The line filter discarded the continuation. Reject
+that trace and do not count Writer or Draw as qualified. No pressure run
+or memory saving is inferred.
+
+Run python3 -IB ss2-16/check-service-activity251.py from lo-replay.
+The host fixture interrupts the first write and places a tick after
+every completed write. It failed with the original emitter and passed
+with the single-write emitter. Repeat the integrated survey on the next
+diagnostic build. Keep the incomplete 661 evidence separate.
+
+The built-in framework URLTransformer accepts no context state and uses
+call-local parser objects. Share it on first request through the existing
+service manager. The generated registry from the 661 kit differs only by
+that implementation's single-instance attribute. Check its first request
+and reuse counts in the next survey. Leave URI factories with component
+contexts and locale objects with mutable calendar state independent.

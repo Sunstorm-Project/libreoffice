@@ -3,7 +3,27 @@
 // The sampler appends numbered ticks to this same log before serial transfer.
 #include <cstdio>
 #include <cstdlib>
+#include <cerrno>
+#include <unistd.h>
 namespace {
+// Both the sampler and office append to the same file. Solaris stdio can
+// split even a short fprintf across writes. A sampler tick in that gap
+// loses the continuation when exercise251 extracts records by line.
+template<typename... Args> void activityLine251(const char* format, Args... args)
+{
+    char record[320];
+    int len = std::snprintf(record, sizeof record, format, args...);
+    if (len <= 0 || static_cast<size_t>(len) >= sizeof record)
+        ::_exit(125);
+    ssize_t written;
+    do {
+        written = ::write(STDERR_FILENO, record, len);
+    } while (written < 0 && errno == EINTR);
+    // A partial record makes this diagnostic run unusable.
+    if (written != len)
+        ::_exit(125);
+}
+
 void serviceActivity251(char const* event, OUString const* implementation = nullptr)
 {
     static const bool enabled = [] {
@@ -16,14 +36,14 @@ void serviceActivity251(char const* event, OUString const* implementation = null
     static unsigned count = 0;
     std::unique_lock guard(lock);
     if (!implementation) {
-        std::fprintf(stderr, "uno251 end %u\n", count);
+        activityLine251("uno251 end %u\n", count);
         return;
     }
     // Do not let a dynamic registration inject log records. Reject incomplete
     // traces in the reader instead of silently combining truncated identities.
     if (count >= 8192 || implementation->isEmpty() || implementation->getLength() > 255) {
         if (count <= 8192)
-            std::fprintf(stderr, "uno251 invalid %u\n", count);
+            activityLine251("uno251 invalid %u\n", count);
         count = 8193;
         return;
     }
@@ -33,13 +53,13 @@ void serviceActivity251(char const* event, OUString const* implementation = null
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
               || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'
               || c == ':' || c == ' ' || c == '(' || c == ')')) {
-            std::fprintf(stderr, "uno251 invalid %u\n", count);
+            activityLine251("uno251 invalid %u\n", count);
             count = 8193;
             return;
         }
         label[n++] = static_cast<char>(c);
     }
     label[n] = 0;
-    std::fprintf(stderr, "uno251 %u %s %s\n", ++count, event, label);
+    activityLine251("uno251 %u %s %s\n", ++count, event, label);
 }
 }

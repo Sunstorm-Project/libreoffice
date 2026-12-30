@@ -12,7 +12,10 @@ plan = audit['plan']
 def test(program):
     images = audit['installed'](program)
     groups = plan['inventory']()
-    rows = list(plan['rows']((program/plan['registry']).read_bytes()))
+    blob = (program/plan['registry']).read_bytes()
+    rows = list(plan['rows'](blob))
+    if blob.count(plan['shared_parser']) != 1 or plan['parser_xml'] in blob:
+        raise AssertionError('expected one shared URL transformer')
     module = next(iter(groups))
     symbol = next(iter(groups[module].values()))
     index = next(i for i,row in enumerate(rows) if row[2]==symbol)

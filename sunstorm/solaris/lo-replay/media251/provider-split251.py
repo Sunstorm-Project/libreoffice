@@ -13,6 +13,15 @@ prefix = core['prefix']
 original = prefix + core['core']
 registry = 'services/services.rdb'
 
+# This built-in parser stores neither context nor per-call state. Let each
+# manager share it on first use. Never apply this to a replacement registered
+# for the same service, or to context-dependent URI and locale factories.
+parser_impl = 'com.sun.star.comp.framework.URLTransformer'
+parser_ctor = 'com_sun_star_comp_framework_URLTransformer_get_implementation'
+parser_xml = (f'<implementation name="{parser_impl}" constructor="{parser_ctor}">'
+              '<service name="com.sun.star.util.URLTransformer"/></implementation>').encode()
+shared_parser = parser_xml.replace(b'"><service', b'" single-instance="true"><service')
+
 
 def inventory():
     groups = {}
@@ -68,7 +77,10 @@ def partition(blob, groups):
     for (attrs,impl,name),(current,actual,_) in zip(prior,rows(result),strict=True):
         require(impl==actual and current==dict(attrs,uri=owners.get(name,attrs['uri'])),
                 ('registration order or implementation changed',name))
-    return result
+    # Check the owner as well as the spelling before changing lifetime.
+    require([attrs['uri'] for attrs,_,ctor in prior if ctor == parser_ctor] == [original]
+            and result.count(parser_xml) == 1, 'review URL transformer registration')
+    return result.replace(parser_xml, shared_parser)
 
 
 def prepare(profile, linked, program, dest):
