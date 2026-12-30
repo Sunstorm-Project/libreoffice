@@ -27594,3 +27594,50 @@ expansion. The 616 UNO batch passed that check, the provider comparison
 and the 26-unit SPARC build with the unchanged baseline. The isolated
 build again emitted two missing Git repository warnings. Host reverse
 name visits across 30 tickets are back to 32. Guest verification pending.
+
+### 617 — Complete SS2 comparison after restoring service disposal
+
+Use f6a078497 with the 611 placement and kit57 inputs for
+suite-batch251.py prepare. Run the integrated cross build, combined
+startup staging and suite-stage251.py. The 3226-file manifest digest
+is bbdb19e57a9a6a0bcc8258e560f4c322b5729757cd4e4c83e26cb05b5fb843ba.
+Relative to 611 only libuno_cppuhelpergcc3.so.3 and exercise251.sh
+changed. Both desktop links matched. The staged check-launch251.py
+fixture passed. Use db4a55198 for the indexed palette receipt.
+
+Repeat 605 on a private SS2 Solaris 2.5.1 16 MiB 8-bit CDE overlay
+limited to 4194304 bytes/s. The 64 MiB installation guest halted
+before the measured workload. The offline UFS inventory matched.
+Calc, Writer and Draw each edited, saved, exited, reopened and exited.
+The Writer file contained both expected paragraphs. Calc retained
+21, 42 and the doubling formula. Draw retained all 24 paragraphs.
+All 17 preview content checks passed. Against 605, 21 of 25 frames
+matched exactly and four Writer frames differed by a single inverted
+2 by 16 caret. No monitored optional Calc provider reads occurred.
+Capture SHA256SUMS digest after verifying all 120 files was
+6a88c2df53d77adff7982ae20bdfe2e77ac2536ef6f297747602e9614e2b68fc.
+
+| Six launches and edits | 604 | 616 |
+| --- | ---: | ---: |
+| Guest reads, MiB | 987.815 | 958.476 |
+| Swap reads included above, MiB | 196.750 | 190.312 |
+| Repeated installed suite launch reads, MiB | 279.844 | 268.062 |
+| Startup reads, MiB | 653.516 | 631.777 |
+| Interaction reads, MiB | 117.473 | 115.263 |
+| Major faults | 114808 | 112544 |
+| Peak sampled office RSS, KiB | 9572 | 9496 |
+| Office CPU, seconds | 89.763 | 78.886 |
+
+Run check-phase-reuse251.py, startup-reuse251.py --distribution and
+action-sources251.py --launch-frequency against the matching UFS map
+and 616 owners. Repeated reads for soffice.bin alone were 112.30 MiB,
+down 7.227 MiB. Across all suite files, regions fetched at least four
+times accounted for 216.626 MiB of repeated traffic. Reads include
+read-ahead. This comparison includes changes from 606 onward and
+cannot isolate the effect of any one change. The 604 run overlapped
+host disk cleanup. Treat CPU and elapsed time as observations.
+
+frame_clock251.py --sustained first matched Writer at 41.762 seconds,
+Calc at 49.796 and Draw at 53.819. These are sampled display timings,
+not exact edit readiness. This is emulation only. First and repeat
+optional operations and physical qualification remain outstanding.
