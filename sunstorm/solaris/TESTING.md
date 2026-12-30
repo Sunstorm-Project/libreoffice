@@ -28938,7 +28938,9 @@ maximum RSS in KiB and cumulative process CPU in ms were
     Writer           29448        27724            7886         4335
     Draw             28092        26832           10338         5696
 
-The installation accounted for 43,025,408 bytes read including
+The trace totals 43,025,408 bytes read across the guest including
+659,456 from swap. Paths under /export/home/lo37/ accounted for
+39,355,392 bytes of the total, including
 10,334,208 from soffice.bin. Calc ran first and Writer and Draw shared
 the warm filesystem cache. RSS includes shared mappings. These figures
 are neither a pressure comparison nor a measurement of the 650 changes.
