@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # System locale, currency discovery and Writer/Calc supplier separation.
+    ('8dac1afc97cadde9c5b36590b4569accd32d610ffe90d6966d9c3c94a0f99eb6',
+     'fc73185ed4588af169320cb2e601cc0401c594168a4834e6934fb6906a0d8e75',
+     'b65df5d1d6d17bb890d187458ccf8db85d37c303f0915fdccf58e07ca056e86f'):
+        '230a2c8710f66d839e4c623d81e2f9d21125ab82ecf668f4ec43f962f60aaff4',
     # Demand-loaded HarfBuzz subset provider and direct locale sequences.
     ('a4c529dbca52660baac2f2a815a64e67767cca6de23f9aba8d499c57396a0325',
      'eda777b300a2f611cdac0ef460982e532f1a3e154039e519c54c4c9da658cefd',

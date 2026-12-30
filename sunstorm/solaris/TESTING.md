@@ -30148,3 +30148,29 @@ No package sectors repeated in the six subsequent file launches. This
 low-memory threshold. The counter fixture also covers identical offsets
 in different files, repeats within and across phases, reset across
 launches, misalignment and swap exclusion.
+
+### 681 integrated host package
+
+Kit80 at 2fc010fe7 used the refreshed 680 placement and service
+diagnostics. Rebuilt with suite-batch251.py and provider-batch251.py.
+All 74 desktop object rows and 11 editor rows reproduced 680. The
+desktop control, trial, split binary, adapter and all provider libraries
+matched their independent links. The registry matched 672. Relative to
+677 the changed editor receipts were the two desktop executables and
+the raw and visible Writer and Calc links. The panel, document variants,
+registry overlay, provider and type receipts matched 677.
+
+The initial suite-stage251.py check expected 91 retained initializers
+for every deferred feature profile. Select 90 for the verified zforlist
+replacement inventory, still requiring equality of both fixed links
+and the original 192-entry reference. Keep the separate constructor
+owner and execution order check in feature-constructors251.py.
+
+Repeated host staging, check-editor-batch251.py, check-suite-stage251.py,
+check-provider-boundaries251.py, check-service-bootstrap251.py and
+ss2-16/check-provider-libraries251.py passed, including 14 provider
+rejection cases. The final SHA256SUMS digest is
+dd9ff7461c88e128903764f7fb751d1bed99fee3f8392a993ce8de174ffb712a.
+The 3247 paths match 677. 66 file hashes changed after integrated
+linking and address specialization. package-ufs251.py verified the
+installation media input. This establishes no runtime savings.

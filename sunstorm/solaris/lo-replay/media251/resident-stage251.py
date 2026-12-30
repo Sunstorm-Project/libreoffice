@@ -272,7 +272,7 @@ def language_transition(program, old, new):
 
 
 def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=False, feature_tables=False,
-            metadata_slots=False, script_runs=False, model_flags=False):
+            metadata_slots=False, script_runs=False, model_flags=False, locale_discovery=False):
     old, new = Image(program/core), Image((prior or source)/main)
     check(not script_runs or metadata_slots, 'script cache requires the metadata desktop')
     check(not model_flags or script_runs, 'model flags require the script cache desktop')
@@ -300,6 +300,7 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
             Elf((program/'libfontconfig-lo.so.1.16.1').read_bytes()),exe)
     original = len(Elf((program/core).read_bytes()).bytes('.ctors'))
     check(not feature_tables or constant_xml, 'feature tables require constant XML')
+    check(not locale_discovery or feature_tables, 'locale discovery requires deferred feature tables')
     check(not constant_xml or shared_streams, 'invalid XML table profile')
     if shared_streams:
         # The original shared desktop is the ABI reference. The two fixed
@@ -308,9 +309,11 @@ def prepare(program, source, prior=None, *, shared_streams=False, constant_xml=F
         # The constant table profile removes 44 XML initializers from the
         # desktop and one from Writer. The ABI reference stays unchanged.
         expected = {'libswlo.so':31 if constant_xml else 32, 'libsclo.so':19, 'libsdlo.so':14}
-        # The feature-table links remove twelve more global constructors.
-        # HostFilter and both Kit units retain unrelated initialization.
+        # Feature tables remove seventeen constructors. The locale profile
+        # also defers the installed language set in zforlist.
         desktop_count = 91 if feature_tables else (108 if constant_xml else 152)
+        if locale_discovery:
+            desktop_count -= 1
         check(original == (192+2)*4 and prior is not None and
               len(Executable((prior/main).read_bytes()).bytes('.ctors')) ==
               len(exe.bytes('.ctors')) == (desktop_count+2)*4,

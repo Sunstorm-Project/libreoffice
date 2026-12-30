@@ -124,6 +124,11 @@ def assemble(kit, received, inputs, dest, wait_service, bundle=None):
         args = stage['arguments'](['ss2','--feature-tables',str(inputs),str(final),*map(str,sdk)],
                                   process_sampler=True,trace_services=diagnostic)
         args.providers = providers
+        # The verified object inventory identifies which constructor profile
+        # to expect. Never infer this from the count being checked.
+        args.locale_discovery = any(
+            line.endswith('\tobjects/svl/source/numbers/zforlist.o')
+            for line in (received/'desktop/objects.tsv').read_text().splitlines())
         capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk,providers)
         stage['assemble'](args,capture=capture,wait_service=wait_service,cached_tables=True)
         for pkg in (final, *(root/tag for tag in capture.tags)):

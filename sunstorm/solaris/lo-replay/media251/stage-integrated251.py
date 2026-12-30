@@ -288,7 +288,8 @@ def link_desktop(args, out, paths, capture=None):
                               shared_streams=args.shared_streams,
                               constant_xml=args.constant_xml, feature_tables=args.feature_tables,
                               metadata_slots=args.metadata_slots, script_runs=args.script_runs,
-                              model_flags=args.model_flags)
+                              model_flags=args.model_flags,
+                              locale_discovery=getattr(args,'locale_discovery',False))
     providers = getattr(args,'providers',None)
     if providers:
         providers.install(args,out,paths,replace,control)
