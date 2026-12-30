@@ -75,7 +75,7 @@ void FilterCache::loadTypeNames251()
     m_eFillState = static_cast<EFillState>(m_eFillState | E_TYPE_NAMES251);
 }
 
-void FilterCache::loadURL251(const OUString& main)
+void FilterCache::loadURL251()
 {
     osl::MutexGuard lock(m_aMutex);
     loadTypeNames251();
@@ -86,12 +86,6 @@ void FilterCache::loadURL251(const OUString& main)
         return;
     }
     if (m_eFillState & E_URL_INDEX251)
-        return;
-    // File > New has no extension. Preserve every live wildcard and
-    // explicitly registered empty suffix, including custom precedence.
-    // Never answer an arbitrary suffix predicate from this partial view.
-    const bool factory = @FACTORY251@;
-    if (factory && (m_eFillState & E_FACTORY_URL251))
         return;
     css::uno::Reference<css::container::XNameAccess> root(
         impl_openConfig(E_PROVIDER_TYPES), css::uno::UNO_QUERY_THROW);
@@ -119,7 +113,7 @@ void FilterCache::loadURL251(const OUString& main)
             values[0] >>= urls;
             values[1] >>= suffixes;
             values[2] >>= preferred;
-            registerURL251(extensions, patterns, name, suffixes, urls, preferred, names.size(), factory);
+            registerURL251(extensions, patterns, name, suffixes, urls, preferred, names.size());
         }
     }
     catch (const css::uno::Exception& ex)
@@ -133,8 +127,7 @@ void FilterCache::loadURL251(const OUString& main)
         throw css::uno::RuntimeException(u"Type registrations changed during URL discovery"_ustr);
     m_lExtensions2Types = std::move(extensions);
     m_lURLPattern2Types.swap(patterns);
-    m_eFillState = static_cast<EFillState>((m_eFillState & ~E_FACTORY_URL251)
-        | (factory ? E_FACTORY_URL251 : E_URL_INDEX251));
+    m_eFillState = static_cast<EFillState>(m_eFillState | E_URL_INDEX251);
 }
 
 // SfxFilterMatcher asks for one MIME type, clipboard format or extension. Preserve

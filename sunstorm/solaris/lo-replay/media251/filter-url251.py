@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Separate type names, URL registration, descriptor reads and full enumeration."""
 from pathlib import Path
-import runpy
 
 
 def apply(header, cache, detect, base):
@@ -13,23 +12,22 @@ def apply(header, cache, detect, base):
     header = sub(header, 'E_CONTAINS_DISCOVERY251     = 64',
                  '''E_CONTAINS_DISCOVERY251     = 64,
             E_TYPE_NAMES251 = 128,
-            E_URL_INDEX251 = 256,
-            E_FACTORY_URL251 = 512''')
+            E_URL_INDEX251 = 256''')
     header = sub(header, '        void loadDiscovery251();', '''        void loadDiscovery251();
         bool hasType251(const OUString* name);
         void loadTypeNames251();
         bool matchTypeField251(const css::beans::NamedValue&, std::vector<OUString>&);
-        void loadURL251(const OUString& main);''')
+        void loadURL251();''')
     header = sub(header, '        bool m_typesChanged251 = true;', '''        bool m_typesChanged251 = true;
         unsigned m_typeRevision251 = 0;
         void invalidateTypes251() {
             ++m_typeRevision251;
             m_typesChanged251 = true;
-            m_eFillState = static_cast<EFillState>(m_eFillState & ~(E_URL_INDEX251 | E_FACTORY_URL251));
+            m_eFillState = static_cast<EFillState>(m_eFillState & ~E_URL_INDEX251);
         }
         static void registerURL251(ExtensionIndex251&, CacheItemRegistration&, const OUString&,
                                    const css::uno::Sequence<OUString>&,
-                                   const css::uno::Sequence<OUString>&, bool, size_t, bool);''')
+                                   const css::uno::Sequence<OUString>&, bool, size_t);''')
     cache = sub(cache, 'm_typesChanged251 = true;', 'invalidateTypes251();', 7)
     # The same insertion code controls preferred and duplicate precedence in
     # both paths. Rebuild from scratch on changes, including removed suffixes.
@@ -40,24 +38,19 @@ def apply(header, cache, detect, base):
                                                 'm_lURLPattern2Types[', 'm_lTypes.size()')):
         raise ValueError('review URL ordering')
     cache = sub(cache, loop, '''        registerURL251(m_lExtensions2Types, m_lURLPattern2Types, sType,
-                       lExtensions, lURLPattern, bPreferred, m_lTypes.size(), false);
+                       lExtensions, lURLPattern, bPreferred, m_lTypes.size());
 
 ''')
     loop = loop.replace('m_lTypes.size()', 'count').replace('m_lExtensions2Types', 'extensions')
     loop = loop.replace('m_lURLPattern2Types', 'patterns')
-    loop = sub(loop, 'extensions.add(rExt, sType, bPreferred, count);',
-               '''if (!factory || rExt.isEmpty())
-                extensions.add(rExt, sType, bPreferred, factory ? 1 : count);''')
     marker = '// Enumeration owns the keys. Do not build all localized UI names and'
     helper = '''void FilterCache::registerURL251(ExtensionIndex251& extensions,
     CacheItemRegistration& patterns, const OUString& sType,
     const css::uno::Sequence<OUString>& lExtensions,
-    const css::uno::Sequence<OUString>& lURLPattern, bool bPreferred, size_t count, bool factory)
+    const css::uno::Sequence<OUString>& lURLPattern, bool bPreferred, size_t count)
 {
 ''' + '\n'.join(line[4:] for line in loop.rstrip().splitlines()) + '\n}\n\n'
-    factory = runpy.run_path(str(Path(__file__).with_name('load-arguments251.py')))['new_document']
-    body = sub(Path(__file__).with_suffix('.inc').read_text(), '@FACTORY251@', factory('main'))
-    cache = sub(cache, marker, helper + body + '\n' + marker)
+    cache = sub(cache, marker, helper + Path(__file__).with_suffix('.inc').read_text() + '\n' + marker)
     cache = sub(cache, '    for (auto const& elem : m_lTypes)', '''    m_lExtensions2Types = ExtensionIndex251();
     m_lURLPattern2Types.clear();
     for (auto const& elem : m_lTypes)''')
@@ -135,7 +128,7 @@ def apply(header, cache, detect, base):
         pIt = rList.find(sItem);
     }''') + cache[end:]
     detect = sub(detect, 'GetTheFilterCache().load(FilterCache::E_CONTAINS_STANDARD);',
-                 'GetTheFilterCache().loadURL251(aURL.Main);', 2)
+                 'GetTheFilterCache().loadURL251();', 2)
     # E_READ_UPDATE supplies MediaType and UI names only. Neither can
     # change a suffix or pattern miss in the complete live URL index.
     start = detect.index('    // set std types as minimum requirement first!', detect.index('TypeDetection::queryTypeByURL('))
@@ -145,7 +138,7 @@ def apply(header, cache, detect, base):
         raise ValueError('review URL-only type lookup')
     detect = sub(detect, probe, '''    auto& cache = GetTheFilterCache();
     FlatDetection lFlatTypes;
-    cache.loadURL251(aURL.Main);
+    cache.loadURL251();
     cache.detectFlatForURL(aURL, lFlatTypes);
 
 ''')

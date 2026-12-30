@@ -29497,3 +29497,31 @@ version only, marked imports, profiles and failure reports. Synthetic
 mapping checks reject file and incorrect factory launch records. The
 657 phase report reproduced byte for byte. SPARC build, visible
 untitled documents, first Save As and resource impact remain unverified.
+
+### 659 — Untitled desktop cross-link and registration reuse
+
+Used suite-batch251.py prepare with 657 placement, then the desktop and
+startup build commands, desktop-relink251.sh and refresh-placement251.py.
+Against 657 all 63 desktop control hashes matched. Only the app and
+loadenv trial objects changed. The ordered SPARC trial soffice.bin was
+b9626270d15c9eef7b2ac945933ca85fb349f573bf55e6d05be695cab108255f.
+The type, private provider, sampler and UNO manifests matched. The only
+changed document library in the experiment was libfilterconfiglo.so.
+This is a desktop cross-link, not a newly staged or booted suite.
+
+Rejected the two-stage URL directory in ca9b0cc0e. The Linux ASan/UBSan
+UNO fixture with the 657 registry retained 18,926 bytes for a restricted
+directory versus 25,574 for a complete directory. Both read 185 sets of
+registration fields. Promoting after New doubled this to 370. The cold
+fixture already ran predicate queries, so these are neither cold launch
+measurements nor Solaris resident sizes. Keep one common registration
+pass and the separate File > New entry path from 658.
+
+Ran check-filter-entry251.sh with the extension cases and
+check-filter-discovery251.sh in routes mode. Reused its 31 native
+configuration objects to relink the restored production reader and
+expanded check-filter-url251.inc with the same flags and registry.
+The repeated call with an unavailable provider succeeded without further
+reads. The fixture verified 185 reads, 189 suffixes and 12 patterns,
+including separate synthetic coverage for duplicate empty extensions,
+preferred order and wildcard registration. No guest or hardware run.

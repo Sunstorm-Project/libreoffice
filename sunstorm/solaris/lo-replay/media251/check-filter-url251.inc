@@ -15,7 +15,7 @@ struct URLProbe251 {
     // EXTENSION251
     using EFillState = int;
     enum { E_CONTAINS_STANDARD=1, E_CONTAINS_METADATA251=32, E_TYPE_NAMES251=128,
-           E_URL_INDEX251=256, E_FACTORY_URL251=512, E_TYPE, E_PROVIDER_TYPES };
+           E_URL_INDEX251=256, E_TYPE, E_PROVIDER_TYPES };
     const OUString CFGSET_TYPES = u"Types"_ustr;
     osl::Mutex m_aMutex;
     int m_eFillState = E_CONTAINS_METADATA251;
@@ -106,10 +106,10 @@ int main()
     } catch (const css::document::CorruptedFilterConfigurationException&) {}
     assert(matched.size() == 1 && matched.front() == absent);
     try {
-        cache.loadURL251(u"private:factory/swriter"_ustr);
+        cache.loadURL251();
         assert(false);
     } catch (const css::document::CorruptedFilterConfigurationException&) {}
-    assert(!(cache.m_eFillState & (URLProbe251::E_URL_INDEX251 | URLProbe251::E_FACTORY_URL251)));
+    assert(!(cache.m_eFillState & URLProbe251::E_URL_INDEX251));
     assert(cache.m_lURLPattern2Types.empty());
     cache.package = good;
     const css::beans::NamedValue mime{PROPNAME_MEDIATYPE,
@@ -128,57 +128,30 @@ int main()
     auto coldMatches = checkFields();
     assert(cache.reads == 0 && properties() == base);
     for (const auto& row : cache.m_lTypes) assert(row.second.pendingType251());
-    size_t factoryBytes = 0;
-    if (std::getenv("SST251_FACTORY_PROBE"))
+    cache.loadURL251();
+    const auto retained = __sanitizer_get_current_allocated_bytes() - start;
+    const auto openedCount = cache.opens;
+    // New and Open must share one registration pass. A second access
+    // to the provider here would fail, even if it rebuilt identical maps.
+    cache.package.set(static_cast<css::container::XNameAccess*>(filters.root.get()),
+                      css::uno::UNO_QUERY_THROW);
+    cache.loadTypeNames251();
+    cache.loadURL251();
+    cache.package = good;
     {
-        cache.loadURL251(u"private:factory/swriter"_ustr);
-        factoryBytes = __sanitizer_get_current_allocated_bytes() - start;
-        auto opened = cache.opens;
-        cache.loadURL251(u"private:factory/scalc"_ustr);
-        cache.loadURL251(u"private:factory/sdraw"_ustr);
-        assert(cache.opens == opened && cache.reads == 0);
-        assert((cache.m_eFillState & URLProbe251::E_FACTORY_URL251) &&
-               !(cache.m_eFillState & URLProbe251::E_URL_INDEX251));
-        assert(cache.m_lURLPattern2Types.size() == 12);
-        cache.m_lExtensions2Types.each(u"ods"_ustr, [](auto const&) { std::abort(); });
-        assert(cache.matchTypeField251(ods, matched) && matched == coldMatches[0]);
-        std::vector<OUString> order;
-        for (const auto& row : cache.m_lURLPattern2Types) order.push_back(row.first);
-        auto patterns = cache.m_lURLPattern2Types;
-        cache.package.set(static_cast<css::container::XNameAccess*>(filters.root.get()),
-                          css::uno::UNO_QUERY_THROW);
-        try {
-            cache.loadURL251(u"file:///tmp/sheet.ods"_ustr);
-            assert(false);
-        } catch (const css::document::CorruptedFilterConfigurationException&) {}
-        assert(cache.m_lURLPattern2Types == patterns && !(cache.m_eFillState & URLProbe251::E_URL_INDEX251));
-        cache.package = good;
-        cache.loadURL251(u"private:factory/swriter?slot=21053"_ustr);
-        assert(cache.m_lURLPattern2Types == patterns && (cache.m_eFillState & URLProbe251::E_URL_INDEX251));
-        assert(!(cache.m_eFillState & URLProbe251::E_FACTORY_URL251));
-        auto it = order.begin();
-        for (const auto& row : cache.m_lURLPattern2Types) assert(*it++ == row.first);
-        std::printf("Factory registration bytes %zu\n", factoryBytes);
-        // An explicit empty suffix is a valid match even without a file name.
         URLProbe251::ExtensionIndex251 index;
         CacheItemRegistration custom;
-        for (bool preferred : {false, true}) {
+        for (bool preferred : {false, true})
             cache.registerURL251(index, custom, preferred ? u"second"_ustr : u"first"_ustr,
-                {u"ods"_ustr, OUString(), OUString()}, {u"private:*"_ustr}, preferred, 185, true);
+                {u"ods"_ustr, OUString(), OUString()}, {u"private:*"_ustr}, preferred, 185);
+        for (const auto& suffix : {OUString(), u"ods"_ustr})
+        {
+            std::vector<OUString> hits;
+            index.each(suffix, [&](const auto& type){ hits.push_back(type); });
+            assert((hits == std::vector<OUString>{u"second"_ustr, u"first"_ustr}));
+            assert(custom.at(u"private:*"_ustr) == hits);
         }
-        std::vector<OUString> hits;
-        index.each(OUString(), [&](const auto& type){ hits.push_back(type); });
-        assert((hits == std::vector<OUString>{u"second"_ustr, u"first"_ustr}));
-        assert(custom.at(u"private:*"_ustr) == hits);
-        index.each(u"ods"_ustr, [](auto const&) { std::abort(); });
     }
-    cache.loadURL251(u"file:///tmp/sheet.ods"_ustr);
-    const auto retained = __sanitizer_get_current_allocated_bytes() - start;
-    assert(factoryBytes < retained);
-    const auto openedCount = cache.opens;
-    cache.loadTypeNames251();
-    cache.loadURL251(u"private:factory/sdraw"_ustr);
-    cache.loadURL251(u"file:///tmp/sheet.ods"_ustr);
     assert(cache.opens == openedCount && properties() == base && cache.reads == 0);
     for (const auto& entry : cache.m_lTypes) assert(entry.second.pendingType251());
     for (auto const* query : {&ods, &multiple})
