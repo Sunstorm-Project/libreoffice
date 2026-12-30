@@ -9,32 +9,61 @@ static int cell_width251(XmFontList font,const char *text) {
     XmStringFree(str);
     return width;
 }
-static int measure_columns251(Widget list,struct layout251 *l,struct item251 *a,struct binding251 *binding) {
+/* A rebuild owns the font snapshot and a bounded prefix of measured widths.
+   Only visible automatic columns need a width in both passes. */
+struct row_batch251 {
+    XmFontList font;
+    int space;
+    Dimension *widths;
+    unsigned saved,read,limit;
+    char *line;
+    size_t capacity;
+};
+static int record_width251(struct row_batch251 *batch,const char *text) {
+    int width=cell_width251(batch->font,text);
+    if(batch->saved<batch->limit) batch->widths[batch->saved++]=width;
+    return width;
+}
+static int read_width251(struct row_batch251 *batch,const char *text) {
+    if(batch->read<batch->saved) return batch->widths[batch->read++];
+    return cell_width251(batch->font,text);
+}
+static int measure_columns251(Widget list,struct layout251 *l,struct item251 *a,
+                              struct binding251 *binding,struct row_batch251 *batch) {
     Widget header;
     WidgetList kids;
     Cardinal count;
     XmFontList font=NULL;
     const char *p=a->text;
-    int i,j,show=0,total=0;
+    int i,j,show=0,total=0,automatic=0;
     if(!l || !l->ncols) return 1;
     XtVaGetValues(list,XmNfontList,&font,NULL);
     if(!font) return 0;
+    batch->font=font;
+    batch->space=cell_width251(font," ");
+    if(batch->space<1) batch->space=1;
     header=XtNameToWidget(XtParent(XtParent(list)),"headings");
     if(!header && !XtIsRealized(list)) return 0;
     for(j=0;j<l->ncols;j++) {
         struct column251 *c=l->columns+j;
         c->measured=c->width?c->width:cell_width251(font,c->title)+16;
         if(c->visible && *c->title) show=1;
+        if(c->visible && !c->width) ++automatic;
     }
-    for(i=0;i<a->length;i++) {
-        int prefix=cell_width251(font,p);
+    if(automatic && a->length>0) {
+        unsigned stride=1u+automatic;
+        batch->limit=(unsigned)a->length>4096u/stride?4096u:stride*a->length;
+        batch->widths=(Dimension *)XtMalloc(batch->limit*sizeof(Dimension));
+    }
+    for(i=0;automatic && i<a->length;i++) {
+        int prefix=record_width251(batch,p);
         p+=strlen(p)+1;
         for(j=0;j<l->ncols;j++) {
             struct column251 *c=l->columns+j;
             ++p;
             if(c->visible) {
                 if(!c->width) {
-                    int width=prefix+cell_width251(font,p)+8;
+                    int width=prefix+record_width251(batch,p)+8;
                     if(width>c->measured) c->measured=width;
                 }
                 prefix=0;
@@ -110,20 +139,18 @@ static int toggle_at251(struct layout251 *l,XmFontList font,const char *row,int 
     }
     return -1;
 }
-static XmString column_row251(Widget list,struct layout251 *l,const char **next) {
+static XmString column_row251(struct row_batch251 *batch,struct layout251 *l,const char **next) {
     const char *p=*next;
-    int j,used,target=0,space;
-    XmFontList font=NULL;
-    XmString result;
-    char *out;
+    int j,used,target=0,space=batch->space;
     size_t n=strlen(p);
     *next=p+n+1;
     if(!l || !l->ncols) return XmStringCreateLtoR((char *)p,XmFONTLIST_DEFAULT_TAG);
-    XtVaGetValues(list,XmNfontList,&font,NULL);
-    space=cell_width251(font," ");
-    if(space<1) space=1;
-    used=cell_width251(font,p);
-    out=XtNewString(p);
+    used=read_width251(batch,p);
+    if(n>=batch->capacity) {
+        batch->capacity=n+64;
+        batch->line=XtRealloc(batch->line,batch->capacity);
+    }
+    memcpy(batch->line,p,n+1);
     p=*next;
     for(j=0;j<l->ncols;j++) {
         struct column251 *c=l->columns+j;
@@ -131,18 +158,41 @@ static XmString column_row251(Widget list,struct layout251 *l,const char **next)
         int width,pad;
         size_t len=strlen(++p);
         if(!c->visible) {p+=len+1;continue;}
-        width=cell_width251(font,p);
+        width=c->width?cell_width251(batch->font,p):read_width251(batch,p);
         pad=cell_pad251(c,tag,width,target,used,space);
-        out=XtRealloc(out,n+pad+len+1);
-        memset(out+n,' ',pad);
-        memcpy(out+n+pad,p,len+1);
+        if(n+pad+len>=batch->capacity) {
+            batch->capacity=n+pad+len+64;
+            batch->line=XtRealloc(batch->line,batch->capacity);
+        }
+        memset(batch->line+n,' ',pad);
+        memcpy(batch->line+n+pad,p,len+1);
         n+=pad+len;
         used+=pad*space+width;
         target+=c->measured;
         p+=len+1;
     }
     *next=p;
-    result=XmStringCreateLtoR(out,XmFONTLIST_DEFAULT_TAG);
-    XtFree(out);
-    return result;
+    return XmStringCreateLtoR(batch->line,XmFONTLIST_DEFAULT_TAG);
+}
+static int fill_rows251(Widget list,struct layout251 *layout,struct item251 *item,
+                        struct binding251 *binding,int replace) {
+    struct row_batch251 batch={0};
+    XmString rows[32];
+    const char *next=item->text;
+    int remaining=item->length,i,count;
+    int ok=measure_columns251(list,layout,item,binding,&batch);
+    if(ok && replace) XmListDeleteAllItems(list);
+    while(ok && remaining>0) {
+        count=remaining>32?32:remaining;
+        for(i=0;i<count;i++) {
+            rows[i]=column_row251(&batch,layout,&next);
+            if(!rows[i]) {ok=0;break;}
+        }
+        if(ok) XmListAddItemsUnselected(list,rows,count,0);
+        while(i) XmStringFree(rows[--i]);
+        remaining-=count;
+    }
+    if(batch.line) XtFree(batch.line);
+    if(batch.widths) XtFree((char *)batch.widths);
+    return ok;
 }

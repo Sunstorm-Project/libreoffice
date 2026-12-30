@@ -39,12 +39,12 @@ old = image(root/'inputs508/runtime/fonts/shared'/name)
 panel = image(baseline)
 contract(old,panel,sdk)
 trial = copy.copy(panel)
-trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator'}
+trial.refs = (panel.refs - stage['panel_removed']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator','XmListAddItemsUnselected'}
 trial.defs = panel.defs | stage['measurement_api']
 contract(panel,trial,sdk)
 contract(old,trial,sdk)
 for extra,dirs in [(set(),[]),(set(),sdk[:1]),({'XUnexpected251'},sdk),({'_ZNK4Menu11GetItemTextEt'},sdk)]:
-    trial.refs = (panel.refs - stage['menu_getters']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator'} | extra
+    trial.refs = (panel.refs - stage['panel_removed']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator','XmListAddItemsUnselected'} | extra
     try:
         contract(old,trial,dirs)
     except ValueError as error:
@@ -65,7 +65,7 @@ for exports in (panel.defs,trial.defs):
         else:
             assert exports==requests
 bad=copy.copy(trial)
-bad.refs=(panel.refs-stage["menu_getters"])|stage["toolbar_imports"]
+bad.refs=(panel.refs-stage["panel_removed"])|stage["toolbar_imports"]
 bad.defs=trial.defs|{'sst251_unexpected'}
 try:
     contract(panel,bad,sdk)

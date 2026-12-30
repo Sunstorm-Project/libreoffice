@@ -36,7 +36,15 @@ void visible_foreach(const std::function<bool(TreeIter&)>& fn) override {
 }
 bool changed_by_hover() const override {return false;}
 
-int get_height_rows(int n) const override {return n*(model->parent?model->parent->GetTextHeight()+4:20);}
+int get_height_rows(int n) const override {
+    if(n<=0) return 0;
+    using Height=int(*)(metric_scope251*,void*,const char*,int);
+    static const auto height=reinterpret_cast<Height>(FormModel251::resolve251("sst251_list_height_v1"));
+    const char* pattern=part.ops.style?part.ops.style->pattern:nullptr;
+    int pixels=height?height(&model->measurements,part.ops.handle,pattern,n):0;
+    if(!pixels) fail251(model->file,part.id,"Motif list height");
+    return pixels;
+}
 void set_sensitive(const TreeIter& it,bool enabled,int col) override {
     hierarchy251().nodes[checkRow251(it)].disabled=!enabled;part.optionsChanged=true;
 }

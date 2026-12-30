@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
    Exercise the real Xt resource and X font paths on a private X server. */
 #include <assert.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <X11/Intrinsic.h>
@@ -28,6 +29,73 @@ static int count_free(Display *d,XFontStruct *f) {
 #define XFreeFont count_free
 #include "native-font251.inc"
 
+#include <Xm/RowColumn.h>
+struct binding251 { int unused; };
+static void form_change251(Widget w,XtPointer closure,XtPointer data) {abort();}
+static int label251(Widget w,const char *s) {abort();}
+static int prefix_width251(XmFontList font,const char *row,int n) {abort();}
+static int insertions,items;
+static void add_rows(Widget w,XmString *rows,int count,int pos) {
+    assert(count>0 && count<=32 && pos==0);
+    ++insertions;
+    items+=count;
+    XmListAddItemsUnselected(w,rows,count,pos);
+}
+#define XmListAddItemsUnselected add_rows
+#include "native-columns251.inc"
+#undef XmListAddItemsUnselected
+static void check_lists(Widget parent) {
+    struct layout251 layout={0};
+    struct column251 columns[]={{"",0,1,0,0},{"",0,0,0,0},{"",80,1,0,0}};
+    struct item251 input={0};
+    int sizes[]={1,31,32,33,2049,0};
+    int i,j,count;
+    Widget table=XtVaCreateWidget("table",xmRowColumnWidgetClass,parent,NULL);
+    Widget w;
+    XmStringTable data;
+    char *buffer=malloc(2049*80),*p;
+    assert(buffer);
+    XtVaCreateWidget("headings",xmRowColumnWidgetClass,table,NULL);
+    w=XmCreateScrolledList(table,"choices",NULL,0);
+    layout.ncols=3;
+    layout.columns=columns;
+    input.kind=LIST251;
+    input.text=buffer;
+    for(i=0;i<6;i++) {
+        p=buffer;
+        input.length=sizes[i];
+        for(j=0;j<input.length;j++) {
+            p+=sprintf(p,"%s",j%2?"  ":"")+1;
+            *p++=0;
+            p+=sprintf(p,"row%d",j)+1;
+            *p++=0;
+            p+=sprintf(p,"invisible")+1;
+            *p++=0;
+            p+=sprintf(p,"end%d",j)+1;
+        }
+        insertions=items=0;
+        assert(fill_rows251(w,&layout,&input,NULL,i>0));
+        assert(items==input.length && insertions==(input.length+31)/32);
+        XtVaGetValues(w,XmNitems,&data,XmNitemCount,&count,NULL);
+        assert(count==input.length);
+        for(j=0;j<count;j++) {
+            char *text=NULL,first[32],last[32],*tail;
+            sprintf(first,"%srow%d",j%2?"  ":"",j);
+            sprintf(last,"end%d",j);
+            assert(XmStringGetLtoR(data[j],XmFONTLIST_DEFAULT_TAG,&text));
+            assert(!strncmp(text,first,strlen(first)));
+            tail=text+strlen(first);
+            assert(*tail==' ');
+            while(*tail==' ') ++tail;
+            assert(!strcmp(tail,last));
+            XtFree(text);
+        }
+    }
+    assert(toggle_at251(&layout,NULL,"\0\020[x]\0\0\0\0\0",0)==0);
+    XtDestroyWidget(table);
+    free(buffer);
+}
+
 static void check_extent(struct metric_scope251 *scope,Widget w,int kind,const char *text) {
     struct widget_binding251 binding;
     XmFontList list=NULL;
@@ -45,6 +113,26 @@ static void check_extent(struct metric_scope251 *scope,Widget w,int kind,const c
     assert((!*text?0:x)==width && y==height && height>0);
 }
 
+static void check_rows(struct metric_scope251 *scope,Widget parent) {
+    int rows,highlight;
+    for(rows=1;rows<=9;rows+=2) {
+        for(highlight=-1;highlight<=2;++highlight) {
+            struct widget_binding251 binding;
+            Dimension height=0;
+            Arg args[5];
+            XtSetArg(args[0],XmNvisibleItemCount,rows);
+            XtSetArg(args[1],XmNlistSizePolicy,XmCONSTANT);
+            XtSetArg(args[2],XmNhighlightThickness,highlight);
+            XtSetArg(args[3],XmNlistSpacing,3);
+            XtSetArg(args[4],XmNlistMarginHeight,2);
+            binding.w=XmCreateScrolledList(parent,"choices",args,highlight<0?2:5);
+            XtVaGetValues(binding.w,XmNheight,&height,NULL);
+            assert(sst251_list_height_v1(scope,&binding,NULL,rows)==height);
+            if(highlight<0) assert(sst251_list_height_v1(scope,NULL,NULL,rows)==height);
+            XtDestroyWidget(XtParent(binding.w));
+        }
+    }
+}
 int main(int argc,char **argv) {
     XtAppContext app;
     Widget shell,panel,a,b;
@@ -64,6 +152,8 @@ int main(int argc,char **argv) {
         check_extent(&second,NULL,i,"a\nb");
     }
     assert(metric_tree251.users==2 && !XtIsRealized(metric_tree251.shell));
+    check_rows(&first,panel);
+    check_lists(panel);
     first.release(first.data);
     assert(metric_tree251.users==1);
     assert(font251(a,&fa,"fixed") && font251(b,&fb,"fixed"));
@@ -84,6 +174,6 @@ int main(int argc,char **argv) {
     XtDestroyWidget(shell);
     XtCloseDisplay(display);
     XtDestroyApplicationContext(app);
-    puts("Motif live and pre-binding metrics, shared font, unavailable replacement and release passed");
+    puts("Motif list batches, row heights, live and pre-binding metrics, shared font, unavailable replacement and release passed");
     return 0;
 }

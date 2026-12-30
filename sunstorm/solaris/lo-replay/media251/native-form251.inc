@@ -310,15 +310,7 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
         }
         if (a->kind==LIST251) {
             if(f->layout && a->select_all) {
-                int j;
-                const char *text=a->text;
-                if(!measure_columns251(f->widgets[i],f->layout+i,a,f->bindings+i)) {f->result=-1;return;}
-                XmListDeleteAllItems(f->widgets[i]);
-                for(j=0;j<a->length;++j) {
-                    XmString item=column_row251(f->widgets[i],f->layout+i,&text);
-                    XmListAddItemUnselected(f->widgets[i],item,0);
-                    XmStringFree(item);
-                }
+                if(!fill_rows251(f->widgets[i],f->layout+i,a,f->bindings+i,1)) {f->result=-1;return;}
                 a->select_all=0;
             }
             sync_selection251(f->widgets[i],f->layout?f->layout[i].selection:NULL,a->length,a->checked);
@@ -666,11 +658,8 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
                 XmNset,a->checked==1,XmNalignment,XmALIGNMENT_BEGINNING,NULL);
             XtAddCallback(w,XmNvalueChangedCallback,form_change251,(XtPointer)&binds[i]);
         } else if (a->kind==LIST251) {
-            const char *row=a->text;
-            int j,visible=a->length>0 && a->length<5?a->length:5;
+            int visible=a->length>0 && a->length<5?a->length:5;
             Arg args[3];
-            XmString *rows=calloc(a->length?a->length:1,sizeof(*rows));
-            if (!rows) { retire_form251(s); return NULL; }
             if(layout && layout[i].ncols) {
                 column=XtVaCreateManagedWidget("table",xmRowColumnWidgetClass,column,
                     XmNorientation,XmVERTICAL,XmNspacing,0,XmNmarginWidth,0,XmNmarginHeight,0,NULL);
@@ -681,11 +670,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
             XtSetArg(args[1],XmNselectionPolicy,XmBROWSE_SELECT);
             XtSetArg(args[2],XmNlistSizePolicy,XmCONSTANT);
             w=XmCreateScrolledList(column,"choices",args,3);
-            if(!measure_columns251(w,layout?layout+i:NULL,a,binds+i)) {free(rows);retire_form251(s);return NULL;}
-            for(j=0;j<a->length;j++) rows[j]=column_row251(w,layout?layout+i:NULL,&row);
-            XtVaSetValues(w,XmNitems,rows,XmNitemCount,a->length,NULL);
-            for (j=0;j<a->length;j++) XmStringFree(rows[j]);
-            free(rows);
+            if(!fill_rows251(w,layout?layout+i:NULL,a,binds+i,0)) {retire_form251(s);return NULL;}
             sync_selection251(w,layout?layout[i].selection:NULL,a->length,a->checked);
             if(a->checked>=visible) XmListSetBottomPos(w,a->checked+1);
             if(layout) {

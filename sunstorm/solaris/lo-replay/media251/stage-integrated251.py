@@ -207,7 +207,7 @@ span_api = {'sst251_form_v31', 'sst251_begin_form_v31', 'sst251_popup_v5',
             'sst251_embedded_canvas_v3'}
 
 
-measurement_api = {'sst251_text_extent_v1'}
+measurement_api = {'sst251_text_extent_v1', 'sst251_list_height_v1'}
 
 
 # Presentation reads a visible menu row by position. Activation still
@@ -217,21 +217,28 @@ menu_getters = frozenset('_ZNK4Menu'+str(len(n))+n+'Et' for n in (
 
 
 # Controls, toolbar resources and palette cleanup use the existing Motif, Xt and Xlib.
-toolbar_providers = {'libXm.so.3': {'XmCreateSeparator'},
+toolbar_providers = {'libXm.so.3': {'XmCreateSeparator', 'XmListAddItemsUnselected'},
                      'libX11.so.4': {'XFreeColors'},
                      'libXt.so.4': {'XtCreateWidget', 'XtGetValues'}}
 toolbar_imports = frozenset().union(*toolbar_providers.values())
 
 
+panel_removed = menu_getters | {'XmListAddItemUnselected'}
+
+
 def motif_contract(old, new, sdk):
     if old.refs != new.refs:
-        require(menu_getters <= old.refs and 'XAllocColor' in old.refs
-                and new.refs == (old.refs - menu_getters) | toolbar_imports,
+        removed,added = panel_removed,toolbar_imports
+        if not (measurement_api & new.defs):
+            # Archived 648-653 panels still insert one list item at a time.
+            removed,added = menu_getters,toolbar_imports-{'XmListAddItemsUnselected'}
+        require(removed <= old.refs and 'XAllocColor' in old.refs
+                and new.refs == (old.refs - removed) | added,
                 'unexpected Motif imports')
         for lib, names in toolbar_providers.items():
             provider = next((d/lib for d in sdk if (d/lib).is_file()), None)
             require(lib in old.needed and provider is not None
-                    and names <= audit['Image'](provider).defs,
+                    and (names & added) <= audit['Image'](provider).defs,
                     'unexpected Motif imports from '+lib)
     require(all(getattr(old, k) == getattr(new, k)
                 for k in ('needed', 'weak_refs', 'soname')),

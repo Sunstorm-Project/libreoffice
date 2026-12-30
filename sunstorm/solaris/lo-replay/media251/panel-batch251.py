@@ -98,13 +98,15 @@ def build(listing, assets, runtime, fonts, root):
             raise ValueError(('unexpected plugin identity',tag))
     deps,syms = contract(root/'control'/plugin)
     stage = runpy.run_path(str(here/'stage-integrated251.py'))
-    for name in stage['menu_getters']:
+    for name in stage['panel_removed']:
+        if name=='XmListAddItemUnselected':
+            name+='@SUNW_1.2'
         if syms.pop((name,'FUNC','GLOBAL','DEFAULT',True,''),0)!=1:
             raise ValueError(('unexpected menu import',name))
     for name in stage['toolbar_imports']:
         # The Solaris 7 SDK versions the Motif API in the dynamic table.
         # Check its exact version here and the provider name at installation.
-        if name=='XmCreateSeparator':
+        if name in ('XmCreateSeparator','XmListAddItemsUnselected'):
             name+='@SUNW_1.2'
         syms[name,'FUNC','GLOBAL','DEFAULT',True,''] += 1
     for name in stage['measurement_api']:
@@ -129,7 +131,7 @@ def install(panel,inputs,sdk):
     before,after = image(dst),image(src)
     stage['motif_contract'](before,after,[sdk,sdk.parents[1]/'dt/lib'])
     if (after.defs!=(before.defs | stage['measurement_api']) or not stage['span_api'] <= after.defs
-            or after.refs-before.refs!=stage['toolbar_imports'] or before.refs-after.refs!=stage['menu_getters']):
+            or after.refs-before.refs!=stage['toolbar_imports'] or before.refs-after.refs!=stage['panel_removed']):
         raise ValueError('expected the current canvas and color release')
     shutil.copyfile(src,dst)
     if digest(dst)!=value:

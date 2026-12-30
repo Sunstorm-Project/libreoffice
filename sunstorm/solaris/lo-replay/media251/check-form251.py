@@ -44,7 +44,7 @@ enum {XmBROWSE_SELECT,XmMULTIPLE_SELECT,XmEXTENDED_SELECT,
 #define XmListDeleteAllItems(...) abort()
 #define XmListAddItemUnselected(...) abort()
 #define XmStringFree(...) abort()
-#define measure_columns251(...) (abort(),0)
+#define fill_rows251(...) (abort(),0)
 #define column_row251(...) (abort(),NULL)
 #define watch_rows251(...) abort()
 #define queue_rows251(...) abort()

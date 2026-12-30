@@ -147,7 +147,13 @@ static Widget metric_role251(struct metric_scope251 *scope,int kind) {
     case ACTION251: case CHECK251: case RADIO251: case TOGGLE251: case LINK251: case PUSH251:
         slot=&tree->button;type=xmPushButtonWidgetClass;name="button";break;
     case LIST251:
-        slot=&tree->list;type=xmListWidgetClass;name="list";break;
+        if(!tree->list) {
+            Arg args[2];
+            XtSetArg(args[0],XmNselectionPolicy,XmBROWSE_SELECT);
+            XtSetArg(args[1],XmNlistSizePolicy,XmCONSTANT);
+            tree->list=XmCreateScrolledList(tree->panel,"choices",args,2);
+        }
+        return tree->list;
     default:
         slot=&tree->label;type=xmLabelWidgetClass;name="label";break;
     }
@@ -187,4 +193,23 @@ int sst251_text_extent_v1(struct metric_scope251 *scope,void *handle,int kind,
     *width=*text?x:0;
     *height=y;
     return 1;
+}
+
+/* XmList reserves highlight space above and below the rows and shares
+   a highlight band between adjacent entries. An enabled highlight has a
+   one-pixel gap. Query the widget resources even for an empty list. */
+int sst251_list_height_v1(struct metric_scope251 *scope,void *handle,const char *pattern,int rows) {
+    struct widget_binding251 *binding=(struct widget_binding251 *)handle;
+    Widget w;
+    Dimension margin=0,border=0,highlight=0,spacing=0;
+    int x,y,band;
+    long long total;
+    if(rows<=0 || !sst251_text_extent_v1(scope,handle,LIST251,pattern,"",&x,&y)) return 0;
+    w=binding?binding->w:metric_role251(scope,LIST251);
+    if(!w || !XmIsList(w)) return 0;
+    XtVaGetValues(w,XmNlistMarginHeight,&margin,XmNshadowThickness,&border,
+                    XmNhighlightThickness,&highlight,XmNlistSpacing,&spacing,NULL);
+    band=highlight?highlight+1:0;
+    total=2*(margin+border+band)+(long long)rows*y+(long long)(rows-1)*(spacing+band);
+    return total>2147483647LL?0:(int)total;
 }
