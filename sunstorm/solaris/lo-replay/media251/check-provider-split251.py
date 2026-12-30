@@ -30,8 +30,21 @@ def boundaries(groups, rows, images):
         else:
             require(uri.rsplit('/',1)[-1] not in groups, ('unplanned provider entry',uri,symbol))
     require(found==owners.keys() and groups.keys()<=images.keys(), 'incomplete provider set')
+    # A new import here can silently bring a second subsystem into
+    # memory on the first operation. Include the names of SDK leaves,
+    # even though their implementations live outside the package.
+    pending = [stage['main']]
+    resident = set()
+    while pending:
+        name = pending.pop()
+        if name not in resident:
+            resident.add(name)
+            if name in images:
+                pending.extend(images[name].needed)
     for name,image in images.items():
         require(not groups.keys() & image.needed, ('eager provider',name))
+        if name in groups:
+            require(image.needed <= resident, ('extra provider dependency',name,image.needed-resident))
         require(not owners.keys() & (image.refs | image.weak_refs), ('constructor import',name))
         expected = set(groups.get(name,{}).values())
         require(owners.keys() & image.defs == expected, ('constructor exports',name))

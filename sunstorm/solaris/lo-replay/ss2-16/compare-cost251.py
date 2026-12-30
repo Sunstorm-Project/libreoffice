@@ -16,6 +16,11 @@ def require_uninstrumented(vm):
     # The archive may omit large execution traces. Older captures lack the label.
     mode = (vm/'test-mode.txt').read_text().splitlines()
     traces = ('text-profile251.json', 'phase52', 'tags52', 'blocks52', 'visits327', 'reads329')
+    # The separate Solaris pldd sampler starts after boot and has its
+    # own per-launch records. Never price its process stops as UI work.
+    if any((vm/folder/(app+'-'+mode_name+'.maps')).exists()
+           for app,(folder,_,_) in suite['apps'].items() for mode_name in ('open','reopen')):
+        raise ValueError((vm,'provider sampling cannot be used for cost comparisons'))
     if any(line.startswith('instrumentation=') for line in mode) or any(
             (vm/name).exists() for name in traces):
         raise ValueError((vm, 'instrumented execution cannot be used for cost comparisons'))

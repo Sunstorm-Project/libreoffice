@@ -28171,3 +28171,48 @@ gate and the exact verifier digest pair were also checked separately
 after assembly. These checks do not execute a Solaris loader. Verify
 first, repeat, closed, unused and missing service behavior, including
 external compatibility and working set, before promoting this split.
+
+### 633 — 64 MiB SS2, ordinary documents with Solaris library sampling
+
+Use package 632 for the 64 MiB development pass. Verify the ISO and
+stopped UFS inventory with package-ufs251.py. Both matched 3,239 files,
+including execute bits. After an input drop during installation the actual
+tar success marker was recovered from its redirected file on the disposable
+guest. The package files were independently checked before launching.
+
+Use one fresh 64 MiB 8-bit CDE overlay with 4,194,304 B/s storage and
+read tracing. Run paired-ufs251.sh in Calc, Writer, Draw order with
+SST251_PROVIDER_MAPS=1, SST251_CURVE_RAM=64, SST251_PROCESS_DETAIL=1,
+SST251_PHASE_MARKS=1, SST251_FRAME_CLOCK=1, the indexed 513 navigation
+reference and fresh profiles. Enable SST251_CHECK_DEPTH on Calc. The
+first launch copies a private observer into /var/tmp, verifies its text
+over serial and starts it alongside each subsequent office process.
+Use provider-libraries251.py CAPTURE, suite-files251.py MAP CAPTURE
+--providers and phase-cost251.py CAPTURE --marked --curve-ram 64.
+The PID must agree with the launch record. Snapshot bounds count
+completed watch samples on either side of pldd. The next checkpoint
+is an observation boundary, not the operation responsible for a mapping.
+The cost comparison driver rejects these instrumented captures.
+
+| Application | Open RSS KiB | Highest RSS KiB | Peak brk KiB | Open / reopen snapshots |
+| --- | ---: | ---: | ---: | ---: |
+| Calc | 23,112 | 27,096 | 2,632 | 25 / 6 |
+| Writer | 24,324 | 29,396 | 2,440 | 27 / 9 |
+| Draw | 25,788 | 27,808 | 3,192 | 22 / 6 |
+
+All six launches, saved data, 17 indexed content probes and the Draw
+preview checks passed. All 126 archived hashes verified. None of the
+13 split libraries appeared in the 95 snapshots or accounted for any
+UFS read during the measured operations. The source registry reported
+157 groups and 1,963 links at disposal in each launch. No split provider
+adds a dependency outside the executable's existing link closure.
+Check with check-provider-boundaries251.py PROGRAM and
+check-provider-libraries251.py. The extra dependency rejection and
+the snapshot validation checks passed.
+
+The sampler can suspend a process briefly. The three editors share a
+warm filesystem cache, and Solaris RSS includes shared and file-backed
+pages. These figures establish neither a minimum working set nor savings
+against 626. Short mappings between snapshots are possible. Activation,
+repeated use, retirement, missing providers and hardware remain unverified.
+The two private guest disks and ISO were removed after verification.

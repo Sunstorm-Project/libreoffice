@@ -36,7 +36,10 @@ def test(program):
         client = copy.copy(images['soffice.bin'])
         setattr(client,field,getattr(client,field)|{extra})
         reject(reason,files={**images,'soffice.bin':client})
-    print('Provider ownership, registry routing and nine rejection cases passed')
+    provider = copy.copy(images[module])
+    provider.needed = provider.needed | {'liboptional-test.so'}
+    reject('extra provider dependency',files={**images,module:provider})
+    print('Provider ownership, registry routing and ten rejection cases passed')
 
 
 if __name__=='__main__':

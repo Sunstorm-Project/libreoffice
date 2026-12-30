@@ -76,6 +76,16 @@ case ${SST251_ADDIN_PROBE:-0} in
         fi ;;
     *) exit 2 ;;
 esac
+maps=
+case ${SST251_PROVIDER_MAPS-0} in
+    0) ;;
+    1)
+        [[ $ram == 64 && ${SST251_PHASE_MARKS-0} == 1 &&
+           ${SST251_EXECUTED-0} == 0 && ${SST251_ADDIN_PROBE-0} == 0 ]] || exit 2
+        source provider-libraries251.sh
+        maps=1 ;;
+    *) exit 2 ;;
+esac
 grep -qx "ram_MiB=$ram" "$vm/test-mode.txt"
 grep -qx "role=$role" "$vm/test-mode.txt"
 grep -qx disk_bytes_per_second=4194304 "$vm/test-mode.txt"
@@ -174,6 +184,9 @@ run_app(){
     # The launcher already exports paint bands, language demand and disk
     # previews. Duplicating them overflows the SS2 terminal input line.
     local command="${marker}SST251_PROFILE_MODE=$profile /bin/ksh /mnt/exercise251.sh $app $arg"
+    if [[ -n $maps ]]; then
+        command="/bin/ksh maps251/watch >maps251/$app-$mode 2>maps251/$app-$mode.err & $command"
+    fi
     if (( ${#command} >= 255 )); then
         echo "SS2 terminal command too long" >&2
         exit 2
@@ -216,6 +229,7 @@ finish(){
             elif [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
                 python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest" --curve-ram "$ram" ${corrections:+--corrections}
             fi
+            if [[ -n $maps ]]; then collect_maps; fi
             return
         fi
         sleep 3
@@ -240,6 +254,7 @@ if [[ ${SST251_CHECK_DEPTH:-0} == 1 ]]; then
         grep -Ei "^Memory size: +$ram +Megabytes" "$out-depth.txt"
     fi
 fi
+if [[ -n $maps && $app == calc ]]; then prepare_maps; fi
 type_text $'cd /var/tmp; umask 077; mount -F lofs -o ro /export/home/lo37 /mnt\n'
 if [[ $app = draw ]]; then
     type_text $'cp /mnt/pages.odg draw.odg; chmod 600 draw.odg\n'
