@@ -29727,3 +29727,50 @@ changes were confined to .data.rel.ro, .got, .plt and .data. Use the
 existing indexed Calc pixel digest unchanged. The host provider routing,
 bootstrap, mounted library observer and install media checks passed.
 This package measures service requests and cannot establish RAM savings.
+
+### Integrated service survey 665 and pending storage inspection 666
+
+Run service-suite251.sh as above on the verified 665 UFS installation.
+A single 64 MiB QEMU SS2 with 8-plane X and 4194304 bytes/s completed
+all nine launches. The SHA256SUMS digest for the 171 archived files was
+fcd045fa8a9556b8fe39d48245992c53497219b5fd3000f35174f503e1c49034.
+Regenerate each .uno.tsv from the raw log with service-activity251.py.
+For each implementation sum plain and args separately from reuse across
+all intervals including boundary and exit. All requests had a matching
+result by implementation. None returned empty. All recorded providers
+appeared in the respective launch's union of library snapshots.
+
+| Editor | Factory calls, new / open through save / reopen | Reuse, same order | Sampled peak RSS KiB, same order |
+| --- | --- | --- | --- |
+| Calc | 143 / 260 / 203 | 181 / 242 / 195 | 22932 / 27588 / 26192 |
+| Writer | 149 / 359 / 228 | 164 / 324 / 204 | 24864 / 29160 / 27884 |
+| Draw | 175 / 288 / 244 | 184 / 504 / 437 | 25540 / 27740 / 26168 |
+
+Only Calc had three usable 661 traces. Factory calls fell from 772
+to 606. URLTransformer accounted for 88 fewer factory calls through
+reuse and UUIInteractionHandler for 78 fewer requests. The open through
+save peak brk remained 2600 KiB. Factory calls are not allocation counts.
+These diagnostic RSS samples include shared pages. Do not add editors,
+infer a minimum RAM requirement or credit any paging gain.
+
+The saved Calc formula and values, two Writer paragraphs, 24 Draw
+paragraphs, reopened views and 17 indexed content probes passed.
+Every New trace still created one ZipPackage. In Writer the request
+fell inside TransientDocumentsContentProvider activation. Calc and Draw
+did not activate that provider on New.
+
+The subsequent 666 sources move the empty graph check ahead of GetDMA
+and avoid creating a package to inspect missing entries on an unnamed
+new shell. Keep the signature, macro policy and load checks intact.
+Run check-document-ui251.py and check-storage-demand251.py with the
+upstream source root and check-desktop-batch251.py with the same root,
+icon archive and command table. These host checks passed. The added
+objmisc control reproduced the archived 508 object with private headers
+and the existing language transformation. All 69 pairs cross-built.
+Only objmisc and sfxbasemodel changed relative to the 665 trial set.
+
+    desktop/objects.tsv d5d806c95e085b6e591c805387b3b3342d0511a01a0e26a4dff8cf9decf3c6cd
+
+Relink before the next integrated guest survey. Recheck new, named,
+embedded, mixed encryption, document UI macros, RDF graph mutation,
+reentrant access and storage switch. No 666 guest or hardware result yet.

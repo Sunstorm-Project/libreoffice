@@ -17,7 +17,7 @@ font_tags = runpy.run_path(str(here/'font-tags251.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'uiconfigurationmanager', 'documentacceleratorconfiguration', 'ucbhelper', 'embeddedobjectcontainer', 'sdxmlexp', 'sdxmlimp', 'txtimp', 'txtparae', 'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'objmisc', 'uiconfigurationmanager', 'documentacceleratorconfiguration', 'ucbhelper', 'embeddedobjectcontainer', 'sdxmlexp', 'sdxmlimp', 'txtimp', 'txtparae', 'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'modulemanager', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -44,7 +44,7 @@ doc_ui = runpy.run_path(str(here/'document-ui251.py'))
 storage = runpy.run_path(str(here/'storage-demand251.py'))
 original_sources = {str(doc_ui['keys'])} | set(storage['units']) | set(draw_streams['sources']) | set(odf_text['sources']) | {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {'objmisc', 'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
 
 
@@ -118,6 +118,12 @@ def sources(src, prior, out, archive, command_table):
         with target.open('x') as stream:
             stream.write(runpy.run_path(str(recipes/'dispatch-work251.py'))['items']((src/items).read_text()))
         storage['apply'](src,root/'changed',control=mode=='control')
+        # Reproduce the language provider rewrite before applying the
+        # package inspection change to the same document shell object.
+        ops = runpy.run_path(str(recipes/'language-ops251.py'))
+        misc = ops['transform']('objmisc',(src/'sfx2/source/doc/objmisc.cxx').read_text(),generated)
+        (generated/'objmisc.cxx').write_text(misc if mode=='control' else storage['inspection'](misc))
+        shutil.copyfile(recipes/'language-ops251.hxx',generated/'language-ops251.hxx')
         xml['apply'](src,root,control=mode=='control')
         draw_streams['apply'](src,root/'changed',control=mode=='control')
         odf_text['apply'](src,root/'changed',control=mode=='control')
@@ -182,7 +188,7 @@ def sources(src, prior, out, archive, command_table):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+17+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+18+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
@@ -201,7 +207,7 @@ def sources(src, prior, out, archive, command_table):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='e325181f89d50a589d155a35b4e37bfbb8776733e17fa210618413a2c0768388':
+    if sha256(manifest.encode()).hexdigest()!='754a0063046fdd9630f6ae36301631f3b1b5df5fc0b4f541d27fa74880e1e821':
         raise ValueError('desktop control set differs from 508')
 
 

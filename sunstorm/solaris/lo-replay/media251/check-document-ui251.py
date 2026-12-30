@@ -13,6 +13,11 @@ doc = r['configuration'](r['ui']['document']((src/r['manager']).read_text()))
 keys = r['shortcuts']((src/r['keys']).read_text())
 model = r['model']((src/'sfx2/source/doc/sfxbasemodel.cxx').read_text())
 block = r['block']
+probe = block(model, '    auto pristine251 =', '    const Reference<rdf::XDocumentMetadataAccess> xDMA')
+uri = (src/'unoxml/source/rdf/CURI.cxx').read_text()
+assert 's_nsODF = u"http://docs.oasis-open.org/ns/office/1.2/meta/odf#"_ustr' in uri
+for part in ('ContentFile', 'StylesFile'):
+    assert f'ln = u"{part}"_ustr' in block(uri, 'case css::rdf::URIs::ODF_'+part.upper()+':', 'break;')
 policy = block(model,'        auto* shell251 =','        Reference< embed::XStorage > xConfigStorage;')
 for guard in ('bInitialized','m_bCreateTempStor','!state251->m_xDocStorage.is()',
               '!shell251->IsPreview()', '!comphelper::IsFuzzing()', '!= SfxObjectCreateMode::EMBEDDED'):
@@ -35,6 +40,7 @@ source = r'''
 #include <optional>
 #include <functional>
 #include <stdexcept>
+#include <string_view>
 struct SolarMutexGuard {};
 struct DisposedException {};
 constexpr int operator""_ustr(const char16_t*,size_t) {return 0;}
@@ -64,7 +70,60 @@ struct Manager {
     Reference<int> m_xDocConfigStorage;
 ''' + binding + r'''
 };
+namespace metadata {
+using OUString = std::u16string_view;
+constexpr OUString operator""_ustr(const char16_t* s,size_t n) {return {s,n};}
+namespace comphelper { bool IsFuzzing() {return false;} }
+enum class SfxObjectCreateMode { NORMAL, EMBEDDED };
+struct Shell {
+    bool bInitialized=true, m_bCreateTempStor=true, named=false, preview=false;
+    Reference<int> m_xDocStorage;
+    SfxObjectCreateMode mode=SfxObjectCreateMode::NORMAL;
+    Shell* Get_Impl() {return this;}
+    bool HasName() {return named;}
+    bool IsPreview() {return preview;}
+    auto GetCreateMode() {return mode;}
+};
+struct Type {std::function<OUString()> getStringValue;};
+struct Model {
+    std::shared_ptr<Shell> m_pObjectShell=std::make_shared<Shell>();
+    Reference<int> m_xDocumentMetadata;
+    struct {bool isEmpty() {return true;}} m_sURL;
+    Model* m_pData=this;
+    struct SfxModelGuard {
+        explicit SfxModelGuard(Model& m) {if(!m.m_pData) throw DisposedException{};}
+    };
+    int query(Reference<Type> i_xType) {
+''' + probe + r'''
+        return 1; // existing GetDMA path
+    }
+};
+void check() {
+    Model m;
+    auto& shell=*m.m_pObjectShell;
+    Reference<Type> type{std::make_shared<Type>()};
+    int reads=0;
+    type->getStringValue=[&] {++reads;return u"urn:bails";};
+    assert(m.query({})==1 && m.query(type)==0 && reads==1);
+    shell.named=true;
+    assert(m.query(type)==1 && reads==1);
+    shell.named=false;
+    shell.m_xDocStorage.p=std::make_shared<int>(1);
+    assert(m.query(type)==1 && reads==1);
+    shell.m_xDocStorage.p.reset();
+    type->getStringValue=[] {return u"http://docs.oasis-open.org/ns/office/1.2/meta/odf#StylesFile";};
+    assert(m.query(type)==1);
+    type->getStringValue=[] {return u"http://docs.oasis-open.org/ns/office/1.2/meta/odf#ContentFile";};
+    assert(m.query(type)==1);
+    type->getStringValue=[&] {m.m_xDocumentMetadata.p=std::make_shared<int>(1);return u"urn:bails";};
+    assert(m.query(type)==1);
+    m.m_xDocumentMetadata.p.reset();
+    type->getStringValue=[&] {m.m_pData=nullptr;return u"urn:bails";};
+    try {m.query(type);assert(false);} catch(DisposedException const&) {}
+}
+}
 int main() {
+    metadata::check();
     Manager manager;
     PendingUI251 images,keys;
     Document251 model{std::make_shared<css::document::XStorageBasedDocument>()};

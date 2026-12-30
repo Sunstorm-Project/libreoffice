@@ -19,6 +19,17 @@ assert 'return new FileEnvironment251;' in commands
 model = recipe['model']((src/'sfx2/source/doc/sfxbasemodel.cxx').read_text())
 assert model.count('state->m_bCreateTempStor && !state->m_xDocStorage.is()') == 2
 assert 'nMode == embed::ElementModes::READ && state->m_bCreateTempStor' in model
+original = (src/'sfx2/source/doc/objmisc.cxx').read_text()
+modified = recipe['inspection'](original)
+inspection = modified[modified.index('bool noPackageEntries251'):modified.index('\n}\n}\n\nbool SfxObjectShell::DocumentUIConfigurationHasMacroCalls_Impl')+2]
+def body(text, method):
+    i = text.index('SfxObjectShell::'+method+'(')
+    return text[i:text.index('\n}',i)]
+
+for method in ('CheckSecurityOnLoading_Impl','AdjustMacroMode','CheckForBrokenDocSignatures_Impl'):
+    assert body(original,method)==body(modified,method)
+for method, result in [('DocumentUIConfigurationHasMacroCalls_Impl',' false'),('CheckEncryption_Impl','')]:
+    assert body(modified,method).replace('    if (noPackageEntries251(*this))\n        return'+result+';\n','')==body(original,method)
 
 source = r'''
 #include <cassert>
@@ -43,6 +54,37 @@ template<class T> struct Reference {
 };
 }
 namespace embed { struct XStorage { int id; }; }
+enum class SfxObjectCreateMode { STANDARD, EMBEDDED };
+struct SfxObjectShell {
+    bool bInitialized=true, m_bCreateTempStor=true;
+    bool noMedium=false, mediumStorage=false, preview=false, named=false, url=false;
+    SfxObjectCreateMode mode=SfxObjectCreateMode::STANDARD;
+    uno::Reference<embed::XStorage> m_xDocStorage;
+    auto GetCreateMode() {return mode;}
+    SfxObjectShell* Get_Impl() {return this;}
+    SfxObjectShell* GetMedium() {return noMedium?nullptr:this;}
+    SfxObjectShell& GetName() {return *this;}
+    bool isEmpty() {return !url;}
+    bool HasName() {return named;}
+    bool HasStorage_Impl() {return mediumStorage;}
+    bool IsPreview() {return preview;}
+};
+''' + inspection + r'''
+void checkInspection() {
+    SfxObjectShell shell;
+    assert(noPackageEntries251(shell));
+    for(auto flag : {&shell.bInitialized,&shell.m_bCreateTempStor,&shell.noMedium,
+                     &shell.mediumStorage,&shell.preview,&shell.named,&shell.url}) {
+        *flag=!*flag;
+        assert(!noPackageEntries251(shell));
+        *flag=!*flag;
+    }
+    shell.mode=SfxObjectCreateMode::EMBEDDED;
+    assert(!noPackageEntries251(shell));
+    shell.mode=SfxObjectCreateMode::STANDARD;
+    shell.m_xDocStorage=new embed::XStorage{1};
+    assert(!noPackageEntries251(shell));
+}
 namespace io {struct IOException { explicit IOException(int){} };}
 namespace document {
 struct XStorageBasedDocument {
@@ -91,6 +133,7 @@ struct CommandEnvironment_Base {
 }
 ''' + env + r'''
 int main() {
+    checkInspection();
     using Factory = task::InteractionHandler;
     {
         FileEnvironment251 a,b;

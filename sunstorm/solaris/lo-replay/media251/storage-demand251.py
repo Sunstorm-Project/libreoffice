@@ -115,6 +115,33 @@ def container(s):
 }''')
 
 
+def inspection(s):
+    # connectController -> UpdateDocument_Impl runs the document checks
+    # even for InitNew. GetStorage would create the very package being
+    # examined. Never cache this result across a notification or callback.
+    anchor = 'bool SfxObjectShell::DocumentUIConfigurationHasMacroCalls_Impl()\n{'
+    s = once(s, anchor, '''namespace {
+bool noPackageEntries251(SfxObjectShell& shell)
+{
+    auto* medium = shell.GetMedium();
+    if (!medium || shell.GetCreateMode() != SfxObjectCreateMode::STANDARD
+        || shell.HasName() || !medium->GetName().isEmpty() || shell.IsPreview()
+        || medium->HasStorage_Impl())
+        return false;
+    auto* state = shell.Get_Impl();
+    return state->bInitialized && state->m_bCreateTempStor && !state->m_xDocStorage.is();
+}
+}
+
+''' + anchor + '''
+    if (noPackageEntries251(*this))
+        return false;''')
+    marker = 'void SfxObjectShell::CheckEncryption_Impl( const uno::Reference< task::XInteractionHandler >& xHandler )\n{'
+    return once(s, marker, marker + '''
+    if (noPackageEntries251(*this))
+        return;''')
+
+
 def model(s):
     # Never force storage just to enumerate child names or read a missing
     # child on an unmaterialized document. Do not intercept create modes.

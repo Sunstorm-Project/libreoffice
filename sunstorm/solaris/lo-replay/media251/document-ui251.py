@@ -13,7 +13,41 @@ header = folder/'imagemanagerimpl.hxx'
 include = '#include "pending-ui251.hxx"\n'
 
 
+def metadata(s):
+    # GetDMA constructs the transient document provider before the pending
+    # manifest can answer an empty query. In particular, Writer probes the
+    # paragraph classification graph while setting up the first view.
+    start = s.index('SfxBaseModel::getMetadataGraphsWithType(')
+    stop = s.index('\n}', start)
+    anchor = '    const Reference<rdf::XDocumentMetadataAccess> xDMA(m_pData->GetDMA());'
+    return s[:start] + once(s[start:stop], anchor, '''    // A new document without a repository can only have the two default
+    // ODF file parts. Let the normal path resolve either part and every
+    // explicit metadata operation, including validation of a null type.
+    auto pristine251 = [this]() {
+        auto* shell = m_pData->m_pObjectShell.get();
+        if (!shell || m_pData->m_xDocumentMetadata.is() || !m_pData->m_sURL.isEmpty()
+            || shell->HasName() || shell->IsPreview() || comphelper::IsFuzzing()
+            || shell->GetCreateMode() == SfxObjectCreateMode::EMBEDDED)
+            return false;
+        auto* state = shell->Get_Impl();
+        return state->bInitialized && state->m_bCreateTempStor && !state->m_xDocStorage.is();
+    };
+    if (i_xType.is() && pristine251())
+    {
+        const OUString type = i_xType->getStringValue();
+        // An external URI may have populated the graph or closed the model.
+        SfxModelGuard afterURI251(*this);
+        if (pristine251()
+            && type != u"http://docs.oasis-open.org/ns/office/1.2/meta/odf#ContentFile"_ustr
+            && type != u"http://docs.oasis-open.org/ns/office/1.2/meta/odf#StylesFile"_ustr)
+            return {};
+    }
+
+''' + anchor) + s[stop:]
+
+
 def model(s):
+    s = metadata(s)
     s = once(s, '#include <framework/documentmacrocalls.hxx>',
              include + '#include <comphelper/configuration.hxx>\n#include <framework/documentmacrocalls.hxx>')
     start = s.index('Reference< ui::XUIConfigurationManager2 > SfxBaseModel::getUIConfigurationManager2()')
