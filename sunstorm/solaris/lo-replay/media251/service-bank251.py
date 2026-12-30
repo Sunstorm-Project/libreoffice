@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Share immutable service spellings. XML alone registers live providers."""
 from collections import Counter
+import runpy
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -48,9 +49,10 @@ def dictionary(program):
     return data, offsets, keys
 
 
-def factory_prefixes(program):
+def factory_prefixes(program, *, recipes=False):
     """Only spelling fragments are shared. XML still selects the constructor."""
     buckets = [set() for _ in range(128)]
+    symbols = []
     suffix = b'_get_implementation'
     for part in ('services.rdb', 'services/services.rdb'):
         for component in ET.parse(program/part).getroot():
@@ -58,6 +60,7 @@ def factory_prefixes(program):
                 symbol = impl.get('constructor', '').encode('utf-8')
                 name = impl.attrib['name'].replace('.', '_').encode('ascii')
                 if not symbol or symbol in (name, name+suffix):
+                    symbols.append(0 if not symbol else 8190 + int(symbol!=name))
                     continue
                 prefix = symbol.removesuffix(suffix)
                 n = 0
@@ -68,15 +71,24 @@ def factory_prefixes(program):
                     tail = n | (128 if symbol.endswith(suffix) else 0)
                     tag = (len(prefix) ^ prefix[-1] ^ (prefix[0] << 1)) if prefix else 0
                     buckets[(tag ^ tail) & 127].add((prefix,tail))
+                    symbols.append((prefix,tail))
+                elif recipes:
+                    raise ValueError('review explicit installed constructor')
     data, starts = bytearray(), []
+    keys = {}
     for bucket in buckets:
         starts.append(len(data))
         for prefix,tail in sorted(bucket):
+            keys[prefix,tail] = len(data)+1
             data.extend((len(prefix),tail))
             data.extend(prefix)
     starts.append(len(data))
     if not data or len(data) > 8191:
         raise ValueError('review factory prefix table')
+    if recipes:
+        if len(data)>=8190:
+            raise ValueError('review compact constructor width')
+        return [keys[k] if isinstance(k,tuple) else k for k in symbols]
     return data, starts
 
 
@@ -900,7 +912,9 @@ cppuhelper::ServiceManager::Data::Catalog251::registration251(Index i, OUString 
         address251(i), u"gcc3"_ustr, OUString(), {}, file);
 }
 '''
-    target.write_text(parser(context_factories(active_owners(text)).replace(original, catalog(program)+provider)))
+    text = parser(context_factories(active_owners(text)).replace(original, catalog(program)+provider))
+    bootstrap = runpy.run_path(str(here/'service-bootstrap251.py'))
+    target.write_text(bootstrap['apply'](text,program,factory_prefixes(program,recipes=True),origins(program)[1]))
 
 
 def verify(program, *, check_peers=False):
@@ -915,6 +929,10 @@ def verify(program, *, check_peers=False):
         raise ValueError('installed service records differ from staged XML')
     libs,locations,boundary = origins(program)
     if check_peers:
+        bootstrap = runpy.run_path(str(here/'service-bootstrap251.py'))
+        recipes,_,_ = bootstrap['encode'](program,factory_prefixes(program,recipes=True),locations)
+        if helper.count(struct.pack('>'+str(len(recipes))+'H',*recipes)) != 1:
+            raise ValueError('installed bootstrap recipes differ from staged XML')
         peers = origin_peers(libs,locations,boundary)
         fmt = 'B' if len(peers)<=256 else 'H'
         if helper.count(struct.pack('>'+str(len(peers))+fmt,*peers)) != 1:

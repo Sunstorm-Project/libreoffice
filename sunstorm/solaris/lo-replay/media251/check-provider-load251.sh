@@ -21,7 +21,7 @@ runpy.run_path(str(Path(sys.argv[1])/'xml-reader251.py'))['generate'](Path('/src
 PY
 cp "$service"/{shlib.cxx,loadsharedlibcomponentfactory.hxx} .
 flags=(-std=c++20 -O1 -fsanitize=address -fno-omit-frame-pointer -no-pie
-       -DOSL_DEBUG_LEVEL=0 -DUNX -DLINUX -DCPPU_ENV=gcc3 -DLIBO_INTERNAL_ONLY
+       -Ireader -DOSL_DEBUG_LEVEL=0 -DUNX -DLINUX -DCPPU_ENV=gcc3 -DLIBO_INTERNAL_ONLY
        -I. -I"$include" -I/src/cppuhelper/inc -I/src/cppuhelper/source -I/src/include
        -I/tmp/check/config_build -I"$w/UnoApiHeadersTarget/cppuhelper/comprehensive"
        -I"$w/UnoApiHeadersTarget/udkapi/comprehensive" -I"$w/UnoApiHeadersTarget/offapi/comprehensive"

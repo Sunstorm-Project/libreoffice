@@ -28295,3 +28295,59 @@ options query is SvtLinguConfig::GetProperty(long). The two object
 size totals grew by 1,173 bytes before linking. Final link, dictionary
 persistence, actual startup paths, shutdown and resident cost require
 the next integrated package. No guest was started for this batch.
+
+### 636 — Validate the installed UNO registries in one mapping each
+
+The two installed services.rdb files describe 871 implementations and
+1,963 implementation, service and singleton records. Compile a two-byte
+constructor and attribute recipe per implementation alongside the ordered
+name bank. The low 13 bits select a factory fragment or a normalized
+implementation name. Three flags encode single-instance, attribute order
+and the component boundary. Check the complete serialization at build
+time. Require the generated recipes and peer records in the SPARC helper
+during UNO collection.
+
+At runtime borrow the initial bytes from XmlReader before it advances.
+Compare every byte against the names, constructors, ordered records,
+component URLs, special loaders and grammar. Publish rows only after
+the entire file matches at the expected registration position. Leave
+the mapping, cursor and catalog untouched on a mismatch. The regular
+parser owns other serializations, overrides, alien contexts and errors.
+No new component is opened. Keep the inline XML accessor private to
+the build. It adds no data member or exported method. An earlier
+prototype opened a separate file handle and was discarded.
+
+Use the ordinary 508 registry pair and separately the 632 provider split.
+Build each with registry-unwind251.sh as in 634. Run the two host
+scripts from 634, using the 634 source generated with the corresponding
+input for the XML control. Run check-service-bootstrap251.py PROGRAM with
+the new shared helper and matching registry pair. Use check-service-names251.py
+and check-service-catalog251.py as in 634. Compare all four helper variants
+with uno-batch251.py compare and check the shared frame contract.
+
+| Registry | Host median CPU µs before / after | Allocation calls | Live bytes before / after |
+| --- | ---: | ---: | ---: |
+| 131 groups | 2152.5 / 486.5 | 55 / 28 | 10582 / 7744 |
+| 157 groups | 2068 / 512 | 55 / 28 | 11206 / 8368 |
+
+These are 20 measured iterations per Linux ASan and UBSan fixture,
+after one warm-up. Exact dumps, mutable cases, component overrides,
+file boundaries, reordered registrations, malformed input and missing
+files matched. The recognizer rejected sampled byte mutations, truncation
+and a changed final newline. Same-size changes to names, aliases, factory
+symbols, URIs and flags reached the ordinary parser. A malformed closing
+tag gives the control's runtime error, distinct from a bad flag's invalid
+registry exception. The SPARC receipt check rejected three altered recipe
+positions and both changed input serializations in each layout. After
+consolidating constructor encoding the split manager source reproduced
+byte for byte. The split loader fixture retained the 634 results for 297
+inert constructors, including missing-library failures and retries.
+
+Both sets of 26 SPARC control objects reproduced. The XML reader pair
+also compiled with its original controls. Its isolated build printed a
+missing Git repository diagnostic. Only servicemanager.o changed against
+the 634 split helper trial. The shared helper grew 8264 file bytes
+including 4384 text and 3400 read-only data bytes. Exports, imports,
+dependency order and frame checks passed. The linked reader and full
+suite still need integrated staging. No guest ran. Whole-launch CPU,
+resident memory, page traffic and physical hardware remain unverified.

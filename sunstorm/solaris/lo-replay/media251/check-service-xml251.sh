@@ -43,7 +43,7 @@ for mode in old new; do
     echo '}' >>"$mode.cxx"
     cat "$m/check-service-xml251.cxx" >>"$mode.cxx"
     c++ -std=c++20 -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
-        -DOSL_DEBUG_LEVEL=0 -DUNX -DLINUX -DCPPU_ENV=gcc3 -DLIBO_INTERNAL_ONLY \
+        -Ireader -DOSL_DEBUG_LEVEL=0 -DUNX -DLINUX -DCPPU_ENV=gcc3 -DLIBO_INTERNAL_ONLY \
         -I"$includes" -I/src/cppuhelper/inc -I/src/cppuhelper/source -I/src/include \
         -I/tmp/check/config_build -I"$w/UnoApiHeadersTarget/cppuhelper/comprehensive" \
         -I"$w/UnoApiHeadersTarget/udkapi/comprehensive" -I"$w/UnoApiHeadersTarget/offapi/comprehensive" \

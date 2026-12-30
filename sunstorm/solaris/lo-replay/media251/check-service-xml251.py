@@ -29,6 +29,27 @@ registry = Path(sys.argv[1])
 base = registry/'services.rdb'
 office = registry/'services/services.rdb'
 
+# Keep basename, length and earlier bytes intact. A position, size or
+# prefix match alone cannot authorize any precompiled row.
+installed = Path('services.rdb').resolve()
+for source in (base, office):
+    raw = source.read_bytes()
+    prefix = [] if source==base else [base.as_uri()]
+    urls = [*prefix,installed.as_uri()]
+    check('indexed',urls,4)
+    installed.write_bytes(raw)
+    check('indexed',urls,0)
+    for tag in (b'constructor="',b'<implementation name="',b'<service name="',b'<singleton name="',b'uri="'):
+        at = raw.rindex(tag)+len(tag)
+        installed.write_bytes(raw[:at]+b'Q'+raw[at+1:])
+        check('indexed',urls,0)
+    for at,status in [(raw.rindex(b'true"'),3),(raw.rindex(b'</component>')+2,5)]:
+        installed.write_bytes(raw[:at]+b'Z'+raw[at+1:])
+        check('indexed',urls,status)
+    installed.write_bytes(raw[:-1]+b' ')
+    check('indexed',urls,0)
+    installed.unlink()
+
 # A matching prefix must never expose a later service. A reordered registry,
 # a changed alias and an extension after the complete suite all use XML order.
 for inputs in ([base], [office], [office, base]):

@@ -9,8 +9,31 @@ here = Path(__file__).resolve().parent
 units = ('span', 'xmlreader')
 
 
+def header(src, root):
+    # Inline, read-only and private to this build. No new exported symbols,
+    # object state or constructor calls. Do not retain the borrowed bytes.
+    name = Path('xmlreader/xmlreader.hxx')
+    h = (src/'include'/name).read_text()
+    marker = '    const OUString& getUrl() const { return fileUrl_;}'
+    if h.count(marker)!=1 or h.count('#include <stack>')!=1:
+        raise ValueError('review XML reader header')
+    reader = (src/'xmlreader/source/xmlreader.cxx').read_text()
+    if 'pos_ = static_cast< char * >(fileAddress_);' not in reader or 'end_ = pos_ + fileSize_;' not in reader:
+        raise ValueError('review initial XML mapping')
+    path = root/name
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.open('x') as stream:
+        stream.write(h.replace('#include <stack>','#include <stack>\n#include <string_view>').replace(
+            marker,marker+"""
+    SAL_DLLPRIVATE std::string_view initialXml251() const {
+        if (pos_ != fileAddress_ || fileSize_ > SAL_MAX_INT32) return {};
+        return {pos_, static_cast<std::size_t>(fileSize_)};
+    }"""))
+
+
 def generate(src, dest):
     dest.mkdir()
+    header(src,dest)
     for name, before, after in [
         ('xmlreader', '''                val = o3tl::convertToHex<sal_uInt32>(*position);
                 if (val >= 16)
@@ -49,6 +72,7 @@ def build(src, root, dest):
             args[args.index('-c')+1] = path
             args[args.index('-o')+1] = target
             if path != source:
+                args.insert(1, '-I'+str(dest))
                 args.extend(['-iquote', source.parent])
             subprocess.run(args, cwd=src, check=True)
             if (old.read_bytes() == target.read_bytes()) != (path == source):

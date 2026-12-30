@@ -194,12 +194,39 @@ extern "C" void __sanitizer_malloc_hook(const volatile void*, size_t size) {
     if (measuring) { ++allocations; requested += size; }
 }
 
+// Probe the generated recognizer independently of the ordinary XML
+// parser so a candidate that silently never matches cannot pass.
+template<typename C> void checkBootstrap251(std::vector<OUString> const& urls) {
+    if constexpr (requires { C::limits251; }) {
+        assert(urls.size()==2);
+        typename C::Limit251 start{};
+        for (auto const& url : urls) {
+            xmlreader::XmlReader reader(url);
+            std::string bytes(reader.initialXml251());
+            auto stop = C::limits251[start.links!=0];
+            auto matches = [&]{return C::matches251(bytes,start,stop);};
+            assert(matches());
+            for (size_t pos=0; pos<bytes.size(); pos+=131) {
+                bytes[pos] ^= 1;
+                assert(!matches());
+                bytes[pos] ^= 1;
+            }
+            bytes.back() = ' ';
+            assert(!matches());
+            bytes.pop_back();
+            assert(!matches());
+            start = stop;
+        }
+    }
+}
+
 int main(int argc, char** argv) {
     assert(argc >= 3);
     bool suite = std::string_view(argv[1]) == "suite";
     bool indexed = std::string_view(argv[1]) != "mutable";
     std::vector<OUString> urls;
     for (int i=2; i<argc; ++i) urls.push_back(OUString::fromUtf8(argv[i]));
+    if (suite) checkBootstrap251<Catalog>(urls);
     try {
         for (int i=0; i<(suite ? 21 : 1); ++i) {
             Data data;

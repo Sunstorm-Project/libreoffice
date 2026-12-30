@@ -46,6 +46,7 @@ def build(commands, helper, service, bases, reader, out, program):
     local = trial/'query-local251.inc'
     local.write_text(runpy.run_path(str(here/'interface-bases251.py'))['mandatory'](
         local.read_text()))
+    runpy.run_path(str(here/'xml-reader251.py'))['header'](Path('/src'), out/'reader')
     manager = helper/'cppuhelper/source/servicemanager.cxx'
     runpy.run_path(str(here/'service-bank251.py'))['generate'](
         program, manager, out/'servicemanager.cxx')
@@ -82,6 +83,7 @@ def build(commands, helper, service, bases, reader, out, program):
                 if name == 'servicemanager':
                     args[i] = str(out/'servicemanager.cxx')
                     args.insert(1, '-I'+str(manager.parent))
+                    args.insert(1, '-I'+str(out/'reader'))
                 args.insert(args.index('-I'+str(headers)), '-I'+str(overlay))
             with path.with_suffix('.log').open('w') as log:
                 subprocess.run([*args, '-ffunction-sections'], cwd='/src', stdout=log,
