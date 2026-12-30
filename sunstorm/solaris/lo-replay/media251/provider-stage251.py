@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # Demand-loaded HarfBuzz subset provider and direct locale sequences.
+    ('a4c529dbca52660baac2f2a815a64e67767cca6de23f9aba8d499c57396a0325',
+     'eda777b300a2f611cdac0ef460982e532f1a3e154039e519c54c4c9da658cefd',
+     '6219bff7273830c562c5f56e39e0e7207567796f09dfdf78fafe6650d6d54454'):
+        'c9a54181664fbe166ccf7d3c6d809308e602c6f73af8425a61fbfe8e159ec439',
     # Service diagnostics with the 20-provider split and document palettes.
     ('5411f654184e4443a2dd61b4a04eb58eb17cba140deee0a4bbff39eeb8710081',
      'd8760a7fe63c4fb61d1a79549280983647d41a5a1dc2512e12ace80b7ca470e8',

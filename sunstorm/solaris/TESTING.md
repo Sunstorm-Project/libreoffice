@@ -30016,3 +30016,27 @@ combined build and verify the full package. Check actual Solaris
 loader failure and retry, the unused path in all three editors, PDF
 embedding and repeat export, print and document close on the 64 MiB
 development guest. A mapped library alone cannot establish residency.
+
+### 676–677. Integrated locale and font provider build
+
+676 stopped at the libi18npoollo.so ABI comparison. The changed include
+order gave the public FormatElement sequence cache hidden visibility.
+Include the generated definition first. The direct sequence builder also
+removed the last memmove reference. Require exactly that import removal
+and preserve the export, weak import and dependency checks.
+
+Rebuilt kit78 at cc577cf32 with suite-batch251.py and provider-batch251.py.
+Of the document images only libi18npoollo.so and its control, shared and
+unwind versions changed from 673. The desktop receipt, unsplit executable,
+split executable, adapter and all providers matched the independent 675
+link. The registry matched 672. check-editor-batch251.py matched eleven
+images and the desktop class ABI. Repeat the 673 staging and boundary
+commands with the 677 inputs and reviewed bundle. All passed including
+the fourteen provider rejection cases. The 3247-file final SHA256SUMS
+digest is fdbcbdf507ce98b88315f877adff6b8ea54ba356c55f20c87ba4432c8c276fd1.
+
+Compared with installed 673, soffice.bin fell from 48690200 to 48051624
+bytes and libi18npoollo.so from 945972 to 945312. The separate 789020-byte
+font provider makes those three files together 149784 bytes larger.
+These are host measurements of SPARC files. The 675 Solaris runtime
+checks remain open. No guest or hardware savings have been established.
