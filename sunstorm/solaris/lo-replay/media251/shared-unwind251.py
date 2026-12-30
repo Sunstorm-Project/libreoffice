@@ -137,7 +137,7 @@ def stage_order(folder, program, ordered, image, elf, require):
         path.write_bytes(data)
 
 
-def overlay_baseline(source, name, image, elf, require):
+def overlay_baseline(source, name, image, elf, require, *, trace_services=False):
     # Reproduce the unmodified link before checking the three private links.
     reviewed = {
         'libuno_cppuhelpergcc3.so.3': (
@@ -145,6 +145,11 @@ def overlay_baseline(source, name, image, elf, require):
             '9b793a6fd57d16ecbfab8ef8ff787c23b9accc577360b2b1fb46de6d0bacf9e1'),
         'libxmlreaderlo.so': ('0d26428161cad1c5ddb716819ae9e5b8c28a3b9a9608835a9e57c23cdf86e425',),
     }
+    if trace_services:
+        # A diagnostic build replaces only the helper. Do not accept a
+        # mixed observer pair, even if the ordinary ABI checks succeed.
+        reviewed['libuno_cppuhelpergcc3.so.3'] = (
+            'c69b808926e534c3d1634b9e98f74d8aed630b88f5f072e2e4bd0806033115c6',)
     base, control, unwind, shared = (source/mode/name for mode in
                                     ('baseline', 'control', 'unwind', 'shared'))
     data = base.read_bytes()
@@ -159,7 +164,7 @@ def overlay_baseline(source, name, image, elf, require):
 
 
 def stage(root, program, image, require, fonts=None, service_links=None,
-          documents=None, registry_links=None):
+          documents=None, registry_links=None, *, trace_services=False):
     layout = runpy.run_path(str(here/'lookup-layout251.py'))
     elf = layout['Elf']
     streams = []
@@ -214,7 +219,7 @@ def stage(root, program, image, require, fonts=None, service_links=None,
                         'type directory interface changed')
                 expected = baseline.read_bytes()
             elif name in ('libuno_cppuhelpergcc3.so.3', 'libxmlreaderlo.so'):
-                expected = overlay_baseline(source, name, image, elf, require)
+                expected = overlay_baseline(source, name, image, elf, require, trace_services=trace_services)
             elif name in services:
                 expected += bytes(padding.get(name, 0))
             require(target.read_bytes() == expected, ('custom client', name))

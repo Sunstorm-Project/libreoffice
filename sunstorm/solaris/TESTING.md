@@ -29576,3 +29576,42 @@ dependency checks. The ordinary sampler and ten UNO overlay hashes
 matched 657. Only the sampler and the three cppuhelper variants differed
 in the diagnostic comparison. The split-provider link, complete suite
 stage and live event capture are pending. No guest or physical run.
+
+### 661 — Integrated diagnostic desktop and optional providers
+
+Prepared kit72 from 5707de4ed using kit71 inputs, --trace-services and
+the refreshed 659 desktop placement. Used suite-batch251.py build and
+provider-batch251.py from that kit. The startup helper and sampler
+matched the independent 660 diagnostic. The desktop matched the 63
+object pairs from 659. Against 657 the editor engine, normalized Calc
+object receipts, ODF objects, panel, documents, types and private
+providers matched. All 13 optional libraries and the service registry
+were unchanged. The split executable and helper retained their previous
+imports, definitions, weak imports and dependencies.
+
+    kit SHA256SUMS    b682a9dc0297cd0b636fc6384803ba98180328ab21fb7e876fe9f4d9f4f0fd32
+    desktop objects  0ed3cabee51b6f235e1205870163348639c375d0a07d46114afa0a1daf5ea4f8
+    pooled trial     c781512d3a1fce45d2f3c73446a010b4f2c33c11bd69fc328cd503a329f7aa1b
+    provider bundle  21e6301742eba3d4ad4e47cbc7ed21285aea2a51f03e2c93f63292321051bb8f
+    final SHA256SUMS 33ff83d814e36754fc71c1861ce3683808e82c91c6a8ea386f9953c038a5077f
+
+Used startup-batch251.py combined and suite-stage251.py with the
+matching provider bundle. Keep the ordinary and diagnostic sampler and
+helper hashes separate. Both real input pairs passed their own checks
+and were rejected in the opposite mode. The final package also checks
+both trace markers. check-editor-batch251.py, check-suite-stage251.py,
+check-service-bootstrap251.py, check-provider-boundaries251.py and
+package-ufs251.py --iso passed. The final display plugin differs from
+657 in .data.rel.ro, .got, .plt and .data after address binding. Its
+prebinding binary, final code and read-only constants matched. Retain
+the indexed RGB references when checking this package.
+
+In a fresh 64 MiB capped development overlay, use the same CDE terminal
+and provenance files as 657. From ss2-16 use the following command.
+
+    bash service-suite251.sh VM INDEXED_REFERENCE
+
+It runs New, named-file editing and reopening for each editor with the
+checked pldd observer and UNO sampler. Archive new-calc, new-writer,
+new-draw and their driver logs with the usual results and warm folders.
+No pressure or performance comparisons can be made from this diagnostic.

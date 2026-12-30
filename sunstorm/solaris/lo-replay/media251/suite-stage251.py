@@ -102,6 +102,10 @@ def assemble(kit, received, inputs, dest, wait_service, bundle=None):
     base = inputs.parent
     sdk = [base/'toolchain'/d for d in ('dt/lib','openwin/lib','lib')]
     batch = suite['validate'](kit)
+    trace = kit/'trace-services251'
+    diagnostic = trace.is_file()
+    require(not diagnostic or trace.read_bytes()==b'diagnostic-only\n',
+            'invalid service trace kit')
     helper = here/'prng/stage251.py'
     require(digest(helper)==digest(kit/'current/media251/prng/stage251.py'),
             'private service audit differs from build kit')
@@ -118,7 +122,7 @@ def assemble(kit, received, inputs, dest, wait_service, bundle=None):
         (root/'inputs.sha256').write_text(receipt)
         final = root/'final'
         args = stage['arguments'](['ss2','--feature-tables',str(inputs),str(final),*map(str,sdk)],
-                                  process_sampler=True)
+                                  process_sampler=True,trace_services=diagnostic)
         args.providers = providers
         capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk,providers)
         stage['assemble'](args,capture=capture,wait_service=wait_service,cached_tables=True)
@@ -142,6 +146,10 @@ def assemble(kit, received, inputs, dest, wait_service, bundle=None):
                 'cfec6de15574c9d4f72b70dd324be76875cb7c9cf1ca8854c62c12a28d7d1967')),
                 'startup audit differs from build kit')
         runpy.run_path(str(verifier))['staged'](kit,received/'startup',inputs,final/'tree',providers=providers)
+        for path,token in ((program/'libuno_cppuhelpergcc3.so.3',b'uno251 end %u'),
+                           (Path('watch251'),b'uno251 tick %u')):
+            require((token in (final/'tree'/path).read_bytes())==diagnostic,
+                    ('installed service recorder and sampler must match kit',path))
         verify_catalog(final/'tree')
         subprocess.run([sys.executable,'-IB',here/'check-launch251.py',final/'tree'],check=True)
         runpy.run_path(str(here/'check-shared-classes251.py'))['verify'](

@@ -10,12 +10,19 @@ if [[ $maps == pages ]]; then
 fi
 prepare_maps(){
     local script offset
-    script=$(cat "$observer.ksh")
-    type_text $'cd /var/tmp && umask 077 && mkdir maps251 && test -x '"$require_binary"$' && echo mapready251 >/dev/cua/a\n'
-    grep -aq '^mapready251' "$vm/serial.log"
-    type_text $'cat >maps251/watch\n'
-    type_text "$script"$'\n'
-    key ctrl-d
+    if [[ ${SST251_UNO-0} == 1 && -f "$vm/maps251.received" ]]; then
+        # The previous launch in this private guest already transferred
+        # the observer. Check both the saved receipt and the live bytes.
+        cmp "$observer.ksh" "$vm/maps251.received"
+    else
+        offset=$(wc -c <"$vm/serial.log")
+        script=$(cat "$observer.ksh")
+        type_text $'cd /var/tmp && umask 077 && mkdir maps251 && test -x '"$require_binary"$' && echo mapready251 >/dev/cua/a\n'
+        tail -c "+$((offset+1))" "$vm/serial.log" | grep -aq '^mapready251'
+        type_text $'cat >maps251/watch\n'
+        type_text "$script"$'\n'
+        key ctrl-d
+    fi
     offset=$(wc -c <"$vm/serial.log")
     type_text $'cat maps251/watch >/dev/cua/a\n'
     tail -c "+$((offset+1))" "$vm/serial.log" | tr -d '\r' >"$vm/maps251.received"

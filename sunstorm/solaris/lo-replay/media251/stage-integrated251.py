@@ -99,7 +99,7 @@ def cde_colors(data):
     return automatic + b'</node></node></oor:component-data>'
 
 
-def arguments(argv, *, process_sampler=False):
+def arguments(argv, *, process_sampler=False, trace_services=False):
     """The complete SS2 build and diagnostic comparisons share one option list."""
     flags = (
         'runtime-only', 'support-priority', 'direct-sdk', 'self-calls', 'shared-streams', 'constant-xml', 'metadata-slots', 'script-runs', 'model-flags', 'split-forui', 'compact-names', 'module-probes', 'component-index', 'lazy-buckets',
@@ -144,7 +144,9 @@ def arguments(argv, *, process_sampler=False):
         parser.add_argument(Path(folder).name, type=Path)
     parser.add_argument('destination', type=Path)
     parser.add_argument('sdk', type=Path, nargs='+')
-    parser.set_defaults(cde_palette=argv[:1] == ['ss2'])
+    require(not trace_services or (process_sampler and argv[:1] == ['ss2']),
+            'service traces require the SS2 process sampler')
+    parser.set_defaults(cde_palette=argv[:1] == ['ss2'],trace_services=trace_services)
     if argv[:1] == ['ss2']:
         full = argparse.ArgumentParser(prog='stage-integrated251.py ss2')
         full.add_argument('--feature-tables', action='store_true')
@@ -171,7 +173,8 @@ def arguments(argv, *, process_sampler=False):
         # The old watcher reports samples but omits available251 before
         # launch. A valid package must support the launch context check.
         require(digest(root/'native/watch251') ==
-                ('17a59712f935621bba6e8e88d0f192fa55cad1288bb1893b4d82ae9fc7a84a61'
+                ('5c6cab48afeccbef42a341e9520797a7cd4a08d44af59ec51cbbe3d2e0eabefa'
+                 if trace_services else '17a59712f935621bba6e8e88d0f192fa55cad1288bb1893b4d82ae9fc7a84a61'
                  if process_sampler else
                  'c5c5043a8e4450d9959f05807f0f023e66a49b4ff2c4398b6f282f618d389102'),
                 'review the SS2 phase watcher')
@@ -727,7 +730,8 @@ def assemble(args, *, capture=None, wait_service=None, cached_tables=False):
             unwind = runpy.run_path(str(here/'shared-unwind251.py'))
             for name in unwind['stage'](args.shared_unwind, out/program, audit['Image'],
                                         require, args.font_unwind, args.service_unwind,
-                                        args.document_links, args.registry_unwind):
+                                        args.document_links, args.registry_unwind,
+                                        trace_services=args.trace_services):
                 paths[program/name] = digest(out/program/name)
         if getattr(args,'providers',None):
             name = 'libuno_cppuhelpergcc3.so.3'
