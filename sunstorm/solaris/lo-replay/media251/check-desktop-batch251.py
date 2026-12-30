@@ -201,7 +201,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in (ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
+    for path in (ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
         obj = ('objects/CxxObject/' if path==ops['print_stem']+'.cxx' else 'objects/')+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
@@ -239,7 +239,7 @@ with TemporaryDirectory() as tmp:
         mappings = [a for a in args if a.startswith('-fmacro-prefix-map=')]
         expected = f"-fmacro-prefix-map={out/mode/'changed'}={build_src}"
         assert mappings == ([expected] if mode=='trial' and key in ('print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
-                'cairopixelprocessor2d','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
+                'cairopixelprocessor2d','dlistimp','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
         assert ('-I'+str(out/mode/'lengths/include') in args)==(key=='printdlg')
         assert args.count('-ffunction-sections')==int(not stock)
         assert ('-I'+str(out/mode/'reader') in args)==(
@@ -290,10 +290,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==106 and len((out/'objects.tsv').read_text().splitlines())==53
+    assert len(seen)==108 and len((out/'objects.tsv').read_text().splitlines())==54
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Fifty-three paired routes, stale control rejection and private profile copy passed')
+    print('Fifty-four paired routes, stale control rejection and private profile copy passed')

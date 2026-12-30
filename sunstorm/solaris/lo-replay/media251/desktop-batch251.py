@@ -17,7 +17,7 @@ font_tags = runpy.run_path(str(here/'font-tags251.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -33,7 +33,8 @@ defaults = runpy.run_path(str(here/'desktop-defaults251.py'))
 constructors = runpy.run_path(str(here/'feature-constructors251.py'))
 xml = runpy.run_path(str(here/'xml-scopes251.py'))
 languages = runpy.run_path(str(here/'desktop-languages251.py'))
-original_sources = {languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
+dictionary = runpy.run_path(str(here/'dictionary-demand251.py'))
+original_sources = {dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
 changed = original_units | {'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
@@ -105,6 +106,7 @@ def sources(src, prior, out, archive):
         xml['apply'](src,root,control=mode=='control')
         constructors['apply'](src,root/'changed',control=mode=='control')
         defaults['apply'](src,root/'changed',control=mode=='control')
+        dictionary['apply'](src,root,control=mode=='control')
         languages['apply'](src,root/'changed',control=mode=='control')
         runpy.run_path(str(recipes.parent/'media-arguments.py'))['apply'](src,root/'changed')
         with tempfile.TemporaryDirectory() as scratch:
@@ -149,12 +151,13 @@ def sources(src, prior, out, archive):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+9+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+10+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
     headers.update(Path('sources')/f for f in ('motif-builder251.hxx','owned251.hxx','message-model251.inc','owned-adapters251.inc'))
     headers.add(xml['header'])
+    headers.add(dictionary['header'])
     if delta!={units[k] for k in changed-{form_unit}}|headers:
         raise ValueError(('review generated desktop changes',delta))
     print('changed sources',*sorted(delta),flush=True)
@@ -164,7 +167,7 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='c5e3915360fb133faa0530b9fd06fea96338438eba4ceeb6ab1dab8fe03bf324':
+    if sha256(manifest.encode()).hexdigest()!='b8c3afef65d6b4ef7a1ddda71dc36aea4c68732bddd22555594435e3f85f6fa9':
         raise ValueError('desktop control set differs from 508')
 
 
@@ -274,7 +277,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                 # Kit diagnostics expand __FILE__ in the generated source.
                 # Match the archived control even across private build roots.
                 if mode=='trial' and key in ('print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
-                'cairopixelprocessor2d','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable'):
+                'cairopixelprocessor2d','dlistimp','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable'):
                     args.insert(1,f"-fmacro-prefix-map={root/'changed'}={src}")
                 if mode=='trial' and inventory[name][0] in xml['stems']:
                     args.insert(1,'-I'+str(root/'reader'))

@@ -28259,3 +28259,39 @@ fixture objects by manager destruction. Successful provider load calls
 fell from 43 to 14. These count calls into SAL, including repeated opens
 of already mapped libraries. They do not measure physical reads or RAM.
 Real provider operations and Solaris execution of this helper are pending.
+
+### 635 — Separate dictionary listeners from settings and exit registration
+
+LngSvcMgrListenerHelper requests a dictionary event source. DicList
+already deferred directory searches, but its LinguOptions member took
+a shared snapshot of all options and MyAppExitListener requested the
+desktop even for an unused list. Move the hook to list creation before
+the first search. Use the live active dictionary sequence at first use.
+An edit to this setting between listener registration and first access
+now takes effect at first access. SvtLinguConfig can still initialize
+its own shared settings behind GetProperty. Keep explicit initialize,
+activation order, dictionary events, save and disposal. Leave the
+conversion dictionary's static reference cleanup alone.
+
+Run check-dictionary-demand251.py with the source tree. ASan and UBSan
+host doubles exercised the generated constructor, listener addition,
+list gate, first-use preamble, destructor and spell cache methods.
+Listener-only construction dropped from one options object and one
+desktop subscription to zero of each. Failed settings and desktop
+requests propagated and allowed retry. Repeat access, explicit
+initialization, recursive access and balanced shutdown passed. After
+128 misses in different languages the spell cache retained zero empty
+language maps instead of 128. Insert, hit and flush passed. File search,
+activation and saving were compared as source, not run in the fixture.
+
+Run check-desktop-batch251.py with the source tree and the 508 Colibre
+archive, then desktop-batch251.py with the suite-batch251.py desktop
+arguments. All 54 paired host routes and SPARC control object checks
+passed. Against the final 631 receipt only iprcache changed and dlistimp
+was added. The aggregate control manifest SHA-256 is
+b8c3afef65d6b4ef7a1ddda71dc36aea4c68732bddd22555594435e3f85f6fa9.
+The trial dlistimp object has no LinguOptions references. Its only
+options query is SvtLinguConfig::GetProperty(long). The two object
+size totals grew by 1,173 bytes before linking. Final link, dictionary
+persistence, actual startup paths, shutdown and resident cost require
+the next integrated package. No guest was started for this batch.

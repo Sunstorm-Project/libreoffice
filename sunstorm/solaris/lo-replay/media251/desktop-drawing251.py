@@ -60,6 +60,13 @@ def fonts(text):
 def spelling(text):
     begin = text.index('const struct\n{\n    OUString        aPropName;')
     end = text.index('\n};',begin)+3
+    text = once(text, """    WordList_t &rList = aWordLists[ nLang ];
+    const WordList_t::const_iterator aIt = rList.find( rWord );
+    return aIt != rList.end();""", """    const auto language = aWordLists.find(nLang);
+    if (language == aWordLists.end())
+        return false;
+    const auto& words = language->second;
+    return words.find(rWord) != words.end();""")
     if text.count('aFlushProperties')!=4:
         raise ValueError('review spelling listeners')
     return (text[:begin]+'static const auto& flushProperties251()\n{\n    static '+text[begin:end]+
