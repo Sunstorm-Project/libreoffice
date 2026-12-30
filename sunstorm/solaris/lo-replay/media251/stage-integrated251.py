@@ -262,11 +262,16 @@ def link_desktop(args, out, paths, capture=None):
 
     # Each pass consumes the exact output of its predecessor. Fixed-call
     # destinations and name placement must precede the final address checks.
-    apply(resident['prepare'](root, args.resident_core, args.class_runtime,
+    control = resident['prepare'](root, args.resident_core, args.class_runtime,
                               shared_streams=args.shared_streams,
                               constant_xml=args.constant_xml, feature_tables=args.feature_tables,
                               metadata_slots=args.metadata_slots, script_runs=args.script_runs,
-                              model_flags=args.model_flags).items())
+                              model_flags=args.model_flags)
+    providers = getattr(args,'providers',None)
+    if providers:
+        providers.install(args,out,paths,replace,control)
+    else:
+        apply(control.items())
     if args.direct_sdk:
         dependencies = runpy.run_path(str(here/'direct-sdk251.py'))
         apply(dependencies['prepare'](out,args.sdk))
@@ -699,6 +704,11 @@ def assemble(args, *, capture=None, wait_service=None):
                                         require, args.font_unwind, args.service_unwind,
                                         args.document_links, args.registry_unwind):
                 paths[program/name] = digest(out/program/name)
+        if getattr(args,'providers',None):
+            name = 'libuno_cppuhelpergcc3.so.3'
+            require((out/program/name).read_bytes()==(args.registry_unwind/'shared'/name).read_bytes(),
+                    'unexpected registry helper before provider split')
+            replace(out,paths,program/name,(args.providers.source/name).read_bytes())
         if args.private_unwind:
             require(args.shared_unwind and args.compact_sal and args.interaction_handler,
                     'Private runtime clients require their matching controls')

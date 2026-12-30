@@ -168,9 +168,9 @@ def transfer(out, inputs, target, editors, panel):
         copy.rename(target)
 
 
-def staged(ref,out,inputs,tree):
+def staged(ref,out,inputs,tree,*,providers=None):
     verify(out,inputs,installed=True)
-    uno['staged'](ref/'uno508',out/'uno/overlay',tree)
+    uno['staged'](ref/'uno508',out/'uno/overlay',tree,providers=providers)
     program = tree/uno['program']
     require(digest(program/types['registry'])==types['result_hash']
             and digest(program/'types.rdb')==digest(ref/'uno508/program/types.rdb')

@@ -15,6 +15,39 @@ def exports(elf):
             if n and s[-1]}
 
 
+def boundaries(groups, rows, images):
+    # Check the installed images after binding and visibility changes too.
+    # A strong or weak reference from a different library can defeat
+    # on-demand loading even without a direct DT_NEEDED entry.
+    owners = {symbol:module for module,group in groups.items() for symbol in group.values()}
+    found = set()
+    for attrs,_,symbol in rows:
+        uri = attrs['uri']
+        if symbol in owners:
+            require(symbol not in found and uri==plan['prefix']+owners[symbol],
+                    ('misdirected constructor',symbol))
+            found.add(symbol)
+        else:
+            require(uri.rsplit('/',1)[-1] not in groups, ('unplanned provider entry',uri,symbol))
+    require(found==owners.keys() and groups.keys()<=images.keys(), 'incomplete provider set')
+    for name,image in images.items():
+        require(not groups.keys() & image.needed, ('eager provider',name))
+        require(not owners.keys() & (image.refs | image.weak_refs), ('constructor import',name))
+        expected = set(groups.get(name,{}).values())
+        require(owners.keys() & image.defs == expected, ('constructor exports',name))
+
+
+def installed(program):
+    images = {}
+    for path in program.iterdir():
+        if path.is_file():
+            with path.open('rb') as stream:
+                if stream.read(4)==b'\x7fELF':
+                    images[path.name] = Image(path)
+    boundaries(plan['inventory'](),plan['rows']((program/plan['registry']).read_bytes()),images)
+    return images
+
+
 def check(before, program, sdk):
     groups = plan['inventory']()
     registry = plan['registry']
@@ -57,18 +90,11 @@ def check(before, program, sdk):
                 require(n not in owners, ('duplicate cache',n))
                 owners[n] = module
     require(caches==owners.keys(), ('lost caches',caches-owners.keys()))
-    for path in program.iterdir():
-        if not path.is_file():
-            continue
-        with path.open('rb') as f:
-            if f.read(4)!=b'\x7fELF':
-                continue
-        image = Image(path)
-        require(not groups.keys() & image.needed, ('eager provider',path))
+    for name,image in installed(program).items():
         affected = (removed | added) & (image.refs | image.weak_refs)
-        if path.name not in groups and path.name!=main:
+        if name not in groups and name!=main:
             affected |= (removed | added) & image.defs
-        require(not affected, ('desktop ABI consumer',path,sorted(affected)))
+        require(not affected, ('desktop ABI consumer',name,sorted(affected)))
     plan['core']['audit']['check'](program.parents[1],sdk)
     print(len(moved),'constructors,',len(caches),'private cache symbols,',
           len(added),'new weak desktop symbols, no direct consumers')

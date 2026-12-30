@@ -28132,3 +28132,42 @@ only the trial menudocumenthandler.o changed in objects.tsv. Its SHA-256 is
 29010439497d2ffffd87dc0e2be5437ab2a72eb2b5a7caa39323215c78c54b5d.
 These are object and host checks. They do not measure mapped data,
 Solaris working set or paging. Integrated package verification is pending.
+
+### 632 — Integrated provider package for 64 MiB development
+
+Use the ordered, pooled 626 control and the 628–629 split link and
+registry build above. Run provider-stage251.py LINK REGISTRY_BUILD BUNDLE
+on the host with the split exec.map alongside soffice.bin. The collector
+generates new class and constant maps, copies only the reviewed provider
+links and includes all four registry helper variants. Compare the printed
+bundle digest with the reviewed input before staging. The receipt covers
+the attribution maps, including compiler paths. A different link or build
+root requires fresh review. Never add these libraries to an existing
+installation separately.
+
+Pass BUNDLE as the optional sixth argument of suite-stage251.py after
+KIT RECEIVED INPUTS DEST WAIT_SERVICE. This development path accepts only
+the matched kit60, 52-object receipt, desktop and provider set. The sealed
+kit checks its own original desktop receipt. The 53-object loader and
+indexed menus from 630–631 are outside this comparison. The default build
+remains unsplit. The driver validates the ordinary desktop first, replaces
+the registry helper before lookup placement, verifies registration order
+and rebuilds the three editors' 3,225, 2,013 and 1,898 fixed references
+before the remaining call and data binding passes.
+
+The 632 final SHA256SUMS digest is
+61bea5f6d103a04406ec01831f291b127eb13facb23aff0bd195e65870ac5606.
+The host pipeline verified 73,650 text and 39,033 constant spans, 247
+office images and 16 SDK dependencies, launcher behavior in the host
+fixture, and shared class changes in 66 images. The executable dropped
+from 49,060,352 to 48,725,120 bytes. The 13 DSOs occupy 809,456 bytes.
+Total file bytes grew from 331,642,655 to 332,120,006 across 3,239 files.
+
+Run check-provider-boundaries251.py FINAL/tree/libreoffice/program.
+The final image check and nine rejection cases passed, covering missing
+files, registry ownership, duplicate and absent entries, strong and weak
+imports, eager dependencies and duplicate exports. The final ownership
+gate and the exact verifier digest pair were also checked separately
+after assembly. These checks do not execute a Solaris loader. Verify
+first, repeat, closed, unused and missing service behavior, including
+external compatibility and working set, before promoting this split.

@@ -556,7 +556,7 @@ def generate(program,source,guest,path):
     check(place(elf,runs,path).b==after.b, 'name replay differs')
 
 
-def rebind(prior, order, current, output, *, cache=False, same_symbols=False, metadata_slots=False, script_runs=False, model_flags=False):
+def rebind(prior, order, current, output, *, cache=False, providers=None, same_symbols=False, metadata_slots=False, script_runs=False, model_flags=False):
     # Retain the relative order of surviving spellings outside the new
     # lookup prefix. Check the old profile and both executable digests.
     def load(program):
@@ -572,6 +572,12 @@ def rebind(prior, order, current, output, *, cache=False, same_symbols=False, me
             return Counter((n.decode(),row[3],row[4],bool(row[5]),probes['stage']['version'](exe,i))
                            for i,(n,row) in enumerate(zip(exe.names,exe.sy,strict=True)))
         a,b = records(before),records(after)
+        if providers:
+            # The original cache transition must still match the unsplit
+            # executable. Only the separately audited link can change it.
+            check(b == records(probes['stage']['Executable'](
+                  (providers.source/'soffice.bin').read_bytes())), 'provider symbol drift')
+            b = records(probes['stage']['Executable'](providers.control.read_bytes()))
         def changes(delta, imports):
             names = {key[0] for key in delta if key[3]}
             check(delta == Counter((n,34,0,True,1) for n in names)
@@ -609,6 +615,8 @@ def rebind(prior, order, current, output, *, cache=False, same_symbols=False, me
         if name in tail:
             indices.append(tail.pop(name))
     if cache:
+        if providers:
+            gained.update(n[0] for n in records(after)-b)
         check(tail.keys() <= {n.encode() for n in gained}, 'unreviewed cache tail')
         indices.extend(sorted(tail.values()))
     else:

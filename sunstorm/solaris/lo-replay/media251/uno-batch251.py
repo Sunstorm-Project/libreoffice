@@ -178,7 +178,7 @@ def directory(registry, exe):
     subprocess.run([exe],input=b'\n'.join(sorted(keys))+b'\n',check=True)
 
 
-def staged(ref, overlay, tree):
+def staged(ref, overlay, tree, *, providers=None):
     validate(ref)
     expected = {f'runtime/{group}/{mode}/{name}'
                 for group,name in groups.items() for mode in modes}
@@ -197,9 +197,14 @@ def staged(ref, overlay, tree):
     for group,name in groups.items():
         links = overlay/'runtime'/group
         shared['verify_services'](links,Image,require,[name])
+        if providers and name==helper:
+            links = providers.bundle/'links'
         check_text(links/'shared'/name,tree/program/name)
     for name in xml:
-        compare(ref/'program'/name,tree/program/name,False)
+        if providers and name=='services/services.rdb':
+            compare(providers.source/name,tree/program/name,False)
+        else:
+            compare(ref/'program'/name,tree/program/name,False)
     runpy.run_path(str(here/'service-bank251.py'))['verify'](tree/program)
 
 

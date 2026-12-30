@@ -16,11 +16,15 @@ require, program, audit = (stage[k] for k in ('require','program','audit'))
 digest = suite['digest']
 
 
-def inputs_manifest(inputs, batch, received, kit):
+def inputs_manifest(inputs, batch, received, kit, providers=None):
     require((kit/'REVISION').read_bytes()==(received/'REVISION').read_bytes()
             and (received/'inputs.tsv').read_text().splitlines()[0].split('\t')[0]
                 ==digest(kit/'SHA256SUMS'), 'build kit does not match returned files')
-    runpy.run_path(str(here/'desktop-batch251.py'))['verify_receipt'](received/'desktop/objects.tsv')
+    recipes = here
+    if providers:
+        providers.validate()
+        recipes = kit/'current/media251'
+    runpy.run_path(str(recipes/'desktop-batch251.py'))['verify_receipt'](received/'desktop/objects.tsv')
     changes = batch['verify'](received/'startup',inputs,installed=True)
     editors['verify'](received/'editors',inputs,True)
     if (kit/'placement').is_dir():
@@ -58,7 +62,8 @@ def inputs_manifest(inputs, batch, received, kit):
 class Capture:
     tags = ('plain','preclass','shared')
 
-    def __init__(self, root, prior, order, sdk):
+    def __init__(self, root, prior, order, sdk, providers=None):
+        self.providers = providers
         self.root, self.prior, self.order, self.sdk = root, prior, order, sdk
         self.done = []
 
@@ -77,11 +82,12 @@ class Capture:
         if tag=='plain':
             order = self.root/'names.order'
             runpy.run_path(str(here/'desktop-names251.py'))['rebind'](
-                self.prior, self.order, tree/program, order, cache=True)
+                self.prior, self.order, tree/program, order, cache=True,
+                **({'providers':self.providers} if self.providers else {}))
             return order
 
 
-def assemble(kit, received, inputs, dest, wait_service):
+def assemble(kit, received, inputs, dest, wait_service, bundle=None):
     require(not dest.exists() and not dest.is_symlink() and dest.parent==inputs.parent,
             'use a fresh output alongside the input directory')
     base = inputs.parent
@@ -92,7 +98,11 @@ def assemble(kit, received, inputs, dest, wait_service):
             'private service audit differs from build kit')
     policy = runpy.run_path(str(helper))
     require(digest(wait_service)==policy['trial'], 'expected verified private service')
-    receipt = inputs_manifest(inputs,batch,received,kit)
+    providers = None
+    if bundle:
+        providers = runpy.run_path(str(here/'provider-stage251.py'))['Providers'](
+            bundle,kit,received,inputs)
+    receipt = inputs_manifest(inputs,batch,received,kit,providers)
     with tempfile.TemporaryDirectory(dir=base) as scratch:
         root = Path(scratch)/'package'
         root.mkdir()
@@ -100,22 +110,29 @@ def assemble(kit, received, inputs, dest, wait_service):
         final = root/'final'
         args = stage['arguments'](['ss2','--feature-tables',str(inputs),str(final),*map(str,sdk)],
                                   process_sampler=True)
-        capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk)
+        args.providers = providers
+        capture = Capture(root,base/'plain508/tree'/program,args.desktop_name_order,sdk,providers)
         stage['assemble'](args,capture=capture,wait_service=wait_service)
         for pkg in (final, *(root/tag for tag in capture.tags)):
             require(digest(pkg/'tree'/policy['daemon'])==policy['trial'],
                     ('incorrect private service',pkg))
         require(tuple(capture.done)==capture.tags,'missing comparison package')
         runpy.run_path(str(here/'constant-owners251.py'))['verify'](
-            final/'tree'/program/'soffice.bin',received/'owners')
+            final/'tree'/program/'soffice.bin',providers.owners if providers else received/'owners')
         require(digest(final/'tree/libreoffice/share/config/images_colibre.zip')==
                 digest(kit/'images_colibre.zip'),'installed Colibre archive differs from embedded index')
         # The sealed kit owns input verification. Run the same staged audit
         # with the host's ELF readers, including post-build verifier fixes.
         verifier = here/'startup-batch251.py'
-        require(digest(verifier)==digest(kit/'current/media251'/verifier.name),
+        bundled = kit/'current/media251'/verifier.name
+        # Only the explicit providers argument changes the startup audit
+        # for the sealed 626 kit. Verify both sides of that transition.
+        require(digest(verifier)==digest(bundled) or (providers and
+                (digest(bundled),digest(verifier))==(
+                'b375845b82e55e175d1e0b8247141d90ff24d1041599fa11f23197fea5aef1ed',
+                'cfec6de15574c9d4f72b70dd324be76875cb7c9cf1ca8854c62c12a28d7d1967')),
                 'startup audit differs from build kit')
-        runpy.run_path(str(verifier))['staged'](kit,received/'startup',inputs,final/'tree')
+        runpy.run_path(str(verifier))['staged'](kit,received/'startup',inputs,final/'tree',providers=providers)
         subprocess.run([sys.executable,'-IB',here/'check-launch251.py',final/'tree'],check=True)
         runpy.run_path(str(here/'check-shared-classes251.py'))['verify'](
             root/'preclass',root/'shared',*sdk,desktop_records=True,
@@ -124,7 +141,9 @@ def assemble(kit, received, inputs, dest, wait_service):
             root/'plain/tree',sdk,installed=final/'tree')
         runpy.run_path(str(here/'check-support-index251.py'))['optional_providers'](
             root/'plain',final/'tree')
-        require(receipt==inputs_manifest(inputs,batch,received,kit),'inputs changed while staging')
+        require(receipt==inputs_manifest(inputs,batch,received,kit,providers),'inputs changed while staging')
+        if providers:
+            runpy.run_path(str(here/'check-provider-split251.py'))['installed'](final/'tree'/program)
         root.rename(dest)
 
 
