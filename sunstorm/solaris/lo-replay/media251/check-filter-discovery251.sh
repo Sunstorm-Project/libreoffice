@@ -54,6 +54,9 @@ if [[ $4 == routes || $4 == sparse ]]; then
         } END {if(n!=2)exit 1}' original.cost sparse.cost
     else
         check_routes "$5" trace.log
+        SST251_FACTORY_PROBE=1 SST251_PHASE_MARKS=1 SST251_UI_TRACE=1 UBSAN_OPTIONS=halt_on_error=1 \
+            ./test-routes 2>factory.log || { tail -32 factory.log;exit 1; }
+        grep -Fx 'urlFields251 370' factory.log
     fi
     exit 0
 fi
