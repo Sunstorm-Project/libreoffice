@@ -29971,3 +29971,48 @@ These objects are outside 673. Include both in the next combined link.
 Check first, repeated and failed requests, system locale changes, date,
 currency and custom formats, recalculation and save/reopen on the 64 MiB
 guest. Measure switching cost and retained memory before claiming savings.
+
+### 675. Font embedding separate from ordinary shaping
+
+The 673 executable map attributed 793076 text bytes to the subset
+archive. It also supplied some code needed by shaping. The only object
+importing subset entry points in the 508 desktop profile was
+PhysicalFontFace.o, with nine calls. Preserve all 30 exported entry
+points. Build the client and provider together in provider-split251.sh
+using font-subset251.py. The hashed factory identity includes both
+pinned archives and the exact declarations of 51 callbacks and 30
+forwarders. Keep the module loaded after successful activation because
+returned faces and their cleanup callbacks can outlive the export.
+
+For the host comparison, preprocess hb-subset.h with the command in
+font-subset251.py and run sparc-sun-solaris2.7-nm -A -g separately on
+the two archived inputs, subset first. Pass those three outputs to
+check-font-subset251.py followed by the native HarfBuzz installation
+prefix and font files. On macOS with HarfBuzz 13.2.1 the generated
+client and provider, native static subset library and a dlopen stand-in
+for osl::Module matched direct linking for Arial, Georgia, Noto Sans
+Javanese and New York. Compared direct and planned subsets, with
+axis pinning for variable input. The sanitizer fixture exercised no
+load on ordinary face creation, missing and incompatible images,
+successful retry, repeat without reopening, and output after input
+destruction. Do not distribute host font outputs.
+
+The first scratch placement run lacked the previous order receipt.
+Prepared kit77b at 7ed02db81 using kit76/placement and reran
+refresh-placement251.py finish on the existing paired objects. Both
+links passed after correcting the scratch path to the new proof.
+The SPARC provider link has 71678 text ranges. Shaping contributes
+596484 bytes and the client 2332 bytes, with zero text left from the
+subset archive. The executable retained all 30 HB exports with the
+same bindings. The new library exports just the factory and needs
+libsolcompat, libc and libm. The 14 negative boundary cases passed
+against the candidate binaries and the remaining 673 program images.
+
+The raw pre-installation executable shrank from 49099032 to 48051624
+bytes for the entire split including the 20 UNO libraries. The new
+font provider occupies 789020 bytes on disk. Do not credit this as
+RAM or paging reduction. Use the refreshed placement in the next
+combined build and verify the full package. Check actual Solaris
+loader failure and retry, the unused path in all three editors, PDF
+embedding and repeat export, print and document close on the 64 MiB
+development guest. A mapped library alone cannot establish residency.
