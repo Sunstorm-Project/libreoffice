@@ -27931,3 +27931,33 @@ from 71.1 to 9.3 for configuration and 829.6 to 15.6 for service
 spellings. At 12 pages both service layouts averaged 8.9 misses.
 This isolates the two tables and excludes prefix reads, code, other
 lookups and system pressure. No guest savings are established.
+
+### 626 — Integrated startup, linking and name placement build
+
+Prepare b4d1e0e35 with kit59 inputs. Repeat the desktop compile and
+desktop-relink251.sh with the 508 control. Keep the 611 selector order
+and pool permutation. Use desktop-runs251.py relink and placement
+to verify and capture the new link pair. Rebuild the selected seed
+with desktop-pool251.py rebuild from the old receipt. Repeat the proof
+and normal desktop-pool251.sh links and seal both with desktop-pool251.py.
+Verify both ABIs and the unchanged class map rows across pool placement.
+The seed, selected bytes and order matched 611. Both links retained the
+17 deferred constructors and verified 64421 instruction, 6601 read-only
+and 345 data references each.
+
+Only placement/links.json and placement/pool.json changed between the
+two kits prepared from this revision. The new receipt hashes are
+825357b8f37a9efbe00f70961f8600d4a88eb9bce9ff793011bd6113038df956
+and a89557fbeb57e99b62e6978baca5473a251f2b095fef5ce4d432bfda03146f34.
+Kit60 manifest digest
+7af1a0c372550aabe28f8157494b58db69e30cc974a67ef583bcb767371f5340.
+
+Run the full suite-batch251.py build and repeat 619 combined staging.
+The 52 desktop objects matched 621, both links matched the new receipt
+and the type manifest matched 619. The package integrity, launcher,
+provider and ABI checks passed. Compared with 619, 73 of 3226 files
+changed in the final package. Use the existing indexed display reference
+for the following manifest digest only after verifying the installed
+UFS inventory and capture provenance. Runtime verification pending.
+
+    694ff68f25d7707f3d3a19512c5582f0f51070349d35e848bc26a6e19e928a91
