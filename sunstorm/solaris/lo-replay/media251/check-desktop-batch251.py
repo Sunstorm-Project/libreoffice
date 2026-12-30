@@ -206,6 +206,7 @@ with TemporaryDirectory() as tmp:
     profile.mkdir()
     names = [line.split()[0] for line in (here/'desktop-overlay251.list').read_text().splitlines()]
     names.extend('objects/'+unit+'.o' for unit in (here/'desktop-o2251.list').read_text().splitlines())
+    names.append('objects/xmloff/source/style/xmlstyle.o')
     names.append('objects/framework/source/loadenv/loadenv.o')
     names.append('objects/framework/source/services/pathsettings.o')
     names.append('objects/framework/source/services/autorecovery.o')
@@ -292,7 +293,7 @@ with TemporaryDirectory() as tmp:
             assert 'SvxAutoCorrCfg::GetForEditEngine251()' in source.read_text()
         if key == 'itemset':
             assert '-O2' in args and 'svl/source/items/itemset' in (here/'desktop-o2251.list').read_text().splitlines()
-        assert ('-Os' in args)==(not stock and key not in ('ColorSets','txtimp','txtparae','tablestylesparser','xmlexp','itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter','lok','lokhelper','cairopixelprocessor2d'))
+        assert ('-Os' in args)==(not stock and key not in ('ColorSets','xmlimp','txtimp','txtparae','tablestylesparser','xmlexp','itemset','fontconfig','app','dispatchwatcher','vclxtoolkit','sfxbasemodel','CommandImageResolver','hostfilter','lok','lokhelper','cairopixelprocessor2d'))
         if key in ('TextLayoutCache','impglyphitem'):
             assert '-I'+str(out/mode/'sources/include') in args
         seen.add((mode,key))
@@ -316,7 +317,7 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(selected)==79 and len((out/'objects.tsv').read_text().splitlines())==79
+    assert len(selected)==81 and len((out/'objects.tsv').read_text().splitlines())==81
     assert seen=={(mode,key) for mode in ('control','trial') for key in ops['changed']}
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])

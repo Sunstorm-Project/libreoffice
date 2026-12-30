@@ -30437,3 +30437,26 @@ Final SHA256SUMS digest
 24bd014813ba52846d49ec1d422462f66233ae1934cecb9f4f7feaa4c3d336c0
 
 No new guest measurement. Retain 685 as the last runtime comparison.
+
+### 694. Draw target storage and shared XML number styles
+
+Blank Draw in 685 requested the Draw styles importer, FastParser,
+StorageFactory and ZipPackage at events 155, 156, 159 and 161. This
+ordering alone does not establish which caller opened storage. The
+standalone default cell-style import binds a target through SvXMLImport.
+That binding originally requested document storage for a legacy-format
+test before knowing whether the style stream would need the result.
+
+Defer the probe only for the Draw OASIS style importer with its single
+OrganizerMode=true argument and no source package. Leave the probe
+eager for package imports and preserve the version consistency checks.
+The first legacy-format consumer still performs the original query.
+Do not cache a pending query past target disposal.
+
+For all editors route only the seven number-style tokens accepted by
+SvXMLNumFmtHelper to the number supplier. Other styles keep their
+existing dispatch. Run check-xml-storage-demand251.py SRC and the
+desktop route checks. The host fixtures passed 144 binding variants
+and 202 style comparisons. Clean, archived and paired source paths
+matched. All 81 simulated desktop routes passed. Cross-compilation and
+runtime verification of these XML changes remain pending.

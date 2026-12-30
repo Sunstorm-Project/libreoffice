@@ -209,7 +209,7 @@ def gbuild_unit(table, src, generated, changed, unit, target):
 
 
 def check_changed(rewritten, units):
-    expected = {'sfx2/source/bastyp/fltfnc', 'sfx2/source/doc/guisaveas',
+    expected = {'xmloff/source/style/xmlstyle', 'sfx2/source/bastyp/fltfnc', 'sfx2/source/doc/guisaveas',
                 'i18nutil/source/utility/scriptchangescanner', 'desktop/source/app/app', 'svtools/source/config/apearcfg',
                 'svtools/source/config/fontsubstconfig', 'comphelper/source/misc/solarmutex',
                 'comphelper/source/misc/compbase', 'comphelper/source/misc/configuration',
@@ -267,6 +267,7 @@ def changed_sources(src, changed):
     runpy.run_path(str(here.parent/'drawing-defaults.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'alpha-rows.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'startup-tables.py'))['apply'](src, changed)
+    runpy.run_path(str(here/'xml-storage-demand251.py'))['apply'](src, changed, compact=True)
     runpy.run_path(str(here.parent/'source-messages.py'))['apply'](src, changed)
     runpy.run_path(str(here.parent/'shape-hyphenation.py'))['apply'](src, changed)
     commands251 = runpy.run_path(str(here/'command-index251.py'))

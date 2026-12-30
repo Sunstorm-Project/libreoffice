@@ -18,6 +18,7 @@ apply local-only
 apply desktop-port
 apply source-messages
 apply startup-tables
+apply media251/xml-storage-demand251
 apply model-arguments
 apply media-arguments
 python3 -E extension-policy.py listeners "$src/linguistic/source/lngsvcmgr.cxx" \
