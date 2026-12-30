@@ -160,7 +160,7 @@ def overlay_baseline(source, name, image, elf, require, *, trace_services=False)
         # A diagnostic build replaces only the helper. Do not accept a
         # mixed observer pair, even if the ordinary ABI checks succeed.
         reviewed['libuno_cppuhelpergcc3.so.3'] = (
-            'd305f11ee98c485659db1358e86bc2c1da2e34a176cae94275a4a04f92094915',)
+            '7a7bbb71a465121c50b7041433b757eeeccd1f70003f6b3708e44e175eed27f3',)
     base, control, unwind, shared = (source/mode/name for mode in
                                     ('baseline', 'control', 'unwind', 'shared'))
     data = base.read_bytes()

@@ -30559,3 +30559,21 @@ The host launcher check exercises a split UI line alongside both producers.
 The service activity check covers nine simulated launches and interrupted
 writes. Both passed. The new SPARC watcher was independently compiled
 and its digest pinned. Full build and guest checks remain pending.
+
+### 700. Integrated observer verification
+
+Kit 88 at ddf8e27ef matched 697's desktop, editor, document, panel,
+provider startup and type inputs. Verified watch251 against an independent
+SPARC compile. The registry overlay check initially rejected the changed
+helper. Compared control, unwind and shared to the 697 versions. Each
+changed exactly two bytes from 2 to 3. Pinned the new diagnostic link set.
+The installed helper changed only at byte positions 480260 and 510456
+(one-based). Of 3247 final files the other three changes were the watcher
+and both launch scripts. The service registry, desktop, rendering inputs
+and editor libraries are byte identical. All staging checks including
+provider ownership and fourteen rejections passed. Ran check-launch251.py
+on the final tree and verified the indexed display receipt in advance.
+No reference pixels or comparison tolerances changed.
+
+SHA256SUMS digest
+9fa95bcfd66ff9eb03039e430f2a43f9494890e93bf683a5329cc6d2f098d2cf

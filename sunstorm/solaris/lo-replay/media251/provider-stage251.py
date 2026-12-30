@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 697 with the service recorder redirected to the dedicated sampler file.
+    ('cea3b713ecaeb34f6685b39246fdd40d54c172da7a6560aee65954034daf5320',
+     '6b995e4b22405921ce7d7232f1d56a8b905696c612498f5b4558d97f04c23f2a',
+     'a8390904eb463d06023568f5a9e3de7cb20a05a085091f52cd14c33c6e865990'):
+        '20601ef1f8dddb4b47bb386e82bc680a644ab3f650b31d6a97b166b90d50c954',
     # XML style dispatch, standalone Draw storage and export resolver ownership.
     ('56045d93c23eb777709e6cc740dce5a9674f278c12437036be26216da5c9e84e',
      '6b995e4b22405921ce7d7232f1d56a8b905696c612498f5b4558d97f04c23f2a',
