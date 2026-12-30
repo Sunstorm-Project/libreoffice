@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 api = runpy.run_path(str(Path(__file__).with_name('service-survey251.py')))
 require = api['require']
@@ -33,8 +34,27 @@ def check_demand():
     require(rows['four']==('unobserved',0,'-',0,'-','-',512),'read-ahead')
 
 
+def check_repeats():
+    # Three reads of one sector, then two more in the exit interval.
+    # Reuse of the same offset in another file must remain a first read.
+    samples = [[0,42,0,4,5,2,0,1],[1,30,0,3,7,3,0,2]]
+    launch = ('1',samples,['calc-new'],[(0,None)])
+    io = {('calc','new'):Counter({('a',0):1536,('a',512):512,'swap':4096}),
+          ('calc','new-exit'):Counter({('a',0):1024,('b',0):512})}
+    def rows():
+        return list(api['phase_rows'](Path('calc-new'),'calc',('new','new-exit'),[],io))
+    with patch.dict(api['providers'],launch=lambda *_:launch):
+        for _ in range(2):
+            first,last = rows()
+            require(first[10:]==(7,1,6144,4096,2048,1024),'initial reads')
+            require(last[10:]==(3,1,1536,0,1536,1024),'cross-phase reread')
+        io['calc','new-exit']['a',1] = 512
+        rejects(rows)
+
+
 def check(vm, package):
     check_demand()
+    check_repeats()
     header = 'implementation plain args reuse returned empty'.replace(' ', '\t')
     lines = [header,'one\t1\t0\t0\t0\t0','one\t0\t0\t0\t1\t0','two\t0\t0\t1\t0\t1']
     counts = api['counts'](lines,{'one':'a.so'})
@@ -63,6 +83,8 @@ def check(vm, package):
         require(len(demand)==9*len(inventory),'provider coverage')
     summary = list(api['survey'](vm,package,False))[1:]
     detail = list(api['survey'](vm,package,True))[1:]
+    phases = list(api['survey'](vm,package,False,by_phase=True))[1:]
+    require(len(phases)==27,'expected nine phase groups per editor')
     if complete:
         checks = {(r[0],r[1]):(r[2]+r[3],r[5],r[7]) for r in detail}
         for launch,name,_,requests,_,hits,_,_,size in demand:
@@ -70,8 +92,16 @@ def check(vm, package):
     markers = {row[0]:int(row[2]) for row in
                (line.split() for line in (vm/'symbol-io.tsv').read_text().splitlines())}
     require(len(summary)==9 and {r[0] for r in summary}=={r[0] for r in detail},'launch coverage')
-    for launch,factory,reuse,empty,mapped,samples,*_,size,swap in summary:
+    for launch,factory,reuse,empty,mapped,samples,rss,brk,cpu,major,size,swap in summary:
         rows = [r for r in detail if r[0]==launch]
+        parts = [r for r in phases if r[0]==launch]
+        require([sum(r[i] for r in parts) for i in (2,3,4,10,11,12,13)]==
+                [factory,reuse,empty,cpu,major,size,swap],('phase totals',launch))
+        require(max(r[6] for r in parts)==rss and max(r[8] for r in parts)==brk,
+                ('sampled peaks',launch))
+        require(all(0<=r[15]<=r[14]<=r[12]-r[13] for r in parts),('sector bounds',launch))
+        require(sum(r[14] for r in parts)==sum(r[7] for r in rows
+                if r[1]=='[package data]' or not r[1].startswith('[')),('package totals',launch))
         require(size==markers[launch+'-exit']-markers[launch+'-start'],launch)
         require([sum(r[i] for r in rows) for i in (2,3,4,7)]==[factory,reuse,empty,size],launch)
         require(sum(r[7] for r in rows if r[1]=='[swap]')==swap,launch)

@@ -139,11 +139,56 @@ def demand_rows(launch,lines,registry,snaps,values,groups):
                values[name])
 
 
-def survey(vm,package,detail,*,demand=False):
+def phase_rows(base,app,phases,lines,io):
+    # The driver marks cumulative serial offsets and disk counters together.
+    # Sampled peaks and end counters are not the time to first editable frame.
+    _, samples, tags, points = providers['launch'](base,app)
+    groups = {step:group for group,steps in traffic['stages'].items() for step in steps}
+    groups.update(new='new',exit=phases[-1])
+    ends = {}
+    for tag,(index,_) in zip(tags,points,strict=True):
+        ends[groups[tag.removeprefix(app+'-')]] = index + 1
+    ends[phases[-1]] = len(samples)
+    require(tuple(ends)==phases,('phase boundaries',base))
+    calls = defaultdict(Counter)
+    for row in csv.DictReader(lines,delimiter='\t'):
+        group = groups[row['interval']]
+        require(group in ends,('service phase',row))
+        calls[group].update({k:int(row[k]) for k in service['kinds']})
+
+    # Reset only on a new process. File+offset distinguishes sectors across
+    # extents. A later phase can reread sectors first fetched during startup.
+    seen = set()
+    start = cpu = major = 0
+    for phase,stop in ends.items():
+        window = samples[start:stop]
+        require(window,('empty sample interval',base,phase))
+        end = window[-1]
+        total_cpu = end[4]+end[5]
+        values = io[app,phase]
+        package = repeated = 0
+        for key,size in values.items():
+            if isinstance(key,tuple):
+                require(size>=512 and size%512==0 and key[1]%512==0,('invalid sector',key,size))
+                package += size
+                repeated += size if key in seen else size-512
+                seen.add(key)
+        c = calls[phase]
+        yield (base.name,phase,c['plain']+c['args'],c['reuse'],c['empty'],len(window),
+               max(r[1] for r in window),end[1],max(r[3] for r in window),end[3],
+               total_cpu-cpu,end[7]-major,sum(values.values()),values['swap'],package,repeated)
+        start,cpu,major = stop,total_cpu,end[7]
+
+
+def survey(vm,package,detail,*,demand=False,by_phase=False):
     verify(vm,package)
     registry = owners(package/'tree/libreoffice/program')
     io = disk(vm)
-    if demand:
+    if by_phase:
+        yield ('launch','phase','factory','reuse','empty','samples','peak_rss_KiB','last_rss_KiB',
+               'peak_brk_KiB','last_brk_KiB','cpu_ms','major','guest_read_bytes','swap_read_bytes',
+               'package_read_bytes','repeated_package_bytes')
+    elif demand:
         groups = demand_groups(package/'tree/libreoffice/program')
         yield 'launch','library','observation','requests','intervals','mapped_samples','first_map','last_map','read_bytes'
     elif detail:
@@ -159,6 +204,9 @@ def survey(vm,package,detail,*,demand=False):
             require(lines==base.with_suffix('.uno.tsv').read_text().splitlines(),base)
             services = counts(lines,registry)
             snaps = providers['snapshots'](base,app,complete=True)
+            if by_phase:
+                yield from phase_rows(base,app,phases,lines,io)
+                continue
             mapped = Counter(name for *_,names in snaps for name in names)
             values = Counter()
             for phase in phases:
@@ -185,6 +233,7 @@ if __name__=='__main__':
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--libraries',action='store_true')
     modes.add_argument('--demand',action='store_true')
+    modes.add_argument('--phases',action='store_true')
     args = parser.parse_args()
-    for row in list(survey(args.capture,args.package,args.libraries,demand=args.demand)):
+    for row in list(survey(args.capture,args.package,args.libraries,demand=args.demand,by_phase=args.phases)):
         print(*row,sep='\t')

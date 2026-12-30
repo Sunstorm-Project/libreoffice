@@ -30122,3 +30122,29 @@ Verified all 30 transferred files including placement and object receipts.
 Use this refreshed placement for the next integrated package. These are
 link checks only. The most recent complete host staging remains 677,
 and the runtime checks under 678–679 are outstanding.
+
+### 681. Phase accounting for the integrated 64 MiB diagnostic
+
+Run python3 -IB service-survey251.py CAPTURE PACKAGE --phases and
+python3 -IB check-service-survey251.py CAPTURE PACKAGE in ss2-16.
+Use the archived factory, edit and reopen launches together. Partition
+the process counters and UNO stream at the existing serial checkpoints.
+Record the sampled peak and last RSS and brk per phase. Neither measures
+unique resident pages. CPU and major faults are increments through the
+last sample in each phase. A serial checkpoint is not a UI latency probe.
+Use frame_clock251.py separately for host frame observation bounds.
+
+Group UFS read events by the same driver phase. Reset the sector set at
+process launch, retaining it across edits, navigation, save and exit.
+Count each additional read of a package file and offset, including
+read-ahead. Exclude swap from package reads. Guest totals include other
+processes. Human actions between launches are outside these intervals.
+
+The checked 665 capture reproduced all nine launch totals and 27 phase
+groups. Across the three untitled launches 320 KiB of package reads
+were repeated before the New checkpoints and another 79 KiB on exit.
+No package sectors repeated in the six subsequent file launches. This
+64 MiB sequence has a warm cache by then and does not measure the
+low-memory threshold. The counter fixture also covers identical offsets
+in different files, repeats within and across phases, reset across
+launches, misalignment and swap exclusion.
