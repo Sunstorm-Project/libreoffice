@@ -67,7 +67,7 @@ tool_rtti = {prefix+key for prefix in (b'_ZTIN3com3sun4star3uno',b'_ZTSN3com3sun
 def udk_definition(image, provider):
     check(provider in udk_providers,'unknown UDK provider')
     # Validate the helper's default version in the actual dynamic tables.
-    # It is a separate provider, never a source or destination of a patch.
+    # Never use its versioned addresses in a different image.
     ordinary(image)
     tags = {}
     for tag, value in struct.iter_unpack('>II', image.bytes('.dynamic')):
@@ -105,7 +105,8 @@ def udk_definition(image, provider):
     check(2 in found,'missing UDK_3_0_0')
 
 
-def inventory(image, *, strings=False, provider=None):
+def inventory(image, *, strings=False, provider=None, local_udk=False):
+    check(not local_udk or provider in udk_providers, 'unknown local UDK provider')
     if provider is not None:
         udk_definition(image,provider)
     else:
@@ -135,12 +136,15 @@ def inventory(image, *, strings=False, provider=None):
                 and not other and version==1 and names[name]==1):
             continue
         # Later, compatible default UDK definitions are witnesses only.
-        # Each patched endpoint still requires an unversioned definition.
+        # Cross-image bindings still require unversioned endpoints.
+        # The local pass accepts only this provider's own default UDK
+        # records and separately requires package-wide isolation.
         duplicate = provider is not None and version==2 and (
             name in support_rtti or (provider==helper and (name.startswith(uno_info) or name in helper_rtti)))
+        permitted = version == 2 if local_udk else version == 1 or duplicate
         section = '.bss' if sequence else '.rodata' if label or empty else '.data.rel.ro'
         if (name in classes or names[name] != 1 or i<image.ds[7] or i not in exported or other
-                or info != 33 or not size or not value or (version != 1 and not duplicate)
+                or info != 33 or not size or not value or not permitted
                 or idx >= len(sections) or sections[idx] != section
                 or (not label and (value%4 or size%4))):
             blocked.add(name)

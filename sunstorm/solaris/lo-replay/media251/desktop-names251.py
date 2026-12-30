@@ -435,7 +435,7 @@ def installed_lookups(elf, program, sdk):
     local = runpy.run_path(str(here/'local-classes251.py'))
     _, cohort, private = local['owners'](program.parents[1],sdk)
     def removed(name, image):
-        return local['eligible'](image,private)[1] if name in cohort else {}
+        return local['eligible'](image,private,name)[1] if name in cohort else {}
     return client_lookups(elf,program,removed)
 
 

@@ -12,7 +12,9 @@ bound = runpy.run_path(str(here/'bound-layout251.py'))
 stage, audit, main, check = (ops[k] for k in ('stage','audit','main','check'))
 
 
-def resolve(exe, name, *, local_object=False, local_method=False):
+def resolve(exe, name, *, local_object=False, local_method=False, local_udk=False):
+    check(not local_udk or (exe.image_type == 3 and (local_object or local_method)),
+          'nonlocal UDK resolution')
     # Independent SysV ELF hash walk in the first image searched. No
     # target dictionary, iteration order or symbol from the changed file.
     value = 0
@@ -36,7 +38,7 @@ def resolve(exe, name, *, local_object=False, local_method=False):
                 check(info == 33 or (local_object and exe.image_type == 3 and info == 17),
                       'ambiguous class resolution')
             check(index and addr and size and not other and
-                  stage['version'](exe,i) == 1, 'ambiguous class resolution')
+                  stage['version'](exe,i) == (2 if local_udk else 1), 'ambiguous class resolution')
             return addr
         i = exe.word(base+8+4*(buckets+i))
     raise ValueError('absent class in executable')

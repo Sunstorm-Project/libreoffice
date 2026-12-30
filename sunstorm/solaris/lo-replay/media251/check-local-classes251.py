@@ -137,6 +137,54 @@ def verify_dependents(tree, sdk, selected):
     print('verified direct consumer names',len(selected),'imports',sum(imports.values()))
 
 
+def verify_helper(tree, sdk, name, old, new, isolated, slots):
+    # Independent of the cohort counts: include every other library,
+    # both SAL paths, the desktop, tools and their transitive SDK scope.
+    program = tree/'libreoffice/program'
+    outside = addr['scope'](tree,sdk,compared={name},include_refs=True)
+    outside.update(ops['classes']['services']['utilities'](tree,program,include_refs=True)[1])
+    outside.update(stage['Executable']((program/stage['main']).read_bytes()).names)
+    selected = {key for _,key in slots.values()}
+    check(selected <= isolated and not selected.intersection(outside),
+          'external UDK reference')
+    check(old.bytes('.rela.plt') == new.bytes('.rela.plt')
+          and all(old.bytes(k)==new.bytes(k) for k in old.sec
+                  if k in ('.dynsym','.dynstr','.hash') or k.startswith('.gnu.version')),
+          'changed UDK lookup tables')
+    ops['classes']['udk_definition'](new,name)
+    counts = Counter(old.names)
+    challenged = set()
+    for v, info, _ in ops['records'](old):
+        if v not in slots:
+            continue
+        i = info >> 8
+        key = old.names[i]
+        _, _, _, binding, other, section = old.sy[i]
+        check(counts[key] == 1 and i >= old.ds[7] and section and not other
+              and stage['version'](old,i) == 2 and
+              ((binding == 33 and key.startswith((b'_ZTI',b'_ZTV',b'_ZTS'))) or
+               (binding == 18 and i not in old.plt and key.startswith((b'_ZN',b'_ZTh',b'_ZTv')))),
+              'invalid isolated UDK symbol')
+        if binding in challenged:
+            continue
+        challenged.add(binding)
+        # Reject a different version, a hidden version and a competing
+        # owner. Check the patched image cannot carry a changed ABI.
+        offset = old.sec['.gnu.version'][4] + 2*i
+        for pos in (offset,offset+1):
+            damaged = audit['flip'](old,pos)
+            check(v not in ops['eligible'](damaged,isolated,name)[1], 'bound other UDK version')
+        hidden = bytearray(old.b)
+        hidden[offset] |= 128
+        check(v not in ops['eligible'](type(old)(bytes(hidden)),isolated,name)[1],
+              'bound hidden UDK version')
+        audit['reject'](lambda: ops['verify'](old,new,isolated-{key},name),'local class count')
+        audit['reject'](lambda: ops['verify'](old,audit['flip'](new,offset),isolated,name),
+                        'changed outside local class relocations')
+    check(challenged == {18,33}, 'missing UDK method or class test')
+    print('verified isolated UDK',name,len(slots),len(selected))
+
+
 def compare(control, candidate, *sdk):
     left, right = map(manifest, (control, candidate))
     check(left.keys() == right.keys() and all(left[k][1] == right[k][1] for k in left),
@@ -146,6 +194,7 @@ def compare(control, candidate, *sdk):
     isolated = ops['isolated_owners'](control/'tree',sdk)[2]
     dependent = {}
     direct = Counter()
+    helpers = set()
     _, desktop_clients, _ = ops['classes']['clients'](control/'tree',sdk)
     # Independently exclude every other image when checking the runtime.
     # In particular a main-executable definition would preempt a weak
@@ -166,7 +215,7 @@ def compare(control, candidate, *sdk):
     for name in cohort:
         rel = Path('libreoffice/program')/name
         old = stage['rel']['read_image'](program, name)
-        prefix, slots = ops['eligible'](old, private)
+        prefix, slots = ops['eligible'](old, private, name)
         if not slots:
             continue
         new = stage['rel']['read_image'](candidate/'tree'/rel.parent, name)
@@ -187,7 +236,10 @@ def compare(control, candidate, *sdk):
                 expected = ops['runtime_tail'](expected,desktop,clients)
             check(expected.b==new.b,'unexpected final lookup layout')
             new = restored
-        count, symbols = ops['verify'](old, new, private)
+        count, symbols = ops['verify'](old, new, private, name)
+        if name in ops['helpers']:
+            verify_helper(control/'tree',sdk,name,old,new,isolated,slots)
+            helpers.add(name)
         if name not in desktop_clients:
             extra.update(files=1,slots=count,names=symbols)
         if name==runtime:
@@ -200,7 +252,7 @@ def compare(control, candidate, *sdk):
             runtime_cost(desktop,old,shipped)
             extra.update(runtime_slots=count,runtime_names=symbols)
         if not checked or name==runtime:
-            reject(lambda: ops['verify'](old, flip(new, old.sec['.text'][4]), private),
+            reject(lambda: ops['verify'](old, flip(new, old.sec['.text'][4]), private, name),
                    'changed outside local class relocations')
         # Independently reconstruct each new address from the named
         # definition and the original relocation. Challenge each kind
@@ -256,15 +308,16 @@ def compare(control, candidate, *sdk):
                 else:
                     kind = 'guard' if key.startswith(b'_ZGVZ') else 'storage'
             if not coverage[kind]:
-                reject(lambda: ops['verify'](old, new, private - {key}), 'local class count')
+                reject(lambda: ops['verify'](old, new, private - {key}, name), 'local class count')
                 offset = old.sec['.rela.dyn'][4] + 12*j + 11
-                reject(lambda: ops['verify'](old, flip(new, offset), private),
+                reject(lambda: ops['verify'](old, flip(new, offset), private, name),
                        'incorrect base-relative class address')
             coverage[kind] += 1
         checked.add(rel)
         print(name, count, symbols)
     check(extra['runtime_names'] and extra['names']>extra['runtime_names'],
           'missing runtime or support library bindings')
+    check(helpers == ops['helpers'], 'missing UDK bindings')
     verify_dependents(control/'tree', sdk, dependent)
     check(set(stage['apps']) <= direct.keys(), 'missing editor self bindings')
     print('verified additional direct slots',sum(direct.values()),dict(direct))

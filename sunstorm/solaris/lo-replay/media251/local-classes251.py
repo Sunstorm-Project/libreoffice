@@ -11,6 +11,8 @@ addr, stage, check = (classes[k] for k in ('addr', 'stage', 'check'))
 resolve = runpy.run_path(str(here/'check-shared-classes251.py'))['resolve']
 relative_count = 0x6ffffff9
 runtime = 'libstdc++.so.6'
+# Only these two libraries have isolated default UDK class records.
+helpers = {classes['helper'], 'libuno_salhelpergcc3.so.3'}
 
 
 def isolated_owners(tree, sdk):
@@ -68,7 +70,7 @@ def dependent_names(tree, sdk, program, cohort):
     # import is evidence of use, never a destination for a fixed address.
     tools, excluded = classes['services']['utilities'](tree, program, include_refs=True)
     paths = {f.name:f for f in program.glob('*.so*') if f.is_file() and not f.is_symlink()
-             and f.name not in tools and f.name != 'libuno_sal.so.3'}
+             and f.name not in tools and f.name not in helpers and f.name != 'libuno_sal.so.3'}
     excluded.update(addr['scope'](tree, sdk, compared=paths, include_refs=True))
     excluded.update(stage['Executable']((program/stage['main']).read_bytes()).names)
     excluded.update(classes['tables'])
@@ -158,10 +160,10 @@ def storage(image, private):
             yield key, (value, 1)
 
 
-def methods(image, private):
+def methods(image, private, *, local_udk=False):
     # Only pointers to functions defined in this DSO's executable text.
     # A PLT entry can affect pointer identity. Exclude even unused stubs,
-    # special symbol types, versioned functions and non-method ABI hooks.
+    # special symbol types, other ABI versions and non-method hooks.
     text = image.sec.get('.text')
     if not text:
         return
@@ -171,7 +173,8 @@ def methods(image, private):
         _, value, size, info, other, section = image.sy[i]
         if (key not in private or not key.startswith((b'_ZN', b'_ZTh', b'_ZTv'))
                 or info not in (18,34) or other or not size or not value or value%4
-                or stage['version'](image,i)!=1 or section!=list(image.sec).index('.text')):
+                or (local_udk and info != 18)
+                or stage['version'](image,i) != (2 if local_udk else 1) or section!=list(image.sec).index('.text')):
             continue
         offset = text[4]+value-text[3]
         check(text[1:3]==(1,6) and text[3]<=value and value+size<=text[3]+text[5]
@@ -272,18 +275,24 @@ def runtime_names(image, desktop):
     return bound['place'](image,{'eager':eager,'pending':pending},desktop)
 
 
-def eligible(image, private):
-    exported, blocked = classes['inventory'](image)
+def eligible(image, private, name):
+    # No fixed desktop, tool or other provider address enters these DSOs.
+    # A helper symbol must have exactly one occurrence in the full scope.
+    # dependent_names excludes both helpers through the standalone tools.
+    local_udk = name in helpers
+    exported, blocked = classes['inventory'](
+        image, provider=name if local_udk else None, local_udk=local_udk)
     # Inventory also validates UNO sequence type slots as aligned,
     # one-word zero-fill. Bind the address only, leaving lazy setup intact.
     targets = {key:(value, 1) for key, (value, _) in exported.items()
                if key in private and key not in blocked}
-    targets.update(storage(image, private))
-    targets.update(methods(image, private))
+    if not local_udk:
+        targets.update(storage(image, private))
+    targets.update(methods(image, private, local_udk=local_udk))
     # Convert only whole symbolic runs, including the GOT and all
     # secondary address points of the same private vtable.
     slots = {v:(value, key) for v, _, value, key in
-             addr['slots'](image, targets, module_objects=True)}
+             addr['slots'](image, targets, module_objects=True, local_udk=local_udk)}
     prefix, runs = stage['rel']['groups'](image)
     changes = {}
     for index, run in runs.items():
@@ -296,11 +305,11 @@ def records(image):
     return list(struct.iter_unpack('>III', image.bytes('.rela.dyn')))
 
 
-def verify(before, after, private):
+def verify(before, after, private, name):
     # Check every byte apart from the RELA records and their prefix count.
     tags = addr['layout'](before)
     newtags = addr['layout'](after)
-    prefix, changes = eligible(before, private)
+    prefix, changes = eligible(before, private, name)
     count, pos = tags[relative_count]
     check(changes and count == prefix and newtags[relative_count] ==
           (prefix + len(changes), pos), 'local class count')
@@ -323,7 +332,8 @@ def verify(before, after, private):
         kind = info & 255
         check(kind in (3, 20) and key in private, 'nonlocal class reference')
         method = before.sy[info>>8][3] in (18,34)
-        base = resolve(before, key, local_object=not method, local_method=method)
+        base = resolve(before, key, local_object=not method, local_method=method,
+                       local_udk=name in helpers)
         if method:
             check(kind==3 and not addend and info>>8 not in before.plt,
                   'nonlocal method address')
@@ -354,7 +364,7 @@ def prepare(tree, sdk):
     for name in cohort:
         image = stage['rel']['read_image'](program, name)
         tags = addr['layout'](image)
-        prefix, changes = eligible(image, private)
+        prefix, changes = eligible(image, private, name)
         if not changes:
             continue
         rows = records(image)
@@ -371,7 +381,7 @@ def prepare(tree, sdk):
         struct.pack_into('>I', data, tags[relative_count][1], prefix+len(converted))
         result = bytes(data)
         converted_image = stage['Elf'](result)
-        slots, names = verify(image, converted_image, private)
+        slots, names = verify(image, converted_image, private, name)
         if name in stage['apps'] or name==runtime:
             # Only the final relocation stream determines which names the
             # loader reads. Keep the desktop and other providers untouched.

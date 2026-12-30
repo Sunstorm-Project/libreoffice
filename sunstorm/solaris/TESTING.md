@@ -27825,3 +27825,36 @@ changed from 369 to 280, Calc 370 to 351 and Draw 208 to 191.
 This models lookup tables only. Verify ordinary editing and first and
 repeat provider use in the next integrated SS2 batch before attributing
 any RAM, paging or CPU savings.
+
+### 623 — Resolve isolated UNO helper addresses relative to each library
+
+Repeat 622 with the updated local class stage, placement projection,
+class inventory and address checks. Compare 622 final with 623 final
+using check-local-classes251.py --lookup-delta. Final manifest digest
+aa9e314f92b20fa967c284d1ba251dce297b8a0e47098abb7cabce7b275bee2c.
+The plain, preclass and shared manifests reproduced 619. These are
+package comparisons on the same compiled inputs. They omit 621.
+
+Only libuno_cppuhelpergcc3.so.3 and libuno_salhelpergcc3.so.3 changed.
+Accept only the verified default UDK_3_0_0 definition in the same
+library. Require one occurrence in the closed inventory. Exclude
+names used by tools, other libraries, SDK dependencies, both SAL paths
+or the desktop. Only aligned type information, names, vtables and
+strong method addresses in the approved slot layouts participate.
+No desktop address is installed. The unnamed/version-one rules for
+ordinary module writes and cross-library references remain separate.
+
+The first library converted 312 symbolic relocations for 169 names,
+the second 10 for 10. The verifier independently walked each original
+lookup chain, checked each base-relative addend and rejected changed
+versions, hidden versions, competing ownership and modified ABI bytes.
+The symbol, version, hash and PLT relocation tables stayed identical.
+Across the two helpers, 76 modeled eager cases improved, 62 tied and
+two module-first cases increased by one miss each. At 32 cached 4 KiB
+pages in executable-first order, estimated lookup misses changed from
+1401 to 814 and 125 to 91 respectively.
+
+The packaged DT_NEEDED closure reaches both libraries from unopkg.bin
+and gengal.bin and the SAL helper from regview. Include these tools
+in the next integrated Solaris checks. Host inventory and launcher
+fixtures do not establish tool behavior or runtime paging savings.

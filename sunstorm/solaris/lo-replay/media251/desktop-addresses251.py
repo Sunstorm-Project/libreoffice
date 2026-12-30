@@ -117,7 +117,8 @@ def sequence_type(name):
     return name.startswith(b'_ZN3com3sun4star3uno8SequenceI') and name.endswith(b'E7s_pTypeE')
 
 
-def slots(e, targets, *, shared_classes=False, module_objects=False):
+def slots(e, targets, *, shared_classes=False, module_objects=False, local_udk=False):
+    check(not local_udk or module_objects, 'UDK addresses must remain local')
     check(not module_objects or (not shared_classes and e.image_type == 3),
           'private objects require a module')
     seen = set()
@@ -127,7 +128,7 @@ def slots(e, targets, *, shared_classes=False, module_objects=False):
         check(v not in seen and not v%4 and index < len(e.sy), 'invalid loader slot')
         seen.add(v)
         name = e.names[index]
-        if not index or name not in targets or stage['version'](e,index) != 1:
+        if not index or name not in targets or stage['version'](e,index) != (2 if local_udk else 1):
             continue
         if (shared_classes or module_objects) and sequence_type(name) and kind != 20:
             continue
