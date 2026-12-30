@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 from hashlib import sha256
 from pathlib import Path
 import runpy
+import struct
 import sys
 
 here = Path(__file__).resolve().parent
@@ -58,13 +59,64 @@ def verified_ranges(vm, stage, folder):
     return ranges(image,folder)
 
 
-def launch_frequency(vm, stage, folder):
+def library_ranges(data, sections, full):
+    """Accept only identical code and constants at the installed addresses."""
+    elf = runpy.run_path(str(here.parent/'media251/symbol-layout251.py'))['Elf']
+    source, shipped = elf(full.read_bytes()), elf(data)
+    names = list(source.sec)
+    header = source.sec['.symtab']
+    if header[1] != 2 or header[9] != 16 or names[header[6]] != '.strtab':
+        raise ValueError(('invalid symbol table',full))
+    strings = source.bytes('.strtab')
+    selected = {'.text':2, '.rodata':1}
+    spans = defaultdict(lambda: defaultdict(set))
+    for key, value, size, flags, _, index in struct.iter_unpack('>IIIBBH',source.bytes('.symtab')):
+        if not size or index >= len(names) or names[index] not in selected:
+            continue
+        kind = names[index]
+        symbol = strings[key:strings.index(0,key)].decode('ascii')
+        if flags & 15 != selected[kind] or not symbol or not symbol.isprintable():
+            raise ValueError(('unexpected library symbol',full,symbol))
+        spans[kind][value,value+size].add(symbol)
+    rows = []
+    if spans.keys() != selected.keys():
+        raise ValueError(('missing library symbols',full))
+    for start, end, kind in sections:
+        if kind not in selected:
+            rows.append((start,end,(kind,'-')))
+            continue
+        if (source.sec[kind][1:6] != shipped.sec[kind][1:6] or
+                source.bytes(kind) != data[start:end]):
+            raise ValueError(('wrong library section',full,kind))
+        # Multiple names for the exact same bytes are a single extent.
+        # Leave gaps unassigned rather than extending a symbol to its neighbor.
+        bias = source.sec[kind][3]-start
+        cursor = start
+        for (lo,hi), aliases in sorted(spans[kind].items()):
+            a,b = lo-bias, hi-bias
+            if not cursor <= a < b <= end:
+                raise ValueError(('overlapping or misplaced symbol',full,kind,lo))
+            if cursor < a:
+                rows.append((cursor,a,(kind,'[unassigned]')))
+            rows.append((a,b,(kind,'|'.join(sorted(aliases)))))
+            cursor = b
+        if cursor < end:
+            rows.append((cursor,end,(kind,'[unassigned]')))
+    return rows
+
+
+def launch_frequency(vm, stage, folder, symbols=None):
     """Split per-launch file sectors at section and object boundaries.
 
     A bin with N fetches contributes one distinct span and N-1 repeats.
     Charge read-ahead to its byte range, without inferring execution.
     """
     desktop = verified_ranges(vm,stage,folder)
+    requested = {}
+    if symbols is not None:
+        requested = {'program/'+f.stem:f for f in symbols.glob('*.full')}
+        if not requested:
+            raise ValueError('no library symbol files')
     hashes = {name:digest for digest,name in
               (line.split('  ',1) for line in (stage/'SHA256SUMS').read_text().splitlines())}
     reuse = runpy.run_path(str(here/'startup-reuse251.py'))
@@ -85,7 +137,10 @@ def launch_frequency(vm, stage, folder):
             if sha256(data).hexdigest()!=hashes[rel]:
                 raise ValueError(('changed installation file',name))
             sections = sorted(core['sections'](data)) if data.startswith(b'\x7fELF') else []
-            rows = [(a,b,(kind,'-')) for a,b,kind in sections]
+            if name in requested:
+                rows = library_ranges(data,sections,requested.pop(name))
+            else:
+                rows = [(a,b,(kind,'-')) for a,b,kind in sections]
         bins = defaultdict(Counter)
         for (app,mode,pos),size in records.items():
             bins[app,mode,size//sector][pos,sector] = sector
@@ -96,6 +151,8 @@ def launch_frequency(vm, stage, folder):
             for (section,obj),size in sorted(detail.items()):
                 if size:
                     yield app,mode,name,n,section,obj,size,(n-1)*size
+    if requested:
+        raise ValueError(('libraries not observed in capture',sorted(requested)))
 
 
 def measure(vm, stage, folder):
@@ -133,9 +190,13 @@ if __name__=='__main__':
     parser.add_argument('owners',type=Path)
     parser.add_argument('--launch-frequency',action='store_true',
                         help='group all installed files by launch sector frequency')
+    parser.add_argument('--library-symbols', type=Path,
+                        help='directory of matching unstripped LIBRARY.full files')
     args = parser.parse_args()
+    if args.library_symbols and not args.launch_frequency:
+        parser.error('--library-symbols requires --launch-frequency')
     if args.launch_frequency:
-        report = launch_frequency
+        report = lambda vm, stage, folder: launch_frequency(vm,stage,folder,args.library_symbols)
         print('app','phase','path','fetches','section','owner','distinct_B','repeat_B',sep='\t')
     else:
         report = measure

@@ -27858,3 +27858,33 @@ The packaged DT_NEEDED closure reaches both libraries from unopkg.bin
 and gengal.bin and the SAL helper from regview. Include these tools
 in the next integrated Solaris checks. Host inventory and launcher
 fixtures do not establish tool behavior or runtime paging savings.
+
+### 624 — Attribute shared library reads in the 620 launch trace
+
+Use the 619 final package, desktop ownership files and the unchanged
+620 capture. Supply unstripped copies named LIBRARY.full for configmgr,
+filterconfig, i18npool, ucpfile1, xstor and the UNO C++ helper.
+Keep the ordered link outputs for the first, second, fourth and fifth
+libraries and the shared link output for i18npool. For the helper,
+repeat the registry-unwind251.sh link with the same objects, retain
+the image before stripping and compare the stripped result byte for
+byte with the original. The local owners624 archive includes the
+helper map and six images. SHA256SUMS digest
+43230e36610df02e84ca701c18541bf14e54a272de2c21d091ce5b90e15e0f0b.
+
+    python3 ss2-16/action-sources251.py CAPTURE FINAL OWNERS \
+        --launch-frequency --library-symbols owners624/full > detail.tsv
+
+Without --library-symbols the original frequency report reproduced
+byte for byte. With symbols, sum distinct_B and repeat_B independently
+by app, phase, path, fetches and section. All 18118 totals matched.
+Changed code, changed constants and invalid symbol placement were
+rejected. Count aliases once and leave gaps unattributed.
+
+Across six launches, repeated reads overlapped 7.405 MiB of configmgr
+code and 2.847 MiB of constants, including 1768.1 KiB for registry
+words and 150.4 KiB for their index. The UNO C++ helper accounted
+for 8.800 MiB of repeated code reads and 2.944 MiB of constants,
+including 1187.5 KiB for catalog bytes, 243.4 KiB for installed
+records and 158.2 KiB for factory bytes. These totals include
+read-ahead. They measure neither call counts nor reclaimable RAM.
