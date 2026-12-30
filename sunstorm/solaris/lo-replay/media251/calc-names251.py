@@ -142,8 +142,28 @@ def input_handler(s, src):
     marker = '    FormulaHelper aHelper(ScGlobal::GetStarCalcFunctionMgr());\n    sal_Int32 nNextFStart = 0;'
     start = s.index(marker)
     end = s.index('    ShowTip( aTipStr.makeStringAndClear() );',start)
-    from textwrap import indent
-    return s[:start]+'''    if (!deferSignatures251() || !simpleTip251(aDescFuncNameStr, aTipStr))
+    from textwrap import dedent, indent
+    # A missing or broken provider must not escape the UI event loop.
+    # Report the original error and leave the descriptor retryable.
+    lookup = '''    if (!deferSignatures251() || !simpleTip251(aDescFuncNameStr, aTipStr))
     {
 '''+indent(s[start:end],'    ')+'''    }
-'''+s[end:]
+'''
+    def guarded(block, pad):
+        return indent('''try
+{
+'''+indent(block,'    ')+'''}
+catch (const css::uno::Exception& error)
+{
+    if (!deferSignatures251())
+        throw;
+    ShowTip(ScGlobal::GetErrorString(FormulaError::NoName) + " " + error.Message);
+    return;
+}
+''',pad)
+    s = s[:start]+guarded(dedent(lookup),'    ')+s[end:]
+    pos = s.index('void ScInputHandler::ShowArgumentsTip(')
+    stop = s.index('\n}',pos)
+    body = s[pos:stop]
+    marker = '                        ppFDesc->initArgumentInfo();\n'
+    return s[:pos]+once(body,marker,guarded(marker.lstrip(),' '*24))+s[stop:]

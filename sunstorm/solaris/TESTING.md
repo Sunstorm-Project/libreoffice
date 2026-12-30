@@ -27671,3 +27671,19 @@ and its UFS map. check-addin-demand251.py checks both sides of that
 boundary. The additional check rejects 598 on the early introspection
 read as expected. File reads cannot establish service ownership or
 unloading. Retain the separate ordinary workload and runtime checks.
+
+### 619 — Surface Calc metadata provider failures during input
+
+A provider error during desktop formula completion or argument help
+must reach the user without escaping the input handler. Display the
+Calc name error and the UNO message. Do not publish a partial descriptor,
+substitute another provider or change formula evaluation. Retain the
+ordinary exception path when deferred desktop suggestions are disabled.
+
+Replay calc-suggestions-build251.py --objects-only with live228,
+current media251 and the 434 dialog split. Run check-calc-names251.py
+on the 618 catalog trial and fixed completion directory, then
+check-calc-suggestions251.py on fixed/formula-inputhdl251.cxx.
+The host checks passed 498 slots and 14336 suggestion ring comparisons.
+SPARC input.o text grew 610 bytes and data 52 bytes relative to 616.
+These tests do not check actual failure presentation on Solaris.
