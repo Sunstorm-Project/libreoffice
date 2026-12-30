@@ -29716,3 +29716,14 @@ pairs passed their respective checks and failed the opposite mode.
 
     desktop/objects.tsv 33cdb4affb7bf30ddf90e4f8df32d63b4d2b3e5a9e5da6a29ba2162d700b0b37
     pooled trial        05931f3e0da2761b1c13a3959ae2b518d0b2087c6ea1326899dc971626b4073d
+
+For diagnostic 665, suite-stage251.py assembled kit 73 with 3,239 files.
+The staged SHA256SUMS digest is
+f228677ae291435a72b4f5f9fa80979ede033b12343a378ac2ba7e870c7677c3.
+Compared with diagnostic 661, only soffice.bin and the instrumented
+cppuhelper changed .text or .rodata. The only changed non-ELF file was
+services/services.rdb. The raw gen plugin was identical and its staged
+changes were confined to .data.rel.ro, .got, .plt and .data. Use the
+existing indexed Calc pixel digest unchanged. The host provider routing,
+bootstrap, mounted library observer and install media checks passed.
+This package measures service requests and cannot establish RAM savings.

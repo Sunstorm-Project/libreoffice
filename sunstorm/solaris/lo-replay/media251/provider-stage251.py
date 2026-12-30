@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # Empty document UI, single-write observer and shared URL parser.
+    ('22c8734b45196562310b3e981ea1810dcc0e6a14cf71066b37bf414813416f36',
+     '33cdb4affb7bf30ddf90e4f8df32d63b4d2b3e5a9e5da6a29ba2162d700b0b37',
+     '05931f3e0da2761b1c13a3959ae2b518d0b2087c6ea1326899dc971626b4073d'):
+        '09528fcf96707e5400d995c1c1dfb3aefb1362fcc31188a7aa6036d5f3fecb0e',
     # Service diagnostics only. The normal helper must not use this bundle.
     ('b682a9dc0297cd0b636fc6384803ba98180328ab21fb7e876fe9f4d9f4f0fd32',
      '0ed3cabee51b6f235e1205870163348639c375d0a07d46114afa0a1daf5ea4f8',
