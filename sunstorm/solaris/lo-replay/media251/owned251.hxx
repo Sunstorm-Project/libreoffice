@@ -1176,6 +1176,15 @@ struct FormModel251 {
         static void* const address=resolve251("sst251_multiline_v1");
         return address;
     }
+    int capture251(Part251& part,int operation) {
+        if(&part!=stripCanvas) return part.operate(operation);
+        // An embedded XmDrawingArea has a canvas binding, not a dialog
+        // widget_binding251. Never pass its Widget as an ops.handle.
+        using Capture=int(*)(canvas251*,int);
+        static const auto capture=reinterpret_cast<Capture>(resolve251("sst251_canvas_capture_v1"));
+        if(!capture || !part.surface) fail251(file,part.id,"embedded pointer capture");
+        return capture(&part.surface->callbacks,operation);
+    }
     static void* embedded_scrollHook251() {
         static void* const address=resolve251("sst251_embedded_scroll_v1");
         return address;

@@ -1,5 +1,31 @@
 #include <Xm/DrawingA.h>
 #include <X11/Xutil.h>
+/* One Xt pointer grab per display, shared by dialogs and embedded editors.
+   Keep no owner after rejection, unmap or a deferred Xt destruction. */
+static Widget pointer_owner251;
+static int capture_pointer251(Widget w,int popup,int operation) {
+    if(!w) return 0;
+    switch(operation) {
+    case GRAB251:
+        if(pointer_owner251==w) return 1;
+        if(pointer_owner251 || popup || !XtIsRealized(w)) return 0;
+        if(XtGrabPointer(w,False,ButtonPressMask|ButtonReleaseMask|PointerMotionMask,
+                         GrabModeAsync,GrabModeAsync,None,None,CurrentTime)!=GrabSuccess) return 0;
+        pointer_owner251=w;
+        return 1;
+    case HASGRAB251:
+        return pointer_owner251==w;
+    case UNGRAB251:
+        if(pointer_owner251!=w) return 0;
+        pointer_owner251=NULL;
+        XtUngrabPointer(w,CurrentTime);
+        return 1;
+    default: return 0;
+    }
+}
+int sst251_canvas_capture_v1(struct canvas251 *surface,int operation) {
+    return capture_pointer251((Widget)surface->widget,0,operation);
+}
 /* Widget-owned binding. The form detaches the borrowed Weld surface
    before requesting widget destruction, including on partial builds. */
 struct canvas_binding251 { struct canvas251 *surface; unsigned refs; int im,focused,cursorShape; };
@@ -10,6 +36,7 @@ static void release_canvas251(struct canvas_binding251 *b) {
 static void detach_canvas251(Widget w) {
     struct canvas_binding251 *b=NULL;
     XtVaGetValues(w,XmNuserData,&b,NULL);
+    if(pointer_owner251==w) capture_pointer251(w,0,UNGRAB251);
     if(b && b->surface) {
         if(b->im) {XmImUnregister(w);b->im=0;}
         if(b->surface->widget==w) {
@@ -187,6 +214,8 @@ static void canvas_input251(Widget w,XtPointer data,XEvent *e,Boolean *dispatch)
     struct canvas251 *c=binding->surface;
     if(!c || !c->input) return;
     if(e->type!=ButtonPress && e->type!=ButtonRelease && e->type!=MotionNotify) {
+        if(e->type==UnmapNotify && pointer_owner251==w)
+            capture_pointer251(w,0,UNGRAB251);
         canvas_key251(w,binding,e,dispatch);
         return;
     }
@@ -218,7 +247,7 @@ static Widget make_canvas251(Widget parent,struct canvas251 *c) {
 }
 
 /* Embedded custom widgets share the same paint and input paths as dialogs.
-   No modal shell registration, grab or top-level placement is needed. */
+   Pointer capture belongs to the child rather than the shell. */
 int sst251_embedded_canvas_v3(void **slot,unsigned long parent,struct canvas251 *c,
                               int width,int height,int enabled) {
     Widget shell=(Widget)*slot;
@@ -246,6 +275,8 @@ int sst251_embedded_canvas_v3(void **slot,unsigned long parent,struct canvas251 
         configure_canvas251(child);
         XtMapWidget(shell);
     }
+    if(!enabled && pointer_owner251==c->widget)
+        capture_pointer251((Widget)c->widget,0,UNGRAB251);
     XtSetSensitive(shell,enabled);
     XtVaSetValues(shell,XtNwidth,width,XtNheight,height,NULL);
     XFlush(display);

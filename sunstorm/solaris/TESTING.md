@@ -30792,3 +30792,37 @@ new staged tree as its argument. The host fixture checks repeat registration,
 action conflicts, 32x32 pixel data and routing through office-run.sh for
 each editor. On a fresh CDE desktop confirm all three launch, close and
 reopen with the installed files and verify the indexed display.
+
+### 710. Optional tab controls and Calc editor capture
+
+On the private 64 MiB SS2 test desktop with 708, Writer reported an
+unsupported weld_button for apply in characterproperties.ui and a
+fatal signal 6. Calc reported unsupported grab_mouse for sc_input_window
+in inputbar.ui three times. These strings in the diagnostic overlay
+do not establish the command sequence or the cause of a Calc exit.
+
+SfxTabDialogController probes apply, user and standard on construction
+and looks up maingrid for optional page alignment. Compare the controller
+in sfx2/source/dialog/tabdlg.cxx with the installed XML. Keep type
+mismatches and missing required buttons explicit. Calc's embedded canvas
+has no dialog widget binding. Use the mounted drawing area to share Xt
+pointer ownership with dialogs via sst251_canvas_capture_v1. Resolve it
+on demand and reject mismatched plugin and executable pairs at staging.
+
+From media251 generate owned251.py with SST251_ADAPTERS_ONLY=1 and
+SST251_UI_SOURCE pointing at the upstream source tree. Run
+
+    python3 -IB check-tab-buttons251.py "$generated/owned-adapters251.inc" "$cfg"
+    python3 -IB check-canvas-capture251.py
+    python3 -IB check-form-index251.py "$generated" "$cfg"
+    python3 -IB check-form251.py
+    python3 -IB check-native-paint251.py
+
+The former adapter exited 41 on the missing Apply lookup. The revised
+host fixture passed 72 layouts and rejection cases. The pointer recorder
+passed denial, repeat, competing owner, release and detach checks.
+The index replay covered 1,108 files. Simulated the additional export
+with 508 and 708 input plugins and checked nine combinations. Guest
+checks still required on the rebuilt pair include Writer font color,
+Character dialog open, page switching and commit or cancel, and Calc
+formula bar selection, drag outside, release, focus change and close.

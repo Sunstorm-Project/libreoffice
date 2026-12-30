@@ -40,7 +40,8 @@ panel = image(baseline)
 contract(old,panel,sdk)
 trial = copy.copy(panel)
 trial.refs = (panel.refs - stage['panel_removed']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator','XmListAddItemsUnselected'}
-trial.defs = panel.defs | stage['measurement_api']
+previous = panel.defs | stage['measurement_api']
+trial.defs = previous | {'sst251_canvas_capture_v1'}
 contract(panel,trial,sdk)
 contract(old,trial,sdk)
 for extra,dirs in [(set(),[]),(set(),sdk[:1]),({'XUnexpected251'},sdk),({'_ZNK4Menu11GetItemTextEt'},sdk)]:
@@ -56,8 +57,8 @@ print('Matched generated X11 source, 33-object list, icon assets and 508 baselin
 def names(symbols):
     return b''.join(n.encode('ascii')+b'\0' for n in sorted(symbols))
 
-for exports in (panel.defs,trial.defs):
-    for requests in (panel.defs,trial.defs):
+for exports in (panel.defs,previous,trial.defs):
+    for requests in (panel.defs,previous,trial.defs):
         try:
             stage['verify_motif_pair'](exports,names(requests),True)
         except ValueError:

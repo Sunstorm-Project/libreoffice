@@ -25,8 +25,20 @@ for k in families:
     if k=='ComboBox': cond='p->kind==COMBO251'
     if k in ('TreeView','IconView'): cond+=' && !p->listBound'
     if numeric: cond='p->kind==SPIN251'
+    # SfxTabDialogController probes these buttons even in forms that omit
+    # them. A present control must still satisfy its declared Weld type.
+    optional=''
+    if k=='Button':
+        optional='''
+        if(!p && (id==u"apply" || id==u"user" || id==u"standard")) {
+            auto* tabs=model->find(u"tabcontrol"_ustr);
+            if(tabs && tabs->type==u"GtkNotebook") return nullptr;
+        }'''
+    elif k=='Widget':
+        # Align only tab pages which supply a main grid (sfx2/tabdlg.cxx).
+        optional='\n        if(!p && id==u"maingrid") return nullptr;'
     methods[fn]=f'''std::unique_ptr<{k}> {fn}(const OUString& id) override {{
-        auto* p=model->find(id);
+        auto* p=model->find(id);{optional}
         if(p && ({cond})) return std::make_unique<{typ}>(model,*p);
         fail251(model->file,id,__func__);
     }}'''

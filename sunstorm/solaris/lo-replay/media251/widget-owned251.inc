@@ -14,9 +14,9 @@ void grab_focus() override {
 }
 bool has_focus() const override {return part.operate(HASFOCUS251);}
 bool has_child_focus() const override {return part.operate(HASCHILDFOCUS251);}
-void grab_mouse() override {if(!part.operate(GRAB251)) fail251(model->file,part.id,__func__);}
-void release_mouse() override {part.operate(UNGRAB251);}
-bool has_mouse_grab() const override {return part.operate(HASGRAB251);}
+void grab_mouse() override {if(!model->capture251(part,GRAB251)) fail251(model->file,part.id,__func__);}
+void release_mouse() override {model->capture251(part,UNGRAB251);}
+bool has_mouse_grab() const override {return model->capture251(part,HASGRAB251);}
 void set_busy_cursor(bool v) override {part.ops.busy=v;part.operate(APPLY251);}
 void freeze() override {++part.ops.frozen;part.operate(APPLY251);}
 void thaw() override {if(part.ops.frozen>0) --part.ops.frozen;part.operate(APPLY251);}

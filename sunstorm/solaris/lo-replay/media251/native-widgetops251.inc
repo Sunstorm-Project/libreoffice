@@ -16,7 +16,6 @@ struct widget_binding251 {
     int watchingRows,dragButton,dragBound,dragX,dragY;
     Dimension left,right,top,bottom;
 };
-static struct widget_binding251 *pointer_owner251;
 static void skip_expose251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
     if(event->type==Expose) *dispatch=False;
 }
@@ -220,8 +219,9 @@ static int widget_op251(void *handle,int operation,int *args) {
     }
     case DRAGBIND251: watch_drag251(b,b->state->dragOwner!=NULL);return 1;
     case DRAGRELEASE251:
-        if(pointer_owner251==b) widget_op251(b,UNGRAB251,NULL);
-        XtUngrabPointer(w,CurrentTime);
+        if(pointer_owner251 && pointer_owner251!=w) return 0;
+        if(pointer_owner251) capture_pointer251(w,0,UNGRAB251);
+        else XtUngrabPointer(w,CurrentTime);
         XSync(XtDisplay(w),False);return 1;
     case ATTACHDROP251: return attach_drop251(b);
     case STYLE251: return style_widget251(b);
@@ -251,20 +251,8 @@ static int widget_op251(void *handle,int operation,int *args) {
         if(operation==HASCHILDFOCUS251)
             while(focused && focused!=w) focused=XtParent(focused);
         return focused==w;
-    case GRAB251:
-        if(pointer_owner251==b) return 1;
-        if(pointer_owner251 || b->popup || !XtIsRealized(w)) return 0;
-        if(XtGrabPointer(w,False,ButtonPressMask|ButtonReleaseMask|PointerMotionMask,
-                         GrabModeAsync,GrabModeAsync,None,None,CurrentTime)!=GrabSuccess) return 0;
-        pointer_owner251=b;
-        return 1;
-    case HASGRAB251:
-        return pointer_owner251==b;
-    case UNGRAB251:
-        if(pointer_owner251!=b) return 0;
-        pointer_owner251=NULL;
-        XtUngrabPointer(w,CurrentTime);
-        return 1;
+    case GRAB251: case HASGRAB251: case UNGRAB251:
+        return capture_pointer251(w,b->popup,operation);
     case VISIBLEGEOMETRY251:
     case GEOMETRY251: {
         Position x=0,y=0;
@@ -305,7 +293,7 @@ static void unlink_widget251(struct widget_binding251 *b) {
         XtRemoveEventHandler(b->w,NoEventMask,True,drop_event251,(XtPointer)b);
         bind_drop251(p->target,0);
     }
-    if(pointer_owner251==b) widget_op251(b,UNGRAB251,NULL);
+    if(pointer_owner251==b->w) capture_pointer251(b->w,0,UNGRAB251);
     if(p->handle==b) {p->handle=NULL;p->op=NULL;p->snapshot=NULL;}
     b->state=NULL;
     b->w=NULL;
