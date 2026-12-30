@@ -28,6 +28,9 @@ run() {
     if test "${SST251_PHASE_MARKS:-0}" = 1 && test -f "lo251.$process/log"; then
         grep '^parents251 ' "lo251.$process/log" >/dev/cua/a || :
     fi
+    if test "${SST251_UNO:-0}" = 1 && test -f "lo251.$process/log"; then
+        grep '^uno251 ' "lo251.$process/log" >/dev/cua/a || :
+    fi
     if test "${SST251_UI_TRACE:-0}" = 1; then
         egrep '^(pending251|ui251|tree251) ' "lo251.$process/log" >/dev/cua/a || :
     fi

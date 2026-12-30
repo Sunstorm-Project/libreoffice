@@ -61,6 +61,8 @@ def build(kit, work, dest):
     uno['shared']['verify_services'](registry,uno['Image'],require,[helper])
     shutil.copyfile(registry/'shared'/helper,link/helper)
     recipe('service-bank')['verify'](link,check_peers=True)
+    require((b'uno251 end %u' in (link/helper).read_bytes()) ==
+            (kit/'trace-services251').is_file(), 'provider trace build mismatch')
     suite['validate'](kit)
     recipe('provider-stage')['collect'](link,registry,dest/'bundle')
 

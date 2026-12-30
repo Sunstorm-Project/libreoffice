@@ -54,7 +54,7 @@ def validate(root):
     return batch
 
 
-def prepare(ref, target, *, placement=None):
+def prepare(ref, target, *, placement=None, trace_services=False):
     if target.exists() or target.is_symlink():
         raise FileExistsError(target)
     def git(*args):
@@ -78,6 +78,9 @@ def prepare(ref, target, *, placement=None):
             root,target.parent)
         if placement is not None:
             shutil.copytree(placement,root/'placement',symlinks=True)
+        if trace_services:
+            # This opt-in belongs to the sealed inputs of both helper links.
+            (root/'trace-services251').write_text('diagnostic-only\n')
         (root/'REVISION').write_text(revision+'\n'+control+'\n')
         (root/'SHA256SUMS').write_text(manifest(root))
         validate(root)
@@ -169,6 +172,9 @@ if __name__=='__main__':
         sub = actions.add_parser(fn.__name__)
         sub.set_defaults(fn=fn)
         for key in inspect.signature(fn).parameters:
+            if key=='trace_services':
+                sub.add_argument('--trace-services',action='store_true')
+                continue
             sub.add_argument('--placement' if key=='placement' else key,type=lambda s:Path(s).absolute())
     options = vars(parser.parse_args())
     options.pop('fn')(**options)

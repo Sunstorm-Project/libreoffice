@@ -41,6 +41,15 @@ static int sample(int argc,char **argv){
         if(marker<0){perror("phase serial");return 3;}
     }
     if(details && (marker<0 || strcmp(details,"1")!=0))return 8;
+#ifdef SST251_TRACE_SERVICES
+    int activity=-1;
+    const char *trace=getenv("SST251_UNO");
+    if(trace && !strcmp(trace,"1")){
+        if(marker<0)return 10;
+        activity=open("log",O_WRONLY|O_APPEND);
+        if(activity<0){perror("service trace");return 10;}
+    }
+#endif
     int helper=-1;
     if(argc==3){
         if(!details || atoi(argv[2])<=0 || atoi(argv[2])==atoi(argv[1]))return 9;
@@ -73,6 +82,12 @@ static int sample(int argc,char **argv){
             char buf[128];
             int n=0;
             ++seq;
+#ifdef SST251_TRACE_SERVICES
+            if(activity>=0){
+                int len=sprintf(buf,"uno251 tick %u\n",seq);
+                if(write(activity,buf,len)!=len)return 10;
+            }
+#endif
             if(details)
                 n=sprintf(buf,"\nprocess251 %u %lu %lu %lu %lu %lu",seq,
                     usage.pr_sysc,usage.pr_inblk,usage.pr_oublk,

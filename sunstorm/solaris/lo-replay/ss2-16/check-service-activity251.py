@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Exercise service reporting with diagnostic and invalid launch records."""
+from pathlib import Path
+import runpy
+import tempfile
+
+here = Path(__file__).resolve().parent
+activity = runpy.run_path(str(here/'service-activity251.py'))
+report = activity['report']
+edits = activity['providers']['phase']['edits']
+
+
+def test(base, app, mode):
+    tags = [mode]
+    if mode == 'open':
+        tags.extend([*edits[app],'home','down','back','save'])
+    elif mode == 'reopen' and app=='writer':
+        tags.append('end')
+    header = 'epoch rssKiB virtKiB brkKiB userMs sysMs minor major\n'
+    rows = ''
+    log = ''
+    offsets = ''
+    n = 0
+    for tag in tags + ['exit']:
+        for _ in range(3):
+            n += 1
+            rows += f'{n} 1 1 1 1 1 1 1\n'
+            log += f'watch251 {n}\r\n'
+        if tag != 'exit':
+            offsets += f'{app}-{tag} {len(log)}\n'
+    suffix = {'calc':'ods','writer':'odt','draw':'odg'}[app]
+    route = 'private:factory/s'+app if mode=='new' else suffix
+    log += f'launch251 --norestore fresh {route} 123 private\r\nbegin 600 test.vmstat\r\n'
+    base.with_suffix('.offsets').write_text(offsets)
+    base.with_suffix('.txt').write_text(header+rows)
+    events = ('uno251 1 plain test.Service\nuno251 2 returned test.Service\n'
+              'uno251 tick 1\nuno251 tick 2\nuno251 tick 3\n'
+              'uno251 3 reuse test.Service\nuno251 4 returned test.Service\n'
+              + ''.join(f'uno251 tick {k}\n' for k in range(4,n)) +
+              'uno251 5 args animcore::Test (service)\nuno251 6 empty animcore::Test (service)\n'
+              f'uno251 end 6\nuno251 tick {n}\n')
+    path = base.with_suffix('.log')
+    path.write_text(log+events)
+    _, first, boundary, last = list(report(base))
+    assert first == f'{app}\t{mode}\t{mode}\ttest.Service\t1\t0\t0\t1\t0'
+    assert boundary.endswith('\tboundary\ttest.Service\t0\t0\t1\t1\t0')
+    assert last.endswith('\texit\tanimcore::Test (service)\t0\t1\t0\t0\t1')
+    for wrong in ('', events[:-10], events+events, events.replace('end 6','end 5'),
+                  events.replace('1 plain','1 returned'),events.replace('2 returned','3 returned'),
+                  events.replace('tick 3','tick 6'),events.replace('plain','invalid'),
+                  events.replace('test.Service','file:///tmp/path'),events+'uno251 invalid\n'):
+        path.write_text(log+wrong)
+        try:
+            list(report(base))
+        except ValueError:
+            continue
+        raise AssertionError(wrong)
+
+
+with tempfile.TemporaryDirectory() as folder:
+    for app in edits:
+        for mode in ('new','open','reopen'):
+            test(Path(folder)/(app+'-'+mode),app,mode)
+print('Service intervals, result accounting and malformed traces checked for nine launches')

@@ -150,6 +150,8 @@ def collect(ref, out, dest):
         require(digest(check/name)==digest(ref/'program'/name),name)
     compare(check/helper,out/'registry/shared'/helper,False)
     bank['verify'](check,check_peers=True)
+    require((b'uno251 end %u' in (check/helper).read_bytes()) ==
+            (here.parent.parent/'trace-services251').is_file(), 'service trace build mismatch')
     dest.mkdir()
     with (dest/'SHA256SUMS').open('x') as manifest:
         for rel,path in sorted(changes.items()):

@@ -57,6 +57,13 @@ case ${SST251_EXEC_RANDOM-0}:${SST251_MODULE_RANDOM-0} in
     *) exit 2 ;;
 esac
 ram=${SST251_CURVE_RAM:-16}
+case ${SST251_UNO-0} in
+    0) ;;
+    1) [[ $ram == 64 && ${SST251_PHASE_MARKS-0} == 1 &&
+          ${SST251_ADDIN_PROBE-0} == 0 && ${SST251_EXECUTED-0} == 0 &&
+          ${SST251_PROVIDER_MAPS-0} != pages && -z $corrections ]] || exit 2 ;;
+    *) exit 2 ;;
+esac
 new_only=0
 if [[ $# != 3 ]]; then
     # Separate startup diagnostic. Keep the six-launch workload intact.
@@ -170,6 +177,7 @@ run_app(){
     fi
     start=$(wc -c <"$vm/serial.log")
     marker="SST251_RECOVERY_MODE=$recovery "
+    if [[ ${SST251_UNO-0} == 1 ]]; then marker+="SST251_UNO=1 "; fi
     if [[ -n $corrections ]]; then marker+="SST251_UI_TRACE=1 "; fi
     if [[ $egd_mode == system ]]; then
         marker+="SST251_EGD_MODE=system "
@@ -243,6 +251,9 @@ finish(){
                 fi
             elif [[ ${SST251_PHASE_MARKS:-0} == 1 ]]; then
                 python3 "$media/../ss2-16/phase-cost251.py" "$vm" --apps "$app" --modes "$mode" --marked --folder "$dest" --curve-ram "$ram" ${corrections:+--corrections}
+            fi
+            if [[ ${SST251_UNO-0} == 1 ]]; then
+                python3 service-activity251.py "$out-$mode" >"$out-$mode.uno.tsv"
             fi
             if [[ -n $maps ]]; then collect_maps; fi
             return

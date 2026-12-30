@@ -879,6 +879,37 @@ SingletonFactory::''')
     return text
 
 
+def activity(text):
+    """Observe direct requests, singleton factories and enumeration wrappers."""
+    marker = 'cppuhelper::ServiceManager::Data::Implementation::'
+    def once(old, new):
+        nonlocal text
+        if text.count(old) != 1:
+            raise ValueError('review UNO service activity boundary ' + old)
+        text = text.replace(old, new)
+
+    for suffix, kind in [('', 'plain'), ('WithArguments', 'args')]:
+        start = text.index(marker+'createInstance'+suffix+'(')
+        stop = text.index('\n}', start)
+        body = text[start:stop]
+        single = '            runtime->singleInstance = doCreateInstance'+suffix+'('
+        ordinary = '        inst = doCreateInstance'+suffix+'('
+        result = '    updateDisposeInstance(singletonRequest, inst);'
+        reuse = '        }\n        inst = runtime->singleInstance;'
+        if any(body.count(x)!=1 for x in (single,ordinary,result,reuse)):
+            raise ValueError('review implementation construction branches')
+        call = 'serviceActivity251("'+kind+'", &name);\n'
+        once(body,body.replace(single, '            '+call+single)
+             .replace(ordinary, '        '+call+ordinary)
+             .replace(reuse, '        } else {\n            serviceActivity251("reuse", &name);\n'+reuse)
+             .replace(result, result+'\n    serviceActivity251(inst.is() ? "returned" : "empty", &name);'))
+    end = '            data_.catalog251->trace(data_, "dispose");'
+    once(end, end+'\n        serviceActivity251("end");')
+    include = '#include "servicemanager.hxx"'
+    once(include, include+'\n'+(here/'service-activity251.inc').read_text())
+    return text
+
+
 def generate(program, source, target):
     text = source.read_text()
     original = (here.parent/'service-catalog.inc').read_text()
@@ -914,6 +945,11 @@ cppuhelper::ServiceManager::Data::Catalog251::registration251(Index i, OUString 
 '''
     text = parser(context_factories(active_owners(text)).replace(original, catalog(program)+provider))
     bootstrap = runpy.run_path(str(here/'service-bootstrap251.py'))
+    trace = here.parent.parent/'trace-services251'
+    if trace.is_file():
+        if trace.read_text()!='diagnostic-only\n' or here.parent.name!='current':
+            raise ValueError('unexpected service trace configuration')
+        text = activity(text)
     target.write_text(bootstrap['apply'](text,program,factory_prefixes(program,recipes=True),origins(program)[1]))
 
 

@@ -121,7 +121,10 @@ if test "${SST251_PHASE_MARKS:-0}" = 1; then
     /mnt/watch251 --available >/dev/cua/a
 fi
 if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
-"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" "$@" "$target" >log 2>&1 &
+# Open the log before starting either child. Diagnostic sample ticks
+# and service events share append semantics on the private local file.
+: >log
+"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" "$@" "$target" >>log 2>&1 &
 pid=$!
 if test "$sample" = 1; then
     echo pid=$pid
