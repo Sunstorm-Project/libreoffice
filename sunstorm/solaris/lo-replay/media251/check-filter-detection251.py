@@ -32,6 +32,8 @@ def render(tree, out):
     test = Path(__file__).with_suffix('.cxx').read_text()
     if 'static void prioritize251(' in tc:
         helpers = tc[tc.index('static void prioritize251('):tc.index('OUString SAL_CALL TypeDetection::queryTypeByDescriptor(')]
+        # Exercise the captured cancellation checks with the fixture's switch.
+        tc = tc.replace('m_xTerminateListener->cancelled251()', 'm_bCancel')
         start = tc.index('    for (size_t index = 0; !m_bCancel; ++index)')
         loop = tc[start:tc.index('        OUString sFlatType = flatTypeInfo.sType;', start)]
         test = '#define SST251_URL_STAGE 1\n'+test.replace('// LOOP251', loop)

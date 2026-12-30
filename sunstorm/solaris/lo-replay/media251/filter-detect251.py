@@ -223,5 +223,6 @@ for suffix in (' const', ''):
 base = folder/'basecontainer.cxx'
 fh, fc, tc, basecode = runpy.run_path(str(Path(__file__).with_name('filter-url251.py')))['apply'](
     fh, fc, tc, base.read_text())
+th, tc = runpy.run_path(str(Path(__file__).with_name('filter-requests251.py')))['detector'](th, tc)
 for path, source in zip(paths + [base], (fh, fc, ih, th, tc, basecode), strict=True):
     path.write_text(source)

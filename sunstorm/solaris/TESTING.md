@@ -30301,3 +30301,30 @@ paired routes and stale control rejection passed. Added the archived
 (ordinary headers) to the verified 74-object set. The host route test
 simulates compiler calls. SPARC build, actual request counts and changes
 to CPU, paging and resident memory still need integrated verification.
+
+### 687. Filter matching and save request lifetime
+
+The 685 traces include three FilterFactory and three TypeDetection
+requests during each editor's save, with six Desktop requests in the
+same interval. A count does not identify an individual caller.
+
+Check the existing incremental SFX list before requesting either UNO
+container. Match the same legacy names, case and required/excluded flags.
+Repeat the check after service creation to allow reentry. A miss still
+requests both services in order. Raise an explicit error if no registry
+can be established instead of walking a null list. Preserve module lists
+and the configuration listener. Save As now uses one local type container
+for an extension pair and requests neither extension for a suppressed
+format warning. No provider or mutable configuration is cached globally.
+
+Keep termination notification active throughout the detector lifetime.
+Detach from the same Desktop that received the registration. Keep the
+cancellation flag on the listener so a late notification cannot write
+through a dangling detector pointer. No new service or registry entry.
+
+Run python3 -IB check-filter-requests251.py SRC and the 686 host checks.
+The generated matcher comparison and warning fixture passed 264 cases,
+missing service, reentry, retry and cancellation using host adapters.
+The combined paragraph check and 78 simulated paired routes passed.
+The new fltfnc and guisaveas controls both use the 508 private headers.
+The actual SPARC build and runtime comparison remain outstanding.
