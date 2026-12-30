@@ -90,7 +90,12 @@ def interface(old,new,changed):
     left,right = Image(old),Image(new)
     for attr in ('needed','defs','refs','weak_refs'):
         x,y = getattr(left,attr),getattr(right,attr)
-        require(x==y,('document interface',attr,old,new,x-y,y-x))
+        # Removing the mapper deque removes this pool's last memmove
+        # reference. Require exactly that import delta in all three modes.
+        if changed and old.name==new.name==pool and attr=='refs':
+            require(x-y=={'memmove'} and not y-x, ('locale imports',old,new,x-y,y-x))
+        else:
+            require(x==y,('document interface',attr,old,new,x-y,y-x))
     if changed:
         require(a.bytes('.text')!=b.bytes('.text'),('stale document code',new))
 

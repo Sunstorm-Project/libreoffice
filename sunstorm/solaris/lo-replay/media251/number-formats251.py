@@ -40,7 +40,10 @@ def header(text):
 
 
 def formats(text):
-    text = once(text, '#include <numberformatcode.hxx>', '#include "numberformatcode.hxx"')
+    # The inline FIFO instantiates Sequence<FormatElement> earlier than
+    # deque. Give GCC the public type before it chooses cache visibility.
+    text = once(text, '#include <numberformatcode.hxx>',
+                '#include <com/sun/star/i18n/FormatElement.hpp>\n#include "numberformatcode.hxx"')
     text = once(text, '#include <comphelper/sequence.hxx>', '#include <algorithm>')
     text = once(text, '''    for (const FormatElementCacheItem& item : m_aFormatElementCache)
     {
