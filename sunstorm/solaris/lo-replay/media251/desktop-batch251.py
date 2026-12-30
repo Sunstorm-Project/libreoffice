@@ -17,7 +17,7 @@ font_tags = runpy.run_path(str(here/'font-tags251.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -35,8 +35,8 @@ xml = runpy.run_path(str(here/'xml-scopes251.py'))
 languages = runpy.run_path(str(here/'desktop-languages251.py'))
 original_sources = {languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
-unchanged = {'fontcache', 'loadenv', 'pathoptions'}
+changed = original_units | {'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+unchanged = {'fontcache', 'pathoptions'}
 
 
 def unit_key(stem, file):
@@ -164,7 +164,7 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='a11eb6b3a7f362bdd34219ced4f1b22b75ada7e1005b6903d4e62074cc0373f6':
+    if sha256(manifest.encode()).hexdigest()!='c5e3915360fb133faa0530b9fd06fea96338438eba4ceeb6ab1dab8fe03bf324':
         raise ValueError('desktop control set differs from 508')
 
 

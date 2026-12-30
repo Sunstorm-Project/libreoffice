@@ -49,6 +49,26 @@ def compare_recovery(out,root):
         subprocess.run([root/'recovery'],check=True)
 
 
+def compare_loader(out,root):
+    unit = 'changed/framework/source/loadenv/loadenv.cxx'
+    old,new = [(out/mode/unit).read_text() for mode in ('control','trial')]
+    transform = runpy.run_path(str(here/'load-arguments251.py'))['transform']
+    assert new==transform(old)
+    assert old.count('comphelper::SequenceAsHashMap')==14
+    assert new.count('comphelper::SequenceAsHashMap')==3
+    assert new.count('providerValue251(')==7
+    for call in ('getByName(', 'createInstanceWithContext(', 'xModel->getArgs()',
+                 'xSet->nextElement()', 'xDetect->queryTypeByDescriptor('):
+        assert new.count(call)==old.count(call)>0
+    code = new[new.index('template<typename Rows, typename T>'):new.index('comphelper::SequenceAsHashMap addModelArgs(')]
+    fixture=root/'loader.cxx'
+    fixture.write_text((here/'check-load-arguments251.cxx').read_text().replace('@READERS@',code))
+    subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-O1',
+                    '-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                    fixture,'-o',root/'loader'],check=True)
+    subprocess.run([root/'loader'],check=True)
+
+
 def compare_defaults(out,root):
     files = {}
     for name,transform in ops['defaults']['units'].items():
@@ -163,6 +183,7 @@ with TemporaryDirectory() as tmp:
     out = root/'batch'
     units = ops['sources'](src,root/'original/media251',out,archive)
     compare_recovery(out,root)
+    compare_loader(out,root)
     compare_defaults(out,root)
     compare_paths(out,root)
     # Captured gbuild recipes use the builder's mount points.
@@ -172,6 +193,7 @@ with TemporaryDirectory() as tmp:
     profile.mkdir()
     names = [line.split()[0] for line in (here/'desktop-overlay251.list').read_text().splitlines()]
     names.extend('objects/'+unit+'.o' for unit in (here/'desktop-o2251.list').read_text().splitlines())
+    names.append('objects/framework/source/loadenv/loadenv.o')
     names.append('objects/framework/source/services/pathsettings.o')
     names.append('objects/framework/source/services/autorecovery.o')
     names.append('objects/framework/source/services/substitutepathvars.o')
@@ -268,10 +290,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==104 and len((out/'objects.tsv').read_text().splitlines())==52
+    assert len(seen)==106 and len((out/'objects.tsv').read_text().splitlines())==53
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Fifty-two paired routes, stale control rejection and private profile copy passed')
+    print('Fifty-three paired routes, stale control rejection and private profile copy passed')

@@ -28074,3 +28074,33 @@ size nor placement measures active memory. Do not install the diagnostic
 links over a prior tree. All fixed editor addresses must be regenerated
 before packaging. The default package remains unchanged. There are no
 guest or physical results for this split.
+
+### 630 — Document loader arguments across Writer, Calc and Draw
+
+The SS2 desktop recipe now includes framework/source/loadenv/loadenv.o
+in the verified control and trial set. Its archived profile 508 object
+has SHA-256 7b5b81c8121ec8f4602a4d9f14ba9424144f793a79209000f1a396ad10966c34.
+Adding that path and digest to the sorted 52-row control list gives
+c5e3915360fb133faa0530b9fd06fea96338438eba4ceeb6ab1dab8fe03bf324.
+Preflight initially rejected the private UNO header inventory. The
+archived narrow desktop contains this object and the corrected routing
+reproduced the control exactly.
+
+Use check-desktop-batch251.py SOURCE images_colibre.zip for host checks.
+The generated reader accepts both NamedValue and PropertyValue sequences.
+The sanitizer fixture exercised empty and invalid replies, missing fields,
+case, duplicate keys, wrong types, void values and explicit false. The
+full host batch checked 53 paired routes and stale control rejection.
+The SPARC cross-build used desktop-batch251.py with the suite-batch251.py
+desktop arguments in a private build directory. All 52 prior pairs in
+objects.tsv matched 626. The new loader trial object has SHA-256
+b9b7689ad5f859e4b71e820e97b76f5fad54e24a3fa8e36df3b415739d30f619.
+
+Eleven temporary map construction sites are gone across model attachment,
+URL classification, provider replies, frame reuse and bookmark dispatch.
+These sites run on different branches. The change retains the writable
+media descriptor, query order, original model arguments and explicit
+macro mode override, including void. A provider reply cannot outlive its
+lookup. No filter or loader selection is cached across callbacks.
+The host fixture does not exercise a live UNO provider. Integrated links,
+64 MiB functional checks and working-set measurements are still pending.

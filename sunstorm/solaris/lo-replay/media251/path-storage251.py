@@ -1,6 +1,7 @@
 """Compact the two sides of the office path service in an isolated source tree."""
 from pathlib import Path
 import sys
+import runpy
 
 options = Path('unotools/source/config/pathoptions.cxx')
 settings = Path('framework/source/services/pathsettings.cxx')
@@ -627,8 +628,9 @@ if __name__ == '__main__':
     src, out = map(Path, sys.argv[1:])
     if src.resolve() == out.resolve():
         raise ValueError('use a separate output tree')
+    loader = runpy.run_path(str(Path(__file__).with_name('load-arguments251.py')))['transform']
     files = {path: transform((src/path).read_text()) for path, transform in
-             ((options, compact_options), (settings, lambda text: compact_settings(text, src)), (loadenv, skip_unused_handler))}
+             ((options, compact_options), (settings, lambda text: compact_settings(text, src)), (loadenv, lambda text: loader(skip_unused_handler(text))))}
     for path, contents in files.items():
         (out/path).parent.mkdir(parents=True, exist_ok=True)
         (out/path).write_text(contents)
