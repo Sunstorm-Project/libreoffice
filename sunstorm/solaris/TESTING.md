@@ -28558,3 +28558,40 @@ theme invalidation, aliases, duplicates and non-UNO URLs were exercised.
 These are host object and path checks. The graphics backend, disposal,
 integrated package, actual screen output and target memory still require
 verification. One image entry does not imply one decoded bitmap.
+
+### 642 — Bind stock icon membership to the live command catalog
+
+The module image manager resolves the configured module through the
+existing UNO call. Only the local ConfigurationAccess_UICommand can
+supply its immutable catalog. The generic list uses the exact built-in
+UICommandDescription type, the same en-US and SST251_COMMANDS gates and
+the shared GenericCommands table. Other providers still own enumeration
+and its exceptions. Do not combine generic and module icon flags.
+Duplicate keys must agree on icon membership as well as rotation and
+mirroring. Explicit enumeration builds the ordered vector on demand.
+
+Generate the table with command-table251.py on the staged share/registry.
+The table SHA256 is edcb9ac0137788700285c58cf0e17672821714148496c2bd499a3da6c258356e.
+Use it as the third argument to check-desktop-batch251.py after the
+source tree and Colibre archive. desktop-batch251.py accepts the same
+file via --command-table. The builder default is the pinned copy at
+/out/media251/command-table251.inc. suite-stage251.py regenerates the
+table from the installed registry and checks its digest. The 637 registry
+passed. Changing one Writer icon flag in a private copy was rejected.
+
+Both the host routing check and all 57 SPARC control reproductions passed.
+Compared with 641 the changes are command-index251, CommandImageResolver,
+imagemanagerimpl and imagemanager. Rebuild both consumers of the private
+resolver header. When rebinding the document image manager, release the
+old bitmap and image folder references before opening the new storage.
+
+Run the check-command-index251.cxx sanitizer check as in the earlier
+command index procedure and check-command-images251.py as in 641.
+All 2,231 catalog records and 5,196 merged flag triples passed. For the
+four shipped lists the host fixture observed zero full list reads and
+one image entry on first use. The command name vectors remained empty
+until enumeration. All 9,864 icon URLs and the explicit enumeration order
+matched. The external provider fixture retained its own list. The fixture
+uses provider and graphics doubles. Integrated linking, live provider
+overrides, storage rebinding, rendering, CPU and resident memory on
+Solaris still need verification.

@@ -36,9 +36,11 @@ languages = runpy.run_path(str(here/'desktop-languages251.py'))
 dictionary = runpy.run_path(str(here/'dictionary-demand251.py'))
 icons = runpy.run_path(str(here/'command-images251.py'))
 image_stem = icons['manager']
-original_sources = {image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
+wrapper_stem = icons['wrapper']
+command_unit = icons['native']
+original_sources = {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
 
 
@@ -46,7 +48,9 @@ def unit_key(stem, file):
     # The SFX application and desktop application both compile app.cxx.
     if Path(stem).name in original_units and stem+'.cxx' not in original_sources:
         return stem
-    return form_unit if stem=='-' and file==form_unit+'.cxx' else Path(stem).name
+    if stem == '-' and file in (form_unit+'.cxx', command_unit+'.cxx'):
+        return Path(file).stem
+    return Path(stem).name
 
 
 def forms(src, recipes, generated):
@@ -86,7 +90,7 @@ def forms(src, recipes, generated):
     return len(seen)-1
 
 
-def sources(src, prior, out, archive):
+def sources(src, prior, out, archive, command_table):
     if digest(archive)!=archive_digest:
         raise ValueError('Colibre input mismatch')
     out.mkdir()
@@ -107,7 +111,7 @@ def sources(src, prior, out, archive):
             stream.write(runpy.run_path(str(recipes/'dispatch-work251.py'))['items']((src/items).read_text()))
         xml['apply'](src,root,control=mode=='control')
         constructors['apply'](src,root/'changed',control=mode=='control')
-        icons['apply'](src,root/'changed',control=mode=='control')
+        icons['apply'](src,root/'changed',mode=='control',command_table)
         defaults['apply'](src,root/'changed',control=mode=='control')
         dictionary['apply'](src,root,control=mode=='control')
         languages['apply'](src,root/'changed',control=mode=='control')
@@ -154,11 +158,12 @@ def sources(src, prior, out, archive):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+10+form_headers:
+    if units.keys()!=changed|unchanged or len(files)!=len(units)+15+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
     headers.update(Path('sources')/f for f in ('motif-builder251.hxx','owned251.hxx','message-model251.inc','owned-adapters251.inc'))
+    headers.add(Path('changed')/icons['resolver'].with_suffix('.hxx'))
     headers.add(xml['header'])
     headers.add(dictionary['header'])
     if delta!={units[k] for k in changed-{form_unit}}|headers:
@@ -170,18 +175,18 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='5079780be827e1ce02830ec4ce3aaae26d8b9e1fb7f03f8326f908901719c8b9':
+    if sha256(manifest.encode()).hexdigest()!='5864ea0f82a3c81ee90ab5f447036b0668be57d513e4b50006901078ba40a72d':
         raise ValueError('desktop control set differs from 508')
 
 
 print_stem = 'vcl/source/gdi/print3'
-stock = xml['stock'] | {print_stem, image_stem}
+stock = xml['stock'] | {print_stem, image_stem, wrapper_stem}
 
 
 def desktop_inventory(profile):
     units = xml['inventory'](desktop,profile)
     fixed = desktop['inventory'](profile)[0]
-    for stem in (print_stem, image_stem):
+    for stem in (print_stem, image_stem, wrapper_stem):
         name = 'objects/CxxObject/'+stem+'.o'
         if name not in fixed or name in units:
             raise ValueError(('review stock desktop controller', stem))
@@ -242,7 +247,8 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
         if key not in changed:
             continue
         source = Path('sources')/file if file else Path('changed')/(stem+'.cxx')
-        if source != units[key] or key in selected or (options.endswith('+split') == (stem in stock)):
+        split = stem not in stock and key != command_unit
+        if source != units[key] or key in selected or options.endswith('+split') != split:
             raise ValueError(('ambiguous profile input',name,source))
         selected[key] = name
     if selected.keys()!=changed:
@@ -252,10 +258,14 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
               for k in (icon_unit,form_unit)}
     if any(inventory[n][2]!='native+split' for n in native):
         raise ValueError('unexpected native compiler options')
-    table = xml['commands'](desktop,commands,{inventory[n][0] for n in names if n not in native}-{print_stem,image_stem},src,build)
+    if inventory[selected[command_unit]][2] != 'native':
+        raise ValueError('unexpected catalog compiler options')
+    native[selected[command_unit]] = desktop['native_flags'](src,build,'command-index')
+    table = xml['commands'](desktop,commands,{inventory[n][0] for n in names if n not in native}-{print_stem,image_stem,wrapper_stem},src,build)
     # Match stock gbuild flags from the same library. Controls must
     # reproduce both archived objects before the trial can replace them.
     for stem, sibling in ((print_stem,'vcl/source/window/printdlg'),
+                          (wrapper_stem,'framework/source/fwe/xml/menuconfiguration'),
                           (image_stem,'framework/source/fwe/xml/menuconfiguration')):
         args = table[sibling].copy()
         args[args.index('-c')+1] = str(src/(stem+'.cxx'))
@@ -269,7 +279,9 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
             obj.parent.mkdir(parents=True,exist_ok=True)
             if name in native:
                 cwd = root/'sources'
-                args = [desktop['compiler'],*native[name],'-c',inventory[name][1],'-o',str(obj),'-ffunction-sections']
+                args = [desktop['compiler'],*native[name],'-c',inventory[name][1],'-o',str(obj)]
+                if inventory[name][2].endswith('+split'):
+                    args.append('-ffunction-sections')
             else:
                 cwd = src
                 # These objects used the original gbuild source path in 508.
@@ -279,6 +291,8 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                 overlay = private/'normal' if key in private_units else None
                 args = types['command'](table,src,build,None if original else root,
                                         inventory[name],obj,overlay)
+                if mode=='trial' and key in ('imagemanager','imagemanagerimpl','CommandImageResolver'):
+                    args.extend(['-iquote',str(root/'sources')])
                 if key=='printdlg':
                     args.insert(1,'-I'+str(root/'lengths/include'))
                 # Kit diagnostics expand __FILE__ in the generated source.
@@ -325,6 +339,8 @@ if __name__=='__main__':
                         metavar=('BUILD','COMMANDS','PROFILE'))
     parser.add_argument('--private',type=lambda s:Path(s).resolve())
     parser.add_argument('--archive',required=True,type=lambda s:Path(s).resolve())
+    parser.add_argument('--command-table', type=lambda s:Path(s).resolve(),
+                        default=Path('/out/media251/command-table251.inc'))
     parser.add_argument('--jobs',type=int,default=2)
     args=parser.parse_args()
     if args.build and args.out.is_relative_to(args.build[2]):
@@ -334,7 +350,7 @@ if __name__=='__main__':
             parser.error('--build requires --private for prior UNO headers')
         verify_render_inputs(args.src,args.build[0])
         preflight(args.build[2],args.build[1],args.private)
-    units=sources(args.src,args.prior_media,args.out,args.archive)
+    units=sources(args.src,args.prior_media,args.out,args.archive,args.command_table)
     if args.build:
         rebuild(args.src,*args.build,args.out,units,args.jobs,args.private)
         verify_receipt(args.out/'objects.tsv')

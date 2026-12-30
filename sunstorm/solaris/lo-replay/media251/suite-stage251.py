@@ -16,6 +16,15 @@ require, program, audit = (stage[k] for k in ('require','program','audit'))
 digest = suite['digest']
 
 
+def verify_catalog(tree):
+    # The compiled lookup and the packaged en-US lists must describe
+    # exactly the same commands, including duplicate keys and icon flags.
+    registry = tree/'libreoffice/share/registry'
+    table = subprocess.check_output([sys.executable,'-IB',here/'command-table251.py',registry])
+    expected = runpy.run_path(str(here/'command-images251.py'))['table_hash']
+    require(sha256(table).hexdigest() == expected, 'installed command catalog differs from desktop')
+
+
 def inputs_manifest(inputs, batch, received, kit, providers=None):
     require((kit/'REVISION').read_bytes()==(received/'REVISION').read_bytes()
             and (received/'inputs.tsv').read_text().splitlines()[0].split('\t')[0]
@@ -133,6 +142,7 @@ def assemble(kit, received, inputs, dest, wait_service, bundle=None):
                 'cfec6de15574c9d4f72b70dd324be76875cb7c9cf1ca8854c62c12a28d7d1967')),
                 'startup audit differs from build kit')
         runpy.run_path(str(verifier))['staged'](kit,received/'startup',inputs,final/'tree',providers=providers)
+        verify_catalog(final/'tree')
         subprocess.run([sys.executable,'-IB',here/'check-launch251.py',final/'tree'],check=True)
         runpy.run_path(str(here/'check-shared-classes251.py'))['verify'](
             root/'preclass',root/'shared',*sdk,desktop_records=True,

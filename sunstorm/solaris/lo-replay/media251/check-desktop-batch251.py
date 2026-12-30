@@ -164,6 +164,7 @@ here = Path(__file__).resolve().parent
 ops = runpy.run_path(str(here/'desktop-batch251.py'))
 src = Path(sys.argv[1]).resolve()
 archive = Path(sys.argv[2]).resolve()
+table = Path(sys.argv[3]).resolve()
 base = '3a18629d60e8b36820f62a896539eed28528bb6e'
 with TemporaryDirectory() as tmp:
     root = Path(tmp)
@@ -175,13 +176,13 @@ with TemporaryDirectory() as tmp:
     invalid = root/'other.zip'
     invalid.write_bytes(b'wrong archive')
     try:
-        ops['sources'](src,root/'original/media251',root/'invalid',invalid)
+        ops['sources'](src,root/'original/media251',root/'invalid',invalid,table)
     except ValueError as exc:
         assert 'Colibre input mismatch' in str(exc)
     else:
         raise AssertionError('accepted wrong Colibre ZIP')
     out = root/'batch'
-    units = ops['sources'](src,root/'original/media251',out,archive)
+    units = ops['sources'](src,root/'original/media251',out,archive,table)
     compare_recovery(out,root)
     compare_loader(out,root)
     compare_defaults(out,root)
@@ -201,7 +202,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in (ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
+    for path in (ops['wrapper_stem']+'.cxx',ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
         obj = ('objects/CxxObject/' if path[:-4] in ops['stock'] else 'objects/')+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
@@ -241,7 +242,7 @@ with TemporaryDirectory() as tmp:
         assert mappings == ([expected] if mode=='trial' and key in ('print3','printdlg','genprnpsp','langtab','lokhelper','graphichelper','StylesPreviewWindow','xmlexp','tablestylesparser','zformat',
                 'cairopixelprocessor2d','dlistimp','iprcache','EnumContext','fontcharmap','DocWindow','ITiledRenderable') else [])
         assert ('-I'+str(out/mode/'lengths/include') in args)==(key=='printdlg')
-        assert args.count('-ffunction-sections')==int(not stock)
+        assert args.count('-ffunction-sections')==int(not stock and key!=ops['command_unit'])
         assert ('-I'+str(out/mode/'reader') in args)==(
             mode=='trial' and key in {Path(k).name for k in xml['stems']})
         for folder,public in [('inline',build_src/'include'),
@@ -251,7 +252,10 @@ with TemporaryDirectory() as tmp:
                 assert args.index(flag)+1==args.index('-I'+str(public))
             else:
                 assert flag not in args
-        if key==ops['icon_unit']:
+        if key==ops['command_unit']:
+            assert kwargs['cwd']==out/mode/'sources' and source.name=='command-index251.cxx'
+            source=out/mode/units[key]
+        elif key==ops['icon_unit']:
             assert kwargs['cwd']==out/mode/'sources' and source.name=='ImplImageTree251.cxx'
             assert '-I/src/vcl/source/image' in args
             source = kwargs['cwd']/'icon-index251.hxx'
@@ -277,7 +281,7 @@ with TemporaryDirectory() as tmp:
     prior = stale.read_bytes()
     stale.write_bytes(b'stale')
     fresh = root/'fresh'
-    ops['sources'](src,root/'original/media251',fresh,archive)
+    ops['sources'](src,root/'original/media251',fresh,archive,table)
     with patch('subprocess.run',route):
         try:
             ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
@@ -290,10 +294,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==110 and len((out/'objects.tsv').read_text().splitlines())==55
+    assert len(seen)==114 and len((out/'objects.tsv').read_text().splitlines())==57
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Fifty-five paired routes, stale control rejection and private profile copy passed')
+    print('Fifty-seven paired routes, stale control rejection and private profile copy passed')

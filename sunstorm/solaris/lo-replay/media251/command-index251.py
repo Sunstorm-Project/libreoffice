@@ -55,7 +55,7 @@ def catalog(source):
             flags = int(popup) + 2*int(experimental)
             payload = b'\0'.join(fields)+b'\0'
             # List membership must agree across duplicate command keys.
-            mask = int(props) & 6
+            mask = int(props) & 7
             if transforms.setdefault(key, mask) != mask:
                 raise ValueError(('ambiguous command image flags', key))
             first.setdefault(key, len(entries))
