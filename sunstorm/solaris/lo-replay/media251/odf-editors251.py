@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Rebuild native ODF import with the exact private UNO headers of the editor links."""
+"""Rebuild native ODF streams against their recorded editor inputs."""
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
@@ -11,30 +11,73 @@ import sys
 here = Path(__file__).resolve().parent
 ops = runpy.run_path(str(here.parent/'odf-services.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
-units = {module: module+'/source/filter/xml/'+stem
+streams = runpy.run_path(str(here/'calc-streams251.py'))
+tables = runpy.run_path(str(here/'writer-streams251.py'))
+reader = 'sc/source/filter/xml/xmlimprt'
+writer = 'sc/source/filter/xml/xmlexprt'
+units = {module: (module+'/source/filter/xml/'+stem,)
          for module, (_, _, stem, _, _) in ops['editors'].items()}
+units['sc'] += (reader,writer)
+units['sw'] += tuple(tables['units'])
+item_reader = 'sw/source/filter/xml/xmlitemi'
+fixed = Path('/tmp/import249.RoippDLr/fixed')
+
+
+def original(private, stem):
+    if stem == reader:
+        return fixed/'xmlimprt.o'
+    if stem == item_reader:
+        return Path('/tmp/check/workdir/CxxObject')/(stem+'.o')
+    return private/'trial'/(stem+'.o')
+
+
+def replacements(module, output, private):
+    return [(original(private,stem),output/'trial'/(stem+'.o')) for stem in units[module]]
 
 
 def compile_editors(output, private):
     src, build = Path('/src'), Path('/tmp/check')
     output.mkdir()
-    table = types['desktop']['recipes'](set(units.values()), src, build, output/'commands', units)
+    stems = [stem for group in units.values() for stem in group]
+    table = types['desktop']['recipes'](set(stems), src, build, output/'commands', units)
     for path, text in ops['generate'](src).items():
         if path.parts[0] in units:
+            if path.stem=='xmlwrap':
+                text = streams['wrapper'](text)
             target = output/'changed'/path
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open('x') as stream:
                 stream.write(text)
 
-    def compile_pair(module):
-        stem = units[module]
-        unit = (stem, None, 'stock+split' if module == 'sd' else 'stock')
-        prior = private/'trial'/(stem+'.o')
+    for path,text in tables['generate'](src).items():
+        with (output/'changed'/path).open('x') as stream:
+            stream.write(text)
+
+    # Retain the 249 deferred formula error compiler in both builds. This
+    # unit predates the private headers. Recreate its input from source.
+    prior_src = output/'prior'
+    runpy.run_path(str(here/'calc-import251.py'))['generate'](src,prior_src)
+    if (prior_src/'xmlimprt.cxx').read_bytes() != (fixed/'xmlimprt.cxx').read_bytes():
+        raise ValueError('review Calc 249 source')
+    for stem,source,adapt in [(reader,prior_src/'xmlimprt.cxx',streams['reader']),
+                              (writer,src/(writer+'.cxx'),streams['writer'])]:
+        with (output/'changed'/(stem+'.cxx')).open('x') as stream:
+            stream.write(adapt(source.read_text()))
+
+    def compile_pair(stem):
+        module = stem.split('/')[0]
+        split = module=='sd' or stem in (reader,writer,'sw/source/filter/xml/xmlimp')
+        unit = (stem, None, 'stock+split' if split else 'stock')
+        prior = original(private,stem)
         hashes = [sha256(prior.read_bytes()).hexdigest()]
         for mode in ['control','trial']:
             new = output/mode/(stem+'.o')
             new.parent.mkdir(parents=True,exist_ok=True)
-            flags = types['command'](table,src,build,None,unit,new,private/'normal')
+            overlay = None if stem in (reader,item_reader) else private/'normal'
+            flags = types['command'](table,src,build,None,unit,new,overlay)
+            if stem==reader:
+                flags[flags.index('-c')+1] = str(fixed/'xmlimprt.cxx')
+                flags.append('-I'+str((src/stem).parent))
             if mode == 'trial':
                 changed = output/'changed'
                 flags[flags.index('-c')+1] = str(changed/(stem+'.cxx'))
@@ -47,24 +90,27 @@ def compile_editors(output, private):
         return '\t'.join([stem,*hashes])+'\n'
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        (output/'objects.tsv').write_text(''.join(pool.map(compile_pair,units)))
+        (output/'objects.tsv').write_text(''.join(pool.map(compile_pair,stems)))
 
 
 def substitute(module, active, output, private):
     name = 'lib'+module+'lo.so'
-    obj = units[module]+'.o'
-    old, new = private/'trial'/obj, output/'trial'/obj
-    if old.read_bytes() != (output/'control'/obj).read_bytes() or old.read_bytes()==new.read_bytes():
-        raise ValueError(('stale ODF object',obj))
+    pairs = replacements(module,output,private)
+    for old,new in pairs:
+        control = output/'control'/new.relative_to(output/'trial')
+        if old.read_bytes()!=control.read_bytes() or old.read_bytes()==new.read_bytes():
+            raise ValueError(('stale ODF object',old))
     folder = output/'links'/module
     folder.mkdir(parents=True)
     for suffix, boundary in [('.list', r'(?=\s|$)'), ('.ld', r'(?=\s*\()')]:
         path = name+suffix
         text = (active/path).read_text()
-        changed, count = re.subn(r'(?<!\S)'+re.escape(str(old))+boundary,lambda _:str(new),text)
-        if not count or (suffix=='.list' and count!=1) or str(old) in changed or str(new) in text:
-            raise ValueError(('review ODF object placement',path,count))
-        (folder/path).write_text(changed)
+        for old,new in pairs:
+            changed, count = re.subn(r'(?<!\S)'+re.escape(str(old))+boundary,lambda _:str(new),text)
+            if not count or (suffix=='.list' and count!=1) or str(old) in changed or str(new) in text:
+                raise ValueError(('review ODF object placement',path,old,count))
+            text = changed
+        (folder/path).write_text(text)
     return folder
 
 

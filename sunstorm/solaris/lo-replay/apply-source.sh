@@ -39,6 +39,9 @@ apply package-buffers
 apply xml-stream
 apply xml-output
 apply odf-services
+apply media251/calc-streams251
+apply media251/draw-streams251
+apply media251/writer-streams251
 apply payload-storage
 
 # Writer, Calc and Draw data

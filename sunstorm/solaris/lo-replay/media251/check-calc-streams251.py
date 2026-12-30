@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Exercise the generated Calc style lifetimes using stand-in mapper constructors."""
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+
+api = runpy.run_path(str(Path(__file__).with_name('calc-streams251.py')))
+src = Path(sys.argv[1])
+xml = src/'sc/source/filter/xml'
+old = (xml/'xmlimprt.cxx').read_text()
+reader = api['reader'](old)
+exp = (xml/'xmlexprt.cxx').read_text()
+writer = api['writer'](exp)
+assert old.count('new XMLTableStylesContext(')==reader.count('new XMLTableStylesContext(')==1
+assert reader.count('new XMLPropertySetMapper(')==4
+ctor = reader[reader.index('ScXMLImport::ScXMLImport('):reader.index('ScXMLImport::~ScXMLImport()')]
+assert 'new XMLPropertySetMapper(' not in ctor and 'new XMLScPropHdlFactory' not in ctor
+assert 'new ScMyStylesImportHelper' in ctor
+assert writer.count('new XMLPropertySetMapper(')==exp.count('new XMLPropertySetMapper(')
+assert writer.index('const auto stream = getExportFlags()') < writer.index('new XMLScPropHdlFactory')
+assert writer.count('if (xScPropHdlFactory.is())')==2
+for call in ('CollectSharedData(nTableCount, nShapesCount);','pDoc->CreateAllNoteCaptions();',
+             'pChangeTrackingExportHelper->CollectAndWriteChanges();',
+             'pChangeTrackingExportHelper->CollectAutoStyles();'):
+    assert exp.count(call)==writer.count(call)>0,call
+wrapper = api['wrapper']((xml/'xmlwrap.cxx').read_text())
+assert wrapper.index('rDoc.CreateAllNoteCaptions();') < wrapper.index('if (rDoc.GetDrawLayer())') < wrapper.index('xDPS->getDrawPages()')
+assert wrapper.count('xmloff::FixZOrder(')==1
+assert writer.index('pSharedData.reset(new ScMySharedData(nTableCount));') < writer.index('if (pDoc && !pDoc->GetDrawLayer()') < writer.index('xDrawPageSupplier->getDrawPage()')
+assert writer.count('typeid(ScModelObj)')==2
+for change, text in [(api['reader'],reader),(api['writer'],writer),(api['wrapper'],wrapper)]:
+    try:
+        change(text)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('duplicate transformation')
+group = reader[reader.index('    if (!xTableStylesPropertySetMapper.is())'):
+               reader.index('    SvXMLImportContext* pContext = new XMLTableStylesContext(')]
+gate = writer[writer.index('    const auto stream = getExportFlags()'):
+              writer.index('    pCellStyles.reset( new ScFormatRangeStyles() );')]
+header = (src/'include/xmloff/xmlexp.hxx').read_text()
+flags = header[header.index('enum class SvXMLExportFlags'):].split('};',1)[0].replace('enum class','enum')+'};'
+code = """
+#include <cassert>
+#include <memory>
+"""+flags+"""
+int maps = 0, factories = 0, fail = 0;
+struct XMLScPropHdlFactory { XMLScPropHdlFactory(){ ++factories; } };
+template<typename T> struct Ref {
+    std::shared_ptr<T> value;
+    bool is() const { return bool(value); }
+    void operator=(T* p) { value.reset(p); }
+};
+enum { aXMLScCellStylesProperties, aXMLScColumnStylesProperties,
+       aXMLScRowStylesImportProperties, aXMLScTableStylesImportProperties };
+struct XMLPropertySetMapper {
+    XMLPropertySetMapper(int id, const Ref<XMLScPropHdlFactory>& f, bool exporting) {
+        assert(f.is() && !exporting && id==maps%4);
+        if (++maps==fail) throw fail;
+    }
+};
+struct Reader {
+    Ref<XMLScPropHdlFactory> xScPropHdlFactory;
+    Ref<XMLPropertySetMapper> xCellStylesPropertySetMapper, xColumnStylesPropertySetMapper,
+        xRowStylesPropertySetMapper, xTableStylesPropertySetMapper;
+    void styles() {
+"""+group+"""
+    }
+};
+int builds = 0;
+void start(int flags) {
+    auto getExportFlags = [flags]{return flags;};
+"""+gate+"""
+    ++builds;
+}
+int main(){
+    Reader reader;
+    assert(!maps && !factories);
+    reader.styles();
+    reader.styles();
+    assert(maps==4 && factories==1);
+    for (int k=1;k<=4;k++) {
+        Reader retry;
+        maps=0;
+        fail=k;
+        try { retry.styles(); assert(false); } catch (int n) { assert(n==k); }
+        maps=fail=0;
+        retry.styles();
+        retry.styles();
+        assert(maps==4);
+    }
+    for(int i=0;i<65536;++i) {
+        builds=0;
+        start(i);
+        int stream=i&~0x8400;
+        assert(builds==(stream!=1 && stream!=64));
+    }
+}
+"""
+with tempfile.TemporaryDirectory() as folder:
+    binary = Path(folder)/'streams'
+    subprocess.run(['c++','-x','c++','-std=c++17','-Wall','-Wextra','-Werror','-','-o',binary],
+                   input=code,text=True,check=True)
+    subprocess.run([binary],check=True)
+print('Calc stream gates, first and repeat styles, four failure positions and retry passed')

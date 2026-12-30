@@ -102,8 +102,8 @@ def relink(active, work, tables, visible, hint, runtime, streams):
                 reference = writer/'engine-links' if module=='sw' else streams
                 expected = (reference/mode/module/'streams.ld').read_text()
                 if label == 'candidate':
-                    unit = overlays['units'][module]+'.[o]'
-                    expected = expected.replace(str(private/'trial'/unit),str(odf/'trial'/unit))
+                    for prior,trial in overlays['replacements'](module,odf,private):
+                        expected = expected.replace(str(prior)[:-1]+'[o]',str(trial)[:-1]+'[o]')
                 require(script.read_text()==expected,
                         ('constructor ownership changed',module,label,mode))
                 after = link(folder,['-Wl,-T,'+str(script)])
