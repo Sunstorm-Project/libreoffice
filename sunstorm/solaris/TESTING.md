@@ -30328,3 +30328,43 @@ missing service, reentry, retry and cancellation using host adapters.
 The combined paragraph check and 78 simulated paired routes passed.
 The new fltfnc and guisaveas controls both use the 508 private headers.
 The actual SPARC build and runtime comparison remain outstanding.
+
+### 688. Desktop placement and private AutoCorrect header
+
+The SPARC control compile exposed a missing declaration in impedit2.
+Copy the generated editeng/acorrcfg.hxx with the source on both sides.
+The route check now requires the header ahead of the private inline tree
+and matches its declaration with the EditEngine call.
+
+At a4fd0d00e the SPARC build reproduced all 74 earlier desktop object
+pairs and the complete editor receipt. The four additional pairs cover
+impedit2, scriptchangescanner, fltfnc and guisaveas. All 78 pairs passed.
+Placement checked 73920 contributions and 12963 strong destinations
+plus weak symbols. The independent provider link reproduced the prior
+libsofficeapp.so and all 21 libsst libraries byte for byte. The executable
+changed as expected. The separate filter library still needs the suite build.
+
+Desktop object receipt SHA-256
+dc853e1bf0433592c74e0bf0ba5814da265bbd77c89cbd0ba87ff2048cdd841e
+
+Pooled trial executable SHA-256 before provider separation
+fc975c124edec6ddc47504351dff9e77e35f2f96a5d564aecd1c4ecacf84950a
+
+### 689. Integrated paragraph and filter build
+
+Build the 688 revision with the refreshed placement and service tracing.
+Kit 83 and the independent links agree on both desktop executables,
+all 78 pairs, editor objects, the split executable and 21 provider libraries.
+Compared with 685, the document receipt changes only libfilterconfiglo.so
+in the library copy and all four runtime variants. Each variant has
+different code with identical dependencies, symbol sets and ABI.
+The host checks matched eleven staged binaries, the class ABI and
+placement peers. Provider ownership, registry routing, fourteen rejection
+cases, service bootstrap, mounted library lists and page intervals passed.
+
+The final package retains all 3247 paths. Of 66 changed files, 65 are
+shared libraries. Only libfilterconfiglo.so among them changes .text.
+The executable also changed. Final SHA256SUMS digest
+fbeca4c7dc198ffe2826ee44485ae6b28747245f035d6460ac54e89488fe6b19
+
+No guest was launched for this batch. No new RAM or paging measurement.
