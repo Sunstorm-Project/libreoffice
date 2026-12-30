@@ -12,9 +12,28 @@ cd "$5"
 w=/tmp/check/workdir_for_build
 lib=/tmp/check/instdir_for_build/program
 export LD_LIBRARY_PATH="$lib" UBSAN_OPTIONS=halt_on_error=1
-python3 -IB - "$m" <<'PYTHON'
+python3 -IB - "$m" "$registry" <<'PYTHON'
 from pathlib import Path
 import runpy, sys
+import xml.etree.ElementTree as ET
+
+# Derive ranges independently of the generated service bank. Splitting a
+# component changes its boundaries without changing implementation order.
+ends = []
+count = 0
+for part in ('services.rdb','services/services.rdb'):
+    for component in ET.parse(Path(sys.argv[2])/part).getroot():
+        if not len(component):
+            raise ValueError(('empty installed component',component.attrib))
+        count += len(component)
+        ends.append(str(count))
+    if part == 'services.rdb' and (len(ends),count) != (9,32):
+        raise ValueError('review URE bootstrap')
+if count != 871:
+    raise ValueError('review installed service inventory')
+Path('component-ends.hxx').write_text(
+    'constexpr std::size_t componentEnds251[] = {' + ','.join(ends) + '};')
+
 runpy.run_path(str(Path(sys.argv[1])/'xml-reader251.py'))['generate'](Path('/src'),Path('reader'))
 PYTHON
 for mode in old new; do

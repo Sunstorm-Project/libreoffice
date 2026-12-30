@@ -28036,3 +28036,41 @@ copying. Removed all five stopped private disks and the installation ISO.
     19cae3c5a875185a146aba1889903a62aaa03503fb156769d79861217f3ba916
     d4fd08170dd5ae51e898847c9b88b242ef55f31bb2f90fd629a8dedf586806e2
     e7be8fe1ae218c5508ee3e2d7bd04c3c0ce0e13f5baa895cf12cf46452d3bb5a
+
+### 628–629 — Optional UNO providers, development links only
+
+The split uses the ordered, pooled desktop from 626. Run
+`bash provider-split251.sh ORDERED PROGRAM SDK_USR RUNTIME OUT` in the
+cross-builder with a fresh output directory. The plan identifies the
+entire object that owns each constructor. The linker removes those objects
+from the executable and the placement script. The job and extension
+objects also define shared UNO type identities. Retain the reachable
+interface sections in the desktop. Keep the legacy SAX parser in place
+because its vtable was shared. The XML transformation preserves the
+registration sequence, splitting adjacent runs when the owner changes.
+
+Use the new office registry together with the unchanged URE services.rdb
+as the program input to registry-unwind251.sh. The generated origin table
+depends on both files. Verify with service-bank251.py and compare the two
+actual service manager sources with check-service-xml251.sh. The previous
+test stopped on the hard-coded 131 groups. The independent XML traversal
+now checks the end of every group. There are 9 URE and 148 office groups,
+152 deferred origins, 871 implementations and 1,963 registration entries.
+The sanitizer run matched provider dumps, overrides, duplicate and malformed
+inputs, missing files, singleton discovery, repeated opens and retirement.
+
+Run `python3 -IB check-provider-split251.py BEFORE_PROGRAM PROGRAM SDK_LIB ...`
+on the host to compare ownership, installed registrations, helper tables,
+desktop bindings and dependency scope. The diagnostic link has 21
+constructors in 13 libraries and 281 retained. The 247 office images and
+16 SDK dependencies passed the strong import check. No other packaged
+image referred directly to the moved constructors, eight relocated weak
+cache symbols or three newly visible weak definitions. This does not
+establish compatibility for external callers of the old module exports.
+
+The raw executable decreased from 49,060,352 to 48,725,120 bytes. Pages
+targeted by executable relocations increased from 56 to 58. Neither file
+size nor placement measures active memory. Do not install the diagnostic
+links over a prior tree. All fixed editor addresses must be regenerated
+before packaging. The default package remains unchanged. There are no
+guest or physical results for this split.

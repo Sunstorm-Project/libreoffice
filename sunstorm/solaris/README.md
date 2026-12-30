@@ -27,7 +27,18 @@ and print resources when their last user finishes. Never unload code while
 objects, callbacks or worker threads can still reference it. Preserve
 feature availability, trust checks and missing-provider errors.
 
-Evaluate substantial changes together against the same workload. Measure
+Use a 64 MiB SS2 guest for development, debugging and functional checks.
+Work across the architecture in large integrated batches. Start with
+the link between the main executable and optional UNO providers. Trace
+their incoming references, keep shared helpers available and move whole
+providers behind first-use boundaries. Aim for a reduction measured in
+MiB of active working set. A smaller file or fewer modeled page misses
+alone cannot demonstrate that reduction.
+
+Reserve the 16 MiB guest for qualification after substantial architectural
+work across these areas. Avoid rerunning the pressure workload for
+individual optimizations. Evaluate the integrated changes together
+against the same workload and retain the original acceptance checks. Measure
 time to editable display, first and repeated edits, scrolling, save and
 reopen, rendering accuracy, CPU, resident memory, rereads and swap.
 Compare unused, first-use and repeat-use paths and measure what remains

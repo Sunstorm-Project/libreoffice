@@ -15,7 +15,10 @@ void emit(OUString const& text) {
     std::printf("%d:", bytes.getLength());
     std::fwrite(bytes.getStr(), 1, bytes.getLength(), stdout);
 }
-// The two packaged registries have 9 and 122 nonempty components.
+#include "component-ends.hxx"
+// Three Python loaders and the i18npool and svt prefixed factories
+// require explicit origins. The other stock URLs should stay deferred.
+constexpr auto deferredCount251 = std::size(componentEnds251) - 5;
 // Compare every row to its XML registration in the ordinary output dump.
 template<class Registry>
 void verifyComponents251(Registry const& catalog) {
@@ -26,12 +29,13 @@ void verifyComponents251(Registry const& catalog) {
                 assert(group.pending.isEmpty() == group.origin.is());
                 pending += !group.pending.isEmpty();
             }
-            assert(pending==126);
+            assert(pending==deferredCount251);
         }
-        assert(catalog.components.size()==131);
+        assert(catalog.components.size()==std::size(componentEnds251));
         assert(catalog.components[8].end==32);
-        std::size_t begin=0;
+        std::size_t begin=0, index=0;
         for (auto const& group : catalog.components) {
+            assert(group.end==componentEnds251[index++]);
             assert(group.end>begin && group.end<=catalog.rows.size());
             for (; begin<group.end; ++begin) {
                 auto origin = catalog.originFor(begin);
@@ -93,7 +97,7 @@ void lifecycle251(Registry& catalog, Data& data, OUString const& file, std::size
         std::size_t count = 0;
         for (auto const& group : catalog.components)
             count += !group.pending.isEmpty();
-        assert(count==126);
+        assert(count==deferredCount251);
         auto const& ticket=liveFactories.front();
         auto first=ticket->resolve(data);
         auto used=live();
