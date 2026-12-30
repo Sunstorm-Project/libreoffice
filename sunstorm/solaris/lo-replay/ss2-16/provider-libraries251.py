@@ -121,7 +121,7 @@ def report(vm):
     if (vm/'test-mode.txt').read_text().splitlines()!=[
             'ram_MiB=64','role=ui-development','disk_bytes_per_second=4194304']:
         raise ValueError('requires 64 MiB SS2 development run at 4 MiB/s')
-    providers = plan['inventory']()
+    providers = set(plan['libraries']())
     print('launch','first','last','next_checkpoint','editor','split_libraries',sep='\t')
     for app,editor in editors.items():
         folder = vm/('results' if app=='calc' else 'warm-'+app)
@@ -129,7 +129,7 @@ def report(vm):
             base = folder/(app+'-'+mode)
             for first,last,tag,names in snapshots(base,app):
                 print(base.name,first,last,tag,editor in names,
-                      ','.join(sorted(names & providers.keys())) or '-',sep='\t')
+                      ','.join(sorted(names & providers)) or '-',sep='\t')
 
 
 if __name__=='__main__':
