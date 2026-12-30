@@ -30826,3 +30826,57 @@ with 508 and 708 input plugins and checked nine combinations. Guest
 checks still required on the rebuilt pair include Writer font color,
 Character dialog open, page switching and commit or cancel, and Calc
 formula bar selection, drag outside, release, focus change and close.
+
+### 711. Cross-build the CDE and Weld changes together
+
+After the user shut down the 708 test sessions, both launchctl submit
+jobs restarted QEMU at the OpenBoot prompt. Removed both jobs and
+confirmed both PIDs exited. Use a one-shot launcher for future interactive
+sessions. Never attach automation to a session after handing it over.
+Preserved the two private overlays and their shared UFS base. Removed
+the installation ISO. Read the completed UFS logs from a private copy.
+Both /var/tmp/lo251.321 and /var/tmp/lo251.585 contain failure251 reporting
+office 134. The first log contains the missing Apply exception and
+signal 6. The second contains eight grab_mouse errors followed by
+Unspecified Application Error. This supersedes the partial live count.
+A direct causal link to the final Calc abort still needs reproduction.
+
+Use suite-batch251.py prepare at 687b91359 with the 707 placement
+and --trace-services. Run refresh-placement251.py for the desktop
+pair and prepare again with the resulting placement. The final kit
+SHA256SUMS digest is
+6d7469f8795ff16892a51ebe515fa2ade4ba5b7f7bda73c33ca4da02910b60ed.
+Build the suite, then provider-batch251.py, as in 708. Verify the
+transfer and provider manifests before startup-batch251.py combined.
+Only motif-builder251.o changed among 82 desktop rows. All six raw
+and visible editor engines, 56 startup files and four registry helper
+links matched 708. In the split program transfer only soffice.bin
+changed. The plugin adds sst251_canvas_capture_v1 and no new imports
+or required libraries compared with 708. Checked the old executable
+is rejected against the new plugin and both rebuilt executable variants
+match. Verified the archive against extracted files and removed the
+private container build tree and redundant transfer archive.
+
+The earlier 701 service trace suggests limited benefit from splitting
+unused constructors in isolation. Screened the archived desktop link
+inputs with SPARC nm for objects with no outside undefined references
+to their strong definitions. Excluded already separated constructors
+and any implementation requested in the nine launches. Matched 66 such
+object paths against the text-digest-checked 700 class.link and used
+service-survey251.py sector counts from new and open for all editors.
+Of 748100 linked text bytes, 12340 bytes overlapped these reads including
+read-ahead and repeated sectors. The candidate list is exploratory.
+Weak definitions, static initialization, dynamic consumers and changed
+inputs still need independent review. Neither disk overlap nor installed
+size measures resident memory or executable instructions.
+
+Staged all four variants and verified 3252 files in the final manifest
+fe1361e40d030cb39059eef19754da54edbef7e3a17412cc396a975304144e78.
+Relative to 708 the five additions are the CDE launcher resources.
+Among the 66 changed common files in the final package, only soffice.bin
+and libvclplug_genlo.so changed executable text. The same two text
+changes occur in plain, preclass and shared. Retain the existing indexed
+Calc pixel expectation. Host checks passed for suite assembly, provider
+boundaries including 14 rejection cases, bootstrap recipes, provider
+libraries, CDE resources and launchers. These checks establish neither
+runtime correctness nor a reduction in memory or latency.
