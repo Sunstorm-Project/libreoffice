@@ -28351,3 +28351,59 @@ including 4384 text and 3400 read-only data bytes. Exports, imports,
 dependency order and frame checks passed. The linked reader and full
 suite still need integrated staging. No guest ran. Whole-launch CPU,
 resident memory, page traffic and physical hardware remain unverified.
+
+### 637 — Integrated desktop and on-demand UNO providers
+
+Use the 626 kit as the reference and its placement directory for a
+first suite-batch251.py prepare at fa47e56c0. Run the following in the
+cross-builder with the inputs from 626. Keep the new driver scripts
+outside the sealed kit. Use absolute paths and fresh outputs.
+
+    python3 -IB refresh-placement251.py KIT_WITH_OLD_ORDER PLACEMENT
+
+The original order failed verification after seven selected functions
+disappeared from both desktop links. Project the existing permutation
+onto the 73,488 selectors common to both links. Leave missing selectors
+in their original slots. This changed 14 positions. Run
+check-refresh-placement251.py for exhaustive small permutation checks.
+Repeat the ordered links, verify both text layouts, rebuild the existing
+string pool permutation and check ABI and ownership before sealing.
+For the recorded run the first desktop and original link outputs were
+retained after the failure and passed to finish with fresh output paths.
+
+Prepare the final kit at the same revision with --placement PLACEMENT.
+Use the new kit manifest digest with the pinned cross inputs from 626.
+After suite-batch251.py build completes, keep its work directory intact
+and run the following in the same builder.
+
+    python3 -IB provider-batch251.py KIT WORK SPLIT
+
+The split must use the actual ordered and pooled links from WORK.
+Regenerate the service helper against the partitioned office registry
+and the same URE registry. Check all four helper links and verify the
+bootstrap and shared origin tables. Review SPLIT/bundle separately on
+the host before pinning it to its kit, object receipt and pooled trial.
+
+Use startup-batch251.py combined on the extracted startup, editors
+and panel outputs with inputs508. Compare the four returned ordinary
+helpers and the four split helpers byte for byte with the respective
+636 builds. The 13 provider binaries, adapter and office registry
+matched 632. The isolated startup build still reported missing Git
+metadata. Run check-suite-stage251.py to check rejection of mixed
+desktop receipts and bundles. Use suite-stage251.py with the reviewed
+bundle as in 632. For this revision check both the peer table and the
+bootstrap records against the installed registries before binding.
+Use check-provider-boundaries251.py and check-service-bootstrap251.py
+on the final program directory. Run ss2-16/check-provider-libraries251.py
+for the synthetic observer cases.
+
+The 637 final SHA256SUMS digest is
+2de1f04dafb0ab9f4bb895a8a9bcf43857d10795cbd5dc9c1c8940a94ed4cf2e.
+Host staging, the launcher fixture, all 247 office images and 16 SDK
+dependencies, 73,654 text and 39,037 constant spans, shared class
+verification across 66 images and the provider checks passed. The 3,239
+file paths matched 632. Of 67 changed files only two changed size.
+The executable grew by 2,480 bytes and the registry helper by 8,508,
+bringing total file bytes to 332,130,994. This development package
+has no new guest or physical measurements. Active memory, latency,
+paging and operation-specific loading remain unverified.

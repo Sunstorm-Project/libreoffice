@@ -15,20 +15,35 @@ main = resident['main']
 registry = plan['registry']
 
 
+# Match complete builds. Independent allowlists would permit combining
+# libraries from one desktop with private addresses from another.
+legacy = (
+    '7af1a0c372550aabe28f8157494b58db69e30cc974a67ef583bcb767371f5340',
+    '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
+    '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
+reviewed = {
+    ('a5edd00f76c8875b9ce832cb1979c4249f3b7b2141823297b6b41083151e6c7f',
+     '033ae150120420f007a77018fc996130372448d3c1dd2955e4666418d01045f2',
+     '2f75fbb472738c1a8aa1ebf5c7b1383fdf8c8c428549d744064a6efdf06a3e11'):
+        '6c0668bb4a6c5ef24eb45f07945e7cdd1e5ac158015af17aa692f2ad3282fbd3',
+    legacy: 'f0e89e48af4f7a54dd3fd209e02ec90cca23cea047cb43268e4de73772316e07',
+}
+
+
+def check_pair(desktop, bundle_digest):
+    require(desktop in reviewed, 'provider link belongs to a different desktop')
+    require(reviewed[desktop]==bundle_digest, 'unreviewed or mismatched provider build')
+
+
 class Providers:
     def __init__(self, bundle, kit, received, inputs):
         self.bundle = bundle
         self.source = bundle/'program'
         self.owners = bundle/'owners'
         self.control = inputs/'desktop/trial'/main
+        self.desktop = tuple(uno['digest'](p) for p in (
+            kit/'SHA256SUMS',received/'desktop/objects.tsv',self.control))
         self.validate()
-        require(uno['digest'](kit/'SHA256SUMS') ==
-                '7af1a0c372550aabe28f8157494b58db69e30cc974a67ef583bcb767371f5340'
-                and uno['digest'](received/'desktop/objects.tsv') ==
-                '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b'
-                and uno['digest'](self.control) ==
-                '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927',
-                'provider link belongs to a different desktop')
         links = bundle/'links'
         for mode in ('baseline',*uno['modes']):
             uno['compare'](inputs/'runtime/registry'/mode/helper, links/mode/helper,
@@ -39,9 +54,7 @@ class Providers:
 
     def validate(self):
         files = runpy.run_path(str(here/'suite-batch251.py'))['manifest'](self.bundle)
-        require(sha256(files.encode()).hexdigest() ==
-                'f0e89e48af4f7a54dd3fd209e02ec90cca23cea047cb43268e4de73772316e07',
-                'unreviewed provider build')
+        check_pair(self.desktop,sha256(files.encode()).hexdigest())
 
     def install(self, args, out, paths, replace, control):
         root = out/uno['program']
@@ -68,6 +81,8 @@ class Providers:
                 (out/rel).chmod(0o755)
                 paths[rel] = uno['digest'](out/rel)
                 require(paths[rel]==uno['digest'](self.source/name),rel)
+            if self.desktop != legacy:
+                runpy.run_path(str(here/'service-bank251.py'))['verify'](root,check_peers=True)
             exe = resident['Executable']((root/main).read_bytes())
             targets = resident['targets'](exe)
             clients = []

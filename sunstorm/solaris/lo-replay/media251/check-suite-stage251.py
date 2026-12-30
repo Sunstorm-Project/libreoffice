@@ -66,7 +66,25 @@ def scripts(path):
     }[Path(path).name]
 
 
+def check_build_pairs():
+    providers = runpy.run_path(str(Path(__file__).with_name('provider-stage251.py')))
+    check = providers['check_pair']
+    reviewed = providers['reviewed']
+    for desktop,bundle in reviewed.items():
+        check(desktop,bundle)
+        reject(lambda:check(desktop,'0'*64))
+        for other in reviewed:
+            if other==desktop:
+                continue
+            reject(lambda:check(other,bundle))
+            for index,value in enumerate(other):
+                mixed = desktop[:index]+(value,)+desktop[index+1:]
+                if mixed!=desktop:
+                    reject(lambda:check(mixed,bundle))
+
+
 check_service_trees()
+check_build_pairs()
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()

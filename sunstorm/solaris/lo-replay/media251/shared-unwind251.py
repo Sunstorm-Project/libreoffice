@@ -137,15 +137,17 @@ def stage_order(folder, program, ordered, image, elf, require):
 def overlay_baseline(source, name, image, elf, require):
     # Reproduce the unmodified link before checking the three private links.
     reviewed = {
-        'libuno_cppuhelpergcc3.so.3': '72e86626a725f526c4f7ec91c004f6fd8d5da38cc7aaa8ef9354415aefa8de55',
-        'libxmlreaderlo.so': '0d26428161cad1c5ddb716819ae9e5b8c28a3b9a9608835a9e57c23cdf86e425',
+        'libuno_cppuhelpergcc3.so.3': (
+            '72e86626a725f526c4f7ec91c004f6fd8d5da38cc7aaa8ef9354415aefa8de55',
+            '9b793a6fd57d16ecbfab8ef8ff787c23b9accc577360b2b1fb46de6d0bacf9e1'),
+        'libxmlreaderlo.so': ('0d26428161cad1c5ddb716819ae9e5b8c28a3b9a9608835a9e57c23cdf86e425',),
     }
     base, control, unwind, shared = (source/mode/name for mode in
                                     ('baseline', 'control', 'unwind', 'shared'))
     data = base.read_bytes()
     expected = control.read_bytes()
     digest = sha256(data + expected + unwind.read_bytes() + shared.read_bytes()).hexdigest()
-    require(digest == reviewed[name], ('review private registry links', name))
+    require(digest in reviewed[name], ('review private registry links', name))
     original, current = image(base), image(control)
     require(all(getattr(original, k) == getattr(current, k)
                 for k in ('needed', 'defs', 'refs', 'weak_refs'))
