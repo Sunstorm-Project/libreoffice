@@ -153,9 +153,16 @@ extern "C" void native_free(void *ptr) {static_cast<Binding*>(ptr)->block->relea
 extern "C" void native_activate(void *ptr) {
     auto item=static_cast<Binding*>(ptr)->action();
     if(item.root->isDisposed() || item.owner->isDisposed()) return;
-    if(std::getenv("SST251_MENU_TRACE"))
-        fprintf(stderr,"menu activation id=%u enabled=%d command=%s\n",unsigned(item.id),
-                int(item.owner->IsItemEnabled(item.id)),menuText251(item.owner->GetItemCommand(item.id)).getStr());
+    if(std::getenv("SST251_MENU_TRACE")) {
+        auto count=item.owner->GetItemCount();
+        for(sal_uInt16 i=0;i<count;++i) {
+            const auto* row=item.owner->GetItemList()->GetDataFromPos(i);
+            if(!row || row->nId!=item.id) continue;
+            fprintf(stderr,"menu activation id=%u enabled=%d command=%s\n",
+                    unsigned(item.id),int(row->bEnabled),menuText251(row->aCommandStr).getStr());
+            break;
+        }
+    }
     if(context251 && item.root.get()==context251->root) {
         if(item.owner->IsItemEnabled(item.id)) {
             *context251->selected=item.owner;
