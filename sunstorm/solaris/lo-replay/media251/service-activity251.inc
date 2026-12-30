@@ -23,7 +23,7 @@ void serviceActivity251(char const* event, OUString const* implementation = null
     // traces in the reader instead of silently combining truncated identities.
     if (count >= 8192 || implementation->isEmpty() || implementation->getLength() > 255) {
         if (count <= 8192)
-            std::fprintf(stderr, "uno251 invalid\n");
+            std::fprintf(stderr, "uno251 invalid %u\n", count);
         count = 8193;
         return;
     }
@@ -33,7 +33,7 @@ void serviceActivity251(char const* event, OUString const* implementation = null
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
               || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'
               || c == ':' || c == ' ' || c == '(' || c == ')')) {
-            std::fprintf(stderr, "uno251 invalid\n");
+            std::fprintf(stderr, "uno251 invalid %u\n", count);
             count = 8193;
             return;
         }

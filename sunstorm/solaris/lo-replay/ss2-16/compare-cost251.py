@@ -16,6 +16,15 @@ def require_uninstrumented(vm):
     # The archive may omit large execution traces. Older captures lack the label.
     mode = (vm/'test-mode.txt').read_text().splitlines()
     traces = ('text-profile251.json', 'phase52', 'tags52', 'blocks52', 'visits327', 'reads329')
+    # A capture can be archived without the derived tables. Refuse the
+    # raw service trace too, including an interrupted diagnostic run.
+    for app,(folder,_,_) in suite['apps'].items():
+        for launch in ('open','reopen','new'):
+            base = vm/folder/(app+'-'+launch)
+            log = base.with_suffix('.log')
+            if base.with_suffix('.uno.tsv').exists() or (log.is_file() and
+                    any(line.startswith(b'uno251 ') for line in log.read_bytes().splitlines())):
+                raise ValueError((vm,'service tracing cannot be used for cost comparisons'))
     # The separate Solaris pldd sampler starts after boot and has its
     # own per-launch records. Never price its process stops as UI work.
     if any((vm/folder/(app+'-'+mode_name+'.maps')).exists()

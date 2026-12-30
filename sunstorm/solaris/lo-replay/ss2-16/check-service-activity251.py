@@ -58,7 +58,24 @@ def test(base, app, mode):
 
 
 with tempfile.TemporaryDirectory() as folder:
+    vm = Path(folder)
+    (vm/'test-mode.txt').write_text('ram_MiB=64\n')
+    cost = runpy.run_path(str(here/'compare-cost251.py'))['require_uninstrumented']
+    cost(vm)
     for app in edits:
+        where = vm/('results' if app=='calc' else 'warm-'+app)
+        where.mkdir()
+        for suffix in ('open.log','reopen.uno.tsv','new.log'):
+            evidence = where/(app+'-'+suffix)
+            evidence.write_text('uno251 tick 1\r\n' if suffix.endswith('.log') else '')
+            try:
+                cost(vm)
+            except ValueError as exc:
+                assert 'service tracing' in str(exc)
+            else:
+                raise AssertionError(evidence)
+            evidence.unlink()
+        cost(vm)
         for mode in ('new','open','reopen'):
             test(Path(folder)/(app+'-'+mode),app,mode)
 print('Service intervals, result accounting and malformed traces checked for nine launches')
