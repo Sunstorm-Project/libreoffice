@@ -8,13 +8,13 @@ here = Path(__file__).resolve().parent
 
 
 def dictionary(program):
-    names = set()
+    names = {}
     for part in ('services.rdb', 'services/services.rdb'):
         root = ET.parse(program/part).getroot()
         for component in root:
             for impl in component:
                 for record in (impl, *impl):
-                    names.add(record.attrib['name'])
+                    names[record.attrib['name']] = None
     if not names or not all(s.isascii() and 0 < len(s) <= 255 for s in names):
         raise ValueError('review bootstrap spellings')
     # Prefix references cost one byte per spelling, including literals.
@@ -30,25 +30,22 @@ def dictionary(program):
         offsets.append(len(data)+1)
         data.append(len(prefix))
         data.extend(prefix.encode('ascii'))
-    buckets = [[] for _ in range(1024)]
-    for name in sorted(names):
+    # The XML reader checks these in registration order. Keep first uses
+    # adjacent and let the existing installed chains index arbitrary names.
+    keys = {}
+    for name in names:
         h = len(name)
         for c in name:
             h = (31*h + ord(c)) & 0xffffffff
-        buckets[(h ^ (h >> 16)) & 1023].append(name)
-    starts = []
-    for bucket in buckets:
-        starts.append(len(data))
-        for name in bucket:
-            prefix = stem(name)
-            code = prefixes.get(prefix, 0)
-            tail = name[len(prefix):] if code else name
-            data.extend([code, len(tail)])
-            data.extend(tail.encode('ascii'))
-    starts.append(len(data))
+        keys[name] = (len(data), (h ^ (h >> 16)) & 1023)
+        prefix = stem(name)
+        code = prefixes.get(prefix, 0)
+        tail = name[len(prefix):] if code else name
+        data.extend([code, len(tail)])
+        data.extend(tail.encode('ascii'))
     if len(data) > 65535:
         raise ValueError('review 16-bit service name offsets')
-    return data, offsets, starts
+    return data, offsets, keys
 
 
 def factory_prefixes(program):
@@ -109,14 +106,14 @@ def origins(program):
 def tables(program):
     libs,locations,boundary = origins(program)
     factory, factory_starts = factory_prefixes(program)
-    data, offsets, starts = dictionary(program)
+    data, offsets, _ = dictionary(program)
 
     def array(t, name, values):
         body = ['        '+','.join(map(str,values[i:i+20]))+',' for i in range(0,len(values),20)]
         return '\n'.join(['    static constexpr unsigned '+t+' '+name+'[] = {', *body, '    };'])
 
     return '\n'.join([array('char', 'bytes', data), array('short', 'prefixes', offsets),
-                      array('short', 'starts', starts), array('char', 'factoryBytes', factory),
+                      array('char', 'factoryBytes', factory),
                       array('short', 'factoryStarts', factory_starts),
                       array('char','originBytes251',libs),array('short','originOffsets251',locations),
                       f'    static constexpr Index ureCount251 = {boundary};',''])
@@ -124,17 +121,7 @@ def tables(program):
 
 def registration_cells(program, collision=False):
     """Compile only the order, spelling and kind. XML supplies all providers."""
-    data, offsets, starts = dictionary(program)
-    keys = {}
-    for group in range(1024):
-        pos = starts[group]
-        while pos < starts[group+1]:
-            prefix, length = data[pos:pos+2]
-            start = offsets[prefix]
-            stem = data[start:start+data[start-1]] if prefix else b''
-            key = bytes(stem + data[pos+2:pos+2+length]).decode('ascii')
-            keys[key] = (pos, 0 if collision else group)
-            pos += length+2
+    _, _, keys = dictionary(program)
     seen, services, implementations = set(), set(), set()
     cells, chains = [], {}
     for part in ('services.rdb', 'services/services.rdb'):
@@ -148,6 +135,8 @@ def registration_cells(program, collision=False):
                     kind = {'implementation': 0, 'service': 1, 'singleton': 2}[record.tag.rsplit('}',1)[-1]]
                     name = record.attrib['name']
                     key, group = keys[name]
+                    if collision:
+                        group = 0
                     flags = 0 if key in seen else 0x8000
                     seen.add(key)
                     if kind == 1 and key not in services:
@@ -271,11 +260,17 @@ def catalog(program, collision=False):
     }
     Name save(std::u16string_view value, unsigned b) {
         if (value.size() <= 255) {
-            for (Index k = starts[b]; k < starts[b+1]; k += 2 + bytes[k+1]) {
-                if (equal(k, value)) {
+            // Only intern the spelling. Even after detach, the immutable
+            // chain can supply a key without publishing any unseen provider.
+            const Index tail = installedTails251[b];
+            for (Index i = tail; i;) {
+                const auto& entry = installed251[i-1];
+                if ((entry.next & 0x8000) && equal(entry.key, value)) {
                     asciiBytes += value.size();
-                    return k;
+                    return entry.key;
                 }
+                i = entry.next & 0x3fff;
+                if (i == tail) break;
             }
         }
         if (std::all_of(value.begin(), value.end(), [](char16_t c) { return c < 128; }))
@@ -896,14 +891,14 @@ def verify(program):
     """Check the service and factory tables in the final SPARC image against the shipped XML."""
     import struct
     helper = (program/'libuno_cppuhelpergcc3.so.3').read_bytes()
-    data, offsets, starts = dictionary(program)
+    data, offsets, _ = dictionary(program)
     factory, factory_starts = factory_prefixes(program)
     cells, directory = registration_cells(program)
     packed = b''.join(struct.pack('>HHH', *cell) for cell in cells)
     if helper.count(packed) != 1 or helper.count(struct.pack('>1024H', *directory)) != 1:
         raise ValueError('installed service records differ from staged XML')
     libs,locations,_ = origins(program)
-    for section in (data, factory, libs, struct.pack('>'+str(len(locations))+'H',*locations), *(struct.pack('>'+str(len(w))+'H', *w) for w in (offsets, starts, factory_starts))):
+    for section in (data, factory, libs, struct.pack('>'+str(len(locations))+'H',*locations), *(struct.pack('>'+str(len(w))+'H', *w) for w in (offsets, factory_starts))):
         if helper.count(section) != 1:
             raise ValueError('review installed service name bank')
     print(len(data), 'service name bytes,', len(offsets)-1, 'shared prefixes')

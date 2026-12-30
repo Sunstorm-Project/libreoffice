@@ -149,7 +149,7 @@ int main(){
              <<" entries, "<<cat.asciiBytes<<" unique ASCII bytes, "
              <<sizeof(cat.bytes)<<" encoded bytes, "<<cat.prefixCount<<" prefixes\n";
     assert(sizeof(cat.bytes)==35413 && cat.prefixCount==125);
-    assert(sizeof(cat.bytes)+sizeof(cat.starts)+sizeof(cat.prefixes)==37715);
+    assert(sizeof(cat.bytes)+sizeof(cat.prefixes)==35665);
     assert(sizeof(C::Cell)==6 && cat.wide.capacity()==0);
     {
         D grouped;
@@ -675,6 +675,8 @@ int main(){
     using C = cppuhelper::ServiceManager::Data::Catalog251;
     C index;
     std::vector<std::vector<size_t>> buckets(1024);
+    C spellings;
+    size_t end=0;
     size_t count=0;
     auto verify=[&](C const& current,unsigned b){
         auto const& expected=buckets[b];
@@ -716,6 +718,13 @@ int main(){
         assert(index.shared251==count && index.count251()==count);
         auto entry=index.slot(count-1);
         assert(entry.kind()==tag && entry.row()+1==index.rows.size() && index.text(entry.name)==id);
+        // A changed XML file can need any spelling before it is registered.
+        assert(spellings.save(id,group)==entry.name && spellings.wide.empty());
+        assert(!spellings.count251() && !spellings.named(id));
+        if (C::installed251[count-1].next & 0x8000) {
+            assert(!end || entry.name==end);
+            end=entry.name+2+C::bytes[entry.name+1];
+        }
         verify(index,group);
         if(count%127==0 || count==C::limit251 || count==1){
             auto copy=index;
@@ -727,17 +736,19 @@ int main(){
             }
         }
     }
+    assert(end==sizeof(C::bytes));
     assert(count==1963 && index.slots.capacity()==0 && index.tails.compact.capacity()==0);
 }
 '''
-# Force every live entry into the same chain without changing the
-# immutable dictionary lookup. The XML tests exercise the real distribution.
+# Force the live and immutable chains into the same bucket.
+# The XML tests exercise the real distribution.
 # Include context alias discovery alongside named, first and enumerate.
 if source.count('tail251(bucket(name))') != 4 or source.count('tail251(b)') != 1 or source.count('tails.set(b, next)') != 1 or source.count('tail251(bucket(item.first))') != 1:
     raise ValueError('review collision fixture')
 collision = generate(Path(sys.argv[1]), collision=True)
 collision = collision.replace('tail251(bucket(name))','tail251(0)').replace('tail251(b)', 'tail251(0)').replace('tails.set(b, next)', 'tails.set(0, next)')
 collision = collision.replace('tail251(bucket(item.first))', 'tail251(0)')
+collision = collision.replace('save(name, b)', 'save(name, 0)')
 with tempfile.TemporaryDirectory() as tmp:
     for case,code in [('prefixes',prefixes),('catalog',program.replace(source,collision))]:
         exe = Path(tmp)/case

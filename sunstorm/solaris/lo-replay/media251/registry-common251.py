@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Share common registry spellings in the existing 8 KiB lookup directory."""
-from collections import deque
+from collections import Counter, deque
 import json
 from pathlib import Path
 import re
@@ -24,24 +24,45 @@ def prior(header):
     return keys
 
 
-def extend(keys,main):
+def common_names(main):
     # Only the common registry, never user state, localized values, or
     # bodies that the parser skips until a feature is requested.
-    chosen = dict.fromkeys(keys)
+    oor = words['oor']
     def visit(node):
-        if node.tag in ('group','set','node','prop','node-ref'):
-            name = node.get(words['oor']+'name')
+        if node.tag in (oor+'component-schema',oor+'component-data'):
+            yield node.attrib[oor+'package']+'.'+node.attrib[oor+'name'], False
+        elif node.tag in ('group','set','node','prop','node-ref'):
+            name = node.get(oor+'name')
             if name and name.isascii() and name.isprintable() and len(name)<=128:
-                chosen[name] = None
+                yield name, True
         if any(a in node.attrib for a in ('sst-branch251','sst-default251','sst-members251',
                                           'sst-fields251','sst-scalars251','sst-factory251')):
             return
         for child in node:
-            visit(child)
-    visit(ET.parse(main).getroot())
+            yield from visit(child)
+    yield from visit(ET.parse(main).getroot())
+
+
+def layout(keys,main):
+    # Retain the original insertion order for hash placement. Component
+    # identities are already in the schema table and are never added here.
+    chosen = dict.fromkeys(keys)
+    usage = Counter()
+    for name,add in common_names(main):
+        if add:
+            chosen[name] = None
+        usage[name] += 1
     if len(chosen)<=len(keys) or sum((13+2*len(s))&~3 for s in chosen)>65536:
         raise ValueError('review common registry text budget')
-    return list(chosen)
+    # Keep frequently referenced literals together. Equal frequencies
+    # follow the XML walk. Names outside it stay in their previous order.
+    original = list(chosen)
+    hot = [name for name in usage if name in chosen]
+    hot.sort(key=usage.get,reverse=True)
+    ordered = hot + [name for name in original if name not in usage]
+    position = {name:i for i,name in enumerate(ordered)}
+    slots = [None if i is None else position[original[i]] for i in arrange(original)]
+    return ordered, slots
 
 
 def positions(key):
@@ -99,8 +120,8 @@ def bounded(parser):
 def apply(root,main):
     header = root/'registry-words251.hxx'
     parser = root/'valueparser.cxx'
-    keys = extend(prior(header.read_text()),main)
-    table = words['emit'](keys,arrange(keys))
+    keys, slots = layout(prior(header.read_text()),main)
+    table = words['emit'](keys,slots)
     code = bounded(parser.read_text())
     header.write_text(table)
     parser.write_text(code)

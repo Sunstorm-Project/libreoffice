@@ -27888,3 +27888,46 @@ for 8.800 MiB of repeated code reads and 2.944 MiB of constants,
 including 1187.5 KiB for catalog bytes, 243.4 KiB for installed
 records and 158.2 KiB for factory bytes. These totals include
 read-ahead. They measure neither call counts nor reclaimable RAM.
+
+### 625 — Group service and configuration names by registration access
+
+Use the 619 kit59 inputs and the 624 source as control. Run
+check-service-catalog251.py with uno508/program, the build Boost
+include path and --bench pointing to the control service-bank251.py.
+Run uno-batch251.py build with the 619 recipe. Run
+check-registry-common251.py with docs508 and document-batch251.py
+build with the same private locale provider as 619. The isolated
+builds printed missing Git repository warnings and completed.
+
+Store each distinct UNO spelling on first XML occurrence. Use the
+immutable registration chain and its first-occurrence bit to intern
+overrides, including before publication and after detachment. Keep
+live owner resolution separate. Verify every lookup against an empty
+catalog, all published prefixes and forced collisions. The sanitizer
+checks passed for 1963 entries, 871 implementations, mutable registries,
+lifetime, invalid inputs and provider order. The 26-unit cross-build
+reproduced the baseline and changed only servicemanager.o versus 619.
+Its text and constants decreased from 206227 to 204217 bytes. Removing
+the second index saved 2050 bytes before code changes. Data and BSS
+were unchanged. Host median registration CPU was 133 versus 132 us.
+
+Rank registry literals by frequency of eligible names in main.xcd,
+keeping first appearance order on ties and skipping deferred bodies.
+Preserve the original placement of every hash probe. Verify the 2048
+slot spellings including empty slots, both input widths and 1381
+equal-hash pairs. All passed. Only the five configmgr outputs changed
+in the 28-file document overlay. Compare ordered libconfigmgrlo.so.full
+to 619. All 35979 differing bytes fall within the index [437088,445280)
+or words [445280,510296). Decoding the big-endian tags and literal
+offsets gave identical names and tags in all slots. Both reviewed
+link digests are in shared-unwind251.py.
+
+For a locality estimate use an initially empty LRU of four 4096-byte
+pages and average over 16 starting offsets spaced 256 bytes apart.
+Visit the full aligned SAL literal for each of 1062 matching common
+names in XML order and separately the two-byte header and suffix of
+each of 1963 service records in registration order. Mean misses fell
+from 71.1 to 9.3 for configuration and 829.6 to 15.6 for service
+spellings. At 12 pages both service layouts averaged 8.9 misses.
+This isolates the two tables and excludes prefix reads, code, other
+lookups and system pressure. No guest savings are established.

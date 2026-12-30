@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise generated probes against the exact build508 reference on the host."""
 from collections import Counter
+from hashlib import sha256
 from pathlib import Path
 import runpy
 import struct
@@ -113,9 +114,17 @@ def check(ref,root):
     source.write_text(support+code+cases)
     api['apply'](root,ref/'main.xcd')
     keys = api['literals'](header.read_text())
-    if len(keys)!=1382 or keys[:len(base)]!=base:
-        raise ValueError('unexpected extension')
-    slots = api['arrange'](keys)
+    ordered,slots = api['layout'](base,ref/'main.xcd')
+    if keys!=ordered or len(keys)!=1382 or header.read_text()!=words['emit'](keys,slots):
+        raise ValueError('unexpected registry layout')
+    # Pin every spelling by its old hash slot independently of physical order.
+    directory = '\n'.join('' if i is None else keys[i] for i in slots)
+    if sha256(directory.encode()).hexdigest()!='1720273d60bab2d7240e7a0acaf2e1780192c3a5dab7451e084bc16960e0a1f2':
+        raise ValueError('changed registry probes')
+    usage = Counter(name for name,_ in api['common_names'](ref/'main.xcd'))
+    counts = [usage[key] for key in keys]
+    if counts!=sorted(counts,reverse=True) or len(set(keys))!=len(keys):
+        raise ValueError('unexpected registry frequency order')
     print('successful probes',Counter(api['positions'](keys[i]).index(pos)+1
                                       for pos,i in enumerate(slots) if i is not None))
     binary = root/'check'
