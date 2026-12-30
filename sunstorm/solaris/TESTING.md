@@ -30927,3 +30927,25 @@ effects, command outcomes and reopening still require guest checks.
 The form handler exercised synchronous and asynchronous page change
 requests. The generated adapters passed the 72 tab layouts and 1108
 file lookup checks. Neither reported crash is cleared by host checks.
+
+### 713. Combined input and tab page integration
+
+The first desktop recipe rejected the new pageHost251 predicate.
+Compared generated salinst.cxx fragments, kept the original 508
+control method and verified both exact source hashes separately.
+Regenerated desktop placement and rebuilt at 3b6344ebf with the 711
+settings and service observer. The kit manifest digest is
+13e77a3b41def87c68c446d8ff64d95a2bbc511fc51467a06edd4b3369ad48aa.
+Verified both control and trial startup link receipts, provider bundle,
+archive and all 80 extracted files. Versus 711 only motif-builder251.o
+changed among 82 desktop objects. All six engine transfers, 56 startup
+files and four provider helper links matched. Only soffice.bin changed
+in the provider program directory. Both executable variants matched
+the revised plugin contract.
+
+Host checks passed for all four package layouts, provider boundaries,
+bootstrap recipes, damaged input rejection and launcher observations.
+Final manifest 6744b24acd0768bdb4df71dd949852640a75d418f72063f133e8f9624947fafd
+contains 3252 files. Across all four layouts only soffice.bin and
+libvclplug_genlo.so changed .text. Keep the prior indexed Calc
+expectation. Package checks give no guest or memory credit.

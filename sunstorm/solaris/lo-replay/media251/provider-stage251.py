@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 713. Notebook child models and Motif input-method shells.
+    ('13e77a3b41def87c68c446d8ff64d95a2bbc511fc51467a06edd4b3369ad48aa',
+     '35cc4acfd768bb3fa360158e29b27a088fe52873985ab8a564835b45eb1547b5',
+     '35d1ad34c47ad20cadad1e4dc571107e12952569141ff17a4f13e381d58a5713'):
+        '25efc2f18cd7ccf3db5c9d2ede733c7a185955f80bf6a2e21c38edc8812c91a2',
     # 711. Optional Sfx tab controls and shared Xt pointer ownership.
     ('6d7469f8795ff16892a51ebe515fa2ade4ba5b7f7bda73c33ca4da02910b60ed',
      '8cb4d260e1863c56b97e57d29ffc8eb43a51b6aecb3dfc6b9381ecfab07c8385',
