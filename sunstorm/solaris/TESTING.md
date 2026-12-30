@@ -30238,3 +30238,39 @@ bootstrap, observer and package-ufs251.py media checks passed. The final
 Compared the complete manifest against 681 before adding the indexed
 display receipt. Only libreoffice/program/libi18npoollo.so changed.
 No reference pixel or display tolerance changed.
+
+### 685. Integrated 64 MiB service survey
+
+A fresh Solaris 2.5.1 SS2 guest installed and verified all 3247 files
+(81817 UFS mapping rows). Ran service-suite251.sh under 8-plane X with
+a 4194304 byte/s disk cap, one editor at a time. The previously failing
+calc-new exit passed. All nine launches closed, including named edit,
+scroll, save and reopen for each editor. The 17 indexed content probes,
+Draw preview pixel checks and independent saved-file checks passed
+(Calc A1=21 and formula result 42, Writer two paragraphs and Draw 24).
+The guest halted and the archive hashes verified.
+
+Compared service-survey251.py --phases against 665 in the same order.
+check-service-survey251.py passed. Each entry below is the maximum
+sampled process RSS in KiB across the whole launch, including exit.
+
+| Application | Blank 665 to 685 | Open through save 665 to 685 | Reopen 665 to 685 |
+| --- | ---: | ---: | ---: |
+| Calc | 22932 to 21844 | 27588 to 27440 | 26192 to 26308 |
+| Writer | 24864 to 23064 | 29160 to 29284 | 27884 to 27924 |
+| Draw | 25540 to 24836 | 27740 to 28016 | 26168 to 26108 |
+
+Factory requests totaled 2049 to 1877, sampled CPU 51257 to 49638 ms,
+major faults 5224 to 4989, package reads 39606272 to 38596608 bytes,
+repeated package reads 408576 to 191488 bytes and swap reads 958464 to
+974848 bytes. All package rereads occurred in the first Calc launch.
+One pair of runs with a warming filesystem cache cannot establish a
+paging improvement. The largest observed RSS increased 124 KiB.
+Writer rose from 24520 KiB at open to 27600 during edit and 29284
+during save. Inspect the edit and persistence paths together.
+
+The --demand report found no requests or sampled mappings for the
+tracked split providers on blank launches. The temporary file provider
+first appeared on file open and the SAX writer on save. Their mappings
+remained visible late in those operations. This does not prove prompt
+unloading or cover all optional services. No 16 MiB or hardware claim.
