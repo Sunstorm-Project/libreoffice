@@ -28716,3 +28716,62 @@ block map reproduced byte for byte and the installed file check passed.
 Run check-provider-libraries251.py for the two formats, overlapping inode
 numbers, damaged counts and incorrect anchors. These host checks and
 the earlier 644 Calc record passed. New probe execution is pending.
+
+### 646–647 — Motif form controls and toolbar children
+
+Build the desktop and panel together. The form enum appends separator
+and toolbar host kinds. An older panel does not understand these rows.
+Keep command IDs, hidden slots and separators in toolbar order. A
+GtkToolItem contains its own controls. The command manages the host's
+visibility and sensitivity, while the nested field keeps its own Weld
+binding. The native session rejects a changed command count or a
+mismatched host during refresh. Reconstruct the form for such changes.
+
+Use check-form251.py, check-tree-cells251.py and check-tool-host251.py
+from media251. These host fixtures passed with sanitizers. The last
+fixture compiles the production command loop with simulated Xt resources,
+including two differently enabled hosts, a separator and a toggle.
+It checks showing a previously hidden field, enabling another, command
+indices and invalid refreshes. It does not display any widgets.
+
+The 643 package contains eight GtkToolItem instances in navigatorpanel,
+sidebartextpanel, sidebarstylespanel and medialine. Check page navigation
+including numeric entry and arrows, font family, size, styles, volume and
+zoom in their actual panels. Check keyboard traversal and live sensitivity
+on 8-bit X. Check tree column toggles, indeterminate state, and separators
+in both orientations. Recognition of installed XML object classes alone
+does not qualify a form or demonstrate that it opened.
+
+The 646 desktop build reproduced all 57 control objects. Only the trial
+Motif builder object changed from 643. For XmCreateSeparator verify
+SUNW_1.2 against the SDK. The guest CDE library exports the unversioned
+symbol. The panel linked identically after adding the exact SDK version
+check. Runtime resolution still requires a live test of the new pair.
+
+For 647 use b494870cc with the prior kit62 and 643 placement to
+prepare the source kit. Run the desktop and panel commands from
+suite-batch251.py in clean build directories. All 57 desktop controls
+matched 646 and only the trial motif-builder251.o changed. Panel checks
+passed with plugin SHA256
+26da39f1dfb842683e33ca893de5ac8cbdf72795fabb9fed27c93c567e0828d7.
+Integrated placement, package and live form checks remain pending.
+
+### 644 observer run on package 643, partial results
+
+Two private 64 MiB SS2 QEMU runs with 4 MiB/s storage completed Calc
+through reopen and Writer through scrolling back. Both stopped during
+the Writer save phase with a fatal trap 02 at ffbdac34, next PC ffea61cc,
+interrupts disabled. No Writer save or Draw result. Preserve the guest
+error ahead of the secondary monitor connection failure. This is
+insufficient to identify the cause. Do not compare these instrumented
+runs with pressure measurements or credit the later observer or UI.
+
+In the second run the maximum sampled Calc process RSS was 26,624 KiB
+during open through exit and 26,152 KiB on reopen. Group page-window251.py
+rows by launch and interval and sum the referenced KiB once per group.
+The largest post-baseline intervals were the first in each launch,
+18,012 and 21,868 KiB over approximately five seconds. Of these, other
+executable mappings accounted for 9,844 and 11,348 KiB respectively.
+These reference counts cannot identify specific libraries or establish
+resident costs. Use the 645 observer with the matching disk identities
+for that breakdown. No physical measurements.
