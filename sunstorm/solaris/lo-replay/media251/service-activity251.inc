@@ -6,9 +6,10 @@
 #include <cerrno>
 #include <unistd.h>
 namespace {
-// Both the sampler and office append to the same file. Solaris stdio can
-// split even a short fprintf across writes. A sampler tick in that gap
-// loses the continuation when exercise251 extracts records by line.
+// The diagnostic launcher supplies a private append-only stream on fd 3.
+// Never mix service events or sampler ticks with multi-write UI diagnostics.
+// Emit each complete record in a single write to preserve their order.
+constexpr int activityFd251 = 3;
 template<typename... Args> void activityLine251(const char* format, Args... args)
 {
     char record[320];
@@ -17,7 +18,7 @@ template<typename... Args> void activityLine251(const char* format, Args... args
         ::_exit(125);
     ssize_t written;
     do {
-        written = ::write(STDERR_FILENO, record, len);
+        written = ::write(activityFd251, record, len);
     } while (written < 0 && errno == EINTR);
     // A partial record makes this diagnostic run unusable.
     if (written != len)

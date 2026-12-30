@@ -30532,3 +30532,30 @@ copies after checking all their file hashes against inputs.sha256. Remove
 obsolete plain, preclass and shared trees after checking their inventories.
 The assembly directory contains shared data, so count reclaimed free
 space at the filesystem level. No new guest or hardware measurement.
+
+### 698. Reject incomplete combined diagnostic trace
+
+The initial display preflight lacked the new 697 package receipt.
+Compared the final trees to 685. Only soffice.bin, libfilterconfiglo.so
+and libswlo.so had changed .text. All non-ELF files, indexed reference
+fixtures, pixel checks and tolerances remained unchanged. Registered
+the verified manifest and started with a fresh 64 MiB SS2 overlay.
+
+Calc passed its blank and named launches, formula check and reopen.
+After Writer blank closed, the service validator rejected tick 6 without
+tick 5. The configuration record ending Writer/Cursor had tick 5 appended
+before its newline. The UI and service logs were extracted separately
+after shutdown so the original event order cannot be reconstructed.
+Exclude this run from comparisons. Do not splice or renumber events.
+
+### 699. Isolate ordered activity from diagnostic stderr
+
+In service surveys only, open activity251 before the editor and sampler
+start. Pass an append descriptor as fd 3 to the editor and let the sampler
+append to that same private file. Keep stdout and stderr in log. Transfer
+the ordered activity stream only on successful shutdown and retain all
+existing service sequence checks. Ordinary sessions need no extra file.
+The host launcher check exercises a split UI line alongside both producers.
+The service activity check covers nine simulated launches and interrupted
+writes. Both passed. The new SPARC watcher was independently compiled
+and its digest pinned. Full build and guest checks remain pending.

@@ -78,7 +78,7 @@ struct OUString : std::u16string {
 static std::string output;
 static int calls;
 static ssize_t append251(int fd, const void* data, size_t size) {
-    if (fd != STDERR_FILENO) return -1;
+    if (fd != 3) return -1;
     if (!calls++) { errno = EINTR; return -1; }
     output.append(static_cast<const char*>(data),size);
     output += "uno251 tick " + std::to_string(calls-1) + "\n";

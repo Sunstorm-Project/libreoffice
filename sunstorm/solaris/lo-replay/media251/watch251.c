@@ -46,7 +46,7 @@ static int sample(int argc,char **argv){
     const char *trace=getenv("SST251_UNO");
     if(trace && !strcmp(trace,"1")){
         if(marker<0)return 10;
-        activity=open("log",O_WRONLY|O_APPEND);
+        activity=open("activity251",O_WRONLY|O_APPEND);
         if(activity<0){perror("service trace");return 10;}
     }
 #endif

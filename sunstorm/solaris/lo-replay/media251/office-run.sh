@@ -121,10 +121,15 @@ if test "${SST251_PHASE_MARKS:-0}" = 1; then
     /mnt/watch251 --available >/dev/cua/a
 fi
 if test "${SST251_LINGU_TRACE:-0}" = 1; then touch process.start; fi
-# Open the log before starting either child. Diagnostic sample ticks
-# and service events share append semantics on the private local file.
-: >log
-"$base/soffice.bin" "-env:UserInstallation=file://$state/profile" "$@" "$target" >>log 2>&1 &
+# Separate the two single-write producers from arbitrary stdio output.
+# Create the activity file before either process starts.
+if test "${SST251_UNO:-0}" = 1; then
+    test "${SST251_PHASE_MARKS:-0}" = 1 || exit 2
+    : >activity251
+    "$base/soffice.bin" "-env:UserInstallation=file://$state/profile" "$@" "$target" 3>>activity251 >>log 2>&1 &
+else
+    "$base/soffice.bin" "-env:UserInstallation=file://$state/profile" "$@" "$target" >>log 2>&1 &
+fi
 pid=$!
 if test "$sample" = 1; then
     echo pid=$pid

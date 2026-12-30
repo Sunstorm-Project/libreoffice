@@ -66,6 +66,10 @@ if test "${SST251_PROCESS_DETAIL-0}" = 1 && test "${SST251_EGD_MODE-private}" = 
 else
     test "$#" = 1 || exit 17
 fi
+if test "${SST251_UNO:-0}" = 1; then
+    test -f activity251 || exit 18
+    echo 'uno251 tick 1' >>activity251
+fi
 echo row
 echo "$$ 0" >watch.done''')
     script(base/'soffice.bin','''target="${!#}"
@@ -83,6 +87,12 @@ case "${SST251_RECOVERY_MODE-norestore}" in
 esac
 if test "${SST251_EGD_MODE-private}" = system; then
     test "$SOLCOMPAT_EGD_SOCKET" = /var/run/egd-pool || exit 12
+fi
+if test "${SST251_UNO:-0}" = 1; then
+    printf 'tree251 key /org.openoffice.Office.Writer/Cursor' >&2
+    echo 'uno251 1 plain test.Service' >&3
+    echo 'uno251 end 1' >&3
+    echo >&2
 fi
 echo run >> "$ROOT/events"
 echo "drawing251 created=88 possible=249"
@@ -235,6 +245,14 @@ fi''')
         assert switches()[-1]==['launch251','--norestore','fresh','private:factory/s'+app]
     # An ordinary session must not require a diagnostic program or write a
     # serial receipt. Use an existing relative path with whitespace too.
+    if '3>>activity251' in (recipes/'office-run.sh').read_text():
+        subprocess.run([media/'exercise251.sh','writer','new'],env=dict(env,SST251_UNO='1'),
+                       check=True,capture_output=True,timeout=8)
+        cwd = Path((root/'targets').read_text().splitlines()[-1].split()[0])
+        assert sorted((cwd/'activity251').read_text().splitlines()) == [
+            'uno251 1 plain test.Service', 'uno251 end 1', 'uno251 tick 1']
+        assert 'uno251' not in (cwd/'log').read_text()
+        assert 'tree251 key /org.openoffice.Office.Writer/Cursor\n' in (cwd/'log').read_text()
     (media/'watch251').unlink()
     samples=(root/'samples').read_bytes()
     receipt=(root/'policy').read_bytes()

@@ -173,7 +173,7 @@ def arguments(argv, *, process_sampler=False, trace_services=False):
         # The old watcher reports samples but omits available251 before
         # launch. A valid package must support the launch context check.
         require(digest(root/'native/watch251') ==
-                ('5c6cab48afeccbef42a341e9520797a7cd4a08d44af59ec51cbbe3d2e0eabefa'
+                ('a8915b83a912dec77814696771eac8516ed97acfa18cc44b911bcfebabc435a3'
                  if trace_services else '17a59712f935621bba6e8e88d0f192fa55cad1288bb1893b4d82ae9fc7a84a61'
                  if process_sampler else
                  'c5c5043a8e4450d9959f05807f0f023e66a49b4ff2c4398b6f282f618d389102'),
