@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Cross-check the nine-launch report against independent guest counters."""
+from pathlib import Path
+import runpy
+import sys
+from tempfile import TemporaryDirectory
+
+api = runpy.run_path(str(Path(__file__).with_name('service-survey251.py')))
+require = api['require']
+
+
+def rejects(f, *args):
+    try:
+        f(*args)
+    except ValueError:
+        return
+    raise AssertionError(args)
+
+
+def check(vm, package):
+    header = 'implementation plain args reuse returned empty'.replace(' ', '\t')
+    lines = [header,'one\t1\t0\t0\t0\t0','one\t0\t0\t0\t1\t0','two\t0\t0\t1\t0\t1']
+    counts = api['counts'](lines,{'one':'a.so'})
+    require(counts['a.so']['plain']==counts['[unregistered]']['empty']==1,'factory pairing')
+    rejects(api['counts'],lines[:2],{})
+    rejects(api['counts'],[header,lines[2]],{})
+    program = api['traffic']['prefix']+'libreoffice/program/'
+    for offset,size in [(0,1),(1,512)]:
+        rejects(api['reads'],{(program+'a.so',offset):size})
+    rejects(api['reads'],{(program+'libuno_sal.so.3',0):512})
+    with TemporaryDirectory() as folder:
+        tmp = Path(folder)
+        (tmp/'SHA256SUMS').symlink_to(tmp/'missing')
+        rejects(api['verify'],tmp,package)
+        (tmp/'symbol-io.tsv').write_text('calc-new 1 0 0 0 0 0 0 0 0\n')
+        rejects(api['disk'],tmp)
+    summary = list(api['survey'](vm,package,False))[1:]
+    detail = list(api['survey'](vm,package,True))[1:]
+    markers = {row[0]:int(row[2]) for row in
+               (line.split() for line in (vm/'symbol-io.tsv').read_text().splitlines())}
+    require(len(summary)==9 and {r[0] for r in summary}=={r[0] for r in detail},'launch coverage')
+    for launch,factory,reuse,empty,mapped,samples,*_,size,swap in summary:
+        rows = [r for r in detail if r[0]==launch]
+        require(size==markers[launch+'-exit']-markers[launch+'-start'],launch)
+        require([sum(r[i] for r in rows) for i in (2,3,4,7)]==[factory,reuse,empty,size],launch)
+        require(sum(r[7] for r in rows if r[1]=='[swap]')==swap,launch)
+        require(sum(bool(r[5]) for r in rows)==mapped and
+                all(0<=r[5]<=r[6]==samples for r in rows),launch)
+        print(launch,factory,samples,size,swap)
+
+
+if __name__=='__main__':
+    check(*map(Path,sys.argv[1:]))

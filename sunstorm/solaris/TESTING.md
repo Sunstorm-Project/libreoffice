@@ -29774,3 +29774,33 @@ Only objmisc and sfxbasemodel changed relative to the 665 trial set.
 Relink before the next integrated guest survey. Recheck new, named,
 embedded, mixed encryption, document UI macros, RDF graph mutation,
 reentrant access and storage switch. No 666 guest or hardware result yet.
+
+### Nine-launch service and disk accounting 667
+
+Run from lo-replay/ss2-16 against the 665 development capture and package.
+
+    python3 -IB check-service-survey251.py CAPTURE PACKAGE
+    python3 -IB service-survey251.py CAPTURE PACKAGE --libraries
+
+The host check reconciled all 112 samples and all nine launch totals with
+the last cumulative read counters at the start and exit markers. Exclude
+gaps between processes. The ordinary six-launch report retains its existing
+phase grouping. Capture and package manifests and the captured extent map
+are checked. This does not rehash the retired guest disk.
+
+    launch         factory calls    guest read bytes    swap read bytes
+    calc-new                 143            23931904             876544
+    calc-open                260             5291008               8192
+    calc-reopen              203             1072128              65536
+    writer-new               149             5406720                  0
+    writer-open              359             3693568               4096
+    writer-reopen            228              335872                  0
+    draw-new                 175             3176448                  0
+    draw-open                288              960512               4096
+    draw-reopen              244              153600                  0
+
+These are sequential 64 MiB SS2 QEMU observations on Solaris 2.5.1.
+Only Calc started first. The guest totals include swap, read-ahead and
+other processes. Open includes edit, scroll and save. A sampled mapping
+does not establish residency. A warm library can receive factory requests
+with zero disk reads. No savings for 666 or hardware qualification inferred.

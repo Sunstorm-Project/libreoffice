@@ -66,7 +66,7 @@ def read(stream):
 
 
 def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=False, on_checkpoint=None,
-           on_span=None, on_request=None):
+           on_span=None, on_request=None, service_survey=False):
     groups = stages
     if split_navigation:
         groups = {}
@@ -82,6 +82,17 @@ def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=Fa
     last = apps[-1]+'-reopen-exit'
     if last not in markers:
         raise ValueError('missing '+last)
+    if service_survey:
+        # The three untitled launches each have their own start marker.
+        # Include the gap to file open separately from both launches.
+        groups = {'new':['new'], 'new-exit':['new-exit'], 'before-open':['open-start'], **groups}
+        del groups['exit']
+        groups.update({'open-exit':['open-exit'], 'reopen-exit':['reopen-exit']})
+        for app in apps:
+            keys = [k for k in markers if k.startswith(app+'-')]
+            first = [app+'-'+k for k in ('new-start','new','new-exit','open-start','open')]
+            if keys[:5] != first:
+                raise ValueError(('incomplete service survey',app))
     totals = {}
     index = count = 0
     with (vm/'reads.trace').open() as stream:
@@ -113,7 +124,7 @@ def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=Fa
             if on_checkpoint is not None:
                 on_checkpoint(tag, values.copy())
             app, step = tag.split('-', 1)
-            if app in apps and step != 'open-start':
+            if app in apps and step != ('new-start' if service_survey else 'open-start'):
                 if step == 'reopen-start':
                     group = 'between'
                 else:
@@ -131,7 +142,8 @@ def report(vm, ranges, apps, require_pipewake, emit=True, *, split_navigation=Fa
             total.update(values)
             if emit:
                 print(vm.name, app, phase, sum(values.values()), *(values[k] for k in categories))
-        expected = markers[app+'-reopen-exit'][1]-markers[app+'-open-start'][1]
+        start = app+('-new-start' if service_survey else '-open-start')
+        expected = markers[app+'-reopen-exit'][1]-markers[start][1]
         if sum(total.values()) != expected:
             raise ValueError(app)
         if emit:
