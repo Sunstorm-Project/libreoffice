@@ -32,6 +32,13 @@ static Widget build_commands251(Widget pane,struct command251 *rows,int count,
         struct command251 *row=&rows[i];
         Widget w;
 
+        if(row->kind==4) {
+            w=XtVaCreateWidget("toolHost",xmRowColumnWidgetClass,pane,
+                XmNuserData,i+1,XmNmarginWidth,0,XmNmarginHeight,0,XmNspacing,0,NULL);
+            XtSetSensitive(w,row->enabled);
+            if(row->visible) XtManageChild(w);
+            continue;
+        }
         if(row->kind==1) {
             w=XtVaCreateWidget("separator",xmSeparatorGadgetClass,pane,XmNuserData,i+1,NULL);
             if(row->visible) XtManageChild(w);
@@ -54,19 +61,39 @@ static Widget build_commands251(Widget pane,struct command251 *rows,int count,
     end_paint251(&batch.paint);
     return pane;
 }
+/* Hosted controls follow their ordinal among hosts, even when Weld
+   inserts ordinary commands before construction or changes their IDs. */
+static Widget tool_host251(Widget pane,int ordinal) {
+    WidgetList children=NULL;
+    Cardinal count=0,k;
+    XtVaGetValues(pane,XmNchildren,&children,XmNnumChildren,&count,NULL);
+    for(k=0;k<count;k++)
+        if(XmIsRowColumn(children[k]) && --ordinal==0) return children[k];
+    return NULL;
+}
 static int refresh_commands251(Widget pane,struct command251 *commands,int length) {
     struct icon_batch251 batch;
     init_icons251(&batch);
     WidgetList children=NULL;
     Cardinal count=0,k;
     XtVaGetValues(pane,XmNchildren,&children,XmNnumChildren,&count,NULL);
+    if(count!=(Cardinal)length) {
+        end_paint251(&batch.paint);return 0;
+    }
     for(k=0;k<count;k++) {
         int index=0;
         struct command251 *row;
         XtVaGetValues(children[k],XmNuserData,&index,NULL);
-        if(index<=0 || index>length) continue;
+        if(index<=0 || index>length) {end_paint251(&batch.paint);return 0;}
         row=&commands[index-1];
+        if((row->kind==4)!=!!XmIsRowColumn(children[k])) {
+            end_paint251(&batch.paint);return 0;
+        }
         XtSetSensitive(children[k],row->enabled);
+        if(row->kind==4) {
+            if(row->visible) XtManageChild(children[k]);else XtUnmanageChild(children[k]);
+            continue;
+        }
         if(row->kind>=2) XmToggleButtonSetState(children[k],row->active,False);
         if(row->kind!=1) {
             if(row->visible && row->redraw && row->icon) label251(children[k],row->text);

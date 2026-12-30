@@ -424,7 +424,7 @@ struct FormModel251 {
             if(n.parent && n.parent->type==u"GtkToolbar") {
                 auto* bar=parentPart;
                 if(!bar || !bar->commands || !bar->commands->read(n)) return false;
-                continue;
+                if(n.type!=u"GtkToolItem") continue;
             }
             if(&n!=&top && !n.parent) return false;
             indexParsed251();
@@ -456,6 +456,16 @@ struct FormModel251 {
             p.ops.focus=property251(props,u"has-focus"_ustr)==u"True";
             p.enabled=property251(props,u"sensitive"_ustr)!=u"False";
             p.visible=property251(props,u"visible"_ustr)==u"True";
+            if(n.type==u"GtkToolItem") {
+                if(!parentPart || parentPart->kind!=TOOLS251 || n.parent->type!=u"GtkToolbar") return false;
+                // Command visibility and sensitivity control the container. Build its
+                // contents even when hidden so a later show needs no new adapters.
+                p.kind=TOOLHOST251;
+                p.visible=p.enabled=true;
+                auto& entries=parentPart->commands->entries;
+                p.layout.value=std::count_if(entries.begin(),entries.end(),[](auto& e){return e.kind==4;});
+                continue;
+            }
             if(p.parent && (p.parent->kind==BOOK251 || p.parent->kind==SPLIT251)) {
                 auto& container=*p.parent;
                 if(n.type!=u"GtkBox" && n.type!=u"GtkGrid" && n.type!=u"GtkFrame") return false;

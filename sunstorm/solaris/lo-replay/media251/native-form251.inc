@@ -205,6 +205,7 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
     if (!ok) { f->result=-1; return; }
     for (i=0;i<f->count;i++) {
         struct item251 *a=f->items+i;
+        if(a->kind==TOOLHOST251) continue; /* managed by the toolbar */
         if(a->kind==GROUPBOX251 && f->layout && f->layout[i].frame==1) {
             Widget title=XtNameToWidget(f->widgets[i],"caption");
             if(title && a->text && *a->text) {label251(title,a->text);XtManageChild(title);}
@@ -495,6 +496,13 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
             }
         }
         if (i<fields) { binds[i].form=f; binds[i].index=i; }
+        if(a->kind==TOOLHOST251) {
+            if(!layout || i>=fields || layout[i].parent<0 || items[layout[i].parent].kind!=TOOLS251 ||
+               !(f->widgets[i]=tool_host251(column,layout[i].value))) {
+                retire_form251(s);return NULL;
+            }
+            continue;
+        }
         if(a->kind==SEPARATOR251) {
             Arg sep[2];
             if(!layout) {retire_form251(s);return NULL;}

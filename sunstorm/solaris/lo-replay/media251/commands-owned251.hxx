@@ -38,6 +38,7 @@ struct Commands251 {
         if(n.type==u"GtkSeparatorMenuItem" || n.type==u"GtkSeparatorToolItem") kind=1;
         else if(n.type==u"GtkCheckMenuItem" || n.type==u"GtkToggleToolButton") kind=2;
         else if(n.type==u"GtkRadioMenuItem" || n.type==u"GtkRadioToolButton") kind=3;
+        else if(n.type==u"GtkToolItem" && n.parent && n.parent->type==u"GtkToolbar") kind=4;
         else if(n.type!=u"GtkMenuToolButton" && n.type!=u"GtkMenuItem" && n.type!=u"GtkToolButton" && n.type!=u"GtkImageMenuItem") return false;
         add(-1,n.id,BuilderUtils::convertMnemonicMarkup(property251(props,u"label"_ustr)),kind);
         auto& e=entries.back();
@@ -47,6 +48,7 @@ struct Commands251 {
         e.active=property251(props,u"active"_ustr)==u"True";
         e.accessible=property251(n.atk,u"AtkObject::accessible-name"_ustr);
         const auto& icon=property251(props,u"icon-name"_ustr);
+        if(kind==4 && !icon.isEmpty()) return false;
         if(!icon.isEmpty()) e.setArt(icon,{});
         e.tip=property251(props,u"tooltip-text"_ustr);
         return true;
@@ -54,6 +56,11 @@ struct Commands251 {
     bool pack() {
         wire.clear();
         for(auto& e:entries) {
+            if(e.kind==4) {
+                // Keep the Weld command index but leave presentation to the child.
+                wire.push_back({"",4,e.visible,e.enabled,0,nullptr,0});
+                continue;
+            }
             auto& text=!e.label.isEmpty()?e.label:!e.tip.isEmpty()?e.tip:e.accessible;
             if(e.visible && e.art && (e.redraw || !e.art->callbacks.width)) {
                 layout251 layout{};
@@ -74,7 +81,7 @@ struct Commands251 {
     }
     bool choose(int index) {
         auto* e=at(index);
-        if(!e || !e->enabled || !e->visible || e->kind==1) return false;
+        if(!e || !e->enabled || !e->visible || e->kind==1 || e->kind==4) return false;
         selected=index;
         if(e->kind==2) e->active=!e->active;
         if(e->kind==3) {
