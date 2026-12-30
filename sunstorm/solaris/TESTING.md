@@ -28517,3 +28517,44 @@ The ordered library SHA256 is
 4197215ef9bc68f6fdd4e09045ce9734b51223ce04583c7c83de942d88a84a38.
 Full staging, guest and hardware results remain pending. Host allocation
 figures exclude resident file mappings and cannot predict SS2 paging.
+
+### 641 — Resolve individual command images for the desktop
+
+CommandImageResolver now keeps the registered command order and a sorted
+index of shared URL strings. Membership queries create no repository
+images. Convert names only when requested, using the original URL parsing,
+escaping and case folding. Build each size and direction list empty with
+its original prefix. Add a repository image through ImageList only on a
+miss. Aliases share the canonical image, and changing the theme clears
+the lists. Re-registration discards stale names and images. User overrides
+and the module/global search order remain in ImageManagerImpl.
+
+CmdImageList asks a module for its list once. Explicit enumeration also
+initializes a previously unused list. The manager drops its bitmap storage
+and global image reference on disposal. The change still obtains the
+registered names on first membership or image use. This is a remaining
+cost for large catalogs.
+
+Use check-desktop-batch251.py with the source tree and 508 Colibre archive.
+The paired desktop-batch251.py control now includes the stock framework
+imagemanagerimpl object, SHA256
+81e553ca6a7e20282d921eaf55ff73e79502a15d291fa5abeb1609901dd3ad8d.
+Use the same framework gbuild flags and private UNO headers. All 55 host
+routes and SPARC control reproductions passed. Relative to 635 only the
+new image manager route and CommandImageResolver changed.
+
+Inside the builder with the native build libraries on LD_LIBRARY_PATH run
+
+    python3 -IB check-command-images251.py /src REGISTRY
+
+The ASan/UBSan fixture uses the real registry flags, URL functions,
+resolver and ImageList insertion and lookup code with a counting Image
+double and simulated description provider. The 637 Generic, Writer, Calc
+and DrawImpress lists supplied 796, 329, 293 and 226 registrations.
+Requesting the first icon constructed one entry per list instead of the
+full count. All 9,864 resulting URLs matched for three sizes and two
+directions. Repeated access, enumeration first, missing module retry,
+theme invalidation, aliases, duplicates and non-UNO URLs were exercised.
+These are host object and path checks. The graphics backend, disposal,
+integrated package, actual screen output and target memory still require
+verification. One image entry does not imply one decoded bitmap.

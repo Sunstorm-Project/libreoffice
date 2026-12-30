@@ -201,8 +201,8 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
-    for path in (ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
-        obj = ('objects/CxxObject/' if path==ops['print_stem']+'.cxx' else 'objects/')+str(Path(path).with_suffix('.o'))
+    for path in (ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units']):
+        obj = ('objects/CxxObject/' if path[:-4] in ops['stock'] else 'objects/')+str(Path(path).with_suffix('.o'))
         if obj not in names:
             names.append(obj)
     xml = ops['xml']
@@ -290,10 +290,10 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(seen)==108 and len((out/'objects.tsv').read_text().splitlines())==54
+    assert len(seen)==110 and len((out/'objects.tsv').read_text().splitlines())==55
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
         assert (profile/name).read_bytes()==(out/'control'/units[key]).read_bytes()
         assert (out/'profile'/name).read_bytes()==(out/'trial'/units[key]).read_bytes()
     assert not (profile/'body').samefile(out/'profile/body')
-    print('Fifty-four paired routes, stale control rejection and private profile copy passed')
+    print('Fifty-five paired routes, stale control rejection and private profile copy passed')

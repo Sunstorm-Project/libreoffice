@@ -17,7 +17,7 @@ font_tags = runpy.run_path(str(here/'font-tags251.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 desktop = types['desktop']
 # Only the units rebuilt with narrowed UNO definitions in the prior profile.
-private_units = {'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
+private_units = {'imagemanagerimpl', 'dlistimp', 'loadenv', 'print3', 'printdlg', 'iprcache', 'cairopixelprocessor2d', 'langtab', 'graphichelper', 'StylesPreviewWindow', 'xmlexp', 'lokhelper', 'dispatchwatcher', 'vclxtoolkit', 'menudocumenthandler', 'sfxbasemodel', 'app', 'appuno', 'SfxDocumentMetaData',
                  'fontsubstconfig', 'acceleratorconfiguration', 'SvxXTextColumns', 'SchXMLSeries2Context', 'autorecovery', 'pathsettings', 'substitutepathvars'}
 digest = desktop['digest']
 # Require the archived wrapper, reader and index before rebuilding the pair.
@@ -34,7 +34,9 @@ constructors = runpy.run_path(str(here/'feature-constructors251.py'))
 xml = runpy.run_path(str(here/'xml-scopes251.py'))
 languages = runpy.run_path(str(here/'desktop-languages251.py'))
 dictionary = runpy.run_path(str(here/'dictionary-demand251.py'))
-original_sources = {dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
+icons = runpy.run_path(str(here/'command-images251.py'))
+image_stem = icons['manager']
+original_sources = {image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
 original_units = {Path(f).stem for f in original_sources}
 changed = original_units | {'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
@@ -105,6 +107,7 @@ def sources(src, prior, out, archive):
             stream.write(runpy.run_path(str(recipes/'dispatch-work251.py'))['items']((src/items).read_text()))
         xml['apply'](src,root,control=mode=='control')
         constructors['apply'](src,root/'changed',control=mode=='control')
+        icons['apply'](src,root/'changed',control=mode=='control')
         defaults['apply'](src,root/'changed',control=mode=='control')
         dictionary['apply'](src,root,control=mode=='control')
         languages['apply'](src,root/'changed',control=mode=='control')
@@ -167,20 +170,22 @@ def sources(src, prior, out, archive):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='b8c3afef65d6b4ef7a1ddda71dc36aea4c68732bddd22555594435e3f85f6fa9':
+    if sha256(manifest.encode()).hexdigest()!='5079780be827e1ce02830ec4ce3aaae26d8b9e1fb7f03f8326f908901719c8b9':
         raise ValueError('desktop control set differs from 508')
 
 
 print_stem = 'vcl/source/gdi/print3'
-stock = xml['stock'] | {print_stem}
+stock = xml['stock'] | {print_stem, image_stem}
 
 
 def desktop_inventory(profile):
     units = xml['inventory'](desktop,profile)
-    name = 'objects/CxxObject/'+print_stem+'.o'
-    if name not in desktop['inventory'](profile)[0] or name in units:
-        raise ValueError('review stock print controller')
-    units[name] = (print_stem,None,'speed')
+    fixed = desktop['inventory'](profile)[0]
+    for stem in (print_stem, image_stem):
+        name = 'objects/CxxObject/'+stem+'.o'
+        if name not in fixed or name in units:
+            raise ValueError(('review stock desktop controller', stem))
+        units[name] = (stem,None,'speed')
     return units
 
 
@@ -247,13 +252,15 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
               for k in (icon_unit,form_unit)}
     if any(inventory[n][2]!='native+split' for n in native):
         raise ValueError('unexpected native compiler options')
-    table = xml['commands'](desktop,commands,{inventory[n][0] for n in names if n not in native}-{print_stem},src,build)
-    # The overlay log lacks the stock controller. Require a byte-identical
-    # control build using the print dialog's VCL gbuild flags.
-    args = table['vcl/source/window/printdlg'].copy()
-    args[args.index('-c')+1] = str(src/(print_stem+'.cxx'))
-    args[args.index('-o')+1] = str(build/'workdir/CxxObject'/(print_stem+'.o'))
-    table[print_stem] = args
+    table = xml['commands'](desktop,commands,{inventory[n][0] for n in names if n not in native}-{print_stem,image_stem},src,build)
+    # Match stock gbuild flags from the same library. Controls must
+    # reproduce both archived objects before the trial can replace them.
+    for stem, sibling in ((print_stem,'vcl/source/window/printdlg'),
+                          (image_stem,'framework/source/fwe/xml/menuconfiguration')):
+        args = table[sibling].copy()
+        args[args.index('-c')+1] = str(src/(stem+'.cxx'))
+        args[args.index('-o')+1] = str(build/'workdir/CxxObject'/(stem+'.o'))
+        table[stem] = args
 
     def compile_pair(name):
         for mode in ('control','trial'):
