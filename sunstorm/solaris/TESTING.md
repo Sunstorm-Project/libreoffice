@@ -29280,3 +29280,56 @@ avoids assuming a portable relationship between XmString extents and
 empty-list geometry. The probe now prints the requested rows, highlight,
 expected and measured heights on mismatch. The complete 8-bit host
 Motif check passed again. Solaris verification is pending.
+
+### 655 Solaris list sizing rebuild
+
+Use b20512a2e in suite-batch251.py prepare with the 654 placement.
+The new kit manifest SHA256 is
+3088e2f99374f1e1f3dcd01c1a46b754bd4760bdc7c7a85b8cca0dc872ae680d.
+Rebuild the separate CDE probe from the same kit. Its SHA256 is
+f4acf4ea81de9ac38f5be1d2e8ac0db28a958bc9359f4c4e306337e1ff521f64.
+
+Repeat the ordinary integrated SPARC build including provider-batch251.py.
+The desktop and ODF receipts, normalized Calc receipt and editor engines
+matched 654. Only the panel plugin changed among these binaries. All
+13 providers and the desktop executable reproduced byte for byte. The
+three different files within the bundle are the ownership records and
+their manifest. Expanding constants.gz and replacing the private build
+directory in both records reproduced their prior content exactly.
+Keep the original records and pin the actual manifest digest in
+provider-stage251.py. Verified bundle SHA256
+
+    71da14ee3bfbda63824b722e4da04db0f44de056504567322804957ce93f3e1d
+
+The host stage, service and observer tests passed. Compared with 654
+all 3,239 paths and owner execute bits matched. The sole changed file
+was libvclplug_genlo.so (+96 bytes). Final manifest SHA256
+
+    9dfd9222974602fa3d66cc54754494ec436d98601b5bbc4bcbdfaa7b40965698
+
+The 3,248-file diagnostic ISO passed readback with private manifest SHA256
+
+    a2a93a3a3664bc786de16865c19968c56ebaf83a132b43531f0cd0ba4261d644
+
+### Direct SAX output for pending metadata
+
+This change at 48d310286 is separate from the 655 media. For new
+documents with simple text and statistics, stream the pending fields
+directly to the supplied SAX handler. Keep the first namespace sequence
+for repeated saves and subsequent DOM materialization. Preserve the last
+value and initial position for repeated statistics. Imported DOMs, linked
+attributes, custom fields and namespace reconciliation continue to use
+the XML provider. Handler exceptions propagate to the caller.
+
+Run check-metadata-demand251.py SOURCE on the host and
+bash check-metadata-stream251.sh NEW_EXECUTABLE in the build environment.
+The sanitizer fixtures passed. The second fixture uses a test receiver
+with the actual host UNO sequence, handler interface and AttributeList.
+It exercises repeated saves, exception propagation and retry, old
+attribute references, missing and duplicate namespaces, imported state,
+linked properties and statistic replacement. Run check-desktop-batch251.py
+with SOURCE, images_colibre.zip and the regenerated command table.
+All 63 paired routes passed, including the language dispatcher and four
+ODF text and drawing routes missing from the older fixture. Actual
+savings require checking provider activity, saved properties and process
+measurements on the new target package.
