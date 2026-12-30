@@ -27789,3 +27789,39 @@ text and 28 data bytes, BSS unchanged. Sorted global symbol names and
 kinds matched. Check the linked ABI, directory settings, document
 reopening and paging with the next integrated batch. No runtime saving
 has been established.
+
+### 622 — Resolve provider self references used by direct dependents
+
+Repeat suite-stage251.py with the verified 619 cross-build and inputs
+and the updated local-classes251.py and check-local-classes251.py.
+This isolates the loader change. The path change in 621 needs the next
+integrated cross-build. The plain, preclass and shared manifests were
+identical to 619. The 3226-file final manifest digest was
+3f6a4f4c3e35d84bddf6d802c17db260b87d9686d7189c6018b3aa17a758107f.
+
+Allow the defining library to resolve a reference to its own symbol
+when every other occurrence is a strong, unversioned, undefined
+import of matching kind with a direct ordinary DT_NEEDED dependency.
+Keep the unique definition, all client imports, load order and optional
+provider discovery intact. Exclude tools, SAL variants, SDK providers,
+desktop names, sequence slots, visibility changes and duplicate records.
+Verify the program-header inventory independently of the planner and
+reconstruct each address by walking the original definition chain.
+
+Only 13 libraries changed. Across those, 721 more slots became relative
+and 300 fewer names require eager resolution, with 364 consumer imports
+verified. Writer accounts for 223 slots and 124 names, Calc 36 and 30,
+Draw 67 and 21. Optional OOXML accounts for 228 slots and 30 names.
+Do not add the optional totals to ordinary startup savings.
+
+Run check-local-classes251.py --lookup-delta OLD_FINAL NEW_FINAL after
+the full package checks. The baseline preclass gate improved on all
+630 editor cases. Against 619 final, use both search orders, five page
+alignments and seven capacities for eager lookups in all changed
+libraries, plus pending and full call streams for the editors.
+770 cases improved, 521 tied and 39 regressed. No desktop-first eager
+case regressed. At 32 cached 4 KiB pages in that model, Writer misses
+changed from 369 to 280, Calc 370 to 351 and Draw 208 to 191.
+This models lookup tables only. Verify ordinary editing and first and
+repeat provider use in the next integrated SS2 batch before attributing
+any RAM, paging or CPU savings.

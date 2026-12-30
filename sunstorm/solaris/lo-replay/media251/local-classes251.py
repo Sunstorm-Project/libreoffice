@@ -13,7 +13,7 @@ relative_count = 0x6ffffff9
 runtime = 'libstdc++.so.6'
 
 
-def owners(tree, sdk):
+def isolated_owners(tree, sdk):
     # Unlike a cross-image binding this needs no dependency on soffice.bin.
     # A module shared with a standalone utility can use its own load base
     # too. Never assume that the editor is present in that process.
@@ -43,6 +43,72 @@ def owners(tree, sdk):
     outside.update(classes['tables'])
     return program, cohort, {key for key, n in counts.items()
                              if key and n == 1 and key not in outside}
+
+
+def direct_owner(rows, needed):
+    # Every occurrence is significant. A second definition, duplicate
+    # record, version, weak import or indirect dependency disqualifies it.
+    definitions = [(lib, info) for lib, (_, _, _, info, _, section), _ in rows if section]
+    if len(definitions) != 1 or len({lib for lib, _, _ in rows}) != len(rows):
+        return None
+    owner, binding = definitions[0]
+    if len(rows) < 2 or binding not in (17, 18, 33, 34):
+        return None
+    for lib, row, version in rows:
+        if version != 1 or row[4]:
+            return None
+        if lib != owner and (row[1:] != (0, 0, 16 + (binding & 15), 0, 0)
+                             or owner not in needed[lib]):
+            return None
+    return owner
+
+
+def dependent_names(tree, sdk, program, cohort):
+    # Only the defining DSO's own relocations may change. A dependent's
+    # import is evidence of use, never a destination for a fixed address.
+    tools, excluded = classes['services']['utilities'](tree, program, include_refs=True)
+    paths = {f.name:f for f in program.glob('*.so*') if f.is_file() and not f.is_symlink()
+             and f.name not in tools and f.name != 'libuno_sal.so.3'}
+    excluded.update(addr['scope'](tree, sdk, compared=paths, include_refs=True))
+    excluded.update(stage['Executable']((program/stage['main']).read_bytes()).names)
+    excluded.update(classes['tables'])
+    candidates = set()
+    for name in set(cohort).intersection(paths):
+        image = stage['Elf'](paths[name].read_bytes())
+        for i in image.now:
+            key = image.names[i]
+            if (image.sy[i][-1] and key not in excluded and not addr['sequence_type'](key)
+                    and key.startswith((b'_ZTI', b'_ZTV', b'_ZTT', b'_ZN', b'_ZTh', b'_ZTv'))):
+                candidates.add(key)
+    references = {}
+    needed = {}
+    for name, path in paths.items():
+        image = stage['Elf'](path.read_bytes())
+        relevant = candidates.intersection(image.names)
+        if not relevant:
+            continue
+        linked = classes['services']['image'](path)
+        needed[name] = linked.needed
+        for i, key in enumerate(image.names):
+            if key in relevant:
+                if i < image.ds[7] or (image.sy[i][-1] and linked.soname != name):
+                    excluded.add(key)
+                references.setdefault(key, []).append((name, image.sy[i], stage['version'](image, i)))
+    selected = set()
+    clients = set()
+    for key, rows in references.items():
+        if key not in excluded and direct_owner(rows, needed) is not None:
+            selected.add(key)
+            clients.update(lib for lib, row, _ in rows if not row[-1])
+    for lib in sorted(clients):
+        check(classes['mandatory'](stage['Elf'](paths[lib].read_bytes())) == needed[lib],
+              ('inconsistent direct dependencies',lib))
+    return selected
+
+
+def owners(tree, sdk):
+    program, cohort, private = isolated_owners(tree, sdk)
+    return program, cohort, private | dependent_names(tree, sdk, program, cohort)
 
 
 def storage(image, private):

@@ -75,11 +75,77 @@ def runtime_cost(desktop, old, new):
     print('runtime lookup model',dict(results))
 
 
+def check_owner_rules():
+    decide = ops['direct_owner']
+    provider = ('provider', (14, 4096, 16, 33, 0, 5), 1)
+    client = ('client', (42, 0, 0, 17, 0, 0), 1)
+    needs = {'client':{'provider'}}
+    check(decide([client,provider], needs) == 'provider', 'valid direct import')
+    invalid = [[client], [provider], [provider,client,client],
+               [provider,client,('other',provider[1],1)],
+               [provider,client,('other',client[1],1)]]
+    for which, row in enumerate((provider,client)):
+        for index, value in [(3, 16 if not which else 33), (4, 2)] + (
+                [(1,1),(2,4),(3,18),(5,1)] if which else []):
+            changed = list(row[1])
+            changed[index] = value
+            pair = [provider, client]
+            pair[which] = (row[0],tuple(changed),1)
+            invalid.append(pair)
+        pair = [provider, client]
+        pair[which] = (row[0],row[1],2)
+        invalid.append(pair)
+    check(all(decide(rows, {**needs,'other':set()}) is None for rows in invalid)
+          and decide([provider,client], {'client':{'indirect'}}) is None,
+          'unsafe direct import accepted')
+
+
+def verify_dependents(tree, sdk, selected):
+    # Rebuild ownership from the program headers, independent of the
+    # section-based planner. Include standalone tools and both SAL paths.
+    program = tree/'libreoffice/program'
+    tools, outside = ops['classes']['services']['utilities'](tree,program,include_refs=True)
+    libraries = {f.name:f for f in program.glob('*.so*') if f.is_file()
+                 and f.name not in tools and f.name != 'libuno_sal.so.3'}
+    outside.update(addr['scope'](tree,sdk,compared=libraries,include_refs=True))
+    outside.update(stage['Executable']((program/stage['main']).read_bytes()).names)
+    check(selected and not outside.intersection(selected), 'external class or tool reference')
+    definitions, imports = Counter(), Counter()
+    for lib, path in libraries.items():
+        header = ops['classes']['services']['image'](path)
+        hits = selected.keys() & {s.encode('ascii') for s in header.defs|header.refs|header.weak_refs}
+        if not hits:
+            continue
+        image = stage['Elf'](path.read_bytes())
+        counts = Counter(image.names)
+        for i, key in enumerate(image.names):
+            if key not in hits:
+                continue
+            owner, kind = selected[key]
+            check(counts[key] == 1 and i >= image.ds[7] and stage['version'](image,i) == 1,
+                  ('ambiguous dependency',lib,key))
+            if lib == owner:
+                check(header.soname == owner and key.decode('ascii') in header.defs,
+                      'invalid defining library')
+                definitions[key] += 1
+            else:
+                check(owner in header.needed and key.decode('ascii') in header.refs and
+                      image.sy[i][1:] == (0,0,16+kind,0,0), 'invalid direct class consumer')
+                imports[key] += 1
+    check(definitions == Counter(selected.keys()) and imports.keys() == selected.keys(),
+          'missing direct import or duplicate owner')
+    print('verified direct consumer names',len(selected),'imports',sum(imports.values()))
+
+
 def compare(control, candidate, *sdk):
     left, right = map(manifest, (control, candidate))
     check(left.keys() == right.keys() and all(left[k][1] == right[k][1] for k in left),
           'inventory or mode change')
     program, cohort, private = ops['owners'](control/'tree', sdk)
+    check_owner_rules()
+    isolated = ops['isolated_owners'](control/'tree',sdk)[2]
+    dependent = {}
+    direct = Counter()
     _, desktop_clients, _ = ops['classes']['clients'](control/'tree',sdk)
     # Independently exclude every other image when checking the runtime.
     # In particular a main-executable definition would preempt a weak
@@ -148,6 +214,10 @@ def compare(control, candidate, *sdk):
             key = old.names[i]
             _, value, size, binding, other, section = old.sy[i]
             j, result = actual[v]
+            if key not in isolated:
+                check(dependent.setdefault(key,(name,binding & 15)) == (name,binding & 15),
+                      'competing direct owners')
+                direct[name] += 1
             check(section and not other and binding in (17, 33, 18, 34) and key in private
                   and result == value + addend and addend < size,
                   'unexpected local object resolution')
@@ -195,6 +265,9 @@ def compare(control, candidate, *sdk):
         print(name, count, symbols)
     check(extra['runtime_names'] and extra['names']>extra['runtime_names'],
           'missing runtime or support library bindings')
+    verify_dependents(control/'tree', sdk, dependent)
+    check(set(stage['apps']) <= direct.keys(), 'missing editor self bindings')
+    print('verified additional direct slots',sum(direct.values()),dict(direct))
     print('verified additional self bindings', dict(extra))
     print('verified private module slots', dict(coverage))
     check({'method','vtable-interior', 'storage', 'guard', 'class', 'sequence', 'vtt'} == set(coverage),
@@ -202,5 +275,46 @@ def compare(control, candidate, *sdk):
     check(checked and checked == changes, 'unexpected private class package delta')
 
 
+def lookup_delta(previous, candidate):
+    # Compare two fully audited final packages built from the same inputs.
+    # Report misses separately from the mandatory pre-class comparison.
+    left, right = manifest(previous), manifest(candidate)
+    check(left.keys() == right.keys(), 'lookup inventory changed')
+    root = Path('libreoffice/program')
+    changed = sorted(path for path in left if left[path] != right[path])
+    check(changed and all(path.parent == root and '.so' in path.name and
+                          left[path][1] == right[path][1] for path in changed),
+          'expected only library changes')
+    program = previous/'tree'/root
+    desktop = stage['Executable']((program/stage['main']).read_bytes())
+    _, targets = ops['classes']['calls']['inventory'](program)
+    bound = ops['classes']['bound']
+    totals = Counter()
+    for path in changed:
+        def costs(package):
+            image = stage['Elf']((package/'tree'/path).read_bytes())
+            runs = (bound['streams'](image,targets) if path.name in stage['apps'] else
+                    {'eager':bound['reuse']['requests'](image,'.rela.dyn')})
+            return {key:values for reverse in (False,True)
+                    for key,values in bound['aligned'](desktop,image,runs,reverse)}
+        before, after = costs(previous), costs(candidate)
+        check(before.keys() == after.keys(), 'different lookup streams')
+        for key, old in before.items():
+            new = after[key]
+            if key[-2:] == ('eager','desktop-first'):
+                check(all(y <= x for x,y in zip(old,new,strict=True)),
+                      ('desktop-first eager regression', path, key, old, new))
+                if key[0] == 4096:
+                    print(path.name, old, new)
+            for cap,x,y in zip(bound['caps'],old,new,strict=True):
+                totals['fewer' if y < x else 'more' if y > x else 'same'] += 1
+                if y > x:
+                    print('increase',path.name,*key,cap,x,y)
+    print('final package lookup comparison',dict(totals))
+
+
 if __name__ == '__main__':
-    compare(*map(Path, sys.argv[1:]))
+    if sys.argv[1:2] == ['--lookup-delta']:
+        lookup_delta(*map(Path,sys.argv[2:]))
+    else:
+        compare(*map(Path, sys.argv[1:]))
