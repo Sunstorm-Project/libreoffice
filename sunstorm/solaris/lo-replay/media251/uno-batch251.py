@@ -105,7 +105,7 @@ def check_text(link, staged):
             ('wrong staged UNO code',staged))
 
 
-def compare(old, new, changed):
+def compare(old, new, changed, *, observer=False):
     before, after = old.read_bytes(), new.read_bytes()
     if not changed:
         require(before==after, ('unexpected link change',new))
@@ -116,7 +116,12 @@ def compare(old, new, changed):
     a,b = Image(old), Image(new)
     for attr in ('needed','refs','weak_refs','defs'):
         x,y = getattr(a,attr),getattr(b,attr)
-        require(x==y, ('review UNO interface',new,attr,x-y,y-x))
+        if observer and attr == 'refs':
+            require(old.name == new.name == helper and b'uno251 end %u' in after,
+                    'expected instrumented registry helper')
+            shared['observer_imports'](x,y,require)
+        else:
+            require(x==y, ('review UNO interface',new,attr,x-y,y-x))
 
 
 def collect(ref, out, dest):
@@ -140,7 +145,8 @@ def collect(ref, out, dest):
                         compare(old/mode/lib,new/mode/lib,lib==idl)
                         if lib==idl:
                             changes[Path('runtime')/group/mode/lib] = new/mode/lib
-            compare(old/mode/name,new/mode/name,True)
+            compare(old/mode/name,new/mode/name,True,
+                    observer=name==helper and (here.parent.parent/'trace-services251').is_file())
             changes[Path('runtime')/group/mode/name] = new/mode/name
         shared['verify_services'](new,Image,require,[name,idl] if group=='registry' else [name])
     # Check the table bytes in the actual link before exporting any files.
@@ -193,7 +199,8 @@ def staged(ref, overlay, tree, *, providers=None):
         if key=='libraries/'+idl:
             compare(overlay/'runtime/registry/control'/idl,overlay/key,False)
         else:
-            compare(ref/'inputs508'/key,overlay/key,True)
+            compare(ref/'inputs508'/key,overlay/key,True,
+                    observer=Path(key).name==helper and (ref.parent/'trace-services251').is_file())
     shared['verify_services'](overlay/'runtime/registry',Image,require,[idl])
     check_text(overlay/'runtime/registry/shared'/idl,tree/program/idl)
     for group,name in groups.items():

@@ -29702,3 +29702,17 @@ save and reopen, a storage switch, a document with embedded UI overrides,
 a missing provider and the untrusted macro policy before qualification.
 The host fixture models synchronous callback binding. It cannot establish
 that the guest avoided a package or saved memory.
+
+With ac5d75815 and the 661 placement inputs, regenerate the placement
+using refresh-placement251.py. One exception constructor moved out of
+the shared set. Projecting onto the 73,473 common selectors changed two
+slots. Both links passed the linked-order, ABI and string placement
+checks. The normal and diagnostic registry helpers retain identical
+exports and dependencies. Only the instrumented helper imports write,
+snprintf and _exit to append a complete record or terminate a damaged
+trace. Check each mode with uno-batch251.py compare and the four linked
+images with shared-unwind251.py overlay_baseline. Normal and observer
+pairs passed their respective checks and failed the opposite mode.
+
+    desktop/objects.tsv 33cdb4affb7bf30ddf90e4f8df32d63b4d2b3e5a9e5da6a29ba2162d700b0b37
+    pooled trial        05931f3e0da2761b1c13a3959ae2b518d0b2087c6ea1326899dc971626b4073d

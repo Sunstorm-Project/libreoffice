@@ -137,6 +137,13 @@ def stage_order(folder, program, ordered, image, elf, require):
         path.write_bytes(data)
 
 
+def observer_imports(original, observed, require):
+    # Only the opt-in observer uses the Solaris append syscall, bounded
+    # formatting and immediate exit on a failed diagnostic write.
+    require(observed - original == {'write', 'snprintf', '_exit'} and not original - observed,
+            ('unexpected diagnostic imports', observed - original, original - observed))
+
+
 def overlay_baseline(source, name, image, elf, require, *, trace_services=False):
     # Reproduce the unmodified link before checking the three private links.
     reviewed = {
@@ -149,7 +156,7 @@ def overlay_baseline(source, name, image, elf, require, *, trace_services=False)
         # A diagnostic build replaces only the helper. Do not accept a
         # mixed observer pair, even if the ordinary ABI checks succeed.
         reviewed['libuno_cppuhelpergcc3.so.3'] = (
-            'c69b808926e534c3d1634b9e98f74d8aed630b88f5f072e2e4bd0806033115c6',)
+            'd305f11ee98c485659db1358e86bc2c1da2e34a176cae94275a4a04f92094915',)
     base, control, unwind, shared = (source/mode/name for mode in
                                     ('baseline', 'control', 'unwind', 'shared'))
     data = base.read_bytes()
@@ -157,8 +164,12 @@ def overlay_baseline(source, name, image, elf, require, *, trace_services=False)
     digest = sha256(data + expected + unwind.read_bytes() + shared.read_bytes()).hexdigest()
     require(digest in reviewed[name], ('review private registry links', name))
     original, current = image(base), image(control)
+    if trace_services and name == 'libuno_cppuhelpergcc3.so.3':
+        observer_imports(original.refs, current.refs, require)
+    else:
+        require(original.refs == current.refs, ('private registry imports', name))
     require(all(getattr(original, k) == getattr(current, k)
-                for k in ('needed', 'defs', 'refs', 'weak_refs'))
+                for k in ('needed', 'defs', 'weak_refs'))
             and contract(elf(data)) == contract(elf(expected)), ('private registry interface', name))
     return data
 
