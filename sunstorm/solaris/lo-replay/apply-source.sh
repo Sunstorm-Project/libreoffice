@@ -38,6 +38,7 @@ apply save-memory
 apply package-buffers
 apply xml-stream
 apply xml-output
+apply odf-services
 apply payload-storage
 
 # Writer, Calc and Draw data

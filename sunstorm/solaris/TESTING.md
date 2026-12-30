@@ -29011,3 +29011,28 @@ The final SHA256SUMS digest is
 
 No guest or physical measurements for 651. Retain the original
 six-launch documents for comparable performance measurements.
+
+## 652. ODF editor services and export streams
+
+Run the host overlay check on the unmodified upstream export. Generate
+the three native import objects in an empty replay scratch directory.
+
+    python3 -IB "$media/../check-odf-services.py" "$source"
+    (cd "$scratch" && python3 -IB "$media/odf-editors251.py")
+
+The old cleanup requested six drawing tables in each editor even for
+documents with no named drawing items. The new visitors use the model
+caches under the Solar mutex, including the existing Writer property
+helper only when present. Regular service factory calls and the shared
+SVX entry point remain unchanged. Export still exchanges used number
+styles across style streams. Other streams bind the supplier and wait
+for a numeric operation. URI factory acquisition precedes the parse
+exception handler on the first nonempty, nonfragment reference.
+
+The host harness checked 192 cache combinations and numeric supplier
+binding using stand-ins. All three import pairs compiled for SPARC.
+Writer and Calc controls matched the original gbuild objects and Draw
+matched the split object in modules57. The fresh source recipe applies
+all seven files. The 251 desktop batch includes the export change.
+The three revised editor objects still need integration into the
+archived editor links. No runtime savings have been measured.

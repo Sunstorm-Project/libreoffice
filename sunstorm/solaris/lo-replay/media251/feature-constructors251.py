@@ -57,6 +57,9 @@ def specialize(path, text):
         return drawing[path](text)
     if path in formats:
         return formats[path](text)
+    if path == 'xmloff/source/core/xmlexp.cxx':
+        services = runpy.run_path(str(Path(__file__).resolve().parent.parent/'odf-services.py'))
+        text = services['export'](text)
     if path in tables:
         return transform(text,tables[path])
     if path in optional:
