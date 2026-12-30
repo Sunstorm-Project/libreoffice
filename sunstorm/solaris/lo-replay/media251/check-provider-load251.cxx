@@ -13,7 +13,7 @@
 
 namespace {
 using namespace css::uno;
-struct Case { const char *library, *implementation, *symbol; bool single; };
+struct Case { const char *library, *implementation, *request, *symbol; bool single; };
 constexpr Case cases[] = {
 #include "load-cases.hxx"
 };
@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
     std::set<std::string> seen;
     for (std::size_t j=0; j<std::size(cases); ++j) {
         const auto& item = cases[std::size(cases)-1-j];
-        auto name = OUString::fromUtf8(item.implementation);
+        auto name = OUString::fromUtf8(item.request);
         auto create = [&] { return factory->createInstanceWithContext(name,context); };
         int prior = calls;
         if (seen.insert(item.library).second) {
@@ -88,6 +88,8 @@ int main(int argc, char** argv) {
         auto instance = create();
         assert(instance.is() && calls==prior+1 && invoked==item.symbol);
         int loaded = attempts;
+        // Cross the service / implementation boundary on the repeated call.
+        name = OUString::fromUtf8(item.implementation);
         auto repeat = create();
         assert(repeat.is() && attempts==loaded && invoked==item.symbol);
         assert((instance==repeat)==item.single && calls==prior+(item.single ? 1 : 2));

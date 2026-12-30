@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Build inert host components from the exact registered constructor names."""
+from collections import Counter
 from pathlib import Path
 import re
 import runpy
@@ -17,7 +18,17 @@ seen = set()
 rows = []
 modules = {}
 runs = 0
-for component in ET.parse(Path(sys.argv[1])/plan['registry']).getroot():
+# Exercise public service lookup only when registration is unambiguous.
+# Keep explicit implementation requests for ordered multi-provider services.
+program = Path(sys.argv[1])
+office = ET.parse(program/plan['registry']).getroot()
+ure = ET.parse(program/'services.rdb').getroot()
+def services(impl):
+    return [s.attrib['name'] for s in impl if s.tag=='{http://openoffice.org/2010/uno-components}service']
+
+counts = Counter(n for c in (*ure,*office) for i in c for n in services(i))
+public = set()
+for component in office:
     uri = component.attrib['uri']
     lib = uri.rsplit('/',1)[-1]
     if lib not in groups and lib != desktop:
@@ -35,8 +46,21 @@ for component in ET.parse(Path(sys.argv[1])/plan['registry']).getroot():
                 expected.get(symbol,desktop)!=lib):
             raise ValueError(impl.attrib)
         seen.add(symbol)
-        rows.append(f'{{"{lib}","{name}","{symbol}",{single}}},\n')
+        request = name
+        if lib in groups:
+            unique = [n for n in services(impl) if counts[n]==1]
+            if unique:
+                request = unique[0]
+                if not re.fullmatch(r'[A-Za-z_]\w*(?:\.\w+)*',request,re.ASCII):
+                    raise ValueError(request)
+                public.add(symbol)
+        rows.append(f'{{"{lib}","{name}","{request}","{symbol}",{single}}},\n')
         modules.setdefault(lib,[]).append(symbol)
+if not public or any(symbol not in public for symbol,lib in expected.items()
+                     if lib in {'libssttempfile.so','libsstsaxwriter.so','libsstcompare.so',
+                                'libsstmetareader.so','libsstpaths.so','libsstsession.so','libssturi.so'}):
+    raise ValueError('missing unique public provider service')
+print(len(public),'unambiguous public provider requests')
 if not expected.keys()<=seen or len(rows)!=297 or runs<=len(modules):
     raise ValueError(('review constructor inventory',len(rows),runs))
 Path('load-cases.hxx').write_text(''.join(rows))

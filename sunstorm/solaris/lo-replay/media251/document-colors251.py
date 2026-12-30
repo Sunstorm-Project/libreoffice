@@ -26,8 +26,8 @@ def catalog(folder):
         colors = [c.attrib['color'] for c in root[0]]
         if not all(re.fullmatch('#[0-9a-fA-F]{6}',c) for c in colors):
             raise ValueError(path)
-        parts = re.split(r'(?<=name=")'+name+r'(?=")|(?<=color="#)[a-fA-F0-9]{6}(?=")',raw)
-        values = [name,name,*[s[1:] for s in colors]]
+        parts = re.split(r'(?<=name=")'+name+r'(?=")|(?<=color=")#[a-fA-F0-9]{6}(?=")',raw)
+        values = [name,name,*colors]
         if len(parts)!=15 or ''.join(p+v for p,v in zip(parts,values+['']))!=raw:
             raise ValueError(path)
         if common is not None and common!=parts:
@@ -43,7 +43,7 @@ def reader(folder):
     parts,rows = catalog(folder)
     return '''    bool packagedColors251(std::string_view bytes)
     {
-        static constexpr struct { unsigned size; char name[32]; char rgb[73]; } palettes[] = {
+        static constexpr struct { unsigned size; char name[32]; char rgb[85]; } palettes[] = {
 ''' + ''.join('            {%d, "%s", "%s"},\n'%row for row in rows) + '''        };
         static constexpr std::string_view markup[] = {
 ''' + ''.join('            '+json.dumps(s)+',\n' for s in parts) + '''        };
@@ -64,7 +64,7 @@ def reader(folder):
             if (!take(markup[0]) || !take(palette.name) || !take(markup[1]) || !take(palette.name))
                 continue;
             for (unsigned i = 0; i < 12; ++i)
-                if (!take(markup[2+i]) || !take({palette.rgb+6*i,6}))
+                if (!take(markup[2+i]) || !take({palette.rgb+7*i,7}))
                     return false;
             if (!take(markup[14]) || !input.empty())
                 return false;
@@ -73,7 +73,7 @@ def reader(folder):
             for (unsigned i = 0; i < 12; ++i)
             {
                 Color colorValue;
-                if (!color::createFromString(OString("#") + OString(palette.rgb+6*i,6), colorValue))
+                if (!color::createFromString(OString(palette.rgb+7*i,7), colorValue))
                     return false;
                 colors.add(getThemeColor(keys[i]), colorValue);
             }
