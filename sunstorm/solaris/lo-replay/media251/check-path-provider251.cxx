@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <utility>
 using sal_Int32 = int;
 using sal_Bool = unsigned char;
 #define SAL_CALL
@@ -107,6 +108,8 @@ struct XProperty {
 }
 namespace css::container {
 struct XNameAccess {
+    css::uno::Sequence<OUString> names;
+    auto getElementNames() const {return names;}
     std::function<bool()> exists;
     std::function<css::beans::XProperty*(const OUString&)> read;
     bool hasByName(const OUString&) {return exists();}
@@ -127,6 +130,7 @@ struct PathSettings {
     int notifications=0, directories=0, metadata=0;
     bool observing251=false, failDirectory=false;
     void observe251(std::unique_lock<std::mutex>&);
+    void impl_readAll(std::unique_lock<std::mutex>&);
     EChangeOp impl_updatePath(std::unique_lock<std::mutex>&,const OUString&,bool);
     PathInfo impl_readNewFormat(std::unique_lock<std::mutex>& g,const OUString& name){
         if(configured.empty()) throw css::container::NoSuchElementException();
@@ -179,7 +183,7 @@ struct PathSettings {
     int infoRevision251=0;
     css::beans::XProperty prop;
     std::function<void()> duringMetadata;
-    css::container::XNameAccess config{
+    css::container::XNameAccess config{{},
         [this]{return !configured.empty();},
         [this](const OUString& key){
             ++metadata;
@@ -274,6 +278,12 @@ int main(){
         settings.configured=u"next";
         settings.impl_updatePath(g,u"Draw",true);
         assert(settings.oldWrite==u"live" && settings.newWrite==u"next");
+        settings.config.names={u"Calc",u"Draw",u"Writer"};
+        settings.configured=u"reset";
+        settings.impl_readAll(g);
+        assert(settings.directories==8 && settings.notifications==1);
+        for(auto const& entry:settings.m_lPaths)
+            assert(entry.second.sWritePath==u"reset" && entry.second.pending251);
     }
     {
         PathSettings settings;
@@ -298,8 +308,12 @@ int main(){
         std::unique_lock g(s.m_aMutex);
         s.configured=u"target";
         for(int i=0;i<28;++i)
-            s.impl_updatePath(g,OUString(1,char16_t('A'+i)),false);
-        s.impl_rebuildPropertyDescriptor(g);
+            s.config.names.emplace_back(1,char16_t('A'+i));
+        s.impl_readAll(g);
+        assert(s.m_lPaths.size()==28 && s.m_pathNames.size()==28 && s.revision251==28);
+        assert(!s.directories && !s.migrations && !s.metadata && !s.notifications);
+        for(auto const& [name,entry]:s.m_lPaths)
+            assert(entry.sPathName==name && entry.unopened251 && entry.pending251);
         for(int i=0;i<8;++i)
             for(int repeat=0;repeat<2;++repeat)
                 assert(s.lookup251(g,OUString(1,char16_t('A'+i)))->sWritePath==u"target");

@@ -27766,3 +27766,26 @@ inventory matched all 3226 files. Capture manifests after verifying
 
     02b26c8daefa552e13d2db51de4912bf08ca0f16e083d2b8405a0d56d0fab384
     b5b2b57183707f4aa9d8aa24b6856bdeb3f22e6ea75192f217d34d12a726cb6a
+
+### 621 — Register initial directory names without dispatching changes
+
+In the empty unobserved path service, insert the names in enumeration
+order directly into the existing map. Set the same pending flags and
+advance the revision for each key. Keep the full update path when a
+listener has registered or the map has entries. This avoids a lookup
+and temporary PathInfo per initial name. It does not reduce the number
+of retained slots. Two discarded designs with separately allocated
+records added 1495 and 1082 object bytes and required extra allocations
+for observed directories.
+
+Run check-path-storage251.py SOURCE and check-desktop-batch251.py SOURCE
+images_colibre.zip. The sanitizer fixture now executes impl_readAll
+itself, including 28 names with zero directory, migration, metadata or
+notification calls, first and repeat reads, and reinitialization after
+listener registration. The 52 desktop routes passed. Repeat the 619
+desktop-batch251.py step. All control objects and the 51 unaffected
+trial objects matched. Compared with 619, pathsettings.o gained 271
+text and 28 data bytes, BSS unchanged. Sorted global symbol names and
+kinds matched. Check the linked ABI, directory settings, document
+reopening and paging with the next integrated batch. No runtime saving
+has been established.

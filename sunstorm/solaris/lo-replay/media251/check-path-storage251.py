@@ -123,6 +123,7 @@ methods = [join, 'bool PathSettings::readOnly251(', 'void PathSettings::observe2
            'PathSettings::PathInfo* PathSettings::impl_getPathAccess(',
            'const PathSettings::PathInfo* PathSettings::impl_getPathAccessConst(',
            'void PathSettings::impl_mergeOldUserPaths(',
+           'void PathSettings::impl_readAll(',
            'PathSettings::EChangeOp PathSettings::impl_updatePath(',
            'void PathSettings::impl_rebuildPropertyDescriptor(',
            'css::uno::Any SAL_CALL PathSettings::getPropertyValue(',

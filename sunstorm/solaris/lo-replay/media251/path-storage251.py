@@ -342,6 +342,33 @@ namespace {
     bool observing251 = false;''')
     # getElementNames already supplied every initial key. A later event
     # can mean removal, so check existence on that path only.
+    s = once(s, '''        sal_Int32 c = lPaths.getLength();
+        for (sal_Int32 i = 0; i < c; ++i)
+        {
+            const OUString& sPath = lPaths[i];
+            impl_updatePath(g, sPath, false);
+        }
+''', '''        // The initial snapshot contains names only. Construct entries
+        // in place, in the original order, without the change path's
+        // second hash lookup, temporary vectors or notification code.
+        // Reinitialization and reentrant registration need full updates.
+        if (!observing251 && m_lPaths.empty())
+        {
+            for (auto const& name : std::as_const(lPaths))
+            {
+                auto& entry = m_lPaths[name];
+                entry.sPathName = name;
+                entry.unopened251 = true;
+                entry.pending251 = true;
+                ++revision251;
+            }
+        }
+        else
+        {
+            for (auto const& name : std::as_const(lPaths))
+                impl_updatePath(g, name, false);
+        }
+''')
     s = splice(s, '    // analyze finalized/mandatory states', '    return aPathVal;', '')
     s = once(s, '    // read internal path list', '''    if (std::getenv("SST251_UI_TRACE"))
         std::fprintf(stderr, "paths251 directory read\\n");
