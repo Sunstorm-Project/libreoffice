@@ -77,3 +77,55 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['cc','-I',here,'-std=c99','-Werror','-x','c','-','-o',exe],
                    input=code,text=True,check=True)
     subprocess.run([exe],check=True)
+
+# The embedded drawing area has no dialog binding. Exercise its actual
+# focus route, including teardown and an ordinary bound dialog in the same model.
+start = model.index('    bool focus251(')
+end = model.index('    metric_scope251',start)
+code = r"""
+#include <cassert>
+#include "form251.h"
+struct Part251 {
+    bool visible=true,enabled=true;
+    struct { bool canFocus=true; } ops;
+    int last=-1;
+    int operate(int operation) {last=operation;return 1;}
+};
+struct Host {
+    bool disposed=false,focused=false,child=false;
+    bool isDisposed() const {return disposed;}
+    bool HasFocus() const {return focused;}
+    bool HasChildPathFocus() const {return child || focused;}
+    void GrabFocus() {focused=true;}
+};
+struct Model {
+    Host* strip;
+    Part251* stripCanvas;
+""" + model[start:end] + r"""
+};
+int main(){
+    Part251 editor,dialog;
+    Host host;
+    Model m{nullptr,&editor};
+    assert(!m.focus251(editor,FOCUS251));
+    m.strip=&host;
+    assert(m.focus251(dialog,FOCUS251) && dialog.last==FOCUS251);
+    assert(!host.focused && !m.focus251(editor,HASFOCUS251));
+    host.child=true;
+    assert(m.focus251(editor,HASCHILDFOCUS251) && !m.focus251(editor,HASFOCUS251));
+    for(bool* flag:{&editor.visible,&editor.enabled,&editor.ops.canFocus}){
+        *flag=false;
+        assert(!m.focus251(editor,FOCUS251) && !host.focused);
+        *flag=true;
+    }
+    assert(m.focus251(editor,FOCUS251) && m.focus251(editor,HASFOCUS251));
+    host.disposed=true;
+    assert(!m.focus251(editor,HASFOCUS251) && !m.focus251(editor,FOCUS251));
+    assert(editor.last==-1);
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    exe=Path(tmp)/'focus'
+    subprocess.run(['c++','-I',here,'-std=c++20','-include','initializer_list','-Werror',
+                    '-x','c++','-','-o',exe],input=code,text=True,check=True)
+    subprocess.run([exe],check=True)

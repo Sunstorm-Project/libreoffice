@@ -153,6 +153,9 @@ extern "C" void native_free(void *ptr) {static_cast<Binding*>(ptr)->block->relea
 extern "C" void native_activate(void *ptr) {
     auto item=static_cast<Binding*>(ptr)->action();
     if(item.root->isDisposed() || item.owner->isDisposed()) return;
+    if(std::getenv("SST251_MENU_TRACE"))
+        fprintf(stderr,"menu activation id=%u enabled=%d command=%s\n",unsigned(item.id),
+                int(item.owner->IsItemEnabled(item.id)),menuText251(item.owner->GetItemCommand(item.id)).getStr());
     if(context251 && item.root.get()==context251->root) {
         if(item.owner->IsItemEnabled(item.id)) {
             *context251->selected=item.owner;
@@ -166,6 +169,9 @@ extern "C" void native_activate(void *ptr) {
 extern "C" void native_release_tools251(void *ptr) { delete static_cast<VclPtr<Menu>*>(ptr); }
 extern "C" void native_command251(void *ptr,const char *command) {
     // Dispatch may destroy the shell and release the toolbar's owner.
+    // Trace the attempt separately from any observed document change.
+    if(std::getenv("SST251_MENU_TRACE"))
+        fprintf(stderr,"toolbar activation command=%s\n",command);
     auto root=*static_cast<VclPtr<Menu>*>(ptr);
     if(root->isDisposed() || (context251 && root.get()==context251->root)) return;
     try {

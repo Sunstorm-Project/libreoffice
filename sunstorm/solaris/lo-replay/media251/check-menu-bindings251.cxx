@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <cassert>
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <iomanip>
 #include <memory>

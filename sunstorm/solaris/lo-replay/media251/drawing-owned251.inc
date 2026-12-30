@@ -5,6 +5,15 @@ OutputDevice& get_ref_device() override {
     return *device;
 }
 void bind251() {
+    if(model->stripCanvas==&part) {
+        model->editorFocus={this,[](void* opaque,bool focused) {
+            auto* self=static_cast<OwnedDrawingArea251*>(opaque);
+            auto keep=self->model;
+            self->part.ops.focus=focused;
+            if(focused) self->signal_focus_in();
+            else self->signal_focus_out();
+        }};
+    }
     part.surface->callbacks.key=[](void* opaque,int press,unsigned long sym,unsigned state,const char* bytes,int len)->int {
         try {return static_cast<OwnedDrawingArea251*>(opaque)->dispatchKey251(press,sym,state,bytes,len);}
         catch(...) {return 0;}

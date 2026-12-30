@@ -249,6 +249,20 @@ struct FormModel251 {
     VclPtr<SystemChildWindow> strip;
     int stripStart=0,stripEnd=0;
     Part251 *stripCanvas=nullptr,*stripView=nullptr;
+    PartSignal251<bool> editorFocus;
+    bool focus251(Part251& part,int operation) {
+        if(&part!=stripCanvas) return part.operate(operation);
+        // An embedded canvas never has the dialog widgetops binding.
+        // Its SystemChildWindow participates in the frame's focus chain.
+        auto host=strip;
+        if(!host || host->isDisposed()) return false;
+        if(operation==HASFOCUS251) return host->HasFocus();
+        if(operation==HASCHILDFOCUS251) return host->HasChildPathFocus();
+        if(operation!=FOCUS251 || !part.visible || !part.enabled || !part.ops.canFocus)
+            return false;
+        host->GrabFocus();
+        return true;
+    }
     metric_scope251 measurements{};
     ~FormModel251(){
         strip.disposeAndClear();
@@ -411,6 +425,9 @@ struct FormModel251 {
         int actions=0;
         const auto helpRoot=file.copy(0,std::max<sal_Int32>(0,file.lastIndexOf('.')));
         for(auto& n:tree.nodes){
+            if(trace()) std::fprintf(stderr,"owned251 parse %s %s\n",
+                OUStringToOString(n.type,RTL_TEXTENCODING_UTF8).getStr(),
+                OUStringToOString(n.id,RTL_TEXTENCODING_UTF8).getStr());
             // The UI tree is consumed once, including entries handled by
             // their parent which never acquire an independent part.
             auto* parentPart=n.parent && n.parent->partIndex<parts.size()
@@ -441,8 +458,12 @@ struct FormModel251 {
                 return false;
             }
             if(n.parent && n.parent->type==u"GtkTreeView" && n.type==u"GtkTreeSelection") {
-                // Empty internal selection objects use the list's selection model.
-                if(!parentPart || n.props.begin()!=n.props.end()) return false;
+                // WidgetBuilder adds visible=True to internal children, including
+                // this nonvisual selection object. The tree owns the policy.
+                if(!parentPart || parentPart->kind!=LIST251 || n.internal!="selection")
+                    return false;
+                for(const auto& [key,value]:n.props)
+                    if(key!=u"visible" || value!=u"True") return false;
                 continue;
             }
             if(n.parent && (n.parent->type==u"GtkComboBox" || n.parent->type==u"GtkComboBoxText")) {
