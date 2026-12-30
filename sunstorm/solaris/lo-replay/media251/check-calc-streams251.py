@@ -19,7 +19,7 @@ ctor = reader[reader.index('ScXMLImport::ScXMLImport('):reader.index('ScXMLImpor
 assert 'new XMLPropertySetMapper(' not in ctor and 'new XMLScPropHdlFactory' not in ctor
 assert 'new ScMyStylesImportHelper' in ctor
 assert writer.count('new XMLPropertySetMapper(')==exp.count('new XMLPropertySetMapper(')
-assert writer.index('const auto stream = getExportFlags()') < writer.index('new XMLScPropHdlFactory')
+assert writer.index('const SvXMLExportFlags modifiers =') < writer.index('new XMLScPropHdlFactory')
 assert writer.count('if (xScPropHdlFactory.is())')==2
 for call in ('CollectSharedData(nTableCount, nShapesCount);','pDoc->CreateAllNoteCaptions();',
              'pChangeTrackingExportHelper->CollectAndWriteChanges();',
@@ -39,13 +39,14 @@ for change, text in [(api['reader'],reader),(api['writer'],writer),(api['wrapper
         raise AssertionError('duplicate transformation')
 group = reader[reader.index('    if (!xTableStylesPropertySetMapper.is())'):
                reader.index('    SvXMLImportContext* pContext = new XMLTableStylesContext(')]
-gate = writer[writer.index('    const auto stream = getExportFlags()'):
+gate = writer[writer.index('    const SvXMLExportFlags modifiers ='):
               writer.index('    pCellStyles.reset( new ScFormatRangeStyles() );')]
 header = (src/'include/xmloff/xmlexp.hxx').read_text()
-flags = header[header.index('enum class SvXMLExportFlags'):].split('};',1)[0].replace('enum class','enum')+'};'
+flags = header[header.index('enum class SvXMLExportFlags'):header.index('class XMLOFF_DLLPUBLIC SvXMLExport :')]
 code = """
 #include <cassert>
 #include <memory>
+#include <o3tl/typed_flags_set.hxx>
 """+flags+"""
 int maps = 0, factories = 0, fail = 0;
 struct XMLScPropHdlFactory { XMLScPropHdlFactory(){ ++factories; } };
@@ -71,7 +72,7 @@ struct Reader {
     }
 };
 int builds = 0;
-void start(int flags) {
+void start(SvXMLExportFlags flags) {
     auto getExportFlags = [flags]{return flags;};
 """+gate+"""
     ++builds;
@@ -94,7 +95,8 @@ int main(){
     }
     for(int i=0;i<65536;++i) {
         builds=0;
-        start(i);
+        if (i & ~o3tl::typed_flags<SvXMLExportFlags>::mask) continue;
+        start(static_cast<SvXMLExportFlags>(i));
         int stream=i&~0x8400;
         assert(builds==(stream!=1 && stream!=64));
     }
@@ -102,7 +104,11 @@ int main(){
 """
 with tempfile.TemporaryDirectory() as folder:
     binary = Path(folder)/'streams'
-    subprocess.run(['c++','-x','c++','-std=c++17','-Wall','-Wextra','-Werror','-','-o',binary],
+    # Neither o3tl header consumes platform macros. Isolate the platform
+    # config include while using both upstream operator definitions.
+    (binary.parent/'sal').mkdir()
+    (binary.parent/'sal/config.h').touch()
+    subprocess.run(['c++','-I',binary.parent,'-I',src/'include','-x','c++','-std=c++17','-Wall','-Wextra','-Werror','-','-o',binary],
                    input=code,text=True,check=True)
     subprocess.run([binary],check=True)
 print('Calc stream gates, first and repeat styles, four failure positions and retry passed')

@@ -55,7 +55,8 @@ def writer(text):
     # Keep the original guard for the external table name. Only the
     # dedicated metadata and settings exporters can skip the whole chain.
     marker = '    pCellStyles.reset( new ScFormatRangeStyles() );'
-    text = once(text,marker,'''    const auto stream = getExportFlags() & ~(SvXMLExportFlags::OASIS | SvXMLExportFlags::PRETTY);
+    text = once(text,marker,'''    const SvXMLExportFlags modifiers = SvXMLExportFlags::OASIS | SvXMLExportFlags::PRETTY;
+    const SvXMLExportFlags stream = getExportFlags() & ~modifiers;
     if (stream == SvXMLExportFlags::META || stream == SvXMLExportFlags::SETTINGS)
         return;
 

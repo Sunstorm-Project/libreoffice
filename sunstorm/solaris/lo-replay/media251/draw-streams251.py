@@ -34,7 +34,8 @@ def reader(text):
 
 def writer(text):
     text = guard(text,'    // prepare factory parts','    // prepare access to master pages',
-                 'bWriteStyles','''    const auto stream = getExportFlags() & ~(SvXMLExportFlags::OASIS | SvXMLExportFlags::PRETTY);
+                 'bWriteStyles','''    const SvXMLExportFlags modifiers = SvXMLExportFlags::OASIS | SvXMLExportFlags::PRETTY;
+    const SvXMLExportFlags stream = getExportFlags() & ~modifiers;
     const bool bSettingsOnly = stream == SvXMLExportFlags::SETTINGS;
     const bool bWriteStyles = !bSettingsOnly && stream != SvXMLExportFlags::META;
 ''')

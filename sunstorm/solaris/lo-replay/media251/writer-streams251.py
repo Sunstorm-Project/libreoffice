@@ -31,7 +31,8 @@ def items(text):
 def writer(text):
     # Column widths and brush export also use the shared twip converter.
     # Only the two dedicated side streams can omit the complete group.
-    return once(text,'    InitItemExport();','''    const auto stream = nExportFlags & ~(SvXMLExportFlags::OASIS | SvXMLExportFlags::PRETTY);
+    return once(text,'    InitItemExport();','''    const SvXMLExportFlags modifiers = SvXMLExportFlags::OASIS | SvXMLExportFlags::PRETTY;
+    const SvXMLExportFlags stream = nExportFlags & ~modifiers;
     if (stream != SvXMLExportFlags::META && stream != SvXMLExportFlags::SETTINGS)
         InitItemExport();''')
 
