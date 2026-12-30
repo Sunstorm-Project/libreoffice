@@ -29525,3 +29525,54 @@ The repeated call with an unavailable provider succeeded without further
 reads. The fixture verified 185 reads, 189 suffixes and 12 patterns,
 including separate synthetic coverage for duplicate empty extensions,
 preferred order and wildcard registration. No guest or hardware run.
+
+### 660 — Separate UNO construction diagnostics for the next integrated batch
+
+Use suite-batch251.py prepare with --trace-services only for the
+diagnostic kit. The option adds trace-services251 to its hashed inputs.
+Use the same kit for the startup and split-provider builds. Use the
+usual prepare command without this flag for release and timing builds.
+A mismatched recorder and sampler cannot produce a complete report.
+
+For the next integrated 64 MiB 8-plane SS2 diagnostic, use the matching
+launcher, exercise script and sampler. From ss2-16 run once per editor
+and workload with distinct fresh result directories.
+
+    SST251_CURVE_RAM=64 SST251_PHASE_MARKS=1 SST251_UNO=1 \
+        bash paired-ufs251.sh VM APP OUTPUT --new
+    SST251_CURVE_RAM=64 SST251_PHASE_MARKS=1 SST251_UNO=1 \
+        bash paired-ufs251.sh VM APP OUTPUT
+
+The second command uses the named files and includes reopen. Each
+APP-MODE.uno.tsv can be regenerated with service-activity251.py APP-MODE.
+The implementation name comes from the selected UNO registration.
+The plain and args columns count entries into the respective creation
+paths, including attempts that throw. Reuse counts the manager's own
+single-instance hits. Returned and empty count results after disposal
+bookkeeping. A factory can itself return an existing object. Calls
+outside this manager, failed lookups and library unloading are not
+measured. Inspect mapping records separately. Do not infer that an
+unmatched attempt threw from one phase alone. Calls can span phases.
+
+Sampler ticks and service events append to the same local log. The
+exercise driver copies the stream after exit. Intervals crossing a
+checkpoint go into boundary. Reject gaps, invalid names, records past
+the 8192 event limit and missing disposal or sampler receipts. Exclude
+service logs and tables from uninstrumented comparisons. The 657
+capture already carries instrumentation=kernel-log and remains outside
+that gate.
+
+Host checks passed with check-launch251.py, check-provider-libraries251.py
+and check-service-activity251.py. The last uses nine simulated launches.
+A host string shim exercised the recorder with all 871 installed names,
+disabled output, invalid input and overflow. No editor ran in these tests.
+
+Built watch251.sh and uno-batch251.py build for ordinary and diagnostic
+kits. The first diagnostic link introduced fputs through a constant
+message. The original interface check rejected it. Including the event
+count in the error message kept the existing fprintf import. Rebuilt
+with that check unchanged. Both passed registry, lifetime, ABI and
+dependency checks. The ordinary sampler and ten UNO overlay hashes
+matched 657. Only the sampler and the three cppuhelper variants differed
+in the diagnostic comparison. The split-provider link, complete suite
+stage and live event capture are pending. No guest or physical run.
