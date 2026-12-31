@@ -1368,7 +1368,7 @@ struct FormModel251 {
         // Xt owns the transient on a separate X connection. Schedule one
         // repaint of the document and child windows on final dismissal.
         if(!popup && !embedded && parent && !parent->isDisposed())
-            parent->Invalidate(InvalidateFlags::Children);
+            parent->Invalidate(::InvalidateFlags::Children);
     }
     int run(){
         using Fn=int(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,layout251*);
