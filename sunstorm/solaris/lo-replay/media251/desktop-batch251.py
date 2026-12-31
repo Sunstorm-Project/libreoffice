@@ -364,6 +364,8 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                     args.insert(1,'-I'+str(root/'reader'))
             with obj.with_suffix('.log').open('xb') as log:
                 subprocess.run(args,cwd=cwd,stdout=log,stderr=subprocess.STDOUT,check=True)
+            if mode=='trial' and inventory[name][0]+'.cxx'==dib['unit']:
+                dib['retain_placement'](obj)
             if (digest(obj)==digest(profile/name)) != (mode=='control'):
                 raise ValueError(('unexpected object identity',mode,name))
 

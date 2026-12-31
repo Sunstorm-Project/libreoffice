@@ -2,9 +2,28 @@
 """Keep the palette bound constant for an indexed DIB decode."""
 from hashlib import sha256
 from pathlib import Path
+import subprocess
 
 unit='vcl/source/bitmap/dibtools.cxx'
 source='f381e0cd63760d709c9cf915aae8bfed027dd628fbdc3692b2e7d964d4d945aa'
+
+
+def retain_placement(obj):
+    # The archived SPARC order.ld selects this local function by input
+    # section. Keep that placement key while retaining the new C++ symbol.
+    prefix=b'.text._ZN12_GLOBAL__N_1L20SanitizePaletteIndexEh'
+    old=prefix+b'RK13BitmapPalette'
+    new=prefix+b't'
+    def sections():
+        table=subprocess.check_output(['sparc-sun-solaris2.7-objdump','-h',obj])
+        return [fields[1] for line in table.splitlines()
+                if len(fields:=line.split())>=2 and fields[0].isdigit()]
+    before=sections()
+    if before.count(new)!=1 or old in before:
+        raise ValueError('review the SPARC DIB palette section selector')
+    subprocess.run(['sparc-sun-solaris2.7-objcopy','--rename-section',new+b'='+old,obj],check=True)
+    if sections()!=[old if name==new else name for name in before]:
+        raise ValueError('unexpected DIB section layout')
 
 
 def transform(text):
