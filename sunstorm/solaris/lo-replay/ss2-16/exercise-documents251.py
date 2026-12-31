@@ -86,6 +86,15 @@ def terminal(frame):
     return False
 
 
+def grid_window(frame):
+    # dtwm can draw the border over a still-visible terminal.
+    # Sample the empty CDE client separately on this fixed palette.
+    maximized=tools['desktop']['maximized'](frame)
+    blank=maximized and all(frame.getpixel(p)==(174,178,195) for p in
+                            ((210,220),(352,160),(543,327),(760,446),(432,432)))
+    return maximized,blank
+
+
 class Documents(shapes['CanvasToolbar']):
     toolbar_keys=False
     grid_trace=False
@@ -120,12 +129,14 @@ class Documents(shapes['CanvasToolbar']):
                 cols=others+vertical(610)
                 ink=sum(pixel[x,y][0]<120 for x in range(79,117) for y in range(151,181))
                 guide=sum(pixel[610,y]==(102,102,102) for y in range(152,815))
-                state=rows,cols,ink,guide,others
+                maximized,blank=grid_window(frame)
+                state=maximized,blank,rows,cols,ink,guide,others
                 if state!=last:
                     frame.save(self.folder/f'grid-{begin:.3f}.png')
                     last=state
                 print(json.dumps(dict(begin=begin,end=end,rows=rows,cols=cols,ink=ink,guide=guide,
-                                      other_cols=others,**counters)),file=out,flush=True)
+                                      maximized=maximized,blank=blank,other_cols=others,
+                                      **counters)),file=out,flush=True)
                 if rows==41 and (cols==13 or (cols==12 and guide==317)) and ink==117 and first is None:
                     self.first_grid()
                     first=end
@@ -204,6 +215,9 @@ class Documents(shapes['CanvasToolbar']):
         self.position(157,217)
         self.editor(name+'-before-close')
         self.send('sendkey alt-f4',2)
+        return self.wait_return(name,timeout=timeout)
+
+    def wait_return(self,name,*,timeout=70):
         deadline=time.monotonic()+timeout
         self.shot(name+'-after-close-request')
         data=b''
@@ -268,20 +282,19 @@ class Documents(shapes['CanvasToolbar']):
             return 'two paragraphs'
         return self.show_content(self.editor('edited'))
 
-    def run_document(self):
-        base='/var/tmp/ss'+secrets.token_hex(4)
+    def fixture_command(self):
         ext=exts[self.app]
-        target=base+'/sample.'+ext
-        launch='/bin/ksh /mnt/office-run.sh reopen '+target+' && uuencode '+target+' '
-        first='mkdir '+base+' && cp /mnt/blank.'+ext+' '+target+' && chmod 600 '+target+' && '+launch
-        self.open_file('initial',first+'saved >/dev/cua/a')
-        expected=self.edit()
-        def save(before):
-            time.sleep(9)
-            self.saved=self.close_file('saved')
-            return verify(self.app,self.saved)
-        self.exercise('standardbar','.uno:Save','save',expected,save)
-        frame=self.open_file('reopen',launch+'returned >/dev/cua/a')
+        base='/var/tmp/ss'+secrets.token_hex(4)
+        def command(name,initial=False):
+            # Avoid repeating the full pathname four times in a 256-byte tty.
+            prefix='p='+base+'/sample.'+ext+' && '
+            if initial:
+                prefix+='mkdir '+base+' && cp /mnt/blank.'+ext+' $p && chmod 600 $p && '
+            return (prefix+'/bin/ksh /mnt/office-run.sh reopen $p && uuencode $p '+
+                    name+' >/dev/cua/a || echo document-failed $? >/dev/cua/a')
+        return command
+
+    def wait_content(self,frame,expected):
         # The shell and toolbar can map before the cell grid, text or
         # drawing has painted. Require the same contents without sending
         # input or forcing a repaint. Preserve the initial and last frames.
@@ -296,6 +309,22 @@ class Documents(shapes['CanvasToolbar']):
                     raise
             time.sleep(1)
             frame=self.editor('reopen-paint')
+
+    def run_document(self):
+        base='/var/tmp/ss'+secrets.token_hex(4)
+        ext=exts[self.app]
+        target=base+'/sample.'+ext
+        launch='/bin/ksh /mnt/office-run.sh reopen '+target+' && uuencode '+target+' '
+        first='mkdir '+base+' && cp /mnt/blank.'+ext+' '+target+' && chmod 600 '+target+' && '+launch
+        self.open_file('initial',first+'saved >/dev/cua/a')
+        expected=self.edit()
+        def save(before):
+            time.sleep(9)
+            self.saved=self.close_file('saved')
+            return verify(self.app,self.saved)
+        self.exercise('standardbar','.uno:Save','save',expected,save)
+        frame=self.open_file('reopen',launch+'returned >/dev/cua/a')
+        self.wait_content(frame,expected)
         second=self.close_file('returned')
         if second!=self.saved or verify(self.app,second)!=expected:
             raise ValueError('close after reopen modified the saved document')

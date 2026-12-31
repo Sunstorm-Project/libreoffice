@@ -12,7 +12,6 @@ import io
 import json
 from pathlib import Path
 import runpy
-import secrets
 import time
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -205,18 +204,6 @@ class Formatting(docs['Documents']):
         self.click(*center,trace=case)
         time.sleep(1)
         self.editor(case+'-after')
-
-    def fixture_command(self):
-        ext=docs['exts'][self.app]
-        base='/var/tmp/ss'+secrets.token_hex(4)
-        def command(name,initial=False):
-            # Avoid repeating the full pathname four times in a 256-byte tty.
-            prefix='p='+base+'/sample.'+ext+' && '
-            if initial:
-                prefix+='mkdir '+base+' && cp /mnt/blank.'+ext+' $p && chmod 600 $p && '
-            return (prefix+'/bin/ksh /mnt/office-run.sh reopen $p && uuencode $p '+
-                    name+' >/dev/cua/a || echo document-failed $? >/dev/cua/a')
-        return command
 
     def run(self):
         ext=docs['exts'][self.app]

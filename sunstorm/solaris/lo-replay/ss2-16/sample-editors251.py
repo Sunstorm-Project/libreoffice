@@ -144,7 +144,11 @@ def grid_checkpoints(folder,rows):
             raise ValueError('unordered grid counters')
     result={}
     for name,match in [('observation_start',lambda f:True),
+                       ('window',lambda f:f.get('maximized',False)),
+                       ('blank_client',lambda f:f.get('blank',False)),
                        ('grid',lambda f:f['cols'] or f['rows']),
+                       ('lines',lambda f:f['rows']==41 and f['other_cols']==12 and
+                        (f['cols']==13 or f['guide']==317)),
                        ('cells',lambda f:f['rows']==41 and f['ink']==117 and f['cols']>=12),
                        ('guide',lambda f:f['guide']==317 and f['cols']==12)]:
         frame=next((f for f in frames if match(f)),None)

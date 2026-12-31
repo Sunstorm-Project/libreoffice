@@ -32108,3 +32108,38 @@ Run check-native-font251.sh against the sealed source, then run its
 binary on the target display. Repeat the untraced Character test and
 --reset on fresh profiles. Keep the instrumentation separate since
 both truss runs completed on 738 while the ordinary launch crashed.
+
+### Separate the Calc window from sheet paint
+
+For the fixed 1152 by 900, 8-bit desktop, sample-editors251.py --calc-reopen
+now records the active frame, blank CDE client, first line, completed
+lines, numeric cells and page guide separately. The frame can appear
+over old terminal pixels. Pass the two 735 Calc sample directories to
+check-grid-window251.py to replay saved transitions. Earlier runs only
+saved images when grid probes changed. These are first observations,
+not timestamps of internal drawing calls.
+
+| 735 profile | Blank client | First grid | Complete lines | Both cells | Guide |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Private | 10.020 | 13.800 | 13.929 | 13.929 | 14.430 |
+| System | 3.643 | 8.243 | 8.373 | 8.505 | 8.769 |
+
+Host seconds since submit, 64 MiB SS2 QEMU. During the system run
+samples 6 through 8, disk reads rose by 2,048 bytes, major faults
+held at 303 and Calc process CPU rose by 1,456 ms. The first sampled
+lines followed sample 8. Earlier loading included substantial reads.
+This separates the late CPU work from visible painting but cannot
+attribute the CPU to a function or predict scrolling or hardware speed.
+
+### Query Save controls
+
+Run check-query-save251.py with the inventory, installed tree, edited
+ODT, ODS and ODG fixtures and saved prompt images. Offline checks
+passed on both 730 prompts including translation and rejection of
+altered captions, with 733 Writer and 737 Calc and Draw archives.
+These checks earn no live control coverage. On a fresh disposable
+desktop run exercise-query-save251.py VM APP ACTION OUTPUT ICONS
+INVENTORY RECEIPT for each editor and each of save and discard.
+Require two Cancel responses with retained edits before clicking the
+final button. Check discarded bytes against the sealed blank document.
+Save must return edited content and survive a second open and close.
