@@ -62,8 +62,33 @@ def locate(frame, icons, app):
         raise ValueError('unexpected display geometry')
     horizontal = search(frame,(5,55,1147,108))
     vertical = search(frame,(5,108,65,840)) if app=='draw' else None
+    rows=[]
+    bars={False:[],True:[]}
     for source,cmd,icon,side in assets(icons,app):
-        yield dict(source=source,command=cmd,centers=list((vertical if side else horizontal)(icon)))
+        row=dict(source=source,command=cmd,centers=list((vertical if side else horizontal)(icon)))
+        rows.append(row)
+        bars[side].append(row)
+    for side,bar in bars.items():
+        # Repeated images occur in separate Draw toolbars. Resolve them
+        # only if the complete visible sequence matches the installed
+        # sequence in order, with one physical button per occurrence.
+        points={point for row in bar for point in row['centers']}
+        ordered=sorted(points,key=lambda p:p if side else p[::-1])
+        if len(ordered)==len(bar) and all(pt in row['centers'] for pt,row in zip(ordered,bar)):
+            for row,point in zip(bar,ordered):
+                row['centers']=[point]
+        else:
+            # Incomplete frames cannot identify even a lone remaining
+            # match when two occurrences compete for the same pixels.
+            seen=set()
+            shared=set()
+            for row in bar:
+                shared.update(seen.intersection(row['centers']))
+                seen.update(row['centers'])
+            for row in bar:
+                if shared.intersection(row['centers']):
+                    row['centers']=[]
+    yield from rows
 
 
 if __name__=='__main__':

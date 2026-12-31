@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Draw geometry and clipboard regressions in a disposable blank SS2 editor."""
+import argparse
+from hashlib import sha256
+import time
+from pathlib import Path
+import runpy
+from PIL import ImageChops, Image
+
+here=Path(__file__).resolve().parent
+tools=runpy.run_path(str(here/'exercise-toolbar251.py'))
+# Inside the blank page, away from the page margins and workspace controls.
+page=(436,177,896,789)
+
+
+def geometry(frame, kind):
+    crop=frame.crop(page)
+    delta=ImageChops.difference(crop,Image.new('RGB',crop.size,'white'))
+    box=delta.getbbox()
+    if not box:
+        return 'empty'
+    shape=crop.crop(box)
+    w,h=shape.size
+    if not (155<=w<=185 and 120<=h<=150):
+        return f'unexpected bounds {box}'
+    def ink(x,y):
+        return shape.getpixel((int(w*x),int(h*y)))!=(255,255,255)
+    # Reject a rectangle in place of an ellipse or a diagonal. A thumbnail,
+    # status message or change to the selection handles cannot satisfy this.
+    corners=[ink(x,y) for x in (.08,.92) for y in (.08,.92)]
+    middle=[ink(x,y) for x,y in ((.5,.5),(.2,.5),(.8,.5),(.5,.2),(.5,.8))]
+    if kind=='line':
+        count=0
+        for x in range(5,w-5):
+            y=round(x*(h-1)/(w-1))
+            if any(shape.getpixel((x,j))!=(255,255,255) for j in range(y-3,y+4)):
+                count+=1
+        if count>=(w-10)*.95 and sum(middle)<=1 and not corners[1] and not corners[2]:
+            return 'line'
+    elif all(middle):
+        if all(corners):
+            return 'rectangle'
+        if not any(corners):
+            return 'ellipse'
+    return 'unrecognized geometry'
+
+
+# Disabled labels sampled from 715 Draw before and after undoing the
+# sole shape. Only the stable command prefix is included, never its suffix.
+disabled_labels={
+    'Undo':(64,'429bd251a1b3c696dcf669571f2849b694fa1c4162ce2b781085be9d208883dc'),
+    'Redo':(85,'58253e808934e58b4f708c2b0ef51f4b0bb3ba9eb8a60e398a896a4bcadcae94'),
+}
+
+
+def disabled(frame,cmd):
+    y,expected=disabled_labels[cmd]
+    return sha256(frame.crop((68,y-8,103,y+9)).tobytes()).hexdigest()==expected
+
+
+class Shapes(tools['Toolbar']):
+    def disabled_history(self,cmd,case):
+        entry=self.evidence.resolve('modules/sdraw/menubar/menubar.xml','.uno:'+cmd)
+        self.position(157,217)
+        before=self.editor(case+'-before')
+        expected='disabled, page unchanged'
+        observed='unverified menu'
+        outcome='blocked'
+        try:
+            self.click(72,41)
+            time.sleep(1)
+            menu=self.shot(case+'-menu')
+            if not disabled(menu,cmd):
+                raise ValueError('expected disabled '+cmd)
+            y=disabled_labels[cmd][0]
+            self.send(f'mouse_move 15 {y-41}')
+            outcome='failed'
+            try:
+                self.send('mouse_button 1')
+            finally:
+                self.send('mouse_button 0',1)
+            after=self.shot(case+'-attempt')
+            if disabled(after,cmd):
+                self.send('sendkey esc',1)
+            self.position(157,217)
+            result=self.editor(case+'-returned')
+            if before.crop(page).tobytes()!=result.crop(page).tobytes():
+                raise ValueError('disabled history action changed drawing')
+            # The page is to the right of the Edit menu. Also require that
+            # the pulldown really closed, including under keyboard focus.
+            if disabled(result,cmd):
+                raise ValueError('Edit remained posted')
+            observed=expected
+            outcome='disabled'
+        except Exception as error:
+            observed=str(error)
+            raise
+        finally:
+            self.shot(case+'-after')
+            self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',outcome)
+
+    def shape(self, name, command):
+        def observe(before):
+            self.editor(name+'-selected')
+            self.drag(540,350,170,136)
+            self.send('sendkey esc',1)
+            self.position(157,217)
+            return geometry(self.editor(name+'-result'),name)
+        self.exercise('toolbar','.uno:'+command,name,name,observe)
+
+    def verify(self, name, kind):
+        self.send('sendkey esc',1)
+        self.position(157,217)
+        return geometry(self.editor(name),kind)
+
+    def run_shapes(self):
+        if geometry(self.editor('blank'),'rectangle')!='empty':
+            raise ValueError('require a blank page')
+        for name,command in [('line','Line'),('ellipse','BasicShapes.ellipse')]:
+            self.shape(name,command)
+            self.disabled_history('Redo',name+'-no-redo')
+            self.exercise('standardbar','.uno:Undo',name+'-undo','empty',
+                          lambda before:self.verify(name+'-removed',name))
+            self.disabled_history('Undo',name+'-no-undo')
+        self.shape('rectangle','BasicShapes.rectangle')
+        # A uniquely identified selection is required before manipulating it.
+        for run in (1,2):
+            case='rectangle'+str(run)
+            self.click(625,415)
+            self.position(157,217)
+            selected=self.editor(case+'-selected')
+            with Image.open(self.folder/'rectangle-result.png') as plain:
+                change=ImageChops.difference(plain.crop(page),selected.crop(page)).getbbox()
+            if not change or change[2]-change[0]<145 or change[3]-change[1]<110:
+                raise ValueError('selection handles were not observed')
+            self.exercise('standardbar','.uno:Cut',case+'-cut','empty',
+                          lambda before:self.verify(case+'-absent','rectangle'))
+            self.exercise('standardbar','.uno:Paste',case+'-paste','rectangle',
+                          lambda before:self.verify(case+'-restored','rectangle'))
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    for key in ('vm','output','icons','inventory','receipt'):
+        parser.add_argument(key,type=Path)
+    args=parser.parse_args()
+    desk=Shapes(args.vm,'draw',args.output)
+    with desk.monitor:
+        desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,'draw',args.receipt)
+        desk.icons=args.icons
+        desk.run_shapes()
