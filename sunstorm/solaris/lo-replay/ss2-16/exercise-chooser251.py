@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import runpy
 import time
-from PIL import ImageChops
+from PIL import Image, ImageChops
 
 docs = runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
 tools = docs['tools']
@@ -38,6 +38,22 @@ def identify(frame, verb):
 
 
 class Chooser(docs['Documents']):
+    restored_text=None
+
+    def show_content(self,frame):
+        if self.restored_text is not None:
+            # CDE may keep the insertion caret visible across all OCR
+            # samples. Require a pixel match to this launch's verified
+            # text, with only the exact solid 2x17 caret permitted.
+            actual=frame.crop((252,219,490,301)).convert('RGB')
+            expected=self.restored_text.copy()
+            if actual.tobytes()!=expected.tobytes():
+                expected.paste((0,0,0),(42,18,44,35))
+                if actual.tobytes()!=expected.tobytes():
+                    raise ValueError('Writer text changed after restore')
+            return 'two paragraphs'
+        return super().show_content(frame)
+
     def untitled(self, frame):
         if not re.search(r'Untitled\s+1\b', words(frame,(290,3,862,26))):
             raise ValueError('expected a disposable Untitled 1')
@@ -113,6 +129,14 @@ class Chooser(docs['Documents']):
             if content!={'writer':'two paragraphs','calc':'21 and formula 42',
                          'draw':'rectangle'}[self.app]:
                 raise ValueError('wrong restored fixture')
+            if self.app=='writer':
+                with Image.open(restored/'restored.png') as reference:
+                    self.untitled(reference)
+                    if super().show_content(reference)!=content:
+                        raise ValueError('unverified Writer reference')
+                    self.restored_text=reference.crop((252,219,490,301)).convert('RGB')
+                    if self.restored_text.crop((42,18,44,35)).getcolors()!=[(34,(255,255,255))]:
+                        raise ValueError('reference caret region not empty')
             # Recheck the actual editor. Never launch another instance or
             # edit twice when following a minimize/restore cycle.
             for i in range(4):
