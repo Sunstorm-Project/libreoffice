@@ -8,6 +8,7 @@ from PIL import Image
 here=Path(__file__).resolve().parent
 actions=runpy.run_path(str(here/'exercise-cde251.py'))
 shapes=runpy.run_path(str(here/'exercise-shapes251.py'))
+front=runpy.run_path(str(here/'exercise-front-panel251.py'))
 shape=shapes['geometry']
 folder=actions['folder']
 locate=actions['locate']
@@ -39,6 +40,28 @@ def check(package,icons,launch,writer,calc,draw):
         covered.paste((128,128,128),rect)
         refuse(folder,covered,package)
     print('CDE action artwork, duplicate and obscured action checks passed')
+    # Synthetic locations exercise identification only. They are never
+    # recorded as launches, minimizes or restores.
+    mock=Image.new('RGB',desk.size,(100,100,100))
+    tiles={}
+    for i,app in enumerate(actions['apps']):
+        x,y=positions[app]
+        tiles[app]=desk.crop((x-16,y-16,x+16,y+16))
+        mock.paste(tiles[app],(850+55*i,842))
+    assert front['panel'](mock,package)=={
+        app:(866+55*i,858) for i,app in enumerate(actions['apps'])}
+    refuse(front['panel'],desk,package)
+    for app,tile in tiles.items():
+        icon=front['desktop_icon']
+        refuse(icon,mock,package,app)
+        example=mock.copy()
+        example.paste(tile,(15,20))
+        assert icon(example,package,app)==(31,36)
+        assert front['panel'](example,package)==front['panel'](mock,package)
+        refuse(folder,example,package)
+        example.paste(tile,(80,20))
+        refuse(icon,example,package,app)
+    print('Front Panel and minimized icon regions distinguished in synthetic tests')
     for app,path,count in [('writer',writer,60),('calc',calc,65),('draw',draw/'rectangle-before.png',68)]:
         frame=image(path)
         refuse(folder,frame,package)
