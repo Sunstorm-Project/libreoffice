@@ -1,3 +1,4 @@
+struct Commands251;
 struct Command251 {
     OUString id,label,tip,help;
     int kind=0;
@@ -6,6 +7,31 @@ struct Command251 {
     OUString accessible;
     std::unique_ptr<Surface251> art;
     bool mirror=false,redraw=false,dropdown=false;
+    std::shared_ptr<Commands251> sub;
+    const char* accelerator=nullptr;
+    const char* shortcut=nullptr;
+    bool bind251(const FormProperties251& props) {
+        const auto& key=property251(props,u"sst-key"_ustr);
+        if(key.isEmpty()) return true;
+        const auto& mods=property251(props,u"sst-mods"_ustr);
+        struct Binding {const char16_t* key; const char16_t* mods; const char* xt; const char* caption;};
+        static constexpr Binding bindings[]={
+            {u"Delete",u"","<Key>Delete","Delete"},
+            {u"Return",u"","<Key>Return","Return"},
+            {u"asterisk",u"GDK_CONTROL_MASK","Ctrl<Key>asterisk","Ctrl+*"},
+            {u"C",u"GDK_CONTROL_MASK","Ctrl<Key>c","Ctrl+C"},
+            {u"Left",u"GDK_CONTROL_MASK","Ctrl<Key>Left","Ctrl+Left"},
+            {u"Right",u"GDK_CONTROL_MASK","Ctrl<Key>Right","Ctrl+Right"},
+            {u"Up",u"GDK_CONTROL_MASK","Ctrl<Key>Up","Ctrl+Up"},
+            {u"Down",u"GDK_CONTROL_MASK","Ctrl<Key>Down","Ctrl+Down"},
+            {u"F10",u"GDK_SHIFT_MASK | GDK_CONTROL_MASK","Ctrl Shift<Key>F10","Ctrl+Shift+F10"}
+        };
+        for(const auto& b:bindings)
+            if(std::u16string_view(key)==b.key && std::u16string_view(mods)==b.mods) {
+                accelerator=b.xt;shortcut=b.caption;return true;
+            }
+        return false;
+    }
     void setArt(const OUString& name,Bitmap bitmap) {
         redraw=true;
         art.reset();
@@ -53,12 +79,17 @@ struct Commands251 {
         e.tip=property251(props,u"tooltip-text"_ustr);
         return true;
     }
-    bool pack() {
+    OUString selectedId;
+    int first=0,limit=0;
+    bool pack(int start=0) {
+        if(entries.size()>size_t(INT_MAX-start)) return false;
+        first=start;limit=start+int(entries.size());
         wire.clear();
         for(auto& e:entries) {
             if(e.kind==4) {
                 // Keep the Weld command index but leave presentation to the child.
                 wire.push_back({"",4,e.visible,e.enabled,0,nullptr,0});
+                wire.back().base=first;
                 continue;
             }
             auto& text=!e.label.isEmpty()?e.label:!e.tip.isEmpty()?e.tip:e.accessible;
@@ -75,14 +106,32 @@ struct Commands251 {
             if(OStringToOUString(e.bytes,osl_getThreadTextEncoding())!=text) return false;
             wire.push_back({e.bytes.getStr(),e.kind,e.visible,e.enabled,e.active,
                 e.art?&e.art->callbacks:nullptr,e.redraw});
+            auto& slot=wire.back();
+            slot.base=first;slot.accelerator=e.accelerator;slot.shortcut=e.shortcut;
+            if(e.sub) {
+                if(!e.sub->pack(limit)) return false;
+                slot.children=e.sub->wire.data();
+                slot.child_count=e.sub->wire.size();
+                limit=e.sub->limit;
+                if(!slot.child_count) slot.enabled=false;
+            }
             if(e.visible) e.redraw=false;
         }
         return true;
     }
     bool choose(int index) {
+        if(index<first || index>=limit) return false;
+        if(size_t(index-first)>=entries.size()) {
+            for(auto& row:entries) {
+                if(!row.sub || !row.enabled || !row.visible || !row.sub->choose(index)) continue;
+                selected=-1;selectedId=row.sub->selectedId;return true;
+            }
+            return false;
+        }
+        index-=first;
         auto* e=at(index);
-        if(!e || !e->enabled || !e->visible || e->kind==1 || e->kind==4) return false;
-        selected=index;
+        if(!e || e->sub || !e->enabled || !e->visible || e->kind==1 || e->kind==4) return false;
+        selected=index;selectedId=e->id;
         if(e->kind==2) e->active=!e->active;
         if(e->kind==3) {
             for(int i=index-1;i>=0 && entries[i].kind==3;--i) entries[i].active=false;

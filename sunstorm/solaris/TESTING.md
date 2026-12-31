@@ -32251,3 +32251,32 @@ single writes, retaining the Any snapshot and both item range constructors.
 Text portions fill UNO sequences directly. Calc keeps style assignment
 first and stores small batches of entry pointers locally. Error output
 allocates on first failure. Host checks do not establish SPARC savings.
+
+### 741 Motif coverage and grouped regression work
+
+From media251 run motif-coverage251.py SOFFICE_CFG owned-adapters251.inc
+after generating the adapters. The 739 installed tree yielded 50,457
+objects, 72 XML classes, 1,108 files and 39 generated adapter classes
+with the 740 source. These are lexical checks. The 73 inconsistent
+checkboxes have an existing mixed-state path. Custom Notebookbar
+classes and internal VCL floating windows need separate routing review.
+
+The nested command model passes menu ownership by stable part indexes.
+Popup and form command records now include child ranges and Xt key
+bindings. Pair form v32 and popup v6 together. Use check-tool-host251.py
+and check-cascade251.py SOFFICE_CFG for the instrumented Xt command
+loop, actual command model, nested ownership, disabled and hidden
+ancestors, radio and check activation and nine installed key combinations.
+These host tests do not prove keyboard dispatch in an X server.
+Run check-motif-model251.py SOURCE PRE461 with the 460 reference only.
+The 508 kit reference is too recent for the historical allocation check.
+
+In ss2-16 run exercise-session251.py VM APP OUTPUT ICONS INVENTORY RECEIPT
+on a mounted development desktop. Use one disposable desktop per editor.
+This groups 8 Writer, 7 Calc and 4 Draw cases with independent documents
+and fresh profiles. A failed case leaves later planned cases unrun.
+Never infer functional coverage from session completion. Use
+control-results251.py --exclusions NEW_JSONL INVENTORY MANIFEST LOGS...
+to retain duplicate observations and unchanged effect frames outside the
+ledger. Replaying 739 reproduced all 124 retained observations and kept
+16 exclusions. Startup and timing experiments require isolated launches.

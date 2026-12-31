@@ -57,8 +57,13 @@ print('Matched generated X11 source, 33-object list, icon assets and 508 baselin
 def names(symbols):
     return b''.join(n.encode('ascii')+b'\0' for n in sorted(symbols))
 
-for exports in (panel.defs,previous,trial.defs):
-    for requests in (panel.defs,previous,trial.defs):
+nested = copy.copy(trial)
+nested.defs = (trial.defs-stage['flat_commands']) | stage['nested_commands']
+nested.refs = (panel.refs-stage['panel_removed']) | stage['toolbar_imports']
+contract(panel,nested,sdk)
+contract(old,nested,sdk)
+for exports in (panel.defs,previous,trial.defs,nested.defs):
+    for requests in (panel.defs,previous,trial.defs,nested.defs):
         try:
             stage['verify_motif_pair'](exports,names(requests),True)
         except ValueError:

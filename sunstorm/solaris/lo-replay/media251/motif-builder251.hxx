@@ -84,13 +84,24 @@ public:
     const auto& sizeGroups251() const {return getSizeGroups();}
     const Adjustment* adjustment251(const OUString& id) const {return get_adjustment_by_name(id);}
     const TextBuffer* buffer251(const OUString& id) const {return get_buffer_by_name(id);}
+    static bool imageName251(const FormProperties251& props,OUString& name) {
+        if(props.count(u"stock"_ustr)) return false;
+        auto it=props.find(u"icon-name"_ustr);
+        if(it==props.end()) it=props.find(u"icon_name"_ustr);
+        auto pix=props.find(u"pixbuf"_ustr);
+        if(pix!=props.end()) {
+            // Installed command resources only. Never resolve a filesystem path.
+            const auto& key=pix->second;
+            if(it!=props.end() || !key.startsWith(u"cmd/") || !key.endsWith(u".png") ||
+               key.indexOf('/',4)>=0 || key.indexOf(u"..")>=0 || key.indexOf('\\')>=0)
+                return false;
+            name=key;
+        } else if(it!=props.end()) name=it->second;
+        return true;
+    }
     bool icon251(const OUString& id,OUString& name) {
         for(auto& image:images) if(image.id==id) {
-            if(image.props.count(u"pixbuf"_ustr) || image.props.count(u"stock"_ustr)) return false;
-            auto it=image.props.find(u"icon-name"_ustr);
-            if(it==image.props.end()) it=image.props.find(u"icon_name"_ustr);
-            if(it!=image.props.end()) name=it->second;
-            return true;
+            return imageName251(image.props,name);
         }
         return false;
     }
@@ -137,8 +148,15 @@ public:
         return &menus.back();
     }
     void insertMenuObject(Node* parent,Node* sub,const OUString& type,const OUString& id,stringmap& props,stringmap& atk,accelmap& accelerators) override {
-        if(!parent || sub || !accelerators.empty()) {unsupported=true;return;}
+        if(!parent || (sub && (sub==parent || sub->parent)) || accelerators.size()>1) {unsupported=true;return;}
+        if(!accelerators.empty()) {
+            const auto& [signal,binding]=*accelerators.begin();
+            if(signal!=u"activate" || sub) {unsupported=true;return;}
+            props.emplace(u"sst-key"_ustr,binding.first);
+            props.emplace(u"sst-mods"_ustr,binding.second);
+        }
         entries.push_back({parent,type,id,std::move(props),{},std::move(atk),{}});
+        if(sub) sub->parent=&entries.back();
     }
 };
 }

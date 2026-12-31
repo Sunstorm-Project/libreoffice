@@ -62,7 +62,7 @@ if k=='Frame':
         title.text=value;
         title.dirtyText=true;
     }''')
-if k in ('Label','Entry','SpinButton','TextView'):
+if k in ('Label','Entry','SpinButton','FormattedSpinButton','TextView'):
     body.append('''void set_font_color(const Color& color) override {
         auto& s=style251state().native;
         s.ink=color==COL_AUTO || color.IsTransparent() ? -1 :

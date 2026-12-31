@@ -396,14 +396,25 @@ struct FormModel251 {
             parts.emplace_back();
             auto& p=parts.back();p.id=menu.id;p.type=menu.type;
             p.commands=std::make_shared<Commands251>();
-            for(auto& item:tree.entries) if(item.parent==&menu) {
+            menu.partIndex=parts.size()-1;
+            if(menu.parent) menu.parent->partIndex=menu.partIndex;
+        }
+        for(auto& item:tree.entries) {
+                if(!item.parent || item.parent->partIndex>=parts.size()) return false;
+                auto& p=parts[item.parent->partIndex];
                 if(!p.commands->read(item)) return false;
+                auto& row=p.commands->entries.back();
+                if(item.partIndex!=SIZE_MAX) {
+                    if(item.partIndex<=item.parent->partIndex || item.partIndex>=parts.size() || row.kind!=0)
+                        return false;
+                    row.sub=parts[item.partIndex].commands;
+                }
+                if(!row.bind251(item.props)) return false;
                 if(auto it=item.props.find(u"image"_ustr);it!=item.props.end()) {
                     OUString name;
                     if(!tree.icon251(it->second,name)) return false;
-                    p.commands->entries.back().setArt(name,{});
+                    row.setArt(name,{});
                 }
-            }
         }
         indexParsed251();
         if(tree.nodes.empty()) return !tree.menus.empty();
@@ -578,6 +589,16 @@ struct FormModel251 {
                 }
                 continue;
             }
+            if(n.type==u"GtkStatusbar") {
+                // The status text and colour swatch are separate Weld children.
+                // Keep their own widgets inside a single native row.
+                p.type=u"GtkBox"_ustr;
+                p.kind=GROUPBOX251;
+                p.layout.vertical=property251(props,u"orientation"_ustr)==u"vertical";
+                p.visible=property251(props,u"visible"_ustr)!=u"False";
+                p.ops.canFocus=0;
+                continue;
+            }
             if(n.type==u"GtkViewport" || n.type==u"GtkBox" || n.type==u"GtkGrid" || n.type==u"GtkButtonBox" || n.type==u"GtkFrame") {
                 // Containers which are hidden or disabled need a real Xt
                 // parent so their descendants inherit state as a unit.
@@ -652,12 +673,12 @@ struct FormModel251 {
                 } else p.commands=std::make_shared<Commands251>();
             }
             else if(n.type==u"GtkImage" || n.type==u"GtkDrawingArea") {
-                if(props.count(u"pixbuf"_ustr) || props.count(u"stock"_ustr)) return false;
+                if(n.type==u"GtkDrawingArea" && (props.count(u"pixbuf"_ustr) || props.count(u"stock"_ustr))) return false;
                 // Passive images belong to XmLabel. Only drawing areas need
                 // the input, expose, pointer and XIM machinery of a canvas.
                 p.kind=n.type==u"GtkImage"?LABEL251:CANVAS251;
                 p.surface=std::make_unique<Surface251>();
-                p.surface->name=property251(props,u"icon-name"_ustr);
+                if(!tree.imageName251(props,p.surface->name)) return false;
                 p.layout.width=property251(props,u"width-request"_ustr).toInt32();
                 p.layout.height=property251(props,u"height-request"_ustr).toInt32();
             }
@@ -682,9 +703,22 @@ struct FormModel251 {
                 }
             }
             else if(n.type==u"GtkCalendar") {
-                if(!calendarHook251() ||
-                   props.count(u"year"_ustr) || props.count(u"month"_ustr) || props.count(u"day"_ustr)) return false;
-                p.kind=CALENDAR251;p.setDate(Date(Date::SYSTEM));
+                if(!calendarHook251()) return false;
+                Date date(Date::SYSTEM);
+                auto field=[&](const OUString& key,int current,int low,int high) {
+                    auto it=props.find(key);
+                    if(it==props.end()) return current;
+                    int n=it->second.toInt32();
+                    return n>=low && n<=high && OUString::number(n)==it->second ? n : -1;
+                };
+                // GTK month numbering starts at zero. Motif model dates start at one.
+                int year=field(u"year"_ustr,date.GetYear(),1,9999);
+                int month=field(u"month"_ustr,date.GetMonth()-1,0,11);
+                int day=field(u"day"_ustr,date.GetDay(),1,31);
+                if(year<0 || month<0 || day<0) return false;
+                date=Date(day,month+1,year);
+                if(day>date.GetDaysInMonth()) return false;
+                p.kind=CALENDAR251;p.setDate(date);
             }
             else if(n.type==u"GtkSpinner") {
                 if(!indicatorHook251()) return false;
@@ -719,8 +753,13 @@ struct FormModel251 {
                 p.kind=MULTILINE251;
             }
             else if(n.type==u"GtkEntry") {
-                if(props.count(u"input-purpose"_ustr) && property251(props,u"input-purpose"_ustr)!=u"password" &&
-                   property251(props,u"input-purpose"_ustr)!=u"pin") return false;
+                // Non-secret keyboard hints do not restrict physical keyboard
+                // or Compose input. The controller owns validation. PIN and
+                // password still activate the mask below.
+                const auto& purpose=property251(props,u"input-purpose"_ustr);
+                if(!purpose.isEmpty() && purpose!=u"password" && purpose!=u"pin" &&
+                   purpose!=u"digits" && purpose!=u"number" && purpose!=u"name" &&
+                   purpose!=u"email" && purpose!=u"free-form") return false;
                 if(props.count(u"placeholder-text"_ustr)) {
                     p.style=std::make_unique<Style251>();p.ops.style=&p.style->native;
                     if(!encode(property251(props,u"placeholder-text"_ustr),p.style->placeholder)) return false;
@@ -1386,7 +1425,7 @@ struct FormModel251 {
     }
     int run(){
         using Fn=int(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,layout251*);
-        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_form_v31")):nullptr;
+        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_form_v32")):nullptr;
         while(fn && prepare()){
             running=true;
             if(trace()) std::fprintf(stderr,"owned251 sync %s fields=%d\n",OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr(),fields);
@@ -1454,7 +1493,7 @@ struct FormModel251 {
     }
     bool begin(std::shared_ptr<void> keep,const std::function<void(sal_Int32)>& cb){
         using Fn=drop251(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,finish251,layout251*);
-        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_begin_form_v31")):nullptr;
+        static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_begin_form_v32")):nullptr;
         if(!keep || !fn || !prepare()) return false;
         drop=fn(popupWindow?popupWindow:handle(),caption.getStr(),items.data(),fields,items.size(),def,cancel,change,this,finish,layout.data());
         if(!drop) return false;

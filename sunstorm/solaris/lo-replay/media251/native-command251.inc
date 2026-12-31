@@ -34,17 +34,24 @@ static Widget build_commands251(Widget pane,struct command251 *rows,int count,
 
         if(row->kind==4) {
             w=XtVaCreateWidget("toolHost",xmRowColumnWidgetClass,pane,
-                XmNuserData,i+1,XmNmarginWidth,0,XmNmarginHeight,0,XmNspacing,0,NULL);
+                XmNuserData,row->base+i+1,XmNmarginWidth,0,XmNmarginHeight,0,XmNspacing,0,NULL);
             XtSetSensitive(w,row->enabled);
             if(row->visible) XtManageChild(w);
             continue;
         }
         if(row->kind==1) {
-            w=XtVaCreateWidget("separator",xmSeparatorGadgetClass,pane,XmNuserData,i+1,NULL);
+            w=XtVaCreateWidget("separator",xmSeparatorGadgetClass,pane,XmNuserData,row->base+i+1,NULL);
             if(row->visible) XtManageChild(w);
             continue;
         }
-        if(row->kind>=2)
+        if(row->child_count) {
+            Widget sub=XmCreatePulldownMenu(pane,"sub",NULL,0);
+            if(!sub || !build_commands251(sub,row->children,row->child_count,callback,data)) {
+                end_paint251(&batch.paint);
+                return NULL;
+            }
+            w=XtVaCreateWidget("cascade",xmCascadeButtonWidgetClass,pane,XmNsubMenuId,sub,NULL);
+        } else if(row->kind>=2)
             w=XtVaCreateWidget("toggle",xmToggleButtonWidgetClass,pane,
                 XmNset,row->active,XmNindicatorType,row->kind==3?XmONE_OF_MANY:XmN_OF_MANY,NULL);
         else w=XtVaCreateWidget("command",xmPushButtonWidgetClass,pane,NULL);
@@ -55,7 +62,13 @@ static Widget build_commands251(Widget pane,struct command251 *rows,int count,
         }
         if(row->visible) XtManageChild(w);
         XtSetSensitive(w,row->enabled);
-        XtVaSetValues(w,XmNuserData,i+1,NULL);
+        XtVaSetValues(w,XmNuserData,row->base+i+1,NULL);
+        if(row->child_count) continue;
+        if(row->accelerator) {
+            XmString caption=XmStringCreateLocalized((char*)row->shortcut);
+            XtVaSetValues(w,XmNaccelerator,row->accelerator,XmNacceleratorText,caption,NULL);
+            XmStringFree(caption);
+        }
         XtAddCallback(w,row->kind>=2?XmNvalueChangedCallback:XmNactivateCallback,callback,data);
     }
     end_paint251(&batch.paint);
@@ -84,10 +97,21 @@ static int refresh_commands251(Widget pane,struct command251 *commands,int lengt
         int index=0;
         struct command251 *row;
         XtVaGetValues(children[k],XmNuserData,&index,NULL);
+        index-=commands[0].base;
         if(index<=0 || index>length) {end_paint251(&batch.paint);return 0;}
         row=&commands[index-1];
         if((row->kind==4)!=!!XmIsRowColumn(children[k])) {
             end_paint251(&batch.paint);return 0;
+        }
+        if(row->child_count || XmIsCascadeButton(children[k])) {
+            Widget sub=NULL;
+            if(!row->child_count || !XmIsCascadeButton(children[k])) {
+                end_paint251(&batch.paint);return 0;
+            }
+            XtVaGetValues(children[k],XmNsubMenuId,&sub,NULL);
+            if(!sub || !refresh_commands251(sub,row->children,row->child_count)) {
+                end_paint251(&batch.paint);return 0;
+            }
         }
         XtSetSensitive(children[k],row->enabled);
         if(row->kind==4) {
@@ -107,7 +131,7 @@ static int refresh_commands251(Widget pane,struct command251 *commands,int lengt
     end_paint251(&batch.paint);
     return 1;
 }
-int sst251_popup_v5(unsigned long window,int x,int y,struct command251 *rows,int count,int *cancel) {
+int sst251_popup_v6(unsigned long window,int x,int y,struct command251 *rows,int count,int *cancel) {
     struct choice_menu251 *state;
     int result;
     Widget shell,anchor,pane;

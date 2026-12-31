@@ -47,7 +47,7 @@ if menu:
         auto token=life251();int i=showCommands251(window,x,y);
         if(token.expired()) return {};
         if(!commands().choose(i)) return {};
-        OUString id=get_id(i);signal_activate(id);return id;
+        OUString id=commands().selectedId;signal_activate(id);return id;
     }
 ''')
 elif button:
@@ -73,7 +73,7 @@ if menu or button:
     void closePopup251() override {if(cancelPopup251) cancelPopup251->cancelled=1;}
     int showCommands251(unsigned long window,int x,int y) {
         using Popup=int(*)(unsigned long,int,int,command251*,int,int*);
-        static auto fn=model->plugin()?reinterpret_cast<Popup>(dlsym(model->plugin(),"sst251_popup_v5")):nullptr;
+        static auto fn=model->plugin()?reinterpret_cast<Popup>(dlsym(model->plugin(),"sst251_popup_v6")):nullptr;
         auto keep=part.commands;
         if(!fn || !keep->pack()) fail251(model->file,part.id,__func__);
         auto cancel=cancelPopup251=std::make_shared<PopupState251>();
@@ -84,5 +84,5 @@ if menu:
         auto token=life251();
         int index=showCommands251(window,x,y);
         closed();
-        if(!token.expired() && commands().choose(index)) {auto id=get_id(index);signal_activate(id);}
+        if(!token.expired() && commands().choose(index)) {auto id=commands().selectedId;signal_activate(id);}
     }''')

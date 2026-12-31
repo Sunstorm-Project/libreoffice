@@ -10,7 +10,7 @@ if os.environ.get('SST251_ADAPTERS_ONLY')!='1':
         for path in (root.parents[2]/module).glob('uiconfig/**/*.ui'):
             tree=ET.parse(path)
             if any(tree.find("./object[@class='"+x+"']") is not None for x in ('GtkDialog','GtkMessageDialog','GtkMenu','GtkPopover','GtkAssistant','GtkBox','GtkGrid','GtkFrame')) and all(
-                o.get('class') in ['Gtk'+k for k in families]+['GtkSizeGroup','GtkButtonBox','AtkObject','GtkAdjustment','GtkViewport','GtkComboBoxText','GtkListStore','GtkTreeStore','GtkTextBuffer','GtkMenuToolButton','GtkCellRendererPixbuf','GtkTreeViewColumn','GtkCellRendererText','GtkCellRendererToggle','GtkSeparator','GtkTreeSelection','GtkToolItem','GtkToolButton','GtkToggleToolButton','GtkRadioToolButton','GtkSeparatorToolItem','GtkMenuItem','GtkCheckMenuItem','GtkRadioMenuItem','GtkSeparatorMenuItem','GtkImageMenuItem'] for o in tree.iter('object')):
+                o.get('class') in ['Gtk'+k for k in families]+['GtkStatusbar','GtkSizeGroup','GtkButtonBox','AtkObject','GtkAdjustment','GtkViewport','GtkComboBoxText','GtkListStore','GtkTreeStore','GtkTextBuffer','GtkMenuToolButton','GtkCellRendererPixbuf','GtkTreeViewColumn','GtkCellRendererText','GtkCellRendererToggle','GtkSeparator','GtkTreeSelection','GtkToolItem','GtkToolButton','GtkToggleToolButton','GtkRadioToolButton','GtkSeparatorToolItem','GtkMenuItem','GtkCheckMenuItem','GtkRadioMenuItem','GtkSeparatorMenuItem','GtkImageMenuItem'] for o in tree.iter('object')):
                 files.add(path.name)
     assert {'deletecells.ui','scrollbars.ui'} <= files
     (output251/'owned-files251.inc').write_text(''.join('u"'+x+'",\n' for x in sorted(files)))

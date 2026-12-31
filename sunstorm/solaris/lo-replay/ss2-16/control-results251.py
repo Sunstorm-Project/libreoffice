@@ -61,7 +61,7 @@ class Evidence:
             print(json.dumps(event, sort_keys=True), file=stream, flush=True)
 
 
-def report(inventory, manifest, logs):
+def report(inventory, manifest, logs, *, exclusions=None):
     entries = {}
     for row in rows(inventory):
         if row['control'] in entries:
@@ -69,7 +69,7 @@ def report(inventory, manifest, logs):
         entries[row['control']] = row
     package, catalogue = digest(manifest), digest(inventory)
     observations = defaultdict(list)
-    seen = set()
+    seen = {}
     for log in logs:
         for event in rows(log):
             if event['package'] != package or event['inventory'] != catalogue:
@@ -83,19 +83,29 @@ def report(inventory, manifest, logs):
                 raise ValueError('unknown outcome')
             if not event['expected'] or not event['observed'] or len(event['frames']) != 2:
                 raise ValueError('missing effect evidence')
-            if event['outcome']=='effect' and len(set(event['frames'].values()))!=2:
-                raise ValueError('no change in captured frames')
             for name, checksum in event['frames'].items():
-                if Path(name).name != name or not name.endswith('.png') or digest(log.parent/name)!=checksum:
+                if (Path(name).name != name or not name.endswith('.png')
+                        or (log.parent/name).is_symlink() or digest(log.parent/name)!=checksum):
                     raise ValueError(('invalid frame',name))
             for name,checksum in event.get('artifacts',{}).items():
                 file=log.parent/name
                 if Path(name).name!=name or file.is_symlink() or not file.is_file() or digest(file)!=checksum:
                     raise ValueError(('invalid supporting artifact',name))
             fingerprint = json.dumps(event, sort_keys=True)
-            if fingerprint in seen:
-                raise ValueError('duplicate observation')
-            seen.add(fingerprint)
+            reason = None
+            if event['outcome']=='effect' and len(set(event['frames'].values()))!=2:
+                reason = 'no change in captured frames'
+            elif fingerprint in seen:
+                reason = 'duplicate observation'
+            if reason:
+                if exclusions is None:
+                    raise ValueError(reason)
+                # Preserve the raw observation, including its package, hashes
+                # and original log. Exclusions never earn functional credit.
+                print(json.dumps(dict(log=str(log), reason=reason, event=event,
+                                      original=seen.get(fingerprint))), file=exclusions)
+                continue
+            seen[fingerprint] = str(log)
             observations[item['control']].append(event)
     counts = Counter()
     for key,item in entries.items():
@@ -114,5 +124,11 @@ if __name__=='__main__':
     parser.add_argument('inventory',type=Path)
     parser.add_argument('manifest',type=Path)
     parser.add_argument('logs',nargs='*',type=Path)
+    parser.add_argument('--exclusions',type=Path,
+                        help='record identical events and unchanged effect frames separately')
     args = parser.parse_args()
-    report(args.inventory,args.manifest,args.logs)
+    if args.exclusions:
+        with args.exclusions.open('x') as stream:
+            report(args.inventory,args.manifest,args.logs,exclusions=stream)
+    else:
+        report(args.inventory,args.manifest,args.logs)

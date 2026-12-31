@@ -130,7 +130,8 @@ def install(panel,inputs,sdk):
         raise ValueError('stale native transfer')
     before,after = image(dst),image(src)
     stage['motif_contract'](before,after,[sdk,sdk.parents[1]/'dt/lib'])
-    if (after.defs!=(before.defs | stage['measurement_api'] | stage['capture_api']) or not stage['span_api'] <= after.defs
+    expected = (before.defs-stage['flat_commands']) | stage['nested_commands'] | stage['measurement_api'] | stage['capture_api']
+    if (after.defs!=expected or not stage['nested_api'] <= after.defs
             or after.refs-before.refs!=stage['toolbar_imports'] or before.refs-after.refs!=stage['panel_removed']):
         raise ValueError('expected the current canvas and color release')
     shutil.copyfile(src,dst)

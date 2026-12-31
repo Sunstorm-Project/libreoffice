@@ -925,7 +925,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     return s;
 }
 
-int sst251_form_v31(unsigned long parent,const char *title,struct item251 *items,
+int sst251_form_v32(unsigned long parent,const char *title,struct item251 *items,
                 int fields,int count,int def,int cancel,change251 change,void *model,struct layout251 *layout) {
     int answer;
     struct form_session251 *s=make_form251(parent,title,items,fields,count,def,cancel,change,model,layout);
@@ -939,7 +939,7 @@ int sst251_form_v31(unsigned long parent,const char *title,struct item251 *items
     return answer;
 }
 
-drop251 sst251_begin_form_v31(unsigned long parent,const char *title,struct item251 *items,
+drop251 sst251_begin_form_v32(unsigned long parent,const char *title,struct item251 *items,
                 int fields,int count,int def,int cancel,change251 change,void *model,finish251 done,struct layout251 *layout) {
     struct form_session251 *next;
     if (pending_prompt251 || !done) return NULL;
@@ -954,8 +954,8 @@ drop251 sst251_begin_form_v31(unsigned long parent,const char *title,struct item
 }
 
 int sst251_form_v2(unsigned long p,const char *t,struct item251 *a,int n,int c,int d,int x,change251 cb,void *m) {
-    return sst251_form_v31(p,t,a,n,c,d,x,cb,m,NULL);
+    return sst251_form_v32(p,t,a,n,c,d,x,cb,m,NULL);
 }
 drop251 sst251_begin_form_v2(unsigned long p,const char *t,struct item251 *a,int n,int c,int d,int x,change251 cb,void *m,finish251 done) {
-    return sst251_begin_form_v31(p,t,a,n,c,d,x,cb,m,done,NULL);
+    return sst251_begin_form_v32(p,t,a,n,c,d,x,cb,m,done,NULL);
 }

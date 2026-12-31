@@ -210,6 +210,11 @@ span_api = {'sst251_form_v31', 'sst251_begin_form_v31', 'sst251_popup_v5',
             'sst251_embedded_canvas_v3'}
 
 
+# The larger command record carries cascades and Xt accelerators. Never
+# combine a flat form reader with the nested command producer.
+flat_commands = span_api - {'sst251_embedded_canvas_v3'}
+nested_commands = {'sst251_form_v32','sst251_begin_form_v32','sst251_popup_v6'}
+nested_api = (span_api-flat_commands) | nested_commands
 capture_api = {'sst251_canvas_capture_v1'}
 measurement_api = {'sst251_text_extent_v1', 'sst251_list_height_v1'}
 
@@ -251,17 +256,19 @@ def motif_contract(old, new, sdk):
         # A 508 panel already has span callbacks. Older baselines replace
         # the complete pixel callback group in the same link.
         removed,added = old.defs-new.defs,new.defs-old.defs
-        require((removed==pixel_api and added in (span_api,span_api|measurement_api,span_api|measurement_api|capture_api))
+        require((removed==pixel_api and added in (span_api,span_api|measurement_api,span_api|measurement_api|capture_api,nested_api|measurement_api|capture_api))
+                or (span_api<=old.defs and removed==flat_commands and
+                    added==(nested_commands|measurement_api|capture_api)-old.defs)
                 or (not removed and span_api<=old.defs and
                     (added==measurement_api or added==(measurement_api|capture_api)-old.defs)),
                 'unexpected Motif export change')
 
 
 def verify_motif_pair(exports, desktop, current):
-    known = pixel_api | span_api | measurement_api | capture_api
+    known = pixel_api | span_api | nested_commands | measurement_api | capture_api
     requested = {key for key in known if key.encode('ascii') + b'\0' in desktop}
     require(requested == exports & known and
-            (requested in (span_api,span_api|measurement_api,span_api|measurement_api|capture_api) or (not current and requested==pixel_api)),
+            (requested in (span_api,span_api|measurement_api,span_api|measurement_api|capture_api,nested_api|measurement_api|capture_api) or (not current and requested==pixel_api)),
             'mixed Motif canvas or font interfaces')
 
 

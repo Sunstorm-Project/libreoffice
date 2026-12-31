@@ -95,7 +95,6 @@ else:
         enable_notify_events();
         syncing=false;
     }
-    void set_font_color(const Color& c) override {if(c!=COL_AUTO) fail251(model->file,part.id,__func__);}
     void changed251(Part251& p) override {
         if(&p!=&part) return;
         if(p.typing){signal_changed();return;}

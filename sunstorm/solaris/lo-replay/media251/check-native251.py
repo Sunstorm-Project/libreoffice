@@ -43,10 +43,10 @@ P('weld-missing-signatures251.tsv').write_text('adapter\tsignature\n'+''.join(f'
 if ('"sst251_embedded_canvas_v3"' not in P('embedded-canvas251.inc').read_text()
         or 'int sst251_embedded_canvas_v3(' not in P('native-canvas251.inc').read_text()):
     raise SystemExit('Inconsistent embedded canvas interface')
-for symbol in ('sst251_form_v31','sst251_begin_form_v31'):
+for symbol in ('sst251_form_v32','sst251_begin_form_v32'):
     if f'dlsym(plugin(),"{symbol}")' not in P('owned251.hxx').read_text() or not re.search(
             r'^(?:int|drop251) '+symbol+r'\(',P('native-form251.inc').read_text(),re.M):
         raise SystemExit(f'Missing window-aware Motif interface {symbol}')
-if ('dlsym(model->plugin(),"sst251_popup_v5")' not in P('commands-owned251.py').read_text()
-        or 'int sst251_popup_v5(' not in P('native-command251.inc').read_text()):
+if ('dlsym(model->plugin(),"sst251_popup_v6")' not in P('commands-owned251.py').read_text()
+        or 'int sst251_popup_v6(' not in P('native-command251.inc').read_text()):
     raise SystemExit('Incompatible Motif popup command layout')

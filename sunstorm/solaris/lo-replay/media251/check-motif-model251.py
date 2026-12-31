@@ -106,7 +106,7 @@ template<class T> struct Alloc : std::allocator<T> {
 using stringmap=std::map<OUString,OUString,std::less<OUString>,Alloc<std::pair<const OUString,OUString>>>;
 struct BuilderBase {using stringmap=::stringmap;};
 struct ComboBoxTextItem {};
-using accelmap=std::map<int,int>;
+using accelmap=std::map<OUString,std::pair<OUString,OUString>>;
 struct Command251 {
     OUString id,label,tip,help;
     int kind=0;
@@ -130,7 +130,7 @@ def fixture(folder,ns):
     x+=t[t.index('    Node* insertObject'):t.index('    void applyAtkProperties')]
     x+=t[t.index('    void insertMenuObject'):t.rindex('};')]+'};\n'
     x+='struct Commands251 {std::vector<Command251> entries;\n'
-    x+=c[c.index('    Command251* at('):c.index('    bool pack()')]+'};\n'
+    x+=c[c.index('    Command251* at('):c.index('    bool pack(')]+'};\n'
     return 'namespace '+ns+' {\n'+x.replace(' override {',' {')+'}\n'
 head+=fixture(prior,'Old')+fixture(root,'New')
 body=(root/'owned251.hxx').read_text()

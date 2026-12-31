@@ -30,12 +30,12 @@ void do_set_active(bool on) override {
         int index=showCommands251(static_cast<unsigned int>(args[0]),0,args[2]);
         if(token.expired()) return;
         part.active=false;
-        if(commands().choose(index)) {auto id=commands().entries[index].id;signal_selected(id);}
+        if(commands().choose(index)) {auto id=commands().selectedId;signal_selected(id);}
     }
 }
 void changed251(Part251& p) override {
     if(&p!=&part) return;
     if(part.kind==PUSH251) {do_set_active(!get_active());return;}
-    auto id=commands().entries[commands().selected].id;
+    auto id=commands().selectedId;
     signal_selected(id);
 }
