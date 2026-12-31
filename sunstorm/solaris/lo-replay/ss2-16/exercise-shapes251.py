@@ -133,9 +133,9 @@ class Shapes(tools['Toolbar']):
                 change=ImageChops.difference(plain.crop(page),selected.crop(page)).getbbox()
             if not change or change[2]-change[0]<145 or change[3]-change[1]<110:
                 raise ValueError('selection handles were not observed')
-            self.exercise('standardbar','.uno:Cut',case+'-cut','empty',
+            self.clipboard_action('Cut',case+'-cut','empty',
                           lambda before:self.verify(case+'-absent','rectangle'))
-            self.exercise('standardbar','.uno:Paste',case+'-paste','rectangle',
+            self.clipboard_action('Paste',case+'-paste','rectangle',
                           lambda before:self.verify(case+'-restored','rectangle'))
 
 
@@ -143,8 +143,10 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for key in ('vm','output','icons','inventory','receipt'):
         parser.add_argument(key,type=Path)
+    parser.add_argument('--edit-menu',action='store_true')
     args=parser.parse_args()
     desk=Shapes(args.vm,'draw',args.output)
+    desk.edit_menu_clipboard=args.edit_menu
     with desk.monitor:
         desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,'draw',args.receipt)
         desk.icons=args.icons

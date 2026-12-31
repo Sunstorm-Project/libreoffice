@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 """Measure initial open, edit, toolbar save and close on a clean disposable guest.
 
-Only the initial process is sampled. Verify the returned archive, reopen
-without a sampler and require the same bytes. Use the same editor order
-and the same 64 MiB machine profile on both runs.
+By default sample only the initial process, verify the returned archive,
+reopen and require the same bytes. The separate --calc-reopen mode
+samples only the second process alongside the grid observation.
 """
 import argparse
 import json
@@ -19,22 +19,42 @@ header=b'epoch rssKiB virtKiB brkKiB userMs sysMs minor major\n'
 
 
 class Measured(docs['Documents']):
+    sample_reopen=False
+
     def disk(self):
         self.monitor.sendall(b'info blockstats\n')
         return large['counters'](large['receive'](self.monitor))
 
     def open_file(self,step,command,*,timeout=120):
-        if step=='initial':
-            prepare,launch=command.rsplit(' && /bin/ksh ',1)
-            self.shell(prepare,'prepare')
-            command='env SST251_SAMPLE_1S=1 SST251_PHASE_MARKS=1 /bin/ksh '+launch
+        if step==('reopen' if self.sample_reopen else 'initial'):
+            if step=='initial':
+                prepare,launch=command.rsplit(' && /bin/ksh ',1)
+                self.shell(prepare,'prepare')
+                command='/bin/ksh '+launch
+            command='env SST251_SAMPLE_1S=1 SST251_PHASE_MARKS=1 '+command
+            if not self.sample_reopen:
+                self.before=self.disk()
+                self.start=time.monotonic()
+        return super().open_file(step,command,timeout=timeout)
+
+    def before_submit(self,step):
+        if self.sample_reopen and step=='reopen':
             self.before=self.disk()
             self.start=time.monotonic()
-        return super().open_file(step,command,timeout=timeout)
+
+    def grid_counters(self):
+        # Watch marks are guest sample numbers, not host elapsed seconds.
+        # Anchor the screen to the latest complete line we actually saw.
+        with (self.vm/'serial.log').open('rb') as stream:
+            stream.seek(self.offset)
+            numbers=re.findall(rb'(?m)^watch251 (\d+)\r?\n',stream.read())
+        return dict(sample=int(numbers[-1]) if numbers else 0,
+                    elapsed=time.monotonic()-self.start,
+                    disk={k:v-self.before[k] for k,v in self.disk().items()})
 
     def close_file(self,name,*,timeout=70):
         data=super().close_file(name,timeout=timeout)
-        if name=='saved':
+        if name==('returned' if self.sample_reopen else 'saved'):
             self.elapsed=time.monotonic()-self.start
             self.delta={k:v-self.before[k] for k,v in self.disk().items()}
             raw=(self.vm/'serial.log').read_bytes()[self.offset:]
@@ -70,20 +90,50 @@ class Measured(docs['Documents']):
                     through_last_user_ms=rows[-1][4],through_last_sys_ms=rows[-1][5],
                     peak_rss_KiB=max(r[1] for r in rows),major=rows[-1][7],
                     elapsed_including_input_and_waits=self.elapsed,guest_disk=self.delta)
+        if self.sample_reopen:
+            result['phase']='reopen'
+            result['elapsed_from_submit']=result.pop('elapsed_including_input_and_waits')
+            result['checkpoints']=grid_checkpoints(self.folder,rows)
         (self.folder/'sample.json').write_text(json.dumps(result)+'\n')
         print(result,flush=True)
         seen.add(table)
 
 
+def grid_checkpoints(folder,rows):
+    frames=[json.loads(s) for s in (folder/'grid.jsonl').read_text().splitlines()]
+    if not frames or any(not 0<=f['sample']<=len(rows) for f in frames):
+        raise ValueError('invalid grid sample index')
+    for a,b in zip(frames,frames[1:]):
+        if (b['sample']<a['sample'] or b['elapsed']<=a['elapsed'] or
+                any(b['disk'][k]<v for k,v in a['disk'].items())):
+            raise ValueError('unordered grid counters')
+    result={}
+    for name,match in [('observation_start',lambda f:True),
+                       ('grid',lambda f:f['cols'] or f['rows']),
+                       ('cells',lambda f:f['rows']==41 and f['ink']==117 and f['cols']>=12),
+                       ('guide',lambda f:f['guide']==317 and f['cols']==12)]:
+        frame=next((f for f in frames if match(f)),None)
+        if frame is None:
+            continue
+        point=dict(frame)
+        n=point['sample']
+        if n:
+            point['process']=dict(zip(header.decode().split(),rows[n-1],strict=True))
+        result[name]=point
+    return result
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--calc-reopen',action='store_true')
     for name in ('vm','output','icons','inventory','receipt'):
         parser.add_argument(name,type=Path)
     args=parser.parse_args()
     args.output.mkdir()
     seen=set()
-    for app in ('calc','draw','writer'):
+    for app in (('calc',) if args.calc_reopen else ('calc','draw','writer')):
         desk=Measured(args.vm,app,args.output/app)
+        desk.grid_trace=desk.sample_reopen=args.calc_reopen
         with desk.monitor:
             desk.evidence=docs['tools']['Evidence'](desk.folder,args.inventory,args.vm,app,args.receipt)
             desk.icons=args.icons

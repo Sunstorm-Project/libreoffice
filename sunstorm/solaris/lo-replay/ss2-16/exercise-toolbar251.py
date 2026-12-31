@@ -6,6 +6,7 @@ import io
 import re
 import subprocess
 import csv
+from hashlib import sha256
 from pathlib import Path
 import runpy
 import time
@@ -38,6 +39,42 @@ def character_cancel(frame):
             words(frame,(509,789,583,809)).strip()=='Cancel'):
         return (545,798)
     return None
+
+
+# Enabled captions from the fixed 8-bit CDE Edit menu. Draw omits Repeat,
+# and dynamic menu rows can shift the clipboard group vertically. Never
+# click a greyed-out command or confuse Paste with Paste Special.
+clipboard_labels={
+    'Cut':'5b721965f9091855d157a1b377a10559fe5ff7e758992c14b111ad0e36ee1c81',
+    'Copy':'795a80a363e4997aa959660eb6b54f9533893dd86680a3eaec8cfc8a277af3c3',
+    'Paste':'063cd127baf1d40956867dfeff6196a6e4408b68cfa3b7931402a97b06bea444',
+}
+
+
+def edit_row(menu,cmd):
+    if cmd in clipboard_labels:
+        hits=[]
+        ink=menu.crop((65,0,136,205)).convert('L').point(lambda p:255 if p==0 else 0)
+        for y in range(97,192):
+            row=ink.crop((0,y-8,ink.width,y+9))
+            box=row.getbbox()
+            if box and box[1]==3 and box[3]==16 and sha256(row.crop(box).tobytes()).hexdigest()==clipboard_labels[cmd]:
+                hits.append(y)
+        if len(hits)!=1:
+            raise ValueError(('missing or ambiguous enabled Edit row',cmd,hits))
+        return hits[0]
+    y={'Undo':64,'Redo':85}[cmd]
+    # Dynamic labels have a colon and action suffix. Only the enabled row
+    # has black text on this CDE color set.
+    row=menu.crop((65,y-9,110,y+9)).convert('L').point(lambda x:255 if x>65 else 0)
+    buf=io.BytesIO()
+    row.resize((225,90)).save(buf,format='PNG')
+    result=subprocess.run(['tesseract','stdin','stdout','--psm','7','tsv'],
+                          input=buf.getvalue(),stdout=subprocess.PIPE,check=True)
+    labels=csv.DictReader(result.stdout.decode().splitlines(),delimiter='\t',quoting=csv.QUOTE_NONE)
+    if [r['text'].removesuffix(':') for r in labels if float(r['conf'])>=75]!=[cmd]:
+        raise ValueError('unverified Edit row '+cmd)
+    return y
 
 
 class Toolbar(desktop['Desktop']):
@@ -75,7 +112,7 @@ class Toolbar(desktop['Desktop']):
             self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',
                                  outcome,artifacts=attachments)
 
-    def history_menu(self, cmd, case, expected, observe):
+    def edit_menu(self, cmd, case, expected, observe):
         self.position(157,217)
         entry=self.evidence.resolve(f'modules/s{self.app}/menubar/menubar.xml','.uno:'+cmd)
         if entry['parents']!=['.uno:EditMenu']:
@@ -87,18 +124,12 @@ class Toolbar(desktop['Desktop']):
             time.sleep(1)
             menu=self.shot(case+'-menu')
             # Only choose the labeled entry in the posted Edit submenu.
-            y=64 if cmd=='Undo' else 85
-            # Dynamic labels have a colon and action suffix. Only the
-            # enabled row has black text on this CDE color set.
-            row=menu.crop((65,y-9,110,y+9)).convert('L').point(lambda x:255 if x>65 else 0)
-            buf=io.BytesIO()
-            row.resize((225,90)).save(buf,format='PNG')
-            result=subprocess.run(['tesseract','stdin','stdout','--psm','7','tsv'],
-                                  input=buf.getvalue(),stdout=subprocess.PIPE,check=True)
-            labels=csv.DictReader(result.stdout.decode().splitlines(),delimiter='\t',quoting=csv.QUOTE_NONE)
-            if [r['text'].removesuffix(':') for r in labels if float(r['conf'])>=75]!=[cmd]:
-                raise ValueError('unverified Edit row '+cmd)
-            self.send(f'mouse_move 15 {y-41}')
+            y=edit_row(menu,cmd)
+            remaining=y-41
+            self.send(f'mouse_move 15 {min(60,remaining)}')
+            while remaining>60:
+                remaining-=60
+                self.send(f'mouse_move 0 {min(60,remaining)}')
             outcome='failed'
             try:
                 self.send('mouse_button 1')
@@ -118,6 +149,16 @@ class Toolbar(desktop['Desktop']):
             self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',
                                  outcome,artifacts=attachments)
 
+    def clipboard_action(self,cmd,case,expected,observe):
+        if cmd not in clipboard_labels:
+            raise ValueError(cmd)
+        if self.edit_menu_clipboard:
+            self.edit_menu(cmd,case,expected,observe)
+        else:
+            self.exercise('standardbar','.uno:'+cmd,case,expected,observe)
+
+    edit_menu_clipboard=False
+
     def history(self, undo, redo, observe, prefix=''):
         for control in ('toolbar','menu'):
             for run in (1,2):
@@ -126,7 +167,7 @@ class Toolbar(desktop['Desktop']):
                     if control=='toolbar':
                         self.exercise('standardbar','.uno:'+cmd,case,want,observe)
                     else:
-                        self.history_menu(cmd,case,want,observe)
+                        self.edit_menu(cmd,case,want,observe)
 
     def drag(self, x, y, dx, dy, release=(0,0)):
         self.position(x,y)

@@ -89,6 +89,9 @@ class Documents(tools['Toolbar']):
     toolbar_keys=False
     grid_trace=False
 
+    def grid_counters(self):
+        return {}
+
     def observe_grid(self):
         # This is the fixed 8-bit SS2 A1/A2 fixture. Capture changes in the
         # two line directions separately from ink in the two numeric cells.
@@ -104,6 +107,7 @@ class Documents(tools['Toolbar']):
                 with tools['desktop']['Image'].open(self.vm/'screen.ppm') as image:
                     frame=image.convert('RGB')
                 end=time.monotonic()-start
+                counters=self.grid_counters()
                 pixel=frame.load()
                 rows=sum(pixel[153,y]==gray for y in range(165,806,16))
                 cols=sum(any(pixel[x,y]==gray for y in (237,477,769))
@@ -114,7 +118,8 @@ class Documents(tools['Toolbar']):
                 if state!=last:
                     frame.save(self.folder/f'grid-{begin:.3f}.png')
                     last=state
-                print(json.dumps(dict(begin=begin,end=end,rows=rows,cols=cols,ink=ink,guide=guide)),file=out,flush=True)
+                print(json.dumps(dict(begin=begin,end=end,rows=rows,cols=cols,ink=ink,guide=guide,
+                                      **counters)),file=out,flush=True)
                 if rows==41 and (cols==13 or (cols==12 and guide==317)) and ink==117 and first is None:
                     first=end
                 if first is not None and end-first>6:
@@ -144,6 +149,9 @@ class Documents(tools['Toolbar']):
                 break
         return ' '.join(lines)
 
+    def before_submit(self,step):
+        pass
+
     def shell(self,command,step):
         # Never type a shell command into an editor or a save prompt.
         frame=self.shot(step+'-focus')
@@ -152,6 +160,7 @@ class Documents(tools['Toolbar']):
         keys={'=':'equal','_':'shift-minus',' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7','*':'shift-8'}
         for char in command:
             self.send('sendkey '+keys.get(char,'shift-'+char.lower() if char.isupper() else char)+' 45',.115)
+        self.before_submit(step)
         self.send('sendkey ret',1)
 
     def open_file(self,step,command,*,timeout=120):
