@@ -253,7 +253,7 @@ for k in families:
         cleanup='if(model->running){model->callback={};model->complete(RET_CANCEL);}'
     if k=='DrawingArea':
         init='bind251();if(model->stripCanvas==&part && !part.surface->prepare(part.layout)) fail251(model->file,part.id,"prepare embedded canvas");'
-        cleanup='model->editorFocus.disconnect(this);part.surface->draw={};part.surface->mouse={};part.surface->callbacks.key=nullptr;part.surface->callbacks.keyOwner=nullptr;part.surface->testFactory={};part.surface->testController=nullptr;if(model->stripCanvas==&part && model->strip) static_cast<StripHost251*>(model->strip.get())->refresh();device.disposeAndClear();'
+        cleanup='part.surface->draw={};part.surface->mouse={};part.surface->callbacks.key=nullptr;part.surface->callbacks.keyOwner=nullptr;part.surface->testFactory={};part.surface->testController=nullptr;if(model->stripCanvas==&part && model->strip) static_cast<StripHost251*>(model->strip.get())->refresh();device.disposeAndClear();'
     if k=='LinkButton':
         init='part.select=true;'
         cleanup='part.select=false;'

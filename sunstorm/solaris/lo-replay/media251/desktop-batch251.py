@@ -213,7 +213,7 @@ def sources(src, prior, out, archive, command_table):
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
     headers.update(Path('sources')/f for f in ('motif-builder251.hxx','owned251.hxx','message-model251.inc','owned-adapters251.inc',
-        'form251.h','hierarchy251.hxx','columns251.hxx','commands-owned251.hxx','embedded-strip251.hxx'))
+        'form251.h','hierarchy251.hxx','columns251.hxx','commands-owned251.hxx'))
     headers.add(Path('changed')/icons['resolver'].with_suffix('.hxx'))
     headers.add(Path('changed')/doc_ui['header'])
     headers.add(xml['header'])

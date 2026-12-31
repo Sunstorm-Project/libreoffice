@@ -19,18 +19,6 @@ public:
         set_hexpand(true);set_vexpand(true);
     }
     ~StripHost251() override {disposeOnce();}
-    void GetFocus() override {
-        SystemChildWindow::GetFocus();
-        if(isDisposed()) return;
-        auto notify=model.editorFocus;
-        if(notify) notify(true);
-    }
-    void LoseFocus() override {
-        SystemChildWindow::LoseFocus();
-        if(isDisposed()) return;
-        auto notify=model.editorFocus;
-        if(notify) notify(false);
-    }
     void dispose() override {
         if(model.stripCanvas && (canvasShell || scrolling)) positionEditor(Size(0,0));
         for(auto& p:model.parts) remove(p);

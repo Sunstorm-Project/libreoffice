@@ -10,11 +10,10 @@ void set_can_focus(bool v) override {part.ops.canFocus=v;part.operate(APPLY251);
 void grab_focus() override {
     for(auto& row:model->parts) row.ops.focus=0;
     part.ops.focus=1;
-    if((part.ops.handle || (model->stripCanvas==&part && model->strip)) &&
-       !model->focus251(part,FOCUS251)) fail251(model->file,part.id,__func__);
+    if(part.ops.handle && !part.operate(FOCUS251)) fail251(model->file,part.id,__func__);
 }
-bool has_focus() const override {return model->focus251(part,HASFOCUS251);}
-bool has_child_focus() const override {return model->focus251(part,HASCHILDFOCUS251);}
+bool has_focus() const override {return part.operate(HASFOCUS251);}
+bool has_child_focus() const override {return part.operate(HASCHILDFOCUS251);}
 void grab_mouse() override {if(!model->capture251(part,GRAB251)) fail251(model->file,part.id,__func__);}
 void release_mouse() override {model->capture251(part,UNGRAB251);}
 bool has_mouse_grab() const override {return model->capture251(part,HASGRAB251);}

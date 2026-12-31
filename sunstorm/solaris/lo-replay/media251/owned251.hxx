@@ -258,20 +258,6 @@ struct FormModel251 {
     VclPtr<SystemChildWindow> strip;
     int stripStart=0,stripEnd=0;
     Part251 *stripCanvas=nullptr,*stripView=nullptr;
-    PartSignal251<bool> editorFocus;
-    bool focus251(Part251& part,int operation) {
-        if(&part!=stripCanvas) return part.operate(operation);
-        // An embedded canvas never has the dialog widgetops binding.
-        // Its SystemChildWindow participates in the frame's focus chain.
-        auto host=strip;
-        if(!host || host->isDisposed()) return false;
-        if(operation==HASFOCUS251) return host->HasFocus();
-        if(operation==HASCHILDFOCUS251) return host->HasChildPathFocus();
-        if(operation!=FOCUS251 || !part.visible || !part.enabled || !part.ops.canFocus)
-            return false;
-        host->GrabFocus();
-        return true;
-    }
     metric_scope251 measurements{};
     ~FormModel251(){
         strip.disposeAndClear();
