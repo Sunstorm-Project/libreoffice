@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 723. Matched Xt embedded panels, popover content role and flat CDE art.
+    ('6e0c7d3861c6a070f958975d51b38ffcd2c1098ddfec6c6ed0f27e1e749fdbe1',
+     'b60e5ea51d7ce53699908f3286b4a5b71ea9070145fc9e39926fd56813560fa6',
+     '7f9dba9676d3984ccff4930f2002001265f016f88a8197c8426259e6eb8325f0'):
+        'eeeaebab9cde3fa101df71f484b4748bed44380b0fd61dc5a5476d0bca40af40',
     # 720. Native CDE icon hints, menu observation and embedded page teardown.
     ('ffbce638b31532222596b7314f9f6b8b529695e7f07e9debaeffb55a7313e7cb',
      'adf780e0190f6e047b0567864e244a76de8788d262b49c4b3873c1318ee6aab0',

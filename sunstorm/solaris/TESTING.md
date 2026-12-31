@@ -31148,3 +31148,33 @@ Run python3 -IB check-launch251.py for the three sizes. After installing
 the new plugin and XPMs together, run exercise-front-panel251.py on the
 8-bit desktop to compare both launchers and minimized windows to the
 requested RGB values. Old captures use the original named palette.
+
+### SS2 723 and 724 CDE application registration
+
+In 723 the optional panel test verified the three launchers and minimized
+icons against the flat XPMs in 8-bit Solaris 2.5.1 QEMU. All three restored
+their edits. Writer needed a second restored capture because OCR read the
+blinking caret as a vertical bar. The shared palette mapped near-white
+toolbar pixels to #FAFAFA. Check both this palette and the earlier white
+capture with live-toolbar251.py. The launcher and minimized-window checks
+still require exact RGB matches. The isolated 8-bit Xvfb test read back
+all three masks and pixmaps twice.
+
+724 uses the same binaries with only cde251/open.sh changed on the media.
+The private UFS setup invokes that script with --install to register
+the setup user's .dt/appmanager/LibreOffice group and .dt/types actions.
+It leaves the Front Panel alone. For the separate panel test, explicitly
+use /bin/ksh /mnt/cde251/open.sh --test-panel and restart dtwm in a private
+test session. Existing panel customizations are never removed.
+
+Run check-launch251.py and ../ss2-16/check-install-ufs251.py before setup.
+The first simulated stale acknowledgement exposed a test clock dependent
+on the number of setup steps. The monotonically increasing test clock now
+expires every stale marker on the first poll. Both checks passed.
+After verifying the 3,259 files on UFS, boot a 64 MiB 4 MiB/s overlay,
+mount the installed directory read-only at /mnt as usual, open Application
+Manager and double-click LibreOffice. Run exercise-cde251.py from that
+folder. The login gathered the group without panel changes. Writer,
+Calc and Draw each launched and closed twice, returning to the group.
+This is per-user registration in the development fixture. System-wide
+SVR4 packaging and physical hardware remain unverified.

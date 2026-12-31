@@ -31,7 +31,7 @@ with TemporaryDirectory() as d:
             else:
                 out.write(marker+('err' if stop==i else 'ok')+'\r\n')
 
-    with patch('secrets.token_hex',return_value=token),patch('time.monotonic',side_effect=[0,1000]*30):
+    with patch('secrets.token_hex',return_value=token),patch('time.monotonic',side_effect=range(0,100000,1000)):
         for stop in [None,*range(len(steps)),'stale']:
             sent = []
             serial.write_text(f'lo{token}0ok\r\n')

@@ -3,13 +3,22 @@
 # Run inside an interactive Solaris CDE session with the SS2 package mounted.
 set -eu
 umask 077
-: "${HOME:?}" "${DISPLAY:?}"
+: "${HOME:?}"
+# CDE gathers personal application groups at the next login. The separate
+# Front Panel fixture is opt-in, never part of the normal installation.
+case "$#:${1-}" in
+    0:) mode=open; set -- dt ;;
+    1:--install) mode=install; set -- dt ;;
+    1:--test-panel) mode=open; set -- dt fp ;;
+    *) echo "Usage: open.sh [--install|--test-panel]" >&2; exit 2 ;;
+esac
+if test "$mode" = open; then : "${DISPLAY:?}"; fi
 test -r /mnt/office-run.sh && test -x /mnt/libreoffice/program/soffice.bin || {
     echo "Mount the SS2 office package at /mnt first" >&2
     exit 1
 }
 types=$HOME/.dt/types
-folder=$HOME/.dt/Sunstorm/LibreOffice
+folder=$HOME/.dt/appmanager/LibreOffice
 mkdir -p "$types" "$folder"
 for name in LoWriter LoCalc LoDraw; do
     test -r "/mnt/cde251/$name.m.pm"
@@ -25,7 +34,7 @@ for name in LoWriter LoCalc LoDraw; do
 done
 # dtwm reads .fp at session startup or Restart Workspace Manager.
 # Check both files before installing either. Never restart a user's desktop.
-for ext in dt fp; do
+for ext in "$@"; do
     src="/mnt/cde251/office.$ext"
     dst=$types/sunstorm-office.$ext
     test -r "$src"
@@ -36,11 +45,12 @@ for ext in dt fp; do
         }
     fi
 done
-for ext in dt fp; do
+for ext in "$@"; do
     dst=$types/sunstorm-office.$ext
     if test ! -f "$dst"; then
         (set -C; cat "/mnt/cde251/office.$ext" > "$dst")
     fi
 done
+test "$mode" = install && exit 0
 /usr/dt/bin/dtaction ReloadActions
 exec /usr/dt/bin/dtfile -folder "$folder"

@@ -12,6 +12,7 @@ steps = (
     ('extract', 'cd /export/home && test ! -d lo37 && tar xf /cdrom/cdrom0/office.tar', 540),
     ('mount', 'mount -F lofs -o ro /export/home/lo37 /mnt', 30),
     ('fonts', '/bin/ksh /mnt/font-setup251.sh install >/dev/cua/a', 540),
+    ('applications', '/bin/ksh /mnt/cde251/open.sh --install', 30),
     ('unmount', 'cd / && umount /mnt && sync', 60),
 )
 

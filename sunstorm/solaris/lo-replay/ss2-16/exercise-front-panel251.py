@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 """Verify launch, minimize and restore on an empty disposable CDE workspace.
 
-Requires the installed Front Panel, no other editor, 1:1 pointer movement
+Use /bin/ksh /mnt/cde251/open.sh --test-panel and restart dtwm first.
+Requires the test Front Panel, no other editor, 1:1 pointer movement
 and a clear desktop. Leave the unsaved edit open for further checks.
 """
 import argparse

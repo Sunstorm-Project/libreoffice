@@ -32,7 +32,10 @@ def search(frame, rect):
     region = frame.crop(rect).convert('RGB')
     # The fixed SS2 test desktop maps icon grey 6 to the very same X
     # pixel as the toolbar. A transparency mask alone loses those buttons.
-    palette = [0xaeb2c3,0xffffff,0xffffff,0xffffff,0xff7f7f,0xffdbaa,
+    # The flat CDE launchers add Colibre paper to the shared colormap.
+    # Select one exact palette for the toolbar. No per-pixel tolerance.
+    paper = 0xfafafa if any(c==(250,250,250) for _,c in region.getcolors(256)) else 0xffffff
+    palette = [0xaeb2c3,paper,paper,paper,0xff7f7f,0xffdbaa,
                0xaeb2c3,0x3399cc,0xaa6d55,0x444444,0x3f3f3f,0x3f3f3f,
                0x3f3f3f,0x3f3f3f,0xaa2455,0x006699]
     rgb = [c.to_bytes(3,'big') for c in palette]

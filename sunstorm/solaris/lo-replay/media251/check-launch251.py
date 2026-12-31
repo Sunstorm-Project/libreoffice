@@ -290,13 +290,20 @@ fi''')
         script(root/'dtaction', 'test "$1" = ReloadActions')
         script(root/'dtfile', 'test "$1" = -folder && test -d "$2" && echo "$2" > "$ROOT/folder"')
         session = dict(unmarked, HOME=str(home), DISPLAY=':0')
-        def register():
-            return subprocess.run(['bash','-c',desktop],env=session,capture_output=True,timeout=8)
+        def register(*options):
+            env = session if '--install' not in options else {k:v for k,v in session.items() if k!='DISPLAY'}
+            return subprocess.run(['bash','-c',desktop,'open.sh',*options],env=env,capture_output=True,timeout=8)
+        assert register('--invalid').returncode and not home.exists()
+        register('--install').check_returncode()
+        group = home/'.dt/appmanager/LibreOffice'
+        assert group.is_dir() and not (root/'folder').exists()
         for _ in range(2):
             register().check_returncode()
         folder = Path((root/'folder').read_text().strip())
         definitions = home/'.dt/types/sunstorm-office.dt'
         panel = definitions.with_suffix('.fp')
+        assert folder==group and not panel.exists()
+        register('--test-panel').check_returncode()
         buttons = panel.read_text().split('CONTROL ')[1:]
         assert len(buttons)==3
         actions = definitions.read_text().split('ACTION ')[1:]
@@ -327,7 +334,10 @@ fi''')
                            check=True,capture_output=True,timeout=8)
             assert (root/'targets').read_text().splitlines()[-1].endswith(' private:factory/s'+app.lower())
         panel.write_text('user panel')
-        assert register().returncode and panel.read_text()=='user panel'
+        register('--install').check_returncode()
+        register().check_returncode()
+        assert panel.read_text()=='user panel'
+        assert register('--test-panel').returncode and panel.read_text()=='user panel'
         panel.write_bytes((cde/'office.fp').read_bytes())
         definitions.write_text('user action')
         assert register().returncode and definitions.read_text()=='user action'
