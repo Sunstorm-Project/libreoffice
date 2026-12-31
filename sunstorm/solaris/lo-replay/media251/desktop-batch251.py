@@ -66,10 +66,13 @@ def unit_key(stem, file):
 
 def forms(src, recipes, generated):
     runpy.run_path(str(here/"selection-label251.py"))["check_builder"](src)
-    subprocess.run([sys.executable,'-IB',here/'motif-builder251.py','--source-only',src],
+    subprocess.run([sys.executable,'-IB',here/'motif-builder251.py','--source-only',src,
+                    *([] if recipes==here else ['--archive508'])],
                    cwd=generated,check=True)
     builder = generated/'motif-builder251.cxx'
-    if digest(builder)!='7e3f29191a99c9cdaed05db08c04d6790a34764106a69248a781d0eb280cce4e':
+    expected = ('f1f14003d694f94dd2d4975b95b7f60b30d66c5f0990f086b6e7db3b1ad4d136' if recipes==here
+                else '7e3f29191a99c9cdaed05db08c04d6790a34764106a69248a781d0eb280cce4e')
+    if digest(builder)!=expected:
         raise ValueError('unexpected Motif builder input')
     # Run each revision's adapter generator with its matching fragments.
     # The archived generator predates the source-root and adapters-only

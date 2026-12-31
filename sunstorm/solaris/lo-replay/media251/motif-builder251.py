@@ -2,7 +2,11 @@ from pathlib import Path
 import argparse
 parser=argparse.ArgumentParser()
 parser.add_argument('--source-only',type=Path)
-source=parser.parse_args().source_only
+parser.add_argument('--archive508',action='store_true')
+args=parser.parse_args()
+source=args.source_only
+if args.archive508 and not source:
+    parser.error('508 only applies to source reproduction')
 s=((source or Path('/src'))/'vcl/source/app/salinst.cxx').read_text()
 key='std::unique_ptr<weld::Builder>\nSalInstance::CreateBuilder'
 assert s.count(key)==1
@@ -37,7 +41,8 @@ s=s.replace(key,'''    if (!Application::IsHeadlessModeEnabled() && !comphelper:
 '''+key)
 key='    return std::make_unique<SalInstanceColorChooserDialog>(std::move(pColorPickerDialog));'
 assert s.count(key)==1
-s=s.replace(key,'''    if (!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())
+if not args.archive508:
+    s=s.replace(key,'''    if (!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())
     {
         auto* dialog=dynamic_cast<weld::OwnedDialog251*>(pColorPickerDialog->getDialog());
         if(!dialog) weld::fail251({},{},"CreateColorChooserDialog");
