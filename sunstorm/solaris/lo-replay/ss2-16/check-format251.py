@@ -13,13 +13,14 @@ from zipfile import ZipFile
 here=Path(__file__).resolve().parent
 test=runpy.run_path(str(here/'exercise-format251.py'))
 reverse=runpy.run_path(str(here/'exercise-reverse251.py'))
+menu=runpy.run_path(str(here/'exercise-format-menu251.py'))
 ledger=runpy.run_path(str(here/'control-results251.py'))
 key=test['key']
 inventory=Path(sys.argv[1])
 entries=list(ledger['rows'](inventory))
 
 
-def fixture(app,change='',*,paired=False,second=False):
+def fixture(app,change='',*,paired=False,second=False,nested=False):
     root=ET.Element(key('office:document-content'))
     styles=ET.SubElement(root,key('office:automatic-styles'))
     body=ET.SubElement(root,key('office:body'))
@@ -31,7 +32,7 @@ def fixture(app,change='',*,paired=False,second=False):
         if change in ('column','row','unknown'):
             ET.SubElement(page,key('table:table-column'),{
                 key('table:default-cell-style-name'):'s302' if change=='column' else 'missing'})
-    commands=test['plan'](app)
+    commands=(menu if nested else test)['plan'](app)
     formats=test['cases'][app]
     if paired:
         commands=[None if second and undo else setup for setup,undo in reverse['schedule'](app)]
@@ -137,6 +138,19 @@ for app in test['cases']:
     obj=object.__new__(ledger['Evidence'])
     obj.entries=entries
     obj.app=app
+    commands=menu['plan'](app)
+    def nested_effects(change):
+        return test['effects'](app,fixture(app,change,nested=True),commands=commands)
+    assert nested_effects('')=={i:[cmd] for i,cmd in enumerate(commands) if cmd}
+    assert nested_effects('missing')[1]==[]
+    for change in ('leak','wrong value','partial' if app=='writer' else 'wrong date'):
+        rejected(nested_effects,change)
+    for parent,items in menu['groups'][app].items():
+        for cmd in items:
+            leaf=menu['alias'].get(cmd,cmd)
+            entry=obj.resolve('modules/s'+app+'/menubar/menubar.xml','.uno:'+leaf)
+            assert entry['kind']=='item' and entry['parents']==['.uno:FormatMenu','.uno:'+parent]
+    print(app,len(commands)-3,'nested formatting targets, routes and altered styles')
     for cmd in test['cases'][app]:
         entry=obj.resolve('modules/s'+app+'/toolbar/'+test['bars'][app]+'.xml','.uno:'+cmd,'native')
     print(app,len(expected),'format targets, control rows and altered style checks')

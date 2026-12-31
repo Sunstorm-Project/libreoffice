@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Drive nested Motif menus on the fixed SS2 8-bit CDE test desktop.
+
+Record only the leaf reached by pointer through both posted menus. Verify
+the saved styles with the toolbar fixture and its untouched guard rows.
+"""
+import argparse
+from hashlib import sha256
+from pathlib import Path
+import runpy
+import time
+
+fmt=runpy.run_path(str(Path(__file__).with_name('exercise-format251.py')))
+tools=fmt['tools']
+alias={'Underline':'UnderlineSingle'}
+groups={
+    'writer':{'FormatTextMenu':('Bold','Italic','Underline','Strikeout','SuperScript','SubScript')},
+    'calc':{'FormatTextMenu':('Bold','Italic','Underline','WrapText'),
+            'NumberFormatMenu':('NumberFormatPercent','NumberFormatCurrency','NumberFormatDate')},
+}
+
+
+def plan(app):
+    sequence=[cmd for group in groups[app].values() for cmd in group]
+    return [None,*sequence,None,*sequence,None]
+
+
+def caption(frame,x,y,width):
+    if frame.size!=(1152,900):
+        raise ValueError('wrong SS2 geometry')
+    ink=frame.crop((x,y-9,x+width,y+9)).convert('L').point(lambda p:255 if p==0 else 0)
+    return sha256(ink.tobytes()).hexdigest()
+
+
+def parent_point(app,parent,frame):
+    y,digest={
+        'FormatTextMenu':(64,'764b633d556e983bb37c2c84447dd07cad8da348af297dc81a14b9834cfb2eb1'),
+        'NumberFormatMenu':(106,'e1525db6f2cd4592c804e83600082e4166cb8d5b4b9e26630a4ada5a7655f81b'),
+    }[parent]
+    if parent not in groups[app] or caption(frame,210,y,130)!=digest:
+        raise ValueError(('wrong Format submenu',app,parent))
+    return 284,y
+
+
+# Hash only black caption pixels. Disabled shadows, accelerators and
+# neighbouring commands must not be mistaken for an enabled target.
+leaves={
+    'Bold':(70,'534695996a24876d99cb8840a858b9b6a747d9836b6f08f8b5035ed842be1caf'),
+    'Italic':(93,'2b8341073a0ec61185504ffff5b9ae705ab9ae71303696682de2042931ce412a'),
+    'Underline':(116,'42d99883895d494e18a87a47ca7d374f4f5a5fb64ffbf8e84efa1e3bd23a1d2d'),
+    'Strikeout':(162,'cf80d25326f4cbef39516e92f33b26e1b5f5eb8c6ba1c6adc71e6b0b9ee90ab7'),
+    'SuperScript':(211,'7187f00ed106da594a060d775b315e1a9efb3fec713b7afe0ce7baf967fc74e8'),
+    'SubScript':(234,'bb4b7ba904520b14308ea175cb0ec2fe60129cf8a96f4445ef3fae0bbd51e3ee'),
+    'WrapText':(302,'67323537cfbbaf52bbbbbfe2b5315280193f65e90d63e9918997a77e15c1314a'),
+    'NumberFormatPercent':(158,'899f943d5cfe594366b69921d25fab0f5f5f36254075476b3ed5c60a95992bbb'),
+    'NumberFormatCurrency':(181,'bf633f968969fbad4b9f060e0ffc066d0c2341e4aeb11c14f8fc52d4787d7e77'),
+    'NumberFormatDate':(204,'0f1aa427cca40d654fae3289b3b7cc8680ea6e166cd1e8713f81a5189a291a74'),
+}
+
+
+def leaf_point(app,parent,cmd,frame):
+    if cmd not in groups[app][parent]:
+        raise ValueError(('unexpected menu route',app,parent,cmd))
+    y,digest=leaves[cmd]
+    x={'calc':468,'writer':500}[app]
+    row=frame.crop((x,y-9,x+158,y+9)).convert('L').point(lambda p:255 if p==0 else 0)
+    box=row.getbbox()
+    if not box or sha256(row.crop(box).tobytes()).hexdigest()!=digest:
+        raise ValueError(('unverified submenu label',app,cmd))
+    return x+115,y
+
+
+class MenuFormatting(fmt['Formatting']):
+    def commands(self):
+        return plan(self.app)
+
+    def routing_evidence(self,case):
+        return tuple(case+suffix+'.png' for suffix in
+                     ('-target','-pressed','-parent','-cascade','-armed')
+                     if (self.folder/(case+suffix+'.png')).is_file())
+
+    def move(self,x,y):
+        while x or y:
+            dx,dy=(max(-55,min(55,v)) for v in (x,y))
+            self.send(f'mouse_move {dx} {dy}')
+            x-=dx
+            y-=dy
+
+    def apply(self,i,cmd,attempts):
+        self.select(i)
+        case='menu-'+cmd+'-'+str(301+i)
+        parent,=[p for p,commands in groups[self.app].items() if cmd in commands]
+        source='modules/s'+self.app+'/menubar/menubar.xml'
+        entry=self.evidence.resolve(source,'.uno:'+alias.get(cmd,cmd))
+        if entry['parents']!=['.uno:FormatMenu','.uno:'+parent] or entry['kind']!='item':
+            raise ValueError(('wrong Format route',entry))
+        self.position(157,217)
+        before=self.editor(case+'-before')
+        attempts[i]=entry,case
+        if tools['words'](before,(5,29,700,52)).split()[:5]!=['File','Edit','View','Insert','Format']:
+            raise ValueError('unexpected menu headings')
+        self.click(229,41,trace=case)
+        time.sleep(1)
+        root=self.shot(case+'-parent')
+        x,y=parent_point(self.app,parent,root)
+        self.move(x-229,y-41)
+        try:
+            self.send('mouse_button 1')
+        finally:
+            self.send('mouse_button 0',2)
+        cascade=self.shot(case+'-cascade')
+        tx,ty=leaf_point(self.app,parent,cmd,cascade)
+        self.move(tx-x,0)
+        self.move(0,ty-y)
+        self.shot(case+'-armed')
+        try:
+            self.send('mouse_button 1')
+        finally:
+            self.send('mouse_button 0',1)
+        self.editor(case+'-after')
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('vm',type=Path)
+    parser.add_argument('app',choices=groups)
+    for name in ('output','icons','inventory','receipt'):
+        parser.add_argument(name,type=Path)
+    args=parser.parse_args()
+    desk=MenuFormatting(args.vm,args.app,args.output)
+    with desk.monitor:
+        desk.icons=args.icons
+        desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)
+        desk.run()

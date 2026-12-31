@@ -160,9 +160,10 @@ def read_styles(app,data,*,row_count=None):
     return values
 
 
-def effects(app,data):
-    rows=read_styles(app,data)
-    commands=plan(app)
+def effects(app,data,*,commands=None):
+    if commands is None:
+        commands=plan(app)
+    rows=read_styles(app,data,row_count=len(commands))
     result={}
     for i,cmd in enumerate(commands):
         matches={c for c,(prop,value) in cases[app].items() if rows[i].get(key(prop))==value}
@@ -174,6 +175,12 @@ def effects(app,data):
 
 
 class Formatting(docs['Documents']):
+    def commands(self):
+        return plan(self.app)
+
+    def routing_evidence(self,case):
+        return ()
+
     def select(self,i):
         self.send('sendkey ctrl-home',.4)
         for _ in range(i):
@@ -203,7 +210,7 @@ class Formatting(docs['Documents']):
         launch='/bin/ksh /mnt/office-run.sh reopen '+target+' && uuencode '+target+' '
         first='mkdir '+base+' && cp /mnt/blank.'+ext+' '+target+' && chmod 600 '+target+' && '+launch
         self.open_file('initial',first+'saved >/dev/cua/a')
-        commands=plan(self.app)
+        commands=self.commands()
         for i in range(len(commands)):
             if i:
                 self.send('sendkey ret',.55)
@@ -228,7 +235,7 @@ class Formatting(docs['Documents']):
             returned=self.close_file('returned')
             if saved!=returned:
                 raise ValueError('saved formatting changed on reopen')
-            verified=effects(self.app,returned)
+            verified=effects(self.app,returned,commands=commands)
             (self.folder/'format.json').write_text(json.dumps(dict(
                 app=self.app,package=self.evidence.package,sha256=sha256(saved).hexdigest(),
                 effects=verified),sort_keys=True)+'\n')
@@ -242,7 +249,7 @@ class Formatting(docs['Documents']):
                 files=('saved.'+ext,'returned.'+ext,'format.json','formatted.png','restored.png')
                 self.evidence.record(entry,case,commands[i],','.join(seen or []) or 'no verified style',
                                      case+'-before.png',case+'-after.png',outcome,
-                                     artifacts=files if seen is not None else ())
+                                     artifacts=self.routing_evidence(case)+(files if seen is not None else ()))
         if any(observed[i]!=[commands[i]] for i in attempts):
             raise ValueError(('formatting mismatch',observed))
 

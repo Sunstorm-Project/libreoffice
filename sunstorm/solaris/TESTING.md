@@ -31965,3 +31965,27 @@ result 42, and byte identity on reopen within each run. The sampling
 does not measure CPU time, full-grid latency or physical SPARC speed.
 Use installed on the new SS2 package to exercise its fresh profile with
 no session override. Existing session profiles remain user-owned.
+
+### 737 package and nested Format menu driver
+
+Kit 123 at 1a2cfe222ae490211eb0124feb1ea221f7513959 has SHA256SUMS
+digest 5fa8560fb74fbfc1ed1f14d0a450bac9110ca3d9205042770293ee73e74a77a2.
+Stage with the SS2 profile and provider review at d0f7cfc9c.
+The final manifest digest before adding the heavy document is
+d449d956e31bb35c5bf551536bb49f48f10ef7438eb435d274cb67224c27a07c.
+All four variants have 3,260 entries. Only libvclplug_genlo.so and
+lean-profile.xcu changed from 736. The fresh profile matches the
+verified stationary profile from that run byte for byte. All 25 provider
+programs match. Owner class.link and decompressed constants differ only
+in the private build path. Host verification does not qualify the UI.
+
+Use exercise-format-menu251.py with the same arguments as
+exercise-format251.py on separate clean Writer and Calc desktops.
+The 736 capture on Solaris 2.5.1 8-bit X showed no submenu on hover
+alone. Clicking Text in both editors and Number Format in Calc posted
+the menus. All 13 caption checks rejected the unopened frames. Single
+Underline uses .uno:UnderlineSingle in the menus. Check the same ODF
+property as toolbar Underline. Each command has two independent targets,
+and each run checks three untouched rows. Keep the parent, submenu and
+pointer frames with the leaf's result. Do not count opening a submenu
+as an effect or infer hover support from clicks.
