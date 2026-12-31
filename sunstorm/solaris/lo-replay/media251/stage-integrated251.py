@@ -222,7 +222,7 @@ menu_getters = frozenset('_ZNK4Menu'+str(len(n))+n+'Et' for n in (
 
 # Controls, toolbar resources and palette cleanup use the existing Motif, Xt and Xlib.
 toolbar_providers = {'libXm.so.3': {'XmCreateSeparator', 'XmListAddItemsUnselected'},
-                     'libX11.so.4': {'XFreeColors'},
+                     'libX11.so.4': {'XFreeColors', 'XChangeWindowAttributes'},
                      'libXt.so.4': {'XtCreateWidget', 'XtGetValues'}}
 toolbar_imports = frozenset().union(*toolbar_providers.values())
 
@@ -235,7 +235,7 @@ def motif_contract(old, new, sdk):
         removed,added = panel_removed,toolbar_imports
         if not (measurement_api & new.defs):
             # Archived 648-653 panels still insert one list item at a time.
-            removed,added = menu_getters,toolbar_imports-{'XmListAddItemsUnselected'}
+            removed,added = menu_getters,toolbar_imports-{'XmListAddItemsUnselected', 'XChangeWindowAttributes'}
         require(removed <= old.refs and 'XAllocColor' in old.refs
                 and new.refs == (old.refs - removed) | added,
                 'unexpected Motif imports')

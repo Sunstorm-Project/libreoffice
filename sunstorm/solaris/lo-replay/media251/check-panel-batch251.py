@@ -39,13 +39,13 @@ old = image(root/'inputs508/runtime/fonts/shared'/name)
 panel = image(baseline)
 contract(old,panel,sdk)
 trial = copy.copy(panel)
-trial.refs = (panel.refs - stage['panel_removed']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator','XmListAddItemsUnselected'}
+trial.refs = (panel.refs - stage['panel_removed']) | {'XFreeColors','XChangeWindowAttributes','XtCreateWidget','XtGetValues','XmCreateSeparator','XmListAddItemsUnselected'}
 previous = panel.defs | stage['measurement_api']
 trial.defs = previous | {'sst251_canvas_capture_v1'}
 contract(panel,trial,sdk)
 contract(old,trial,sdk)
 for extra,dirs in [(set(),[]),(set(),sdk[:1]),({'XUnexpected251'},sdk),({'_ZNK4Menu11GetItemTextEt'},sdk)]:
-    trial.refs = (panel.refs - stage['panel_removed']) | {'XFreeColors','XtCreateWidget','XtGetValues','XmCreateSeparator','XmListAddItemsUnselected'} | extra
+    trial.refs = (panel.refs - stage['panel_removed']) | {'XFreeColors','XChangeWindowAttributes','XtCreateWidget','XtGetValues','XmCreateSeparator','XmListAddItemsUnselected'} | extra
     try:
         contract(old,trial,dirs)
     except ValueError as error:
