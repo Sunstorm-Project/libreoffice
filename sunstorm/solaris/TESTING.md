@@ -32177,3 +32177,42 @@ tails and missing cover. exercise-draw-order251.py uses two parallel
 lines and a rectangle, checks the exposed strokes after adjacent and
 absolute moves in both directions twice, then saves and reopens the
 three objects. Host checks alone earn no live command coverage.
+
+### 739 SS2 functional results
+
+Solaris 2.5.1, 64 MiB, 8-bit CDE, 4 MiB/s QEMU storage cap.
+Stopped UFS inventory verified all 3,261 files including tdf120731.odt.
+Package bd920baa822b77de481104ed1307e55729252f65218d39edacb8803c1ae2c729.
+All 60 Writer, 65 Calc and 68 Draw native toolbar positions matched
+their installed occurrences. This measures presentation only.
+
+Two fresh ordinary Writer runs and one with --reset completed untraced
+where 738 crashed. Each used Color and Character OK four times, checked
+Outline and Shadow twice each, saved, closed and reopened. Each returned
+its own file byte for byte. Reset restored the preview and position twice.
+
+Draw's first Backward test rejected a visible stroke. On green the 81
+solid pixels all remained, but only 105 of 185 originally nonwhite pixels
+differed from the fill. Require every solid pixel and reject any additional
+pixel outside the stroke. check-draw-order251.py SHAPE_ACTIONS DRAWORDER
+rejects a missing solid pixel and an extra mark. The drawlayers run then
+passed 12 adjacent and absolute moves with three objects and an identical
+archive on reopen. Preserve the earlier failed observation.
+
+The first Writer Cancel run misread a caret adjoining the final zero.
+check-query-save251.py --writer-cancel WRITERSAVE checks both exact caret
+states and rejects a damaged caret or lost second paragraph.
+verify-query-save251.py controls.jsonl package writerkeep writerdiscard
+calcsave calcdiscard drawsave drawdiscard passed all six fresh runs.
+Each retained edits across two Cancels then either preserved the blank
+bytes on discard or reopened the edited file with matching bytes.
+Identical events across runs receive only one combined ledger entry.
+
+Calc mnemonic navigation saved all 14 expected styles over two passes.
+Three immediate frame pairs were unchanged and excluded from visual
+credit. Both Wrap Text cases used short numbers. Currency on A7 appeared
+later in the formatted and reopened captures. The revised number gate
+waits for two matching changed cell images before advancing, and checks
+the same pixels again before save and on reopen. The old A7 capture
+fails the new gate as do two older 738 pointer observations.
+These checks do not measure a speedup or qualify physical hardware.

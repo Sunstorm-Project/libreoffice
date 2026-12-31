@@ -9,6 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 import runpy
 import time
+from PIL import Image
 
 fmt=runpy.run_path(str(Path(__file__).with_name('exercise-format251.py')))
 tools=fmt['tools']
@@ -92,6 +93,28 @@ def leaf_point(app,parent,cmd,frame):
     return x+115,y
 
 
+def number_ink(frame,i):
+    # The first row starts at y=149 on the fixed 8-bit Calc desktop.
+    # Exclude the grid, border of the selection and fill handle.
+    y=151+16*i
+    if not 0<i<40 or frame.size!=(1152,900):
+        raise ValueError('unexpected Calc number format fixture')
+    return frame.crop((40,y,116,y+14)).convert('RGB').tobytes()
+
+
+def verify_numbers(folder,attempts,commands):
+    for i,(_,case) in attempts.items():
+        if not commands[i].startswith('NumberFormat'):
+            continue
+        def ink(name):
+            with Image.open(folder/(name+'.png')) as image:
+                return number_ink(image,i)
+        changed=ink(case+'-after')
+        if (changed==ink(case+'-before') or changed!=ink('formatted')
+                or changed!=ink('restored')):
+            raise ValueError(('inconsistent formatted cell before save or after reopen',case))
+
+
 class MenuFormatting(fmt['Formatting']):
     gesture='click'
     include_effects=False
@@ -100,9 +123,13 @@ class MenuFormatting(fmt['Formatting']):
     def commands(self):
         return plan(self.app,self.include_effects)
 
+    def verify_rendering(self,attempts,commands):
+        if self.app=='calc':
+            verify_numbers(self.folder,attempts,commands)
+
     def routing_evidence(self,case):
         return tuple(case+suffix+'.png' for suffix in
-                     ('-target','-pressed','-parent','-cascade','-armed')
+                     ('-target','-pressed','-parent','-cascade','-armed','-initial')
                      if (self.folder/(case+suffix+'.png')).is_file())
 
     def move(self,x,y):
@@ -147,7 +174,23 @@ class MenuFormatting(fmt['Formatting']):
                 self.send('mouse_button 1')
             finally:
                 self.send('mouse_button 0',1)
-        self.editor(case+'-after')
+        if self.app=='calc' and cmd.startswith('NumberFormat'):
+            # A posted menu can disappear before the new number appears.
+            # Wait without moving the selection. Keep the first sample.
+            original=number_ink(before,i)
+            first=self.editor(case+'-initial')
+            deadline=time.monotonic()+12
+            while True:
+                final=self.editor(case+'-after')
+                current=number_ink(final,i)
+                if current!=original and current==number_ink(first,i):
+                    break
+                if time.monotonic()>=deadline:
+                    raise ValueError(('number format did not repaint',case))
+                first=final
+                time.sleep(.3)
+        else:
+            self.editor(case+'-after')
 
     def navigate(self,case,parent,cmd):
         time.sleep(1)

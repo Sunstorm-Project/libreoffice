@@ -13,6 +13,7 @@ parser=argparse.ArgumentParser(description=__doc__)
 for name in ('inventory','tree','writer','calc','draw'):
     parser.add_argument(name,type=Path)
 parser.add_argument('frames',type=Path,nargs='+')
+parser.add_argument('--writer-cancel',type=Path)
 args=parser.parse_args()
 
 
@@ -45,6 +46,19 @@ for path in args.frames:
     wrong=frame.copy()
     wrong.paste('black',(480,370,680,395))
     reject(locate,wrong)
+
+if args.writer_cancel:
+    check=driver['writer_content']
+    for name in ('edited','cancel1-retained','cancel1-retained-blink1','cancel1-retained-blink2'):
+        with Image.open(args.writer_cancel/(name+'.png')) as image:
+            frame=image.convert('RGB')
+        assert check(frame)=='two paragraphs'
+        altered=frame.copy()
+        altered.putpixel((294,237),(85,85,85))
+        reject(check,altered)
+        frame.paste('white',(252,237,294,254))
+        reject(check,frame)
+    print('Writer caret phases accepted, changed caret and missing paragraph rejected')
 
 for app,ext in driver['docs']['exts'].items():
     desk=object.__new__(driver['Query'])

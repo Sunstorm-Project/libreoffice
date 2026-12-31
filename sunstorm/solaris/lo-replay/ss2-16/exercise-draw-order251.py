@@ -53,12 +53,17 @@ def stacking(lines,area):
     visible=[]
     for box in bands:
         reference=stroke(lines,box)
-        if len(reference)<60:
+        # On the SS2's fixed palette antialiased edge pixels on white
+        # can quantize to the green rectangle's fill. Every solid stroke
+        # pixel must survive, with no new ink outside the reference.
+        solid={i for i,pixel in enumerate(lines.crop(box).getdata()) if pixel==(0,102,0)}
+        if len(reference)<60 or len(solid)<45:
             raise ValueError('missing reference stroke')
-        ink={i for i,pixel in enumerate(area.crop(box).getdata()) if pixel!=color}
+        pixels=list(area.crop(box).getdata())
+        ink={i for i,pixel in enumerate(pixels) if pixel!=color}
         if not ink:
             visible.append(False)
-        elif len(reference & ink)>=len(reference)*.65 and len(ink-reference)<=len(reference)*.15:
+        elif ink<=reference and all(pixels[i]==(0,102,0) for i in solid):
             visible.append(True)
         else:
             return 'damaged stroke'

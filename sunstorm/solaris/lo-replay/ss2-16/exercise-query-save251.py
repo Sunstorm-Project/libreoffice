@@ -44,14 +44,25 @@ def locate(frame):
     return targets
 
 
+def writer_content(frame):
+    # A two-pixel caret touching the final zero is read as a digit by
+    # OCR. Accept only its exact on/off states in this fixed fixture.
+    text=frame.crop((252,219,490,301)).convert('RGB')
+    caret=(42,18,44,35)
+    if text.crop(caret).getcolors() not in ([(34,(0,0,0))],[(34,(255,255,255))]):
+        raise ValueError('unexpected marks after last digit')
+    text.paste((255,255,255),caret)
+    if tools['words'](text,(0,0,text.width,text.height)).replace(' ','').split()!=['12345','67890']:
+        raise ValueError('lost edited paragraphs')
+    return 'two paragraphs'
+
+
 class Query(docs['Documents']):
 
-    def content(self,case):
+    def show_content(self,frame):
         if self.app=='writer':
-            if self.writer_lines(case,('12345 67890',))!='12345 67890':
-                raise ValueError('lost edited paragraphs')
-            return 'two paragraphs'
-        return self.show_content(self.editor(case))
+            return writer_content(frame)
+        return super().show_content(frame)
 
     def verify_return(self,name,data):
         if name=='discard':
@@ -98,7 +109,7 @@ class Query(docs['Documents']):
             self.position(157,217)
             if name=='cancel':
                 self.editor(case+'-returned')
-                if self.content(case+'-retained')!=self.expected:
+                if self.show_content(self.editor(case+'-retained'))!=self.expected:
                     raise ValueError('changes lost on cancel')
                 outcome='cancelled'
             else:

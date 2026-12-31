@@ -189,6 +189,9 @@ class Formatting(docs['Documents']):
     def routing_evidence(self,case):
         return ()
 
+    def verify_rendering(self,attempts,commands):
+        pass
+
     def select(self,i):
         self.send('sendkey ctrl-home',.4)
         for _ in range(i):
@@ -241,6 +244,7 @@ class Formatting(docs['Documents']):
             if saved!=returned:
                 raise ValueError('saved formatting changed on reopen')
             verified=effects(self.app,returned,commands=commands,extra=self.extra_properties)
+            self.verify_rendering(attempts,commands)
             (self.folder/'format.json').write_text(json.dumps(dict(
                 app=self.app,package=self.evidence.package,sha256=sha256(saved).hexdigest(),
                 effects=verified),sort_keys=True)+'\n')
