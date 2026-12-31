@@ -28,11 +28,13 @@ def words(frame, rect):
 
 
 class Desktop:
-    def __init__(self, vm, app, folder):
+    def __init__(self, vm, app, folder, *, execution_reference=None):
         self.app = app
         self.folder = folder
         self.vm = vm
-        if (vm/'test-mode.txt').read_text().splitlines() != [
+        if execution_reference is not None:
+            runpy.run_path(str(here/'text-profile251.py'))['verify'](vm,execution_reference)
+        elif (vm/'test-mode.txt').read_text().splitlines() != [
                 'ram_MiB=64', 'role=ui-development', 'disk_bytes_per_second=4194304']:
             raise ValueError('require the capped 64 MiB development overlay')
         folder.mkdir()

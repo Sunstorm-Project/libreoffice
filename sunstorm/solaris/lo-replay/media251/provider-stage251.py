@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 729. File type display labels and entry activation in native forms.
+    ('c27251f7a2ce95d17cbc9a93428c4f0ff9346324699e598973094255f3e9cd37',
+     '123fef4e3b4981ef1758c24989bcfcb4e9c90c64a15e41f3c1c8ca8f3f7d8fae',
+     '9ac10a423a198e329aa4db82796f96673573fa73f08070ae0ce6793748389dcc'):
+        '10c7292d76cc47da56b2d5a2bd61243277279be26db91974bbda28f4db252c34',
     # 728. Scrollbar key propagation, metric measurement and dialog diagnostics.
     ('411bf123912eb86bf16db55dabe3e0addd8fd14a370f2acf83820af01bed4a2b',
      'ca60f621ac5c30dfd8884750c4fffde6025842d797f87be83f6823ac730348ed',

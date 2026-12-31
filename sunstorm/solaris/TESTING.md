@@ -31328,3 +31328,50 @@ same keys over the document selected it. Exercise with a fresh terminal
 using exercise-clipboard251.py VM OUTPUT ICONS INVENTORY RECEIPT and
 require the correct selection, two distinct Paste payloads, saved XML
 and an unchanged file after reopen. This checks Writer internally only.
+
+### 729. External and guest Writer save profiles
+
+The 64 MiB Solaris 2.5.1 QEMU SS2 used kit 112 at 62f680516 and
+the 8-bit CDE private installation with the 4 MiB/s cap. Its 3,260-file
+suite manifest was f53c30c7f1a170b1cefc7640269ff1d913d6d430267cedbeab10114bc3f329a0.
+Add the verified upstream tdf120731.odt fixture as in 728. All runs use
+the edit at the beginning of the document. Keep these diagnostic runs
+separate from timing qualifications. The two guest profiles overlapped.
+
+* For external profiling, resolve the PID with lsof on the test overlay
+  and check the executable path. On the first save-disk.jsonl record run
+  /usr/bin/sample PID 45 10 -file OUTPUT. An initial Solaris export
+  command failed before Save, so this run resumed the existing edited
+  document without guest process sampling. The saved ODT contained the
+  expected 1,106 paragraphs. QEMU used 43.60 seconds of process CPU over
+  45 seconds. The vCPU thread had 3,309 of 3,681 samples in cpu_tb_exec.
+  Whole-guest traffic from Ctrl+S to the page status returning was
+  2,563,072 bytes read and 2,333,696 written in 77.95 seconds.
+* Use SST251_SAVE_SAMPLE=1 on the host exercise-large-writer251.py
+  invocation for independent Solaris counters. The terminal truncated
+  the first combined shell command, so split at the final && before env.
+  On a fresh private overlay after the check, send the single process.log
+  followed by samplerend to /dev/cua/a. Copy serial.log into OUTPUT as
+  sample-serial.log. Run save-usage251.py OUTPUT. The 91-second interior
+  window showed 88.770 user and 0.410 system CPU seconds and zero major
+  faults. The enclosing 93 seconds included three major faults. Whole
+  guest reads were 27,648 bytes across the 91.85-second observed save.
+* Build executed251.c with the matching SS2 header and command above,
+  adding -DSST251_ACTIVE_PHASE_ONLY. Use a fresh instrumented overlay
+  with SS2_TEXT_PACKAGE, SS2_TEXT_PROOF and SS2_TEXT_PLUGIN. Give
+  exercise-large-writer251.py --execution-reference pointing to the
+  installed soffice.bin. After QEMU exits and flushes the plugin, run
+  save-profile251.py VM PACKAGE PLUGIN. The plugin recorded 159,964
+  blocks with zero drops. 886,411,979 of 1,438,922,829 entries matched
+  suite code. The rest are unassigned. SfxItemPropertyMap::getByName
+  accounted for 127,990,437 block entries, including 785,094 at its
+  first address. LanguageTag construction had 1,987,473 entries and
+  rtl_uString_release had 10,836,223. These are execution counts across
+  the guest, not per-function CPU percentages. Only covering symbol
+  ranges receive names. Both guest runs preserved the original 1,105
+  paragraphs plus the new paragraph and were byte-identical on reopen.
+
+Open and Save As both reached the native ExplorerFileDialog this time.
+The visible viewport did not show file name and type. Both commands
+remain failed in the control ledger. Cancel returned to Writer. The
+toolbar propagation change at ec1d7cdb4 postdates this build.

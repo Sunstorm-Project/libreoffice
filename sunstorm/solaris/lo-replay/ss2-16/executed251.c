@@ -62,6 +62,12 @@ static void hit(unsigned cpu, void *opaque)
     (void)cpu;
     struct slot *s = opaque;
     unsigned current = *phase;
+#ifdef SST251_ACTIVE_PHASE_ONLY
+    /* A dedicated single-operation run. Count only entries between the
+       host's begin/end markers, excluding boot, load and verification. */
+    if (!current || current >= 32)
+        return;
+#endif
     if (current < 32)
         s->phases |= 1U << current;
     if (windows && current && current < 32 && s->pc >= low && s->pc < high)

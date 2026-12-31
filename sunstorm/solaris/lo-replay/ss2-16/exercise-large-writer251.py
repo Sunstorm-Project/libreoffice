@@ -9,6 +9,9 @@ import argparse
 import io
 import json
 import re
+import os
+import subprocess
+import sys
 from pathlib import Path
 import runpy
 import secrets
@@ -43,11 +46,53 @@ def save_state(frame):
     return 'unknown'
 
 
+receive = runpy.run_path(str(Path(__file__).with_name('visual-nav251.py')))['receive']
+
+
+def counters(reply):
+    line, = re.findall(rb'(?m)^hd: ([^\r\n]+)', reply)
+    result = {}
+    for key in ('rd_bytes','wr_bytes','rd_operations','wr_operations'):
+        value, = re.findall(rb'\b'+key.encode()+rb'=(\d+)\b', line)
+        result[key] = int(value)
+    return result
+
+
 class LargeWriter(docs['Documents']):
+    def mark(self, phase):
+        subprocess.run([sys.executable, '-IB', Path(__file__).with_name('mark-executed251.py'),
+                        self.vm, phase], check=True)
+
+    def disk_sample(self, stage):
+        # These counters include the OS, code reads, paging and other
+        # processes. Keep raw cumulative values for independent review.
+        self.monitor.sendall(b'info blockstats\n')
+        row = counters(receive(self.monitor))
+        now = time.monotonic()
+        if stage == 'before':
+            self.origin = now
+            self.baseline = row
+        if any(row[k] < self.baseline[k] for k in row):
+            raise ValueError('disk counters reset')
+        if os.environ.get('SST251_SAVE_SAMPLE')=='1':
+            with (self.vm/'serial.log').open('rb') as serial:
+                serial.seek(self.offset)
+                marks = re.findall(rb'(?m)^watch251 ([0-9]+)\r?$',serial.read())
+            if not marks:
+                raise ValueError('missing Writer process samples')
+            row['watch'] = int(marks[-1])
+        with (self.folder/'save-disk.jsonl').open('a') as stream:
+            print(json.dumps(dict(stage=stage, seconds=now-self.origin, **row)), file=stream)
+        if stage == 'page-visible':
+            self.disk = {k:row[k]-self.baseline[k] for k in self.baseline}
+            self.disk['seconds'] = now-self.origin
+
     def wait_until(self, step, visible, timeout):
         start = time.monotonic()
         while time.monotonic() - start < timeout:
             frame = self.shot(step)
+            if not self.profile and step in ('saving','saved-page'):
+                self.disk_sample(step)
             if visible(frame):
                 self.times[step] = round(time.monotonic() - start, 2)
                 print(step, self.times[step], flush=True)
@@ -57,6 +102,7 @@ class LargeWriter(docs['Documents']):
 
     def run_large(self, source):
         self.times = {}
+        self.disk = None
         original = source.read_bytes()
         if sha256(original).hexdigest() != digest:
             raise ValueError('unexpected tdf120731 revision')
@@ -68,7 +114,14 @@ class LargeWriter(docs['Documents']):
         launch = '/bin/ksh /mnt/office-run.sh reopen ' + target + ' && uuencode ' + target + ' '
         prepare = 'mkdir ' + base + ' && cp /mnt/tdf120731.odt ' + target + ' && chmod 600 ' + target + ' && '
         started = time.monotonic()
-        self.open_file('initial', prepare + launch + 'saved >/dev/cua/a', timeout=600)
+        sampler = ('env SST251_SAMPLE_1S=1 SST251_PHASE_MARKS=1 SST251_PARENT_VMSTAT=1 '
+                   if os.environ.get('SST251_SAVE_SAMPLE')=='1' else '')
+        if sampler:
+            # The Solaris terminal truncates a combined command at 256 bytes.
+            # Keep the && chain so a failed copy cannot open another file.
+            self.shell(prepare.rstrip(), 'prepare')
+            prepare = ''
+        self.open_file('initial', prepare + sampler + launch + 'saved >/dev/cua/a', timeout=600)
         ready = time.monotonic()
         print('Writer toolbar visible after submission including command entry', round(ready-started, 1), flush=True)
         self.send('sendkey ctrl-end')
@@ -82,9 +135,18 @@ class LargeWriter(docs['Documents']):
         self.send('sendkey ret', 0)
         self.shot('return')
         self.wait_until('edited', inserted, 120)
+        if self.profile:
+            self.mark('writer-save')
+        else:
+            self.disk_sample('before')
         self.send('sendkey ctrl-s', 0)
         self.wait_until('saving', lambda f: save_state(f) == 'saving', 60)
         self.wait_until('saved-page', lambda f: save_state(f) == 'page', 360)
+        if self.profile:
+            self.mark('writer-save-exit')
+        else:
+            self.disk_sample('page-visible')
+            print('whole guest disk during save', self.disk, flush=True)
         saved = self.close_file('saved', timeout=240)
         if paragraphs(saved) != ['12345'] + expected:
             raise ValueError('new paragraph or original text changed')
@@ -95,8 +157,11 @@ class LargeWriter(docs['Documents']):
         if second != saved:
             raise ValueError('reopening changed document')
         result = dict(source=digest, saved=sha256(saved).hexdigest(), paragraphs=len(expected)+1,
-                      observation_seconds=self.times,
+                      observation_seconds=self.times, guest_disk=self.disk,
                       elapsed_seconds=round(time.monotonic()-started, 1))
+        if self.profile:
+            result = dict(source=digest, saved=sha256(saved).hexdigest(), paragraphs=len(expected)+1,
+                          diagnostic='QEMU active-phase execution counts only')
         (self.folder/'large-writer.json').write_text(json.dumps(result)+'\n')
 
 
@@ -104,8 +169,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('vm', 'output', 'icons', 'source'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--execution-reference', type=Path)
     args = parser.parse_args()
-    desk = LargeWriter(args.vm, 'writer', args.output)
+    desk = LargeWriter(args.vm, 'writer', args.output, execution_reference=args.execution_reference)
+    desk.profile = args.execution_reference is not None
+    if desk.profile and (args.vm/'tags52').exists():
+        raise ValueError('require a fresh execution profile')
     with desk.monitor:
         desk.icons = args.icons
         desk.run_large(args.source)

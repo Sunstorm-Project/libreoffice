@@ -91,9 +91,9 @@ class Documents(tools['Toolbar']):
         frame=self.shot(step+'-focus')
         if not terminal(frame):
             raise ValueError('expected focused test terminal')
-        keys={' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7'}
+        keys={'=':'equal','_':'shift-minus',' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7'}
         for char in command:
-            self.send('sendkey '+keys.get(char,char)+' 45',.115)
+            self.send('sendkey '+keys.get(char,'shift-'+char.lower() if char.isupper() else char)+' 45',.115)
         self.send('sendkey ret',1)
 
     def open_file(self,step,command,*,timeout=120):
