@@ -49,7 +49,18 @@ def review(kit, result, tmp):
     archive = baseline/'transfer.tar'
     require(digest(archive)=='3784979d657e45d0d9ba33e5fde3e368478306aadeb34cf4eebfc874d9d710eb',
             'wrong archived transfer')
-    require(digest(result/'font-check')==core['font'],'changed font probe')
+    # Four SPARC ADD instructions in main exchange source registers.
+    # Reconstruct the entire new probe from the pinned original, including
+    # the destination, opcode and every other byte of the ELF file.
+    original = baseline/'font-check'
+    require(digest(original)==core['font'],'changed reference font probe')
+    probe = bytearray(original.read_bytes())
+    for offset in (7420,7432,7496,7520):
+        word = int.from_bytes(probe[offset:offset+4],'big')
+        require(word & 0xc1f82000 == 0x80000000,'expected register ADD')
+        swap = ((word >> 14) ^ word) & 31
+        probe[offset:offset+4] = (word ^ (swap<<14) ^ swap).to_bytes(4,'big')
+    require((result/'font-check').read_bytes()==probe,'changed Motif font probe')
     core['suite']['validate'](kit)
     pin = digest(kit/'SHA256SUMS')
     transfer = result/'work/transfer.tar'
@@ -58,8 +69,14 @@ def review(kit, result, tmp):
     core['unpack'](transfer,new)
     require((new/'REVISION').read_bytes()==(kit/'REVISION').read_bytes(),'wrong revision')
     first, *other = (new/'inputs.tsv').read_text().splitlines()
-    require(first.split('\t')[0]==pin and other==(old/'inputs.tsv').read_text().splitlines()[1:],
-            'different cross-build inputs')
+    base, *expected = (old/'inputs.tsv').read_text().splitlines()
+    prefix = base.split('\t')[1]
+    for filename in ('desktop-batch251.py','panel-batch251.py'):
+        src = 'current/media251/'+filename
+        location = prefix+'/'+src
+        index, = [i for i,row in enumerate(expected) if row.split('\t')[1]==location]
+        expected[index] = digest(kit/src)+'\t'+location
+    require(first==pin+'\t'+prefix and other==expected,'different cross-build inputs')
     owners = {'owners/'+item for item in ('class.link','constants.gz','SHA256SUMS')}
     compare(old,new,owners | {'REVISION','inputs.tsv','desktop/objects.tsv','editors/SHA256SUMS',
             'panel/SHA256SUMS','panel/trial/'+plugin,
@@ -91,7 +108,7 @@ def review(kit, result, tmp):
     require(fingerprint(baseline/'bundle')==
             'adff1c650c01b0dc3488ed9cf1776bf75206d35c9a22476c73af4209ada54abd',
             'changed reference providers')
-    compare(baseline/'bundle',bundle,owners | {'program/soffice.bin','program/libsofficeapp.so'})
+    compare(baseline/'bundle',bundle,owners | {'program/soffice.bin'})
     verify = runpy.run_path(str(media/'constant-owners251.py'))['verify']
     verify(app,new/'owners')
     verify(bundle/'program/soffice.bin',bundle/'owners')

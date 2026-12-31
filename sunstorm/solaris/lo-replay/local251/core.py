@@ -33,7 +33,7 @@ def unpack(archive, target):
                 dest.chmod(0o700 if member.mode & 0o100 else 0o600)
 
 
-def cross(kit, pin, tmp):
+def cross(kit, pin, tmp, *, placement=False):
     if digest(kit/'SHA256SUMS') != pin:
         raise ValueError('wrong build kit')
     suite['validate'](kit)
@@ -42,9 +42,15 @@ def cross(kit, pin, tmp):
         tf.add(here/'members', arcname='members')
         tf.add(here/'replay-core.sh', arcname='replay.sh')
     with (tmp/'request.tar').open('rb') as src, (tmp/'results.tar').open('xb') as dst:
-        subprocess.run(['bash',here/'worker.sh','full',pin],stdin=src,stdout=dst,check=True)
+        subprocess.run(['bash',here/'worker.sh','placement' if placement else 'full',pin],stdin=src,stdout=dst,check=True)
     unpack(tmp/'results.tar',tmp/'result')
     result = tmp/'result'
+    if placement:
+        folder = result/'placement'
+        require = {'links.json','pool.json','order.ld','order.ld.json'}
+        if {p.name for p in folder.iterdir() if p.is_file()}!=require or len(list(folder.iterdir()))!=4:
+            raise ValueError('incomplete placement proof')
+        return folder
     unpack(result/'work/transfer.tar',tmp/'received')
     if (tmp/'received/REVISION').read_bytes() != (kit/'REVISION').read_bytes():
         raise ValueError('revision mismatch')
@@ -80,11 +86,13 @@ if __name__ == '__main__':
     p.add_argument('kit',type=Path)
     p.add_argument('sha256')
     p.add_argument('destination',type=Path)
+    p.add_argument('--placement-only',action='store_true')
     args = p.parse_args()
     dest = args.destination.absolute()
     if dest.exists() or dest.is_symlink() or dest.is_relative_to(args.kit.resolve()):
         raise ValueError('choose a new destination outside the kit')
     with tempfile.TemporaryDirectory(dir=dest.parent) as scratch:
-        result = cross(args.kit.resolve(),args.sha256,Path(scratch))
-        print('Review transfer',digest(result/'work/transfer.tar'))
+        result = cross(args.kit.resolve(),args.sha256,Path(scratch),placement=args.placement_only)
+        if not args.placement_only:
+            print('Review transfer',digest(result/'work/transfer.tar'))
         result.rename(dest)

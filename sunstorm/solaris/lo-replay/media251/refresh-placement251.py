@@ -100,6 +100,15 @@ def finish(kit, work, root, out):
     script = media/'desktop-pool251.sh'
     subprocess.run(['bash',script,ordered,sdk,proof,'proof'],check=True)
     seed = (ordered/'desktop/profile/pool.bin').read_bytes()
+    if plan['seed']=='cc75add9c8ddb8a7e882257612f978a4b89fb2c04eb057cc647e1b646670a147':
+        # The four same-length v32/v2 strings were revised in place.
+        # Authenticate the previous permutation before regenerating links.
+        if plan['selected']!='f8f75610330e34819ece0b7b7089d52e4134a1d5fcbaf812f19d15e0377377eb':
+            raise ValueError('unreviewed prior string order')
+        prior = seed.replace(b'form_v33',b'form_v32').replace(b'sst251_ui_v3',b'sst251_ui_v2')
+        pool['rebuild'](prior,plan)
+        plan['seed']=recipe('command-pool')['current']
+        plan['selected']='cfaeb64638ec1ddc54dbc3b275d78b5656561cbea4409f204a87331f49f67750'
     selected = pool['rebuild'](seed,plan)
     (proof/'pool.bin').write_bytes(seed)
     (proof/'selected.bin').write_bytes(selected)

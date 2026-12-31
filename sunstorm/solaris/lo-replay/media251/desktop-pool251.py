@@ -62,18 +62,18 @@ def protect(ref, seed, rows):
     previous = data['records'](blob[pos:pos+len(seed)])
     expected = {v for _,v in previous}
     current = {v for _,v in rows}
-    revisions = ((b'form_v30',b'form_v32'),(b'popup_v4',b'popup_v6'),
+    revisions = ((b'form_v30',b'form_v33'),(b'sst251_ui_v2',b'sst251_ui_v3'),(b'popup_v4',b'popup_v6'),
                  (b'embedded_canvas_v2',b'embedded_canvas_v3'))
     changed = expected-current
     for a,b in revisions:
         changed = {word.replace(a,b) for word in changed}
-    check(len(changed)==4 and changed==current-expected,'review revised pool literals')
+    check(len(changed)==6 and changed==current-expected,'review revised pool literals')
     base = old.sec['.rodata'][3]+pos
     starts = [base+x for x,_ in previous]
     used = {previous[bisect_right(starts,w)-1][1] for _,words in groups for w in words
             if base<=w<base+len(seed)}
     pinned = [i for i,(_,v) in enumerate(rows) if v in used or v not in expected]
-    check(len(used)==1376 and len(used-current)<=4,'unexpected reference coverage')
+    check(len(used)==1376 and len(used-current)<=6,'unexpected reference coverage')
     return max(i for i in pinned if rows[i][1] in used)+1, set(pinned)
 
 

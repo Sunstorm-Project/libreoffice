@@ -33,6 +33,12 @@ diagnose() {
     find work providers -name '*.log' -type f -exec grep -EH 'No such file|Read-only file|error:|Error:|^native contract ' {} + | cut -c1-320 || true
 }
 trap diagnose ERR
+if [[ ${PLACEMENT_ONLY:-0} == 1 ]]; then
+    echo "$KIT_SHA256  kit138/SHA256SUMS" | sha256sum --check --strict
+    python3 -IB kit138/current/media251/refresh-placement251.py "$PWD/kit138" "$PWD/placement"
+    tar cf - placement >&3
+    exit 0
+fi
 bash kit138/current/media251/check-native-font251.sh "$PWD/font-check"
 bash replay.sh "$PWD/kit138" "$PWD/work"
 python3 -IB kit138/current/media251/provider-batch251.py "$PWD/kit138" "$PWD/work" "$PWD/providers"
