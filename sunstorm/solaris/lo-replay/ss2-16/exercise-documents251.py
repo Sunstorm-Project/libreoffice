@@ -87,6 +87,39 @@ def terminal(frame):
 
 class Documents(tools['Toolbar']):
     toolbar_keys=False
+    grid_trace=False
+
+    def observe_grid(self):
+        # This is the fixed 8-bit SS2 A1/A2 fixture. Capture changes in the
+        # two line directions separately from ink in the two numeric cells.
+        # Observe without guest input. The ordinary OCR/ODF checks follow.
+        gray=(204,204,204)
+        start=time.monotonic()
+        first=None
+        last=None
+        with (self.folder/'grid.jsonl').open('x') as out:
+            while time.monotonic()-start<120:
+                begin=time.monotonic()-start
+                self.send('screendump screen.ppm',0)
+                with tools['desktop']['Image'].open(self.vm/'screen.ppm') as image:
+                    frame=image.convert('RGB')
+                end=time.monotonic()-start
+                pixel=frame.load()
+                rows=sum(pixel[153,y]==gray for y in range(165,806,16))
+                cols=sum(any(pixel[x,y]==gray for y in (237,477,769))
+                         for x in range(118,1103,82))
+                ink=sum(pixel[x,y][0]<120 for x in range(79,117) for y in range(151,181))
+                state=rows,cols,ink
+                if state!=last:
+                    frame.save(self.folder/f'grid-{begin:.3f}.png')
+                    last=state
+                print(json.dumps(dict(begin=begin,end=end,rows=rows,cols=cols,ink=ink)),file=out,flush=True)
+                if rows==41 and cols==13 and ink>0 and first is None:
+                    first=end
+                if first is not None and end-first>6:
+                    return
+                time.sleep(.10)
+        raise TimeoutError('no complete Calc grid in the fixed fixture')
 
     def park_on_control(self,command):
         frame,rows=self.scan('key-route')
@@ -115,7 +148,7 @@ class Documents(tools['Toolbar']):
         frame=self.shot(step+'-focus')
         if not terminal(frame):
             raise ValueError('expected focused test terminal')
-        keys={'=':'equal','_':'shift-minus',' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7'}
+        keys={'=':'equal','_':'shift-minus',' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7','*':'shift-8'}
         for char in command:
             self.send('sendkey '+keys.get(char,'shift-'+char.lower() if char.isupper() else char)+' 45',.115)
         self.send('sendkey ret',1)
@@ -124,6 +157,8 @@ class Documents(tools['Toolbar']):
         self.offset=(self.vm/'serial.log').stat().st_size
         self.shell(command,step)
         self.position(157,217)
+        if self.grid_trace and step=='reopen':
+            self.observe_grid()
         deadline=time.monotonic()+timeout
         while time.monotonic()<deadline:
             frame=self.shot(step+'-opening')
@@ -206,8 +241,20 @@ class Documents(tools['Toolbar']):
             return verify(self.app,self.saved)
         self.exercise('standardbar','.uno:Save','save',expected,save)
         frame=self.open_file('reopen',launch+'returned >/dev/cua/a')
-        if self.show_content(frame)!=expected:
-            raise ValueError('unexpected reopened document')
+        # The shell and toolbar can map before the cell grid, text or
+        # drawing has painted. Require the same contents without sending
+        # input or forcing a repaint. Preserve the initial and last frames.
+        deadline=time.monotonic()+20
+        while True:
+            try:
+                if self.show_content(frame)!=expected:
+                    raise ValueError('unexpected reopened document')
+                break
+            except ValueError:
+                if time.monotonic()>=deadline:
+                    raise
+            time.sleep(1)
+            frame=self.editor('reopen-paint')
         second=self.close_file('returned')
         if second!=self.saved or verify(self.app,second)!=expected:
             raise ValueError('close after reopen modified the saved document')
@@ -220,11 +267,15 @@ if __name__=='__main__':
     parser.add_argument('vm',type=Path)
     parser.add_argument('app',choices=exts)
     parser.add_argument('--toolbar-keys',action='store_true')
+    parser.add_argument('--grid-trace',action='store_true')
     for key in ('output','icons','inventory','receipt'):
         parser.add_argument(key,type=Path)
     args=parser.parse_args()
     desk=Documents(args.vm,args.app,args.output)
     desk.toolbar_keys=args.toolbar_keys
+    if args.grid_trace and args.app!='calc':
+        parser.error('--grid-trace requires calc')
+    desk.grid_trace=args.grid_trace
     with desk.monitor:
         desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)
         desk.icons=args.icons

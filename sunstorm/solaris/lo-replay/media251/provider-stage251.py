@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 732. Sparse property results, text reuse, Calc and Draw streams, sibling toolbar.
+    ('54847475f02dbe036536225d9f7215162178c070b59cc2c70ea83c0b914c8adf',
+     '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',
+     'ec176621efcddc6fc271f2e0936a71af742e71cd0dffc611e08ade1887aba756'):
+        'af4adba7b59428d0814e0639fe1dd637ba855b841e33c50884fbaa4a931d0b69',
     # 731. Batched property reads, system break keys and passive toolbars.
     ('614825d64cab1a9834e87a2944a664936c27587cd2d4e64df8ad138835619a4a',
      '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',
