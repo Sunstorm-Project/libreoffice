@@ -7,7 +7,7 @@ for path in paths:
     if re.search(r'\bSalInstance\w*|\bensure\s*\(|\battach251\s*\(',source):
         raise SystemExit(f'{path} contains a legacy widget path')
 s=P('motif-builder251.cxx').read_text()
-for method in ('CreateBuilder','CreateInterimBuilder','CreateMessageDialog'):
+for method in ('CreateBuilder','CreateInterimBuilder','CreateMessageDialog','CreateColorChooserDialog'):
     start=s.index('SalInstance::'+method+'(')
     body=s[start:s.index('\n}',start)]
     marker='!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive()'
@@ -31,7 +31,7 @@ signatures=[]
 for path in ['owned-adapters251.inc']:
     source=P(path).read_text()
     cls=''
-    for m in re.finditer(r'^class (\w+) final|\b(\w+)\([^;{}]*?\)\s*(?:const\s*)?override\s*\{\s*fail251\(',source,re.M):
+    for m in re.finditer(r'^class (\w+)(?: final)?\s*:\s*public\b|\b(\w+)\([^;{}]*?\)\s*(?:const\s*)?override\s*\{\s*fail251\(',source,re.M):
         if m[1]: cls=m[1]
         else:
             rows.append((cls,m[2]))
