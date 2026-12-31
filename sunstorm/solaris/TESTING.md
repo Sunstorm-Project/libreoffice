@@ -31131,6 +31131,6 @@ cascade at runtime (ObjectMenue). Keep kind changes separate from matches.
 The next plugin uses the same Xt VendorShell hierarchy for reparented
 panels, navigation controls, scrollbars and the embedded editor. This
 tests whether inconsistent Xt input routing accounts for the missing
-clicks. SST251_POINTER_TRACE=1 records queued button events at the Xt
-dispatcher. Compare with SST251_MENU_TRACE=1 activation records and the
+clicks. SST251_POINTER_TRACE=1 records button events delivered to
+the toolbar managers and menu headings through Xt event handlers. Compare with SST251_MENU_TRACE=1 activation records and the
 press and effect captures. No product fix is credited before replay.

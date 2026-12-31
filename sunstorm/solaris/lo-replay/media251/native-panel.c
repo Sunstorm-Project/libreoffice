@@ -28,6 +28,16 @@ static Widget embedded_shell251(const char *name,int width,int height,Boolean re
 static XtAppContext ctx;
 static int busy;
 static int tracePointer251;
+static void panel_pointer251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
+    (void)data;
+    (void)dispatch;
+    fprintf(stderr,"pointer251 %s window=%lx widget=%s sensitive=%d button=%u state=%x\n",
+            event->type==ButtonPress?"press":"release",event->xbutton.window,
+            XtName(w),XtIsSensitive(w),event->xbutton.button,event->xbutton.state);
+}
+static void trace_panel251(Widget w) {
+    XtInsertEventHandler(w,ButtonPressMask|ButtonReleaseMask,False,panel_pointer251,NULL,XtListHead);
+}
 extern void native_activate(void *);
 extern void native_fill(void *,void *);
 extern void native_free(void *);
@@ -58,16 +68,6 @@ static void close_metrics251(void);
 int native_dispatch(int fd,void *unused) {
     if(!native_pending(fd,NULL)) return 0;
     busy=1;
-    if(tracePointer251 && XEventsQueued(display,QueuedAlready)>0) {
-        XEvent event;
-        XPeekEvent(display,&event);
-        if(event.type==ButtonPress || event.type==ButtonRelease) {
-            Widget w=XtWindowToWidget(display,event.xbutton.window);
-            fprintf(stderr,"pointer251 %s window=%lx widget=%s sensitive=%d button=%u state=%x\n",
-                    event.type==ButtonPress?"press":"release",event.xbutton.window,
-                    w?XtName(w):"unknown",w && XtIsSensitive(w),event.xbutton.button,event.xbutton.state);
-        }
-    }
     XtAppProcessEvent(ctx,XtIMXEvent);
     drain_menus251();
     busy=0;
@@ -218,6 +218,11 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
         /* populate() omits top-level separators. Only the bar is ready
            here. Pulldowns and popups use manage_entries251 on demand. */
         XtVaGetValues(menu,XmNchildren,&headings,XmNnumChildren,&count,NULL);
+        if(tracePointer251) {
+            Cardinal i;
+            trace_panel251(tools);
+            for(i=0;i<count;i++) trace_panel251(headings[i]);
+        }
         if(count) XtManageChildren(headings,count);
     }
     measure_tools251(tools,&layout);
@@ -397,6 +402,7 @@ int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int 
     }
     XtVaSetValues(shell,XtNwidth,w,XtNheight,height,NULL);
     if(!XtIsRealized(shell)) {
+        if(tracePointer251) trace_panel251(box);
         XtRealizeWidget(shell);
         XReparentWindow(display,XtWindow(shell),parent,x,y);
     }
