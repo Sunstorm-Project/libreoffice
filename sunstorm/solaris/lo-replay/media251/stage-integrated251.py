@@ -232,12 +232,23 @@ toolbar_providers = {'libXm.so.3': {'XmCreateSeparator', 'XmListAddItemsUnselect
 toolbar_imports = frozenset().union(*toolbar_providers.values())
 
 
+# The selectors use existing UNO, string and C++ runtimes. Check their
+# verified package providers separately from the Motif/X SDK libraries.
+choice_providers = {'libstdc++.so.6': '__cxa_guard_abort',
+                    'libuno_cppu.so.3': 'cppu_unsatisfied_iquery_msg',
+                    'libuno_sal.so.3': 'rtl_ustr_compare_WithLength'}
+choice_imports = frozenset(choice_providers.values())
+
 panel_removed = menu_getters | {'XmListAddItemUnselected'}
 
 
 def motif_contract(old, new, sdk):
     if old.refs != new.refs:
         removed,added = panel_removed,toolbar_imports
+        if choice_imports & new.refs:
+            require(nested_commands <= new.defs and set(choice_providers) <= new.needed,
+                    'missing toolbar choice providers')
+            added |= choice_imports
         if not (measurement_api & new.defs):
             # Archived 648-653 panels still insert one list item at a time.
             removed,added = menu_getters,toolbar_imports-{'XmListAddItemsUnselected', 'XChangeWindowAttributes'}
@@ -273,7 +284,13 @@ def verify_motif_pair(exports, desktop, current):
 
 
 def check_canvas_pair(root, current):
-    exports = audit['Image'](root/'libvclplug_genlo.so').defs
+    plugin = audit['Image'](root/'libvclplug_genlo.so')
+    exports = plugin.defs
+    if choice_imports & plugin.refs:
+        require(choice_imports <= plugin.refs, 'incomplete toolbar choice imports')
+        for library,symbol in choice_providers.items():
+            require(library in plugin.needed and symbol in audit['Image'](root/library).defs,
+                    'missing toolbar choice binding '+symbol)
     verify_motif_pair(exports,(root/'soffice.bin').read_bytes(),current)
 
 

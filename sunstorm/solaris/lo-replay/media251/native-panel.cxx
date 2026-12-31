@@ -211,6 +211,7 @@ extern "C" void native_activate(void *ptr) {
         item.root->HandleMenuCommandEvent(item.owner,item.id);
 }
 extern "C" void native_release_tools251(void *ptr) { delete static_cast<VclPtr<Menu>*>(ptr); }
+#include "toolbar-choice251.inc"
 extern "C" void native_command251(void *ptr,const char *command) {
     // Dispatch may destroy the shell and release the toolbar's owner.
     // Trace the attempt separately from any observed document change.
@@ -219,8 +220,11 @@ extern "C" void native_command251(void *ptr,const char *command) {
     auto root=*static_cast<VclPtr<Menu>*>(ptr);
     if(root->isDisposed() || (context251 && root.get()==context251->root)) return;
     try {
-        if(!comphelper::dispatchCommand(OUString::createFromAscii(command),
-                css::uno::Sequence<css::beans::PropertyValue>()))
+        const auto url=OUString::createFromAscii(command);
+        const bool parameterized=url==u".uno:StyleApply" || url==u".uno:CharFontName" ||
+                                 url==u".uno:FontHeight";
+        if(!(parameterized ? toolbarChoice251(root.get(),url)
+                           : comphelper::dispatchCommand(url,css::uno::Sequence<css::beans::PropertyValue>())))
             fprintf(stderr,"Unavailable toolbar command %s\n",command);
     } catch(const css::uno::Exception&) {
         fprintf(stderr,"Toolbar dispatch failed %s\n",command);

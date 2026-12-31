@@ -109,6 +109,10 @@ def build(listing, assets, runtime, fonts, root):
         if name in ('XmCreateSeparator','XmListAddItemsUnselected'):
             name+='@SUNW_1.2'
         syms[name,'FUNC','GLOBAL','DEFAULT',True,''] += 1
+    for name in stage['choice_imports']:
+        if name in ('rtl_ustr_compare_WithLength','cppu_unsatisfied_iquery_msg'):
+            name+='@UDK_3_0_0'
+        syms[name,'FUNC','GLOBAL','DEFAULT',True,''] += 1
     for name in stage['flat_commands']:
         if syms.pop((name,'FUNC','GLOBAL','DEFAULT',False,''),0)!=1:
             raise ValueError(('unexpected flat command export',name))
@@ -135,7 +139,7 @@ def install(panel,inputs,sdk):
     stage['motif_contract'](before,after,[sdk,sdk.parents[1]/'dt/lib'])
     expected = (before.defs-stage['flat_commands']) | stage['nested_commands'] | stage['measurement_api'] | stage['capture_api']
     if (after.defs!=expected or not stage['nested_api'] <= after.defs
-            or after.refs-before.refs!=stage['toolbar_imports'] or before.refs-after.refs!=stage['panel_removed']):
+            or after.refs-before.refs!=(stage['toolbar_imports'] | stage['choice_imports']) or before.refs-after.refs!=stage['panel_removed']):
         raise ValueError('expected the current canvas and color release')
     shutil.copyfile(src,dst)
     if digest(dst)!=value:

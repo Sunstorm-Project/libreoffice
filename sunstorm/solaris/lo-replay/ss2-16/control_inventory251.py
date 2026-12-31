@@ -78,6 +78,19 @@ def controls(cfg, bars):
                 root = ET.parse(file).getroot()
                 rows = toolbar(root, bars[module].get(file.stem)) if area == 'toolbar' else menu(root)
                 yield from occurrences(cfg, app, area, file, rows)
+    # These controls are created in the native toolbar callback, without
+    # .ui files. Count only builds containing the complete selector form.
+    plugin=cfg.parents[2]/'program/libvclplug_genlo.so'
+    if plugin.is_file() and b'Size in points (2 - 999.9)\0' in plugin.read_bytes():
+        for module in ('swriter','scalc'):
+            for bar,sections in bars[module].items():
+                for section in sections:
+                    for command in section:
+                        if command not in ('.uno:FontHeight','.uno:CharFontName','.uno:StyleApply'):
+                            continue
+                        source=cfg/'native'/module/bar/command[5:]
+                        yield from occurrences(cfg,EDITORS[module],'form',source,
+                            [('XmPushButton','',(command,),name) for name in ('Apply','Cancel')])
     # Include shared dialogs and optional forms once. Presence does not prove reachability.
     for file in sorted(cfg.rglob('*.ui')):
         parts = file.relative_to(cfg).parts

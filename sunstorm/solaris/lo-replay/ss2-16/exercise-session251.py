@@ -29,6 +29,7 @@ def plan(app):
         yield 'mnemonic', 'format-menu', [app, '--gesture', 'mnemonic']
         if app == 'writer':
             yield 'character', 'font-effects', ['--reset']
+        yield 'selectors', 'toolbar-choice', [app]
 
 
 def verify(folder, app, case):
