@@ -54,7 +54,7 @@ def validate(root):
     return batch
 
 
-def prepare(ref, target, *, placement=None, trace_services=False):
+def prepare(ref, target, *, placement=None, trace_services=False, sealed_types=False):
     if target.exists() or target.is_symlink():
         raise FileExistsError(target)
     def git(*args):
@@ -80,8 +80,17 @@ def prepare(ref, target, *, placement=None, trace_services=False):
         shutil.copyfile(ref/'images_colibre.zip',root/'images_colibre.zip')
         for name in ['uno508','docs508','icons']:
             shutil.copytree(ref/name,root/name,symlinks=True)
-        runpy.run_path(str(root/'current/media251/type-consumers251.py'))['prepare'](
-            root,target.parent)
+        types = runpy.run_path(str(root/'current/media251/type-consumers251.py'))
+        if sealed_types:
+            # The migrated archive retains the reviewed output of the 508
+            # binary scan. Authenticate before copying or executing kit code.
+            seal = '9b0b6af62eb3aa1c1c0c3111e0ad4f968138853939e65668d66404af5ef7e3d1'
+            if digest(ref/'SHA256SUMS') != seal or manifest(ref) != (ref/'SHA256SUMS').read_text():
+                raise ValueError('expected sealed kit138')
+            shutil.copyfile(types['validate'](ref),root/'shared-types.list')
+            types['validate'](root)
+        else:
+            types['prepare'](root,target.parent)
         if placement is not None:
             shutil.copytree(placement,root/'placement',symlinks=True)
         if trace_services:
@@ -179,8 +188,8 @@ if __name__=='__main__':
         sub = actions.add_parser(fn.__name__)
         sub.set_defaults(fn=fn)
         for key in inspect.signature(fn).parameters:
-            if key=='trace_services':
-                sub.add_argument('--trace-services',action='store_true')
+            if key in ('trace_services','sealed_types'):
+                sub.add_argument('--'+key.replace('_','-'),action='store_true')
                 continue
             sub.add_argument('--placement' if key=='placement' else key,type=lambda s:Path(s).absolute())
     options = vars(parser.parse_args())

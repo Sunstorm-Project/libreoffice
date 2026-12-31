@@ -79,12 +79,16 @@ contents and owner execute bits of suite outputs except top-level diagnostic
 logs, plus the provider manifest and the native font probe. The 743 package
 still has to pass all four comparisons against 742.
 
+The explicit `--sealed-types` option verifies the kit138 manifest and the
+reviewed shared interface list. Omit it to regenerate that same list from
+the four original build508 executables when the full archive is available.
+
 For an edited core, commit the recipe and create a **new** kit with the
 existing suite-batch command. Use absolute paths and the digest printed
 by preparation. Use a new destination outside the kit.
 
 ```sh
-python3 -IB media251/suite-batch251.py prepare "$baseline" "$kit" --placement "$placement" --trace-services
+python3 -IB media251/suite-batch251.py prepare "$baseline" "$kit" --placement "$placement" --trace-services --sealed-types
 python3 -IB local251/core.py "$kit" "$digest" "$destination"
 ```
 
