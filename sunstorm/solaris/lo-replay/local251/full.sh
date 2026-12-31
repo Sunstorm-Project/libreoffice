@@ -30,7 +30,7 @@ diagnose() {
             tail -30 "$file" | cut -c1-440
         fi
     done
-    find work providers -name '*.log' -type f -exec grep -EH 'No such file|Read-only file|error:|Error:' {} + | cut -c1-320 || true
+    find work providers -name '*.log' -type f -exec grep -EH 'No such file|Read-only file|error:|Error:|^native contract ' {} + | cut -c1-320 || true
 }
 trap diagnose ERR
 bash kit138/current/media251/check-native-font251.sh "$PWD/font-check"

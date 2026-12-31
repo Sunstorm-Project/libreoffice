@@ -17,13 +17,13 @@ s=s.replace(key,'''    if(!Application::IsHeadlessModeEnabled() && !comphelper::
     {
         if(auto* page=dynamic_cast<weld::OwnedContainer251*>(pParent);page && page->pageHost251())
             return weld::buildPage251(*page,rUIRoot,rUIFile);
-        if(auto* host=dynamic_cast<weld::Peer251*>(pParent);host && host->containerModel251())
+''' + ('' if args.archive508 else '''        if(auto* host=dynamic_cast<weld::Peer251*>(pParent);host && host->containerModel251())
         {
             const auto& type=host->part251()->type;
             if(type==u"GtkGrid" || type==u"GtkBox" || type==u"GtkFrame")
                 return weld::buildPage251(*host,rUIRoot,rUIFile);
         }
-        if(auto builder=weld::tryForm251(pParentWidget,rUIRoot,rUIFile)) return builder;
+''') + '''        if(auto builder=weld::tryForm251(pParentWidget,rUIRoot,rUIFile)) return builder;
         weld::fail251(rUIFile,OUString(),"CreateBuilder");
     }
 '''+key)

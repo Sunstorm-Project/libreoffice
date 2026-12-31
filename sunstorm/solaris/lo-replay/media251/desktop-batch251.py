@@ -51,7 +51,8 @@ original_sources = {'xmloff/source/draw/shapeimport.cxx', 'xmloff/source/style/x
 dib = runpy.run_path(str(here/'dib-palette251.py'))
 original_sources.add(dib['unit'])
 original_units = {Path(f).stem for f in original_sources}
-changed = original_units | {'xmlimp', 'impedit2', 'objmisc', 'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+menu_unit = 'menubarwindow'
+changed = original_units | {menu_unit, 'xmlimp', 'impedit2', 'objmisc', 'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
 
 
@@ -70,7 +71,7 @@ def forms(src, recipes, generated):
                     *([] if recipes==here else ['--archive508'])],
                    cwd=generated,check=True)
     builder = generated/'motif-builder251.cxx'
-    expected = ('f1f14003d694f94dd2d4975b95b7f60b30d66c5f0990f086b6e7db3b1ad4d136' if recipes==here
+    expected = ('36c1a3716c49177a99894967929c0732779b6c7ae1143af2329be861739b13fe' if recipes==here
                 else '7e3f29191a99c9cdaed05db08c04d6790a34764106a69248a781d0eb280cce4e')
     if digest(builder)!=expected:
         raise ValueError('unexpected Motif builder input')
@@ -107,6 +108,22 @@ def forms(src, recipes, generated):
     if 'owned-adapters251.inc' not in seen:
         raise ValueError('missing native adapters')
     return len(seen)-1
+
+
+def menu_window(src, recipes, generated):
+    # Generate just the actual menu owner. The archived native overlay also
+    # rewrites global object lists. Give it a private single-object list.
+    script = (recipes/'native-ui251.py').read_text()
+    driver = script[:script.index("\noverlay('libvcllo'")]
+    driver += "\noverlay('libvcllo','vcl/source/window',['menubarwindow'])\n"
+    with tempfile.TemporaryDirectory(dir=generated.parent) as tmp:
+        root = Path(tmp).resolve()
+        listing = root/'LinkTarget/Library/libvcllo.so.objectlist'
+        listing.parent.mkdir(parents=True)
+        listing.write_text(str(root/'CxxObject/vcl/source/window/menubarwindow.o')+'\n')
+        subprocess.run([sys.executable,'-IB','-',src.resolve(),root],cwd=root,
+                       input=driver,text=True,check=True)
+        shutil.copyfile(root/'menubarwindow251.cxx',generated/'menubarwindow251.cxx')
 
 
 def sources(src, prior, out, archive, command_table):
@@ -206,15 +223,23 @@ def sources(src, prior, out, archive, command_table):
         colors['apply'](src,root/'changed',mode=='control')
         dib['apply'](src,root/'changed',mode=='control')
         form_headers = forms(src,recipes,generated)
+        menu_window(src,recipes,generated)
+        if mode=='trial':
+            for item in ('toolbar-source251.hxx','toolbar-source251.inc'):
+                shutil.copyfile(recipes/item,generated/item)
         if mode=='control' and any(digest(generated/k)!=v for k,v in prior_icons.items()):
             raise ValueError('non-reproducible Colibre control')
     left, right = out/'control', out/'trial'
     files = set(desktop['files'](left))
-    if files != set(desktop['files'](right)):
+    additions = {Path('sources')/f for f in (
+        'embedded-panel251.hxx','entry-tree-choice251.hxx','fragment-model251.inc',
+        'list-search251.inc','wizard-model251.inc','toolbar-source251.hxx','toolbar-source251.inc')}
+    if files & additions or files | additions != set(desktop['files'](right)):
         raise ValueError('different source inventories')
     units = {f.stem:f for f in files if f.suffix=='.cxx'}
+    units[menu_unit] = units.pop('menubarwindow251')
     units[icon_unit] = units.pop('ImplImageTree251')
-    if units.keys()!=changed|unchanged or len(files)!=len(units)+19+form_headers:
+    if units.keys()!=changed|unchanged or len(files)+len(additions)!=len(units)+21+form_headers:
         raise ValueError(('unexpected desktop sources',files))
     delta = {f for f in files if digest(left/f)!=digest(right/f)}
     headers = {Path('sources')/f for f in (budget['lru'],'indexed-icons251.inc','icon-index251.hxx')}
@@ -231,6 +256,12 @@ def sources(src, prior, out, archive, command_table):
 
 
 def check_controls(rows):
+    rows = list(rows)
+    menu = 'objects/overlay/0408/menubarwindow251.o'
+    if [value for name,value in rows if name==menu] != [
+            '9a28816e8d9b821eb05803915c1ed9c8b4c04a80b31d352975ee010ec2fa6f66']:
+        raise ValueError('unexpected 508 menu bar control')
+    rows = [(name,value) for name,value in rows if name!=menu]
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
     if sha256(manifest.encode()).hexdigest()!='72774800ca2a7090d83e48be95e156e7386576be6d0211d188df021558a2e998':
@@ -313,7 +344,7 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
         raise ValueError(('missing desktop objects',changed-selected.keys()))
     names = sorted(selected.values())
     native = {selected[k]:desktop['native_flags'](src,build,k.removesuffix('251'))
-              for k in (icon_unit,form_unit)}
+              for k in (icon_unit,form_unit,menu_unit)}
     if any(inventory[n][2]!='native+split' for n in native):
         raise ValueError('unexpected native compiler options')
     if inventory[selected['lngsvcmgr']][2] != 'native':
