@@ -17,10 +17,11 @@ def cleared(frame):
     # A selected paragraph can disappear from OCR even when text remains.
     # Require a white background with only the exact two-pixel insertion
     # caret allowed in its on phase. Check the first line independently.
-    area=frame.crop((252,237,490,301)).convert('RGB')
+    # Text starts at x=256. The margin guide at x<=254 may be repainted.
+    area=frame.crop((256,237,490,301)).convert('RGB')
     empty=Image.new('RGB',area.size,'white')
     if area.tobytes()!=empty.tobytes():
-        empty.paste((0,0,0),(4,0,6,17))
+        empty.paste((0,0,0),(0,0,2,17))
         if area.tobytes()!=empty.tobytes():
             return False
     return docs['words'](frame,(252,219,490,237)).strip()=='12345'

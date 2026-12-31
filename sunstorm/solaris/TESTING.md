@@ -31633,3 +31633,52 @@ pointer obscured OCR of A2. Writer toolbar Cut left a blank second line
 and an insertion caret, which OCR read as text. Selected text could also
 be missed by OCR alone. Require an empty area or the exact caret and
 verify the first line independently. No clipboard pass from these runs.
+
+#### 733 follow-up observations
+
+The repeated three-editor sequence saved and reopened all three inputs.
+Different host concurrency and different intervals through close limit
+interpretation. No suite-wide improvement established.
+
+| Editor | User ms 732 / 733 | System ms | Peak RSS KiB | Major faults |
+|---|---:|---:|---:|---:|
+| Calc | 12664 / 13753 | 2421 / 2815 | 27484 / 27496 | 3188 / 3203 |
+| Draw | 11752 / 16751 | 1928 / 2624 | 28588 / 28624 | 790 / 804 |
+| Writer | 5623 / 15385 | 1081 / 3278 | 29340 / 29860 | 913 / 935 |
+
+The 733 control ledger joined 20 observations to eight separate installed
+occurrences. Only the three Save buttons had solely successful effects.
+Draw rectangle and Calc menu Paste had both success and failure. Writer
+Cut (menu and toolbar) and Calc menu Copy had failures. Do not transfer
+credits from another package. The later Calc screenshot shows 21 in A3
+after Paste and a blank shaded A3 after Undo. The revised fixture moves
+the selection away before comparing white pixels. The Writer empty check
+excludes the left margin guide, includes the exact caret at text origin,
+and rejected selected or intact text on host replay. Retest both live.
+
+The large Writer counts-only runs each verified all 1,106 paragraphs
+and identical bytes on their own reopen. For 732 / 733, matched direct
+call block entries for uno_type_sequence_reference2One from the paragraph
+tolerant getter were 373,828 / 2,212. loadICUBreakIterator strcmp was
+993,721 / 0 and memcmp 2,074,242 / 1,164,636. Whole guest block entries
+were 2,664,853,762 / 2,641,982,803. These are not CPU timings.
+
+Draw's measured sequence first captured the rectangle on the canvas at
+3.32 seconds after observation began, following four blank frames. This
+interval excludes drag, Escape and pointer parking. A separate diagnostic
+trace started on release with no subsequent input until the central fill
+and page area appeared. The thumbnail appeared first, at 7.26 seconds,
+and the page at 8.31 seconds with the plugin active. The ODG passed
+reopen. Of 79,373,773 translated blocks 58,571,422 were unattributed.
+At link addresses 0x18a2e2c, 0x18a2e14 and 0x18a0f5c the map identifies
+vcl/source/bitmap/dibtools.o. Each call block contributed 288,000 entries.
+The latter calls BitmapPalette::GetEntryCount. Do not sum the three as
+independent palette queries or infer the thumbnail alone caused them.
+
+The follow-up DIB adapter is outside kit 118. It snapshots the immutable
+palette size once per decode and copies 8-bit row indexes only for a
+complete palette and a matching destination layout. The 83-object control
+manifest was derived from the same archived 508 profile after reproducing
+the 82-object manifest. Host ASan/UBSan compared original and candidate
+indexed loops, including shortened streams, warnings, padding, 1/4/8-bit
+input, RLE4/8 and both orientations. No target performance credit yet.

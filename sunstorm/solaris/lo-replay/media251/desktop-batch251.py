@@ -48,6 +48,8 @@ locales = runpy.run_path(str(here/'locale-discovery251.py'))
 runs = runpy.run_path(str(here/'paragraph-runs251.py'))
 requests = runpy.run_path(str(here/'filter-requests251.py'))
 original_sources = {'xmloff/source/draw/shapeimport.cxx', 'xmloff/source/style/xmlstyle.cxx'} | set(requests['units']) | {runs['scanner']} | set(locales['units']) | {numeric['scanner'], colors['unit'], str(doc_ui['keys'])} | set(storage['units']) | set(draw_streams['sources']) | set(odf_text['sources']) | {wrapper_stem+'.cxx', image_stem+'.cxx', dictionary['unit'], languages['unit']} | {s+'.cxx' for s in xml['stems']} | defaults['units'].keys() | set(constructors['sources'])
+dib = runpy.run_path(str(here/'dib-palette251.py'))
+original_sources.add(dib['unit'])
 original_units = {Path(f).stem for f in original_sources}
 changed = original_units | {'xmlimp', 'impedit2', 'objmisc', 'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
@@ -199,6 +201,7 @@ def sources(src, prior, out, archive, command_table):
         locales['apply'](src,root/'changed',mode=='control')
         numeric['apply'](src,root/'changed',mode=='control')
         colors['apply'](src,root/'changed',mode=='control')
+        dib['apply'](src,root/'changed',mode=='control')
         form_headers = forms(src,recipes,generated)
         if mode=='control' and any(digest(generated/k)!=v for k,v in prior_icons.items()):
             raise ValueError('non-reproducible Colibre control')
@@ -227,7 +230,7 @@ def sources(src, prior, out, archive, command_table):
 def check_controls(rows):
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
-    if sha256(manifest.encode()).hexdigest()!='8b946c25623f0ddd0272d7c408ae266be0aa30e10e00dce7dd88da2a70136607':
+    if sha256(manifest.encode()).hexdigest()!='72774800ca2a7090d83e48be95e156e7386576be6d0211d188df021558a2e998':
         raise ValueError('desktop control set differs from 508')
 
 

@@ -217,6 +217,7 @@ with TemporaryDirectory() as tmp:
     names.append('objects/sfx2/source/doc/SfxDocumentMetaData.o')
     names.append('objects/sfx2/source/appl/app.o')
     names.append('objects/sfx2/source/appl/appuno.o')
+    names.append('objects/vcl/source/bitmap/dibtools.o')
     for path in (*ops['requests']['units'], ops['runs']['scanner'], *ops['locales']['units'],ops['numeric']['scanner'],ops['colors']['unit'],str(ops['doc_ui']['keys']), str(ops['doc_ui']['manager']), *ops['storage']['units'], ops['wrapper_stem']+'.cxx',ops['image_stem']+'.cxx',ops['dictionary']['unit'],ops['languages']['unit'], *ops['constructors']['sources'], *ops['defaults']['units'],
                  *ops['odf_text']['sources'], *ops['draw_streams']['sources']):
         obj = ('objects/CxxObject/' if path[:-4] in ops['stock'] else 'objects/')+str(Path(path).with_suffix('.o'))
@@ -318,7 +319,7 @@ with TemporaryDirectory() as tmp:
         out = fresh
         seen.clear()
         ops['rebuild'](build_src,build_dir,commands,profile,out,units,2,private)
-    assert len(selected)==82 and len((out/'objects.tsv').read_text().splitlines())==82
+    assert len(selected)==83 and len((out/'objects.tsv').read_text().splitlines())==83
     assert seen=={(mode,key) for mode in ('control','trial') for key in ops['changed']}
     for name,key in selected.items():
         units[key]=samples.get(key,units[key])
