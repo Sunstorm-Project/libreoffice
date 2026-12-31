@@ -32297,3 +32297,18 @@ apart from those names. The 19,518-string permutation is unchanged.
 Writer probes an absent, unused dragmodemenu in its Navigator. Preserve
 the upstream null result there. The customization dialog requests the
 BasicIDE sort menu. Include the pinned XML only and rebuild the inventory.
+
+Use motif-coverage251.py with the installed soffice.cfg directory and
+the matching owned-adapters251.inc. Kit 134 lists 40 generated classes,
+including the shared dialog base and a separate color chooser. Exercise
+both values of UseSystemColorDialog, including modal and asynchronous
+cancellation. The adapter must use the picker controller's own native
+form. A legacy SalInstanceDialog cast on that branch would reject it.
+This source finding does not identify the cause of a previous crash.
+
+Keep the 23,714 original control identifiers. The revised scanner keeps
+the parent menu chain and reads action_name as well as action-name.
+It found 8,929 previously missing command names in Notebookbar resources.
+The three additional sort menu rows require live customization tests.
+Direct docking windows and Notebookbar builders bypass the Weld factory.
+Track them separately from native Weld control coverage.

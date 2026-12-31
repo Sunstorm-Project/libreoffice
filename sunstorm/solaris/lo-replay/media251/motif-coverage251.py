@@ -44,7 +44,7 @@ def scan(root, adapters):
             if kind=='GtkCalendar' and any(k in props for k in ('year','month','day')):
                 note('calendar date', props)
     source = adapters.read_text()
-    classes_found = re.findall(r'class (Owned\w+251) final',source)
+    classes_found = re.findall(r'class (Owned\w+251)(?: final)?\s*:\s*public\b',source)
     if 'OwnedBuilder251' not in classes_found:
         raise ValueError('expected generated Motif adapter source')
     methods = Counter()
