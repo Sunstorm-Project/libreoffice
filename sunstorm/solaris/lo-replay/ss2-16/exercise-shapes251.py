@@ -114,6 +114,9 @@ class Shapes(tools['Toolbar']):
         return geometry(self.editor(name),kind)
 
     def run_shapes(self):
+        # A newly mapped CDE frame can recenter the pointer over the page.
+        # Move it only after the frame exists. Check every page pixel.
+        self.position(157,217)
         if geometry(self.editor('blank'),'rectangle')!='empty':
             raise ValueError('require a blank page')
         for name,command in [('line','Line'),('ellipse','BasicShapes.ellipse')]:

@@ -134,10 +134,10 @@ int main() {
         for(int i=0;i<3;++i){
             const auto& damage=view.panes[i].damage;
             assert(damage.size()==2);
-            assert(damage[0].x==(rtl?60:69) && damage[0].right==damage[0].x);
+            assert(damage[0].x==(rtl?59:68) && damage[0].right==damage[0].x+2);
             assert(damage[0].y==0 && damage[0].bottom==79);
             assert(damage[1].x==0 && damage[1].right==129);
-            assert(damage[1].y==49 && damage[1].bottom==49);
+            assert(damage[1].y==48 && damage[1].bottom==50);
         }
         assert(view.panes[3].damage.empty());
         view.guides=false;

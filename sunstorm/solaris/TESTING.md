@@ -31682,3 +31682,32 @@ manifest was derived from the same archived 508 profile after reproducing
 the 82-object manifest. Host ASan/UBSan compared original and candidate
 indexed loops, including shortened streams, warnings, padding, 1/4/8-bit
 input, RLE4/8 and both orientations. No target performance credit yet.
+
+### 734 Calc grid and Writer controls, 64 MiB SS2 QEMU, Solaris 2.5.1, 8-bit
+
+Kit 118 at 1cf13b9b4530f29e68da807dbd8807e768aee793 has SHA256SUMS
+digest e438abaa159f00ed4eaf53acf8c90c25f3cac5924a56899987f7185a2ac9a0a9.
+Final manifest 604d89e031585cc1805af45b5ab40eeacae78de8a6f7c8d12f956c25c2bf2f89.
+Only libsclo.so changed across the four variants. Offline verification
+covered 3,260 package files plus tdf120731.odt.
+
+On reopen the first sampled grid was 18.84 host seconds from command
+submission. Numeric cells were complete at 19.11. The preceding sample
+recorded 4,977 user and 832 system ms, 271 major faults and 2,615,296
+guest disk bytes read. Peak process RSS through close was 26,784 KiB.
+Wall time includes the launcher and guest scheduling. No speedup inferred.
+
+Two separate runs preserved 21 and formula result 42 through save/reopen.
+Both failed the final guide check. All twelve unrelated vertical lines,
+41 horizontal probes and numeric ink stayed present after entry text
+appeared. Comparing x=36..1099, y=152..814 in 733 grid-20.569 and 734
+grid-14.874 isolates 41 changed pixels at x=610, y=165+16*i, i=0..40.
+The one-pixel redraw overwrote every crossing (333 dark pixels instead
+of 317). The follow-up expands the clip one pixel on either side within
+the pane. Host sanitizer geometry checks passed. Keep the 317 gate for
+the next build. Later actions in both sequences remain untested.
+
+Writer reached Character and cancelled twice. The ledger has effects
+for two Writer menu entries, three Writer toolbar entries and one Calc
+toolbar entry, plus one cancelled Writer button. Draw's initial empty
+canvas probe included the pointer. Park it before the probe next run.

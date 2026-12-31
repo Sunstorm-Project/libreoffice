@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 734. Only the Calc grid guide invalidation differs from 733.
+    ('e438abaa159f00ed4eaf53acf8c90c25f3cac5924a56899987f7185a2ac9a0a9',
+     '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',
+     'ec176621efcddc6fc271f2e0936a71af742e71cd0dffc611e08ade1887aba756'):
+        'bb84ae9f4f099de15dd2ccfdd5ba48ce55e6c9be12ba61288bf5490d532a11b6',
     # 733. Calc grid damage, toolbar keys, property array and iterator key reuse.
     ('5ee2ce68080257c16f1c1151053a39d4ac7c377ca85a2512182e61c261845d93',
      '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',

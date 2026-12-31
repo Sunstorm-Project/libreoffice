@@ -126,7 +126,13 @@ after = """            // ScDocShell::PostPaint combines disjoint ranges into on
                             continue;
                         const auto x = data.GetScrPos(col + 1, top, pos).X() - sign;
                         if (x >= 0 && x < size.Width())
-                            pane->Invalidate(pane->PixelToLogic(tools::Rectangle(x, 0, x, size.Height()-1)));
+                        {
+                            // Include the crossing strokes. A one-pixel clip loses
+                            // horizontal grid lines at dashed break intersections.
+                            const auto first = x > 0 ? x - 1 : x;
+                            const auto last = x + 1 < size.Width() ? x + 1 : x;
+                            pane->Invalidate(pane->PixelToLogic(tools::Rectangle(first, 0, last, size.Height()-1)));
+                        }
                     }
                     for (auto row : changedRows)
                     {
@@ -134,7 +140,11 @@ after = """            // ScDocShell::PostPaint combines disjoint ranges into on
                             continue;
                         const auto y = data.GetScrPos(left, row + 1, pos).Y() - 1;
                         if (y >= 0 && y < size.Height())
-                            pane->Invalidate(pane->PixelToLogic(tools::Rectangle(0, y, size.Width()-1, y)));
+                        {
+                            const auto first = y > 0 ? y - 1 : y;
+                            const auto last = y + 1 < size.Height() ? y + 1 : y;
+                            pane->Invalidate(pane->PixelToLogic(tools::Rectangle(0, first, size.Width()-1, last)));
+                        }
                     }
                 });
             }"""
