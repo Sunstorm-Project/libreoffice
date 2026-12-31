@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 742. Toolbar font and style selectors. Unchanged desktop and providers.
+    ('8fc43c560f5b6de4c225850a3eefb78e10858c71c04e6e1ecb0a4a56ef68b6d4',
+     'cbcf898ec6d959016f4dc46e56d59ae002fcc7cb7549691f0d4438e0e369bce3',
+     '927c20ab5ef7d8dd3a1eeb917eb2fb2b1eaeb4e7f2d1e453739a823da53957e1'):
+        '028121c60fb0bf7a25efe5d324fe8c712c7b5b5a0030a44495ca865debf7d3ca',
     # 741. Motif cascades, native chooser and shared form controls.
     ('cfe56087ce2fc58077d62f6249e75a7240ccf2d823021f31d81c1c320c7e796a',
      'cbcf898ec6d959016f4dc46e56d59ae002fcc7cb7549691f0d4438e0e369bce3',

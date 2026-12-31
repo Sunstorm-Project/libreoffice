@@ -129,8 +129,29 @@ class MenuFormatting(fmt['Formatting']):
 
     def routing_evidence(self,case):
         return tuple(case+suffix+'.png' for suffix in
-                     ('-target','-pressed','-parent','-cascade','-armed','-initial')
+                     ('-target','-pressed','-parent-first','-parent','-cascade-first','-cascade','-armed','-initial')
                      if (self.folder/(case+suffix+'.png')).is_file())
+
+    def wait_for_pane(self,name,locate):
+        # Opening a pane can require command-state updates in the editor.
+        # Observe one gesture. Never replay the key, click or pointer move.
+        start=time.monotonic()
+        first=True
+        while True:
+            frame=self.shot(name)
+            if first:
+                frame.save(self.folder/(name+'-first.png'))
+                first=False
+            try:
+                point=locate(frame)
+            except ValueError:
+                if time.monotonic()-start>=12:
+                    print(name,'pane timeout',time.monotonic()-start,flush=True)
+                    raise
+                time.sleep(.25)
+            else:
+                print(name,'pane observed',time.monotonic()-start,flush=True)
+                return point
 
     def move(self,x,y):
         while x or y:
@@ -153,10 +174,10 @@ class MenuFormatting(fmt['Formatting']):
         if tools['words'](before,(5,29,700,52)).split()[:5]!=['File','Edit','View','Insert','Format']:
             raise ValueError('unexpected menu headings')
         if self.gesture=='mnemonic':
-            self.send('sendkey alt-o',2)
-            parent_point(self.app,parent,self.shot(case+'-parent'))
-            self.send('sendkey '+parent_keys[parent],2)
-            leaf_point(self.app,parent,cmd,self.shot(case+'-cascade'))
+            self.send('sendkey alt-o',.25)
+            self.wait_for_pane(case+'-parent',lambda frame:parent_point(self.app,parent,frame))
+            self.send('sendkey '+parent_keys[parent],.25)
+            self.wait_for_pane(case+'-cascade',lambda frame:leaf_point(self.app,parent,cmd,frame))
             self.send('sendkey '+leaf_keys[cmd],1)
         elif self.gesture=='drag':
             self.position(229,41)
@@ -193,9 +214,7 @@ class MenuFormatting(fmt['Formatting']):
             self.editor(case+'-after')
 
     def navigate(self,case,parent,cmd):
-        time.sleep(1)
-        root=self.shot(case+'-parent')
-        x,y=parent_point(self.app,parent,root)
+        x,y=self.wait_for_pane(case+'-parent',lambda frame:parent_point(self.app,parent,frame))
         self.move(x-229,y-41)
         # Never click to rescue a failed hover or press-drag gesture.
         if self.gesture=='click':
@@ -203,10 +222,7 @@ class MenuFormatting(fmt['Formatting']):
                 self.send('mouse_button 1')
             finally:
                 self.send('mouse_button 0',2)
-        else:
-            time.sleep(2)
-        cascade=self.shot(case+'-cascade')
-        tx,ty=leaf_point(self.app,parent,cmd,cascade)
+        tx,ty=self.wait_for_pane(case+'-cascade',lambda frame:leaf_point(self.app,parent,cmd,frame))
         self.move(tx-x,0)
         self.move(0,ty-y)
         self.shot(case+'-armed')

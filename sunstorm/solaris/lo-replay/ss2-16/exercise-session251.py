@@ -17,6 +17,11 @@ extensions = dict(writer='odt', calc='ods', draw='odg')
 
 
 def plan(app):
+    # Exercise the active native controls before longer formatting groups.
+    if app == 'writer':
+        yield 'character', 'font-effects', ['--reset']
+    if app in ('writer','calc'):
+        yield 'selectors', 'toolbar-choice', [app]
     yield 'save', 'query-save', [app, 'save']
     yield 'discard', 'query-save', [app, 'discard']
     yield 'document', 'documents', [app, '--toolbar-keys']
@@ -27,9 +32,6 @@ def plan(app):
         yield 'reverse', 'reverse', [app]
         yield 'drag', 'format-menu', [app, '--gesture', 'drag', '--effects']
         yield 'mnemonic', 'format-menu', [app, '--gesture', 'mnemonic']
-        if app == 'writer':
-            yield 'character', 'font-effects', ['--reset']
-        yield 'selectors', 'toolbar-choice', [app]
 
 
 def verify(folder, app, case):
