@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 731. Batched property reads, system break keys and passive toolbars.
+    ('614825d64cab1a9834e87a2944a664936c27587cd2d4e64df8ad138835619a4a',
+     '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',
+     'ec176621efcddc6fc271f2e0936a71af742e71cd0dffc611e08ade1887aba756'):
+        '5a3a6043a44fde7de261e01de9e517d13e449a72e279788fbc8ab134546b3429',
     # 730. Native pane layout, dialog repaint and toolbar key propagation.
     ('065458bd0be249445cde85fbde837ace3304b47e1e6567d3900afe3cdc4ad5b8',
      '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',

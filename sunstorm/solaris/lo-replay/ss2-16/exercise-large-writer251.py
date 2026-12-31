@@ -32,7 +32,13 @@ def paragraphs(data):
 
 
 def inserted(frame):
-    lines = docs['words'](frame, (166,234,475,302)).strip().splitlines()
+    # Ctrl+Home can leave the two-pixel caret immediately before the
+    # first digit. Exclude only that column pair on this fixed SS2 page.
+    # The two ODT archive checks still require the entire exact paragraph.
+    caret = all(sum(frame.getpixel((x,y))[0] < 100 for y in range(242,267)) == 20
+                for x in (176,177))
+    left = 178 if caret else 166
+    lines = docs['words'](frame, (left,234,475,302)).strip().splitlines()
     return (len(lines) >= 2 and lines[0].strip() == '12345'
             and 'Lorem ipsum' in lines[1])
 

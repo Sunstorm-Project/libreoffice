@@ -31407,3 +31407,65 @@ Writer results, independent of physical hardware qualification
   With the pointer on the page these keys selected the first line.
   Over Copy and Paste, even Ctrl+End left that selection unchanged.
   The toolbar ancestor change alone is insufficient.
+
+### 731. Combined property, cursor, locale and toolbar pass
+
+Kit 115 at 7c856360d used kit 114 placement. The 3,260-file manifest
+is 5bedcc7dff930543609f2472122a546a0a8d83442a1aaaeee37dbd0ea7fc8a1b.
+Only libswlo.so, libsclo.so, libi18npoollo.so and libvclplug_genlo.so
+changed in all four package stages. The desktop objects and all provider
+program files were identical. Both provider ownership reports matched
+after substituting the compiler scratch path. The installed test image
+also included the upstream tdf120731.odt from 728. Offline UFS verification
+covered all 3,261 files. Host checks included check-export-batches251.py,
+check-scroll-input251.py, form, panel layout, native paint and icon upload.
+
+Run the two independent profiles as in 729, with --calls PATH on
+save-profile251.py to retain direct SPARC CALL sites, and callers251.py
+PATH IMAGE OBJECT... to identify candidates in stripped images. Use the
+matching control or trial objects from work/odf and the Unicode iterator
+from work/startup/documents/linked/locales. Only direct calls followed by
+a delay slot at block end are counted. The output records block weights,
+not time, and excludes indirect calls. For the old profile, adding the
+call report reproduced the existing summary byte for byte. The top three
+property search sites matched the paragraph reader (373,828), cursor state
+helper (191,071) and text portion reader (189,760). The same paragraph
+state path constructed SwPosition and SwPaM 373,828 times each. These
+counts overlap. No counts from this workload are attributed to Calc or Draw.
+
+On 64 MiB Solaris 2.5.1 QEMU SS2 with CDE, 8-bit X and a 4 MiB/s cap,
+the instrumented and sampled guests overlapped, as in 729. One pair per
+build, no hardware times. The direct calls to SfxItemPropertyMap::getByName
+agreed with the block entries at its first address on both builds.
+The new code still verifies the property name and searches on hint misses.
+
+| Writer save observation | 729 | 731 |
+| --- | ---: | ---: |
+| General property search entries | 785,094 | 31,810 |
+| Blocks in that function | 127,990,437 | 4,609,361 |
+| Whole guest block entries | 1,438,922,829 | 772,739,727 |
+| Save to visible page, seconds | 91.85 | 25.36 |
+| Interior sample window, seconds | 91 | 25 |
+| Writer user CPU seconds inside | 88.770 | 22.988 |
+| Major faults inside | 0 | 249 |
+| Whole guest bytes read during save | 27,648 | 1,720,320 |
+
+The CPU reduction covers the combined changes. Paging increased. Neither
+run isolates individual changes. Both 731 saves preserved all 1,105 old
+paragraphs and inserted 12345 at the start. Both files were unchanged
+after reopening. Across the four saves, content.xml matched after removing
+revision IDs and soft page break markers. All had 125 markers, with
+positions varying even between the two baseline runs. Do not infer
+identical pagination. The 731 reopen OCR took 82 and 89 seconds to accept
+the page. The visible insertion caret could read as a bracket. The later
+caret-aware check accepted edited and reopened captures and rejected the
+original start and end in all four sets. No improved reopen time claimed.
+
+exercise-documents251.py passed the Calc 21/formula 42 and Draw rectangle
+edit, toolbar Save, archive verification and byte-identical reopen checks.
+exercise-clipboard251.py still failed before Copy after Cut and Paste.
+On that running editor, xwininfo -root -tree and -events -id on the
+toolbar ancestry showed KeyPress and KeyRelease on the intervening XmForm
+and editor, absent on the bulletin board and shell. None blocked key
+propagation. Moving initial event masking past gadget management did not
+prevent the form subscribing again. Keep this failure open.
