@@ -32339,3 +32339,44 @@ rows with unchanged guards. Calc border color requires an existing border
 fixture and remains outside these cases. The host model contains 23,741
 occurrences. The model and plugin ABI checks give no guest or hardware
 credit. Verify the initially insensitive Apply caption in the 8-bit guest.
+
+### Native toolbar popup inventory and cross-build
+
+Run these commands from media251. Set SST251_UI_SOURCE to the pinned
+upstream source, pkg to the installed libreoffice directory, icons to
+kit138/icons and out to a fresh private output directory.
+
+```sh
+export SST251_UI_SOURCE SST251_ADAPTERS_ONLY=1
+cfg="$pkg/share/config/soffice.cfg"
+python3 -IB owned251.py "$out"
+script="$PWD/weld-inventory251.py"
+(cd "$out" && python3 -IB "$script")
+python3 -IB ../ss2-16/motif-sweep251.py "$cfg" "$out" "$icons/toolbar251.json" "$SST251_UI_SOURCE" >"$out/inventory.json"
+python3 -IB check-icon-upload251.py "$icons" --all-tools
+python3 -IB ../ss2-16/check-palette251.py "$pkg" "$SST251_UI_SOURCE" "$icons/toolbar251.json"
+```
+
+The installed tree has 1,109 forms with 50,462 objects and 72 classes.
+The generated source has 3,067 overrides. All 39 builder factories have
+local routes. There are 373 overrides with failure paths and one constant
+hover result. Review those in caller context. An absent model literal can
+also indicate upstream parser handling or a non-widget object. Alternate
+notebook bars and optional forms remain in the resource inventory.
+
+The 23,741 control occurrences include 193 compiled toolbar buttons.
+Previously the panel sent controller commands through generic dispatch
+without the controller's popup. Generate the en-US records in
+toolbar-choice251.inc with ss2-16/palette251.py using the same three
+arguments as check-palette251.py except that the first is cfg. The 18
+definitions link 20 parent occurrences to 252 child occurrences. Writer
+has 11 field and 25 shape entries, Calc has 32 row and column entries
+and Draw has 184 entries. Keep each source occurrence in the ledger.
+The host harness checks packed data in the plugin and runs the callback
+code with simulated Xt operations under address and undefined behavior
+sanitizers. It checks selection, posting failure and cancellation. It
+cannot establish sensitivity, popup placement, focus or document effects.
+
+The 3,261-file local cross-build changed only libvclplug_genlo.so
+in all four package comparisons. The staged plugin grew from 570,636
+to 583,844 bytes. No runtime memory, QEMU or hardware credit is implied.

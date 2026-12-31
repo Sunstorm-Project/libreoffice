@@ -216,7 +216,7 @@ static void position_tools251(struct toolbar_layout251 *layout) {
     free_layout251(layout);
     if(layout->count && !managed) XtManageChildren(layout->kids,layout->count);
 }
-extern void native_command251(void *,const char *);
+extern void native_command251(void *,const char *,void *);
 extern void native_release_tools251(void *);
 struct toolbar251 {
     Widget parent;
@@ -232,7 +232,7 @@ static void drop_tools251(Widget w,XtPointer data,XtPointer unused) {
 static void run_tool251(Widget w,XtPointer data,XtPointer unused) {
     struct toolbar251 *t=NULL;
     XtVaGetValues(XtParent(w),XmNuserData,&t,NULL);
-    if(t) native_command251(t->owner,(const char*)data);
+    if(t) native_command251(t->owner,(const char*)data,w);
 }
 __attribute__((visibility("hidden")))
 void *native_tools251(Widget parent,void *owner) {
@@ -378,6 +378,54 @@ int native_context251(Window parent,int x,int y,void *menu,void (*populate)(void
     XtRemoveCallback(pane,XmNunmapCallback,context_unmap251,(XtPointer)&closed);
     XtDestroyWidget(shell);
     return closed?0:-1;
+}
+/* Toolbar controllers use the same posting and cancellation lifecycle
+   as context menus. A selection is a pointer into immutable panel data.
+   Do not dispatch inside Xt or keep a pointer to a toolbar after unmap. */
+struct palette_pick251 { const char *rows,*selection; };
+static void pick_tool251(Widget w,XtPointer data,XtPointer call) {
+    struct palette_pick251 *pick=(struct palette_pick251*)data;
+    XtVaGetValues(w,XmNuserData,&pick->selection,NULL);
+}
+static void populate_tools251(void *data,void *target) {
+    struct palette_pick251 *pick=(struct palette_pick251*)data;
+    const char *row=pick->rows;
+    Widget pane=(Widget)target;
+    int count=0;
+    while(*row) {
+        Widget button;
+        const char *label;
+        XmString text;
+        if(*row=='|') {
+            ++row;
+            if(count) {
+                XtCreateWidget("sep",xmSeparatorGadgetClass,pane,NULL,0);
+                ++count;
+            }
+        }
+        label=row+strlen(row)+1;
+        text=XmStringCreateLocalized((char*)label);
+        button=XtVaCreateWidget("toolChoice",xmPushButtonGadgetClass,pane,
+            XmNlabelString,text,XmNuserData,(XtPointer)row,NULL);
+        XmStringFree(text);
+        XtAddCallback(button,XmNactivateCallback,pick_tool251,(XtPointer)pick);
+        ++count;
+        row=label+strlen(label)+1;
+    }
+    if(count>18) XtVaSetValues(pane,XmNpacking,XmPACK_COLUMN,
+                               XmNnumColumns,1+(count-1)/18,NULL);
+}
+__attribute__((visibility("hidden")))
+int native_palette251(void *anchor,const char *rows,const char **selected) {
+    Widget button=(Widget)anchor;
+    Position x=0,y=0;
+    Dimension h=0;
+    struct palette_pick251 pick={rows,NULL};
+    int status;
+    XtVaGetValues(button,XmNx,&x,XmNy,&y,XmNheight,&h,NULL);
+    status=native_context251(XtWindow(XtParent(button)),x,y+h,&pick,populate_tools251);
+    *selected=pick.selection;
+    return status;
 }
 int native_focus(Widget menu, XKeyEvent *key) {
     XEvent event;

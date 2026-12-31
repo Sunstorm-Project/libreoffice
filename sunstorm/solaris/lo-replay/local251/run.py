@@ -61,7 +61,7 @@ def inputs():
         name = name.removeprefix('sunstorm/solaris/lo-replay/')
         p = here.parent/name
         if name.startswith(('local251/', 'ss2-16/')) or name in (
-                'media251/provider-stage251.py','replay.sh','replay-source.sha256'):
+                'media251/provider-stage251.py','media251/check-icon-upload251.py','replay.sh','replay-source.sha256'):
             continue
         if not (p.parent == media and p.is_file() and not p.is_symlink() and
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',

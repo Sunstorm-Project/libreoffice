@@ -23,6 +23,8 @@ void* native_create(unsigned,void**,void**);
 int native_place(void*,unsigned long,int,int,unsigned,void*,void*);
 __attribute__((visibility("hidden")))
 void* native_tools251(void*,void*);
+__attribute__((visibility("hidden")))
+int native_palette251(void*,const char*,const char**);
 int native_tool(void*,const char*,int,int,const char*);
 void native_destroy(void*);
 void *native_strip(void**);
@@ -83,7 +85,7 @@ struct MenuRows251 {
         return &row;
     }
 };
-struct Panel { void* key; void* shell; MenuBar* root; unsigned long parent; void *menu,*tools; int width,height; void *strip,*box; int sx,sy,sw,sh,dockWidth; };
+struct Panel { void* key; void* shell; MenuBar* root; unsigned long parent; void *menu,*tools; int width,height; void *strip,*box; int sx,sy,sw,sh,dockWidth; const Tool251* buttons; };
 std::vector<Panel> panels;
 using Visible251=bool(*)(const Menu*,sal_uInt16);
 Visible251 visible251=nullptr;
@@ -212,7 +214,7 @@ extern "C" void native_activate(void *ptr) {
 }
 extern "C" void native_release_tools251(void *ptr) { delete static_cast<VclPtr<Menu>*>(ptr); }
 #include "toolbar-choice251.inc"
-extern "C" void native_command251(void *ptr,const char *command) {
+extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
     // Dispatch may destroy the shell and release the toolbar's owner.
     // Trace the attempt separately from any observed document change.
     if(std::getenv("SST251_MENU_TRACE"))
@@ -220,7 +222,34 @@ extern "C" void native_command251(void *ptr,const char *command) {
     auto root=*static_cast<VclPtr<Menu>*>(ptr);
     if(root->isDisposed() || (context251 && root.get()==context251->root)) return;
     try {
-        const auto url=OUString::createFromAscii(command);
+        auto url=OUString::createFromAscii(command);
+        const Tool251* tools=nullptr;
+        for(const auto& panel:panels)
+            if(panel.root==root.get()) { tools=panel.buttons; break; }
+        if(!tools) return;
+        if(const char* records=palette251(tools,url)) {
+            auto desktop=css::frame::Desktop::create(comphelper::getProcessComponentContext());
+            auto frame=desktop->getActiveFrame();
+            if(!frame.is()) { fprintf(stderr,"No frame for toolbar %s\n",command); return; }
+            auto controller=frame->getController();
+            if(!controller.is()) { fprintf(stderr,"No controller for toolbar %s\n",command); return; }
+            const char* selected=nullptr;
+            if(native_palette251(anchor,records,&selected)<0) {
+                fprintf(stderr,"Motif popup failed for toolbar %s\n",command);
+                return;
+            }
+            if(!selected) return;
+            if(root->isDisposed() || desktop->getActiveFrame()!=frame ||
+               frame->getController()!=controller ||
+               std::none_of(panels.begin(),panels.end(),[&](const Panel& p){return p.root==root.get();})) {
+                fprintf(stderr,"Toolbar target changed during selection %s\n",command);
+                return;
+            }
+            if(std::getenv("SST251_MENU_TRACE"))
+                fprintf(stderr,"toolbar selection parent=%s command=%s\n",command,selected);
+            command=selected;
+            url=OUString::createFromAscii(selected);
+        }
         const char* colorTitle=documentColor251(url);
         const bool parameterized=colorTitle || url==u".uno:LineWidth" ||
                                  url==u".uno:StyleApply" || url==u".uno:CharFontName" ||
@@ -291,7 +320,7 @@ int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
         native_destroy(shell);
         return 0;
     }
-    panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0});
+    panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0,buttons});
     fprintf(stderr,"Motif panel width=%d height=%d menus=%u tools=%u\n",width,height,bar->GetItemCount(),n);
     return height;
 }

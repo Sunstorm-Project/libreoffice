@@ -123,7 +123,8 @@ void native_release_tools251(void *ptr) {
     assert(ptr==&called);
     ++released;
 }
-void native_command251(void *ptr,const char *cmd) {
+void native_command251(void *ptr,const char *cmd,void *anchor) {
+    assert(anchor==&gadget);
     struct node *parent=gadget.parent;
     assert(ptr==&called && !strcmp(cmd,expected));
     ++called;
