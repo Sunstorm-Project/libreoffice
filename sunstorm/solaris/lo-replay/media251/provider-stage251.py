@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 727. File chooser response handlers and single-byte metric spin displays.
+    ('395ea5f09b37b1a208001ac24bce01c3c37ace1447c12286693bcf819e61a0be',
+     '5e86af7f34a5bc7aa1202fb46ed69be07e15453ef1d59efd61f9c1b35ff8328e',
+     '09c76a8f7807c92bf54925e28f0c4569f3667d467b201d600ac3c1ddf5b2f02e'):
+        '0a6c4cad99d53a71c208d2c5f94fbd2c1aa4741823f9cdf1f4232b1d9dff1b5c',
     # 723. Matched Xt embedded panels, popover content role and flat CDE art.
     ('6e0c7d3861c6a070f958975d51b38ffcd2c1098ddfec6c6ed0f27e1e749fdbe1',
      'b60e5ea51d7ce53699908f3286b4a5b71ea9070145fc9e39926fd56813560fa6',

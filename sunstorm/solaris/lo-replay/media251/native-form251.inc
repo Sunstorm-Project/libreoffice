@@ -436,6 +436,12 @@ static void drop_form251(void *ptr) {
     live_form251=active251?&active251->f:NULL;
     close_form251(s);
 }
+static struct form_session251 *reject_form251(struct form_session251 *s,const char *stage,int row) {
+    int kind=row>=0 && row<s->f.count?s->f.items[row].kind:-1;
+    fprintf(stderr,"weld251 native form stage=%s row=%d kind=%d\n",stage,row,kind);
+    retire_form251(s);
+    return NULL;
+}
 static struct form_session251 *make_form251(unsigned long parent,const char *title,
         struct item251 *items,int fields,int count,int def,int cancel,change251 change,void *model,struct layout251 *layout) {
     struct form_session251 *s;
@@ -484,28 +490,28 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         column=root;
         if(layout && i<fields && layout[i].parent>=0) {
             int parent_index=layout[i].parent;
-            if(parent_index>=i) { retire_form251(s); return NULL; }
+            if(parent_index>=i) { return reject_form251(s,"parent order",i); }
             column=f->widgets[parent_index];
             if(XmIsFrame(column) && layout[i].frame!=2) {
                 column=XtNameToWidget(column,"work");
-                if(!column) {retire_form251(s);return NULL;}
+                if(!column) {return reject_form251(s,"frame work area",i);}
             }
         }
         if (i<fields) { binds[i].form=f; binds[i].index=i; }
         if(a->kind==TOOLHOST251) {
             if(!layout || i>=fields || layout[i].parent<0 || items[layout[i].parent].kind!=TOOLS251 ||
                !(f->widgets[i]=tool_host251(column,layout[i].value))) {
-                retire_form251(s);return NULL;
+                return reject_form251(s,"tool host",i);
             }
             continue;
         }
         if(a->kind==SEPARATOR251) {
             Arg sep[2];
-            if(!layout) {retire_form251(s);return NULL;}
+            if(!layout) {return reject_form251(s,"separator layout",i);}
             XtSetArg(sep[0],XmNorientation,layout[i].vertical?XmVERTICAL:XmHORIZONTAL);
             XtSetArg(sep[1],XmNtraversalOn,False);
             w=XmCreateSeparator(column,"separator",sep,2);
-            if(!w) {retire_form251(s);return NULL;}
+            if(!w) {return reject_form251(s,"separator widget",i);}
             XtManageChild(w);
             f->widgets[i]=w;
             XtSetSensitive(w,a->enabled);
@@ -568,7 +574,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
                     XmNorientation,layout[i].vertical?XmVERTICAL:XmHORIZONTAL,NULL);
             }
             if(!build_commands251(pane,layout[i].commands,a->length,form_change251,(XtPointer)&binds[i])) {
-                retire_form251(s);return NULL;
+                return reject_form251(s,"commands",i);
             }
             f->widgets[i]=w;
             XtSetSensitive(w,a->enabled);
@@ -674,7 +680,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
             XtSetArg(args[1],XmNselectionPolicy,XmBROWSE_SELECT);
             XtSetArg(args[2],XmNlistSizePolicy,XmCONSTANT);
             w=XmCreateScrolledList(column,"choices",args,3);
-            if(!fill_rows251(w,layout?layout+i:NULL,a,binds+i,0)) {retire_form251(s);return NULL;}
+            if(!fill_rows251(w,layout?layout+i:NULL,a,binds+i,0)) {return reject_form251(s,"list rows",i);}
             sync_selection251(w,layout?layout[i].selection:NULL,a->length,a->checked);
             if(a->checked>=visible) XmListSetBottomPos(w,a->checked+1);
             if(layout) {
@@ -725,20 +731,20 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         struct widgetops251 *ops=layout[i].ops;
         if(!ops) continue;
         bind_widget251(f->widgets[i],ops,popup,f);
-        if(ops->local && (!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL))) {retire_form251(s);return NULL;}
-        if(ops->icon && (!ops->op || !ops->op(ops->handle,ICON251,NULL))) {retire_form251(s);return NULL;}
-        if(ops->style && (!ops->op || !ops->op(ops->handle,STYLE251,NULL))) {retire_form251(s);return NULL;}
+        if(ops->local && (!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL))) {return reject_form251(s,"local events",i);}
+        if(ops->icon && (!ops->op || !ops->op(ops->handle,ICON251,NULL))) {return reject_form251(s,"icon",i);}
+        if(ops->style && (!ops->op || !ops->op(ops->handle,STYLE251,NULL))) {return reject_form251(s,"style",i);}
         if(ops->edit && ops->op) {
             ops->op(ops->handle,EDITCONFIG251,NULL);
-            if(ops->edit->align && !ops->op(ops->handle,ALIGNFIELD251,NULL)) {retire_form251(s);return NULL;}
+            if(ops->edit->align && !ops->op(ops->handle,ALIGNFIELD251,NULL)) {return reject_form251(s,"alignment",i);}
         }
         if(ops->focus && ops->canFocus!=0) focus=f->widgets[i];
         else if(focus==f->widgets[i] && ops->canFocus==0) focus=NULL;
     }
     if(layout) {
-        if(!group_sizes251(f)) {retire_form251(s);return NULL;}
+        if(!group_sizes251(f)) {return reject_form251(s,"size groups",-1);}
         for(i=fields-1;i>=0;--i) if(items[i].kind==GRID251 && !arrange_grid251(f,i)) {
-            retire_form251(s);return NULL;
+            return reject_form251(s,"grid",i);
         }
     }
     s->popup=popup;s->board=board;
@@ -759,14 +765,14 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     if(s->window) {
         struct widgetops251 *ops=s->window->ops;
         bind_widget251(board,ops,0,f);
-        if(ops && ops->local && (!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL))) {retire_form251(s);return NULL;}
+        if(ops && ops->local && (!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL))) {return reject_form251(s,"local events after layout",i);}
         XtVaSetValues(shell,XtNallowShellResize,True,NULL);
     }
     if(popup && layout[count].ops && layout[count].ops->local) {
         struct widgetops251 *ops=layout[count].ops;
         s->popupOps=ops;
         bind_widget251(board,ops,1,f);
-        if(!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL)) {retire_form251(s);return NULL;}
+        if(!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL)) {return reject_form251(s,"window events",-1);}
     }
     if(viewport) {
         Dimension bw,bh;
@@ -779,7 +785,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
             XtVaSetValues(buttons,XmNnumColumns,rows,NULL);
             XtVaGetValues(buttons,XmNwidth,&bw,XmNheight,&bh,NULL);
         }
-        if(sw<=32 || sh<=bh+80 || bw>sw-16) {retire_form251(s);return NULL;}
+        if(sw<=32 || sh<=bh+80 || bw>sw-16) {return reject_form251(s,"action geometry",-1);}
         XtVaGetValues(root,XmNwidth,&width,XmNheight,&height,NULL);
         {
             XtWidgetGeometry wanted;
@@ -805,32 +811,32 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         XWindowAttributes a;
         v->session=s;v->invoke=invoke_window251;v->xid=XtWindow(shell);v->display=display;
         v->screen=XScreenNumberOfScreen(XtScreen(shell));
-        if(!XGetWindowAttributes(display,v->xid,&a)) { retire_form251(s);return NULL; }
+        if(!XGetWindowAttributes(display,v->xid,&a)) { return reject_form251(s,"window attributes",-1); }
         v->visual=a.visual;
         if(v->ops && v->ops->target && (!v->ops->op || !v->ops->op(v->ops->handle,ATTACHDROP251,NULL))) {
-            retire_form251(s);return NULL;
+            return reject_form251(s,"window drop target",-1);
         }
-        if((v->width>0 || v->height>0) && !invoke_window251(s,WSIZE251)) { retire_form251(s);return NULL; }
+        if((v->width>0 || v->height>0) && !invoke_window251(s,WSIZE251)) { return reject_form251(s,"window size",-1); }
     }
     if(layout) for(i=0;i<count;i++) {
         struct widgetops251 *ops=layout[i].ops;
         if(ops && ops->target && (!ops->op || !ops->op(ops->handle,ATTACHDROP251,NULL))) {
-            retire_form251(s);return NULL;
+            return reject_form251(s,"widget drop target",i);
         }
         if(ops && ops->axes && ops->op) {
             int axis;
             for(axis=0;axis<2;axis++) if(ops->axes[axis].mask && !ops->op(ops->handle,WRITEAXIS251,&axis)) {
-                retire_form251(s);return NULL;
+                return reject_form251(s,"scroll axis",i);
             }
         }
         if(ops && ops->busy && ops->op) ops->op(ops->handle,APPLY251,NULL);
     }
     XtVaGetValues(shell,XmNwidth,&width,XmNheight,&height,NULL);
     sw=WidthOfScreen(XtScreen(shell)); sh=HeightOfScreen(XtScreen(shell));
-    if (width+16>sw || height+48>sh) { retire_form251(s); return NULL; }
+    if (width+16>sw || height+48>sh) { return reject_form251(s,"screen bounds",-1); }
     if(popup) place_popup251(shell,parent,layout[count].width,layout[count].height,width,height,sw,sh);
     else if(s->window) {
-        if(!invoke_window251(s,WPLACE251)) {retire_form251(s);return NULL;}
+        if(!invoke_window251(s,WPLACE251)) {return reject_form251(s,"placement",-1);}
         if(!s->window->resizable)
             XtVaSetValues(shell,XtNminWidth,width,XtNmaxWidth,width,XtNminHeight,height,XtNmaxHeight,height,NULL);
     } else XtVaSetValues(shell,XtNx,(sw-width)/2,XtNy,(sh-height)/2,NULL);

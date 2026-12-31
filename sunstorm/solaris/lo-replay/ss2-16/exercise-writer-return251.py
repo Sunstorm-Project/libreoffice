@@ -11,7 +11,7 @@ docs = runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
 
 
 class ReturnTrial(docs['Documents']):
-    def trial(self, scroll):
+    def trial(self, scroll, park):
         base = '/var/tmp/rt' + secrets.token_hex(4)
         target = base + '/sample.odt'
         self.open_file('initial', 'mkdir ' + base + ' && cp /mnt/blank.odt ' + target +
@@ -20,7 +20,10 @@ class ReturnTrial(docs['Documents']):
         for key in '12345':
             self.send('sendkey ' + key, .2)
         time.sleep(2)
-        self.editor('first')
+        first = self.editor('first')
+        region = (252,219,490,301)
+        if '12345' not in docs['words'](first, region):
+            raise ValueError('initial digits missing')
         if scroll:
             self.position(1138,333)
             for delta in (55,-55):
@@ -30,7 +33,13 @@ class ReturnTrial(docs['Documents']):
                         self.send('mouse_move 0 ' + str(delta), .45)
                 finally:
                     self.send('mouse_button 0', 1)
-                self.editor('drag' + str(delta))
+                frame = self.editor('drag' + str(delta))
+                if ('12345' in docs['words'](frame, region)) != (delta < 0):
+                    raise ValueError('text did not move out of view and back')
+        if park == 'bar' and not scroll:
+            self.position(1138,333)
+        elif park == 'page':
+            self.position(415,345)
         start = time.monotonic()
         self.send('sendkey ret', .1)
         self.shot('return')
@@ -43,10 +52,13 @@ class ReturnTrial(docs['Documents']):
             stamp = time.monotonic() - start
             frame = self.shot('delay' + str(delay))
             frames.append((stamp,frame))
-        observations = [(round(stamp,3),docs['words'](frame,(252,219,490,301)).strip())
+        observations = [(round(stamp,3),docs['words'](frame,region).strip())
                         for stamp,frame in frames]
         (self.folder/'timing.json').write_text(json.dumps(dict(
-            after_keys=end-start, observations=observations))+'\n')
+            scroll=scroll, pointer=park, after_keys=end-start, observations=observations))+'\n')
+        # Preserve the failed paint above. Send the save shortcut from a
+        # fixed point so a misrouted keystroke cannot also mask the archive.
+        self.position(157,217)
         self.editor('before-save')
         self.send('sendkey ctrl-s', 12)
         saved = self.close_file('saved')
@@ -59,8 +71,9 @@ if __name__ == '__main__':
     for name in ('vm','output','icons'):
         parser.add_argument(name,type=Path)
     parser.add_argument('--scroll',action='store_true')
+    parser.add_argument('--park',choices=['bar','page'])
     args = parser.parse_args()
     desk = ReturnTrial(args.vm,'writer',args.output)
     with desk.monitor:
         desk.icons = args.icons
-        desk.trial(args.scroll)
+        desk.trial(args.scroll,args.park or ('bar' if args.scroll else 'page'))

@@ -161,7 +161,9 @@ print("Native masks, partial paints, caption layout, batch lifetime and failure 
 model = (root/'owned251.hxx').read_text()
 adapter = (root/'image-owned251.inc').read_text()
 assert 'p.kind=n.type==u"GtkImage"?LABEL251:CANVAS251;' in model
-assert 'if(!p->prepareImage251()) return false;' in model
+assert 'if(!p->prepareImage251()) return reject251("image",p);' in model
+reject = model.split('bool reject251(',1)[1].split('bool prepare()',1)[0]
+assert 'return false;' in reject and reject.count('return ') == 1
 code = r"""
 #include <cassert>
 struct Asset {

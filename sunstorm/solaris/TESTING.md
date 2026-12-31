@@ -31248,3 +31248,48 @@ exercise-documents251.py on an untitled editor for each application. It
 tests opening the chooser and cancelling while preserving an edit twice
 per toolbar command. A chooser result provides no evidence of successful
 file I/O. Both new paths still require runtime verification.
+
+### SS2 727 keyboard routing, document integrity and Motif dialogs
+
+The SPARC cross-build of b0847d541 passed the four integrated staging
+variants. The sole desktop object change from 723 was motif-builder251.o.
+The 3,260-file final manifest SHA-256 was
+a5412bbd315a9b30c01bcbb4d4490a68cd23ddbe9c8566d96859c8f3f2c51b24.
+Verify the UFS test tree separately after adding the pinned 726 fixture.
+These are QEMU SS2 results with 64 MiB and a 4 MiB/s disk cap.
+
+The revised large document test passed. The opening page reported 126
+pages. Ctrl+End and Ctrl+Home reached the two expected regions. The
+new paragraph appeared at the 1.81 second observation. Save progress
+appeared after 0.95 seconds, then the page indicator returned after
+another 71.44 seconds. After reopening, the new text was visible. All
+1,105 original paragraphs were preserved and the returned archive was
+byte-identical to the saved file. Its SHA-256 was
+123798eccbf4aaf75093f3670f9ae88963de698dd7d4818fa3984eae8be7fd80.
+These are application and capture timings in emulation. The direct
+document launch does not exercise a chooser.
+
+For the Return regression use the command from 726 with each combination
+of --park page or --park bar, with and without --scroll, each starting
+from a focused test terminal and a new output directory. The pointer
+is moved before saving to separate loss of input from loss of Ctrl+S.
+Require the two paragraphs on screen and in the archive. With the pointer
+over the page after a drag and return, the second line was present by
+the first 1.317 second observation and the saved paragraphs were 12345
+and 67890. Merely hovering over the bar without a drag lost Return and
+67890, both on screen through 16.327 seconds and in the saved archive.
+The original drag test with Ctrl+S over the bar failed to save and Close
+produced a Save prompt. Cancelling that prompt, alternating the pointer
+between the bar and page and typing digits showed another discrepancy.
+The page still read 12345 although the status line had counted ten
+characters. Saving via the prompt recovered 1234579, 1 and 24 in three
+paragraphs. Keep the post-cancellation paint case separate.
+
+Writer Open and the untitled Save still rejected ExplorerFileDialog.run.
+The Character dialog reached the next operation and aborted measuring
+distancemf in the border page. Neither path passed. Check native frame
+creation and model preparation diagnostics in subsequent builds.
+Run check-metric-display251.py, check-scroll-input251.py and
+check-native-paint251.py before the integrated build. The paint check
+now requires the named image rejection path and verifies that it returns
+false, preserving the prior failure contract.

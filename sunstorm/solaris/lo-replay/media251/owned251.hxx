@@ -270,7 +270,9 @@ struct FormModel251 {
         OString bytes;
         int width=0,height=0;
         const char* pattern=part.ops.style?part.ops.style->pattern:nullptr;
-        if(!extent || !encode(text,bytes) ||
+        if(!controlText251(part,text,bytes))
+            fail251(file,part.id,"Motif text extent encoding");
+        if(!extent ||
            !extent(&measurements,part.ops.handle,part.kind,pattern,bytes.getStr(),&width,&height))
             fail251(file,part.id,"Motif text extent");
         return Size(width,height);
@@ -807,14 +809,18 @@ struct FormModel251 {
         out=OUStringToOString(text,enc);
         return out.indexOf(char(0))<0 && OStringToOUString(out,enc)==text;
     }
-    static bool displayText251(const Part251& p,const OUString& text,OString& bytes) {
-        if(p.kind==CHECK251 && p.mixed) return encode(u"[-] "_ustr+text,bytes);
+    static bool controlText251(const Part251& p,const OUString& text,OString& bytes) {
         // Numeric unit suffixes use typographic primes in Writer. Keep
-        // character offsets identical in the single-byte Motif editor.
+        // character offsets identical in the single-byte Motif editor
+        // and measure the same characters that XmTextField will draw.
         if(p.kind==SPIN251 && !p.mask)
             return encode(text.replace(0x2033, u'"').replace(0x2032, u'\'')
                               .replace(0x00a0, u' ').replace(0x202f, u' '),bytes);
-        if(!p.mask) return encode(text,bytes);
+        return encode(text,bytes);
+    }
+    static bool displayText251(const Part251& p,const OUString& text,OString& bytes) {
+        if(p.kind==CHECK251 && p.mixed) return encode(u"[-] "_ustr+text,bytes);
+        if(!p.mask) return controlText251(p,text,bytes);
         bytes=OString(std::string(text.getLength(),'*').c_str());
         return true;
     }
@@ -930,34 +936,42 @@ struct FormModel251 {
         p.optionsChanged=false;
         return true;
     }
+    bool reject251(const char* stage,const Part251* p=nullptr) const {
+        // Identify failed contracts without logging field contents or filenames.
+        std::fprintf(stderr,"weld251 prepare %s widget=%s stage=%s rows=%zu default=%d cancel=%d\n",
+            OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr(),
+            OUStringToOString(p?p->id:dialogId,RTL_TEXTENCODING_UTF8).getStr(),
+            stage,rows.size(),def,cancel);
+        return false;
+    }
     bool prepare(){
         if(running || Application::GetDialogCancelMode()!=DialogCancelMode::Off ||
-           !encode(title,caption)) return false;
-        for(auto* peer:peers) if(!peer->supported251()) return false;
+           !encode(title,caption)) return reject251("dialog state or title");
+        for(auto* peer:peers) if(!peer->supported251()) return reject251("event handlers",peer->part251());
         rows.clear(); items.clear(); def=cancel=-1;
         collect251(rows,false);
         mounted.clear();
         panelsChanged=false;
         if(wizard) {
             int index=wizard->layout.value;
-            if(index<0 || index>=int(wizard->pages.size())) return false;
+            if(index<0 || index>=int(wizard->pages.size())) return reject251("wizard page",wizard);
             auto& page=*wizard->pages[index];
-            if(!mountPage(page)) return false;
-            if(!page.text.isEmpty() && !encode(title+u" - "_ustr+page.text,caption)) return false;
+            if(!mountPage(page)) return reject251("wizard mount",&page);
+            if(!page.text.isEmpty() && !encode(title+u" - "_ustr+page.text,caption)) return reject251("wizard title",&page);
         }
         // Appending an active page can introduce another notebook.
         for(size_t i=0;i<rows.size();++i) {
             auto& page=*rows[i];
             if(page.content.expired()) continue;
             if(page.kind!=PAGE251) {
-                if((page.kind!=GROUPBOX251 && page.kind!=GRID251) || !mountPage(page)) return false;
+                if((page.kind!=GROUPBOX251 && page.kind!=GRID251) || !mountPage(page)) return reject251("container mount",&page);
                 continue;
             }
             auto* book=page.parent;
-            if(!book || book->kind!=BOOK251) return false;
+            if(!book || book->kind!=BOOK251) return reject251("notebook parent",&page);
             int current=book->layout.value;
             if(current>=0 && size_t(current)<book->pages.size() &&
-               book->pages[current]==&page && !mountPage(page)) return false;
+               book->pages[current]==&page && !mountPage(page)) return reject251("notebook mount",&page);
         }
         fields=rows.size();
         std::vector<Part251*> buttons;
@@ -965,7 +979,7 @@ struct FormModel251 {
         for(auto* button:buttons) {
             auto& p=*button;
             if(dialogId==u"ExplorerFileDialog" && (p.id==u"open" || p.id==u"cancel") && !p.click)
-                return false;
+                return reject251("file action handler",&p);
             if(p.enabled && p.response==defaultId) def=rows.size();
             if(p.enabled && (p.response==RET_CANCEL || p.response==RET_CLOSE)) cancel=rows.size();
             rows.push_back(&p);
@@ -982,7 +996,7 @@ struct FormModel251 {
         }
         if(wizard && def<0) for(int i=fields;i<int(rows.size());++i)
             if(rows[i]->enabled && rows[i]->response==RET_OK) def=i;
-        if((!popup && (cancel<0 || def<0)) || rows.empty() || rows.size()>size_t(std::numeric_limits<int>::max())) return false;
+        if((!popup && (cancel<0 || def<0)) || rows.empty() || rows.size()>size_t(std::numeric_limits<int>::max())) return reject251("action roles or row count");
         layout.clear();
         for(auto* row:rows) row->layout.sizeGroup[0]=row->layout.sizeGroup[1]=0;
         assignSizes(sizeSets);
@@ -994,11 +1008,11 @@ struct FormModel251 {
                 parentRow=model.pageHost;
             if(parentRow && p->kind!=ACTION251) {
                 auto it=std::find(rows.begin(),rows.end(),parentRow);
-                if(it==rows.end() || size_t(it-rows.begin())>=layout.size()) return false;
+                if(it==rows.end() || size_t(it-rows.begin())>=layout.size()) return reject251("parent ordering",p);
                 p->layout.parent=it-rows.begin();
             }
             if(p->kind==BOOK251 && p->pages.empty()) p->layout.value=-1;
-            else if(p->kind==BOOK251 && (p->layout.value<0 || p->layout.value>=int(p->pages.size()))) return false;
+            else if(p->kind==BOOK251 && (p->layout.value<0 || p->layout.value>=int(p->pages.size()))) return reject251("notebook selection",p);
             if(p->kind==BOOK251 || p->kind==SPLIT251) {
                 p->layout.count=p->pages.size();
                 int i=0;
@@ -1010,7 +1024,7 @@ struct FormModel251 {
                 }
             }
             if(p->commands) {
-                if(!p->commands->pack()) return false;
+                if(!p->commands->pack()) return reject251("commands",p);
                 p->layout.commands=p->commands->wire.data();
                 p->length=p->commands->wire.size();
             }
@@ -1019,20 +1033,20 @@ struct FormModel251 {
             p->layout.ops=&p->ops;
             layout.push_back(p->layout);
             if(p->kind==CANVAS251) {
-                if(!p->surface->draw || !p->surface->prepare(p->layout)) return false;
+                if(!p->surface->draw || !p->surface->prepare(p->layout)) return reject251("drawing area",p);
                 items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->surface->callbacks),0});
                 continue;
             }
             if(p->type==u"GtkImage") {
-                if(!p->prepareImage251()) return false;
+                if(!p->prepareImage251()) return reject251("image",p);
             } else if(p->surface && !p->ops.icon) {
-                if(!p->surface->prepare(layout251{})) return false;
+                if(!p->surface->prepare(layout251{})) return reject251("icon",p);
                 p->ops.icon=&p->surface->callbacks;
             }
-            if(p->kind==LINK251 && !p->select) return false;
+            if(p->kind==LINK251 && !p->select) return reject251("link",p);
             if(p->kind==COMBO251 || p->kind==LIST251) {
                 items.emplace_back();
-                if(!packOptions(*p,items.back())) return false;
+                if(!packOptions(*p,items.back())) return reject251("options",p);
                 layout.back().columns=p->layout.columns;layout.back().ncols=p->layout.ncols;
                 layout.back().hits=p->layout.hits;
                 layout.back().selection=p->syncSelection251();
@@ -1043,19 +1057,19 @@ struct FormModel251 {
                 continue;
             }
             auto& localPeers=model.peers;
-            if(p->kind==SPIN251 && std::count_if(localPeers.begin(),localPeers.end(),[p](Peer251* w){return w->spin251()==p;})!=1) return false;
+            if(p->kind==SPIN251 && std::count_if(localPeers.begin(),localPeers.end(),[p](Peer251* w){return w->spin251()==p;})!=1) return reject251("spin adapter",p);
             if(p->ranged()) {
-                if(!p->validRange()) return false;
+                if(!p->validRange()) return reject251("range",p);
                 items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->rangeState251()),0});
                 continue;
             }
-            if(!displayText251(*p,p->text,p->bytes) || (p->kind==ACTION251 && p->text.isEmpty() && !p->ops.icon)) return false;
+            if(!displayText251(*p,p->text,p->bytes) || (p->kind==ACTION251 && p->text.isEmpty() && !p->ops.icon)) return reject251("display text or action",p);
             int state=p->kind==METER251?int(std::clamp(p->percent,0.0,100.0)):p->mixed?2:int(p->active);
             items.push_back({p->kind,p->enabled,state,p->length,p->bytes.getStr(),p->select});
         }
         if(!popup && !embedded) {
             auto* top=find(dialogId);
-            if(!top || layout.empty()) return false;
+            if(!top || layout.empty()) return reject251("window");
             window.ops=&top->ops;
             layout.front().window=&window;
         }
