@@ -247,7 +247,34 @@ choice_imports = frozenset(choice_providers.values())
 panel_removed = menu_getters | {'XmListAddItemUnselected'}
 
 
+# The live toolbar dispatches to its owning frame. Verify the overload in
+# soffice.bin and the five weak UNO type slots emitted for line-end geometry.
+frame_dispatch = ('_ZN10comphelper15dispatchCommandERKN3rtl8OUStringERKN3com3sun4star3uno'
+                  '9ReferenceINS6_5frame6XFrameEEERKNS7_8SequenceINS6_5beans13PropertyValueEEERKNS8_INS9_23XDispatchResultListenerEEE')
+global_dispatch = ('_ZN10comphelper15dispatchCommandERKN3rtl8OUStringERKN3com3sun4star3uno'
+                   '8SequenceINS6_5beans13PropertyValueEEERKNS7_9ReferenceINS6_5frame23XDispatchResultListenerEEE')
+line_slots = {'_ZN3com3sun4star3uno8SequenceI'+suffix+'E7s_pTypeE' for suffix in (
+    'NS1_3awt5PointE','NS1_7drawing12PolygonFlagsE','NS2_3AnyE',
+    'NS3_INS1_3awt5PointEEE','NS3_INS1_7drawing12PolygonFlagsEEE')}
+live_providers = {
+    'libXm.so.3': {'XmListSetKbdItemPos','XmScaleGetValue','XmTextCopy','XmTextCut',
+                   'XmTextFieldGetEditable','XmTextGetEditable','XmTextPaste',
+                   'XmToggleButtonGadgetGetState','XmToggleButtonGadgetSetState',
+                   'XmWidgetGetBaselines','xmSeparatorWidgetClass'},
+    'libX11.so.4': {'XDrawArc','XDrawLine','XDrawLines','XFillPolygon','XSetLineAttributes'},
+    'libXt.so.4': {'XtCallCallbacks','XtGetMultiClickTime','XtSetMappedWhenManaged'}}
+live_strings = {'rtl_ustr_shortenedCompare_WithLength','rtl_ustr_toInt32','rtl_ustr_valueOfInt32'}
+live_imports = set().union(*live_providers.values(),live_strings,{frame_dispatch,'strftime'})
+live_removed = {'XmCreateMenuBar',global_dispatch}
+live_exports = line_slots | {'sst251_ui_v3'}
+
+
 def motif_contract(old, new, sdk):
+    live = 'sst251_ui_v3' in new.defs
+    if live:
+        require('sst251_ui_v2' in old.defs and 'sst251_ui_v2' not in new.defs and
+                live_exports | current_forms <= new.defs and live_imports <= new.refs and
+                not live_removed & new.refs, 'incomplete live toolbar ABI')
     if old.refs != new.refs:
         removed,added = panel_removed,toolbar_imports
         if choice_imports & new.refs:
@@ -257,10 +284,15 @@ def motif_contract(old, new, sdk):
         if not (measurement_api & new.defs):
             # Archived 648-653 panels still insert one list item at a time.
             removed,added = menu_getters,toolbar_imports-{'XmListAddItemsUnselected', 'XChangeWindowAttributes'}
+        providers = toolbar_providers
+        if live:
+            removed = removed | live_removed
+            added = added | live_imports
+            providers = {lib:names | live_providers[lib] for lib,names in providers.items()}
         require(removed <= old.refs and 'XAllocColor' in old.refs
                 and new.refs == (old.refs - removed) | added,
                 'unexpected Motif imports')
-        for lib, names in toolbar_providers.items():
+        for lib, names in providers.items():
             provider = next((d/lib for d in sdk if (d/lib).is_file()), None)
             require(lib in old.needed and provider is not None
                     and (names & added) <= audit['Image'](provider).defs,
@@ -272,6 +304,10 @@ def motif_contract(old, new, sdk):
         # A 508 panel already has span callbacks. Older baselines replace
         # the complete pixel callback group in the same link.
         removed,added = old.defs-new.defs,new.defs-old.defs
+        if live:
+            require('sst251_ui_v2' in removed and live_exports <= added,'unexpected toolbar export set')
+            removed -= {'sst251_ui_v2'}
+            added -= live_exports
         require((removed==pixel_api and added in (span_api,span_api|measurement_api,span_api|measurement_api|capture_api,nested_api|measurement_api|capture_api))
                 or (span_api<=old.defs and removed==flat_commands and
                     added==(nested_commands|measurement_api|capture_api)-old.defs)
@@ -296,7 +332,20 @@ def check_canvas_pair(root, current):
         for library,symbol in choice_providers.items():
             require(library in plugin.needed and symbol in audit['Image'](root/library).defs,
                     'missing toolbar choice binding '+symbol)
-    verify_motif_pair(exports,(root/'soffice.bin').read_bytes(),current)
+    desktop = (root/'soffice.bin').read_bytes()
+    verify_toolbar_pair(exports,desktop)
+    if 'sst251_ui_v3' in exports:
+        require(frame_dispatch in audit['Image'](root/'soffice.bin').defs and
+                live_strings <= audit['Image'](root/'libuno_sal.so.3').defs,
+                'missing frame or string bindings')
+    verify_motif_pair(exports,desktop,current)
+
+
+def verify_toolbar_pair(exports,desktop):
+    interfaces = {'sst251_ui_v2','sst251_ui_v3'}
+    requested = {key for key in interfaces if key.encode('ascii') + b'\0' in desktop}
+    expected = 'sst251_ui_v3' if current_forms & exports else 'sst251_ui_v2'
+    require(requested == exports & interfaces == {expected}, 'mixed Motif toolbar interfaces')
 
 
 def link_desktop(args, out, paths, capture=None):

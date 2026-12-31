@@ -29,3 +29,14 @@ for exports in variants:
         else:
             if exports!=current or requests!=current:
                 raise AssertionError(('unmatched form interfaces accepted',exports,requests))
+
+for forms,version in ((current,'sst251_ui_v3'),(prior,'sst251_ui_v2')):
+    for exported in (set(),{'sst251_ui_v3'},{'sst251_ui_v2'},{'sst251_ui_v2','sst251_ui_v3'}):
+        for requested in (set(),{'sst251_ui_v3'},{'sst251_ui_v2'},{'sst251_ui_v2','sst251_ui_v3'}):
+            payload = b''.join(n.encode('ascii')+bytes(1) for n in requested)
+            try:
+                stage['verify_toolbar_pair'](forms|exported,payload)
+            except ValueError:
+                assert exported != {version} or requested != {version}
+            else:
+                assert exported == requested == {version}

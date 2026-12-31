@@ -118,6 +118,17 @@ def build(listing, assets, runtime, fonts, root):
             raise ValueError(('unexpected flat command export',name))
     for name in stage['nested_commands'] | stage['measurement_api'] | stage['capture_api']:
         syms[name,'FUNC','GLOBAL','DEFAULT',False,''] += 1
+    for name in ('XmCreateMenuBar@SUNW_1.2',stage['global_dispatch'],'sst251_ui_v2'):
+        if syms.pop((name,'FUNC','GLOBAL','DEFAULT',name!='sst251_ui_v2',''),0)!=1:
+            raise ValueError(('unexpected prior toolbar ABI',name))
+    for name in stage['live_imports']:
+        version = ('@SUNW_1.2' if name in stage['live_providers']['libXm.so.3'] else
+                   '@UDK_3_0_0' if name in stage['live_strings'] else '')
+        obj = name=='xmSeparatorWidgetClass'
+        syms[name+version,'OBJECT' if obj else 'FUNC','GLOBAL','DEFAULT',True,'0' if obj else ''] += 1
+    for name in stage['line_slots']:
+        syms[name,'OBJECT','WEAK','DEFAULT',False,'4'] += 1
+    syms['sst251_ui_v3','FUNC','GLOBAL','DEFAULT',False,''] += 1
     actual_deps,actual = contract(root/'trial'/plugin)
     if (actual_deps,actual)!=(deps,syms):
         for what,delta in [('added',actual-syms),('removed',syms-actual)]:
@@ -141,9 +152,10 @@ def install(panel,inputs,sdk):
         raise ValueError('stale native transfer')
     before,after = image(dst),image(src)
     stage['motif_contract'](before,after,[sdk,sdk.parents[1]/'dt/lib'])
-    expected = (before.defs-stage['flat_commands']) | stage['nested_commands'] | stage['measurement_api'] | stage['capture_api']
+    expected = (before.defs-stage['flat_commands']-{'sst251_ui_v2'}) | stage['live_exports'] | stage['nested_commands'] | stage['measurement_api'] | stage['capture_api']
     if (after.defs!=expected or not stage['nested_api'] <= after.defs
-            or after.refs-before.refs!=(stage['toolbar_imports'] | stage['choice_imports']) or before.refs-after.refs!=stage['panel_removed']):
+            or after.refs-before.refs!=(stage['toolbar_imports'] | stage['choice_imports'] | stage['live_imports'])
+            or before.refs-after.refs!=(stage['panel_removed'] | stage['live_removed'])):
         raise ValueError('expected the current canvas and color release')
     shutil.copyfile(src,dst)
     if digest(dst)!=value:
