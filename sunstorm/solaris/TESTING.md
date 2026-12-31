@@ -32023,3 +32023,27 @@ either checkbox was pressed. Verify Outline and Shadow using their
 ODF properties and guard rows. The latter addresses Grid Visible and
 Shadow separately on both Draw bars. Require a regular grid, shadow
 outside the original shape, restoration and archive round trip.
+
+### 737 follow-up and 738 provider review
+
+On the 64 MiB Solaris 2.5.1 SS2 emulator with 8-bit X, Draw's first
+grid capture contained 15 by 20 major crosses and subdivision dots.
+The old detector used the leading edge of each cross as its center.
+Check the two axes separately and require every intersection and arm.
+check-draw-effects251.py rejects removed dots, damaged crosses, stray
+marks and wrong shadow bounds. The drawlattice run recorded ten effects
+including both instances of Grid Visible and Shadow in both directions.
+The saved and reopened rectangle archives matched byte for byte.
+
+Writer's fontcheck run timed out on close. Do not credit Outline or
+Shadow without the archive. A diagnostic command exceeded the Solaris
+terminal limit and failed before launch. Formatting and reverse tests
+now share a short fixture command, report nonzero command status on the
+serial line, and capture the screen after requesting close and on error.
+Check with check-format251.py INVENTORY and check-documents251.py TREE
+RESULTS using calc.ods and calc-save.png from the same test.
+
+For kit 124 the 25 provider binaries, four link records, 83 desktop
+object records and pooled executable match 737. class.link and the
+decompressed constants differ only by the temporary build prefix.
+The Motif plugin changed. Separate the new guest results from 737.

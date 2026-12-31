@@ -22,15 +22,32 @@ def grid_state(area):
             for y,x in [divmod(i,area.width)]]
     if len(points)>area.width*area.height//4:
         return 'unexpected fill'
-    def regular(axis,length):
+    def axes(axis,length):
         counts=Counter(pt[axis] for pt in points)
-        lines=sorted(k for k,n in counts.items() if n>=6)
-        starts=[k for j,k in enumerate(lines) if not j or k-lines[j-1]>1]
-        if len(starts)<6 or starts[-1]-starts[0]<length*.7:
-            return False
-        gaps=[b-a for a,b in zip(starts,starts[1:])]
-        return min(gaps)>=3 and max(gaps)-min(gaps)<=1
-    return 'grid' if regular(0,area.width) and regular(1,area.height) else 'irregular'
+        peak=max(counts.values())
+        major=sorted(k for k,n in counts.items() if n==peak)
+        # The arms of each major cross are not subdivision dots.
+        arms={k+d for k in major for d in (-1,1) if 0<=k+d<length} if len(counts)>len(major) else set()
+        ticks=sorted(counts.keys()-arms)
+        for lines in (major,ticks):
+            if len(lines)<6 or lines[-1]-lines[0]<length*.7:
+                return None
+            gaps=[b-a for a,b in zip(lines,lines[1:])]
+            if min(gaps)<3 or max(gaps)-min(gaps)>1:
+                return None
+        return set(major),set(ticks)|arms
+    horizontal=axes(0,area.width)
+    vertical=axes(1,area.height)
+    if not horizontal or not vertical:
+        return 'irregular'
+    xs,xticks=horizontal
+    ys,yticks=vertical
+    expected=len(xs)*len(yticks)+len(ys)*(len(xticks)-len(xs))
+    if len(points)!=expected or any(
+            not ((x in xs and y in yticks) or (x in xticks and y in ys))
+            for x,y in points):
+        return 'irregular'
+    return 'grid'
 
 
 def shadow_state(plain,area):

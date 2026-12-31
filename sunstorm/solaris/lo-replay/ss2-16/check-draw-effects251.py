@@ -20,6 +20,21 @@ assert grid(paper)=='clear'
 dots=paper.copy()
 ImageDraw.Draw(dots).point([(x,y) for y in range(8,612,30) for x in range(7,460,30)],'black')
 assert grid(dots)=='grid'
+# At the SS2 zoom the major intersections are crosses with three minor
+# dots per interval. The lattice is rounded to integer screen positions.
+crosses=paper.copy()
+xs=list(range(21,460,31))
+ys=list(range(19,612,31))
+offsets=(-15,-7,-1,0,1,8,16)
+draw=ImageDraw.Draw(crosses)
+for y in ys:
+    for x in xs:
+        draw.point([(x+d,y) for d in offsets]+[(x,y+d) for d in offsets],'gray')
+assert grid(crosses)=='grid'
+for x,y,color in [(21,19,'white'),(22,19,'white'),(29,19,'white'),(0,0,'gray')]:
+    damaged=crosses.copy()
+    ImageDraw.Draw(damaged).point((x,y),color)
+    assert grid(damaged)!='grid'
 plain=paper.copy()
 rect=(100,140,271,276)
 ImageDraw.Draw(plain).rectangle(rect,'blue')

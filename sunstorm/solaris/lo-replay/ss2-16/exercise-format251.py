@@ -206,13 +206,22 @@ class Formatting(docs['Documents']):
         time.sleep(1)
         self.editor(case+'-after')
 
-    def run(self):
+    def fixture_command(self):
         ext=docs['exts'][self.app]
         base='/var/tmp/ss'+secrets.token_hex(4)
-        target=base+'/sample.'+ext
-        launch='/bin/ksh /mnt/office-run.sh reopen '+target+' && uuencode '+target+' '
-        first='mkdir '+base+' && cp /mnt/blank.'+ext+' '+target+' && chmod 600 '+target+' && '+launch
-        self.open_file('initial',first+'saved >/dev/cua/a')
+        def command(name,initial=False):
+            # Avoid repeating the full pathname four times in a 256-byte tty.
+            prefix='p='+base+'/sample.'+ext+' && '
+            if initial:
+                prefix+='mkdir '+base+' && cp /mnt/blank.'+ext+' $p && chmod 600 $p && '
+            return (prefix+'/bin/ksh /mnt/office-run.sh reopen $p && uuencode $p '+
+                    name+' >/dev/cua/a || echo document-failed $? >/dev/cua/a')
+        return command
+
+    def run(self):
+        ext=docs['exts'][self.app]
+        launch=self.fixture_command()
+        self.open_file('initial',launch('saved',initial=True))
         commands=self.commands()
         for i in range(len(commands)):
             if i:
@@ -232,7 +241,7 @@ class Formatting(docs['Documents']):
             self.editor('formatted')
             self.send('sendkey ctrl-s',12)
             saved=self.close_file('saved')
-            self.open_file('reopen',launch+'returned >/dev/cua/a')
+            self.open_file('reopen',launch('returned'))
             self.send('sendkey ctrl-home',1)
             self.editor('restored')
             returned=self.close_file('returned')

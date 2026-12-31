@@ -9,7 +9,6 @@ import json
 from pathlib import Path
 import re
 import runpy
-import secrets
 
 fmt=runpy.run_path(str(Path(__file__).with_name('exercise-format251.py')))
 key=fmt['key']
@@ -107,7 +106,7 @@ class Reverse(fmt['Formatting']):
             rows,errors=verify(self.app,data,second)
             files=[label+'.'+ext,label+'-styles.png']
             if second:
-                self.open_file('reopen',self.launch+'returned >/dev/cua/a')
+                self.open_file('reopen',self.launch('returned'))
                 returned=self.close_file('returned')
                 if returned!=data:
                     raise ValueError('formatting changed across reopen')
@@ -135,15 +134,8 @@ class Reverse(fmt['Formatting']):
                                      case+'-after.png',outcome,artifacts=files+captures)
 
     def run(self):
-        ext=fmt['docs']['exts'][self.app]
-        base='/var/tmp/ss'+secrets.token_hex(4)
-        target=base+'/sample.'+ext
-        self.launch='/bin/ksh /mnt/office-run.sh reopen '+target+' && uuencode '+target+' '
-        first='mkdir '+base+' && cp /mnt/blank.'+ext+' '+target+' && chmod 600 '+target+' && '
-        command=first+self.launch+'prepared >/dev/cua/a'
-        if len(command)>=256:
-            raise ValueError('terminal line too long')
-        self.open_file('initial',command)
+        self.launch=self.fixture_command()
+        self.open_file('initial',self.launch('prepared',initial=True))
         for i in range(len(schedule(self.app))):
             if i:
                 self.send('sendkey ret',.55)
@@ -153,7 +145,7 @@ class Reverse(fmt['Formatting']):
             self.send('sendkey ret',1)
         self.editor('numbered')
         baseline=self.stage(False)
-        self.open_file('prepared-edit',self.launch+'saved >/dev/cua/a')
+        self.open_file('prepared-edit',self.launch('saved'))
         self.stage(True,baseline)
 
 

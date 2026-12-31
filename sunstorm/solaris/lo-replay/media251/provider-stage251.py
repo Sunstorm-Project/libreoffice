@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 738. Motif event timers and realized option captions. Provider binaries match 737.
+    ('2ebaf395c9b141acd21fb57d975c9387009040c23cedd768cf9a15f0faff8f24',
+     'ce12884ebaa2d7d5c98aeb120960a7d0191a165ecd89e6eb6f6b1d1021e64b0a',
+     '21ca7df1c312d6120d895c61b7f66ed98daf0806633daa8f34e37269192e49d0'):
+        'bd38a73dee08fe3c4cf85fc30b7bd37b5800220964ee3907a6b14c93e52e4dda',
     # 737. Motif disabled captions. Provider binaries match 736.
     ('5fa8560fb74fbfc1ed1f14d0a450bac9110ca3d9205042770293ee73e74a77a2',
      'ce12884ebaa2d7d5c98aeb120960a7d0191a165ecd89e6eb6f6b1d1021e64b0a',

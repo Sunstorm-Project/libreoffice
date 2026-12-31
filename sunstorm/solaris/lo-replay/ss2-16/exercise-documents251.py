@@ -160,6 +160,8 @@ class Documents(shapes['CanvasToolbar']):
         pass
 
     def shell(self,command,step):
+        if len(command.encode('ascii'))>=256:
+            raise ValueError('command exceeds Solaris terminal input limit')
         # The serial uuencode terminator can precede dtwm repainting
         # the terminal title. Wait without input and retain both frames.
         deadline=time.monotonic()+15
@@ -169,7 +171,8 @@ class Documents(shapes['CanvasToolbar']):
                 raise ValueError('expected focused test terminal')
             time.sleep(.5)
             name=step+'-focus-wait'
-        keys={'=':'equal','_':'shift-minus',' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7','*':'shift-8'}
+        keys={'=':'equal','_':'shift-minus',' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7','*':'shift-8',
+              '$':'shift-4','?':'shift-slash'}
         keys.update({"'":'apostrophe','"':'shift-apostrophe',':':'shift-semicolon',
                      '<':'shift-comma','|':'shift-backslash'})
         for char in command:
@@ -202,16 +205,23 @@ class Documents(shapes['CanvasToolbar']):
         self.editor(name+'-before-close')
         self.send('sendkey alt-f4',2)
         deadline=time.monotonic()+timeout
+        self.shot(name+'-after-close-request')
+        data=b''
         while time.monotonic()<deadline:
             with (self.vm/'serial.log').open('rb') as stream:
                 stream.seek(self.offset)
                 data=stream.read()
+            error=re.search(rb'(?m)^document-failed ([0-9]+)\r?$',data)
+            if error:
+                self.shot(name+'-command-error')
+                raise RuntimeError(f'{name} launcher or archive command exited {int(error[1])}')
             if b'\nend\n' in data.replace(b'\r',b''):
                 result=decode(data,name)
                 (self.folder/(name+'.'+exts[self.app])).write_bytes(result)
                 return result
             time.sleep(1)
-        raise TimeoutError('launcher did not exit successfully or document was not returned')
+        self.shot(name+'-close-timeout')
+        raise TimeoutError(f'{name} close timed out with {len(data)} serial bytes')
 
     def show_content(self,frame):
         if self.app=='writer':

@@ -18,6 +18,23 @@ font=runpy.run_path(str(here/'exercise-font-effects251.py'))
 ledger=runpy.run_path(str(here/'control-results251.py'))
 key=test['key']
 inventory=Path(sys.argv[1])
+for app in ('writer','calc'):
+    fixture=object.__new__(test['Formatting'])
+    fixture.app=app
+    launch=fixture.fixture_command()
+    for name in ('saved','prepared','returned'):
+        for initial in (False,True):
+            command=launch(name,initial=initial)
+            assert len(command.encode('ascii'))<256
+            assert ('mkdir ' in command)==initial
+            assert 'uuencode $p '+name+' >/dev/cua/a' in command
+            assert command.endswith('|| echo document-failed $? >/dev/cua/a')
+    try:
+        fixture.shell('x'*256,'oversize')
+    except ValueError as error:
+        assert 'terminal input limit' in str(error)
+    else:
+        raise AssertionError('oversize terminal command accepted')
 entries=list(ledger['rows'](inventory))
 
 
