@@ -167,6 +167,12 @@ def effects(app,data,*,commands=None,extra=None):
     result={}
     for i,cmd in enumerate(commands):
         matches={c for c,(prop,value) in properties.items() if rows[i].get(key(prop))==value}
+        # Both single and double underline use the solid stroke style.
+        if rows[i].get(key('style:text-underline-type'))=='double':
+            if 'Underline' not in matches:
+                raise ValueError(('double underline missing solid stroke',i))
+            matches.remove('Underline')
+            matches.add('UnderlineDouble')
         if not cmd and matches:
             raise ValueError(('format leaked into control',i,sorted(matches)))
         if cmd:

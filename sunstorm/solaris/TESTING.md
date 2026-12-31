@@ -32143,3 +32143,37 @@ INVENTORY RECEIPT for each editor and each of save and discard.
 Require two Cancel responses with retained edits before clicking the
 final button. Check discarded bytes against the sealed blank document.
 Save must return edited content and survive a second open and close.
+
+### 739 link and native control tests
+
+Kit 127 stopped at the original placement check. The display-owned
+metric field changed motif-builder251.o through native-style251.inc.
+It was the only changed entry among the 83 desktop objects. The
+placement refresh checked both ABIs, class layout, constructors and
+pool order. Kit 128 used that proof with source aa25b9f4b. The font
+probe differs from the standalone 126 binary only in its source path.
+The 56 startup files, six editor engine files, four provider links and
+24 of 25 program files in the provider bundle match 738. The executable
+and plugin agree at both the pooled and provider stages. All four
+3,260-file package variants changed only soffice.bin and libvclplug_genlo.so.
+Final manifest d27db73dba98f793a0e3fdc0a87218319a0e6f04a9c5df1ee4a71af3b30a7eed.
+
+The guest libXm DelayedArm handlers at 0xa79ec and 0xab144 call the
+_XmGetInDragMode PLT entry at 0x170310. Both return on false before
+XtAppAddTimeOut. Keep the earlier click-and-hover observation distinct
+from click-through and press-drag. Do not add a second popup timer.
+exercise-format-menu251.py --gesture mnemonic uses Alt+O and the
+underlined parent and leaf keys. Verify the two posted levels and
+the saved effects. --effects with click or drag adds double underline,
+overline, shadow, outline and Calc strikeout. Outline has no mnemonic.
+check-format251.py rejects a missing double stroke and distinguishes
+single from double underline. Offline matching on the 738 drag frames
+identified 120 Writer and 90 Calc leaf captions, including repeats.
+
+For Draw pass the shape-actions directory containing line-after.png and
+rectangle-after.png to check-draw-order251.py. The host test used 736
+primitives to distinguish front, middle, back, reversed lines, missing
+tails and missing cover. exercise-draw-order251.py uses two parallel
+lines and a rectangle, checks the exposed strokes after adjacent and
+absolute moves in both directions twice, then saves and reopens the
+three objects. Host checks alone earn no live command coverage.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Drive nested Motif menus on the fixed SS2 8-bit CDE test desktop.
 
-Record only the leaf reached by pointer through both posted menus. Verify
+Record only the leaf reached through both posted menus. Verify
 the saved styles with the toolbar fixture and its untouched guard rows.
 """
 import argparse
@@ -13,6 +13,13 @@ import time
 fmt=runpy.run_path(str(Path(__file__).with_name('exercise-format251.py')))
 tools=fmt['tools']
 alias={'Underline':'UnderlineSingle'}
+# English CDE captions on the fixed SS2 desktop, including mnemonic
+# underlines in the parent and leaf masks below. Do not use accelerators
+# such as Ctrl+B that bypass the menu.
+parent_keys={'FormatTextMenu':'x','NumberFormatMenu':'n'}
+leaf_keys={'Bold':'b','Italic':'i','Underline':'g','Strikeout':'o',
+           'SuperScript':'p','SubScript':'r','WrapText':'x',
+           'NumberFormatPercent':'p','NumberFormatCurrency':'c','NumberFormatDate':'d'}
 groups={
     'writer':{'FormatTextMenu':('Bold','Italic','Underline','Strikeout','SuperScript','SubScript')},
     'calc':{'FormatTextMenu':('Bold','Italic','Underline','WrapText'),
@@ -20,8 +27,17 @@ groups={
 }
 
 
-def plan(app):
-    sequence=[cmd for group in groups[app].values() for cmd in group]
+extra={'UnderlineDouble':('style:text-underline-type','double'),
+       'Overline':('style:text-overline-style','solid'),
+       'Shadowed':('fo:text-shadow','1pt 1pt'),
+       'OutlineFont':('style:text-outline','true')}
+extended={app:dict(routes,FormatTextMenu=routes['FormatTextMenu']+tuple(extra)+
+                   (('Strikeout',) if app=='calc' else ())) for app,routes in groups.items()}
+
+
+def plan(app,include_effects=False):
+    routes=extended if include_effects else groups
+    sequence=[cmd for group in routes[app].values() for cmd in group]
     return [None,*sequence,None,*sequence,None]
 
 
@@ -45,6 +61,10 @@ def parent_point(app,parent,frame):
 # Hash only black caption pixels. Disabled shadows, accelerators and
 # neighbouring commands must not be mistaken for an enabled target.
 leaves={
+    'UnderlineDouble':(139,'46a10a421d0da9b7fc7f3fd279356c667ec51d278255c021a47d293b91589761'),
+    'Overline':(185,'e89e252bb39f3040eefbc58d71361e55cc24926fcee1a899af7cb9ca76cf6127'),
+    'Shadowed':(257,'add0675722b48408ceb6c3b22cb1729fad6e0ac3d96b565d056093b3694fd7f3'),
+    'OutlineFont':(280,'151f869d7569e6ee8d187a33bf8368df0b5fb2d2d36db7b48278704f87c870d2'),
     'Bold':(70,'534695996a24876d99cb8840a858b9b6a747d9836b6f08f8b5035ed842be1caf'),
     'Italic':(93,'2b8341073a0ec61185504ffff5b9ae705ab9ae71303696682de2042931ce412a'),
     'Underline':(116,'42d99883895d494e18a87a47ca7d374f4f5a5fb64ffbf8e84efa1e3bd23a1d2d'),
@@ -59,9 +79,11 @@ leaves={
 
 
 def leaf_point(app,parent,cmd,frame):
-    if cmd not in groups[app][parent]:
+    if cmd not in extended[app][parent]:
         raise ValueError(('unexpected menu route',app,parent,cmd))
     y,digest=leaves[cmd]
+    if cmd in ('Shadowed','OutlineFont'):
+        y+=2 if app=='writer' else -2
     x={'calc':468,'writer':500}[app]
     row=frame.crop((x,y-9,x+158,y+9)).convert('L').point(lambda p:255 if p==0 else 0)
     box=row.getbbox()
@@ -72,9 +94,11 @@ def leaf_point(app,parent,cmd,frame):
 
 class MenuFormatting(fmt['Formatting']):
     gesture='click'
+    include_effects=False
+    extra_properties=dict(extra,Strikeout=('style:text-line-through-style','solid'))
 
     def commands(self):
-        return plan(self.app)
+        return plan(self.app,self.include_effects)
 
     def routing_evidence(self,case):
         return tuple(case+suffix+'.png' for suffix in
@@ -91,7 +115,7 @@ class MenuFormatting(fmt['Formatting']):
     def apply(self,i,cmd,attempts):
         self.select(i)
         case=('menu' if self.gesture=='click' else self.gesture)+'-'+cmd+'-'+str(301+i)
-        parent,=[p for p,commands in groups[self.app].items() if cmd in commands]
+        parent,=[p for p,commands in extended[self.app].items() if cmd in commands]
         source='modules/s'+self.app+'/menubar/menubar.xml'
         entry=self.evidence.resolve(source,'.uno:'+alias.get(cmd,cmd))
         if entry['parents']!=['.uno:FormatMenu','.uno:'+parent] or entry['kind']!='item':
@@ -101,7 +125,13 @@ class MenuFormatting(fmt['Formatting']):
         attempts[i]=entry,case
         if tools['words'](before,(5,29,700,52)).split()[:5]!=['File','Edit','View','Insert','Format']:
             raise ValueError('unexpected menu headings')
-        if self.gesture=='drag':
+        if self.gesture=='mnemonic':
+            self.send('sendkey alt-o',2)
+            parent_point(self.app,parent,self.shot(case+'-parent'))
+            self.send('sendkey '+parent_keys[parent],2)
+            leaf_point(self.app,parent,cmd,self.shot(case+'-cascade'))
+            self.send('sendkey '+leaf_keys[cmd],1)
+        elif self.gesture=='drag':
             self.position(229,41)
             self.editor(case+'-target')
             try:
@@ -143,11 +173,15 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('vm',type=Path)
     parser.add_argument('app',choices=groups)
-    parser.add_argument('--gesture',choices=('click','drag','hover'),default='click')
+    parser.add_argument('--gesture',choices=('click','drag','hover','mnemonic'),default='click')
+    parser.add_argument('--effects',action='store_true')
     for name in ('output','icons','inventory','receipt'):
         parser.add_argument(name,type=Path)
     args=parser.parse_args()
+    if args.effects and args.gesture=='mnemonic':
+        parser.error('Outline Font Effect has no mnemonic on this desktop')
     desk=MenuFormatting(args.vm,args.app,args.output)
+    desk.include_effects=args.effects
     desk.gesture=args.gesture
     with desk.monitor:
         desk.icons=args.icons

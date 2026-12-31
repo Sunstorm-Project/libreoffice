@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 739. Display-owned Motif field probes and native frame positioning.
+    ('0fbb5c45f82a740f354080a325ce8127de8276e5eac01edc91731403536a8e1e',
+     '4ec1c5077028eeb3f86577f9246c163d25b76458434c04ca4f18c7a96508e30a',
+     'c1c6b1c89fb91e3ad8a6143dc5deeff06bb9b9c91f77a3b2495134efe95f2016'):
+        '961b5f7bc1366a62720af7b26ede57be9e336deb5016fd85ecca22037a8e0ad5',
     # 738. Motif event timers and realized option captions. Provider binaries match 737.
     ('2ebaf395c9b141acd21fb57d975c9387009040c23cedd768cf9a15f0faff8f24',
      'ce12884ebaa2d7d5c98aeb120960a7d0191a165ecd89e6eb6f6b1d1021e64b0a',

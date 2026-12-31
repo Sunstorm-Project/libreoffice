@@ -38,7 +38,7 @@ for app in ('writer','calc'):
 entries=list(ledger['rows'](inventory))
 
 
-def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False):
+def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False,extended=False):
     root=ET.Element(key('office:document-content'))
     styles=ET.SubElement(root,key('office:automatic-styles'))
     body=ET.SubElement(root,key('office:body'))
@@ -52,6 +52,9 @@ def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False)
                 key('table:default-cell-style-name'):'s302' if change=='column' else 'missing'})
     commands=(menu if nested else test)['plan'](app)
     formats=test['cases'][app]
+    if extended:
+        commands=menu['plan'](app,True)
+        formats={**formats,**menu['MenuFormatting'].extra_properties}
     if dialog:
         commands=dialog.commands()
         formats={**formats,**dialog.extra_properties}
@@ -129,7 +132,11 @@ def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False)
         else:
             if prop=='style:text-position':
                 want+=' 58%'
-            ET.SubElement(style,key('style:'+group+'-properties'),{key(prop):want})
+            props=ET.SubElement(style,key('style:'+group+'-properties'),{key(prop):want})
+            if cmd=='UnderlineDouble' and change!='missing stroke':
+                props.set(key('style:text-underline-style'),'solid')
+                if change=='single':
+                    props.set(key(prop),'single')
     buf=BytesIO()
     with ZipFile(buf,'w') as out:
         out.writestr('content.xml',ET.tostring(root))
@@ -181,12 +188,26 @@ for app in test['cases']:
     assert nested_effects('missing')[1]==[]
     for change in ('leak','wrong value','partial' if app=='writer' else 'wrong date'):
         rejected(nested_effects,change)
-    for parent,items in menu['groups'][app].items():
+    parents=menu['groups'][app]
+    assert len({menu['parent_keys'][p] for p in parents})==len(parents)
+    for parent,items in parents.items():
+        assert len({menu['leaf_keys'][cmd] for cmd in items})==len(items)
         for cmd in items:
             leaf=menu['alias'].get(cmd,cmd)
             entry=obj.resolve('modules/s'+app+'/menubar/menubar.xml','.uno:'+leaf)
             assert entry['kind']=='item' and entry['parents']==['.uno:FormatMenu','.uno:'+parent]
     print(app,len(commands)-3,'nested formatting targets, routes and altered styles')
+    extended=menu['plan'](app,True)
+    def extended_effects(change):
+        return test['effects'](app,fixture(app,change,extended=True),commands=extended,
+                               extra=menu['MenuFormatting'].extra_properties)
+    assert extended_effects('')=={i:[cmd] for i,cmd in enumerate(extended) if cmd}
+    assert extended_effects('single')[extended.index('UnderlineDouble')]==['Underline']
+    rejected(extended_effects,'missing stroke')
+    for cmd in set(extended)-set(commands):
+        entry=obj.resolve('modules/s'+app+'/menubar/menubar.xml','.uno:'+cmd)
+        assert entry['kind']=='item' and entry['parents']==['.uno:FormatMenu','.uno:FormatTextMenu']
+    print(app,len(extended)-3,'extended menu targets and double underline distinction')
     for cmd in test['cases'][app]:
         entry=obj.resolve('modules/s'+app+'/toolbar/'+test['bars'][app]+'.xml','.uno:'+cmd,'native')
     print(app,len(expected),'format targets, control rows and altered style checks')
