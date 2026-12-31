@@ -31203,3 +31203,48 @@ restored with its edits. Writer required a fresh capture for the blinking
 caret, now handled by requiring an exact reread. Calc retained 21 and
 the result 42. Draw retained the rectangle. These are launch and
 restore checks, not qualification of the full UI or physical SPARC.
+
+### SS2 726 Writer editing, file commands and large documents
+
+The current 725 UFS build on a separate 64 MiB SS2 overlay with the
+4 MiB/s disk cap failed twice at ExplorerFileDialog.run, once for Save
+on an untitled Writer edit and once for Open. Both left Writer running.
+Scrolling the vertical thumb down and back up changed the page view.
+After Return the following text was missing on screen. Clicking the
+document and typing again produced new text. The unsaved document
+prompt still responded. This sequence did not establish a crash on
+Return, a focus cause, or whether the unpainted text had been stored.
+Separately, the Writer Color button caused a fatal abort in do_set_text
+for the distancemf spin field in cui/ui/borderpage.ui. On the same build
+Calc grid Undo and Redo via toolbar and Edit menu produced eight verified
+effects across two repetitions of each path.
+
+For the large Writer run, put a copy of sw/qa/uitest/data/tdf120731.odt
+from LibreOffice bed95d99799e0a4b443f92f450857bdbc593b28c into the root
+of a private test tree before sealing the manifest. The script checks its
+SHA-256. Keep this fixture out of production packages. Verify the installed
+tree and mount read-only at /mnt. In a capped 64 MiB development guest
+with a focused test terminal run
+
+    python3 -IB exercise-large-writer251.py "$vm" "$output" "$icons" "$tree/tdf120731.odt"
+
+Writer initially reported 126 pages and 83,467 words. Ctrl+End displayed
+the end, then Ctrl+Home returned to the opening paragraph. The first
+captured edit still read 12345Lorem on one line. A later capture during
+Save showed 12345 on its own line. The old fixed 25 second delay issued
+Close while the status bar still said Saving document. The return of
+the archive timed out. After a second Close the returned archive contained
+the new paragraph and all 1,105 original paragraphs in order. Reopen
+was not exercised. The revised test waits for the rendered split,
+save progress and the normal page indicator, then verifies the archive,
+reopens, checks visible text and compares returned bytes. The recorded
+intervals include observation overhead. Verify layout changes before
+adjusting the pinned text regions.
+
+Run exercise-writer-return251.py with VM, new output directory and icons
+on separate named copies with and without --scroll. Compare timing.json
+and saved.odt. Run exercise-chooser251.py with the same argument order as
+exercise-documents251.py on an untitled editor for each application. It
+tests opening the chooser and cancelling while preserving an edit twice
+per toolbar command. A chooser result provides no evidence of successful
+file I/O. Both new paths still require runtime verification.
