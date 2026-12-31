@@ -45,7 +45,7 @@ class Toolbar(desktop['Desktop']):
         try:
             row, = [r for r in rows if r['source']==source and r['command']==command]
             center, = row['centers']
-            self.click(*center)
+            self.click(*center,trace=case)
             outcome = 'failed'
             time.sleep(2)
             observed = observe(before)
@@ -57,7 +57,10 @@ class Toolbar(desktop['Desktop']):
             raise
         finally:
             self.shot(case+'-after')
-            self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',outcome)
+            attachments=[case+part for part in ('-target.png','-pressed.png','-menu.png')
+                         if (self.folder/(case+part)).is_file()]
+            self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',
+                                 outcome,artifacts=attachments)
 
     def history_menu(self, cmd, case, expected, observe):
         self.position(157,217)
@@ -67,7 +70,7 @@ class Toolbar(desktop['Desktop']):
         before=self.editor(case+'-before')
         outcome,observed='blocked','Edit did not open'
         try:
-            self.click(72,41)
+            self.click(72,41,trace=case)
             time.sleep(1)
             menu=self.shot(case+'-menu')
             # Only choose the labeled entry in the posted Edit submenu.
@@ -97,13 +100,16 @@ class Toolbar(desktop['Desktop']):
             raise
         finally:
             self.shot(case+'-after')
-            self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',outcome)
+            attachments=[case+part for part in ('-target.png','-pressed.png','-menu.png')
+                         if (self.folder/(case+part)).is_file()]
+            self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',
+                                 outcome,artifacts=attachments)
 
-    def history(self, undo, redo, observe):
+    def history(self, undo, redo, observe, prefix=''):
         for control in ('toolbar','menu'):
             for run in (1,2):
                 for cmd,want in [('Undo',undo),('Redo',redo)]:
-                    case=control+cmd+str(run)
+                    case=prefix+control+cmd+str(run)
                     if control=='toolbar':
                         self.exercise('standardbar','.uno:'+cmd,case,want,observe)
                     else:
@@ -128,17 +134,30 @@ class Toolbar(desktop['Desktop']):
         frame = self.editor(name)
         return words(frame,(76,151,117,165)).strip().replace(' ','')
 
-    def calc(self):
-        super().calc()
+    def calc(self, route='drag'):
+        # Hold document, commands, numeric values and verification constant.
+        # Vary only which editor receives the first and second input.
+        if route=='grid':
+            self.editor('blank')
+            for key in '12345':
+                self.send('sendkey '+key)
+            self.send('sendkey ret',2)
+            if self.cell('committed')!='12345':
+                raise ValueError('grid did not commit the initial value')
+        else:
+            super().calc()
         self.send('sendkey up',1)
         self.editor('reselect')
-        self.drag(132,119,-42,0,(-18,45))
+        if route=='drag':
+            self.drag(132,119,-42,0,(-18,45))
+        elif route not in ('grid','formula'):
+            raise ValueError(route)
         for key in '987':
             self.send('sendkey '+key)
         self.send('sendkey ret',2)
         if self.cell('replaced')!='987':
-            raise ValueError('formula selection did not replace 12345 with 987')
-        self.history('12345','987',lambda before:self.cell('A1-check'))
+            raise ValueError((route,'did not replace 12345 with 987'))
+        self.history('12345','987',lambda before:self.cell('A1-check'),route+'-')
 
     def writer(self):
         # Check the reported failure before preparing a history fixture.
@@ -224,9 +243,15 @@ if __name__=='__main__':
     parser.add_argument('app',choices=('writer','calc','draw'))
     for key in ('output','icons','inventory','receipt'):
         parser.add_argument(key,type=Path)
+    parser.add_argument('--calc-input',choices=('grid','formula','drag'))
     args=parser.parse_args()
+    if args.calc_input and args.app!='calc':
+        parser.error('--calc-input requires calc')
     desk=Toolbar(args.vm,args.app,args.output)
     with desk.monitor:
         desk.evidence=Evidence(args.output,args.inventory,args.vm,args.app,args.receipt)
         desk.icons=args.icons
-        getattr(desk,args.app)()
+        if args.calc_input:
+            desk.calc(args.calc_input)
+        else:
+            getattr(desk,args.app)()

@@ -82,15 +82,17 @@ class Desktop:
             x -= dx
             y -= dy
 
-    def click(self, x, y):
+    def click(self, x, y, trace=None):
         before = self.editor('before')
         self.position(x,y)
-        target = self.editor('target')
+        target = self.editor(trace+'-target' if trace else 'target')
         rect = (x-8,y-8,x+8,y+8)
         if not ImageChops.difference(before.crop(rect),target.crop(rect)).getbbox():
             raise ValueError('pointer arrival not verified')
         try:
             self.send('mouse_button 1')
+            if trace:
+                self.shot(trace+'-pressed')
         finally:
             self.send('mouse_button 0')
 

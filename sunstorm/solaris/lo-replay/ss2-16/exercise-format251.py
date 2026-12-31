@@ -1,0 +1,198 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Use separate numbered paragraphs or cells for native toolbar commands.
+
+Start with a focused terminal on the private SS2 test desktop. Each toolbar
+click gets its own target. Credit only after the saved file survives a
+second open/close and the target's direct formatting has been checked.
+"""
+import argparse
+from hashlib import sha256
+import io
+import json
+from pathlib import Path
+import runpy
+import secrets
+import time
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+docs=runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
+tools=docs['tools']
+ns=docs['ns']
+common={
+    'Bold':('fo:font-weight','bold'),
+    'Italic':('fo:font-style','italic'),
+    'Underline':('style:text-underline-style','solid'),
+}
+cases={
+    'writer':dict(common,Strikeout=('style:text-line-through-style','solid'),
+                  CenterPara=('fo:text-align','center'),EndPara=('fo:text-align','end'),
+                  JustifyPara=('fo:text-align','justify')),
+    'calc':dict(common,AlignLeft=('fo:text-align','start'),
+                AlignHorizontalCenter=('fo:text-align','center'),
+                AlignTop=('style:vertical-align','top'),
+                AlignVCenter=('style:vertical-align','middle'),
+                WrapText=('fo:wrap-option','wrap')),
+}
+bars={'writer':'textobjectbar','calc':'formatobjectbar'}
+
+
+def key(name):
+    prefix,local=name.split(':')
+    return '{'+ns[prefix]+'}'+local
+
+
+def plan(app):
+    return [None,*cases[app],None,*cases[app],None]
+
+
+def read_styles(app,data):
+    with ZipFile(io.BytesIO(data)) as archive:
+        mime='text' if app=='writer' else 'spreadsheet'
+        if (archive.testzip() or len(archive.namelist())!=len(set(archive.namelist()))
+                or archive.read('mimetype')!=('application/vnd.oasis.opendocument.'+mime).encode()):
+            raise ValueError('invalid format fixture')
+        root=ET.fromstring(archive.read('content.xml'))
+    styles={}
+    for style in root.findall('office:automatic-styles/style:style',ns):
+        name=(style.get(key('style:family')),style.get(key('style:name')))
+        if name in styles:
+            raise ValueError(('duplicate style',name))
+        props={}
+        for child in style:
+            if child.tag in map(key,('style:text-properties','style:paragraph-properties',
+                                     'style:table-cell-properties')):
+                props.update(child.attrib)
+        styles[name]=props
+    def properties(element,family,attr):
+        return styles.get((family,element.get(key(attr))),{})
+    values=[]
+    if app=='writer':
+        paragraphs=root.findall('office:body/office:text/text:p',ns)
+        for i,p in enumerate(paragraphs):
+            label=str(301+i)
+            if ''.join(p.itertext())!=label:
+                raise ValueError(('unexpected paragraph',i))
+            props=properties(p,'paragraph','text:style-name').copy()
+            # A partial span does not prove that the full selection changed.
+            if len(p):
+                if len(p)!=1 or p[0].tag!=key('text:span') or len(p[0]) or p[0].text!=label:
+                    raise ValueError(('partial or mixed formatting',i))
+                props.update(properties(p[0],'text','text:style-name'))
+            values.append(props)
+    else:
+        tables=root.findall('office:body/office:spreadsheet/table:table',ns)
+        if len(tables)!=1:
+            raise ValueError('expected one sheet')
+        for i,r in enumerate(tables[0].findall('table:table-row',ns)):
+            cell=r.find('table:table-cell',ns)
+            if (cell is None or r.get(key('table:number-rows-repeated'),'1')!='1'
+                    or cell.get(key('table:number-columns-repeated'),'1')!='1'
+                    or cell.get(key('office:value-type'))!='float'
+                    or cell.get(key('office:value'))!=str(301+i)
+                    or cell.get(key('table:formula')) is not None):
+                raise ValueError(('unexpected A column',i))
+            values.append(properties(cell,'table-cell','table:style-name'))
+    if len(values)!=len(plan(app)):
+        raise ValueError(('wrong row count',len(values)))
+    return values
+
+
+def effects(app,data):
+    rows=read_styles(app,data)
+    commands=plan(app)
+    result={}
+    for i,cmd in enumerate(commands):
+        matches={c for c,(prop,value) in cases[app].items() if rows[i].get(key(prop))==value}
+        if not cmd and matches:
+            raise ValueError(('format leaked into control',i,sorted(matches)))
+        if cmd:
+            result[i]=sorted(matches)
+    return result
+
+
+class Formatting(docs['Documents']):
+    def select(self,i):
+        self.send('sendkey ctrl-home',.4)
+        for _ in range(i):
+            self.send('sendkey down',.18)
+        if self.app=='writer':
+            self.send('sendkey home')
+            self.send('sendkey shift-end',.4)
+
+    def apply(self,i,cmd,attempts):
+        self.select(i)
+        case=cmd+'-'+str(301+i)
+        source='modules/s'+self.app+'/toolbar/'+bars[self.app]+'.xml'
+        entry=self.evidence.resolve(source,'.uno:'+cmd,'native')
+        before,rows=self.scan(case+'-before')
+        attempts[i]=entry,case
+        row,=[r for r in rows if r['source']==source and r['command']=='.uno:'+cmd]
+        center,=row['centers']
+        self.click(*center)
+        time.sleep(1)
+        self.editor(case+'-after')
+
+    def run(self):
+        ext=docs['exts'][self.app]
+        base='/var/tmp/ss'+secrets.token_hex(4)
+        target=base+'/sample.'+ext
+        launch='/bin/ksh /mnt/office-run.sh reopen '+target+' && uuencode '+target+' '
+        first='mkdir '+base+' && cp /mnt/blank.'+ext+' '+target+' && chmod 600 '+target+' && '+launch
+        self.open_file('initial',first+'saved >/dev/cua/a')
+        commands=plan(self.app)
+        for i in range(len(commands)):
+            if i:
+                self.send('sendkey ret',.55)
+            for digit in str(301+i):
+                self.send('sendkey '+digit,.18)
+        if self.app=='calc':
+            self.send('sendkey ret',1)
+        self.editor('numbered')
+        attempts={}
+        observed={}
+        try:
+            for i,cmd in enumerate(commands):
+                if cmd:
+                    self.apply(i,cmd,attempts)
+            self.send('sendkey ctrl-home',1)
+            self.editor('formatted')
+            self.send('sendkey ctrl-s',12)
+            saved=self.close_file('saved')
+            self.open_file('reopen',launch+'returned >/dev/cua/a')
+            self.send('sendkey ctrl-home',1)
+            self.editor('restored')
+            returned=self.close_file('returned')
+            if saved!=returned:
+                raise ValueError('saved formatting changed on reopen')
+            verified=effects(self.app,returned)
+            (self.folder/'format.json').write_text(json.dumps(dict(
+                app=self.app,package=self.evidence.package,sha256=sha256(saved).hexdigest(),
+                effects=verified),sort_keys=True)+'\n')
+            observed=verified
+        finally:
+            for i,(entry,case) in attempts.items():
+                seen=observed.get(i)
+                outcome='blocked' if seen is None else 'effect' if seen==[commands[i]] else 'failed'
+                if not (self.folder/(case+'-after.png')).exists():
+                    self.shot(case+'-after')
+                files=('saved.'+ext,'returned.'+ext,'format.json','formatted.png','restored.png')
+                self.evidence.record(entry,case,commands[i],','.join(seen or []) or 'no verified style',
+                                     case+'-before.png',case+'-after.png',outcome,
+                                     artifacts=files if seen is not None else ())
+        if any(observed[i]!=[commands[i]] for i in attempts):
+            raise ValueError(('formatting mismatch',observed))
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('vm',type=Path)
+    parser.add_argument('app',choices=cases)
+    for name in ('output','icons','inventory','receipt'):
+        parser.add_argument(name,type=Path)
+    args=parser.parse_args()
+    desk=Formatting(args.vm,args.app,args.output)
+    with desk.monitor:
+        desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)
+        desk.icons=args.icons
+        desk.run()

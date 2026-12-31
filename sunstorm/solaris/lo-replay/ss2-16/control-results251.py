@@ -50,11 +50,13 @@ class Evidence:
             raise ValueError(('ambiguous or absent occurrence',source,command,detail))
         return hits[0]
 
-    def record(self, entry, case, expected, observed, before, after, outcome):
+    def record(self, entry, case, expected, observed, before, after, outcome, *, artifacts=()):
         event = dict(app=self.app, package=self.package, inventory=self.inventory,
                      control=entry['control'], command=entry['command'], case=case,
                      expected=expected, observed=observed, outcome=outcome,
                      frames={name:digest(self.folder/name) for name in (before,after)})
+        if artifacts:
+            event['artifacts']={name:digest(self.folder/name) for name in artifacts}
         with (self.folder/'observations.jsonl').open('a') as stream:
             print(json.dumps(event, sort_keys=True), file=stream, flush=True)
 
@@ -86,6 +88,10 @@ def report(inventory, manifest, logs):
             for name, checksum in event['frames'].items():
                 if Path(name).name != name or not name.endswith('.png') or digest(log.parent/name)!=checksum:
                     raise ValueError(('invalid frame',name))
+            for name,checksum in event.get('artifacts',{}).items():
+                file=log.parent/name
+                if Path(name).name!=name or file.is_symlink() or not file.is_file() or digest(file)!=checksum:
+                    raise ValueError(('invalid supporting artifact',name))
             fingerprint = json.dumps(event, sort_keys=True)
             if fingerprint in seen:
                 raise ValueError('duplicate observation')

@@ -31069,3 +31069,24 @@ Area sizing sequence including detachment of replaced pages. On an isolated
 8-bit Xvfb display, check-cde-icon251.c read back all three pixmaps and masks
 twice from a second connection and verified input and group hints. These
 checks do not qualify Solaris dtwm, the new Writer behavior or Calc Undo.
+
+### SS2 formatting and input-history fixtures
+
+Run exercise-format251.py from an active, unmaximized dtterm on the
+private 64 MiB 8-bit test overlay. Supply the VM directory, writer or
+calc, a new results directory, the sealed toolbar icons, the installed
+control inventory and the installation receipt. The fixture creates a
+disposable document, changes one formatting property per numbered target
+twice with untouched controls between groups, saves, reopens and retrieves
+both copies. The ledger checks the saved and returned files, result JSON
+and captures against recorded digests. Inspect formatted.png and restored.png
+for rendering independently of saved style properties. The host test
+check-format251.py uses synthetic inputs only and confirms no guest clicks.
+
+On separate blank Calc launches, exercise-toolbar251.py accepts
+--calc-input grid, formula or drag. Grid uses only the cells, formula
+starts in the input line then overwrites in the grid, and drag selects the
+first entry in the input line with release outside the canvas. All use the
+same A1 contents and history checks. Preserve the target, pressed, posted
+menu and result frames to distinguish missing input from failed commands.
+An armed button alone never qualifies an effect.
