@@ -155,3 +155,73 @@ with tempfile.TemporaryDirectory() as temp:
                    text=True, check=True)
     subprocess.run([exe], check=True)
 print("Native masks, partial paints, caption layout, batch lifetime and failure cleanup passed")
+
+# Exercise the same helpers used by the adapter before mounting, while
+# mounted, on clear, and after failure. No Xt canvas is attached to an image.
+model = (root/'owned251.hxx').read_text()
+adapter = (root/'image-owned251.inc').read_text()
+assert 'p.kind=n.type==u"GtkImage"?LABEL251:CANVAS251;' in model
+assert 'if(!p->prepareImage251()) return false;' in model
+code = r"""
+#include <cassert>
+struct Asset {
+    bool empty=true;
+    bool isEmpty() const {return empty;}
+    bool IsEmpty() const {return empty;}
+};
+struct Surface {
+    Asset name,bitmap;
+    int callbacks=0;
+    bool prepare(int size) {++callbacks;return size>0;}
+};
+enum {ICON251};
+struct Part {
+    Surface* surface;
+    struct {int* icon=nullptr; bool handle=false;} ops;
+    bool dirtyState=false;
+    int layout=16,uploads=0;
+    bool accepted=true;
+    int id=0;
+    bool operate(int op) {assert(op==ICON251);++uploads;return accepted;}
+""" + model[model.index('    bool prepareImage251()'):model.index('    Part251* frameTitle')] + r"""
+};
+void fail251(int,int,const char*) {throw 1;}
+struct Adapter {
+    Part& part;
+    struct Model {int file;};
+    Model* model;
+""" + adapter[:adapter.index('void set_from_icon_name')] + r"""
+};
+int main() {
+    Surface image;
+    Part p{&image};
+    Adapter::Model model{};
+    Adapter a{p,&model};
+    a.refreshImage251();
+    assert(p.dirtyState && !p.uploads && !image.callbacks);
+    assert(p.prepareImage251() && !p.ops.icon);
+    image.name.empty=false;
+    assert(p.prepareImage251() && p.ops.icon==&image.callbacks);
+    p.ops.handle=true;
+    image.name.empty=true;
+    image.bitmap.empty=false;
+    a.refreshImage251();
+    assert(p.uploads==1 && p.ops.icon==&image.callbacks);
+    image.bitmap.empty=true;
+    a.refreshImage251();
+    assert(p.uploads==2 && !p.ops.icon && image.callbacks==2);
+    image.name.empty=false;
+    p.layout=-1;
+    try {a.refreshImage251();assert(false);} catch(int) {}
+    assert(p.uploads==2 && !p.ops.icon);
+    p.layout=32;
+    p.accepted=false;
+    try {a.refreshImage251();assert(false);} catch(int) {}
+    assert(p.uploads==3);
+}
+"""
+with tempfile.TemporaryDirectory() as temp:
+    exe = Path(temp)/'labels'
+    subprocess.run(['c++','-std=c++20','-Wall','-Werror','-x','c++','-','-o',exe],
+                   input=code,text=True,check=True)
+    subprocess.run([exe],check=True)

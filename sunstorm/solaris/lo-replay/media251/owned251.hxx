@@ -154,6 +154,15 @@ struct Part251 {
     std::unique_ptr<Surface251> surface;
     OUString uri;
     std::shared_ptr<Commands251> commands;
+    bool prepareImage251() {
+        auto& image=*surface;
+        ops.icon=nullptr;
+        // An empty image is a valid placeholder and clears an earlier pixmap.
+        if(image.name.isEmpty() && image.bitmap.IsEmpty()) return true;
+        if(!image.prepare(layout)) return false;
+        ops.icon=&image.callbacks;
+        return true;
+    }
     Part251* frameTitle=nullptr;
     OUString id, type, text, group;
     OString bytes;
@@ -621,7 +630,9 @@ struct FormModel251 {
             }
             else if(n.type==u"GtkImage" || n.type==u"GtkDrawingArea") {
                 if(props.count(u"pixbuf"_ustr) || props.count(u"stock"_ustr)) return false;
-                p.kind=CANVAS251;
+                // Passive images belong to XmLabel. Only drawing areas need
+                // the input, expose, pointer and XIM machinery of a canvas.
+                p.kind=n.type==u"GtkImage"?LABEL251:CANVAS251;
                 p.surface=std::make_unique<Surface251>();
                 p.surface->name=property251(props,u"icon-name"_ustr);
                 p.layout.width=property251(props,u"width-request"_ustr).toInt32();
@@ -990,11 +1001,13 @@ struct FormModel251 {
             p->layout.ops=&p->ops;
             layout.push_back(p->layout);
             if(p->kind==CANVAS251) {
-                if((p->type==u"GtkDrawingArea" && !p->surface->draw) || !p->surface->prepare(p->layout)) return false;
+                if(!p->surface->draw || !p->surface->prepare(p->layout)) return false;
                 items.push_back({p->kind,p->enabled,0,0,reinterpret_cast<const char*>(&p->surface->callbacks),0});
                 continue;
             }
-            if(p->surface && !p->ops.icon) {
+            if(p->type==u"GtkImage") {
+                if(!p->prepareImage251()) return false;
+            } else if(p->surface && !p->ops.icon) {
                 if(!p->surface->prepare(layout251{})) return false;
                 p->ops.icon=&p->surface->callbacks;
             }

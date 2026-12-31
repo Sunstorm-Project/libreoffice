@@ -1,19 +1,21 @@
-void set_from_icon_name(const OUString& name) override {
+void refreshImage251() {
     part.dirtyState=true;
+    if(!part.ops.handle) return; // prepared when the native label is mounted
+    if(!part.prepareImage251() || !part.operate(ICON251))
+        fail251(model->file,part.id,__func__);
+}
+void set_from_icon_name(const OUString& name) override {
     auto& s=*part.surface;
     s.bitmap=Bitmap();s.name=name;s.callbacks.symbol=0;
-    if(model->running) {
-        if(!s.prepare(part.layout)) fail251(model->file,part.id,__func__);
-        s.invalidate();
-    }
+    refreshImage251();
 }
 void set_image(VirtualDevice* source) override {
-    part.dirtyState=true;
     part.surface->update(source?source->GetBitmap(Point(),source->GetOutputSize()):Bitmap());
+    refreshImage251();
 }
 void set_image(const css::uno::Reference<css::graphic::XGraphic>& image) override {
-    part.dirtyState=true;
     part.surface->update(image.is()?::Image(image).GetBitmap():Bitmap());
+    refreshImage251();
 }
 void draw(OutputDevice& output,const Point& pos,const Size& pixels) override {
     if(pixels.Width()<=0 || pixels.Height()<=0) return;
