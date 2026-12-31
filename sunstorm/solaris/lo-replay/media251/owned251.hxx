@@ -946,7 +946,7 @@ struct FormModel251 {
     }
     bool prepare(){
         if(running || Application::GetDialogCancelMode()!=DialogCancelMode::Off ||
-           !encode(title,caption)) return reject251("dialog state or title");
+           !encode(title,caption)) return reject251("dialog state or caption encoding");
         for(auto* peer:peers) if(!peer->supported251()) return reject251("event handlers",peer->part251());
         rows.clear(); items.clear(); def=cancel=-1;
         collect251(rows,false);
