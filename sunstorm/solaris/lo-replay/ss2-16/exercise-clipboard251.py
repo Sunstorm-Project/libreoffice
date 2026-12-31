@@ -67,7 +67,9 @@ class Clipboard(docs['Documents']):
                 self.keys('ctrl-home','down','down')
                 self.clipboard_action('Paste',case+'-paste',want,
                                       lambda frame:destination('pasted'))
-                self.keys('ctrl-z')
+                # Undo keeps A3 selected and shaded. Move away before
+                # requiring the same white interior as the initial cell.
+                self.keys('ctrl-z','ctrl-home')
                 if destination('undone')!='empty':
                     raise ValueError('paste undo did not clear A3')
                 return want

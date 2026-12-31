@@ -182,7 +182,10 @@ class Toolbar(desktop['Desktop']):
             if release!=(0,0):
                 self.send(f'mouse_move {release[0]} {release[1]}')
         finally:
-            self.send('mouse_button 0',1)
+            self.release_drag()
+
+    def release_drag(self):
+        self.send('mouse_button 0',1)
 
     def cell(self, name):
         frame = self.editor(name)

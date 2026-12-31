@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Join a Writer save or Calc reopen QEMU trace to the verified installation.
+"""Join an editor phase QEMU trace to the verified installation.
 
 Report block entries, not cycles. The emulator sees all processes.
 Only assign symbols with nonzero, covering ELF function ranges.
@@ -72,8 +72,11 @@ def call_site(block, address):
     return site, (site + (op << 2)) & 0xffffffff
 
 
+phases=('writer-save','calc-reopen','draw-release')
+
+
 def report(vm, package, plugin, calls=None,phase='writer-save'):
-    if phase not in ('writer-save','calc-reopen'):
+    if phase not in phases:
         raise ValueError('unknown phase')
     program = package/'tree/libreoffice/program'
     evidence = profile['verify'](vm,program/'soffice.bin')
@@ -176,7 +179,7 @@ def report(vm, package, plugin, calls=None,phase='writer-save'):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--calls', type=Path, help='write direct call block weights by site (TSV)')
-    parser.add_argument('--phase',choices=('writer-save','calc-reopen'),default='writer-save')
+    parser.add_argument('--phase',choices=phases,default='writer-save')
     for name in ('vm','package','plugin'):
         parser.add_argument(name,type=Path)
     args=parser.parse_args()
