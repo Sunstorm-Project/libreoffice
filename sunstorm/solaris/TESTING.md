@@ -32083,3 +32083,28 @@ Use the root child's frame coordinates for replacement shells. Keep
 size-only reads local to Xt. check-window-origin251.py covers nested,
 bare and failed window queries with a host fixture. Require the two
 actual resets and document round trip on the replacement guest.
+
+### 739 Writer close diagnosis
+
+In a private 738 overlay, omitting the core size limit in a diagnostic
+launcher copy reproduced signal 11. The 32-bit SPARC context points to
+__sync_sub_and_fetch_4 at libsolcompat.so.1+0xa6a8. Its destination
+0x020071d0 is inside read-only soffice.bin text. The caller released
+the registry URL on the libsstinteraction.so implementation record.
+Sibling records and the registry entry held 0x02e271d0, a valid string
+for file:///mnt/libreoffice/program/services/services.rdb.
+
+An external single-vCPU QEMU store trace recorded a word store at
+0x02e9719c from libuno_cppuhelpergcc3.so.3+0x75f50 and then a byte
+clear at 0x02e9719d from libXm.so.3+0x85f20. The same byte had been
+initialized earlier by InitializeTextStruct. In this Solaris 2.5.1
+library CheckHasRect clears the old field's flag at offset 0x1b5, but
+Destroy clears the cached widget only if this flag was set. A field
+created solely to query resources can die without ever setting it.
+Keep the palette probe and any field-bearing metrics tree until display
+teardown. Do not change string release or the atomic primitive.
+
+Run check-native-font251.sh against the sealed source, then run its
+binary on the target display. Repeat the untraced Character test and
+--reset on fresh profiles. Keep the instrumentation separate since
+both truss runs completed on 738 while the ordinary launch crashed.

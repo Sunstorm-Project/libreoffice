@@ -94,6 +94,10 @@ static void cascade_enter251(Widget w,XtPointer data,XEvent *event,Boolean *disp
     if(delay>0) native_cascade_wake251((unsigned)delay+1U);
 }
 #define PANEL_EVENTS251 (XtIMXEvent|XtIMTimer)
+/* Solaris libXm keeps the last text field in its screen GC state.
+   An unrealized field can be destroyed without clearing that pointer.
+   Keep the native resource probe alive until the display is retired. */
+static Widget palette_shell251;
 int native_pending(int fd,void *unused) {
     return display && !busy && (XtAppPending(ctx)&PANEL_EVENTS251);
 }
@@ -130,6 +134,10 @@ void native_stop(void) {
 #ifdef DIALOG_PLUGIN251
     close_metrics251();
 #endif
+    if(palette_shell251) {
+        XtDestroyWidget(palette_shell251);
+        palette_shell251=NULL;
+    }
     if(display) XtCloseDisplay(display);
     memset(cde_icons251,0,sizeof(cde_icons251));
     display=NULL;
@@ -468,9 +476,8 @@ int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int 
 /* Get the actual X pixel roles from CDE instead of an office color scheme. */
 int native_palette(unsigned *out) {
     static unsigned palette[7];
-    static Display *owner;
     if(!display) return 0;
-    if(owner!=display) {
+    if(!palette_shell251) {
         Widget shell=XtVaAppCreateShell("office","Office",overrideShellWidgetClass,display,NULL);
         Widget panel=XtVaCreateWidget("panel",xmFormWidgetClass,shell,NULL);
         Widget field=XtVaCreateWidget("field",xmTextFieldWidgetClass,panel,NULL);
@@ -484,8 +491,7 @@ int native_palette(unsigned *out) {
         XQueryColors(display,cmap,colors,7);
         for(i=0;i<7;++i)
             palette[i]=ui_color251(colors[i].red>>8,colors[i].green>>8,colors[i].blue>>8);
-        XtDestroyWidget(shell);
-        owner=display;
+        palette_shell251=shell;
         fprintf(stderr,"CDE face=%06x text=%06x field=%06x ink=%06x\n",
             palette[0],palette[1],palette[5],palette[6]);
     }

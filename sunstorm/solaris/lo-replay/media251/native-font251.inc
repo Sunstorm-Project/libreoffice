@@ -125,7 +125,10 @@ static void close_metrics251(void) {
 }
 static void release_metrics251(void *data) {
     struct metric_tree251 *tree=(struct metric_tree251 *)data;
-    if(!--tree->users) close_metrics251();
+    /* Like the palette probe, an unrealized XmTextField can still be
+       referenced by Solaris Motif's next CheckHasRect. Reuse this one
+       tree across scopes and release it at native_stop. */
+    if(!--tree->users && !tree->field) close_metrics251();
 }
 static Widget metric_role251(struct metric_scope251 *scope,int kind) {
     struct metric_tree251 *tree=&metric_tree251;

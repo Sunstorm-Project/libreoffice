@@ -175,8 +175,23 @@ int main(int argc,char **argv) {
     close_metrics251();
     assert(!metric_tree251.shell && metric_tree251.users==1);
     check_extent(&second,NULL,FIELD251,"reconnected");
-    second.release(second.data);
+    {
+        struct metric_scope251 next={0};
+        Widget field=metric_tree251.field;
+        second.release(second.data);
+        assert(!metric_tree251.users && field && metric_tree251.field==field);
+        check_extent(&next,NULL,FIELD251,"next dialog");
+        assert(metric_tree251.users==1 && metric_tree251.field==field);
+        next.release(next.data);
+        close_metrics251();
+    }
     assert(!metric_tree251.users && !metric_tree251.shell);
+    {
+        struct metric_scope251 label={0};
+        check_extent(&label,NULL,LABEL251,"no text field");
+        label.release(label.data);
+        assert(!metric_tree251.users && !metric_tree251.shell);
+    }
     XtDestroyWidget(shell);
     XtCloseDisplay(display);
     XtDestroyApplicationContext(app);
