@@ -31989,3 +31989,37 @@ property as toolbar Underline. Each command has two independent targets,
 and each run checks three untouched rows. Keep the parent, submenu and
 pointer frames with the leaf's result. Do not count opening a submenu
 as an effect or infer hover support from clicks.
+
+#### 737 observations on Solaris 2.5.1 in 64 MiB SS2 QEMU with 8-bit X
+
+The offline UFS check verified all 3,261 files including tdf120731.odt.
+The package manifest with the additional document has digest
+427cb6734d47ad715693147cd938fd1e0d442f8711f68ff0ed1e83e2a5042037.
+The installed profile retained both cells in all six idle intervals
+(79, 82, 80, 83, 81, 81 frames). Each interval had one edge signature.
+Both relative paste cases, Undo, save and reopen passed. The document
+retained 21, A1 times two and 42. No CPU or cold-start saving inferred.
+
+Writer and Calc both passed the nested Format click runs, including
+12 Writer and 14 Calc saved style checks and all untouched rows. Writer
+opened and cancelled Character twice. Both toolbar and Edit-menu history
+passed twice. The two disabled captions for Position and Individual words
+used both CDE shadow colors. The disabled Position choice still had 26
+black pixels and no shadow pixels in (461,592)-(539,610) in both runs.
+
+For separate click, hover and press-drag tests use --gesture click,
+hover or drag. Writer on 737 highlighted the Text row during a drag
+but never showed the Bold label during the two-second wait. The run
+stopped before any activation. The panel update at f3d29c967 adds
+Xt timer processing to the editor dispatch and a one-shot wake using
+the toolkit's menu delay. Host event tests cover due timers, blocked
+reentry and teardown. Repeat drag and hover in the new guest.
+
+Use exercise-font-effects251.py and exercise-draw-effects251.py with
+the VM, output, icons, inventory and receipt arguments. The former
+expects the selection number in the Character preview. The initial
+blank-document preview check rejected selected text on 737 before
+either checkbox was pressed. Verify Outline and Shadow using their
+ODF properties and guard rows. The latter addresses Grid Visible and
+Shadow separately on both Draw bars. Require a regular grid, shadow
+outside the original shape, restoration and archive round trip.

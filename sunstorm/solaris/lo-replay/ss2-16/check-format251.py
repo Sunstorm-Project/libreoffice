@@ -14,13 +14,14 @@ here=Path(__file__).resolve().parent
 test=runpy.run_path(str(here/'exercise-format251.py'))
 reverse=runpy.run_path(str(here/'exercise-reverse251.py'))
 menu=runpy.run_path(str(here/'exercise-format-menu251.py'))
+font=runpy.run_path(str(here/'exercise-font-effects251.py'))
 ledger=runpy.run_path(str(here/'control-results251.py'))
 key=test['key']
 inventory=Path(sys.argv[1])
 entries=list(ledger['rows'](inventory))
 
 
-def fixture(app,change='',*,paired=False,second=False,nested=False):
+def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False):
     root=ET.Element(key('office:document-content'))
     styles=ET.SubElement(root,key('office:automatic-styles'))
     body=ET.SubElement(root,key('office:body'))
@@ -34,6 +35,9 @@ def fixture(app,change='',*,paired=False,second=False,nested=False):
                 key('table:default-cell-style-name'):'s302' if change=='column' else 'missing'})
     commands=(menu if nested else test)['plan'](app)
     formats=test['cases'][app]
+    if dialog:
+        commands=dialog.commands()
+        formats={**formats,**dialog.extra_properties}
     if paired:
         commands=[None if second and undo else setup for setup,undo in reverse['schedule'](app)]
         formats=dict(formats,IncrementIndent=('fo:margin-left','0.2in'),
@@ -138,6 +142,19 @@ for app in test['cases']:
     obj=object.__new__(ledger['Evidence'])
     obj.entries=entries
     obj.app=app
+    if app=='writer':
+        dialog=object.__new__(font['FontEffects'])
+        def inspected(change):
+            return test['effects'](app,fixture(app,change,dialog=dialog),
+                                   commands=dialog.commands(),extra=dialog.extra_properties)
+        assert inspected('')=={1:['outlinecb'],2:['shadowcb'],4:['outlinecb'],5:['shadowcb']}
+        assert inspected('missing')[1]==[]
+        for change in ('leak','partial','wrong value'):
+            rejected(inspected,change)
+        for name in dialog.extra_properties:
+            obj.resolve(font['page'],'',name)
+        obj.resolve(font['dialog'],'','ok')
+        print('Writer character options, OK, saved effects and guard checks')
     commands=menu['plan'](app)
     def nested_effects(change):
         return test['effects'](app,fixture(app,change,nested=True),commands=commands)

@@ -71,6 +71,8 @@ def leaf_point(app,parent,cmd,frame):
 
 
 class MenuFormatting(fmt['Formatting']):
+    gesture='click'
+
     def commands(self):
         return plan(self.app)
 
@@ -88,7 +90,7 @@ class MenuFormatting(fmt['Formatting']):
 
     def apply(self,i,cmd,attempts):
         self.select(i)
-        case='menu-'+cmd+'-'+str(301+i)
+        case=('menu' if self.gesture=='click' else self.gesture)+'-'+cmd+'-'+str(301+i)
         parent,=[p for p,commands in groups[self.app].items() if cmd in commands]
         source='modules/s'+self.app+'/menubar/menubar.xml'
         entry=self.evidence.resolve(source,'.uno:'+alias.get(cmd,cmd))
@@ -99,35 +101,54 @@ class MenuFormatting(fmt['Formatting']):
         attempts[i]=entry,case
         if tools['words'](before,(5,29,700,52)).split()[:5]!=['File','Edit','View','Insert','Format']:
             raise ValueError('unexpected menu headings')
-        self.click(229,41,trace=case)
+        if self.gesture=='drag':
+            self.position(229,41)
+            self.editor(case+'-target')
+            try:
+                self.send('mouse_button 1')
+                self.shot(case+'-pressed')
+                self.navigate(case,parent,cmd)
+            finally:
+                self.send('mouse_button 0',1)
+        else:
+            self.click(229,41,trace=case)
+            self.navigate(case,parent,cmd)
+            try:
+                self.send('mouse_button 1')
+            finally:
+                self.send('mouse_button 0',1)
+        self.editor(case+'-after')
+
+    def navigate(self,case,parent,cmd):
         time.sleep(1)
         root=self.shot(case+'-parent')
         x,y=parent_point(self.app,parent,root)
         self.move(x-229,y-41)
-        try:
-            self.send('mouse_button 1')
-        finally:
-            self.send('mouse_button 0',2)
+        # Never click to rescue a failed hover or press-drag gesture.
+        if self.gesture=='click':
+            try:
+                self.send('mouse_button 1')
+            finally:
+                self.send('mouse_button 0',2)
+        else:
+            time.sleep(2)
         cascade=self.shot(case+'-cascade')
         tx,ty=leaf_point(self.app,parent,cmd,cascade)
         self.move(tx-x,0)
         self.move(0,ty-y)
         self.shot(case+'-armed')
-        try:
-            self.send('mouse_button 1')
-        finally:
-            self.send('mouse_button 0',1)
-        self.editor(case+'-after')
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('vm',type=Path)
     parser.add_argument('app',choices=groups)
+    parser.add_argument('--gesture',choices=('click','drag','hover'),default='click')
     for name in ('output','icons','inventory','receipt'):
         parser.add_argument(name,type=Path)
     args=parser.parse_args()
     desk=MenuFormatting(args.vm,args.app,args.output)
+    desk.gesture=args.gesture
     with desk.monitor:
         desk.icons=args.icons
         desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)

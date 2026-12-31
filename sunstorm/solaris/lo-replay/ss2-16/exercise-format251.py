@@ -160,13 +160,14 @@ def read_styles(app,data,*,row_count=None):
     return values
 
 
-def effects(app,data,*,commands=None):
+def effects(app,data,*,commands=None,extra=None):
     if commands is None:
         commands=plan(app)
     rows=read_styles(app,data,row_count=len(commands))
+    properties={**cases[app],**(extra or {})}
     result={}
     for i,cmd in enumerate(commands):
-        matches={c for c,(prop,value) in cases[app].items() if rows[i].get(key(prop))==value}
+        matches={c for c,(prop,value) in properties.items() if rows[i].get(key(prop))==value}
         if not cmd and matches:
             raise ValueError(('format leaked into control',i,sorted(matches)))
         if cmd:
@@ -175,6 +176,8 @@ def effects(app,data,*,commands=None):
 
 
 class Formatting(docs['Documents']):
+    extra_properties=None
+
     def commands(self):
         return plan(self.app)
 
@@ -235,7 +238,7 @@ class Formatting(docs['Documents']):
             returned=self.close_file('returned')
             if saved!=returned:
                 raise ValueError('saved formatting changed on reopen')
-            verified=effects(self.app,returned,commands=commands)
+            verified=effects(self.app,returned,commands=commands,extra=self.extra_properties)
             (self.folder/'format.json').write_text(json.dumps(dict(
                 app=self.app,package=self.evidence.package,sha256=sha256(saved).hexdigest(),
                 effects=verified),sort_keys=True)+'\n')

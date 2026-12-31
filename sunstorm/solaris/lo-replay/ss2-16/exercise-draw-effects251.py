@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Exercise both grid and shadow buttons and restore the drawing before save."""
+import argparse
+from collections import Counter
+from pathlib import Path
+import runpy
+import time
+from PIL import Image,ImageChops
+
+docs=runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
+page=docs['shapes']['page']
+bars=('standardbar','drawingobjectbar')
+
+
+def grid_state(area):
+    diff=ImageChops.difference(area,Image.new('RGB',area.size,'white'))
+    if not diff.getbbox():
+        return 'clear'
+    # Require a repeated lattice across most of the page, never a cursor,
+    # margin, selection rectangle or thumbnail.
+    points=[(x,y) for i,rgb in enumerate(diff.getdata()) if rgb!=(0,0,0)
+            for y,x in [divmod(i,area.width)]]
+    if len(points)>area.width*area.height//4:
+        return 'unexpected fill'
+    def regular(axis,length):
+        counts=Counter(pt[axis] for pt in points)
+        lines=sorted(k for k,n in counts.items() if n>=6)
+        starts=[k for j,k in enumerate(lines) if not j or k-lines[j-1]>1]
+        if len(starts)<6 or starts[-1]-starts[0]<length*.7:
+            return False
+        gaps=[b-a for a,b in zip(starts,starts[1:])]
+        return min(gaps)>=3 and max(gaps)-min(gaps)<=1
+    return 'grid' if regular(0,area.width) and regular(1,area.height) else 'irregular'
+
+
+def shadow_state(plain,area):
+    if area.tobytes()==plain.tobytes():
+        return 'plain'
+    shape=ImageChops.difference(plain,Image.new('RGB',plain.size,'white')).getbbox()
+    if not shape:
+        raise ValueError('no reference shape')
+    x,y,r,b=shape
+    delta=ImageChops.difference(plain,area)
+    if delta.crop((x+2,y+2,r-2,b-2)).getbbox():
+        return 'changed interior'
+    left,top,right,bottom=delta.getbbox()
+    if not (left>=x-2 and top>=y-2 and r<right<=r+25 and b<bottom<=b+25):
+        return 'unexpected paint bounds'
+    def coverage(rect):
+        crop=delta.crop(rect)
+        return sum(pixel!=(0,0,0) for pixel in crop.getdata())
+    if coverage((r,y,right,b))>=b-y-25 and coverage((x,b,r,bottom))>=r-x-25:
+        return 'shadow'
+    return 'missing edges'
+
+
+class Drawing(docs['Documents']):
+    def observe(self,case,want,detect):
+        self.send('sendkey esc',1)
+        self.position(157,217)
+        deadline=time.monotonic()+12
+        consecutive=0
+        while True:
+            frame=self.editor(case+'-page')
+            result=detect(frame.crop(page))
+            consecutive=consecutive+1 if result==want else 0
+            if consecutive==2:
+                return result
+            if time.monotonic()>deadline:
+                raise ValueError((case,want,result))
+            time.sleep(.5)
+
+    def edit(self):
+        self.blank_paper()
+        for bar in bars:
+            for state in ('grid','clear'):
+                case=bar+'-'+state
+                self.exercise(bar,'.uno:GridVisible',case,state,
+                              lambda before:self.observe(case,state,grid_state))
+        result=super().edit()
+        plain=self.editor('rectangle-plain').crop(page)
+        for bar in bars:
+            for state in ('shadow','plain'):
+                case=bar+'-'+state
+                self.click(625,415)
+                self.position(157,217)
+                selected=self.editor(case+'-selected').crop(page)
+                box=ImageChops.difference(plain,selected).getbbox()
+                if not box or box[2]-box[0]<145 or box[3]-box[1]<110:
+                    raise ValueError('missing rectangle selection')
+                self.exercise(bar,'.uno:FillShadow',case,state,
+                              lambda before:self.observe(case,state,lambda area:shadow_state(plain,area)))
+        return result
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    for name in ('vm','output','icons','inventory','receipt'):
+        parser.add_argument(name,type=Path)
+    args=parser.parse_args()
+    desk=Drawing(args.vm,'draw',args.output)
+    with desk.monitor:
+        desk.icons=args.icons
+        desk.evidence=docs['tools']['Evidence'](args.output,args.inventory,args.vm,desk.app,args.receipt)
+        desk.run_document()

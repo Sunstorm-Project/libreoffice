@@ -63,6 +63,22 @@ def disabled(frame,cmd):
 
 
 class CanvasToolbar(tools['Toolbar']):
+    def blank_paper(self):
+        # The initial CDE pointer can still cover the center of the page
+        # after parking in the workspace. Verify arrival over the first
+        # tool before checking every page pixel, without sending a click.
+        before,rows=self.scan('preflight')
+        row,=[r for r in rows if r['source']=='modules/sdraw/toolbar/toolbar.xml'
+              and r['command']=='.uno:Line']
+        (x,y),=row['centers']
+        self.position(x,y)
+        target=self.editor('line-hover')
+        box=(x-8,y-8,x+8,y+8)
+        if not ImageChops.difference(before.crop(box),target.crop(box)).getbbox():
+            raise ValueError('pointer did not reach Line')
+        if geometry(self.editor('blank'),'rectangle')!='empty':
+            raise ValueError('require a blank page')
+
     def await_shape(self,name,want):
         # The preview can finish before the page. Never accept the preview
         # alone, issue a second drag, or force an expose to complete a test.
@@ -139,20 +155,7 @@ class Shapes(CanvasToolbar):
         return self.await_shape(name,kind)
 
     def run_shapes(self):
-        # The initial CDE pointer can still cover the center of the page
-        # after parking in the workspace. Verify arrival over the first
-        # tool before checking every page pixel, without sending a click.
-        before,rows=self.scan('preflight')
-        row,=[r for r in rows if r['source']=='modules/sdraw/toolbar/toolbar.xml'
-              and r['command']=='.uno:Line']
-        (x,y),=row['centers']
-        self.position(x,y)
-        target=self.editor('line-hover')
-        box=(x-8,y-8,x+8,y+8)
-        if not ImageChops.difference(before.crop(box),target.crop(box)).getbbox():
-            raise ValueError('pointer did not reach Line')
-        if geometry(self.editor('blank'),'rectangle')!='empty':
-            raise ValueError('require a blank page')
+        self.blank_paper()
         for name,command in [('line','Line'),('ellipse','BasicShapes.ellipse')]:
             self.shape(name,command)
             self.disabled_history('Redo',name+'-no-redo')
