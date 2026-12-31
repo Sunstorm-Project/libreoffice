@@ -301,7 +301,11 @@ public:
     out.append('};')
 # The picker controller already owns a native Dialog. Share its model and
 # root part so async completion, modality and color controls use one form.
-out.append('''class OwnedColorChooser251 final : public OwnedDialog251, public ColorChooserDialog {
+out.append('''// Only this object constructs the Motif implementation. Keep its base
+// class vtable and construction table private to the desktop executable.
+asm(".hidden _ZTVN4weld18ColorChooserDialogE");
+asm(".hidden _ZTTN4weld18ColorChooserDialogE");
+class OwnedColorChooser251 final : public OwnedDialog251, public ColorChooserDialog {
     std::unique_ptr<::ColorPickerDialog> picker;
 public:
     OwnedColorChooser251(OwnedDialog251& dialog,std::unique_ptr<::ColorPickerDialog> controller)
