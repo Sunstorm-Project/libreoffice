@@ -17,6 +17,7 @@ extensions = dict(writer='odt', calc='ods', draw='odg')
 
 
 def plan(app):
+    yield 'popup', 'palette', [app]
     # Exercise the active native controls before longer formatting groups.
     if app == 'writer':
         yield 'character', 'font-effects', ['--reset']

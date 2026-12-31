@@ -12,6 +12,13 @@ lab="$root/work/ss2-lab"
 cwd="$root/assessment/lo-replay/ss2-16"
 icons="$root/work/lo-assembly/kit138/icons"
 [[ "$cache" == "$root/work/lo-runs/local251" && ( "$mode" == test || "$mode" == media ) ]]
+if [[ "$mode" == test ]]; then
+    [[ -f "$lab/private/ss2-root" && ! -L "$lab/private/ss2-root" &&
+       -r "$lab/private/ss2-root" && -s "$lab/private/ss2-root" ]] || {
+        echo "Missing private SS2 lab login input" >&2
+        exit 1
+    }
+fi
 n=$(mktemp -d "$cache/session.XXXXXX")
 guest=
 vm=
@@ -130,6 +137,7 @@ qemu-img check -q "$base/root.qcow2"
 python3 -IB package-ufs251.py "$n/package" --installed "$base/root.qcow2"
 SST251_UFS_PREFIX=/export/home/lo37/ python3 -IB ufs-map251.py "$base/root.qcow2" "$n/package/tree" --qcow2 >"$n/map.tsv"
 shasum -a256 "$n/package/SHA256SUMS" "$n/map.tsv" "$base/root.qcow2" >"$n/provenance305.txt"
+first_failure=0
 for app in writer calc draw; do
     shasum -a256 -c "$n/provenance305.txt"
     boot "$app" SS2_DISK_CAP=4 "SS2_UFS_BASE=$base/root.qcow2"
@@ -140,9 +148,18 @@ for app in writer calc draw; do
         sleep 1
     done
     grep -q "$marker" "$vm/serial.log"
-    python3 -IBu exercise-session251.py "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" >"$n/$app-session.log" 2>&1
+    if python3 -IBu exercise-session251.py "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" >"$n/$app-session.log" 2>&1; then
+        echo 0 >"$n/$app.status"
+    else
+        rc=$?
+        echo "$rc" >"$n/$app.status"
+        echo "$app session failed ($rc)" >&2
+        # Stop this guest. Other editors get independent verified overlays.
+        if (( first_failure == 0 )); then first_failure=$rc; fi
+    fi
     stop_guest
     [[ "$(cat "$vm/owner251")" == "$n" ]]
     rm -rf -- "$vm"
     vm=
 done
+exit "$first_failure"

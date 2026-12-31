@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Activate native controller rows and require the effect to survive an ODF round trip."""
+import argparse
+import io
+import runpy
+import time
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+docs = runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
+ns = docs['ns']
+words = docs['words']
+cases = {
+    'writer': ('standardbar','InsertFieldCtrl','popupmenu/insertfield',
+               'InsertPageNumberField','Page Number Field','page number field'),
+    'calc': ('standardbar','RowOperations','popupmenu/row_operations',
+             'InsertRowsBefore','Insert Rows Above','shifted formula'),
+    'draw': ('toolbar','BasicShapes','toolbar/basicshapes',
+             'BasicShapes.rectangle','Rectangle','rectangle'),
+}
+
+
+def verify(app,data):
+    if app=='draw':
+        return docs['verify'](app,data)
+    with ZipFile(io.BytesIO(data)) as z:
+        if z.testzip() or len(z.namelist())!=len(set(z.namelist())):
+            raise ValueError('bad popup fixture archive')
+        kind = 'text' if app=='writer' else 'spreadsheet'
+        if z.read('mimetype')!=('application/vnd.oasis.opendocument.'+kind).encode():
+            raise ValueError('wrong popup fixture type')
+        root=ET.fromstring(z.read('content.xml'))
+    if app=='writer':
+        paragraphs=root.findall('office:body/office:text/text:p',ns)
+        if [''.join(p.itertext()) for p in paragraphs]!=['12345','678901']:
+            raise ValueError('unexpected text around page number')
+        if len(paragraphs[1].findall('.//text:page-number',ns))!=1:
+            raise ValueError('missing native page number field')
+    else:
+        rows=root.findall('office:body/office:spreadsheet/table:table/table:table-row',ns)
+        if len(rows)<3 or any(int(r.get('{'+ns['table']+'}number-rows-repeated',1))!=1 for r in rows[:3]):
+            raise ValueError('wrong shifted row count')
+        cells=[r.find('table:table-cell',ns) for r in rows[:3]]
+        if any(c is None for c in cells):
+            raise ValueError('missing shifted cell')
+        if [c.get('{'+ns['office']+'}value') for c in cells]!=[None,'21','42']:
+            raise ValueError('row insertion did not shift data')
+        if cells[2].get('{'+ns['table']+'}formula')!='of:=[.A2]*2':
+            raise ValueError('formula reference did not move')
+    return cases[app][-1]
+
+
+def first_row(frame,center,label):
+    # Fixed 1152x900 CDE fixture. Exclude the anchor icon, popup border,
+    # second row and neighbouring column. Read the entire caption.
+    x,y=center
+    if frame.size!=(1152,900) or x<9 or x+128>frame.width or y+32>frame.height:
+        raise ValueError('unexpected popup placement')
+    if words(frame,(x-9,y+15,x+128,y+32)).strip()!=label:
+        raise ValueError(('unverified popup row',label))
+    return x+25,y+24
+
+
+class Popup(docs['Documents']):
+    verify_saved=staticmethod(verify)
+
+    def show_content(self,frame):
+        if not self.selected:
+            return super().show_content(frame)
+        if self.app=='writer':
+            lines=words(frame,(252,219,490,301)).replace(' ','').split()
+            if lines!=['12345','678901']:
+                raise ValueError(('missing page field',lines))
+        elif self.app=='calc':
+            cells=[words(frame,(78,y,117,y+14)).strip() for y in (167,183)]
+            if cells!=['21','42']:
+                raise ValueError(('missing shifted cells',cells))
+        else:
+            return super().show_content(frame)
+        return cases[self.app][-1]
+
+    def edit(self):
+        self.selected=False
+        if self.app!='draw':
+            super().edit()
+        if self.app=='calc':
+            self.send('sendkey ctrl-home',1)
+        bar,cmd,resource,child,label,want=cases[self.app]
+        prefix='modules/s'+self.app+'/'
+        self.child=self.evidence.resolve(prefix+resource+'.xml','.uno:'+child)
+        self.parent=self.evidence.resolve(prefix+'toolbar/'+bar+'.xml','.uno:'+cmd,'native')
+        _,rows=self.scan('popup-before')
+        row,=[r for r in rows if r['source']==prefix+'toolbar/'+bar+'.xml' and r['command']=='.uno:'+cmd]
+        (x,y),=row['centers']
+        self.click(x,y,trace='popup')
+        # Identify the first label relative to the exact toolbar occurrence.
+        # Require the full caption before sending input to the posted pane.
+        deadline=time.monotonic()+25
+        while True:
+            frame=self.shot('popup-menu')
+            try:
+                tx,ty=first_row(frame,(x,y),label)
+                break
+            except ValueError:
+                if time.monotonic()>deadline:
+                    raise
+            time.sleep(.5)
+        self.position(tx,ty)
+        self.shot('popup-choice')
+        try:
+            self.send('mouse_button 1')
+        finally:
+            self.send('mouse_button 0',2)
+        self.selected=True
+        if self.app=='draw':
+            self.editor('tool-selected')
+            self.drag(540,350,170,136)
+            self.send('sendkey esc',1)
+        self.position(157,217)
+        self.wait_content(self.editor('popup-first-effect'),want)
+        self.show_content(self.editor('popup-effect'))
+        return want
+
+    def run_document(self):
+        self.child=self.parent=None
+        try:
+            super().run_document()
+        except Exception as exc:
+            if self.parent and (self.folder/'popup-before.png').exists():
+                self.shot('popup-failure')
+                self.evidence.record(self.parent,'popup',cases[self.app][-1],str(exc) or type(exc).__name__,
+                    'popup-before.png','popup-failure.png','failed' if self.selected else 'blocked')
+            raise
+        for entry,case in ((self.parent,'popup'),(self.child,'popup-choice')):
+            self.evidence.record(entry,case,cases[self.app][-1],cases[self.app][-1],
+                'popup-before.png','popup-effect.png','effect',
+                artifacts=['popup-menu.png','popup-choice.png','roundtrip.json'])
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('vm',type=Path)
+    parser.add_argument('app',choices=cases)
+    for key in ('output','icons','inventory','receipt'):
+        parser.add_argument(key,type=Path)
+    args=parser.parse_args()
+    desk=Popup(args.vm,args.app,args.output)
+    with desk.monitor:
+        desk.evidence=docs['tools']['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)
+        desk.icons=args.icons
+        desk.run_document()

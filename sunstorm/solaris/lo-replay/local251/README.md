@@ -22,6 +22,21 @@ python3 -IB local251/run.py full
 Run `python3 -IB local251/check.py` for host-only harness checks.
 Run `python3 -IB local251/check-session.py` on the Mac to simulate both
 success and an editor failure with dummy monitors and disposable test files.
+The private lab needs its original owner-only `private/ss2-root` input
+beside `desklogin.py`. Keep both outside the source tree and package.
+The runner checks the login input before creating any test media.
+An editor failure stops that editor and records its exit code in
+`<editor>.status`. The remaining editors still run on separate overlays.
+The overall result preserves the first editor failure. Installation,
+provenance and cleanup errors stop the batch.
+
+The popup case exercises the native toolbar controller in each editor.
+It requires a page number field in Writer, a shifted formula after row
+insertion in Calc and rectangle geometry in Draw. Check the archive
+assertions independently using
+`python3 -IB ss2-16/check-palette-effects251.py /path/to/controls.jsonl`.
+The host fixture check alone gives no live control credit.
+
 The session groups cover selected functional regressions. They do not exercise
 every control, measure cold startup or qualify physical hardware.
 

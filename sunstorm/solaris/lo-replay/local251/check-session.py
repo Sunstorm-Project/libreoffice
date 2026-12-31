@@ -94,11 +94,18 @@ with (Path(os.environ['SIM'])/'apps').open('a') as log:
 if sys.argv[2] == os.environ['FAIL_AT']:
     sys.exit(17)
 """)
-    for fail, status, expected in [('',0,['writer','calc','draw']),('calc',17,['writer','calc'])]:
+    missing = subprocess.run(['bash',harness/'test.sh',root,cache,'test'],capture_output=True)
+    assert missing.returncode and b'Missing private SS2' in missing.stderr
+    assert not list(cache.glob('session.*')) and not (root/'paths').exists()
+    (lab/'private').mkdir(mode=0o700)
+    (lab/'private/ss2-root').write_text('simulation')
+    for fail, status, expected in [('',0,['writer','calc','draw']),('calc',17,['writer','calc','draw'])]:
         env = dict(os.environ, PATH=str(tools)+':'+os.environ['PATH'], SIM=str(root), FAIL_AT=fail)
         result = subprocess.run(['bash',harness/'test.sh',root,cache,'test'],env=env)
         assert result.returncode == status, result.returncode
         assert (root/'apps').read_text().splitlines() == expected
+        for app in expected:
+            assert int((cache/'latest-test'/(app+'.status')).read_text()) == (17 if app==fail else 0)
         paths = (root/'paths').read_text().splitlines()
         assert len(paths) == len(expected)+1
         assert not any(Path(path).exists() for path in paths)

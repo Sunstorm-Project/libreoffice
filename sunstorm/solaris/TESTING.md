@@ -32380,3 +32380,31 @@ cannot establish sensitivity, popup placement, focus or document effects.
 The 3,261-file local cross-build changed only libvclplug_genlo.so
 in all four package comparisons. The staged plugin grew from 570,636
 to 583,844 bytes. No runtime memory, QEMU or hardware credit is implied.
+
+### Popup document checks on the SS2
+
+Run the integrated local test with the 64 MiB, 8-bit Solaris 2.5.1
+fixture. Each editor has a private overlay and independent status.
+The first session failure remains the overall failure even when later
+editors succeed. The host simulation rejects missing private login
+inputs before media creation, injects a Calc failure and verifies Draw
+still runs and the owned temporary disks are removed.
+
+For the b8ab45c5e plugin the installed test manifest was
+`37265a22ba8f565b8bbdbd19dafd556afe285249b8f0a3d6087c2dd18af7cb12`.
+Writer displayed Insert Field after typing both paragraphs. Calc
+displayed Row Operations after entering 21 and the formula returning
+42. The original full-width OCR captured adjacent controls and blocked
+both before selection. Neither editor earned a pass. Draw selected
+Rectangle through Basic Shapes, drew it, saved the expected custom
+shape and reopened it without changing the ODG bytes. The two ODG
+hashes were `56a9da7e3b359e3ca34786974bff658a2cf495def15515ac01876bffe6174e74`.
+The popup ledger verified three Draw effects and two blocked controls.
+This covers the popup cases only.
+
+The corrected reader isolates the first caption relative to the
+verified icon on this fixed CDE desktop. Replay the captured frames
+with `python3 -IB ss2-16/check-palette-effects251.py "$session/controls.jsonl" "$session"`.
+It checks all three labels and rejects wrong labels and closed menus.
+This does not replace guest verification of Writer and Calc selection,
+field identity, changed references, save or reopening.

@@ -96,6 +96,7 @@ def grid_window(frame):
 
 
 class Documents(shapes['CanvasToolbar']):
+    verify_saved=staticmethod(verify)
     toolbar_keys=False
     grid_trace=False
 
@@ -321,12 +322,12 @@ class Documents(shapes['CanvasToolbar']):
         def save(before):
             time.sleep(9)
             self.saved=self.close_file('saved')
-            return verify(self.app,self.saved)
+            return self.verify_saved(self.app,self.saved)
         self.exercise('standardbar','.uno:Save','save',expected,save)
         frame=self.open_file('reopen',launch+'returned >/dev/cua/a')
         self.wait_content(frame,expected)
         second=self.close_file('returned')
-        if second!=self.saved or verify(self.app,second)!=expected:
+        if second!=self.saved or self.verify_saved(self.app,second)!=expected:
             raise ValueError('close after reopen modified the saved document')
         (self.folder/'roundtrip.json').write_text(json.dumps(dict(app=self.app,content=expected,
             package=self.evidence.package,sha256=sha256(second).hexdigest()))+'\n')
