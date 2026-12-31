@@ -5,8 +5,9 @@ Part251& child251(weld::Widget& widget) const {
     fail251(model->file,part.id,__func__);
 }
 void move(weld::Widget* widget,weld::Container* parent) override {
-    if(!widget || model->running) fail251(model->file,part.id,__func__);
     auto* item=dynamic_cast<Peer251*>(widget);
+    if(!parent && item && item->detachPage251(model.get(),&part)) return;
+    if(!item || model->running) fail251(model->file,part.id,__func__);
     Part251* found=nullptr;
     if(item) for(auto& row:model->parts) if(item->part251()==&row && (row.detached || row.logicalParent==&part)) found=&row;
     if(!found) fail251(model->file,part.id,__func__);

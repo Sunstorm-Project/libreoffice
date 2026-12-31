@@ -31047,3 +31047,25 @@ be constructed before its predecessor is destroyed. The outer form
 retains mounted rows until the active callback returns. The host test
 check-nested-panels251.py checks the Area slot, the five panel roots
 and replacement lifetime. This is not a guest retest.
+
+### Build 718 and the CDE icon changes that follow it
+
+On the 64 MiB Solaris 2.5.1 SS2 guest with 8-bit X, File Manager launched
+and closed a blank Writer, Calc and Draw twice each. These were six
+File Manager cycles only. Calc accepted initial formula entry and drag
+replacement but Undo failed to restore the original number. Writer exited
+on Color during the Area page's fillstylebox move. Draw entered Iconic
+state, but WM_HINTS contained only input and group hints.
+
+The subsequent change installs three user Front Panel controls with the
+existing actions. After running /bin/ksh /mnt/cde251/open.sh in the test
+session, use Restart Workspace Manager or sign in again with /mnt available
+to read the .fp file. ReloadActions alone does not reload the Front Panel.
+The installer never restarts the session. Check each button opens the
+correct application and each minimized icon restores the same unsaved edit.
+
+Host checks covered registration twice, conflicting definitions, and the
+Area sizing sequence including detachment of replaced pages. On an isolated
+8-bit Xvfb display, check-cde-icon251.c read back all three pixmaps and masks
+twice from a second connection and verified input and group hints. These
+checks do not qualify Solaris dtwm, the new Writer behavior or Calc Undo.

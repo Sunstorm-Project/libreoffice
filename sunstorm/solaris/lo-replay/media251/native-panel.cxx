@@ -16,6 +16,8 @@
 #include <com/sun/star/uno/Exception.hpp>
 #include "toolbar251.hxx"
 extern "C" {
+__attribute__((visibility("hidden")))
+int native_cde_icon251(unsigned long,unsigned);
 void* native_create(unsigned,void**,void**);
 int native_place(void*,unsigned long,int,int,unsigned,void*,void*);
 __attribute__((visibility("hidden")))
@@ -239,6 +241,8 @@ int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
     auto shell=native_create(width,&menu,&tools);
     populate(bar,bar,menu);
     const auto *buttons=moduleTools(bar);
+    if(!native_cde_icon251(parent,buttons==swriterTools ? 0 : buttons==scalcTools ? 1 : 2))
+        fprintf(stderr,"CDE window icon installation failed for %lu\n",static_cast<unsigned long>(parent));
     void *strip=nullptr,*box=nullptr;
     if(buttons==sdrawTools) strip=native_strip(&box);
     auto *mainTools=native_tools251(tools,new VclPtr<Menu>(bar));

@@ -9,3 +9,17 @@ bool pageHost251() const {
 }
 std::shared_ptr<FormModel251> pageModel251() const {return model;}
 Part251& pagePart251() {return part;}
+// SfxTabPage removes its root from weld_parent() before releasing the
+// builder. That root belongs to the inner model, never the parent's rows.
+bool detachPage251(FormModel251* owner,Part251* slot) override {
+    if(part.logicalParent || !slot || model->pageHost!=slot ||
+       model->pageOwner.lock().get()!=owner) return false;
+    // During Area sizing the next page may already occupy the same slot.
+    if(slot->content.lock()==model) {
+        slot->content.reset();
+        owner->panelsChanged=true;
+    }
+    model->pageHost=nullptr;
+    model->pageOwner.reset();
+    return true;
+}

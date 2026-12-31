@@ -244,6 +244,7 @@ struct Peer251 {
     virtual void changed251(Part251&) {}
     virtual void editEvent251(const celledit251&) {}
     virtual bool supported251() const {return true;}
+    virtual bool detachPage251(FormModel251*,Part251*) {return false;}
     virtual Part251* part251() const=0;
     virtual ~Peer251()=default;
 };

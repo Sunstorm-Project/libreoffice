@@ -1,0 +1,30 @@
+CONTROL SunstormWriter
+{
+  TYPE icon
+  CONTAINER_NAME Top
+  CONTAINER_TYPE BOX
+  POSITION_HINTS 14
+  ICON /mnt/cde251/LoWriter.m.pm
+  LABEL Writer
+  PUSH_ACTION LoWriter
+}
+CONTROL SunstormCalc
+{
+  TYPE icon
+  CONTAINER_NAME Top
+  CONTAINER_TYPE BOX
+  POSITION_HINTS 15
+  ICON /mnt/cde251/LoCalc.m.pm
+  LABEL Calc
+  PUSH_ACTION LoCalc
+}
+CONTROL SunstormDraw
+{
+  TYPE icon
+  CONTAINER_NAME Top
+  CONTAINER_TYPE BOX
+  POSITION_HINTS 16
+  ICON /mnt/cde251/LoDraw.m.pm
+  LABEL Draw
+  PUSH_ACTION LoDraw
+}

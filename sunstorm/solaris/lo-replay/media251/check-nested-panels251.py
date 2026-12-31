@@ -39,7 +39,9 @@ struct FormModel251 {
     auto& children251(Part251&) {return children;}
 """ + model[model.index('    bool panelsChanged='):model.index('#include "message-model251.inc"')] + r"""
 };
-struct Container {
+struct Peer {virtual bool detachPage251(FormModel251*,Part251*)=0;};
+struct Container : Peer {
+    Container(Part251& p,std::shared_ptr<FormModel251> m):part(p),model(m){}
     Part251& part;
     std::shared_ptr<FormModel251> model;
 """ + container + r"""
@@ -60,13 +62,21 @@ int main(){
         box.content=child;
         return child;
     };
+    Part251 root{u"GtkBox"};
     auto first=bind();
     for(int i=1;i<5;++i) {
         auto next=bind();
+        Container old{root,first};
+        assert(!old.detachPage251(next.get(),&box));
+        assert(!old.detachPage251(outer.get(),&parent));
+        assert(old.detachPage251(outer.get(),&box));
+        assert(!old.detachPage251(outer.get(),&box));
         first->releasePanel251();
         assert(!outer->panelsChanged && box.content.lock()==next);
         first=next;
     }
+    Container active{root,first};
+    assert(active.detachPage251(outer.get(),&box));
     first->releasePanel251();
     assert(outer->panelsChanged && box.content.expired());
     box.kind=PAGE251;

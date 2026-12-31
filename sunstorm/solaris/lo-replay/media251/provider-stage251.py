@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 718. Passive image labels, nested panel hosting and focus rollback.
+    ('345b7c90e2e4c4b7e358cd8b23e8ddb0dff5419c17e7d496f74c309c0b6df24f',
+     'd8d31e9770a5bf1140934e8ff0330435fb9e66ba160c2ee58c84c06472370f0e',
+     'e8b87ee172b46b5414c3953046c5825f8a3cb69f05f93e7230fa854529ea8026'):
+        '2118dadac0619359376378df6f5eb26a71e98fd43859d28c9ddca5705f12b6b1',
     # 715. Internal selections, embedded editor focus and command tracing.
     ('c39faa62f8bdca752ec7c6e1576f5724c60712d78bf06d24225c7b7a4664418e',
      'ef704e08212d93aadfcab7c76c6987bc78cb792f1771c14bafc9b9c0da5de663',

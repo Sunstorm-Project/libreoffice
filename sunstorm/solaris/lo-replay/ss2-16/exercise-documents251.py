@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Save real edits to private ODF copies, check the archive, and reopen on the SS2.
+
+Start with the read-only package mounted on /mnt and a focused dtterm.
+Each test owns one newly created directory in the disposable guest.
+"""
+import argparse
+import binascii
+from hashlib import sha256
+import io
+import json
+from pathlib import Path
+import re
+import runpy
+import secrets
+import time
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+here=Path(__file__).resolve().parent
+tools=runpy.run_path(str(here/'exercise-toolbar251.py'))
+shape=runpy.run_path(str(here/'exercise-shapes251.py'))['geometry']
+words=tools['words']
+exts={'writer':'odt','calc':'ods','draw':'odg'}
+ns={name:'urn:oasis:names:tc:opendocument:xmlns:'+suffix+':1.0'
+    for name,suffix in [('text','text'),('draw','drawing'),('table','table'),
+                        ('style','style'),('office','office'),('fo','xsl-fo-compatible')]}
+
+
+def verify(app,data):
+    with ZipFile(io.BytesIO(data)) as archive:
+        if archive.testzip() or len(archive.namelist())!=len(set(archive.namelist())):
+            raise ValueError('corrupt or ambiguous ODF archive')
+        mime={'writer':'text','calc':'spreadsheet','draw':'graphics'}[app]
+        if archive.read('mimetype')!=('application/vnd.oasis.opendocument.'+mime).encode():
+            raise ValueError('unexpected ODF type')
+        root=ET.fromstring(archive.read('content.xml'))
+    if app=='writer':
+        paragraphs=root.findall('office:body/office:text/text:p',ns)
+        if [''.join(p.itertext()) for p in paragraphs]!=['12345','67890']:
+            raise ValueError('paragraph content changed')
+        return 'two paragraphs'
+    if app=='calc':
+        rows=root.findall('office:body/office:spreadsheet/table:table/table:table-row',ns)
+        cells=[r.find('table:table-cell',ns) for r in rows[:2]]
+        if len(cells)!=2 or any(c is None for c in cells):
+            raise ValueError('missing rows')
+        numbers=[c.get('{'+ns['office']+'}value') for c in cells]
+        formula=cells[1].get('{'+ns['table']+'}formula')
+        if numbers!=['21','42'] or formula!='of:=[.A1]*2':
+            raise ValueError(('unexpected values or formula',numbers,formula))
+        return '21 and formula 42'
+    pages=root.findall('office:body/office:drawing/draw:page',ns)
+    if len(pages)!=1:
+        raise ValueError('unexpected number of Draw pages')
+    objects=pages[0].findall('draw:custom-shape',ns)
+    if len(objects)!=1:
+        raise ValueError('expected one custom shape')
+    geometry=objects[0].find('draw:enhanced-geometry',ns)
+    if geometry is None or geometry.get('{'+ns['draw']+'}type')!='rectangle':
+        raise ValueError('expected a rectangle')
+    return 'rectangle'
+
+
+def decode(data,name):
+    lines=data.replace(b'\r',b'').split(b'\n')
+    start,=[index for index,line in enumerate(lines)
+            if re.fullmatch(b'begin [0-7]{3} '+re.escape(name.encode()),line)]
+    end=lines.index(b'end',start+1)
+    if lines[end-1] not in (b' ',b'`'):
+        raise ValueError('missing uuencode terminator')
+    return b''.join(binascii.a2b_uu(line) for line in lines[start+1:end-1])
+
+
+def terminal(frame):
+    if tools['desktop']['maximized'](frame):
+        return False
+    active=(178,77,122)
+    # Only accept the active, unmaximized dtterm in the test desktop.
+    for y in range(10,150):
+        if (frame.getpixel((112,y-1))!=active and frame.getpixel((900,y))!=active and
+            all(frame.getpixel((x,y+j))==active for x in (112,570) for j in range(16)) and
+            words(frame,(115,y,570,y+17)).strip()=='Terminal'):
+            return True
+    return False
+
+
+class Documents(tools['Toolbar']):
+    def shell(self,command,step):
+        # Never type a shell command into an editor or a save prompt.
+        frame=self.shot(step+'-focus')
+        if not terminal(frame):
+            raise ValueError('expected focused test terminal')
+        keys={' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7'}
+        for char in command:
+            self.send('sendkey '+keys.get(char,char)+' 45',.115)
+        self.send('sendkey ret',1)
+
+    def open_file(self,step,command):
+        self.offset=(self.vm/'serial.log').stat().st_size
+        self.shell(command,step)
+        self.position(157,217)
+        deadline=time.monotonic()+120
+        while time.monotonic()<deadline:
+            frame=self.shot(step+'-opening')
+            if tools['desktop']['maximized'](frame):
+                title=words(frame,(300,3,855,25)).lower()
+                if self.app in title and 'sample' in title:
+                    if all(r['centers'] for r in tools['locate'](frame,self.icons,self.app)):
+                        return self.editor(step+'-ready')
+            time.sleep(2)
+        raise TimeoutError(step)
+
+    def close_file(self,name):
+        self.editor(name+'-before-close')
+        self.send('sendkey alt-f4',2)
+        deadline=time.monotonic()+70
+        while time.monotonic()<deadline:
+            with (self.vm/'serial.log').open('rb') as stream:
+                stream.seek(self.offset)
+                data=stream.read()
+            if b'\nend\n' in data.replace(b'\r',b''):
+                result=decode(data,name)
+                (self.folder/(name+'.'+exts[self.app])).write_bytes(result)
+                return result
+            time.sleep(1)
+        raise TimeoutError('launcher did not exit successfully or document was not returned')
+
+    def show_content(self,frame):
+        if self.app=='writer':
+            lines=words(frame,(252,219,490,301)).replace(' ','').split()
+            if lines!=['12345','67890']:
+                raise ValueError(('unexpected Writer rendering',lines))
+            return 'two paragraphs'
+        if self.app=='calc':
+            cells=[words(frame,(78,y,117,y+14)).strip() for y in (151,167)]
+            if cells!=['21','42']:
+                raise ValueError(('unexpected Calc rendering',cells))
+            return '21 and formula 42'
+        return shape(frame,'rectangle')
+
+    def edit(self):
+        if self.app=='draw':
+            def rectangle(before):
+                self.editor('tool-selected')
+                self.drag(540,350,170,136)
+                self.send('sendkey esc',1)
+                self.position(157,217)
+                return self.show_content(self.editor('inserted'))
+            self.exercise('toolbar','.uno:BasicShapes.rectangle','draw-insert','rectangle',rectangle)
+        else:
+            keys=('1 2 3 4 5 ret 6 7 8 9 0' if self.app=='writer' else
+                  '2 1 ret equal shift-a 1 shift-8 2 ret')
+            for key in keys.split():
+                self.send('sendkey '+key,1.5 if key=='ret' else .2)
+            time.sleep(2)
+        return self.show_content(self.editor('edited'))
+
+    def run_document(self):
+        base='/var/tmp/ss'+secrets.token_hex(4)
+        ext=exts[self.app]
+        target=base+'/sample.'+ext
+        launch='/bin/ksh /mnt/office-run.sh reopen '+target+' && uuencode '+target+' '
+        first='mkdir '+base+' && cp /mnt/blank.'+ext+' '+target+' && chmod 600 '+target+' && '+launch
+        self.open_file('initial',first+'saved >/dev/cua/a')
+        expected=self.edit()
+        def save(before):
+            time.sleep(9)
+            self.saved=self.close_file('saved')
+            return verify(self.app,self.saved)
+        self.exercise('standardbar','.uno:Save','save',expected,save)
+        frame=self.open_file('reopen',launch+'returned >/dev/cua/a')
+        if self.show_content(frame)!=expected:
+            raise ValueError('unexpected reopened document')
+        second=self.close_file('returned')
+        if second!=self.saved or verify(self.app,second)!=expected:
+            raise ValueError('close after reopen modified the saved document')
+        (self.folder/'roundtrip.json').write_text(json.dumps(dict(app=self.app,content=expected,
+            package=self.evidence.package,sha256=sha256(second).hexdigest()))+'\n')
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('vm',type=Path)
+    parser.add_argument('app',choices=exts)
+    for key in ('output','icons','inventory','receipt'):
+        parser.add_argument(key,type=Path)
+    args=parser.parse_args()
+    desk=Documents(args.vm,args.app,args.output)
+    with desk.monitor:
+        desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)
+        desk.icons=args.icons
+        desk.run_document()

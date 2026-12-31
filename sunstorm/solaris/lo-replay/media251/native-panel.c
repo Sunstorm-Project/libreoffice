@@ -14,6 +14,7 @@
 #include <stdio.h>
 static Display *display;
 #include "icon-pixmap251.h"
+#include "native-cde-icon251.inc"
 #include "native-scroll251.inc"
 static XtAppContext ctx;
 static int busy;
@@ -72,6 +73,7 @@ void native_stop(void) {
     close_metrics251();
 #endif
     if(display) XtCloseDisplay(display);
+    memset(cde_icons251,0,sizeof(cde_icons251));
     display=NULL;
     if(ctx) XtDestroyApplicationContext(ctx);
     ctx=NULL;

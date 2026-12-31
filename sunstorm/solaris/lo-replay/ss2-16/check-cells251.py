@@ -11,6 +11,7 @@ from PIL import Image
 # The pressure curve checks all three receipt entries against the original
 # manifest, UFS extent map and backing disk before accepting a measurement.
 indexed_manifests = {
+    '92f32b990cfea7a5656b88f48aba739f2b05b8e0f96b99fc34ee7c132b4c0b65',  # 718 native images and nested panels
     '6a2797eb8a5d3d5ade98d31a7e42f047475dd0d93f4fd7cb6217d12d516a4aa6',  # 715 tree models and editor focus
     '6744b24acd0768bdb4df71dd949852640a75d418f72063f133e8f9624947fafd',  # 713 notebook and canvas input
     'fe1361e40d030cb39059eef19754da54edbef7e3a17412cc396a975304144e78',  # 711 Motif input and CDE actions

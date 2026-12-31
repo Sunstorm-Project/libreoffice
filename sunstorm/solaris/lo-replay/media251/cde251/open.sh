@@ -23,14 +23,24 @@ for name in LoWriter LoCalc LoDraw; do
         exit 1
     fi
 done
-actions=$types/sunstorm-office.dt
-if test -f "$actions"; then
-    cmp -s "/mnt/cde251/office.dt" "$actions" || {
-        echo "Conflicting CDE definitions in $actions" >&2
-        exit 1
-    }
-else
-    (set -C; cat "/mnt/cde251/office.dt" > "$actions")
-fi
+# dtwm reads .fp at session startup or Restart Workspace Manager.
+# Check both files before installing either. Never restart a user's desktop.
+for ext in dt fp; do
+    src="/mnt/cde251/office.$ext"
+    dst=$types/sunstorm-office.$ext
+    test -r "$src"
+    if test -f "$dst"; then
+        cmp -s "$src" "$dst" || {
+            echo "Conflicting CDE definitions in $dst" >&2
+            exit 1
+        }
+    fi
+done
+for ext in dt fp; do
+    dst=$types/sunstorm-office.$ext
+    if test ! -f "$dst"; then
+        (set -C; cat "/mnt/cde251/office.$ext" > "$dst")
+    fi
+done
 /usr/dt/bin/dtaction ReloadActions
 exec /usr/dt/bin/dtfile -folder "$folder"

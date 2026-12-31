@@ -296,6 +296,9 @@ fi''')
             register().check_returncode()
         folder = Path((root/'folder').read_text().strip())
         definitions = home/'.dt/types/sunstorm-office.dt'
+        panel = definitions.with_suffix('.fp')
+        buttons = panel.read_text().split('CONTROL ')[1:]
+        assert len(buttons)==3
         actions = definitions.read_text().split('ACTION ')[1:]
         assert len(actions)==3 and len(list(folder.iterdir()))==3
         for app in ('Writer', 'Calc', 'Draw'):
@@ -304,6 +307,11 @@ fi''')
             action, = [a for a in actions if a.startswith(name+'\n')]
             fields = dict(line.strip().split(' ',1) for line in action.splitlines() if line.startswith(' '))
             assert fields['LABEL']==app and fields['ICON']=='/mnt/cde251/'+name+'.m.pm'
+            button, = [b for b in buttons if b.startswith('Sunstorm'+app+'\n')]
+            props = dict(line.split() for line in button.splitlines() if line.startswith(' '))
+            assert props==dict(TYPE='icon', CONTAINER_NAME='Top', CONTAINER_TYPE='BOX',
+                               POSITION_HINTS=str(14+('Writer','Calc','Draw').index(app)),
+                               ICON=fields['ICON'],LABEL=app,PUSH_ACTION=name)
             xpm = (cde/(name+'.m.pm')).read_text().splitlines()
             width,height,count,cpp = map(int,xpm[2].strip('",').split())
             assert (width,height,cpp)==(32,32,1)
@@ -318,6 +326,9 @@ fi''')
             subprocess.run([media/'office-run.sh',command[-1]],env=unmarked,cwd=tmp,
                            check=True,capture_output=True,timeout=8)
             assert (root/'targets').read_text().splitlines()[-1].endswith(' private:factory/s'+app.lower())
+        panel.write_text('user panel')
+        assert register().returncode and panel.read_text()=='user panel'
+        panel.write_bytes((cde/'office.fp').read_bytes())
         definitions.write_text('user action')
         assert register().returncode and definitions.read_text()=='user action'
         print('CDE registration, 8-bit icons, editor targets and action conflicts passed')
