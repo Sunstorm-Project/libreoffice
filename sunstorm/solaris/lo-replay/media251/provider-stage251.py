@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 736. Fill fixed single-canvas Motif viewports. Editor engines unchanged.
+    ('5d62ea0490dc0eb04da3fd66a57bc5b95b76fe9e887674affb364eed19222045',
+     'ce12884ebaa2d7d5c98aeb120960a7d0191a165ecd89e6eb6f6b1d1021e64b0a',
+     '21ca7df1c312d6120d895c61b7f66ed98daf0806633daa8f34e37269192e49d0'):
+        'e100d571be780ef80ddd028f661f88a0c1c587c8d076468f9eb777a2ef507859',
     # 735. Retain grid crossings and reuse palette bounds in the shared DIB reader.
     ('ad1017acaed872b88296bff1ccf21f3c9efae93f2c0f052656b8010b3f45dbe7',
      'a8300e216e7f5fc3bfa20edf1064048bc84a9ac683f84ef4dba63c2cd3470562',

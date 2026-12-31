@@ -31817,3 +31817,39 @@ The harness checks the first saved archive, the edited archive, unchanged
 twins and guard rows, and byte identity on the final reopen. Revision
 identifiers are excluded from style comparison. No guest credit from
 host checks. Retain the terminal log, action frames and returned ODF files.
+
+### 736 build and control reconciliation
+
+The 121 kit at 8ffd0659122f9d70679f3a850657f561b1548f60 stopped at
+the previous placement input hash check. Replaying placement with the
+same linker order and all 19,518 string positions produced new receipts.
+Kit 122 at e368e6e416819b102f137fbca82fe6bc3b13fd12 independently
+reproduced the original and ordered links, both pooled executables,
+Motif plugin, builder object and desktop object list. The extracted
+source archive has no .git directory. Startup and editor logs include
+Git repository diagnostics. All 56 startup and six engine files matched
+735. Only motif-builder251.o changed in the 83 desktop object records.
+
+The four stages each contain 3,260 files. Of the 66 changed files in
+the final manifest, only soffice.bin and libvclplug_genlo.so changed
+.text. Final SHA256SUMS digest
+6dad1661587b7c2ef22dd49c794ec091f0c2cbfb6b1c632338caa11bc4065883.
+The offline UFS check after installation and shutdown verified 3,261
+files including tdf120731.odt. Test package SHA256SUMS digest
+bebff47204bab80e10d2c136137a13ce2a4369840f23376dec8a24388195f601.
+
+Run reconcile-toolbar251.py APP INVENTORY MANIFEST LEDGER FRAME ICONS
+on a control-results251.py report after validating the original event
+logs. Use a complete pre-click editor frame referenced in the ledger.
+It binds the frame to that application and package and matches every
+installed native toolbar occurrence against the icon positions. It
+reports fixture outcomes separately. Missing or ambiguous icons fail
+reconciliation. This does not cover other toolbars, menus or dialogs.
+
+On the 735 package the Writer and Calc Bold-302-before.png and Draw
+draw-insert-before.png captures located 60, 65 and 68 native buttons.
+16, 16 and 5 respectively had recorded effects. Writer Copy also had
+an earlier failure. Swapping Writer and Calc captures was rejected.
+The expanded check-format251.py exercises paired ODF setup, changed
+guards, unequal twins, missed reversal and reversal on the wrong row.
+No test credit is assigned from these generated archives.

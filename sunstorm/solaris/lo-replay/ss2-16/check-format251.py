@@ -12,13 +12,14 @@ from zipfile import ZipFile
 
 here=Path(__file__).resolve().parent
 test=runpy.run_path(str(here/'exercise-format251.py'))
+reverse=runpy.run_path(str(here/'exercise-reverse251.py'))
 ledger=runpy.run_path(str(here/'control-results251.py'))
 key=test['key']
 inventory=Path(sys.argv[1])
 entries=list(ledger['rows'](inventory))
 
 
-def fixture(app,change=''):
+def fixture(app,change='',*,paired=False,second=False):
     root=ET.Element(key('office:document-content'))
     styles=ET.SubElement(root,key('office:automatic-styles'))
     body=ET.SubElement(root,key('office:body'))
@@ -27,7 +28,19 @@ def fixture(app,change=''):
     page=ET.SubElement(body,key('office:'+mime))
     if not writer:
         page=ET.SubElement(page,key('table:table'))
-    for i,cmd in enumerate(test['plan'](app)):
+    commands=test['plan'](app)
+    formats=test['cases'][app]
+    if paired:
+        commands=[None if second and undo else setup for setup,undo in reverse['schedule'](app)]
+        formats=dict(formats,IncrementIndent=('fo:margin-left','0.2in'),
+                     ParaspaceIncrease=('fo:margin-bottom','0.1cm'))
+        if change=='missed reversal':
+            commands[2]=commands[1]
+        if change=='wrong twin':
+            commands[1],commands[2]=commands[2],commands[1]
+        if change=='unequal twins':
+            commands[2]='Italic'
+    for i,cmd in enumerate(commands):
         value=str(301+i)
         if i==1 and change=='wrong value':
             value='999'
@@ -42,10 +55,10 @@ def fixture(app,change=''):
             cmd='Bold'
         if not cmd or (i==1 and change=='missing'):
             continue
-        prop,want=test['cases'][app][cmd]
+        prop,want=formats[cmd]
         family='table-cell'
         group='text'
-        if prop=='fo:text-align':
+        if prop in ('fo:text-align','fo:margin-left','fo:margin-bottom'):
             group='paragraph'
         if prop in ('style:vertical-align','fo:wrap-option'):
             group='table-cell'
@@ -113,6 +126,24 @@ for app in test['cases']:
     for cmd in test['cases'][app]:
         entry=obj.resolve('modules/s'+app+'/toolbar/'+test['bars'][app]+'.xml','.uno:'+cmd,'native')
     print(app,len(expected),'format targets, control rows and altered style checks')
+    verify=reverse['verify']
+    for second in (False,True):
+        def inspect(change):
+            return verify(app,fixture(app,change,paired=True,second=second),second)[1]
+        assert not inspect('')
+        for change in ('leak','wrong value'):
+            rejected(inspect,change)
+        if second:
+            assert set(inspect('missed reversal'))=={2}
+            assert set(inspect('wrong twin'))=={1,2}
+        else:
+            assert set(inspect('unequal twins'))=={2}
+            assert set(inspect('missing'))=={1,2}
+    for pair in reverse['pairs'](app):
+        for action in pair:
+            bar='standardbar' if app=='calc' and action=='ResetAttributes' else test['bars'][app]
+            obj.resolve('modules/s'+app+'/toolbar/'+bar+'.xml','.uno:'+action,'native')
+    print(app,'paired setup, reverse, wrong twin and guard checks')
 with TemporaryDirectory() as tmp:
     folder=Path(tmp)
     obj.folder=folder
