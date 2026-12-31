@@ -41,6 +41,17 @@ def character_cancel(frame):
     return None
 
 
+def character_preview(frame):
+    # The SS2 Character / Font Effects preview used to paint only a
+    # 114x55 corner. Require paper across the viewport and text in its
+    # middle, so a cleared but undrawn canvas cannot satisfy this check.
+    paper=(255,255,255)
+    if any(frame.getpixel((x,y))!=paper for x in (344,580,816) for y in (644,735)):
+        return False
+    return sum(n for n,rgb in frame.crop((478,662,684,720)).getcolors()
+               if max(rgb)<100)>=40
+
+
 # Enabled captions from the fixed 8-bit CDE Edit menu. Draw omits Repeat,
 # and dynamic menu rows can shift the clipboard group vertically. Never
 # click a greyed-out command or confuse Paste with Paste Special.
@@ -102,6 +113,7 @@ class Toolbar(desktop['Desktop']):
             if observed!=expected:
                 raise ValueError((case,expected,observed))
             outcome = 'effect'
+            return observed
         except Exception as error:
             observed = str(error)
             raise
@@ -139,6 +151,7 @@ class Toolbar(desktop['Desktop']):
             if observed!=expected:
                 raise ValueError((case,expected,observed))
             outcome='effect'
+            return observed
         except Exception as error:
             observed=str(error)
             raise
@@ -153,9 +166,9 @@ class Toolbar(desktop['Desktop']):
         if cmd not in clipboard_labels:
             raise ValueError(cmd)
         if self.edit_menu_clipboard:
-            self.edit_menu(cmd,case,expected,observe)
+            return self.edit_menu(cmd,case,expected,observe)
         else:
-            self.exercise('standardbar','.uno:'+cmd,case,expected,observe)
+            return self.exercise('standardbar','.uno:'+cmd,case,expected,observe)
 
     edit_menu_clipboard=False
 
@@ -223,10 +236,10 @@ class Toolbar(desktop['Desktop']):
             def dialog(before):
                 for i in range(12):
                     shot = self.shot(case+'-dialog')
-                    if character_cancel(shot):
+                    if character_cancel(shot) and character_preview(shot):
                         return 'Character dialog with Cancel'
                     time.sleep(2)
-                return 'missing Character dialog'
+                return 'clipped or absent font preview' if character_cancel(shot) else 'missing Character dialog'
             self.exercise('textobjectbar','.uno:Color',case,'Character dialog with Cancel',dialog)
             entry = self.evidence.resolve('modules/swriter/ui/characterproperties.ui','','cancel')
             before = self.shot(case+'-cancel')

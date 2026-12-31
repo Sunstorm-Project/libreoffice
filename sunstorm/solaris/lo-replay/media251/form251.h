@@ -1,5 +1,8 @@
 #pragma once
 #include "local-window251.h"
+/* VIEW251 layout.value. Only an anonymous, non-scrolling viewport
+   containing a single drawing area can use the fill policy. */
+enum viewpolicy251 { VIEW_AUTO251, VIEW_STATIC251, VIEW_FIXED251, VIEW_FILL_CANVAS251 };
 enum kind251 { LABEL251, FIELD251, CHECK251, ACTION251, RADIO251, LIST251, SPIN251, TOGGLE251, METER251, MULTILINE251, RANGE251, SCROLL251, BUSY251, CALENDAR251, BOOK251, PAGE251, SPLIT251, PANE251, VIEW251, EXPAND251, COMBO251, CANVAS251, LINK251, TOOLS251, MENU251, MESSAGE251, PUSH251, GROUPBOX251, GRID251, SEPARATOR251, TOOLHOST251 };
 struct command251 { const char *text; int kind,visible,enabled,active; struct canvas251 *icon; int redraw; };
 struct canvas251 {

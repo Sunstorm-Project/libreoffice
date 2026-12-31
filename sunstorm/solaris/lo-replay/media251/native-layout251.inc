@@ -40,8 +40,17 @@ static Widget layout_widget251(Widget parent,struct item251 *a,struct layout251 
             if(l->value>0) XtVaSetValues(w,l->vertical?XmNheight:XmNwidth,l->value,NULL);
             break;
         case VIEW251:
+            if(l->value==VIEW_FILL_CANVAS251) {
+                /* An automatic scroller would keep the work area at its
+                   requested minimum even as the surrounding grid grows. */
+                w=XtVaCreateManagedWidget("viewport",xmFormWidgetClass,parent,
+                    XmNresizePolicy,XmRESIZE_NONE,XmNshadowType,XmSHADOW_IN,
+                    XmNshadowThickness,2,XmNwidth,l->width>0?l->width:320,
+                    XmNheight,l->height>0?l->height:128,NULL);
+                break;
+            }
             outer=XtVaCreateManagedWidget("viewport",xmScrolledWindowWidgetClass,parent,
-                XmNscrollingPolicy,XmAUTOMATIC,XmNscrollBarDisplayPolicy,l->value?XmSTATIC:XmAS_NEEDED,
+                XmNscrollingPolicy,XmAUTOMATIC,XmNscrollBarDisplayPolicy,l->value==VIEW_STATIC251?XmSTATIC:XmAS_NEEDED,
                 XmNwidth,l->width>0?l->width:320,XmNheight,l->height>0?l->height:128,NULL);
             w=XtVaCreateManagedWidget("contents",xmRowColumnWidgetClass,outer,XmNorientation,XmVERTICAL,NULL);
             break;

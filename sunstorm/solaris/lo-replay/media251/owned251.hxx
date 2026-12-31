@@ -568,7 +568,14 @@ struct FormModel251 {
                     p.layout.hidden=property251(props,u"show-tabs"_ustr)==u"False";
                 } else if(p.kind==SPLIT251) p.layout.value=property251(props,u"position"_ustr).toInt32();
                 else if(p.kind==EXPAND251) {p.active=property251(props,u"expanded"_ustr)==u"True";p.text=property251(props,u"label"_ustr);}
-                else p.layout.value=property251(props,u"hscrollbar-policy"_ustr)==u"always" || property251(props,u"vscrollbar-policy"_ustr)==u"always";
+                else {
+                    const auto horizontal=property251(props,u"hscrollbar-policy"_ustr);
+                    const auto vertical=property251(props,u"vscrollbar-policy"_ustr);
+                    if(p.id.isEmpty() && horizontal==u"never" && vertical==u"never")
+                        p.layout.value=VIEW_FIXED251;
+                    else
+                        p.layout.value=horizontal==u"always" || vertical==u"always" ? VIEW_STATIC251 : VIEW_AUTO251;
+                }
                 continue;
             }
             if(n.type==u"GtkViewport" || n.type==u"GtkBox" || n.type==u"GtkGrid" || n.type==u"GtkButtonBox" || n.type==u"GtkFrame") {
@@ -1029,6 +1036,13 @@ struct FormModel251 {
                 auto it=std::find(rows.begin(),rows.end(),parentRow);
                 if(it==rows.end() || size_t(it-rows.begin())>=layout.size()) return reject251("parent ordering",p);
                 p->layout.parent=it-rows.begin();
+                // Resolve the flattened child list for this mount only.
+                // A second child rules out a full-area attachment.
+                if(parentRow->kind==VIEW251 && parentRow->layout.value==VIEW_FIXED251) {
+                    auto& policy=layout[p->layout.parent].value;
+                    policy=policy==VIEW_FIXED251 && p->kind==CANVAS251
+                        ? VIEW_FILL_CANVAS251 : VIEW_AUTO251;
+                }
             }
             if(p->kind==BOOK251 && p->pages.empty()) p->layout.value=-1;
             else if(p->kind==BOOK251 && (p->layout.value<0 || p->layout.value>=int(p->pages.size()))) return reject251("notebook selection",p);

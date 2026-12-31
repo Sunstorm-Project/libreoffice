@@ -31755,3 +31755,51 @@ record for the measured process. Configure the trusted system service
 in the disposable guest before measuring system mode. Report service
 setup separately. Keep the same package, input and telemetry and retain
 the final grid and document gates. No automatic service substitution.
+
+### 735 integrated editor run, 64 MiB SS2 QEMU, Solaris 2.5.1, 8-bit
+
+Kit 120 at 628874a8f4a02abf607289f59812809c86b0b111 reproduced both links.
+Kit SHA256SUMS ad1017acaed872b88296bff1ccf21f3c9efae93f2c0f052656b8010b3f45dbe7.
+Final manifest d25d5b8dafff1d1ae3ae4fdcd88ff2044e9c5c51b4c751dc8f06da95421a133d.
+Package a86ea6add67241e8eb8a60713348ce4e9b95d132c858fbe61133958f3d3bc1cc.
+Offline verification covered 3,260 files plus tdf120731.odt. The heavy
+document was not exercised in this run.
+
+| Calc reopen from submission | Private PRNGD | Already running system PRNGD |
+| --- | ---: | ---: |
+| First sampled grid, host s | 13.80 | 8.24 |
+| Both numeric cells, host s | 13.93 | 8.50 |
+| Final dashed guide, host s | 14.43 | 8.77 |
+| Process user + system ms sampled at grid | 4112 + 679 | 4426 + 1078 |
+| Peak RSS through close, KiB | 26736 | 26880 |
+| Guest bytes read through close | 2849792 | 2405376 |
+
+One pair with concurrent guests and variable host load. The system service
+was verified separately before the run and its setup cost is excluded.
+Process CPU was higher with the prestarted service. No speedup attributed.
+Both preserved numeric cells and the twelve unrelated vertical lines.
+The 735 panel run matched the 733 final crop (36,152 through 1099,814)
+including all 41 crossings and the 317 dark guide pixels.
+
+Draw release through fill recorded 55,511,800 guest block entries versus
+79,373,773 on 733. Direct dibtools.o entries fell from 891,803 to 17,863.
+The 288,000-entry palette count site disappeared. Decode volume differed
+(2,080 versus 3,600 row reads), so do not infer a proportional time saving.
+
+All three editors saved and reopened the small fixtures. Writer and Calc
+verified 9 and 13 formatting actions twice each, including guard rows and
+archive checks. Clipboard runs exercised Edit and toolbar actions twice.
+A1 visually disappeared in an earlier Calc Copy run after Paste, Undo
+and selection change. That run lacks saved content. Later runs verified
+relative paste to A3 (84), restored A1 and A2 (21 and 42) and reopened.
+Keep the original symptom open. Observe Paste before Undo and retain the
+failed document on recurrence. Draw exercised line, ellipse, rectangle,
+history, disabled states and rectangle clipboard actions.
+
+The retained 121 observations cover 49 installed occurrences (18 Calc,
+9 Draw, 22 Writer). Three unchanged Copy captures and three duplicates
+were excluded. Earlier Writer Copy and Draw Redo failures or blocks
+remain in the ledger alongside later effects. Character opened and
+cancelled twice but its preview was clipped. The new full-area preview
+check and native viewport changes postdate this package. The generated
+builder inventory records only partial routes, never functional passes.

@@ -56,7 +56,10 @@ disabled_labels={
 
 def disabled(frame,cmd):
     y,expected=disabled_labels[cmd]
-    return sha256(frame.crop((68,y-8,103,y+9)).tobytes()).hexdigest()==expected
+    # The current Motif pulldown starts one pixel above and left of 715.
+    # Require the same entire embossed label at exactly one known origin.
+    return sum(sha256(frame.crop((68+d,y-8+d,103+d,y+9+d)).tobytes()).hexdigest()==expected
+               for d in (0,-1))==1
 
 
 class CanvasToolbar(tools['Toolbar']):
@@ -136,9 +139,18 @@ class Shapes(CanvasToolbar):
         return self.await_shape(name,kind)
 
     def run_shapes(self):
-        # A newly mapped CDE frame can recenter the pointer over the page.
-        # Move it only after the frame exists. Check every page pixel.
-        self.position(157,217)
+        # The initial CDE pointer can still cover the center of the page
+        # after parking in the workspace. Verify arrival over the first
+        # tool before checking every page pixel, without sending a click.
+        before,rows=self.scan('preflight')
+        row,=[r for r in rows if r['source']=='modules/sdraw/toolbar/toolbar.xml'
+              and r['command']=='.uno:Line']
+        (x,y),=row['centers']
+        self.position(x,y)
+        target=self.editor('line-hover')
+        box=(x-8,y-8,x+8,y+8)
+        if not ImageChops.difference(before.crop(box),target.crop(box)).getbbox():
+            raise ValueError('pointer did not reach Line')
         if geometry(self.editor('blank'),'rectangle')!='empty':
             raise ValueError('require a blank page')
         for name,command in [('line','Line'),('ellipse','BasicShapes.ellipse')]:

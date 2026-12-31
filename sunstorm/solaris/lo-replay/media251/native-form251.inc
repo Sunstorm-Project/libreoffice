@@ -603,6 +603,13 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         }
         if(a->kind==CANVAS251) {
             w=make_canvas251(column,(struct canvas251 *)a->text);
+            if(layout && i<fields && layout[i].parent>=0 &&
+               items[layout[i].parent].kind==VIEW251 &&
+               layout[layout[i].parent].value==VIEW_FILL_CANVAS251) {
+                XtVaSetValues(w,XmNtopAttachment,XmATTACH_FORM,XmNbottomAttachment,XmATTACH_FORM,
+                    XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,
+                    XmNtopOffset,2,XmNbottomOffset,2,XmNleftOffset,2,XmNrightOffset,2,NULL);
+            }
             f->widgets[i]=w;
             XtSetSensitive(w,a->enabled);
             continue;

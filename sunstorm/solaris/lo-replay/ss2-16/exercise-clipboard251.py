@@ -57,7 +57,21 @@ class Clipboard(docs['Documents']):
                 # Move it out of the OCR area before inspecting the cells.
                 self.position(157,217)
                 frame=self.editor(case+'-'+name)
-                self.show_content(frame)
+                try:
+                    self.show_content(frame)
+                except ValueError:
+                    # Keep a failed display check failed. If A1 disappears
+                    # after Undo and moving to A2, distinguish missing ink
+                    # from a lost cell before discarding this private guest.
+                    if row==1 and name=='blank':
+                        for index in range(3):
+                            time.sleep(1)
+                            self.editor(case+'-passive-'+str(index))
+                        self.send('sendkey ctrl-s',12)
+                        data=self.close_file('saved')
+                        result=docs['verify']('calc',data)
+                        print('post-undo saved content:',result,flush=True)
+                    raise
                 # The A3 fill handle covers the last two corner pixels.
                 area=(78,183,116,197)
                 if frame.crop(area).getcolors()==[(38*14,(255,255,255))]:
@@ -66,18 +80,17 @@ class Clipboard(docs['Documents']):
 
             def copy(before):
                 self.keys('ctrl-home','down','down')
-                self.clipboard_action('Paste',case+'-paste',want,
-                                      lambda frame:destination('pasted'))
-                # Undo keeps A3 selected and shaded. Move away before
-                # requiring the same white interior as the initial cell.
-                self.keys('ctrl-z','ctrl-home')
-                if destination('undone')!='empty':
-                    raise ValueError('paste undo did not clear A3')
-                return want
+                return self.clipboard_action('Paste',case+'-paste',want,
+                                             lambda frame:destination('pasted'))
 
             if destination('blank')!='empty':
                 raise ValueError('A3 must start empty')
             self.clipboard_action('Copy',case,want,copy)
+            # Capture the Copy effect with the verified paste still visible.
+            # Undo can restore the exact original frame, including pointer.
+            self.keys('ctrl-z','ctrl-home')
+            if destination('undone')!='empty':
+                raise ValueError('paste undo did not clear A3')
 
     def edit(self):
         expected = super().edit()
@@ -91,9 +104,11 @@ class Clipboard(docs['Documents']):
             def paste(case, value):
                 if not cleared(self.editor(case+'-empty')):
                     raise ValueError('second paragraph was not cleared')
-                self.clipboard_action('Paste', case, '12345 '+value,
-                              lambda before: self.lines(case+'-inserted'))
-                return self.lines(case+'-result')
+                # The nested Paste already verified both lines. Propagate
+                # that exact observation to Copy/Cut without a second OCR
+                # pass on a different phase of the insertion caret.
+                return self.clipboard_action('Paste', case, '12345 '+value,
+                                             lambda before: self.lines(case+'-inserted'))
 
             def cut(before):
                 return paste('restore'+repeat, '67890')

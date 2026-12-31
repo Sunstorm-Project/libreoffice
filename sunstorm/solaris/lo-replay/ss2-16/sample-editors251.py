@@ -38,11 +38,19 @@ class Measured(docs['Documents']):
         return large['counters'](large['receive'](self.monitor))
 
     def open_file(self,step,command,*,timeout=120):
+        if step=='initial':
+            # The Solaris terminal split the combined setup and launch at
+            # the trailing uuencode argument once service policy was added.
+            prepare,launch=command.rsplit(' && /bin/ksh ',1)
+            offset=(self.vm/'serial.log').stat().st_size
+            self.shell(prepare+' && echo prepared251 >/dev/cua/a','prepare')
+            deadline=time.monotonic()+12
+            while b'prepared251' not in (self.vm/'serial.log').read_bytes()[offset:].splitlines():
+                if time.monotonic()>=deadline:
+                    raise ValueError('document preparation not acknowledged')
+                time.sleep(.2)
+            command='/bin/ksh '+launch
         if step==('reopen' if self.sample_reopen else 'initial'):
-            if step=='initial':
-                prepare,launch=command.rsplit(' && /bin/ksh ',1)
-                self.shell(prepare,'prepare')
-                command='/bin/ksh '+launch
             # A fast reopen can close before the launcher's foreground
             # vmstat finishes. Solaris ksh then loses the completed child
             # and wait returns 127. Use the same direct wait as the large
@@ -55,6 +63,8 @@ class Measured(docs['Documents']):
         if command.count(launcher)!=1:
             raise ValueError('expected one editor launcher')
         command=command.replace(launcher,'SST251_EGD_MODE='+self.egd_mode+' '+launcher)
+        if len(command)>=256:
+            raise ValueError('launch exceeds Solaris terminal input limit')
         if not self.sample_reopen and step=='initial':
             self.before=self.disk()
             self.start=time.monotonic()

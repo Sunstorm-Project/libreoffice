@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 735. Retain grid crossings and reuse palette bounds in the shared DIB reader.
+    ('ad1017acaed872b88296bff1ccf21f3c9efae93f2c0f052656b8010b3f45dbe7',
+     'a8300e216e7f5fc3bfa20edf1064048bc84a9ac683f84ef4dba63c2cd3470562',
+     'cdaa0663d1bb3290e65bb303cdeff45c03ed15b43bc65a60904c56789b55f9b3'):
+        'd0a92f8fa1991b4bdd5c26ba909e69e410f3f881c00876955eb34616372b9abd',
     # 734. Only the Calc grid guide invalidation differs from 733.
     ('e438abaa159f00ed4eaf53acf8c90c25f3cac5924a56899987f7185a2ac9a0a9',
      '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',
