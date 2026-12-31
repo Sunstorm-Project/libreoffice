@@ -1,0 +1,148 @@
+#!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# The parent holds the exclusive runner lock through cleanup.
+set -euo pipefail
+root=$1
+cache=$2
+mode=$3
+here=$(cd "$(dirname "$0")" && pwd)
+u=$(cd "$here/../ss2-16" && pwd)
+cd "$u"
+lab="$root/work/ss2-lab"
+cwd="$root/assessment/lo-replay/ss2-16"
+icons="$root/work/lo-assembly/kit138/icons"
+[[ "$cache" == "$root/work/lo-runs/local251" && ( "$mode" == test || "$mode" == media ) ]]
+n=$(mktemp -d "$cache/session.XXXXXX")
+guest=
+vm=
+base=
+stop_guest() {
+    if [[ -n "$guest" ]]; then
+        if kill -0 "$guest" 2>/dev/null; then
+            if [[ -S "$vm/monitor" && -f "$vm/owner251" ]]; then
+                python3 -IB "$here/quit.py" "$vm" "$n" || kill -TERM "$guest"
+            else
+                kill -TERM "$guest"
+            fi
+        fi
+        local status=0
+        wait "$guest" || status=$?
+        guest=
+        return "$status"
+    fi
+}
+cleanup() {
+    local result=$?
+    trap - EXIT INT TERM
+    stop_guest || result=1
+    if [[ -z "$guest" ]]; then
+        for item in "$vm" "$base"; do
+            if [[ "$item" == /private/tmp/lo-ss2.?????? && -f "$item/owner251" ]] &&
+               [[ "$(cat "$item/owner251")" == "$n" ]]; then
+                rm -rf -- "$item"
+            fi
+        done
+    fi
+    if [[ -f "$n/package/SHA256SUMS" ]]; then cp "$n/package/SHA256SUMS" "$n/package.sha256"; fi
+    rm -rf -- "$n/package" "$n/suite.iso"
+    echo "$result" >"$n/status"
+    if [[ "$mode" == test ]]; then
+        rm -rf -- "$cache/previous-test"
+        if [[ -d "$cache/latest-test" ]]; then mv "$cache/latest-test" "$cache/previous-test"; fi
+        mv "$n" "$cache/latest-test"
+    else
+        rm -rf -- "$n"
+    fi
+    exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+cp -cR "$cache/package" "$n/package"
+fixture="$root/work/lo-assembly/tdf120731.odt"
+hash=07f5a7a712a44860db7b783c282c8e5cd519b75237530025aad46176235abd1e
+echo "$hash  $fixture" | shasum -a 256 -c -
+cp "$fixture" "$n/package/tree/"
+echo "$hash  tdf120731.odt" >>"$n/package/SHA256SUMS"
+LC_ALL=C sort -k2 -o "$n/package/SHA256SUMS" "$n/package/SHA256SUMS"
+python3 -IB control_inventory251.py "$n/package/tree/libreoffice" "$icons/toolbar251.json" >"$n/controls.jsonl"
+python3 -IB package-ufs251.py "$n/package" --iso "$n/suite.iso"
+if [[ "$mode" == media ]]; then exit 0; fi
+[[ -r "$lab/desklogin.py" && -x "$lab/qemu-system-sparc-ss2" ]]
+unset SS2_TEST_RAM SS2_UFS_BASE SS2_ISO SS2_DISK_CAP BASE
+wait_screen() {
+    local limit=$((SECONDS+$2))
+    while (( SECONDS < limit )); do
+        kill -0 "$guest"
+        python3 mouse.py "$vm"
+        tesseract "$vm/screen.ppm" stdout 2>/dev/null >"$vm/ocr"
+        if grep -Eiq "$1" "$vm/ocr"; then return 0; fi
+        sleep 1
+    done
+    echo "Timed out waiting for $1" >&2
+    return 1
+}
+boot() {
+    local name=$1
+    shift
+    (cd "$cwd"; exec env SS2_TEST_RAM=64 "$@" bash "$u/boot.sh") >"$n/$name.path" 2>"$n/$name.log" &
+    guest=$!
+    for i in {1..90}; do
+        kill -0 "$guest"
+        if [[ -s "$n/$name.path" ]]; then
+            vm=$(head -1 "$n/$name.path")
+            [[ "$vm" =~ ^/private/tmp/lo-ss2\.[a-zA-Z0-9]{6}$ && "$vm" != "$base" && ! -L "$vm" ]]
+            if [[ -S "$vm/monitor" ]]; then break; fi
+        fi
+        sleep 1
+    done
+    [[ -S "$vm/monitor" ]]
+    ps -p "$guest" -o command= | grep -F "$vm/root.qcow2" >/dev/null
+    (set -C; echo "$n" >"$vm/owner251")
+    wait_screen 'Type b \(boot\)' 90
+    python3 keys.py "$vm" $'b disk -r\n' 0
+    wait_screen 'user name' 240
+    python3 keys.py "$vm" $'root\n' 0
+    wait_screen 'password' 90
+    (cd "$lab"; python3 -IB - "$vm" <<'PY'
+from pathlib import Path
+import sys
+s = Path('desklogin.py').read_text()
+if s.count("'desk.sock'") != 1:
+    raise ValueError('check private login helper')
+exec(s.replace("'desk.sock'", repr(sys.argv[1]+'/monitor')))
+PY
+    )
+    wait_screen 'File Manager|Help Viewer|Introducing the Desktop' 240
+    if ! grep -Eiq 'File Manager' "$vm/ocr"; then
+        python3 mouse.py "$vm" 'sendkey alt-tab'
+        wait_screen 'File Manager' 60
+    fi
+    python3 mouse.py "$vm" 'sendkey ctrl-t'
+    wait_screen 'Terminal|dtterm|Console' 140
+}
+boot base "SS2_ISO=$n/suite.iso"
+python3 -IB install-ufs251.py "$vm" --panel
+wait_screen 'Program terminated' 100
+stop_guest
+base=$vm
+vm=
+qemu-img check -q "$base/root.qcow2"
+python3 -IB package-ufs251.py "$n/package" --installed "$base/root.qcow2"
+SST251_UFS_PREFIX=/export/home/lo37/ python3 -IB ufs-map251.py "$base/root.qcow2" "$n/package/tree" --qcow2 >"$n/map.tsv"
+shasum -a256 "$n/package/SHA256SUMS" "$n/map.tsv" "$base/root.qcow2" >"$n/provenance305.txt"
+for app in writer calc draw; do
+    shasum -a256 -c "$n/provenance305.txt"
+    boot "$app" SS2_DISK_CAP=4 "SS2_UFS_BASE=$base/root.qcow2"
+    marker=mounted$(python3 -c 'import secrets;print(secrets.token_hex(4))')
+    python3 keys.py "$vm" "/usr/openwin/bin/xset m 1 1 && mount -F lofs -o ro /export/home/lo37 /mnt && echo $marker >/dev/cua/a"$'\n' 0
+    for i in {1..45}; do
+        if grep -q "$marker" "$vm/serial.log"; then break; fi
+        sleep 1
+    done
+    grep -q "$marker" "$vm/serial.log"
+    python3 -IBu exercise-session251.py "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" >"$n/$app-session.log" 2>&1
+    stop_guest
+    [[ "$(cat "$vm/owner251")" == "$n" ]]
+    rm -rf -- "$vm"
+    vm=
+done

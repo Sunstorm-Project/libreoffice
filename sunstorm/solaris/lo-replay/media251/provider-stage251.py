@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 743. Identical program and links to 742, regenerated ownership tables.
+    ('9b0b6af62eb3aa1c1c0c3111e0ad4f968138853939e65668d66404af5ef7e3d1',
+     'cbcf898ec6d959016f4dc46e56d59ae002fcc7cb7549691f0d4438e0e369bce3',
+     '927c20ab5ef7d8dd3a1eeb917eb2fb2b1eaeb4e7f2d1e453739a823da53957e1'):
+        'adff1c650c01b0dc3488ed9cf1776bf75206d35c9a22476c73af4209ada54abd',
     # 742. Toolbar font and style selectors. Unchanged desktop and providers.
     ('8fc43c560f5b6de4c225850a3eefb78e10858c71c04e6e1ecb0a4a56ef68b6d4',
      'cbcf898ec6d959016f4dc46e56d59ae002fcc7cb7549691f0d4438e0e369bce3',

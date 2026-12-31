@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+"""Offline incremental native plugin build and SS2 suite runner for the 743 baseline."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import time
+
+here = Path(__file__).resolve().parent
+media = here.parent/'media251'
+ss2 = here.parent/'ss2-16'
+root = Path.home()/'development/sunstorm'
+runs = root/'work/lo-runs'
+cache = runs/'local251'
+kit = root/'work/lo-assembly/kit138'
+archive = runs/'motif743/transfer.tar'
+plugin = 'libvclplug_genlo.so'
+revision = '3c1fb44edfcffd669eba0d2755616fc9fed2c7ea'
+original = '9c5110ffe5ccd391740cf25c80aa98d1a55f9a2abb8ed69b0161dc25bca2a1d2'
+kit_hash = '9b0b6af62eb3aa1c1c0c3111e0ad4f968138853939e65668d66404af5ef7e3d1'
+transfer_hash = '3784979d657e45d0d9ba33e5fde3e368478306aadeb34cf4eebfc874d9d710eb'
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1048576), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check(path, expected):
+    if path.is_symlink() or digest(path) != expected:
+        raise ValueError(f'changed input: {path}')
+
+
+def run(*args, **kwargs):
+    subprocess.run(args, check=True, **kwargs)
+
+
+def inputs():
+    check(kit/'SHA256SUMS', kit_hash)
+    check(archive, transfer_hash)
+    runpy.run_path(str(media/'suite-batch251.py'))['validate'](kit)
+    # A sealed core must never mask changes outside this overlay.
+    names = subprocess.check_output(['git','diff','--name-only','--no-relative','-z', revision], cwd=here.parent).decode()
+    changed = {}
+    for name in filter(None, names.split('\0')):
+        if not name.startswith('sunstorm/solaris/lo-replay/'):
+            raise ValueError(f'full suite build required for {name}')
+        name = name.removeprefix('sunstorm/solaris/lo-replay/')
+        p = here.parent/name
+        if name.startswith(('local251/', 'ss2-16/')) or name == 'media251/provider-stage251.py':
+            continue
+        if not (p.parent == media and p.is_file() and not p.is_symlink() and
+                p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
+                           'toolbar-choice251.inc','native-menu251.inc','native-scroll251.inc',
+                           'native-warning251.inc','native-cde-icon251.inc') and
+                (kit/'current'/name).is_file()):
+            raise ValueError(f'full suite build required for {name}')
+        changed[name] = digest(p)
+    files = [media/'provider-stage251.py', *[here/n for n in
+             ('run.py','worker.sh','build.sh','compiler.py','stage.sh')]]
+    return dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,
+                tools={p.name:digest(p) for p in files})
+
+
+def inventory(pkg):
+    return runpy.run_path(str(ss2/'package-ufs251.py'))['inventory'](pkg)
+
+
+def executable_files(files):
+    return sorted(name for name, (_, _, executable) in files.items() if executable)
+
+
+def build(tmp, key):
+    received = tmp/'received'
+    received.mkdir()
+    run('tar','xf',archive,'-C',received)
+    # Use only sealed inputs and the explicitly recorded working-tree changes.
+    source = tmp/'source'
+    shutil.copytree(kit/'current/media251',source/'media251')
+    for name, value in key['overlay'].items():
+        shutil.copyfile(here.parent/name,source/name)
+        check(source/name,value)
+    with (tmp/'request.tar').open('wb') as stream, tarfile.open(fileobj=stream,mode='w') as tf:
+        for p in (source, kit/'icons', here/'compiler.py'):
+            tf.add(p, arcname=p.name)
+    with (tmp/'request.tar').open('rb') as src, (tmp/'panel.tar').open('wb') as dst:
+        run('bash',here/'worker.sh',stdin=src,stdout=dst)
+    panel = received/'panel'
+    with tarfile.open(tmp/'panel.tar') as tf:
+        expected = {'panel/SHA256SUMS', 'panel/trial/'+plugin}
+        for item in tf:
+            if not item.isfile() or item.name not in expected:
+                raise ValueError(item.name)
+            expected.remove(item.name)
+            (received/item.name).write_bytes(tf.extractfile(item).read())
+        if expected:
+            raise ValueError(expected)
+    if key['overlay'] and digest(panel/'trial'/plugin) == original:
+        raise ValueError('overlay produced no change to the native plugin')
+    if not key['overlay']:
+        check(panel/'trial'/plugin,original)
+    print('staging',digest(panel/'trial'/plugin),flush=True)
+    with (cache/'stage.log').open('w') as log:
+        run('bash',here/'stage.sh',root,tmp,stdout=log,stderr=subprocess.STDOUT)
+    if inputs() != key:
+        raise ValueError('inputs changed during build')
+    new = tmp/'suite/final'
+    receipt = dict(inputs=key, manifest=digest(new/'SHA256SUMS'),
+                   executables=executable_files(inventory(new)), plugin=digest(panel/'trial'/plugin))
+    (tmp/'receipt').write_text(json.dumps(receipt,sort_keys=True,indent=2)+'\n')
+    target = cache/'package'
+    if target.exists():
+        target.rename(tmp/'old')
+    try:
+        new.rename(target)
+        (tmp/'receipt').replace(cache/'receipt.json')
+    except BaseException:
+        if target.exists():
+            target.rename(new)
+        if (tmp/'old').exists():
+            (tmp/'old').rename(target)
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode', choices=['verify','build','media','test'])
+    parser.add_argument('--rebuild',action='store_true',help='rerun linking and all package gates')
+    args = parser.parse_args()
+    os.umask(0o077)
+    if args.mode == 'verify':
+        run('bash',here/'worker.sh','verify')
+        return
+    cache.mkdir(exist_ok=True)
+    if cache.resolve() != cache or here != root/'work/lo-solaris-dev/sunstorm/solaris/lo-replay/local251':
+        raise ValueError('use the local Sunstorm worktree')
+    with (cache/'lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        start = time.monotonic()
+        key = inputs()
+        stamp = cache/'receipt.json'
+        old = json.loads(stamp.read_text()) if stamp.exists() else {}
+        if args.rebuild or key != old.get('inputs'):
+            if shutil.disk_usage(cache).free < 8*1024**3:
+                raise OSError('less than 8 GiB free')
+            with tempfile.TemporaryDirectory(dir=cache,prefix='assembly-') as scratch:
+                build(Path(scratch),key)
+        else:
+            print('reuse audited package')
+        pkg = cache/'package'
+        receipt = json.loads(stamp.read_text())
+        check(pkg/'SHA256SUMS',receipt['manifest'])
+        files = inventory(pkg)
+        if receipt['executables'] != executable_files(files):
+            raise ValueError('package execute permissions changed')
+        print(len(files),'files verified in',round(time.monotonic()-start,2),'seconds',pkg,flush=True)
+        if args.mode != 'build':
+            run('bash',here/'test.sh',root,cache,args.mode)
+
+
+if __name__ == '__main__':
+    main()

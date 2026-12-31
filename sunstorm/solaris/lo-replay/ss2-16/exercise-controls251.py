@@ -56,12 +56,14 @@ class Desktop:
     def send(self, text, delay=.15):
         self.monitor.sendall((text+'\n').encode('ascii'))
         self.receive()
-        time.sleep(delay)
+        if delay:
+            time.sleep(delay)
 
     def shot(self, name):
         path = self.vm/'screen.ppm'
         path.unlink(missing_ok=True)
-        self.send('screendump screen.ppm')
+        # QEMU acknowledges the completed dump. Input events still need pacing.
+        self.send('screendump screen.ppm', delay=0)
         with Image.open(path) as image:
             frame = image.convert('RGB')
         frame.save(self.folder/(name+'.png'))
