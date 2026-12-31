@@ -31090,3 +31090,14 @@ first entry in the input line with release outside the canvas. All use the
 same A1 contents and history checks. Preserve the target, pressed, posted
 menu and result frames to distinguish missing input from failed commands.
 An armed button alone never qualifies an effect.
+
+### Build 720 installation format
+
+The SS2 test installation is a verified USTAR archive named office.tar
+on an ISO, extracted under /export/home/lo37 in a disposable UFS overlay.
+The drivers use a read-only LOFS mount at /mnt. This is a development
+fixture and does not install or register an SVR4 package. Build 720 contains
+3,253 files including cde251/office.fp. The four host staging variants
+differ from 718 in executable code only in soffice.bin and the X11/Motif
+plugin. Host assembly, provider, ABI, launcher and CDE registration checks
+passed. Those results do not qualify GUI operations.

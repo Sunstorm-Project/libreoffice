@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 720. Native CDE icon hints, menu observation and embedded page teardown.
+    ('ffbce638b31532222596b7314f9f6b8b529695e7f07e9debaeffb55a7313e7cb',
+     'adf780e0190f6e047b0567864e244a76de8788d262b49c4b3873c1318ee6aab0',
+     '275ae9d35fe715998a2c62c901b6a639058467120abd06d58b45468f9796e342'):
+        'a161d89fcf533ba8c5719c005a176e72ba6b663c2101e0ef099ff85de65d215b',
     # 718. Passive image labels, nested panel hosting and focus rollback.
     ('345b7c90e2e4c4b7e358cd8b23e8ddb0dff5419c17e7d496f74c309c0b6df24f',
      'd8d31e9770a5bf1140934e8ff0330435fb9e66ba160c2ee58c84c06472370f0e',
