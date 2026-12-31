@@ -30,6 +30,18 @@ An editor failure stops that editor and records its exit code in
 The overall result preserves the first editor failure. Installation,
 provenance and cleanup errors stop the batch.
 
+The Writer session also exercises scrolling away and back, Return, delayed
+typing and saving, then edits and reopens the 1,105-paragraph upstream
+fixture. The document-only cases verify disk provenance and saved content
+separately from button coverage. The edit adds one paragraph.
+
+After the three sessions, `coverage.jsonl` joins every installed occurrence
+to verified observations from that run. `coverage.log` groups the results
+by editor, surface and outcome. `exclusions.jsonl` retains duplicate or
+unchanged evidence without granting credit. A failed session still contributes
+its recorded observations. Controls never reached stay untested. Check the
+editor status files and session logs separately for document failures.
+
 The popup case exercises the native toolbar controller in each editor.
 It requires a page number field in Writer, a shifted formula after row
 insertion in Calc and rectangle geometry in Draw. Check the archive
@@ -58,6 +70,12 @@ and the matching kit's generated icons directory explicitly.
 ```sh
 python3 -IB local251/motif.py "$source" "$package" "$kit/icons" > "$report"
 ```
+
+For the first integrated live-toolbar build, compare the transfer with
+the archived 743 outputs using `python3 -IB local251/review-motif.py "$kit" "$destination"`.
+The review requires exactly one additional menu-bar object and one updated
+Weld object, unchanged editor engines, verified link placement and matching
+native and executable entry points. Keep the prior sealed files intact.
 
 Every independent fixture runs even after an earlier failure. The command
 exits nonzero for a failure or an unmet prerequisite. Its temporary directory

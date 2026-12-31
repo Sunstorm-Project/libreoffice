@@ -148,7 +148,7 @@ for app in writer calc draw; do
         sleep 1
     done
     grep -q "$marker" "$vm/serial.log"
-    if python3 -IBu exercise-session251.py "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" >"$n/$app-session.log" 2>&1; then
+    if python3 -IBu exercise-session251.py "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" --fixture "$fixture" >"$n/$app-session.log" 2>&1; then
         echo 0 >"$n/$app.status"
     else
         rc=$?
@@ -162,4 +162,15 @@ for app in writer calc draw; do
     rm -rf -- "$vm"
     vm=
 done
+# Include evidence recorded before a failed case.
+shopt -s nullglob
+if python3 -IB control-results251.py "$n/controls.jsonl" "$n/package/SHA256SUMS" \
+        "$n"/{writer,calc,draw}/*/observations.jsonl --exclusions "$n/exclusions.jsonl" \
+        >"$n/coverage.partial" 2>"$n/coverage.log"; then
+    mv "$n/coverage.partial" "$n/coverage.jsonl"
+else
+    rc=$?
+    echo "Control evidence validation failed ($rc)" >&2
+    if (( first_failure == 0 )); then first_failure=$rc; fi
+fi
 exit "$first_failure"

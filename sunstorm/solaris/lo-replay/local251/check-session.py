@@ -48,12 +48,16 @@ exec python3 "$SIM/monitor.py" "$vm/root.qcow2"
     (root/'monitor.py').write_text("""import socket,sys
 from pathlib import Path
 disk = Path(sys.argv[1])
-disk.touch()
 vm = disk.parent
-(vm/'screen.ppm').write_text('Type b (boot)')
 with socket.socket(socket.AF_UNIX) as s:
     s.settimeout(40)
-    s.bind(str(vm/'monitor'))
+    try:
+        s.bind(str(vm/'monitor'))
+    except OSError:
+        vm.rmdir()
+        raise
+    disk.touch()
+    (vm/'screen.ppm').write_text('Type b (boot)')
     s.listen()
     conn,_ = s.accept()
     with conn:
@@ -87,8 +91,10 @@ if '--iso' in sys.argv:
 """)
     for name in ('control_inventory251.py','ufs-map251.py'):
         (ss2/name).touch()
+    shutil.copyfile(here.parent/'ss2-16/control-results251.py',ss2/'control-results251.py')
     (ss2/'exercise-session251.py').write_text("""import os,sys
 from pathlib import Path
+assert sys.argv[-2]=='--fixture' and Path(sys.argv[-1]).is_file()
 with (Path(os.environ['SIM'])/'apps').open('a') as log:
     print(sys.argv[2], file=log)
 if sys.argv[2] == os.environ['FAIL_AT']:
@@ -110,6 +116,8 @@ if sys.argv[2] == os.environ['FAIL_AT']:
         assert len(paths) == len(expected)+1
         assert not any(Path(path).exists() for path in paths)
         assert not list(cache.glob('session.*'))
+        assert (cache/'latest-test/coverage.jsonl').is_file()
+        assert not (cache/'latest-test/coverage.partial').exists()
         assert not (cache/'latest-test/suite.iso').exists()
         assert not (cache/'latest-test/package').exists()
         assert int((cache/'latest-test/status').read_text()) == status
