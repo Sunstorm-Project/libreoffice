@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 741. Motif cascades, native chooser and shared form controls.
+    ('cfe56087ce2fc58077d62f6249e75a7240ccf2d823021f31d81c1c320c7e796a',
+     'cbcf898ec6d959016f4dc46e56d59ae002fcc7cb7549691f0d4438e0e369bce3',
+     '927c20ab5ef7d8dd3a1eeb917eb2fb2b1eaeb4e7f2d1e453739a823da53957e1'):
+        '38373af1d03f550a102b3fb2216b5a3b99a15471fc3d639adbf2448832ef7c02',
     # 739. Display-owned Motif field probes and native frame positioning.
     ('0fbb5c45f82a740f354080a325ce8127de8276e5eac01edc91731403536a8e1e',
      '4ec1c5077028eeb3f86577f9246c163d25b76458434c04ca4f18c7a96508e30a',
