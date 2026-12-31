@@ -47,7 +47,7 @@ static int collapse251(struct form_session251 *s,int restore) {
         XtVaSetValues(s->shell,XtNwidth,c->width,XtNheight,c->height,NULL);
         if(!v->resizable) constrain251(s->shell,1,c->width,c->height);
         free_collapsed251(c);s->collapsed=NULL;
-        if(v->modal && !s->grabbed) {XtAddGrab(s->shell,True,False);s->grabbed=1;}
+        modal_grab251(s,v->modal && !s->hidden);
         return 1;
     }
     if(c || v->editIndex<0 || v->editIndex>=s->f.count || v->buttonIndex>=s->f.count) return 0;
@@ -61,7 +61,7 @@ static int collapse251(struct form_session251 *s,int restore) {
     collect_hidden251(c,s->board,button);
     s->collapsed=c;
     if(!v->resizable) constrain251(s->shell,0,0,0);
-    if(s->grabbed) {XtRemoveGrab(s->shell);s->grabbed=0;}
+    modal_grab251(s,0);
     for(i=0;i<c->count;i++) XtUnmanageChild(c->hidden[i]);
     XtVaSetValues(edit,XmNwidth,c->editWidth,NULL);
     XtVaGetValues(s->board,XmNwidth,&w,XmNheight,&h,NULL);

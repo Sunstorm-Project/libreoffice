@@ -16,7 +16,7 @@ void swap(int a,int b) override {
         exchange(keys);exchange(part.options);exchange(h.nodes);
         if(selected) part.choice=pos251(*selected);
         if(current) cursor=pos251(*current);
-        part.optionsChanged=true;
+        part.invalidateOptions251();
         return;
     }
     flatSwap251(a,b);
@@ -30,7 +30,7 @@ void flatSwap251(int a,int b) {
         if(*index==a) *index=b;
         else if(*index==b) *index=a;
     }
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 bool before251(int a,int b) const {
         int cmp;
@@ -150,7 +150,7 @@ void bulk_insert_for_each(int count,const std::function<void(TreeIter&,int)>& fi
     keys.insert(keys.begin()+start,count,0);
     unsigned long first=sequence+1;
     for(int i=0;i<count;++i) keys[start+i]=++sequence;
-    part.optionsChanged=true;
+    part.invalidateOptions251();
     bulk251=true;
     try {
         RowIter iter(*this);

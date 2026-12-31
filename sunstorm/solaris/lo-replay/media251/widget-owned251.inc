@@ -8,8 +8,8 @@ void set_highlight_background() override {applyBackground251(SELECTED_BG251);}
 void set_background(const Color&) override {applyBackground251(PANEL_BG251);}
 void set_can_focus(bool v) override {part.ops.canFocus=v;part.operate(APPLY251);}
 void grab_focus() override {
-    for(auto& row:model->parts) row.ops.focus=0;
-    part.ops.focus=1;
+    for(auto& row:model->parts) row.ops.inputFlags&=~INITIAL251;
+    part.ops.inputFlags|=INITIAL251;
     if(part.ops.handle && !part.operate(FOCUS251)) fail251(model->file,part.id,__func__);
 }
 bool has_focus() const override {return part.operate(HASFOCUS251);}
@@ -40,8 +40,15 @@ bool get_extents_relative_to(const Widget& relative,int& x,int& y,int& w,int& h)
     if(!peer || !part.operate(GEOMETRY251,a) || !peer->part251()->operate(GEOMETRY251,b)) return false;
     x=a[0]-b[0];y=a[1]-b[1];w=a[2];h=a[3];return true;
 }
-void set_hexpand(bool v) override {part.hexpand=v;}
-void set_vexpand(bool v) override {part.vexpand=v;}
+void expandAxis251(unsigned axis,bool v) {
+    if(bool(part.layout.grow&axis)==v) return;
+    if(v) part.layout.grow|=axis;
+    else part.layout.grow&=~axis;
+    if(part.parent && (part.parent->kind==GRID251 || part.parent->kind==GROUPBOX251))
+        model->layoutChanged251();
+}
+void set_hexpand(bool v) override {expandAxis251(GROW_X251,v);}
+void set_vexpand(bool v) override {expandAxis251(GROW_Y251,v);}
 void set_margin_start(int v) override {part.ops.start=v;part.operate(APPLY251);}
 void set_margin_end(int v) override {part.ops.end=v;part.operate(APPLY251);}
 void set_margin_top(int v) override {part.ops.top=v;part.operate(APPLY251);}
@@ -74,7 +81,13 @@ void set_buildable_name(const OUString& v) override {part.buildable=v;}
 OUString get_buildable_name() const override {return part.buildable.isEmpty()?part.id:part.buildable;}
 void set_help_id(const OUString& id) override {part.help=id;}
 OUString get_help_id() const override {return part.help;}
-void set_tooltip_text(const OUString& text) override {part.tip=text;}
+void set_tooltip_text(const OUString& text) override {
+    if(part.tip==text) return;
+    part.tip=text;
+    part.tipBytes.clear();
+    FormModel251::setTip251(part);
+    if(part.ops.handle && !part.operate(TOOLTIP251)) fail251(model->file,part.id,__func__);
+}
 OUString get_tooltip_text() const override {return part.tip;}
 void set_cursor_data(void* data) override {part.cursorData=data;}
 OUString strip_mnemonic(const OUString& v) const override {return v.replaceFirst("~","");}

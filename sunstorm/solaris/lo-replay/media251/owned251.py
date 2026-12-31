@@ -9,7 +9,7 @@ if os.environ.get('SST251_ADAPTERS_ONLY')!='1':
     for module in 'sc sw sd cui svx sfx2 vcl svtools filter framework'.split():
         for path in (root.parents[2]/module).glob('uiconfig/**/*.ui'):
             tree=ET.parse(path)
-            if any(tree.find("./object[@class='"+x+"']") is not None for x in ('GtkDialog','GtkMessageDialog','GtkMenu','GtkPopover','GtkAssistant','GtkBox','GtkGrid','GtkFrame')) and all(
+            if any(tree.find("./object[@class='"+x+"']") is not None for x in ('GtkDialog','GtkMessageDialog','GtkMenu','GtkPopover','GtkAssistant','GtkBox','GtkGrid','GtkFrame','GtkScrolledWindow','GtkNotebook','GtkPaned','GtkToolbar','GtkEntry','GtkToggleButton','GtkComboBoxText')) and all(
                 o.get('class') in ['Gtk'+k for k in families]+['GtkStatusbar','GtkSizeGroup','GtkButtonBox','AtkObject','GtkAdjustment','GtkViewport','GtkComboBoxText','GtkListStore','GtkTreeStore','GtkTextBuffer','GtkMenuToolButton','GtkCellRendererPixbuf','GtkTreeViewColumn','GtkCellRendererText','GtkCellRendererToggle','GtkSeparator','GtkTreeSelection','GtkToolItem','GtkToolButton','GtkToggleToolButton','GtkRadioToolButton','GtkSeparatorToolItem','GtkMenuItem','GtkCheckMenuItem','GtkRadioMenuItem','GtkSeparatorMenuItem','GtkImageMenuItem'] for o in tree.iter('object')):
                 files.add(path.name)
     assert {'deletecells.ui','scrollbars.ui'} <= files
@@ -20,7 +20,7 @@ shared_widget=P('widget-owned251.inc').read_text()
 for k in families:
     typ='Owned'+k+'251'
     fn='weld_'+re.sub('([a-z])([A-Z])',r'\1_\2',k).lower()
-    cond={'Widget':'true','Box':'p->type==u"GtkBox" || p->type==u"GtkButtonBox"','Container':'p->type==u"GtkBox" || p->type==u"GtkGrid" || p->type==u"GtkFrame"'}.get(k,'p->type==u"Gtk'+k+'"')
+    cond={'Widget':'true','Box':'p->type==u"GtkBox" || p->type==u"GtkButtonBox"','Container':'p->type==u"GtkBox" || p->type==u"GtkGrid" || p->type==u"GtkFrame" || p->type==u"GtkScrolledWindow" || p->type==u"GtkNotebook" || p->type==u"GtkPaned"'}.get(k,'p->type==u"Gtk'+k+'"')
     numeric=k in ('SpinButton','FormattedSpinButton')
     if k=='ComboBox': cond='p->kind==COMBO251'
     if k in ('TreeView','IconView'): cond+=' && !p->listBound'
@@ -67,7 +67,7 @@ for k in families:
     if k=='DrawingArea':
         methods[fn]=methods[fn].replace('const OUString& id)','const OUString& id,const rtl::Reference<comphelper::OAccessible>& a11y,FactoryFunction factory,void* data)').replace('if(p &&','if(!p || p->type!=u"GtkDrawingArea" || !p->surface) fail251(model->file,id,__func__); p->accessible251=a11y; p->surface->testFactory=std::move(factory); p->surface->testController=data; if(p &&').replace('weld_drawing_area(id);','weld_drawing_area(id,a11y,factory,data);')
     if k=='ScrolledWindow':
-        methods[fn]=methods[fn].replace('const OUString& id)','const OUString& id,bool managed)').replace('if(p &&','if(p && p==model->stripView) p->managedScroll=managed; if((!managed || p==model->stripView) && p &&').replace('weld_scrolled_window(id);','weld_scrolled_window(id,managed);')
+        methods[fn]=methods[fn].replace('const OUString& id)','const OUString& id,bool managed)').replace('if(p &&','if(p && p->kind==VIEW251) p->managedScroll=managed; if(p && (!managed || p->kind==VIEW251) &&').replace('weld_scrolled_window(id);','weld_scrolled_window(id,managed);')
     bases=[] if k=='Menu' else ['Widget']
     if k=='MenuButton': bases.extend(['Button','Toggleable','ToggleButton'])
     if k in ('Box','Frame','Grid','Dialog','Popover','Assistant','MessageDialog'): bases.append('Container')
@@ -80,6 +80,8 @@ for k in families:
     if k in ('TreeView','IconView'): bases.append('ItemView')
     if k!='Widget': bases.append(k)
     body=[shared_widget]
+    if k!='Menu':
+        exec(P('input-owned251.py').read_text())
     if k=='Grid': body.append(P('grid-owned251.inc').read_text())
     if k=='Box': body.append(P('box-owned251.inc').read_text())
     if k=='Container' or 'Container' in bases:
@@ -96,14 +98,14 @@ for k in families:
     if k!='Menu':
         body.append('''
         bool get_sensitive() const override {return part.enabled;}
-        void set_sensitive(bool v) override {{part.enabled=v;part.dirtySensitive=true;}}
+        void set_sensitive(bool v) override {if(part.enabled==v) return;part.enabled=v;part.dirtySensitive=true;model->state251(part,false,v);}
         bool get_visible() const override {return part.visible;}
-        bool is_visible() const override {return part.visible && model->running;}
-        void show() override {{part.visible=true;part.dirtyVisible=true;}}
-        void hide() override {{part.visible=false;part.dirtyVisible=true;}}''')
+        bool is_visible() const override {return model->visible251(part);}
+        void show() override {if(part.visible==true) return;part.visible=true;part.dirtyVisible=true;model->state251(part,true,true);}
+        void hide() override {if(part.visible==false) return;part.visible=false;part.dirtyVisible=true;model->state251(part,true,false);}''')
     if k in ('ProgressBar','LevelBar'):
         num='int' if k=='ProgressBar' else 'double'
-        body.append(f'void set_percentage({num} v) override {{{{part.percent=v;part.dirtyState=true;model->indicator(part);}}}}')
+        body.append(f'void set_percentage({num} v) override {{{{part.percent=v;part.dirtyState=true;model->publish251(part);}}}}')
     elif k in ('DrawingArea','Image'):
         if k=='DrawingArea':
             body.append(P('drawing-owned251.inc').read_text().replace('#include "drawing-accessible251.inc"',P('drawing-accessible251.inc').read_text()))
@@ -128,7 +130,7 @@ for k in families:
     elif k=='Calendar':
         body.append('''void set_date(const Date& d) override {
             if(d.GetYear()<1 || d.GetYear()>9999 || !d.IsValidDate()) fail251(model->file,part.id,__func__);
-            else {part.setDate(d);part.dirtyState=true;}
+            else {part.setDate(d);part.dirtyState=true;model->publish251(part);}
         }
         Date get_date() const override {return part.date();}
         void changed251(Part251& v) override {
@@ -138,8 +140,8 @@ for k in families:
 
 ''')
     elif k=='Spinner':
-        body.append('''void start() override {{part.active=true;part.dirtyState=true;model->indicator(part);}}
-        void stop() override {{part.active=false;part.dirtyState=true;model->indicator(part);}}''')
+        body.append('''void start() override {{part.active=true;part.dirtyState=true;model->publish251(part);}}
+        void stop() override {{part.active=false;part.dirtyState=true;model->publish251(part);}}''')
     elif k in ('Scale','Scrollbar'):
         prefix='adjustment_' if k=='Scrollbar' else ''
         fields={'value':'value'}
@@ -149,16 +151,17 @@ for k in families:
             body.append(f"""
             int {prefix}get_{prop}() const override {{return part.rangeState251().{field};}}
             void {prefix}set_{prop}(int v) override {{
-                {{part.rangeState251().{field}=v;part.dirtyState=true;}}
+                {{part.rangeState251().{field}=v;part.dirtyState=true;model->publish251(part);}}
             }}""")
         if k=='Scale':
             body.append("""
             void set_range(int a,int b) override {{
                 part.rangeState251().lower=a; part.rangeState251().upper=b; part.dirtyState=true;
                 if(a<=b) part.rangeState251().value=std::clamp(part.rangeState251().value,a,b);
+                model->publish251(part);
             }}
             void set_increments(int a,int b) override {{
-                part.rangeState251().step=a;part.rangeState251().page=b;part.dirtyState=true;
+                part.rangeState251().step=a;part.rangeState251().page=b;part.dirtyState=true;model->publish251(part);
             }}
             void get_increments(int& a,int& b) const override {{
                 a=part.rangeState251().step;b=part.rangeState251().page;
@@ -170,7 +173,7 @@ for k in families:
         prefix='do_' if numeric or k in ('Entry','TextView') else ''
         body.append(f'''
         OUString get_{prop}() const override {{return part.text;}}
-        void {prefix}set_{prop}(const OUString& v) override {{{{part.text=v;part.dirtyText=true;}}}}''')
+        void {prefix}set_{prop}(const OUString& v) override {{model->label251(part,v);}}''')
     if k=='Popover':
         body.append(P('popover-owned251.inc').read_text())
     if k in ('Menu','MenuButton','Toolbar'): exec(P('commands-owned251.py').read_text())
@@ -197,14 +200,24 @@ for k in families:
             }
             int get_width_chars() const override {return editState251().columns;}''')
     if k=='TextView':
-        body.append('void changed251(Part251& v) override {if(&v==&part) signal_changed();}')
-    if k=='Entry':
+        body.append('''void changed251(Part251& v) override {
+            if(&v!=&part) return;
+            if(v.scrollingAxis==1) signal_vadjustment_value_changed();
+            else signal_changed();
+        }''')
+    if k=='Entry' or numeric:
         body.append("""
-        bool supported251() const override {return !m_aInsertTextHdl.IsSet();}
+        bool filtersEntry251() const override {return m_aInsertTextHdl.IsSet();}
+        bool filterEntry251(OUString& text) override {
+            auto handler=m_aInsertTextHdl;
+            return !handler.IsSet() || handler.Call(text);
+        }
         bool entryActivate251() override {
             auto handler=m_aActivateHdl;
             return handler.IsSet() && handler.Call(*this);
-        }
+        }""")
+    if k=='Entry':
+        body.append("""
         void changed251(Part251& v) override {if(&v==&part) signal_changed();}
         void connect_changed(const Link<Entry&,void>& link) override {
             Entry::connect_changed(link);
@@ -222,10 +235,25 @@ for k in families:
     if k in ('Dialog','Assistant','MessageDialog'):
         body.append('''
         int run() override {int id=model->run(); if(id<0) fail251(model->file,part.id,__func__);return id;}
-        void response(int id) override {auto hold=model;if(!hold->running){hold->answerOverride=id;return;}if(hold->owner) hold->complete(id);else fail251(model->file,part.id,__func__);}
-        void set_title(const OUString& v) override {{model->title=v;part.dirtyText=true;}}
+        void response(int id) override {auto hold=model;hold->response251(id);}
+        void set_title(const OUString& v) override {
+            if(model->title==v) return;
+            model->title=v;
+            if(!model->window.session) return;
+            OUString display=v;
+            if(auto* wizard=model->wizard) {
+                int i=wizard->layout.value;
+                if(i>=0 && i<int(wizard->pages.size()) && !wizard->pages[i]->text.isEmpty())
+                    display+=u" - "_ustr+wizard->pages[i]->text;
+            }
+            if(!FormModel251::encode(display,model->caption)) fail251(model->file,part.id,__func__);
+            tablabel251 label{model->caption.getStr()};
+            auto* ops=model->window.ops;
+            if(!ops || !ops->op || !ops->op(ops->handle,SHELLTITLE251,reinterpret_cast<int*>(&label)))
+                fail251(model->file,part.id,__func__);
+        }
         OUString get_title() const override {return model->title;}
-        void set_default_response(int id) override {model->defaultId=id;}''')
+        void set_default_response(int id) override {model->setDefault251(id);}''')
         for cls,arg in [('DialogController','owner'),('Dialog','self')]:
             body.append(f'''bool runAsync(const std::shared_ptr<{cls}>& {arg},const std::function<void(sal_Int32)>& cb) override {{
             if(model->begin({arg},cb)) return true;
@@ -253,7 +281,7 @@ for k in families:
         for i,code in enumerate(body):
             for marker in ('part.dirtyState=true;', 'part.dirtyVisible=true;', 'part.dirtySensitive=true;', 'a.mask|=bit;'):
                 code=code.replace(marker,marker+'syncScroll251();')
-            body[i]=code.replace('part.visible && model->running','part.visible && (model->running || (scrollHost && scrollHost->IsReallyVisible()))')
+            body[i]=code.replace('model->visible251(part)','(model->visible251(part) || (part.visible && scrollHost && scrollHost->IsReallyVisible()))')
         body.append(P('embedded-owned251.inc').read_text())
         init='syncScroll251();'
         cleanup='scrollHost.disposeAndClear();'
@@ -268,7 +296,7 @@ for k in families:
             code=code.replace('part.operate(RESIZE251);','part.operate(RESIZE251);syncStrip251(true);')
             code=code.replace('part.dirtyVisible=true;', 'part.dirtyVisible=true;syncStrip251(true);')
             code=code.replace('part.dirtySensitive=true;', 'part.dirtySensitive=true;syncStrip251(false);')
-            body[i]=code.replace('part.visible && model->running','part.visible && (model->running || (part.stripHandle && model->strip && model->strip->IsReallyVisible()))')
+            body[i]=code.replace('model->visible251(part)','(model->visible251(part) || (part.visible && part.stripHandle && model->strip && model->strip->IsReallyVisible()))')
         body.append(P('embedded-button251.inc').read_text())
         init='bindStrip251();'
         cleanup='if(part.stripIcon && part.stripEvent.disconnect(this)) syncStrip251(false);part.click.disconnect(this);'
@@ -289,6 +317,7 @@ for k in families:
     out.append(f'''class {typ} {base}, public Peer251 {{
     std::shared_ptr<FormModel251> model;
     Part251& part;
+    FormModel251* formModel251() const override {{return model.get();}}
     Part251* part251() const override {{return &part;}}
 public:
     {typ}(std::shared_ptr<FormModel251> m,Part251& p):model(m),part(p){{model->peers.push_back(this);{init}}}
@@ -313,25 +342,13 @@ public:
     void set_color(const Color& color) override { picker->SetColor(color); }
     Color get_color() const override { return picker->GetColor(); }
 };''')
-out.append('''class OwnedEntryTreeView251 final : public EntryTreeView {
-    std::unique_ptr<Container> host;
-public:
-    OwnedEntryTreeView251(std::unique_ptr<Container> h,std::unique_ptr<Entry> e,std::unique_ptr<TreeView> t)
-        :EntryTreeView(std::move(e),std::move(t)),host(std::move(h)){}
-    void make_sorted() override {m_xTreeView->make_sorted();}
-    bool changed_by_direct_pick() const override {return m_xTreeView->get_selected_index()>=0;}
-    void set_entry_completion(bool enabled,bool sensitive) override {
-        completion=enabled;caseSensitive=sensitive;
-    }
-    bool completion=false,caseSensitive=false;
-
-''')
-out.extend(emit(['Widget'],set(),'host'))
+out.append(P('entry-tree-owned251.inc').read_text())
+out.extend(emit(['Widget'],{'grab_focus','has_focus','connect_focus_in','connect_focus_out'},'host'))
 out.append('};')
 methods['weld_entry_tree_view']='''std::unique_ptr<EntryTreeView> weld_entry_tree_view(const OUString& id,const OUString& entry,const OUString& tree) override {
     auto* p=model->find(id);auto* e=model->find(entry);auto* t=model->find(tree);
     if(p && e && t && (p->type==u"GtkBox" || p->type==u"GtkGrid") && e->kind==FIELD251 && t->type==u"GtkTreeView" && !t->listBound)
-        return std::make_unique<OwnedEntryTreeView251>(weld_container(id),weld_entry(entry),weld_tree_view(tree));
+        return std::make_unique<OwnedEntryTreeView251>(weld_container(id),weld_entry(entry),weld_tree_view(tree),*e,*t);
     fail251(model->file,id,__func__);
 }'''
 out.append('''class OwnedBuilder251 final : public Builder {
@@ -339,7 +356,10 @@ out.append('''class OwnedBuilder251 final : public Builder {
 
 public:
     explicit OwnedBuilder251(std::shared_ptr<FormModel251> m):model(m){}
-    ~OwnedBuilder251() override {model->releasePanel251();}''')
+    ~OwnedBuilder251() override {
+        if(model->inlinePanel) model->disposePanel251();
+        else model->releaseBuilder251();
+    }''')
 methods['weld_metric_spin_button']='''std::unique_ptr<MetricSpinButton> weld_metric_spin_button(const OUString& id,FieldUnit unit) override {
     auto* p=model->find(id);
     if(p && p->kind==SPIN251)

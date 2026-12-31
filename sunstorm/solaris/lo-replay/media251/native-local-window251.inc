@@ -72,7 +72,7 @@ static int local_op251(struct localwindow251 *p,int op) {
             return 1;
         case LOCALSHOW251:
             if(p->child) {if(p->visible) XtManageChild(w);else XtUnmanageChild(w);}
-            else if(XtIsRealized(w)) {if(p->visible) XtMapWidget(w);else XtUnmapWidget(w);}
+            else if(XtIsRealized(w)) return map_session251(w,p->visible);
             return 1;
         case LOCALENABLE251:XtSetSensitive(w,p->enabled);return 1;
         case LOCALFOCUS251:

@@ -1,6 +1,5 @@
 # Included by owned251.py inside each numeric entry adapter.
 body.append("""
-bool supported251() const override {return !m_aInsertTextHdl.IsSet() && !m_aActivateHdl.IsSet();}
 Part251* spin251() override {return &part;}
 """)
 if k=='SpinButton':
@@ -8,9 +7,14 @@ if k=='SpinButton':
     sal_Int64 scaled(double v) const {return std::llround(v*Power10(get_digits()));}
     double unscaled(sal_Int64 v) const {return double(v)/Power10(get_digits());}
     void render251() {
+        auto token=life251();
         auto txt=format_floating_point_value(part.spinState251().number);
-        part.text=txt?*txt:Application::GetSettings().GetLocaleDataWrapper().getNum(scaled(part.spinState251().number),part.spinState251().digits,false,true);
-        part.dirtyText=true;
+        if(token.expired()) return;
+        auto display=txt?*txt:Application::GetSettings().GetLocaleDataWrapper().getNum(scaled(part.spinState251().number),part.spinState251().digits,false,true);
+        if(display==part.text) return;
+        if(!part.ops.handle) {part.text=display;return;}
+        writeText251(display);
+        do_set_position(-1);
     }
     void set_floating_point_value(double v) override {
         part.spinState251().number=std::clamp(v,part.spinState251().low,part.spinState251().high);render251();
@@ -36,8 +40,10 @@ if k=='SpinButton':
     void changed251(Part251& p) override {
         if(&p!=&part) return;
         if(p.typing){signal_changed();return;}
+        auto token=life251();
         double value=p.spinState251().number;
         TriState parsed=parse_text(p.text,&value);
+        if(token.expired()) return;
         if(parsed==TRISTATE_INDET) {
             auto& locale=Application::GetSettings().GetLocaleDataWrapper();
             auto decimal=locale.getNumDecimalSep(), group=locale.getNumThousandSep();
@@ -48,8 +54,9 @@ if k=='SpinButton':
         } else if(parsed==TRISTATE_FALSE) value=p.spinState251().number;
         auto before=p.spinState251().number;
         set_floating_point_value(p.step251(value,p.spinState251().delta,p.spinState251().low,p.spinState251().high));
+        if(token.expired()) return;
         if(before!=p.spinState251().number) signal_value_changed();
-        if(!p.direction) signal_focus_out();
+        if(!token.expired() && !p.direction) signal_focus_out();
     }
 
     """)
@@ -99,8 +106,13 @@ else:
         if(&p!=&part) return;
         if(p.typing){signal_changed();return;}
         if(!p.direction){signal_focus_out();return;}
+        auto token=life251();
         auto& f=GetFormatter();
-        f.Commit();f.SetValue(p.step251(f.GetValue(),f.GetSpinSize(),f.GetMinValue(),f.GetMaxValue()));signal_value_changed();
+        f.Commit();
+        if(token.expired()) return;
+        double before=f.GetValue();
+        f.SetValue(p.step251(before,f.GetSpinSize(),f.GetMinValue(),f.GetMaxValue()));
+        if(!token.expired() && f.GetValue()!=before) signal_value_changed();
     }
 
     """)

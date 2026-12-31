@@ -7,4 +7,4 @@ bash native-ui251.sh
 bash native-gen251.sh
 python3 merge251.py
 bash bundle-merge.sh
-readelf --dyn-syms -W native-gen.so | grep 'sst251_ui_v2$'
+readelf --dyn-syms -W native-gen.so | grep 'sst251_ui_v3$'

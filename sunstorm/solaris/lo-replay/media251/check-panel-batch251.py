@@ -70,6 +70,15 @@ for exports in (panel.defs,previous,trial.defs,nested.defs):
             assert exports!=requests
         else:
             assert exports==requests
+prior=(nested.defs-stage['current_forms']) | stage['previous_forms']
+for exports,requests in ((prior,nested.defs),(nested.defs,prior),
+                         (nested.defs|prior,nested.defs),(nested.defs,nested.defs|prior)):
+    try:
+        stage['verify_motif_pair'](exports,names(requests),True)
+    except ValueError as error:
+        assert 'mixed Motif' in str(error)
+    else:
+        raise AssertionError('accepted different Motif form generations')
 bad=copy.copy(trial)
 bad.refs=(panel.refs-stage["panel_removed"])|stage["toolbar_imports"]
 bad.defs=trial.defs|{'sst251_unexpected'}

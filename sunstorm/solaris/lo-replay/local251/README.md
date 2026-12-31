@@ -40,6 +40,32 @@ The host fixture check alone gives no live control credit.
 The session groups cover selected functional regressions. They do not exercise
 every control, measure cold startup or qualify physical hardware.
 
+## Current Motif integration sequence
+
+Complete the native implementation across Writer, Calc, Draw and shared
+Weld surfaces before running the next test batch. Keep the inventory,
+fixture code and command mappings current during development. Individual
+controls, dialogs and toolbar families are part of one coding pass.
+Defer host tests, build verification and guest exercises until that pass
+covers the outstanding native UI work. Then run the integrated checks
+and repair defects against those results. Retain the package audits,
+explicit failures and separate ledger entries for untested controls.
+
+After the implementation pass, run the host fixtures together from
+`lo-replay`. Supply the upstream source, unpacked LibreOffice directory
+and the matching kit's generated icons directory explicitly.
+
+```sh
+python3 -IB local251/motif.py "$source" "$package" "$kit/icons" > "$report"
+```
+
+Every independent fixture runs even after an earlier failure. The command
+exits nonzero for a failure or an unmet prerequisite. Its temporary directory
+owns the generated adapters, temporary executables and inventory. The JSON
+report includes the static review and control counts. A passing host run
+earns no live control coverage. Retain the separate cross-build, package
+audits and 64 MiB SS2 regression session.
+
 ## Suite replay and new source revisions
 
 This is the diagnostic 743 build, based on the sealed kit138 and its reviewed

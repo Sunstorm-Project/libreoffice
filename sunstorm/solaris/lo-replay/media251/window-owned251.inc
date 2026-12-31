@@ -1,3 +1,7 @@
+bool allowHelp251(Widget* source) override {
+    auto handler=m_aHelpRequestHdl;
+    return !handler.IsSet() || handler.Call(source?*source:*this);
+}
 void syncWindow251(int op) const {
     auto& w=model->window;
     if(w.session && (!w.invoke || !w.invoke(w.session,op)))
@@ -5,7 +9,7 @@ void syncWindow251(int op) const {
 }
 void window_move(int x,int y) override {
     auto& w=model->window;
-    w.x=x;w.y=y;w.placed=1;w.center=0;
+    w.x=x;w.y=y;w.placed=1;w.center=0;w.track=0;
     syncWindow251(WPLACE251);
 }
 bool get_resizable() const override {return model->window.resizable;}

@@ -8,7 +8,11 @@ for prop,field,ty,default in [('label','label','OUString','OUString()'),('sensit
     param='bool' if ty=='bool' else 'const OUString&'
     suffix=('item_' if menu and prop=='help_id' else pref)+prop
     body.append(f'''void set_{suffix}(const OUString& id,{param} v) override {{
-        if(auto* e=commands().find(id)) {{{{e->{field}=v;if(e->art) e->redraw=true;}}}}
+        if(auto* e=commands().find(id);e && e->{field}!=v) {{
+            e->{field}=v;
+            if(e->art) e->redraw=true;
+            model->commandsChanged251(part);
+        }}
     }}''')
     if (menu and prop in ('active','sensitive','label')) or (button and prop=='label') or (toolbar and prop in ('active','visible','sensitive','tooltip_text')):
         body.append(f'''{ty} get_{suffix}(const OUString& id) const override {{
@@ -16,6 +20,7 @@ for prop,field,ty,default in [('label','label','OUString','OUString()'),('sensit
         }}''')
 body.append('''void insert_separator(int i,const OUString& id) override {
     commands().add(i,id,{},1);
+    model->commandsChanged251(part,true);
 }''')
 if not toolbar:
     method='insert' if menu else 'insert_item'
@@ -28,9 +33,16 @@ if not toolbar:
         if(icon && !icon->isEmpty()) row.setArt(*icon,{{}});
         else if(image) row.setArt({{}},image->GetBitmap(Point(),image->GetOutputSize()));
         {graphic_code}
+        model->commandsChanged251(part,true);
     }}
-    void clear() override {{commands().entries.clear();}}
-    void {remove}(const OUString& id) override {{commands().erase(id);}}''')
+    void clear() override {{
+        if(commands().entries.empty()) return;
+        commands().entries.clear();model->commandsChanged251(part,true);
+    }}
+    void {remove}(const OUString& id) override {{
+        if(!commands().find(id)) return;
+        commands().erase(id);model->commandsChanged251(part,true);
+    }}''')
 if menu:
     body.append('''
     int n_children() const override {return int(commands().entries.size());}
@@ -53,7 +65,7 @@ if menu:
 elif button:
     body.append(P('button-popup251.inc').read_text())
 else:
-    body.append('''void insert_item(int i,const OUString& id) override {commands().add(i,id,{},0);}
+    body.append('''void insert_item(int i,const OUString& id) override {commands().add(i,id,{},0);model->commandsChanged251(part,true);}
     int get_n_items() const override {return int(commands().entries.size());}
     OUString get_item_ident(int i) const override {
         auto* e=commands().at(i);return e?e->id:OUString();
@@ -77,12 +89,16 @@ if menu or button:
         auto keep=part.commands;
         if(!fn || !keep->pack()) fail251(model->file,part.id,__func__);
         auto cancel=cancelPopup251=std::make_shared<PopupState251>();
-        return fn(window,x,y,keep->wire.data(),keep->wire.size(),&cancel->cancelled);
+        keep->trackMenu251(std::shared_ptr<int>(cancel,&cancel->cancelled));
+        int selected=fn(window,x,y,keep->wire.data(),keep->wire.size(),&cancel->cancelled);
+        return cancel->cancelled?-1:selected;
     }''')
 if menu:
     body.append('''void openPopup251(unsigned long window,int x,int y,std::function<void()> closed) override {
         auto token=life251();
         int index=showCommands251(window,x,y);
+        bool picked=!token.expired() && commands().choose(index);
+        OUString id=picked?commands().selectedId:OUString();
         closed();
-        if(!token.expired() && commands().choose(index)) {auto id=commands().selectedId;signal_activate(id);}
+        if(picked && !token.expired()) signal_activate(id);
     }''')

@@ -26,6 +26,30 @@ static int invoke_window251(void *ptr,int op) {
     int px,py,sw,sh;
     Window child;
     if(!v || !shell || !XtIsRealized(shell)) return 0;
+    if(s->embedded) {
+        if(op==WREMEMBER251) return remember_form251(&s->f);
+        if(op!=WSIZE251 || v->width<=0 || v->width>32767 ||
+           v->height<=0 || v->height>32767) return 0;
+        XtVaSetValues(shell,XtNwidth,v->width,XtNheight,v->height,NULL);
+        XFlush(display);
+        return 1;
+    }
+    if(op==WREMOUNT251) {
+        if(s->f.result==-2) s->f.result=REMOUNT251;
+        return 1;
+    }
+    if(op==WRESPONSE251) {
+        if(s->f.result!=-2 && s->f.result!=REMOUNT251 && s->f.result!=RESPONDED251) return 0;
+        s->f.result=RESPONDED251;
+        return 1;
+    }
+    if(op==WDEFAULT251) {
+        int i=v->buttonIndex;
+        if(!s->board || i < -1 || i>=s->f.count || (i>=0 && s->f.items[i].kind!=ACTION251))
+            return 0;
+        XtVaSetValues(s->board,XmNdefaultButton,i<0?NULL:s->f.widgets[i],NULL);
+        return 1;
+    }
     XtVaGetValues(shell,XtNwidth,&width,XtNheight,&height,NULL);
     sw=WidthOfScreen(XtScreen(shell));sh=HeightOfScreen(XtScreen(shell));
     switch(op) {
@@ -61,7 +85,10 @@ static int invoke_window251(void *ptr,int op) {
         if(h>sh-48) h=sh-48;
         if(w<=0 || h<=0) return 0;
         XtVaSetValues(shell,XtNwidth,w,XtNheight,h,NULL);
-        return !v->track || invoke_window251(s,WPLACE251);
+        if(!v->track || !v->center) return 1;
+        XtVaGetValues(shell,XtNwidth,&width,XtNheight,&height,NULL);
+        s->clientWidth=width;s->clientHeight=height;
+        return invoke_window251(s,WPLACE251);
     }
     case WFOCUS251: {
         Window focus;
@@ -76,14 +103,50 @@ static int invoke_window251(void *ptr,int op) {
         }
     }
     case WPRESENT251:
+        if(s->hidden && !map_session251(shell,1)) return 0;
         XMapRaised(display,XtWindow(shell));XFlush(display);return 1;
     case WCOLLAPSE251: return collapse251(s,0);
     case WRESTORE251: return collapse251(s,1);
     case WMODAL251:
-        if(s->collapsed) return 1;
-        if(v->modal && !s->grabbed) {XtAddGrab(shell,True,False);s->grabbed=1;}
-        if(!v->modal && s->grabbed) {XtRemoveGrab(shell);s->grabbed=0;}
+        modal_grab251(s,v->modal && !s->collapsed && !s->hidden);
         return 1;
     }
     return 0;
+}
+
+/* dtwm groups a transient with its document, including nested dialogs.
+   The document owns the pixmaps. Borrow their XIDs, never duplicate the
+   image or allocate another set of colours in the shared CDE colormap. */
+static void inherit_desktop251(Widget shell,Window parent) {
+    XWMHints *hints=XGetWMHints(display,parent);
+    Window group=parent;
+    if(hints) {
+        if((hints->flags&WindowGroupHint) && hints->window_group)
+            group=hints->window_group;
+        if((hints->flags&IconPixmapHint) && hints->icon_pixmap) {
+            XtVaSetValues(shell,XtNiconPixmap,hints->icon_pixmap,NULL);
+            if((hints->flags&IconMaskHint) && hints->icon_mask)
+                XtVaSetValues(shell,XtNiconMask,hints->icon_mask,NULL);
+        }
+        XFree(hints);
+    }
+    XtVaSetValues(shell,XtNwindowGroup,group,NULL);
+}
+
+/* Geometry negotiation may finish after mapping. Only a real size change
+   requires placement. Moving the shell must not generate a configure loop. */
+static void dialog_geometry251(Widget shell,XtPointer data,XEvent *event,Boolean *dispatch) {
+    struct form_session251 *s=(struct form_session251 *)data;
+    Dimension width,height;
+    (void)dispatch;
+    if(event->type!=ConfigureNotify || !s->window || s->window->session!=s ||
+       event->xconfigure.window!=XtWindow(shell)) return;
+    XtVaGetValues(shell,XtNwidth,&width,XtNheight,&height,NULL);
+    if(s->clientWidth==width && s->clientHeight==height) return;
+    s->clientWidth=width;s->clientHeight=height;
+    if(s->window->track && s->window->center && !s->collapsed &&
+       !invoke_window251(s,WPLACE251)) {
+        fprintf(stderr,"weld251 cannot center resized dialog on parent\n");
+        s->f.result=-1;
+    }
 }

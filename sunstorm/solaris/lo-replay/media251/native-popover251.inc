@@ -13,7 +13,7 @@ static void popup_event251(Widget shell,XtPointer data,XEvent *event,Boolean *di
     }
 }
 void sst251_resize_popup(void *model) {
-    struct form_session251 *s=active251;
+    struct form_session251 *s=(struct form_session251*)find_model251(model);
     XtWidgetGeometry preferred;
     if(!s || !s->popup || s->f.model!=model) return;
     memset(&preferred,0,sizeof(preferred));

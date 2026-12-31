@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+"""One offline Motif source and installed-resource checkpoint. Never boots a guest."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+here = Path(__file__).resolve().parent
+media = here.parent / 'media251'
+ss2 = here.parent / 'ss2-16'
+
+
+def run(source, package, icons, scratch):
+    ui = package / 'share/config/soffice.cfg'
+    for path in (source/'include/vcl/weld/Widget.hxx', icons/'icons251.h',
+                 icons/'toolbar251.json', package/'program/libvclplug_genlo.so',
+                 ui/'cui/ui/charnamepage.ui'):
+        if not path.is_file():
+            raise FileNotFoundError(path)
+    env = dict(os.environ, SST251_UI_SOURCE=str(source), SST251_ADAPTERS_ONLY='1',
+               TMPDIR=str(scratch))
+    results = {}
+    def case(name, script, *args, output=None, requires=()):
+        missing = [dep for dep in requires if results[dep]['state'] != 'pass']
+        if missing:
+            results[name] = dict(state='untested', dependencies=missing)
+            return
+        print(f'Running {name}', file=sys.stderr, flush=True)
+        command = [sys.executable, '-IB', script, *args]
+        # Preserve compiler diagnostics in the parent log. Reserve stdout
+        # for a single machine-readable report, even when fixtures fail.
+        if output:
+            with output.open('xb') as stream:
+                status = subprocess.run(command, cwd=media, env=env, stdout=stream).returncode
+        else:
+            status = subprocess.run(command, cwd=media, env=env, stdout=sys.stderr).returncode
+        results[name] = dict(state='fail' if status else 'pass', exit=status)
+
+    adapters = scratch/'owned-adapters251.inc'
+    controls = scratch/'controls.jsonl'
+    coverage = scratch/'resources.json'
+    shutil.copyfile(media/'owned251.hxx', scratch/'owned251.hxx')
+    case('adapters', media/'owned251.py', scratch)
+    case('controls', ss2/'control_inventory251.py', package, icons/'toolbar251.json', output=controls)
+    case('resources', media/'motif-coverage251.py', ui, adapters, output=coverage, requires=('adapters',))
+    case('tab-buttons', media/'check-tab-buttons251.py', adapters, ui, requires=('adapters',))
+    case('form-index', media/'check-form-index251.py', scratch, ui, requires=('adapters',))
+    case('menu-bindings', media/'check-menu-bindings251.py', source, controls, requires=('controls',))
+    for name, args in (
+            ('form', ()), ('assistant', ()), ('form-contract', ()), ('interim-forms', (source,)), ('nested-panels', (ui,)),
+            ('tree-selection', (source, ui, media)), ('tree-cells', ()),
+            ('tool-host', ()), ('cascade', (ui,)), ('scroll-input', ()),
+            ('window-origin', ()), ('native-paint', ()), ('panel-layout', ()), ('panel-events', ()),
+            ('icon-upload', (icons, '--all-tools'))):
+        case(name, media/f'check-{name}251.py', *args)
+    report = dict(scope='host only', source=str(source), package=str(package),
+                  icons=str(icons), checks=results, live_controls_verified=0)
+    if results['controls']['state']=='pass':
+        occurrences = Counter()
+        with controls.open() as stream:
+            for line in stream:
+                row = json.loads(line)
+                occurrences[row['app']+'/'+row['area']] += 1
+        report['inventory'] = dict(occurrences)
+        report['inventory_sha256'] = hashlib.sha256(controls.read_bytes()).hexdigest()
+    if results['resources']['state']=='pass':
+        report['static_review'] = json.loads(coverage.read_text())
+    if results['adapters']['state']=='pass':
+        report['adapters_sha256'] = hashlib.sha256(adapters.read_bytes()).hexdigest()
+    print(json.dumps(report, indent=2))
+    return int(any(row['state']!='pass' for row in results.values()))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('source','package','icons'):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='sst-motif-') as folder:
+        sys.exit(run(args.source.resolve(), args.package.resolve(), args.icons.resolve(),
+                     Path(folder).resolve()))

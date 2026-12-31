@@ -38,7 +38,7 @@
             if(!encode(p.text,c.current)) return false;
             c.wire.entry=c.current.getStr();
         }
-        item={COMBO251,p.enabled,p.choice,int(c.indices.size()),reinterpret_cast<const char*>(&c.wire),1};
+        item={COMBO251,p.enabled,p.choice,int(c.indices.size()),reinterpret_cast<const char*>(&c.wire),COMBO_ROWS251};
         p.optionsChanged=false;
         return true;
     }

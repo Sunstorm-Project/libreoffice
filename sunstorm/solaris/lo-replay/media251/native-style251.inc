@@ -87,11 +87,9 @@ static int style_widget251(struct widget_binding251 *b) {
             XClearArea(display,XtWindow(w),0,0,0,0,True);
     }
     if(s->wrap && XmIsLabel(w)) {
-        int i;
-        for(i=0;i<b->form->count;i++) if(b->form->widgets[i]==w) {
+        int i=b->rowPlusOne-1;
+        if(b->form && i>=0 && i<b->form->count && b->form->widgets[i]==w)
             wrap_label251(w,b->form->items[i].text,b->state->width);
-            break;
-        }
     }
     if(s->roleSet || s->inkSet) {
         Pixel fg=b->originalFg,bg=b->originalBg;

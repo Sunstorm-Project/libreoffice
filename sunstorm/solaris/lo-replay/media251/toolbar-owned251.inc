@@ -3,28 +3,29 @@ void set_icon_size(vcl::ImageType size) override {
     if(commands().size==size) return;
     commands().size=size;
     for(auto& e:commands().entries) if(e.art) e.redraw=true;
+    model->commandsChanged251(part);
 }
 void set_item_accessible_name(int i,const OUString& name) override {
-    if(auto* e=commands().at(i)) e->accessible=name;
+    if(auto* e=commands().at(i)) { e->accessible=name; model->commandsChanged251(part); }
 }
 void set_item_accessible_name(const OUString& id,const OUString& name) override {
-    if(auto* e=commands().find(id)) e->accessible=name;
+    if(auto* e=commands().find(id)) { e->accessible=name; model->commandsChanged251(part); }
 }
 void set_item_icon_name(const OUString& id,const OUString& name) override {
-    if(auto* e=commands().find(id)) e->setArt(name,{});
+    if(auto* e=commands().find(id)) { e->setArt(name,{}); model->commandsChanged251(part); }
 }
 void set_item_image(const OUString& id,VirtualDevice* device) override {
-    if(auto* e=commands().find(id)) e->setArt({},device?device->GetBitmap(Point(),device->GetOutputSize()):Bitmap());
+    if(auto* e=commands().find(id)) { e->setArt({},device?device->GetBitmap(Point(),device->GetOutputSize()):Bitmap()); model->commandsChanged251(part); }
 }
 void set_item_image(const OUString& id,const css::uno::Reference<css::graphic::XGraphic>& image) override {
-    if(auto* e=commands().find(id)) e->setArt({},image.is()?::Image(image).GetBitmap():Bitmap());
+    if(auto* e=commands().find(id)) { e->setArt({},image.is()?::Image(image).GetBitmap():Bitmap()); model->commandsChanged251(part); }
 }
 void set_item_image(int i,const css::uno::Reference<css::graphic::XGraphic>& image) override {
     set_item_image(get_item_ident(i),image);
 }
 void set_item_image_mirrored(const OUString& id,bool mirror) override {
     if(auto* e=commands().find(id);e && e->mirror!=mirror) {
-        e->mirror=mirror;e->redraw=true;
+        e->mirror=mirror;e->redraw=true;model->commandsChanged251(part);
     }
 }
 sal_uInt16 get_modifier_state() const override {

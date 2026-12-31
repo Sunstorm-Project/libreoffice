@@ -9,7 +9,7 @@ struct RowIter final : public TreeIter {
 };
 std::vector<unsigned long> keys;
 unsigned long sequence=0;
-int cursor=-1;
+int& cursor=part.itemCursor;
 int pos251(const TreeIter& it) const {
     auto* r=dynamic_cast<const RowIter*>(&it);
     if(!r || &it.getItemView()!=this) return -1;
@@ -33,7 +33,7 @@ void add251(int i,const OUString* text,const OUString* id,TreeIter* ret) {
     if(part.choice>=i) ++part.choice;
     if(cursor>=i) ++cursor;
     if(ret) assign251(*ret,i);
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 std::unique_ptr<TreeIter> make_iterator(const TreeIter* orig) const override {
     auto r=std::make_unique<RowIter>(*this);
@@ -82,9 +82,13 @@ std::unique_ptr<TreeIter> get_cursor() const override {
     if(!assign251(*it,cursor)) return {};
     return it;
 }
-void do_set_cursor(const TreeIter& it) override {
-    cursor=pos251(it);
+void moveCursor251(int index) {
+    cursor=index;
+    if(!part.ops.handle || part.optionsChanged || index<0) return;
+    int pos=part.tree?part.tree->screen(index):index;
+    if(pos>=0 && !part.operate(LISTCURSOR251,&pos)) fail251(model->file,part.id,__func__);
 }
+void do_set_cursor(const TreeIter& it) override {moveCursor251(pos251(it));}
 bool multi251() const {return part.selection && part.selection->multiple();}
 void do_select(const TreeIter& it) override {
     int i=pos251(it);
@@ -138,12 +142,12 @@ void do_remove(const TreeIter& it) override {
         if(*v>=end) *v-=end-i;else if(*v>=i) *v=-1;
     }
     if(multi251() && part.choice<0) part.choice=part.selection->first();
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 void do_clear() override {
     if(part.tree) {part.tree->nodes.clear();part.tree->visible.clear();}
     if(multi251()) part.selection->flags.clear();
-    keys.clear();part.options.clear();cursor=part.choice=-1;part.optionsChanged=true;
+    keys.clear();part.options.clear();cursor=part.choice=-1;part.invalidateOptions251();
 }
 void selected_foreach(const std::function<bool(TreeIter&)>& fn) override {
     if(!multi251()) {if(auto it=get_selected()) fn(*it);return;}

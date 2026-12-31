@@ -33,7 +33,7 @@ void openPopup251(unsigned long window,int x,int y,std::function<void()> closed)
         closed();
         if(!token.expired()) signal_closed();
     });
-    hold->popupWindow=0;
+    if(!ok) hold->popupWindow=0;
     if(!ok) fail251(hold->file,part.id,__func__);
 }
 void closePopup251() override {popdown();}

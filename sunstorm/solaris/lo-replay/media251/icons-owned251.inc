@@ -1,9 +1,16 @@
-int width=64;
-int get_item_width() const override {return width;}
-void set_item_width(int n) override {width=n;}
-int count_selected_items() const override {return int(part.choice>=0);}
+int get_item_width() const override {return part.layout.vertical;}
+void set_item_width(int n) override {
+    if(n>4096) fail251(model->file,part.id,"icon size");
+    if(n<=0) n=(part.layout.count>>LIST_COLUMNS_SHIFT251)?24:64;
+    if(n!=part.layout.vertical) {part.layout.vertical=n;part.invalidateOptions251();}
+}
+int count_selected_items() const override {
+    if(!multi251()) return int(part.choice>=0);
+    const auto& flags=part.selection->flags;
+    return int(std::count(flags.begin(),flags.end(),1));
+}
 void set_text(int i,const OUString& text) override {
-    if(i>=0 && i<n_children()){part.options[i].m_sItem=text;part.optionsChanged=true;}
+    if(i>=0 && i<n_children()){part.options[i].m_sItem=text;part.invalidateOptions251();}
 }
 void do_scroll_to_item(const TreeIter& it) override {scroll251(pos251(it));}
 int insertIcon251(int i,const OUString* text,const OUString* id,TreeIter* ret) {
@@ -39,6 +46,9 @@ OUString get_item_tooltip_text(const TreeIter& it) const override {
 tools::Rectangle get_rect(const TreeIter& it) const override {return rowBox251(it);}
 
 void dispatchRow251(Part251& v) {
-    if(v.active) {if(auto it=get_selected()) signal_item_activated(*it);}
+    if(v.active) {
+        RowIter it(*this);
+        if(assign251(it,v.eventRow)) signal_item_activated(it);
+    }
     else signal_selection_changed();
 }

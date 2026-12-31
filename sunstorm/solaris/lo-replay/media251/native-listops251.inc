@@ -2,11 +2,16 @@ static int list_op251(Widget w,int operation,int *args) {
     int top=1,count=0,visible=0;
     Position x=0,y=0;
     Dimension width=0,height=0;
+    if(XmIsDrawingArea(w)) return tile_op251(w,operation,args);
     if(!XmIsList(w)) return 0;
     XtVaGetValues(w,XmNtopItemPosition,&top,XmNitemCount,&count,XmNvisibleItemCount,&visible,NULL);
     switch(operation) {
     case LISTREAD251:
         args[0]=count?top-1:-1;args[1]=visible;return 1;
+    case LISTCURSOR251:
+        if(!args || args[0]<0 || args[0]>=count) return 0;
+        if(XmListGetKbdItemPos(w)==args[0]+1) return 1;
+        return XmListSetKbdItemPos(w,args[0]+1);
     case LISTSCROLL251:
         if(args[0]<0 || args[0]>=count) return 0;
         XmListSetPos(w,args[0]+1);return 1;

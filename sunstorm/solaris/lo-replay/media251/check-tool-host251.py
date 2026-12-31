@@ -6,6 +6,8 @@ from tempfile import TemporaryDirectory
 root=Path(__file__).resolve().parent
 src=(root/'native-command251.inc').read_text()
 body=src[src.index('static Widget build_commands251'):src.index('int sst251_popup_v6')]
+ops=(root/'native-widgetops251.inc').read_text()
+refresh=ops[ops.index('static int refresh_pane251(struct form251 *f,int i) {'):ops.index('static int widget_op251(void *handle')]
 test=r'''
 #include "form251.h"
 #include <assert.h>
@@ -25,6 +27,9 @@ static Widget children[8];
 static struct widget mockPane,leaf;
 static Widget subchildren[]={&leaf};
 static Cardinal subcount;
+#define XmIsSeparatorGadget(w) ((w)->type==xmSeparatorGadgetClass)
+#define XmIsToggleButton(w) ((w)->type==xmToggleButtonWidgetClass)
+#define XmIsPushButton(w) ((w)->type==xmPushButtonWidgetClass)
 #define XmIsCascadeButton(w) ((w)->type==xmCascadeButtonWidgetClass)
 #define XmCreatePulldownMenu(parent,name,args,n) (&mockPane)
 #define XmStringCreateLocalized(x) (x)
@@ -81,6 +86,28 @@ static void XtVaGetValues(Widget w,int key,...) {
     va_end(args);
 }
 ''' +body+r'''
+typedef unsigned long XtIntervalId;
+struct form251 {
+    struct item251 *items;
+    struct layout251 *layout;
+    Widget *widgets;
+    int result;
+    int (*change)(void*,int,const char*,int);
+    void *model;
+};
+struct widget_binding251 {struct form251 *form; int rowPlusOne,state; XtIntervalId commandTimer;};
+static int attached=1,calls,status,synced;
+static void sync_rows251(struct form251 *f,int first,int end) {
+    assert(first==0 && end==1 && f->items->kind==COMBO251);
+    ++synced;
+}
+static int attached_form251(struct form251 *f) {return attached;}
+static int update(void *model,int row,const char *text,int i) {
+    assert(row==COMMAND_ROW251 && !text && i==0);
+    ++calls;
+    return status;
+}
+''' +refresh+r'''
 int main(void) {
     struct command251 rows[]={{"",4,0,1},{"",1,1,0},{"Toggle",2,1,1},{"",4,1,0}};
     assert(build_commands251(&bar,rows,4,NULL,NULL)==&bar);
@@ -93,6 +120,8 @@ int main(void) {
     assert(refresh_commands251(&bar,rows,4));
     assert(nodes[0].managed && nodes[3].sensitive);
     assert(!refresh_commands251(&bar,rows,3));
+    rows[1].kind=0;assert(!refresh_commands251(&bar,rows,4));rows[1].kind=1;
+    rows[2].kind=1;assert(!refresh_commands251(&bar,rows,4));rows[2].kind=2;
     rows[0].kind=2;assert(!refresh_commands251(&bar,rows,4));
     count=0;
     struct command251 action={.text="Copy",.visible=1,.enabled=1,.base=1,
@@ -104,6 +133,29 @@ int main(void) {
     assert(leaf.accel==action.accelerator && leaf.caption==action.shortcut);
     action.visible=action.enabled=0;
     assert(refresh_commands251(&bar,&cascade,1) && !leaf.managed && !leaf.sensitive);
+    struct item251 item={.kind=TOOLS251,.length=1,.select_all=1};
+    struct layout251 layout={.commands=&cascade};
+    Widget widgets[]={&bar};
+    struct form251 f={&item,&layout,widgets,-2,update,NULL};
+    struct widget_binding251 binding={&f,1,1,5};
+    XtIntervalId timer=4;
+    redraw_commands251(&binding,&timer);
+    assert(!calls && binding.commandTimer==5);
+    timer=5;status=INPUT_IDLE251;
+    redraw_commands251(&binding,&timer);
+    assert(calls==1 && item.select_all && !binding.commandTimer && f.result==-2);
+    binding.commandTimer=timer;status=1;action.enabled=action.visible=1;
+    redraw_commands251(&binding,&timer);
+    assert(calls==2 && !item.select_all && leaf.managed && leaf.sensitive);
+    binding.commandTimer=timer;status=REMOUNT251;
+    redraw_commands251(&binding,&timer);
+    assert(calls==3 && f.result==REMOUNT251);
+    binding.commandTimer=timer;attached=0;f.result=-2;
+    redraw_commands251(&binding,&timer);
+    assert(calls==3 && !binding.commandTimer && f.result==-2);
+    attached=1;binding.commandTimer=timer;status=1;item.kind=COMBO251;
+    redraw_commands251(&binding,&timer);
+    assert(synced==1 && calls==4 && !binding.commandTimer && f.result==-2);
     cascade.child_count=0;
     assert(!refresh_commands251(&bar,&cascade,1));
 }

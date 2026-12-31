@@ -3,7 +3,7 @@ Columns251& columns251() const {
     return *part.columns;
 }
 Column251& column251ref(int col) {
-    part.optionsChanged=true;
+    part.invalidateOptions251();
     return columns251().at(col);
 }
 OUString cellText251(int row,int col) const {
@@ -54,5 +54,5 @@ void columns_autosize() override {
     cols.at(0);
     for(auto& col:cols.specs) col.width=0;
     for(auto& c:cols.wire) c.measured=0;
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }

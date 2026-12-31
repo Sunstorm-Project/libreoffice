@@ -120,10 +120,16 @@ static void mnemonic251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch)
         target=(struct widget_binding251 *)ops->style->mnemonic->handle;
         XtVaGetValues(f->widgets[i],XmNmnemonic,&sym,NULL);
         if(sym==NoSymbol) continue;
-        if((key==sym || XLookupKeysym(&event->xkey,1)==sym) && XtIsSensitive(target->w) &&
-           XmProcessTraversal(target->w,XmTRAVERSE_CURRENT)) {
-            *dispatch=False;
-            return;
+        if((key==sym || XLookupKeysym(&event->xkey,1)==sym) && XtIsSensitive(target->w)) {
+            if(target->inputFlags&MNEMONIC251) {
+                struct input251 input={0};
+                input.kind=MNEMONIC251;
+                if(input_dispatch251(target,&input)) {*dispatch=False;return;}
+            }
+            if(XmProcessTraversal(target->w,XmTRAVERSE_CURRENT)) {
+                *dispatch=False;
+                return;
+            }
         }
     }
 }

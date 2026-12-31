@@ -100,7 +100,12 @@ static int refresh_commands251(Widget pane,struct command251 *commands,int lengt
         index-=commands[0].base;
         if(index<=0 || index>length) {end_paint251(&batch.paint);return 0;}
         row=&commands[index-1];
-        if((row->kind==4)!=!!XmIsRowColumn(children[k])) {
+        /* A stale command must never write toggle resources onto a
+           separator gadget, push button, cascade or hosted control. */
+        if((row->kind==4)!=!!XmIsRowColumn(children[k]) ||
+           (row->kind==1)!=!!XmIsSeparatorGadget(children[k]) ||
+           (!row->child_count && (row->kind==2 || row->kind==3))!=!!XmIsToggleButton(children[k]) ||
+           (!row->child_count && row->kind==0)!=!!XmIsPushButton(children[k])) {
             end_paint251(&batch.paint);return 0;
         }
         if(row->child_count || XmIsCascadeButton(children[k])) {
@@ -118,7 +123,7 @@ static int refresh_commands251(Widget pane,struct command251 *commands,int lengt
             if(row->visible) XtManageChild(children[k]);else XtUnmanageChild(children[k]);
             continue;
         }
-        if(row->kind>=2) XmToggleButtonSetState(children[k],row->active,False);
+        if(!row->child_count && row->kind>=2) XmToggleButtonSetState(children[k],row->active,False);
         if(row->kind!=1) {
             if(row->visible && row->redraw && row->icon) label251(children[k],row->text);
             if(row->visible && row->redraw && !batch_icon251(children[k],row,&batch)) {

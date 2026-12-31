@@ -113,7 +113,9 @@ static int cell_pad251(struct column251 *c,int tag,int width,int target,int used
     if(slack>0) pad+=align==2?slack:align==1?slack/2:0;
     return pad>0?(pad+space/2)/space:target?1:0;
 }
-static int toggle_at251(struct layout251 *l,XmFontList font,const char *row,int x) {
+typedef void (*cell_mark251)(void *,int,int,int);
+static int visit_toggles251(struct layout251 *l,XmFontList font,const char *row,int x,
+                            cell_mark251 draw,void *data) {
     int j,used=0,target=0,space=1;
     const char *p=row+strlen(row)+1;
     if(font) {
@@ -123,14 +125,18 @@ static int toggle_at251(struct layout251 *l,XmFontList font,const char *row,int 
     }
     for(j=0;j<l->ncols;j++) {
         struct column251 *c=&l->columns[j];
-        int tag=*p++;
+        int tag=(unsigned char)*p++;
         if(c->visible) {
             if(!font) {
                 if(tag&16) return j;
             } else {
                 int width=cell_width251(font,p);
                 used+=cell_pad251(c,tag,width,target,used,space)*space;
-                if((tag&16) && x>=used && x<used+prefix_width251(font,p,3)) return j;
+                if(tag&MARK_CELL251) {
+                    int side=prefix_width251(font,p,3);
+                    if(draw) draw(data,used,side,tag);
+                    else if(x>=used && x<used+side) return j;
+                }
                 target+=c->measured;
                 used+=width;
             }
@@ -138,6 +144,9 @@ static int toggle_at251(struct layout251 *l,XmFontList font,const char *row,int 
         p+=strlen(p)+1;
     }
     return -1;
+}
+static int toggle_at251(struct layout251 *l,XmFontList font,const char *row,int x) {
+    return visit_toggles251(l,font,row,x,NULL,NULL);
 }
 static XmString column_row251(struct row_batch251 *batch,struct layout251 *l,const char **next) {
     const char *p=*next;

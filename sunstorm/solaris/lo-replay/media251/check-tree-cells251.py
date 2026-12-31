@@ -25,6 +25,13 @@ static int cell_width251(XmFontList font,const char *text) {
     return prefix_width251(font,text,strlen(text));
 }
 """ + body + r"""
+struct paint251 { int count,x[3],size[3],tag[3]; };
+static void record_marker(void *data,int x,int width,int tag) {
+    struct paint251 *p=data;
+    int index=p->count++;
+    assert(index<3);
+    p->x[index]=x;p->size[index]=width;p->tag[index]=tag;
+}
 int main(void) {
     struct column251 c[4]={{0}};
     struct layout251 l={0};
@@ -45,6 +52,25 @@ int main(void) {
     c[2].visible=c[3].visible=0;
     assert(toggle_at251(&l,NULL,row,0)==-1);
     assert(toggle_at251(&l,&l,row,39)==-1);
+    /* The real marker occupies three spaces and a fourth spacer. Exercise
+       the high radio bit even when char is signed and columns are hidden. */
+    const char marks[]="      " "\0" "\0iiii\0" "\060    \0" "\120    \0" "\263    \0";
+    struct paint251 paint={0};
+    c[1].visible=c[2].visible=c[3].visible=1;
+    visit_toggles251(&l,&l,marks,0,record_marker,&paint);
+    assert(paint.count==3);
+    assert(paint.tag[0]==(MARK_CELL251|MARK_ON251));
+    assert(paint.tag[1]==(MARK_CELL251|MARK_MIXED251));
+    assert(paint.tag[2]==(MARK_CELL251|MARK_RADIO251|MARK_ON251|3));
+    for(int k=0;k<3;k++) {
+        assert(paint.size[k]==9);
+        assert(toggle_at251(&l,&l,marks,paint.x[k])==k+1);
+        assert(toggle_at251(&l,&l,marks,paint.x[k]+8)==k+1);
+        assert(toggle_at251(&l,&l,marks,paint.x[k]+9)==-1);
+    }
+    c[1].visible=0;paint.count=0;
+    visit_toggles251(&l,&l,marks,0,record_marker,&paint);
+    assert(paint.count==2 && toggle_at251(&l,&l,marks,paint.x[0])==2);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:

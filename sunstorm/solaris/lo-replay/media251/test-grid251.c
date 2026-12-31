@@ -6,10 +6,20 @@
 #include <limits.h>
 #include "form251.h"
 typedef unsigned short Dimension;
-typedef struct box {struct box *parent;int props[7];} *Widget;
+typedef struct box {struct box *parent;int props[16];} *Widget;
 typedef struct {int request_mode; Dimension width,height;} XtWidgetGeometry;
-enum {XmNwidth=1,XmNheight,XmNleftAttachment,XmNtopAttachment,XmNleftOffset,XmNtopOffset};
-enum {CWWidth=1,CWHeight=2,XmATTACH_FORM=3};
+enum {XmNwidth=1,XmNheight,XmNleftAttachment,XmNtopAttachment,XmNleftOffset,XmNtopOffset,
+      XmNrightAttachment,XmNbottomAttachment,XmNrightOffset,XmNbottomOffset,
+      XmNleftPosition,XmNtopPosition,XmNrightPosition,XmNbottomPosition};
+enum {CWWidth=1,CWHeight=2,XmATTACH_FORM=3,XmATTACH_POSITION=4};
+#define XmIsLabel(w) ((w)->props[15]>0)
+#define XtFree(p) free(p)
+static int XmWidgetGetBaselines(Widget w,Dimension **lines,int *count) {
+    *lines=malloc(sizeof(Dimension));
+    **lines=w->props[15];
+    *count=1;
+    return 1;
+}
 #define XtParent(w) ((w)->parent)
 #define XtQueryGeometry(w,q,p) ((void)0)
 #define ARGC251(a,b,c,d,e,n,...) n
@@ -31,7 +41,7 @@ static void write_props(Widget w,int key,int value,...) {
     w->props[key]=value;
     if(key==XmNwidth || key==XmNheight) return;
     va_start(args,value);
-    for(int n=0;n<2;n++) {
+    for(int n=0;n<(value==XmATTACH_POSITION?5:2);n++) {
         key=va_arg(args,int);
         w->props[key]=va_arg(args,int);
     }
@@ -71,6 +81,55 @@ int main(void) {
     layout[1].sizeGroup[0]=layout[2].sizeGroup[0]=82;
     group_sizes251(&f);
     CHECK(boxes[2].props[XmNwidth]==28);
-    puts("Sparse grids, spanning cells, overflow guards and late size groups passed");
+    /* A 12-pixel column gap belongs between tracks. Only the second
+       column absorbs the extra width allocated by the parent. */
+    f.count=3;
+    layout[0].value=13;
+    layout[0].count=1;
+    layout[2].grow=GROW_X251;
+    boxes[1].props[XmNwidth]=10;
+    boxes[2].props[XmNwidth]=20;
+    CHECK(arrange_grid251(&f,0));
+    CHECK(boxes[0].props[XmNwidth]==42 && boxes[0].props[XmNheight]==8);
+    CHECK(boxes[1].props[XmNrightPosition]==0 && boxes[1].props[XmNrightOffset]==-10);
+    CHECK(boxes[2].props[XmNleftPosition]==0 && boxes[2].props[XmNleftOffset]==22);
+    CHECK(boxes[2].props[XmNrightPosition]==GRID_BASE251 && !boxes[2].props[XmNrightOffset]);
+    layout[0].hidden=GROW_X251;
+    CHECK(arrange_grid251(&f,0));
+    CHECK(boxes[0].props[XmNwidth]==52);
+    CHECK(boxes[1].props[XmNrightPosition]==GRID_BASE251/2);
+    CHECK(boxes[2].props[XmNleftPosition]==GRID_BASE251/2);
+    CHECK(boxes[1].props[XmNrightOffset]+boxes[2].props[XmNleftOffset]==12);
+    layout[0].value=1;
+    CHECK(arrange_grid251(&f,0) && boxes[0].props[XmNwidth]==40);
+    boxes[1].props[15]=6;
+    boxes[2].props[15]=3;
+    layout[1].align=CELL_END251|(CELL_BASELINE251<<4);
+    layout[2].align=CELL_BASELINE251<<4;
+    CHECK(arrange_grid251(&f,0));
+    CHECK(boxes[0].props[XmNheight]==11);
+    CHECK(boxes[1].props[XmNtopOffset]==0 && boxes[2].props[XmNtopOffset]==3);
+    CHECK(boxes[1].props[XmNleftPosition]==GRID_BASE251/2);
+    CHECK(boxes[1].props[XmNleftOffset]==-10);
+    layout[1].align=CELL_CENTER251;
+    CHECK(arrange_grid251(&f,0));
+    CHECK(boxes[1].props[XmNleftPosition]==GRID_BASE251/4);
+    CHECK(boxes[1].props[XmNleftOffset]==-5);
+    layout[0].value=32768;
+    CHECK(!arrange_grid251(&f,0));
+    {
+        struct item251 items[4]={{.kind=GROUPBOX251},{.kind=GROUPBOX251},
+                                {.kind=FIELD251},{.kind=PUSH251}};
+        struct layout251 rows[4]={{.parent=-1,.vertical=1,.count=7},
+                                  {.parent=0,.count=13},{.parent=1,.grow=GROW_X251},{.parent=1}};
+        CHECK(pack_boxes251(rows,items,4));
+        CHECK(rows[0].value==1 && rows[0].count==7 && rows[0].grow==GROW_X251);
+        CHECK(rows[1].value==13 && rows[1].count==1 && rows[1].span[1]==1);
+        CHECK(rows[2].cell[0]==0 && rows[3].cell[0]==1);
+        CHECK(rows[3].span[0]==1 && rows[3].span[1]==1);
+        rows[2].parent=3;
+        CHECK(!pack_boxes251(rows,items,4));
+    }
+    puts("Sparse, spanning, homogeneous and expanding grids, size groups and bounds passed");
     return 0;
 }

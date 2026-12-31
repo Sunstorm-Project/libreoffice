@@ -6,7 +6,8 @@ import tempfile
 
 header = Path(__file__).with_name('icon-pixmap251.h').read_text()
 panel = Path(__file__).with_name('native-panel.c').read_text()
-callbacks = panel[panel.index('extern void native_command251'):panel.index('int native_place(')]
+callbacks = (panel[panel.index('void native_tool_state251('):panel.index('struct toolbar_layout251 {')] +
+             panel[panel.index('extern void native_command251'):panel.index('int native_place(')])
 code = r'''
 #include <assert.h>
 #include <stdio.h>
@@ -112,7 +113,15 @@ static int released,called;
 static const char *expected;
 #define XtParent(w) (((struct node*)(w))->parent)
 #define XtVaGetValues(w,k,p,end) (*(p)=((struct node*)(w))->state)
-#define XtVaSetValues(w,k,p,end) (((struct node*)(w))->state=(p))
+#define XtVaSetValues(w,k,p,...) (((struct node*)(w))->state=(void*)(unsigned long)(p))
+static int is_toggle,selected,sensitive=1,notifications;
+#define XtIsSensitive(w) sensitive
+#define XtSetSensitive(w,s) (sensitive=(s))
+#define True 1
+#define XmIsToggleButtonGadget(w) is_toggle
+#define XmToggleButtonGadgetGetState(w) selected
+#define XmToggleButtonGadgetSetState(w,s,n) (notifications+=(n),selected=(s))
+#define False 0
 #define XtAddCallback(w,k,fn,ptr) do { ((struct node*)(w))->callback=fn; ((struct node*)(w))->closure=ptr; } while(0)
 #define XtCalloc calloc
 #define XtFree free
@@ -141,9 +150,13 @@ static void check_toolbar(void) {
     deny=0;
     handle=native_tools251(&parent,&called);
     assert(handle && handle==parent.state);
-    assert(!native_tool(handle,"Invalid",0,-1,".uno:Invalid"));
+    assert(!native_tool(handle,"Invalid",0,-1,".uno:Invalid",0));
     expected=".uno:Save";
-    assert(native_tool(handle,"Save",1,0,".uno:Save"));
+    native_tool_state251(&gadget,0,0);
+    assert(!sensitive && !selected);
+    native_tool_state251(&gadget,1,0);
+    assert(sensitive && !notifications);
+    assert(native_tool(handle,"Save",1,0,".uno:Save",0));
     finish_icons251();
     gadget.callback(&gadget,gadget.closure,NULL);
     assert(called==1 && released==2 && !palettes251);
@@ -159,10 +172,18 @@ static void check_commands(const struct Tool251 *tool) {
         int before=called,prior=released;
         void *handle=native_tools251(&parent,&called);
         expected=tool->command;
-        assert(handle && native_tool(handle,tool->label,tool->boundary,tool->icon,tool->command));
+        is_toggle=!strcmp(expected,".uno:Bold") || !strcmp(expected,".uno:Italic");
+        selected=0;
+        assert(handle && native_tool(handle,tool->label,tool->boundary,tool->icon,tool->command,is_toggle));
         finish_icons251();
+        native_tool_state251(&gadget,0,1);
+        assert(!sensitive && selected==is_toggle && !notifications);
+        native_tool_state251(&gadget,1,0);
+        assert(sensitive && !selected && !notifications);
+        selected=is_toggle; /* Xt pre-toggles before dispatch. */
         /* Dispatch destroys the toolbar, as can happen during a real callback. */
         gadget.callback(&gadget,gadget.closure,NULL);
+        assert(!selected);
         assert(called==before+1 && released==prior+1 && !palettes251 && !live);
     }
 }

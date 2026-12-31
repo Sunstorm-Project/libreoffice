@@ -84,6 +84,8 @@ static int XSendEvent(int d,int parent,int propagate,int mask,XEvent* e){
     return 1;
 }
 static void XFlush(int d){assert(d==42);}
+static int hidden;
+static void hide_help251(void) {++hidden;}
 """ + panel[panel.index('static void toolbar_key251('):panel.index('static void toolbar_keys251(')] + r"""
 int main(void) {
     for(int i=2;i<=4;i++){
@@ -92,7 +94,7 @@ int main(void) {
         toolbar_key251(1,(XtPointer)13,&event,&dispatch);
         assert(event.xkey.window==16 && dispatch==(i==4));
     }
-    assert(sent==2);
+    assert(sent==2 && hidden==2);
     assert(!pass_editor_keys251(2) && writes==0);
     for(subscribed=0;subscribed<256;++subscribed)
         for(blocked=0;blocked<256;++blocked)

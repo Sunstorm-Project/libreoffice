@@ -213,7 +213,12 @@ span_api = {'sst251_form_v31', 'sst251_begin_form_v31', 'sst251_popup_v5',
 # The larger command record carries cascades and Xt accelerators. Never
 # combine a flat form reader with the nested command producer.
 flat_commands = span_api - {'sst251_embedded_canvas_v3'}
-nested_commands = {'sst251_form_v32','sst251_begin_form_v32','sst251_popup_v6'}
+# v33 carries subscribed input events, layout expansion and live updates.
+# A v32 reader could otherwise accept the same record size and interpret
+# growth flags as a frame or input subscriptions as initial focus.
+previous_forms = {'sst251_form_v32','sst251_begin_form_v32'}
+current_forms = {'sst251_form_v33','sst251_begin_form_v33'}
+nested_commands = current_forms | {'sst251_popup_v6'}
 nested_api = (span_api-flat_commands) | nested_commands
 capture_api = {'sst251_canvas_capture_v1'}
 measurement_api = {'sst251_text_extent_v1', 'sst251_list_height_v1'}
@@ -276,11 +281,11 @@ def motif_contract(old, new, sdk):
 
 
 def verify_motif_pair(exports, desktop, current):
-    known = pixel_api | span_api | nested_commands | measurement_api | capture_api
+    known = pixel_api | span_api | nested_commands | previous_forms | measurement_api | capture_api
     requested = {key for key in known if key.encode('ascii') + b'\0' in desktop}
     require(requested == exports & known and
             (requested in (span_api,span_api|measurement_api,span_api|measurement_api|capture_api,nested_api|measurement_api|capture_api) or (not current and requested==pixel_api)),
-            'mixed Motif canvas or font interfaces')
+            'mixed Motif form, canvas or font interfaces')
 
 
 def check_canvas_pair(root, current):

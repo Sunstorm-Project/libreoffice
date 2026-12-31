@@ -2,6 +2,7 @@
 #include <vcl/timer.hxx>
 #include <menuitemlist.hxx>
 #include <memory>
+#include <string_view>
 #include <iterator>
 #include <osl/thread.h>
 #include <rtl/ustrbuf.hxx>
@@ -9,6 +10,7 @@
 #include <vcl/mnemonic.hxx>
 #include <vector>
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <com/sun/star/uno/Sequence.hxx>
 #include <comphelper/dispatchcommand.hxx>
@@ -16,6 +18,7 @@
 #include <com/sun/star/frame/XDispatchResultListener.hpp>
 #include <com/sun/star/uno/Exception.hpp>
 #include "toolbar251.hxx"
+#include "toolbar-source251.hxx"
 extern "C" {
 __attribute__((visibility("hidden")))
 int native_cde_icon251(unsigned long,unsigned);
@@ -25,7 +28,8 @@ __attribute__((visibility("hidden")))
 void* native_tools251(void*,void*);
 __attribute__((visibility("hidden")))
 int native_palette251(void*,const char*,const char**);
-int native_tool(void*,const char*,int,int,const char*);
+void* native_tool(void*,const char*,int,int,const char*,int);
+void native_tool_state251(void*,int,int);
 void native_destroy(void*);
 void *native_strip(void**);
 int native_dock(void*,void*,unsigned long,int,int,int,int);
@@ -36,6 +40,16 @@ int native_context251(unsigned long,int,int,void*,void(*)(void*,void*));
 // SalXLib can sleep indefinitely in select() on an idle X connection.
 // Wake it once after Motif's mapping delay. Xt retains the actual timer,
 // cancellation and widget lifetime. No widget pointer crosses this call.
+// Hover help and cascades have independent deadlines. Restarting the
+// hover timeout must never postpone a pending Motif cascade.
+static Timer *helpWake251;
+extern "C" __attribute__((visibility("hidden")))
+void native_help_wake251(unsigned delay) {
+    if(!delay) {delete helpWake251;helpWake251=nullptr;return;}
+    if(!helpWake251) helpWake251=new Timer("Motif toolbar help");
+    helpWake251->SetTimeout(delay);
+    helpWake251->Start();
+}
 static Timer *cascadeWake251;
 extern "C" __attribute__((visibility("hidden")))
 void native_cascade_wake251(unsigned delay)
@@ -85,7 +99,40 @@ struct MenuRows251 {
         return &row;
     }
 };
-struct Panel { void* key; void* shell; MenuBar* root; unsigned long parent; void *menu,*tools; int width,height; void *strip,*box; int sx,sy,sw,sh,dockWidth; const Tool251* buttons; };
+struct Panel { void* key; void* shell; MenuBar* root; unsigned long parent; void *menu,*tools; int width,height; void *strip,*box; int sx,sy,sw,sh,dockWidth; const Tool251* buttons; ToolbarSource251 source;
+    std::vector<ToolState251> observed;
+    std::unique_ptr<ToolbarSubscription251> listeners;
+    void attach(ListenTools251 listen) {
+        if(observed.empty() || (listeners && listeners->bound())) return;
+        // A frame can be painted before its document view is attached.
+        // Retry on the next panel paint, never poll the command dispatcher.
+        listeners.reset();
+        listeners=listen(key,observed,native_tool_state251);
+    }
+};
+enum class Watch251 { None, Action, Toggle };
+static Watch251 watchTool251(const char* command) {
+    std::string_view url(command);
+    if(!url.starts_with(".uno:")) return Watch251::None;
+    url.remove_prefix(5);
+    static constexpr std::string_view actions[]={
+        "Save","Undo","Redo","Cut","Copy","Paste","ResetAttributes",
+        "IncrementIndent","DecrementIndent","ParaspaceIncrease","ParaspaceDecrease",
+        "BringToFront","SendToBack","Forward","Backward","ReverseOrder",
+        "MirrorHorz","MirrorVert","SplitCell","MergeCells","TransformDialog"
+    };
+    static constexpr std::string_view toggles[]={
+        "Bold","Italic","Underline","Strikeout","SuperScript","SubScript",
+        "ControlCodes","WrapText","ToggleMergeCells","FreezePanes","SplitWindow",
+        "StartPara","EndPara","CenterPara","JustifyPara","AlignLeft","AlignRight",
+        "AlignHorizontalCenter","AlignTop","AlignBottom","AlignVCenter","GridUse",
+        "GridVisible","HelplinesMove","GlueEditMode","ToggleObjectBezierMode",
+        "ParaLeftToRight","ParaRightToLeft","DefaultBullet","DefaultNumbering"
+    };
+    for(auto name:actions) if(name==url) return Watch251::Action;
+    for(auto name:toggles) if(name==url) return Watch251::Toggle;
+    return Watch251::None;
+}
 std::vector<Panel> panels;
 using Visible251=bool(*)(const Menu*,sal_uInt16);
 Visible251 visible251=nullptr;
@@ -227,35 +274,48 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
         for(const auto& panel:panels)
             if(panel.root==root.get()) { tools=panel.buttons; break; }
         if(!tools) return;
-        if(const char* records=palette251(tools,url)) {
-            auto desktop=css::frame::Desktop::create(comphelper::getProcessComponentContext());
-            auto frame=desktop->getActiveFrame();
-            if(!frame.is()) { fprintf(stderr,"No frame for toolbar %s\n",command); return; }
-            auto controller=frame->getController();
-            if(!controller.is()) { fprintf(stderr,"No controller for toolbar %s\n",command); return; }
+        ToolbarTarget251 target(root.get());
+        if(!target.current()) {
+            fprintf(stderr,"No owning document for toolbar %s\n",command);
+            return;
+        }
+        // Only the conditional-format controller has a second resource
+        // menu. A leaf can be the same URL as its parent (Insert Table).
+        for(int depth=0;depth<2;++depth) {
+            const char* records=palette251(tools,url);
+            if(!records) {
+                if(depth) { fprintf(stderr,"Missing submenu %s\n",command); return; }
+                break;
+            }
             const char* selected=nullptr;
             if(native_palette251(anchor,records,&selected)<0) {
                 fprintf(stderr,"Motif popup failed for toolbar %s\n",command);
                 return;
             }
             if(!selected) return;
-            if(root->isDisposed() || desktop->getActiveFrame()!=frame ||
-               frame->getController()!=controller ||
-               std::none_of(panels.begin(),panels.end(),[&](const Panel& p){return p.root==root.get();})) {
+            if(!target.current()) {
                 fprintf(stderr,"Toolbar target changed during selection %s\n",command);
                 return;
             }
             if(std::getenv("SST251_MENU_TRACE"))
                 fprintf(stderr,"toolbar selection parent=%s command=%s\n",command,selected);
+            if(*selected=='@') {
+                auto token=OUString::createFromAscii(selected);
+                bool list=token==u"@dashList" || token==u"@startList" || token==u"@endList";
+                if(!(list?lineChoice251(target,token):preset251(target,url,token)))
+                    fprintf(stderr,"Unavailable toolbar selection %s %s\n",command,selected);
+                return;
+            }
             command=selected;
             url=OUString::createFromAscii(selected);
+            if(url!=u".uno:ConditionalFormatConditionMenu") break;
         }
         const char* colorTitle=documentColor251(url);
         const bool parameterized=colorTitle || url==u".uno:LineWidth" ||
                                  url==u".uno:StyleApply" || url==u".uno:CharFontName" ||
                                  url==u".uno:FontHeight";
-        if(!(parameterized ? toolbarChoice251(root.get(),url,colorTitle)
-                           : comphelper::dispatchCommand(url,css::uno::Sequence<css::beans::PropertyValue>())))
+        if(!(parameterized ? toolbarChoice251(target,url,colorTitle)
+                           : target.dispatch(url,css::uno::Sequence<css::beans::PropertyValue>())))
             fprintf(stderr,"Unavailable toolbar command %s\n",command);
     } catch(const css::uno::Exception&) {
         fprintf(stderr,"Toolbar dispatch failed %s\n",command);
@@ -272,11 +332,13 @@ extern "C" void native_fill(void *ptr,void *pane) {
     item.root->HandleMenuDeActivateEvent(sub);
 }
 extern "C" __attribute__((visibility("default")))
-int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int width,Visible251 check) {
+int sst251_ui_v3(void *key,MenuBar *bar,unsigned long parent,int x,int y,int width,Visible251 check,ToolbarSource251 source,ListenTools251 listen) {
+    if(!source || !listen) return 0;
     if(bar) { if(!check) return 0; visible251=check; }
     for(auto it=panels.begin();it!=panels.end();++it) {
         if(it->key!=key) continue;
         if(bar && bar==it->root && parent==it->parent && width>0) {
+            it->attach(listen);
             if(width!=it->width) {
                 it->width=width;
                 it->height=native_place(it->shell,parent,x,y,width,it->menu,it->tools);
@@ -285,6 +347,7 @@ int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
         }
         void *old=it->shell;
         void *strip=it->strip;
+        it->listeners.reset();
         panels.erase(it);
         if(strip) native_destroy(strip);
         native_destroy(old);
@@ -301,12 +364,23 @@ int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
     if(buttons==sdrawTools) strip=native_strip(&box);
     auto *mainTools=native_tools251(tools,new VclPtr<Menu>(bar));
     auto *sideTools=box ? native_tools251(box,new VclPtr<Menu>(bar)) : nullptr;
+    std::vector<ToolState251> observed;
     unsigned n=0,section=0;
     bool ready=mainTools && (!box || sideTools);
     for(;ready && buttons[n].command;++n) {
         const auto &b=buttons[n];
         if(b.boundary==2) ++section;
-        ready=native_tool(box && section==2 ? sideTools : mainTools,b.label,b.boundary,b.icon,b.command);
+        auto watch=watchTool251(b.command);
+        const char* help=b.label;
+        if(!std::strcmp(b.command,".uno:Bold")) help="Bold";
+        else if(!std::strcmp(b.command,".uno:Italic")) help="Italic";
+        else if(!std::strcmp(b.command,".uno:Underline")) help="Underline";
+        else if(!std::strcmp(b.command,".uno:Color")) help="Text Color";
+        else if(!std::strcmp(b.command,".uno:ControlCodes")) help="Formatting Marks";
+        auto* button=native_tool(box && section==2 ? sideTools : mainTools,
+                                 help,b.boundary,b.icon,b.command,watch==Watch251::Toggle);
+        ready=button!=nullptr;
+        if(ready && watch!=Watch251::None) observed.push_back({b.command,button});
     }
     if(!ready) {
         fprintf(stderr,"Motif toolbar palette or icon upload failed at item %u\n",n);
@@ -320,7 +394,8 @@ int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
         native_destroy(shell);
         return 0;
     }
-    panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0,buttons});
+    panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0,buttons,source,std::move(observed),{}});
+    panels.back().attach(listen);
     fprintf(stderr,"Motif panel width=%d height=%d menus=%u tools=%u\n",width,height,bar->GetItemCount(),n);
     return height;
 }

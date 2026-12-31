@@ -7,7 +7,7 @@ import tempfile
 here=Path(__file__).resolve().parent
 c=(here/'native-panel.c').read_text()
 cpp=(here/'native-panel.cxx').read_text()
-wake=cpp[cpp.index('static Timer *cascadeWake251;'):cpp.index('namespace {')]
+wake=cpp[cpp.index('static Timer *helpWake251;'):cpp.index('namespace {')]
 events=c[c.index('static void cascade_enter251('):c.index('int native_start(')]
 assert 'native_cascade_wake251(0);' in c[c.index('void native_stop('):]
 code=r'''
@@ -68,8 +68,13 @@ int main() {
     pending|=XtIMXEvent;
     assert(native_dispatch(0,nullptr) && processed==(XtIMTimer|XtIMXEvent));
     assert(!native_dispatch(0,nullptr) && drains==2 && starts==2);
+    native_help_wake251(601);
+    assert(live==2 && starts==3 && deadline==601);
     native_cascade_wake251(0);
     native_cascade_wake251(0);
+    assert(live==1);
+    native_help_wake251(0);
+    native_help_wake251(0);
     assert(!live);
 }
 '''

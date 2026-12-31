@@ -3,6 +3,7 @@
 from collections import Counter
 from pathlib import Path
 import json
+import runpy
 import sys
 import xml.etree.ElementTree as ET
 
@@ -90,6 +91,8 @@ def controls(cfg, bars):
     if b'Document color (#RRGGBB)\0' in binary:
         selectors.update(('.uno:CharBackColor','.uno:BackgroundColor','.uno:FrameLineColor',
                           '.uno:XLineColor','.uno:FillColor'))
+    if b'Text Color\0' in binary and b'Document color (#RRGGBB)\0' in binary:
+        selectors.update(('.uno:Color','.uno:FontColor'))
     if selectors:
         for module in EDITORS:
             for bar,sections in bars[module].items():
@@ -100,6 +103,23 @@ def controls(cfg, bars):
                         source=cfg/'native'/module/bar/command[5:]
                         yield from occurrences(cfg,EDITORS[module],'form',source,
                             [('XmPushButton','',(command,),name) for name in ('Apply','Cancel')])
+    # Presets have no XML child rows. Keep the plugin's parameter token
+    # distinct from the public command, and count only installed panels.
+    palettes=runpy.run_path(str(Path(__file__).with_name('palette251.py')))
+    for module,menus in palettes['PRESETS'].items():
+        for parent in menus:
+            entries=palettes['preset_records'](module,parent)
+            if (''.join(entries)+'\0').encode('ascii') not in binary:
+                continue
+            source=cfg/'native'/module/parent
+            rows=[]
+            for entry in entries:
+                token,label,_=entry.split('\0')
+                rows.append(('XmPushButtonGadget',token,('.uno:'+parent,),label))
+                if token in ('@startList','@endList','@dashList'):
+                    yield from occurrences(cfg,EDITORS[module],'form',source/token[1:],
+                        [('XmPushButton','',('.uno:'+parent,token),name) for name in ('Apply','Cancel')])
+            yield from occurrences(cfg,EDITORS[module],'popupmenu',source,rows)
     # Include shared dialogs and optional forms once. Presence does not prove reachability.
     for file in sorted(cfg.rglob('*.ui')):
         parts = file.relative_to(cfg).parts

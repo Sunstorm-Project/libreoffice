@@ -5,17 +5,26 @@ struct widget_binding251 {
     Widget w;
     struct form251 *form;
     struct widgetops251 *state;
+    int rowPlusOne,lastInsert;
+    EventMask inputMask;
+    XtIntervalId caretTimer,commandTimer;
+    int inputFlags,lastWidth,lastHeight;
+    XmTextPosition lastCaret;
+    Time pressTime;
+    int pressButton,pressX,pressY,pressCount;
+    char *insertBuffer;
+    struct managed_view251 *view,*observer;
     int frozen,busy,popup,unobscured,dropBound;
     Pixel originalBg,originalFg;
     Pixmap icon;
     struct dim_caption251 *dim;
     Widget caption;
     struct font_binding251 *font;
-    int styleBound;
+    int styleBound,mixed;
     XRectangle rowMark;
     XtIntervalId artTimer,tipTimer;
     Widget tipShell;
-    int watchingRows,dragButton,dragBound,dragX,dragY;
+    int watchingHelp,watchingRows,dragButton,dragBound,dragX,dragY;
     Dimension left,right,top,bottom;
 };
 static void skip_expose251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
@@ -94,15 +103,85 @@ static void apply_widget251(struct widget_binding251 *b) {
 }
 #include "native-local-window251.inc"
 #include "native-edit251.inc"
+#include "native-clipboard251.inc"
+#include "native-input251.inc"
 #include "native-label251.inc"
 #include "native-style251.inc"
 #include "native-drop251.inc"
 #include "native-listops251.inc"
 #include "native-celledit251.inc"
 #include "native-adjust251.inc"
+
+/* XmText and XmAUTOMATIC own their geometry. Only observe their bars.
+   Never borrow a bar belonging to the surrounding dialog viewport. */
+static int observe_scroll251(struct widget_binding251 *b,struct binding251 *binding,int text) {
+    struct managed_view251 *observer;
+    Widget child=binding->scrollChild;
+    Widget host=XtParent(child?child:b->w);
+    int axis,icons=child && XmIsDrawingArea(child);
+    if(!icons && !text && host && !XmIsScrolledWindow(host)) host=XtParent(host);
+    if(!host || (!icons && !XmIsScrolledWindow(host))) return 0;
+    observer=(struct managed_view251*)XtCalloc(1,sizeof(*observer));
+    b->observer=observer;
+    observer->binding=binding;
+    observer->outer=host;
+    observer->work=child;
+    for(axis=(text || icons)?1:0;axis<2;++axis) {
+        Widget bar=NULL;
+        if(icons) bar=tiles251(child)->bar;
+        else XtVaGetValues(host,axis?XmNverticalScrollBar:XmNhorizontalScrollBar,&bar,NULL);
+        if(!bar && child && !axis) continue;
+        if(!bar) return 0;
+        observer->bar[axis]=bar;
+        XtVaGetValues(bar,XmNvalue,&observer->last[axis],NULL);
+        XtAddCallback(bar,XmNvalueChangedCallback,view_scrolled251,(XtPointer)observer);
+        XtAddCallback(bar,XmNdragCallback,view_scrolled251,(XtPointer)observer);
+    }
+    return 1;
+}
+static void stop_observing251(struct widget_binding251 *b) {
+    int axis;
+    struct managed_view251 *observer=b->observer;
+    observer->binding=NULL;
+    for(axis=0;axis<2;++axis) {
+        Widget bar=observer->bar[axis];
+        if(!bar) continue;
+        XtRemoveCallback(bar,XmNvalueChangedCallback,view_scrolled251,(XtPointer)observer);
+        XtRemoveCallback(bar,XmNdragCallback,view_scrolled251,(XtPointer)observer);
+    }
+    b->observer=NULL;
+    XtFree((char*)observer);
+}
 #include "native-row-art251.inc"
+#include "native-mixed251.inc"
 #include "native-button-icon251.inc"
 #include "native-snapshot251.inc"
+/* Controllers often change a whole toolbar from a single status update.
+   Synchronous callbacks flush before returning. Coalesce updates arriving
+   from elsewhere until the next Xt dispatch. */
+static int refresh_pane251(struct form251 *f,int i) {
+    struct item251 *a=f->items+i;
+    Widget pane=f->widgets[i];
+    if(!a->select_all) return 1;
+    if(!pane || !refresh_commands251(pane,f->layout[i].commands,a->length)) return 0;
+    a->select_all=0;
+    return 1;
+}
+static void redraw_commands251(XtPointer data,XtIntervalId *id) {
+    struct widget_binding251 *b=(struct widget_binding251*)data;
+    struct form251 *f=b->form;
+    int i=b->rowPlusOne-1,status;
+    if(!b->state || b->commandTimer!=*id) return;
+    b->commandTimer=0;
+    if(!attached_form251(f) || f->result!=-2 || !f->change) return;
+    status=f->change(f->model,COMMAND_ROW251,NULL,i);
+    if(!attached_form251(f) || f->result!=-2 || status==INPUT_IDLE251) return;
+    if(status==REMOUNT251) {f->result=REMOUNT251;return;}
+    if(status!=1) f->result=-1;
+    else if(f->items[i].kind==LIST251 || f->items[i].kind==COMBO251)
+        sync_rows251(f,i,i+1);
+    else if(!refresh_pane251(f,i)) f->result=-1;
+}
 static int widget_op251(void *handle,int operation,int *args) {
     struct widget_binding251 *b=(struct widget_binding251 *)handle;
     Widget w,focused;
@@ -123,6 +202,7 @@ static int widget_op251(void *handle,int operation,int *args) {
     case ATTACHLOCAL251: return attach_local251(b);
     case ALIGNFIELD251: return align_field251(b);
     case MASK251: return edit_op251(b,operation);
+    case LASTINSERT251: return b->lastInsert;
     case SCROLLDIR251: {
         unsigned char orientation;
         if(!args || !XmIsScrollBar(w)) return 0;
@@ -131,6 +211,123 @@ static int widget_op251(void *handle,int operation,int *args) {
             (*args?XmMAX_ON_TOP:XmMAX_ON_BOTTOM):(*args?XmMAX_ON_LEFT:XmMAX_ON_RIGHT),NULL);
         return 1;
     }
+    case COMMANDUPDATE251:
+        if(!b->rowPlusOne || !b->form || !b->form->change) return 0;
+        if(!b->commandTimer)
+            b->commandTimer=XtAppAddTimeOut(ctx,0,redraw_commands251,(XtPointer)b);
+        return 1;
+    case CONTROLVALUE251: {
+        int i=b->rowPlusOne-1;
+        struct controlvalue251 *value=(struct controlvalue251*)args;
+        struct item251 *a;
+        Widget target=w;
+        if(!args || !b->form || i<0 || i>=b->form->count) return 0;
+        a=&b->form->items[i];
+        switch(a->kind) {
+        case RANGE251: case SCROLL251:
+            range_resources251(w,a);
+            return 1;
+        case CALENDAR251:
+            update_calendar251(w,a);
+            return 1;
+        case METER251: case BUSY251:
+            if(value->state!=a->checked) {
+                a->checked=value->state;
+                if(a->kind==METER251) XmScaleSetValue(w,a->checked);
+                else busy_state251(w,a->checked);
+            }
+            return 1;
+        case RADIO251: case CHECK251: case TOGGLE251:
+            if(a->kind==CHECK251) mixed_state251(b,value->state==2);
+            a->checked=value->state;
+            if(!!XmToggleButtonGetState(w)!=(a->checked==1))
+                XmToggleButtonSetState(w,a->checked==1,False);
+            break;
+        case EXPAND251:
+            target=XtNameToWidget(XtParent(w),"expand");
+            if(!target) return 0;
+            break;
+        case GROUPBOX251:
+            target=XtNameToWidget(w,"caption");
+            if(!target || !value->caption) return 0;
+            a->text=value->caption;
+            if(!*a->text) {XtUnmanageChild(target);return 1;}
+            if(!XtIsManaged(target)) XtManageChild(target);
+            break;
+        case LABEL251: case PUSH251: case ACTION251: case MENU251: case LINK251:
+            break;
+        default:return 0;
+        }
+        if(!value->caption) return 1;
+        a->text=value->caption;
+        if(b->state->style && b->state->style->wrap)
+            wrap_label251(target,a->text,b->state->width);
+        else if(label251(target,a->text) && b->state->icon && !button_icon251(b)) return 0;
+        return form_caption251(b->form,i);
+    }
+    case LISTEN251:
+        if(!b->form || !b->form->layout) return 0;
+        listen_form251(b->form);
+        return 1;
+    case TOOLTIP251:
+        watch_help_control251(b,!b->watchingRows && b->state->tip);
+        return 1;
+    case FORMRELAYOUT251:
+        if(!b->form) return 0;
+        if(b->form->result==-2) b->form->result=REMOUNT251;
+        return 1;
+    case FORMVISIBLE251: {
+        Widget shell=w;
+        while(shell && !XtIsShell(shell)) shell=XtParent(shell);
+        return args && map_session251(shell,*args);
+    }
+    case SENSITIVE251: {
+        int index=b->rowPlusOne-1;
+        if(!args) return 0;
+        if(index<0) {XtSetSensitive(w,*args);return 1;}
+        if(!b->form || index>=b->form->count) return 0;
+        b->form->items[index].enabled=!!*args;
+        return sensitive_row251(b->form,index) && form_caption251(b->form,index);
+    }
+    case EXPANDED251: {
+        int index=b->rowPlusOne-1;
+        if(!args || !b->form || index<0 || index>=b->form->count ||
+           b->form->items[index].kind!=EXPAND251) return 0;
+        b->form->items[index].checked=!!*args;
+        return expand_row251(w,*args);
+    }
+    case SHELLTITLE251: {
+        const struct tablabel251 *label=(const struct tablabel251*)args;
+        Widget shell=w;
+        while(shell && !XtIsShell(shell)) shell=XtParent(shell);
+        if(!shell || !label || !label->text) return 0;
+        XtVaSetValues(shell,XtNtitle,label->text,XtNiconName,label->text,NULL);
+        return 1;
+    }
+    case BOOKSELECT251: {
+        struct form251 *form=b->form;
+        int i;
+        if(!form || !form->layout || !args) return 0;
+        for(i=0;i<form->count;++i) if(form->widgets[i]==w && form->items[i].kind==BOOK251) {
+            if(*args<0 || *args>=form->layout[i].count) return 0;
+            form->layout[i].value=*args;
+            show_page251(form,i);
+            return 1;
+        }
+        return 0;
+    }
+    case TABLABEL251: {
+        struct tablabel251 *label=(struct tablabel251*)args;
+        Widget tab=NULL;
+        if(!label || !label->text || !XmIsRowColumn(w)) return 0;
+        XtVaGetValues(w,XmNuserData,&tab,NULL);
+        if(!tab) return 0;
+        if(label251(tab,label->text) && b->state->icon)
+            return paint_icon251(tab,b->state->icon,&b->icon,1);
+        return 1;
+    }
+    case READSPLIT251: case WRITESPLIT251:
+        return split_op251(w,operation,args);
     case SELMODE251: {
         struct form251 *f=b->form;
         int i;
@@ -192,32 +389,59 @@ static int widget_op251(void *handle,int operation,int *args) {
         }
         *args=(int)count;return 1;
     }
-    case LISTREAD251: case LISTSCROLL251: case LISTBOX251: case LISTREDRAW251:
+    case LISTCURSOR251: case LISTREAD251: case LISTSCROLL251: case LISTBOX251: case LISTREDRAW251:
         return list_op251(w,operation,args);
-    case READAXIS251: case WRITEAXIS251:
-        if(!args || *args<0 || *args>1 || !b->state->axes) return 0;
-        return adjust251(w,&b->state->axes[*args],*args,operation==WRITEAXIS251);
-    case COPY251: case CUT251: case PASTE251: {
-        Time timestamp=XtLastTimestampProcessed(XtDisplay(w));
-        if(!XmIsTextField(w)) return 0;
-        if(operation==COPY251) XmTextFieldCopy(w,timestamp);
-        else if(operation==CUT251) XmTextFieldCut(w,timestamp);
-        else XmTextFieldPaste(w);
+    case VIEWPOLICY251: {
+        if(!args) return 0;
+        if(b->view) {
+            b->view->policies=*args;
+            manage_axis251(b->view,0);
+            manage_axis251(b->view,1);
+        } else {
+            Widget host;
+            int axis;
+            if(!b->observer) return 0;
+            host=b->observer->outer;
+            if(!b->observer->work)
+                XtVaSetValues(host,XmNscrollBarDisplayPolicy,
+                    ((*args&3)==AXIS_SHOW251 || ((*args>>2)&3)==AXIS_SHOW251)?XmSTATIC:XmAS_NEEDED,NULL);
+            for(axis=0;axis<2;++axis) {
+                Widget bar=b->observer->bar[axis];
+                int policy=(*args>>(axis*2))&3;
+                if(!bar) {
+                    if(policy==AXIS_SHOW251) return 0;
+                    continue;
+                }
+                XtSetMappedWhenManaged(bar,policy!=AXIS_HIDE251);
+            }
+        }
         return 1;
     }
-    case POPUPSHOWN251: case COMBO_WIDTH251: {
-        Widget menu=NULL,combo=w;
-        Dimension width=0;
-        XWindowAttributes attr;
-        if(XmIsTextField(w)) XtVaGetValues(w,XmNuserData,&combo,NULL);
-        if(!combo) return 0;
-        if(operation==COMBO_WIDTH251) {
-            XtVaGetValues(XmOptionButtonGadget(combo),XmNwidth,&width,NULL);
-            *args=width;return 1;
+    case READAXIS251: case WRITEAXIS251:
+        if(!args || *args<0 || *args>1 || !b->state->axes) return 0;
+        if(b->observer) {
+            w=b->observer->bar[*args];
+            if(!w) {
+                struct adjustment251 *a=&b->state->axes[*args];
+                if(operation==WRITEAXIS251 && (a->mask&31) && (a->value || a->upper>a->page))
+                    return 0;
+                a->mask=0;
+                return 1;
+            }
         }
-        XtVaGetValues(combo,XmNsubMenuId,&menu,NULL);
-        return menu && XtIsRealized(menu) && XGetWindowAttributes(display,XtWindow(menu),&attr)
-            && attr.map_state==IsViewable;
+        return adjust251(w,&b->state->axes[*args],*args,operation==WRITEAXIS251,b->view);
+    case COPY251: case CUT251: case PASTE251:
+        return text_clipboard251(b,operation,XtLastTimestampProcessed(XtDisplay(w)));
+    case POPUPSHOWN251:
+        return b->form && b->form->bindings && b->rowPlusOne>0 &&
+            b->rowPlusOne<=b->form->count && b->form->bindings[b->rowPlusOne-1].comboPosted;
+    case COMBO_WIDTH251: {
+        Widget combo=w;
+        Dimension width=0;
+        if(XmIsTextField(w)) XtVaGetValues(w,XmNuserData,&combo,NULL);
+        if(!combo || !args) return 0;
+        XtVaGetValues(XmOptionButtonGadget(combo),XmNwidth,&width,NULL);
+        *args=width;return 1;
     }
     case DRAGBIND251: watch_drag251(b,b->state->dragOwner!=NULL);return 1;
     case DRAGRELEASE251:
@@ -289,8 +513,20 @@ static void unlink_widget251(struct widget_binding251 *b) {
     {struct localwindow251 *item;for(item=p->local;item;item=item->next) detach_local251(item);}
     if((XmIsText(b->w) || XmIsTextField(b->w)) && edit_parent251(b->w))
         XtRemoveEventHandler(edit_parent251(b->w),StructureNotifyMask,False,align_resize251,(XtPointer)b);
+    if(b->commandTimer) {XtRemoveTimeOut(b->commandTimer);b->commandTimer=0;}
+    if(b->inputFlags) listen_widget251(b,0);
+    if(XmIsText(b->w) || XmIsTextField(b->w))
+        XtRemoveEventHandler(b->w,KeyPressMask,False,clipboard_input251,(XtPointer)b);
+    if(b->watchingHelp) watch_help_control251(b,0);
+    if(b->observer) stop_observing251(b);
+    if(b->view) {b->view->binding=NULL;b->view=NULL;}
     if(b->dragBound) watch_drag251(b,0);
-    if(b->watchingRows) watch_rows251(b,0);
+    if(b->mixed) mixed_state251(b,0);
+    if(b->watchingRows==2) {
+        hide_row_tip251(b);
+        XtRemoveEventHandler(b->w,PointerMotionMask|LeaveWindowMask|ButtonPressMask|KeyPressMask,
+            False,row_input251,(XtPointer)b);
+    } else if(b->watchingRows) watch_rows251(b,0);
     if(b->dropBound) {
         b->dropBound=0;
         XtRemoveEventHandler(b->w,NoEventMask,True,drop_event251,(XtPointer)b);
@@ -303,6 +539,7 @@ static void unlink_widget251(struct widget_binding251 *b) {
 }
 static void destroy_binding251(Widget w,XtPointer data,XtPointer unused) {
     struct widget_binding251 *b=(struct widget_binding251 *)data;
+    if(b->insertBuffer) XtFree(b->insertBuffer);
     release_caption251(b,0);
     release_font251(b->font);
     if(b->icon) XFreePixmap(XtDisplay(w),b->icon);
@@ -321,6 +558,8 @@ static void bind_widget251(Widget w,struct widgetops251 *p,int popup,struct form
     XtInsertEventHandler(w,KeyPressMask,False,mnemonic251,(XtPointer)b,XtListHead);
     XtAddCallback(w,XmNdestroyCallback,destroy_binding251,(XtPointer)b);
     if(XmIsTextField(w)) XtAddCallback(w,XmNmodifyVerifyCallback,mask_input251,(XtPointer)b);
+    if(XmIsText(w) || XmIsTextField(w))
+        XtAddEventHandler(w,KeyPressMask,False,clipboard_input251,(XtPointer)b);
     if(XmIsLabel(w)) XtVaGetValues(w,XmNmarginLeft,&b->left,XmNmarginRight,&b->right,
         XmNmarginTop,&b->top,XmNmarginBottom,&b->bottom,NULL);
     else if(XmIsText(w) || XmIsTextField(w) || XmIsRowColumn(w))
@@ -328,6 +567,17 @@ static void bind_widget251(Widget w,struct widgetops251 *p,int popup,struct form
     apply_widget251(b);
     if(p->dragOwner) watch_drag251(b,1);
     if(XmIsList(w) && p->art) {watch_rows251(b,1);b->watchingRows=1;}
+    if(XmIsDrawingArea(w) && p->art && form && form->layout) {
+        int i;
+        for(i=0;i<form->count;i++) if(form->widgets[i]==w && form->items[i].kind==LIST251 &&
+                (form->layout[i].count&LIST_ICONS251)) {
+            b->watchingRows=2;
+            XtAddEventHandler(w,PointerMotionMask|LeaveWindowMask|ButtonPressMask|KeyPressMask,
+                False,row_input251,(XtPointer)b);
+            break;
+        }
+    }
+    if(!b->watchingRows && p->tip) watch_help_control251(b,1);
     if((XmIsText(w) || XmIsTextField(w)) && edit_parent251(w)) {
         XtAddEventHandler(edit_parent251(w),StructureNotifyMask,False,align_resize251,(XtPointer)b);
         XtAddCallback(w,XmNvalueChangedCallback,align_changed251,(XtPointer)b);

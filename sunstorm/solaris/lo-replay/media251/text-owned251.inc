@@ -11,6 +11,11 @@ edit251& editState251() const {
 void applyEdit251(int op) const {
     if(part.ops.handle && !part.operate(op)) fail251(model->file,part.id,__func__);
 }
+// TextWidget's default clipboard path reads get_text(), which holds
+// the original value even when the Motif field contains only masks.
+void copy_clipboard() override {if(!part.mask) applyEdit251(COPY251);}
+void cut_clipboard() override {if(!part.mask && get_editable()) applyEdit251(CUT251);}
+void paste_clipboard() override {if(get_editable()) applyEdit251(PASTE251);}
 void set_alignment(TxtAlign align) override {
     editState251().align=int(align);
     applyEdit251(ALIGNFIELD251);
@@ -52,17 +57,20 @@ void set_max_length(int v) override {
     editState251().limit=part.length=std::max(0,v);
     applyEdit251(EDITCONFIG251);
 }
-void do_set_text(const OUString& v) override {
+void writeText251(const OUString& value) {
     auto& e=editState251();
-    auto value=part.length>0 && v.getLength()>part.length?v.copy(0,part.length):v;
-    OString encoded;
-    if(!FormModel251::displayText251(part,value,encoded))
+    // Keep the display bytes alive for the native form, including when
+    // a formatter runs outside the current Xt change notification.
+    if(!FormModel251::displayText251(part,value,part.bytes))
         fail251(model->file,part.id,"do_set_text encoding");
-    part.text=value;part.dirtyText=true;
-    e.value=encoded.getStr();
+    part.text=value;part.dirtyText=false;
+    e.value=part.bytes.getStr();
     if(part.ops.handle && !part.operate(WRITETEXT251)) {
         e.value=nullptr;fail251(model->file,part.id,"do_set_text native write");
     }
     e.value=nullptr;
+}
+void do_set_text(const OUString& v) override {
+    writeText251(part.length>0 && v.getLength()>part.length?v.copy(0,part.length):v);
     do_set_position(0);
 }

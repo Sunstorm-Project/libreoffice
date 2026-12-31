@@ -6,6 +6,7 @@ if k=='Button':
     Button* delegate251() const {return const_cast<OwnedButton251*>(this);}
     bool belongs251(const FormModel251* m) const {return m==model.get();}
     void connect_clicked(const Link<Button&,void>& link) override {
+        const bool routed=bool(part.click);
         Button::connect_clicked(link);
         if(link.IsSet()) {
             part.click={this,[](void* key){
@@ -14,6 +15,8 @@ if k=='Button':
                 handler.Call(button);
             }};
         } else part.click.disconnect(this);
+        if(routed!=bool(part.click) && part.kind==ACTION251 && part.ops.handle)
+            model->layoutChanged251();
     }""")
 if k in ('Dialog','Assistant','MessageDialog'):
     body[:]=[frag.replace('hold->wizard && !hold->running','!hold->running') for frag in body]
@@ -29,6 +32,8 @@ if k in ('Dialog','Assistant','MessageDialog'):
         p.id=u"response-"_ustr+OUString::number(response);
         p.response=response;p.text=text;p.help=help;
         p.visible=true;p.enabled=true;
+        p.logicalParent=&part;
+        model->layoutChanged251();
     }""")
 if k in ('Dialog','MessageDialog'):
     body.append("""
@@ -39,7 +44,7 @@ if k in ('Dialog','MessageDialog'):
         return {};
     }
     void change_default_button(Button*,Button* next) override {
-        if(!next) {model->defaultId=-1;return;}
+        if(!next) {model->setDefault251(-1);return;}
         auto* button=dynamic_cast<OwnedButton251*>(next);
-        if(button && button->belongs251(model.get())) model->defaultId=button->action251();
+        if(button && button->belongs251(model.get())) model->setDefault251(button->action251());
     }""")

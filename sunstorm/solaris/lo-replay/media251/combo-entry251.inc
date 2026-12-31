@@ -1,3 +1,13 @@
+bool filtersEntry251() const override {return part.edit && m_aEntryInsertTextHdl.IsSet();}
+bool filterEntry251(OUString& text) override {
+    auto handler=m_aEntryInsertTextHdl;
+    return !handler.IsSet() || handler.Call(text);
+}
+bool comboPopup251() override {
+    if(!m_aPopupToggledHdl.IsSet()) return false;
+    signal_popup_toggled();
+    return true;
+}
 bool entryActivate251() override {
     auto handler=m_aEntryActivateHdl;
     return handler.IsSet() && handler.Call(*this);
@@ -15,7 +25,7 @@ void set_entry_text(const OUString& text) override {
     auto& c=combo251state();
     auto value=e.limit>0 && text.getLength()>e.limit?text.copy(0,e.limit):text;
     if(!FormModel251::encode(value,c.current)) fail251(model->file,part.id,__func__);
-    part.text=value;part.choice=find_text(value);
+    part.text=value;part.choice=find_text(value);part.dirtyText=false;
     c.wire.entry=c.current.getStr();
     e.value=c.wire.entry;
     applyEntry251(WRITETEXT251);
@@ -63,20 +73,20 @@ int get_menu_button_width() const override {
 }
 void set_max_drop_down_rows(int n) override {
     combo251state().wire.maxRows=std::max(0,n);
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 int get_max_mru_count() const override {return combo251state().limit;}
 void set_max_mru_count(int n) override {
     auto& c=combo251state();c.limit=std::max(0,n);
     if(int(c.recent.size())>c.limit) c.recent.resize(c.limit);
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 std::vector<OUString> get_mru_entries() const override {return combo251state().recent;}
 void set_mru_entries(const std::vector<OUString>& items) override {
     auto& c=combo251state();c.recent.clear();
     for(auto it=items.rbegin();it!=items.rend();++it)
         if(find_text(*it)>=0) c.remember(*it);
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 void make_sorted() override {
     auto& c=combo251state();
@@ -99,5 +109,5 @@ void make_sorted() override {
         if(it!=art.end()) c.art[int(part.options.size())]=std::move(it->second);
         part.options.push_back(std::move(old[i]));
     }
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }

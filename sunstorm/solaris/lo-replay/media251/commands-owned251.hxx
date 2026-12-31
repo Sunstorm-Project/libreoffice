@@ -1,4 +1,11 @@
 struct Commands251;
+struct Peer251;
+struct PopupState251;
+struct ToolPopup251 {
+    Peer251* peer=nullptr;
+    std::weak_ptr<PopupState251> life;
+    bool open=false,opening=false;
+};
 struct Command251 {
     OUString id,label,tip,help;
     int kind=0;
@@ -10,6 +17,8 @@ struct Command251 {
     std::shared_ptr<Commands251> sub;
     const char* accelerator=nullptr;
     const char* shortcut=nullptr;
+    // A toolbar item can move or change its public ID while posted.
+    std::shared_ptr<ToolPopup251> popup;
     bool bind251(const FormProperties251& props) {
         const auto& key=property251(props,u"sst-key"_ustr);
         if(key.isEmpty()) return true;
@@ -44,9 +53,29 @@ struct Command251 {
 struct Commands251 {
     std::vector<Command251> entries;
     std::vector<command251> wire;
+    // Xt processes controller callbacks while a popup is posted. A row
+    // number from the old tree must never dispatch into a replacement.
+    std::weak_ptr<int> posted251;
+    void cancelMenu251() {
+        if(auto posted=posted251.lock()) *posted=1;
+    }
+    void trackMenu251(const std::shared_ptr<int>& flag) {
+        cancelMenu251();
+        posted251=flag;
+        for(auto& e:entries) if(e.sub) e.sub->trackMenu251(flag);
+    }
     int selected=-1;
     vcl::ImageType size=vcl::ImageType::Small;
     Command251* at(int i) {return i>=0 && size_t(i)<entries.size()?&entries[i]:nullptr;}
+    Command251* tool251(const OUString& id) {
+        for(auto& e:entries) if(e.id==id) return &e;
+        return nullptr;
+    }
+    int toolIndex251(const std::shared_ptr<ToolPopup251>& link) const {
+        if(link) for(size_t i=0;i<entries.size();++i)
+            if(entries[i].popup==link) return int(i);
+        return -1;
+    }
     Command251& add(int i,const OUString& id,const OUString& label,int kind){
         if(!at(i)) i=entries.size();
         return *entries.insert(entries.begin()+i,Command251{id,label,{},{},kind});
@@ -111,6 +140,11 @@ struct Commands251 {
             if(e.visible) e.redraw=false;
         }
         return true;
+    }
+    bool contains251(const Commands251* child) const {
+        if(this==child) return true;
+        for(auto& e:entries) if(e.sub && e.sub->contains251(child)) return true;
+        return false;
     }
     // Weld counts top-level rows only, but a controller may identify a
     // nested leaf by name, including one inside an anonymous submenu.

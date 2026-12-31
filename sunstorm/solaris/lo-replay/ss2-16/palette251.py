@@ -11,9 +11,43 @@ OOR = '{http://openoffice.org/2001/registry}name'
 TOOL = '{http://openoffice.org/2001/toolbar}'
 MENU = '{http://openoffice.org/2001/menu}'
 HREF = '{http://www.w3.org/1999/xlink}href'
+# Tokens starting with @ remain inside the plugin. Only the typed handler
+# constructs UNO arguments. More opens the editor's full property dialog.
+PRESETS = {
+    'swriter': {
+        'LineSpacing': [('SpacePara1','Single'),('SpacePara115','1.15 lines'),
+                        ('SpacePara15','1.5 lines'),('SpacePara2','Double'),
+                        ('ParagraphDialog','Paragraph...')],
+        'InsertTable': [('@table'+str(c)+'x'+str(r),f'{c} columns by {r} rows')
+                        for c,r in ((2,2),(2,3),(3,2),(3,3),(4,3),(4,4),(5,5))]+
+                       [('InsertTable','Insert Table...')],
+    },
+    'scalc': {
+        'SetBorderStyle': [('@border'+str(i),text) for i,text in enumerate((
+            'No Borders','Outer Borders','All Borders','Both Diagonals',
+            'Left Border','Right Border','Top Border','Bottom Border',
+            'Diagonal Down','Diagonal Up','Top and Bottom','Left and Right'))],
+        'LineStyle': [('@stroke'+str(i),text) for i,text in enumerate((
+            'None','Solid','Dotted','Dashed','Double','Thin Thick Small Gap',
+            'Thin Thick Medium Gap','Thin Thick Large Gap','Thick Thin Small Gap',
+            'Thick Thin Medium Gap','Thick Thin Large Gap','Embossed','Engraved',
+            'Outset','Inset','Fine Dashed','Double Thin','Dash Dot','Dash Dot Dot'))],
+    },
+    'sdraw': {
+        'XLineStyle': [('@line0','No Line'),('@line1','Solid'),('@line2','Dashed'),
+                       ('@dashList','Dash Pattern...'),
+                       ('FormatLine','Line Properties...')],
+        'LineEndStyle': [('@startList','Start Marker...'),('@endList','End Marker...'),
+                        ('@removeStart','Remove Start Marker'),('@removeEnd','Remove End Marker'),
+                        ('FormatLine','Line and Arrow Styles...')],
+        'FillStyle': [('@fill0','None'),('@fill1','Solid'),('@fill2','Gradient'),
+                      ('@fill3','Hatch'),('@fill4','Bitmap'),('FormatArea','Area Properties...')],
+    },
+}
+
 FAMILIES = {
     'swriter': ('Writer', 'InsertFieldCtrl BasicShapes'),
-    'scalc': ('Calc', 'RowOperations ColumnOperations'),
+    'scalc': ('Calc', 'RowOperations ColumnOperations ConditionalFormatMenu ConditionalFormatConditionMenu'),
     'sdraw': ('DrawImpress', 'BasicShapes SymbolShapes ArrowShapes FlowChartShapes '
               'CalloutShapes StarShapes ArrowsToolbox LineToolbox ConnectorToolbox '
               'Objects3DToolbox AdvancedMode ObjectPosition ObjectAlign DistributeSelection'),
@@ -39,10 +73,15 @@ def records(path, labels):
         else:
             raise ValueError((path,item.tag))
         label = labels[command].replace('~','').replace('…','...').replace('°',' degrees')
-        if not re.fullmatch(r'\.uno:[\w.-]+',command) or not re.fullmatch('[ -~]+',label):
+        if not re.fullmatch(r'\.uno:[\w.-]+(?:\?FormatRule:short=\d+)?',command) or not re.fullmatch('[ -~]+',label):
             raise ValueError((path,command,label))
         yield ('|' if sep else '')+command+'\0'+label+'\0'
         sep = False
+
+
+def preset_records(module,button):
+    return [(cmd if cmd.startswith('@') else '.uno:'+cmd)+'\0'+label+'\0'
+            for cmd,label in PRESETS[module][button]]
 
 
 def generate(cfg, source, bars):
@@ -56,22 +95,30 @@ def generate(cfg, source, bars):
             for node in ET.parse(ui/(name+'Commands.xcu')).iter('node'):
                 props = properties(node)
                 if props.get('Label'):
-                    labels[node.attrib[OOR]] = props['Label']
+                    cmd = node.attrib[OOR]
+                    labels[cmd] = (props.get('ContextLabel') or props['Label']) if (
+                        cmd.startswith('.uno:ConditionalFormatEasy?')) else props['Label']
         visible = {c for sections in bars[module].values() for group in sections for c in group}
         lines.append('    if(tools=='+module+'Tools) {')
-        for button in buttons.split():
+        nested = set()
+        for button in buttons.split()+list(PRESETS[module]):
             url = '.uno:'+button
-            if url not in visible:
+            if url not in visible and url not in nested:
                 raise ValueError((module,url))
-            group = [p for p in controllers if p.get('Command')==url and p.get('Value')]
-            sub = [p for p in group if p.get('Controller','').endswith('.SubToolBarController')]
-            names = {p['Value'].split(';')[0] for p in (sub or group)}
-            if len(names)!=1: raise ValueError((url,names))
-            name, = names
-            folder = cfg/'modules'/module
-            path, = [folder/area/(name+'.xml') for area in ('toolbar','popupmenu')
-                     if (folder/area/(name+'.xml')).is_file()]
-            entries = list(records(path,labels))
+            if button in PRESETS[module]:
+                path=cfg/'native'/module/button
+                entries=preset_records(module,button)
+            else:
+                group = [p for p in controllers if p.get('Command')==url and p.get('Value')]
+                sub = [p for p in group if p.get('Controller','').endswith('.SubToolBarController')]
+                names = {p['Value'].split(';')[0] for p in (sub or group)}
+                if len(names)!=1: raise ValueError((url,names))
+                name, = names
+                folder = cfg/'modules'/module
+                path, = [folder/area/(name+'.xml') for area in ('toolbar','popupmenu')
+                         if (folder/area/(name+'.xml')).is_file()]
+                entries = list(records(path,labels))
+                nested.update(entry.split('\0')[0].removeprefix('|') for entry in entries)
             if not entries:
                 raise ValueError(path)
             lines.append('        if(url==u"'+url+'") return // '+str(path.relative_to(cfg)))
@@ -92,7 +139,7 @@ def packed_records(data):
         elif line.startswith('        if(url=='):
             parent = line.split('"')[1]
             path = line.split(' // ')[1]
-            if not path.startswith('modules/'+module+'/'):
+            if not path.startswith(('modules/'+module+'/','native/'+module+'/')):
                 raise ValueError(path)
             rows = []
         elif line.startswith('            "'):
@@ -109,7 +156,7 @@ def link_controls(rows, data, binary):
         path = row['control'].split('#')[0]
         if row['area']=='toolbar' and row['detail']=='native':
             owners.setdefault((path.split('/')[1],row['command']),[]).append(row['control'])
-        elif (row['area']=='toolbar' and row['detail']=='other') or (
+        elif row['kind']=='XmPushButtonGadget' or (row['area']=='toolbar' and row['detail']=='other') or (
                 row['area']=='popupmenu' and row['kind']=='item'):
             sources.setdefault(path,[]).append(row)
     for module,parent,path,records,packed in packed_records(data):
@@ -121,6 +168,8 @@ def link_controls(rows, data, binary):
             raise ValueError('changed popup commands '+path)
         for row in children:
             row['popup_buttons'] = owners[module,parent]
+            if row['command']=='.uno:ConditionalFormatConditionMenu':
+                owners[module,row['command']] = [row['control']]
 
 
 if __name__ == '__main__':

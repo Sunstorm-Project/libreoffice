@@ -35,6 +35,7 @@ static void draw_cell_text251(struct row_paint251 *paint,Widget w,XmFontList fon
         XmStringFree(label);
     }
 }
+#include "native-tree-marks251.inc"
 /* Defer until XmList finishes its own expose. A single pending redraw
    covers a batch of input, scrollbar and expose events. */
 static void paint_rows251(XtPointer data,XtIntervalId *id) {
@@ -51,8 +52,8 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
     int haveAttrs=0;
     b->artTimer=0;
     if(!w || !ops || !ops->art || !XtIsRealized(w) || !XtIsManaged(w)) return;
-    for(i=0;i<b->form->count;i++) if(b->form->widgets[i]==w) break;
-    if(i==b->form->count) return;
+    i=b->rowPlusOne-1;
+    if(!b->form || i<0 || i>=b->form->count || b->form->widgets[i]!=w) return;
     l=b->form->layout+i;
     XtVaGetValues(w,XmNtopItemPosition,&top,XmNitemCount,&count,XmNvisibleItemCount,&visible,
         XmNfontList,&fonts,XmNforeground,&paint.fg,XmNbackground,&paint.bg,
@@ -69,7 +70,7 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
         size=height>16?16:height;
         if(!size) continue;
         if(hit) {
-            prefix=hit->indent+4*((hit->toggle&1)+hit->branch);
+            prefix=hit->indent+4*((hit->toggle&1)+!!hit->branch);
             if(l->ncols) cell+=strlen(cell)+1;
             else cell+=prefix;
         }
@@ -77,10 +78,11 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
         for(j=0;j<cols;j++) {
             struct canvas251 *c;
             struct rowstyle251 style={0};
-            int dx=offset,align=0;
+            int dx=offset,align=0,mark=0;
             const char *text=cell;
             if(l->ncols) {
                 if(!cell) break;
+                mark=*cell&MARK_CELL251;
                 align=(*cell&15)?(*cell&15)-1:l->columns[j].align;
                 text=cell+1;
                 cell=text+strlen(text)+1;
@@ -88,6 +90,10 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
                 offset+=l->columns[j].measured;
             } else offset=width;
             if(!j && prefix && fonts) dx+=prefix_width251(fonts,hit->row,prefix);
+            if(mark && fonts) {
+                dx+=prefix_width251(fonts,text,4);
+                text+=4;
+            }
             style.width=offset-dx;style.height=height;style.rgb=-1;
             if(style.width<1) continue;
             style.selected=selected;
@@ -106,6 +112,8 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
             paint_at251(XtWindow(w),c,&attrs,0,0,c->width,c->height,x+dx,y+(height-c->height)/2,&cache);
             c->end(c->data);
         }
+        if(hit && fonts && (hit->branch || hit->toggle))
+            paint_marks251(&paint,w,l,fonts,hit,x,y,height,selected);
     }
 done:
     if(paint.gc) XFreeGC(display,paint.gc);
@@ -126,17 +134,65 @@ static void show_row_tip251(XtPointer data,XtIntervalId *id) {
     b->tipTimer=0;
     if(!w || !b->state || !b->state->tip || !XtIsRealized(w) ||
        !XQueryPointer(display,XtWindow(w),&root,&child,&rx,&ry,&x,&y,&mask)) return;
-    pos=XmListYToPos(w,y);
-    if(pos<1 || !(text=b->state->tip(b->state->artOwner,pos-1))) return;
+    if(mask&(Button1Mask|Button2Mask|Button3Mask)) return;
+    XtVaGetValues(w,XmNwidth,&width,XmNheight,&height,NULL);
+    if(x<0 || y<0 || x>=width || y>=height) return;
+    pos=b->watchingRows==2?tile_at251(tiles251(w),x,y)+1:
+        b->watchingRows==1?XmListYToPos(w,y):0;
+    if(b->form && b->rowPlusOne>0 && b->form->items[b->rowPlusOne-1].kind==TOOLS251) {
+        Widget item=child?XtWindowToWidget(display,child):NULL;
+        // Resolve the live widget only on dwell. An intervening remount
+        // or button insertion invalidates the original screen position.
+        if(!item || XtParent(item)!=w || !XtIsManaged(item) || XmIsRowColumn(item)) return;
+        XtVaGetValues(item,XmNuserData,&pos,NULL);
+        if(pos<=0 || pos>b->form->items[b->rowPlusOne-1].length) return;
+    }
+    text=b->state->tip(b->state->artOwner,pos>0?pos-1:-1);
+    if(!text || !*text) return;
     b->tipShell=XtVaCreatePopupShell("rowHelp",overrideShellWidgetClass,w,XtNallowShellResize,True,NULL);
     label=XtVaCreateManagedWidget("help",xmLabelWidgetClass,b->tipShell,NULL);
-    label251(label,text);
+    {
+        XmString caption=XmStringCreateLtoR((char *)text,XmFONTLIST_DEFAULT_TAG);
+        XtVaSetValues(label,XmNlabelString,caption,NULL);
+        XmStringFree(caption);
+    }
     XtVaGetValues(label,XmNwidth,&width,XmNheight,&height,NULL);
     if(rx+width>WidthOfScreen(XtScreen(w))) rx=WidthOfScreen(XtScreen(w))-width;
     ry+=18;
     if(ry+height>HeightOfScreen(XtScreen(w))) ry-=height+24;
     XtVaSetValues(b->tipShell,XtNx,rx<0?0:rx,XtNy,ry<0?0:ry,NULL);
     XtPopup(b->tipShell,XtGrabNone);
+}
+/* Ordinary controls need no list traversal or scrollbar observers. */
+static void help_input251(Widget w,XtPointer data,XEvent *ev,Boolean *dispatch) {
+    struct widget_binding251 *b=(struct widget_binding251*)data;
+    if(!b->state || b->watchingRows) return;
+    hide_row_tip251(b);
+    if(b->state->tip && (ev->type==EnterNotify || ev->type==MotionNotify))
+        b->tipTimer=XtAppAddTimeOut(ctx,600,show_row_tip251,data);
+}
+static void watch_help_control251(struct widget_binding251 *b,int want) {
+    EventMask events=EnterWindowMask|LeaveWindowMask|PointerMotionMask|
+        ButtonPressMask|KeyPressMask|StructureNotifyMask;
+    hide_row_tip251(b);
+    if(b->watchingHelp==!!want) return;
+    b->watchingHelp=!!want;
+    if(want) XtAddEventHandler(b->w,events,False,help_input251,(XtPointer)b);
+    else XtRemoveEventHandler(b->w,events,False,help_input251,(XtPointer)b);
+}
+/* Toolbar buttons own X windows. Listen on the buttons themselves to
+   catch sibling crossings and clicks. The toolbar owns one dwell timer
+   and all the child handlers have the lifetime of this Xt hierarchy. */
+static void watch_tool_items251(struct widget_binding251 *b) {
+    WidgetList children;
+    Cardinal n,i;
+    XtVaGetValues(b->w,XmNchildren,&children,XmNnumChildren,&n,NULL);
+    for(i=0;i<n;i++) {
+        Widget child=children[i];
+        if(!XtIsWidget(child) || XmIsRowColumn(child)) continue;
+        XtAddEventHandler(child,EnterWindowMask|LeaveWindowMask|PointerMotionMask|
+            ButtonPressMask|KeyPressMask|StructureNotifyMask,False,help_input251,(XtPointer)b);
+    }
 }
 static void queue_rows251(struct widget_binding251 *b) {
     if(b && b->state && b->state->art && !b->artTimer)
@@ -148,7 +204,7 @@ static void row_input251(Widget w,XtPointer data,XEvent *ev,Boolean *dispatch) {
     if(ev->type!=Expose) hide_row_tip251(b);
     if(ev->type==MotionNotify && !(ev->xmotion.state&Button1Mask)) {
         if(b->state->tip) b->tipTimer=XtAppAddTimeOut(ctx,600,show_row_tip251,data);
-    } else if(ev->type!=LeaveNotify) queue_rows251(b);
+    } else if(ev->type!=LeaveNotify && b->watchingRows!=2) queue_rows251(b);
 }
 static void row_scroll251(Widget w,XtPointer data,XtPointer call) {
     struct widget_binding251 *b=(struct widget_binding251 *)data;

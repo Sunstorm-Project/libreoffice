@@ -69,6 +69,8 @@ static Widget create_combo251(Widget parent,struct item251 *a,struct binding251 
         XtAddCallback(entry,XmNvalueChangedCallback,form_change251,(XtPointer)binding);
     }
     menu=XmCreatePulldownMenu(parent,"choices",NULL,0);
+    XtAddCallback(menu,XmNmapCallback,combo_popup251,(XtPointer)binding);
+    XtAddCallback(menu,XmNunmapCallback,combo_popup251,(XtPointer)binding);
     XtSetArg(args[0],XmNsubMenuId,menu);
     combo=XmCreateOptionMenu(parent,"selection",args,1);
     XtUnmanageChild(XmOptionLabelGadget(combo));
@@ -84,8 +86,15 @@ static void show_page251(struct form251 *f,int index) {
         int selected;
         if(f->items[i].kind!=PAGE251 || f->layout[i].parent!=index) continue;
         selected=f->layout[i].value==f->layout[index].value;
-        if(selected) XtManageChild(f->widgets[i]); else XtUnmanageChild(f->widgets[i]);
+        if(selected!=!!XtIsManaged(f->widgets[i])) {
+            if(selected) XtManageChild(f->widgets[i]); else XtUnmanageChild(f->widgets[i]);
+        }
         XtVaGetValues(f->widgets[i],XmNuserData,&tab,NULL);
-        if(tab) XmToggleButtonSetState(tab,selected,False);
+        if(tab) {
+            if(!!XtIsSensitive(tab)!=!!f->items[i].enabled)
+                XtSetSensitive(tab,f->items[i].enabled);
+            if(!!XmToggleButtonGetState(tab)!=selected)
+                XmToggleButtonSetState(tab,selected,False);
+        }
     }
 }

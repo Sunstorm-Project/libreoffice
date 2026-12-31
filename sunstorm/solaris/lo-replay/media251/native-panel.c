@@ -31,11 +31,13 @@ static int tracePointer251;
 /* Motif selects key events again when it updates gadget handlers. Route
    both halves of a keystroke to the editor connection without translating
    the keycode or running a second set of toolbar bindings. */
+#include "native-tool-help251.inc"
 static void toolbar_key251(Widget w,XtPointer target,XEvent *event,Boolean *dispatch) {
     XEvent copy;
     Window parent=(Window)target;
     (void)w;
     if(event->type!=KeyPress && event->type!=KeyRelease) return;
+    hide_help251();
     *dispatch=False;
     copy=*event;
     copy.xkey.window=parent;
@@ -46,6 +48,7 @@ static void toolbar_key251(Widget w,XtPointer target,XEvent *event,Boolean *disp
     XFlush(display);
 }
 static void toolbar_keys251(Widget board,Widget shell,Window parent) {
+    watch_help251(board);
     XtInsertEventHandler(board,KeyPressMask|KeyReleaseMask,False,toolbar_key251,(XtPointer)parent,XtListHead);
     XtInsertEventHandler(shell,KeyPressMask|KeyReleaseMask,False,toolbar_key251,(XtPointer)parent,XtListHead);
 }
@@ -127,6 +130,8 @@ int native_start(void) {
     return display ? ConnectionNumber(display) : -1;
 }
 void native_stop(void) {
+    hide_help251();
+    native_help_wake251(0);
     native_cascade_wake251(0);
     while(scrolls) drop_scroll(&scrolls);
     finish_icons251();
@@ -166,6 +171,13 @@ void *native_create(unsigned width,void **menu,void **tools) {
 }
 /* Read the current Motif dimensions on each layout. The scratch space
    belongs to this invocation, including when Xt re-enters a callback. */
+__attribute__((visibility("hidden")))
+void native_tool_state251(void *button,int enabled,int down) {
+    Widget w=(Widget)button;
+    if(XtIsSensitive(w)!=!!enabled) XtSetSensitive(w,enabled?True:False);
+    if(XmIsToggleButtonGadget(w) && !!XmToggleButtonGadgetGetState(w)!=!!down)
+        XmToggleButtonGadgetSetState(w,down?True:False,False);
+}
 struct toolbar_layout251 {
     WidgetList kids;
     Cardinal count;
@@ -232,6 +244,10 @@ static void drop_tools251(Widget w,XtPointer data,XtPointer unused) {
 static void run_tool251(Widget w,XtPointer data,XtPointer unused) {
     struct toolbar251 *t=NULL;
     XtVaGetValues(XtParent(w),XmNuserData,&t,NULL);
+    /* Xt toggles before notification. The editor owns the value, including
+       radio commands and operations rejected by a protected document. */
+    if(XmIsToggleButtonGadget(w))
+        XmToggleButtonGadgetSetState(w,!XmToggleButtonGadgetGetState(w),False);
     if(t) native_command251(t->owner,(const char*)data,w);
 }
 __attribute__((visibility("hidden")))
@@ -244,20 +260,22 @@ void *native_tools251(Widget parent,void *owner) {
     t->palette=acquire_palette251(parent);
     return t->palette ? t : NULL;
 }
-int native_tool(void *handle,const char *label,int boundary,int id,const char *command) {
+void *native_tool(void *handle,const char *label,int boundary,int id,const char *command,int toggle) {
     struct toolbar251 *t=(struct toolbar251*)handle;
     Pixmap pix=icon251(t->palette,id);
     XmString text;
     Widget w;
     if(!pix) return 0;
     text=XmStringCreateLocalized((char*)label);
-    w=XtVaCreateWidget("tool",xmPushButtonGadgetClass,t->parent,
+    w=XtVaCreateWidget("tool",toggle?xmToggleButtonGadgetClass:xmPushButtonGadgetClass,t->parent,
         XmNlabelType,XmPIXMAP,XmNlabelPixmap,pix,
         XmNuserData,(XtPointer)(long)boundary,XmNlabelString,text,
         XmNmarginWidth,3,XmNmarginHeight,1,XmNhighlightThickness,1,NULL);
     XmStringFree(text);
-    XtAddCallback(w,XmNactivateCallback,run_tool251,(XtPointer)command);
-    return 1;
+    if(toggle) XtVaSetValues(w,XmNindicatorOn,False,XmNfillOnSelect,True,
+                             XmNselectPixmap,pix,XmNspacing,0,NULL);
+    XtAddCallback(w,toggle?XmNvalueChangedCallback:XmNactivateCallback,run_tool251,(XtPointer)command);
+    return w;
 }
 int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
     struct toolbar_layout251 layout;
@@ -412,8 +430,25 @@ static void populate_tools251(void *data,void *target) {
         ++count;
         row=label+strlen(label)+1;
     }
-    if(count>18) XtVaSetValues(pane,XmNpacking,XmPACK_COLUMN,
-                               XmNnumColumns,1+(count-1)/18,NULL);
+    /* Let Motif measure the active CDE font and separator heights.
+       Keep related rows together when one column fits the screen. */
+    if(count>1) {
+        Cardinal i,n=0;
+        WidgetList children=NULL;
+        unsigned height=0;
+        int usable=HeightOfScreen(XtScreen(pane))-32;
+        XtVaGetValues(pane,XmNchildren,&children,XmNnumChildren,&n,NULL);
+        for(i=0;i<n;++i) {
+            Dimension h=0;
+            XtVaGetValues(children[i],XmNheight,&h,NULL);
+            height+=h;
+        }
+        if(usable>0 && height>(unsigned)usable) {
+            int columns=1+(height-1)/usable;
+            XtVaSetValues(pane,XmNpacking,XmPACK_COLUMN,
+                          XmNnumColumns,columns<count?columns:count,NULL);
+        }
+    }
 }
 __attribute__((visibility("hidden")))
 int native_palette251(void *anchor,const char *rows,const char **selected) {

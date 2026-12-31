@@ -33,6 +33,10 @@ using Position=short;
 using Dimension=unsigned short;
 struct Node;
 using Widget=Node*;
+using WidgetList=Widget*;
+using Cardinal=unsigned;
+#define HeightOfScreen(s) 410
+#define XmNnumChildren 0
 struct Node {
     std::string caption;
     const char *value;
@@ -51,6 +55,13 @@ static Node anchor;
 #define XtAddCallback(w,k,fn,ptr) do { (w)->callback=fn; (w)->closure=ptr; } while(0)
 #define XtVaSetValues(w,k,p,k2,num,end) (columns=(num))
 #define XtVaGetValues(w,key,...) get(w,__VA_ARGS__)
+static void get(Widget,WidgetList* children,int,Cardinal* n,...) {
+    static std::vector<Widget> widgets;
+    widgets.clear();
+    for(auto& node:nodes) widgets.push_back(&node);
+    *children=widgets.data();*n=widgets.size();
+}
+static void get(Widget,Dimension* out,...) { *out=21; }
 static void get(Widget w,const char** out,...) { *out=w->value; }
 static void get(Widget w,Position* x,int,Position* y,int,Dimension* h,...) {
     assert(w==&anchor); *x=42; *y=53; *h=14;
@@ -93,7 +104,7 @@ int main() {
 '''
 total = 0
 for module,(_,buttons) in table['FAMILIES'].items():
-    for name in buttons.split():
+    for name in buttons.split()+list(table['PRESETS'][module]):
         code += '    exercise('+module+'Tools,u".uno:'+name+'");\n'
 for module,parent,path,entries,packed in table['packed_records'](data):
     if not entries or packed not in binary:

@@ -1,6 +1,46 @@
 
 #include <Xm/ScrolledW.h>
 #include <Xm/PanedW.h>
+#include "native-split251.inc"
+#include "native-managed-view251.inc"
+static int expand_row251(Widget work,int expanded) {
+    Widget toggle=XtNameToWidget(XtParent(work),"expand");
+    if(!toggle) return 0;
+    if(!!XmToggleButtonGetState(toggle)!=!!expanded)
+        XmToggleButtonSetState(toggle,expanded,False);
+    if(!!XtIsManaged(work)!=!!expanded) {
+        if(expanded) XtManageChild(work); else XtUnmanageChild(work);
+    }
+    return 1;
+}
+static int sensitive_row251(struct form251 *f,int i) {
+    struct item251 *a=&f->items[i];
+    Widget w=f->widgets[i],host=w,tab=NULL;
+    int enabled=a->enabled;
+    if(!w) return 0;
+    switch(a->kind) {
+    case SPIN251: host=XtParent(XtParent(w));break;
+    case EXPAND251: case MULTILINE251: host=XtParent(w);break;
+    case VIEW251:
+        if(f->layout[i].value==VIEW_FILL_CANVAS251 || f->layout[i].value==VIEW_CONTENT251) break;
+        host=XtParent(w);
+        if(f->layout[i].value!=VIEW_MANAGED251 && f->layout[i].value!=VIEW_MANAGED_CANVAS251 &&
+           !XmIsScrolledWindow(host)) host=XtParent(host);
+        break;
+    case PAGE251:
+        XtVaGetValues(w,XmNuserData,&tab,NULL);
+        if(tab) XtSetSensitive(tab,enabled);
+        break;
+    case COMBO251:
+        if(XmIsTextField(w)) host=XtParent(w);
+        else enabled=enabled && a->length>0;
+        break;
+    }
+    if(!host) return 0;
+    if(host!=w) XtSetSensitive(host,enabled);
+    XtSetSensitive(w,enabled);
+    return 1;
+}
 static Widget layout_widget251(Widget parent,struct item251 *a,struct layout251 *l,
                                struct binding251 *binding) {
     Widget w,outer;
@@ -26,20 +66,26 @@ static Widget layout_widget251(Widget parent,struct item251 *a,struct layout251 
                 XmNuserData,outer,XmNorientation,XmVERTICAL,NULL);
             break;
         case SPLIT251:
-            /* Solaris Motif 1.2 PanedWindow stacks children vertically.
-               Pack horizontal panes side by side at their natural widths. */
+            /* Motif 1.2 only supports vertical XmPanedWindow. The
+               horizontal variant uses two XmForm attachments and a sash. */
             if(l->vertical)
                 w=XtVaCreateManagedWidget("split",xmPanedWindowWidgetClass,parent,NULL);
             else
-                w=XtVaCreateManagedWidget("split",xmRowColumnWidgetClass,parent,
-                    XmNorientation,XmHORIZONTAL,XmNpacking,XmPACK_TIGHT,NULL);
+                w=XtVaCreateManagedWidget("split",xmFormWidgetClass,parent,
+                    XmNfractionBase,1000,XmNresizePolicy,XmRESIZE_NONE,NULL);
             break;
         case PANE251:
-            w=XtVaCreateManagedWidget("pane",xmRowColumnWidgetClass,parent,
+            w=XtVaCreateWidget("pane",xmRowColumnWidgetClass,parent,
                 XmNorientation,XmVERTICAL,NULL);
+            if(l->vertical) XtManageChild(w);
             if(l->value>0) XtVaSetValues(w,l->vertical?XmNheight:XmNwidth,l->value,NULL);
             break;
         case VIEW251:
+            if(l->value==VIEW_MANAGED251 || l->value==VIEW_MANAGED_CANVAS251) {
+                w=make_view251(parent,l,binding);
+                XtSetSensitive(XtParent(w),a->enabled);
+                break;
+            }
             if(l->value==VIEW_FILL_CANVAS251) {
                 /* An automatic scroller would keep the work area at its
                    requested minimum even as the surrounding grid grows. */

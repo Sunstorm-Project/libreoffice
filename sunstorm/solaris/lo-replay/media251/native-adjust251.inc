@@ -5,8 +5,8 @@ static Widget find_bar251(Widget w,int axis) {
     if(w) XtVaGetValues(w,axis?XmNverticalScrollBar:XmNhorizontalScrollBar,&bar,NULL);
     return bar;
 }
-static int adjust251(Widget w,struct adjustment251 *a,int axis,int write) {
-    Widget bar=find_bar251(w,axis);
+static int adjust251(Widget w,struct adjustment251 *a,int axis,int write,struct managed_view251 *view) {
+    Widget bar=view?view->bar[axis]:find_bar251(w,axis);
     int lower,upper,val,page,step,jump,old=0;
     Dimension thick=0;
     if(!bar || !a) return 0;
@@ -46,6 +46,10 @@ static int adjust251(Widget w,struct adjustment251 *a,int axis,int write) {
     }
     a->value=val;a->upper=upper;a->page=page;a->step=step;a->jump=jump;a->thickness=thick;
     /* Notify last. A value-change handler may close the entire dialog. */
-    if(write) XmScrollBarSetValues(bar,val,page,step,jump,old!=val);
+    if(view && write) {
+        view->last[axis]=val;
+        XmScrollBarSetValues(bar,val,page,step,jump,False);
+        manage_axis251(view,axis);
+    } else if(write) XmScrollBarSetValues(bar,val,page,step,jump,old!=val);
     return 1;
 }

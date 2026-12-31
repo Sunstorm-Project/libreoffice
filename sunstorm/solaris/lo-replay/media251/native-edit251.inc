@@ -11,16 +11,17 @@ static int edit_op251(struct widget_binding251 *b,int operation) {
         XtVaSetValues(w,XmNeditable,e->editable,XmNcolumns,e->columns,
                       XmNmaxLength,e->limit>0?e->limit:2147483647,NULL);
         return 1;
-    case MASK251: {
-        int i;
-        if(multi || !e->value) return 0;
-        for(i=0;i<b->form->count;i++) if(b->form->widgets[i]==w) break;
-        if(i==b->form->count) return 0;
-        b->form->items[i].text=e->value;
-        return edit_op251(b,WRITETEXT251);
-    }
+    case MASK251:
+        if(multi) return 0;
+        /* fall through */
     case WRITETEXT251:
-        if(!e->value) return 0;
+        if(!e->value || !b->form) return 0;
+        if(b->rowPlusOne>0 && b->rowPlusOne<=b->form->count) {
+            struct item251 *a=b->form->items+b->rowPlusOne-1;
+            if(a->kind==COMBO251) a->select_all&=~COMBO_TEXT251;
+            else if(a->kind==FIELD251 || a->kind==SPIN251 || a->kind==MULTILINE251)
+                a->text=e->value;
+        }
         saved=b->form->updating;
         b->form->updating=1;
         if(multi) XmTextSetString(w,(char *)e->value);

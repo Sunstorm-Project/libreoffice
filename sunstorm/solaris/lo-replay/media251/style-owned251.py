@@ -59,8 +59,7 @@ if k=='Frame':
     }
     void set_label(const OUString& value) override {
         auto& title=part.frameTitle?*part.frameTitle:part;
-        title.text=value;
-        title.dirtyText=true;
+        model->label251(title,value);
     }''')
 if k in ('Label','Entry','SpinButton','FormattedSpinButton','TextView'):
     body.append('''void set_font_color(const Color& color) override {

@@ -1,11 +1,4 @@
-Hierarchy251& hierarchy251() {
-    if(!part.tree) {
-        part.tree=std::make_unique<Hierarchy251>();
-        part.tree->nodes.resize(keys.size());
-        part.optionsChanged=true;
-    }
-    return *part.tree;
-}
+Hierarchy251& hierarchy251() {return itemTree251();}
 int checkRow251(const TreeIter& it) const {
     int i=pos251(it);
     if(i<0) fail251(model->file,part.id,"invalid tree iterator");
@@ -49,7 +42,7 @@ bool do_iter_children(TreeIter& it) const override {
 }
 void do_set_children_on_demand(const TreeIter& it,bool lazy) override {
     auto& h=hierarchy251();auto& row=h.nodes[checkRow251(it)];
-    row.lazy=lazy;if(lazy) row.open=false;part.optionsChanged=true;
+    row.lazy=lazy;if(lazy) row.open=false;part.invalidateOptions251();
 }
 bool get_children_on_demand(const TreeIter& it) const override {
     return part.tree && part.tree->nodes[checkRow251(it)].lazy;
@@ -70,9 +63,9 @@ int get_iter_depth(const TreeIter& it) const override {
 }
 void set_extra_row_indent(const TreeIter& it,int levels) override {
     hierarchy251().nodes[checkRow251(it)].indent=std::clamp(levels,0,255);
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
-void set_show_expanders(bool show) override {hierarchy251().expanders=show;part.optionsChanged=true;}
+void set_show_expanders(bool show) override {hierarchy251().expanders=show;part.invalidateOptions251();}
 bool get_row_expanded(const TreeIter& it) const override {
     return part.tree && part.tree->nodes[checkRow251(it)].open;
 }
@@ -81,21 +74,24 @@ void expand_row(const TreeIter& it) override {
     if(!part.tree || !part.tree->branch(i) || part.tree->nodes[i].open) return;
     bool lazy=part.tree->nodes[i].lazy;
     part.tree->nodes[i].lazy=false;
+    auto token=life251();
     bool allow=signal_expanding(it);
+    if(token.expired()) return;
     i=pos251(it);
     if(i<0 || !part.tree) return;
     if(!allow) part.tree->nodes[i].lazy=lazy;
     else part.tree->nodes[i].open=part.tree->branch(i);
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 void collapse_row(const TreeIter& it) override {
-    if(!get_row_expanded(it) || !signal_collapsing(it)) return;
+    auto token=life251();
+    if(!get_row_expanded(it) || !signal_collapsing(it) || token.expired()) return;
     int i=pos251(it);
     if(i<0 || !part.tree) return;
     part.tree->nodes[i].open=false;
     for(auto* index:{&part.choice,&cursor})
         if((index!=&part.choice || !multi251()) && *index>i && *index<part.tree->end(i)) *index=i;
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 void do_scroll_to_row(const TreeIter& it) override {
     if(part.tree) {
@@ -125,12 +121,12 @@ void move_subtree(TreeIter& it,const TreeIter* newParent,int position) override 
     rotate(h.nodes);rotate(keys);rotate(part.options);
     if(selected) part.choice=pos251(*selected);
     if(current) cursor=pos251(*current);
-    part.optionsChanged=true;resort251();
+    part.invalidateOptions251();resort251();
 }
 void enable_toggle_buttons(ColumnToggleType type) override {
     auto& h=hierarchy251();
     h.radio=type==ColumnToggleType::Radio;h.toggle=true;
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 void set_clicks_to_toggle(int clicks) override {
     if(clicks<0 || clicks>2) fail251(model->file,part.id,__func__);
@@ -148,7 +144,7 @@ void set_toggle(const TreeIter& it,TriState state,int col) override {
         cell.toggle=true;
         cell.state=state;
     }
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 TriState get_toggle(const TreeIter& it,int col) const override {
     if(!part.tree) return TRISTATE_INDET;
@@ -187,9 +183,15 @@ void treeEvent251(const TreeIter& it,int action) {
             return;
         }
     }
-    if(action==0) {signal_selection_changed();return;}
-    if(action==5 && !h.branch(index)) {signal_item_activated(it);return;}
-    if(action==1 || (action!=2 && node.open)) collapse_row(it);
+    if(action==0 || action==6) {signal_selection_changed();return;}
+    if(action==5) {
+        auto token=life251();
+        if(signal_item_activated(it) || token.expired()) return;
+        // The activation handler can delete, reorder or replace the row.
+        index=pos251(it);
+        if(index<0 || !part.tree || !part.tree->branch(index)) return;
+    }
+    if(action==1 || (action!=2 && part.tree->nodes[index].open)) collapse_row(it);
     else expand_row(it);
 }
 

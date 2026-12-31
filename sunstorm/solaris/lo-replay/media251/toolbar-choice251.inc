@@ -10,17 +10,21 @@
 #include <com/sun/star/awt/XWindowPeer.hpp>
 #include <com/sun/star/beans/XPropertySet.hpp>
 #include <com/sun/star/container/XNameAccess.hpp>
-#include <com/sun/star/frame/Desktop.hpp>
 #include <com/sun/star/frame/XFrame.hpp>
 #include <com/sun/star/frame/XController.hpp>
 #include <com/sun/star/frame/XModel.hpp>
 #include <com/sun/star/style/XStyleFamiliesSupplier.hpp>
 #include <svl/style.hxx>
+#include <com/sun/star/table/BorderLine2.hpp>
+#include <com/sun/star/table/BorderLineStyle.hpp>
+#include <com/sun/star/drawing/LineStyle.hpp>
+#include <com/sun/star/drawing/FillStyle.hpp>
+#include <com/sun/star/drawing/PolyPolygonBezierCoords.hpp>
 
 // Private UNO sequence metadata, never a plugin API.
 asm(".hidden _ZN3com3sun4star3uno8SequenceINS1_3awt14FontDescriptorEE7s_pTypeE");
 
-extern "C" int sst251_form_v32(unsigned long,const char*,item251*,int,int,int,int,
+extern "C" int sst251_form_v33(unsigned long,const char*,item251*,int,int,int,int,
                                change251,void*,layout251*);
 
 namespace {
@@ -65,6 +69,21 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             ".uno:BasicShapes.frame\000Frame\000"
             ".uno:BasicShapes.ring\000Ring\000"
             "|.uno:BasicShapes.sinusoid\000Sinusoid\000";
+        if(url==u".uno:LineSpacing") return // native/swriter/LineSpacing
+            ".uno:SpacePara1\000Single\000"
+            ".uno:SpacePara115\0001.15 lines\000"
+            ".uno:SpacePara15\0001.5 lines\000"
+            ".uno:SpacePara2\000Double\000"
+            ".uno:ParagraphDialog\000Paragraph...\000";
+        if(url==u".uno:InsertTable") return // native/swriter/InsertTable
+            "@table2x2\0002 columns by 2 rows\000"
+            "@table2x3\0002 columns by 3 rows\000"
+            "@table3x2\0003 columns by 2 rows\000"
+            "@table3x3\0003 columns by 3 rows\000"
+            "@table4x3\0004 columns by 3 rows\000"
+            "@table4x4\0004 columns by 4 rows\000"
+            "@table5x5\0005 columns by 5 rows\000"
+            ".uno:InsertTable\000Insert Table...\000";
     }
     if(tools==scalcTools) {
         if(url==u".uno:RowOperations") return // modules/scalc/popupmenu/row_operations.xml
@@ -101,6 +120,53 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             ".uno:FillSeries\000Fill Series...\000"
             ".uno:RandomNumberGeneratorDialog\000Fill Random Number...\000"
             "|.uno:FreezePanesColumn\000Freeze First Column\000";
+        if(url==u".uno:ConditionalFormatMenu") return // modules/scalc/popupmenu/conditional.xml
+            ".uno:ConditionalFormatConditionMenu\000Conditional Formatting: Condition\000"
+            ".uno:ColorScaleFormatDialog\000Conditional Formatting: Color Scale\000"
+            ".uno:DataBarFormatDialog\000Conditional Formatting: Data Bar\000"
+            ".uno:IconSetFormatDialog\000Conditional Formatting: Icon Set\000"
+            ".uno:CondDateFormatDialog\000Conditional Formatting: Date\000"
+            "|.uno:ConditionalFormatManagerDialog\000Manage...\000";
+        if(url==u".uno:ConditionalFormatConditionMenu") return // modules/scalc/popupmenu/conditional_easy.xml
+            ".uno:ConditionalFormatEasy?FormatRule:short=2\000Greater than...\000"
+            ".uno:ConditionalFormatEasy?FormatRule:short=1\000Less than...\000"
+            ".uno:ConditionalFormatEasy?FormatRule:short=0\000Equals...\000"
+            ".uno:ConditionalFormatEasy?FormatRule:short=6\000Between...\000"
+            ".uno:ConditionalFormatEasy?FormatRule:short=23\000Containing text...\000"
+            "|.uno:ConditionalFormatDialog\000Conditional Formatting: More Rules\000";
+        if(url==u".uno:SetBorderStyle") return // native/scalc/SetBorderStyle
+            "@border0\000No Borders\000"
+            "@border1\000Outer Borders\000"
+            "@border2\000All Borders\000"
+            "@border3\000Both Diagonals\000"
+            "@border4\000Left Border\000"
+            "@border5\000Right Border\000"
+            "@border6\000Top Border\000"
+            "@border7\000Bottom Border\000"
+            "@border8\000Diagonal Down\000"
+            "@border9\000Diagonal Up\000"
+            "@border10\000Top and Bottom\000"
+            "@border11\000Left and Right\000";
+        if(url==u".uno:LineStyle") return // native/scalc/LineStyle
+            "@stroke0\000None\000"
+            "@stroke1\000Solid\000"
+            "@stroke2\000Dotted\000"
+            "@stroke3\000Dashed\000"
+            "@stroke4\000Double\000"
+            "@stroke5\000Thin Thick Small Gap\000"
+            "@stroke6\000Thin Thick Medium Gap\000"
+            "@stroke7\000Thin Thick Large Gap\000"
+            "@stroke8\000Thick Thin Small Gap\000"
+            "@stroke9\000Thick Thin Medium Gap\000"
+            "@stroke10\000Thick Thin Large Gap\000"
+            "@stroke11\000Embossed\000"
+            "@stroke12\000Engraved\000"
+            "@stroke13\000Outset\000"
+            "@stroke14\000Inset\000"
+            "@stroke15\000Fine Dashed\000"
+            "@stroke16\000Double Thin\000"
+            "@stroke17\000Dash Dot\000"
+            "@stroke18\000Dash Dot Dot\000";
     }
     if(tools==sdrawTools) {
         if(url==u".uno:BasicShapes") return // modules/sdraw/toolbar/basicshapes.xml
@@ -301,10 +367,143 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             ".uno:DistributeVertCenter\000Distribute Vertically Center\000"
             ".uno:DistributeVertDistance\000Distribute Vertically Spacing\000"
             ".uno:DistributeVertBottom\000Distribute Vertically Bottom\000";
+        if(url==u".uno:XLineStyle") return // native/sdraw/XLineStyle
+            "@line0\000No Line\000"
+            "@line1\000Solid\000"
+            "@line2\000Dashed\000"
+            "@dashList\000Dash Pattern...\000"
+            ".uno:FormatLine\000Line Properties...\000";
+        if(url==u".uno:LineEndStyle") return // native/sdraw/LineEndStyle
+            "@startList\000Start Marker...\000"
+            "@endList\000End Marker...\000"
+            "@removeStart\000Remove Start Marker\000"
+            "@removeEnd\000Remove End Marker\000"
+            ".uno:FormatLine\000Line and Arrow Styles...\000";
+        if(url==u".uno:FillStyle") return // native/sdraw/FillStyle
+            "@fill0\000None\000"
+            "@fill1\000Solid\000"
+            "@fill2\000Gradient\000"
+            "@fill3\000Hatch\000"
+            "@fill4\000Bitmap\000"
+            ".uno:FormatArea\000Area Properties...\000";
     }
     return nullptr;
 }
 // End generated palette records
+
+// Keep a frame and controller only for the duration of a click. A
+// nested Xt loop or a dispatch can rebuild the panel or change its view.
+struct ToolbarTarget251 {
+    Menu* root;
+    void *key=nullptr,*shell=nullptr;
+    unsigned long parent=0;
+    ToolbarSource251 source=nullptr;
+    ToolbarFrame251 frame;
+    css::uno::Reference<css::frame::XController> controller;
+
+    explicit ToolbarTarget251(Menu* menu):root(menu) {
+        for(const auto& p:panels) if(p.root==root) {
+            key=p.key;shell=p.shell;source=p.source;parent=p.parent;
+            break;
+        }
+        if(source) frame=source(key,nullptr);
+        if(frame.is()) controller=frame->getController();
+    }
+    bool current(LineCatalog251* request=nullptr) const {
+        if(!controller.is() || root->isDisposed()) return false;
+        for(const auto& p:panels) if(p.key==key && p.shell==shell && p.root==root)
+            return source(key,request)==frame && frame->getController()==controller;
+        return false;
+    }
+    bool dispatch(const OUString& url,const css::uno::Sequence<css::beans::PropertyValue>& args) const {
+        return current() && comphelper::dispatchCommand(url,frame,args);
+    }
+};
+
+// Use the same property types as the stock toolbar controllers. Keep the
+// menu tokens private so malformed records never become dispatch URLs.
+static bool preset251(const ToolbarTarget251& target,const OUString& url,const OUString& token) {
+    using namespace css;
+    auto send=[&](const OUString& cmd,const OUString& key,const auto& value) {
+        uno::Sequence<beans::PropertyValue> args(1);
+        auto* arg=args.getArray();
+        arg->Name=key;
+        arg->Value<<=value;
+        return target.dispatch(cmd,args);
+    };
+    auto index=[&](const OUString& prefix,int limit) {
+        if(!token.startsWith(prefix)) return -1;
+        auto suffix=token.copy(prefix.getLength());
+        int i=suffix.toInt32();
+        return i>=0 && i<limit && suffix==OUString::number(i) ? i : -1;
+    };
+    if(url==u".uno:InsertTable") {
+        if(!token.startsWith(u"@table") || token.getLength()!=9 || token[7]!='x' ||
+           token[6]<'1' || token[6]>'9' || token[8]<'1' || token[8]>'9') return false;
+        uno::Sequence<beans::PropertyValue> args(2);
+        auto* p=args.getArray();
+        p[0].Name=u"Columns"_ustr;p[0].Value<<=sal_Int16(token[6]-'0');
+        p[1].Name=u"Rows"_ustr;p[1].Value<<=sal_Int16(token[8]-'0');
+        return target.dispatch(url,args);
+    }
+    if(url==u".uno:XLineStyle") {
+        const drawing::LineStyle styles[]={drawing::LineStyle_NONE,drawing::LineStyle_SOLID,
+                                           drawing::LineStyle_DASH};
+        int i=index(u"@line"_ustr,3);
+        return i>=0 && send(url,u"XLineStyle"_ustr,styles[i]);
+    }
+    if(url==u".uno:FillStyle") {
+        const drawing::FillStyle styles[]={drawing::FillStyle_NONE,drawing::FillStyle_SOLID,
+            drawing::FillStyle_GRADIENT,drawing::FillStyle_HATCH,drawing::FillStyle_BITMAP};
+        int i=index(u"@fill"_ustr,5);
+        return i>=0 && send(url,u"FillStyle"_ustr,styles[i]);
+    }
+    if(url==u".uno:LineEndStyle") {
+        if(token!=u"@removeStart" && token!=u"@removeEnd") return false;
+        return send(url,token==u"@removeStart"?u"LineStart"_ustr:u"LineEnd"_ustr,
+                    drawing::PolyPolygonBezierCoords());
+    }
+    // Calc consumes twips for these slots. Thin is 0.75 pt and diagonal
+    // hairlines are 0.05 pt. An empty line has NONE, not style zero.
+    auto line=[](sal_Int16 style,sal_Int16 width) {
+        return table::BorderLine2(0,0,width,0,style,width);
+    };
+    const auto empty=line(table::BorderLineStyle::NONE,0);
+    if(url==u".uno:LineStyle") {
+        int i=index(u"@stroke"_ustr,19);
+        return i>=0 && send(url,u"LineStyle"_ustr, i==0 ? empty : line(sal_Int16(i-1),15));
+    }
+    if(url!=u".uno:SetBorderStyle") return false;
+    int i=index(u"@border"_ustr,12);
+    if(i<0) return false;
+    // As in DispatchBorders in svx/source/tbxctrls/tbcontrl.cxx, clear
+    // both independent diagonals on None. Do not touch them for a side.
+    if(i==0 || i==3 || i==8 || i==9) {
+        auto diagonal=i==0?empty:line(table::BorderLineStyle::SOLID,1);
+        if(i!=9 && !send(u".uno:BorderTLBR"_ustr,u"BorderTLBR"_ustr,diagonal)) return false;
+        if(i!=8 && !send(u".uno:BorderBLTR"_ustr,u"BorderBLTR"_ustr,diagonal)) return false;
+        if(i!=0) return true;
+    }
+    // SvxBoxInfoItemValidFlags, in the order used by the Calc popup.
+    constexpr int top=1,bottom=2,left=4,right=8,horizontal=16,vertical=32,distance=64;
+    constexpr int masks[]={63,15,63,0,left,right,top,bottom,0,0,top|bottom,left|right};
+    int valid=masks[i];
+    auto edge=[&](int side) {
+        return uno::Any(i && (valid&side) ? line(table::BorderLineStyle::SOLID,15) : empty);
+    };
+    // SvxBoxItem and SvxBoxInfoItem QueryValue use ordered heterogeneous
+    // sequences. The validity mask leaves unrequested edges unchanged.
+    uno::Any zero(sal_Int32(0));
+    uno::Sequence<uno::Any> outer{edge(left),edge(right),edge(bottom),edge(top),
+                                   zero,zero,zero,zero,zero};
+    uno::Sequence<uno::Any> inner{edge(horizontal),edge(vertical),uno::Any(sal_Int16(0)),
+                                   uno::Any(sal_Int16(valid|distance)),zero};
+    uno::Sequence<beans::PropertyValue> args(2);
+    auto* values=args.getArray();
+    values[0].Name=u"OuterBorder"_ustr;values[0].Value<<=outer;
+    values[1].Name=u"InnerBorder"_ustr;values[1].Value<<=inner;
+    return target.dispatch(url,args);
+}
 
 struct ToolbarChoice251 {
     item251 rows[5]{};
@@ -415,11 +614,12 @@ struct ToolbarChoice251 {
         layout[apply].ops=&action;
         rows[apply]={ACTION251,0,0,0,"Apply",0};
         rows[apply+1]={ACTION251,1,0,0,"Cancel",0};
-        return sst251_form_v32(parent,title,rows,apply,apply+2,apply,apply+1,changed,this,layout);
+        return sst251_form_v33(parent,title,rows,apply,apply+2,apply,apply+1,changed,this,layout);
     }
 };
 
 static const char* documentColor251(const OUString& command) {
+    if(command==u".uno:Color" || command==u".uno:FontColor") return "Text Color";
     if(command==u".uno:CharBackColor") return "Highlight Color";
     if(command==u".uno:BackgroundColor") return "Background Color";
     if(command==u".uno:FrameLineColor") return "Border Color";
@@ -428,17 +628,49 @@ static const char* documentColor251(const OUString& command) {
     return nullptr;
 }
 
-static bool toolbarChoice251(Menu* root,const OUString& command,const char* colorTitle) {
+static bool lineChoice251(const ToolbarTarget251& target,const OUString& token) {
     using namespace css;
-    unsigned long parent=0;
-    for(const auto& panel:panels)
-        if(panel.root==root) { parent=panel.parent; break; }
-    if(!parent) return false;
-    auto desktop=frame::Desktop::create(comphelper::getProcessComponentContext());
-    auto frame=desktop->getActiveFrame();
-    if(!frame.is()) return false;
-    auto controller=frame->getController();
-    if(!controller.is()) return false;
+    using Kind=LineCatalog251::Kind;
+    LineCatalog251 query{};
+    const char* title;
+    if(token==u"@dashList") {query.kind=Kind::Dash;title="Dash Pattern";}
+    else if(token==u"@startList") {query.kind=Kind::Start;title="Start Marker";}
+    else if(token==u"@endList") {query.kind=Kind::End;title="End Marker";}
+    else return false;
+    if(!target.current(&query)) return false;
+    auto& names=query.names;
+    std::sort(names.begin(),names.end());
+    ToolbarChoice251 choice;
+    int result=choice.run(target.parent,title,names);
+    if(result==choice.apply+1) return true;
+    if(result!=choice.apply || !choice.rows[choice.apply].enabled) return false;
+    int index=choice.rows[2].checked;
+    if(index<0 || size_t(index)>=names.size()) return false;
+    query.selected=names[index];
+    if(!target.current(&query)) return false;
+    uno::Sequence<beans::PropertyValue> args(1);
+    auto& prop=args.getArray()[0];
+    prop.Value=query.value;
+    if(query.kind!=Kind::Dash) {
+        prop.Name=query.kind==Kind::Start?u"LineStart"_ustr:u"LineEnd"_ustr;
+        return target.dispatch(u".uno:LineEndStyle"_ustr,args);
+    }
+    // Preserve SvxLineBox's ordering. The dash determines its cap and
+    // both must be set before the actual line style changes.
+    prop.Name=u"LineDash"_ustr;
+    if(!target.dispatch(u".uno:LineDash"_ustr,args)) return false;
+    args.getArray()[0].Name=u"LineCap"_ustr;
+    args.getArray()[0].Value=query.cap;
+    if(!target.dispatch(u".uno:LineCap"_ustr,args)) return false;
+    return preset251(target,u".uno:XLineStyle"_ustr,u"@line2"_ustr);
+}
+
+static bool toolbarChoice251(const ToolbarTarget251& target,const OUString& command,const char* colorTitle) {
+    using namespace css;
+    auto parent=target.parent;
+    const auto& frame=target.frame;
+    const auto& controller=target.controller;
+    if(!target.current()) return false;
     const bool size=command==u".uno:FontHeight";
     const bool style=command==u".uno:StyleApply";
     const bool width=command==u".uno:LineWidth";
@@ -484,8 +716,7 @@ static bool toolbarChoice251(Menu* root,const OUString& command,const char* colo
     }
     int result=choice.run(parent,title,names);
     if(result==choice.apply+1) return true;
-    if(result!=choice.apply || !choice.rows[choice.apply].enabled || root->isDisposed() ||
-       desktop->getActiveFrame()!=frame || frame->getController()!=controller) return false;
+    if(result!=choice.apply || !choice.rows[choice.apply].enabled || !target.current()) return false;
     uno::Sequence<beans::PropertyValue> args(style?2:1);
     auto* values=args.getArray();
     if(width || colorTitle) {
@@ -502,6 +733,6 @@ static bool toolbarChoice251(Menu* root,const OUString& command,const char* colo
             values[1].Value<<=static_cast<sal_Int16>(SfxStyleFamily::Para);
         }
     }
-    return comphelper::dispatchCommand(command,args);
+    return target.dispatch(command,args);
 }
 }

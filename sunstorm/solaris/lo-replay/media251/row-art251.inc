@@ -1,8 +1,9 @@
 Hierarchy251& itemTree251() {
     if(!part.tree) {
         part.tree=std::make_unique<Hierarchy251>();
+        part.tree->expanders=!(part.layout.count&LIST_NO_EXPANDERS251);
         part.tree->nodes.resize(keys.size());
-        part.optionsChanged=true;
+        part.invalidateOptions251();
     }
     return *part.tree;
 }
@@ -11,7 +12,7 @@ Hierarchy251::Decoration& decoration251(int i) {
     auto& tree=itemTree251();
     auto& node=tree.nodes[i];
     if(!node.decor) node.decor=std::make_shared<Hierarchy251::Decoration>();
-    tree.decorated=true;part.optionsChanged=true;
+    tree.decorated=true;part.invalidateOptions251();
     return *node.decor;
 }
 void rowImage251(int i,int col,const OUString& name,Bitmap image) {

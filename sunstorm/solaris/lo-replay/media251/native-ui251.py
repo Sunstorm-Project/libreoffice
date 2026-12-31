@@ -155,6 +155,7 @@ def overlay(lib, directory, files):
             s=replace(s,'// document closing button','''#include <dlfcn.h>
 #include <vcl/sysdata.hxx>
 #include <brdwin.hxx>
+#include "toolbar-source251.inc"
 // Query the model before its Motif pane is posted. No VCL popup exists.
 struct MenuVisibility251 : Menu {
     static bool visible(const Menu* menu, sal_uInt16 pos) {
@@ -163,15 +164,15 @@ struct MenuVisibility251 : Menu {
     }
 };
 static void native251(MenuBarWindow *w, MenuBar *bar) {
-    using Hook=int(*)(void*,MenuBar*,unsigned long,int,int,int,bool(*)(const Menu*,sal_uInt16));
+    using Hook=int(*)(void*,MenuBar*,unsigned long,int,int,int,bool(*)(const Menu*,sal_uInt16),ToolbarSource251,ListenTools251);
     static void *module=dlopen("libvclplug_genlo.so",RTLD_LAZY);
-    static Hook fn=module ? reinterpret_cast<Hook>(dlsym(module,"sst251_ui_v2")) : nullptr;
-    if (!fn) { fprintf(stderr,"missing sst251_ui_v2\\n"); return; }
-    if (!bar) { fn(w,nullptr,0,0,0,0,nullptr); return; }
+    static Hook fn=module ? reinterpret_cast<Hook>(dlsym(module,"sst251_ui_v3")) : nullptr;
+    if (!fn) { fprintf(stderr,"missing sst251_ui_v3\\n"); return; }
+    if (!bar) { fn(w,nullptr,0,0,0,0,nullptr,toolbarSource251,listenTools251); return; }
     auto *sys=w->GetSystemData();
     if (!sys) { fprintf(stderr,"Motif: missing menu bar X11 system data\\n"); return; }
     auto p=w->OutputToScreenPixel(Point(0,0));
-    int height=fn(w,bar,sys->GetWindowHandle(w->ImplGetFrame()),p.X(),p.Y(),w->GetOutputSizePixel().Width(),MenuVisibility251::visible);
+    int height=fn(w,bar,sys->GetWindowHandle(w->ImplGetFrame()),p.X(),p.Y(),w->GetOutputSizePixel().Width(),MenuVisibility251::visible,toolbarSource251,listenTools251);
     if (height<=0 && w->GetOutputSizePixel().Width()>0 && bar->GetItemCount())
         fprintf(stderr,"Motif: cannot create menu bar and toolbars\\n");
     if (height>0 && height!=w->GetOutputSizePixel().Height()) {

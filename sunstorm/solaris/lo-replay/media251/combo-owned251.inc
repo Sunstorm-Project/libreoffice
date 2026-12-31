@@ -15,7 +15,7 @@ void do_insert(int pos,const OUString& text,const OUString* id,const OUString* i
         part.combo->art[pos]=std::move(s);
     }
     if(part.choice>=pos) ++part.choice;
-    part.dirtyState=true;part.optionsChanged=true;
+    part.dirtyState=true;part.invalidateOptions251();
 }
 void insert_vector(const std::vector<weld::ComboBoxEntry>& items,bool keep) override {
     if(!keep) clear();
@@ -23,7 +23,7 @@ void insert_vector(const std::vector<weld::ComboBoxEntry>& items,bool keep) over
 }
 void do_set_active(int i) override {
     if(part.edit) set_entry_text(get_text(i));
-    part.choice=valid(i)?i:-1;part.dirtyState=true;part.optionsChanged=true;
+    part.choice=valid(i)?i:-1;part.dirtyState=true;part.invalidateOptions251();
 }
 void do_set_active_id(const OUString& id) override {
     do_set_active(find_id(id));
@@ -32,7 +32,7 @@ int get_count() const override {return int(part.options.size());}
 void clear() override {
     part.combo->art.clear();part.combo->cuts.clear();
     part.combo->recent.clear();if(part.edit) set_entry_text(OUString());
-    part.options.clear();part.choice=-1;part.dirtyState=true;part.optionsChanged=true;
+    part.options.clear();part.choice=-1;part.dirtyState=true;part.invalidateOptions251();
 }
 int get_active() const override {return (valid(part.choice)?part.choice:-1);}
 void remove(int i) override {
@@ -42,7 +42,7 @@ void remove(int i) override {
         part.options.erase(part.options.begin()+i);
         if(part.choice==i) part.choice=-1;
         else if(part.choice>i) --part.choice;
-        part.dirtyState=true;part.optionsChanged=true;
+        part.dirtyState=true;part.invalidateOptions251();
     }
 }
 OUString get_active_text() const override {return part.edit?part.text:get_text(part.choice);}
@@ -54,7 +54,7 @@ OUString get_id(int i) const override {
     return valid(i)?part.options[i].m_sId:OUString();
 }
 void set_id(int i,const OUString& id) override {
-    if(valid(i)){part.options[i].m_sId=id;part.dirtyState=true;part.optionsChanged=true;}
+    if(valid(i)){part.options[i].m_sId=id;part.dirtyState=true;part.invalidateOptions251();}
 }
 int find_text(const OUString& text) const override {
     for(int i=0;i<get_count();i++) if(get_text(i)==text) return i;
@@ -80,7 +80,7 @@ void insert_separator(int pos,const OUString&) override {
     if(pos<0 || pos>get_count()) pos=get_count();
     auto& cuts=part.combo->cuts;
     if(std::find(cuts.begin(),cuts.end(),pos)==cuts.end()) cuts.push_back(pos);
-    part.optionsChanged=true;
+    part.invalidateOptions251();
 }
 struct ComboMenu251 {
     Peer251* peer;
@@ -95,7 +95,7 @@ void set_item_menu(const OUString& id,weld::Menu* menu) override {
         if(!peer) fail251(model->file,part.id,__func__);
         itemMenus251[id]={peer,peer->life251()};
     }
-    part.optionsChanged=true;
+    part.invalidateOptions251();
     wire.owner=this;
     wire.menu=[](void* owner,int index,unsigned long window,int x,int y)->int {
         auto& self=*static_cast<OwnedComboBox251*>(owner);
@@ -110,7 +110,7 @@ void set_item_menu(const OUString& id,weld::Menu* menu) override {
 std::unique_ptr<Surface251> comboImage251;
 void set_custom_renderer(bool on) override {
     auto& wire=part.combo->wire;
-    part.optionsChanged=true;
+    part.invalidateOptions251();
     wire.owner=this;
     if(!on) {wire.render=nullptr;comboImage251.reset();return;}
     wire.render=[](void* owner,int index,int selected)->canvas251* {
