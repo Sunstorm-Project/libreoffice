@@ -20,7 +20,10 @@ def fingerprint(data):
 
 
 def code(path):
-    b = path.read_bytes()
+    return code_bytes(path.read_bytes())
+
+
+def code_bytes(b):
     if b[:6] != b'\x7fELF\x01\x02' or struct.unpack_from('>H', b, 18)[0] != 2:
         raise ValueError('expected SPARC ELF32')
     off, = struct.unpack_from('>I', b, 32)
@@ -51,6 +54,10 @@ def records(path):
 
 
 def infer(path, address, text):
+    return infer_records(records(path),address,text)
+
+
+def infer_records(rows, address, text):
     # Sample one 16-byte prefix every 64 bytes. Count distinct supporting
     # pages only for prefixes unique at that offset within a 4 KiB page.
     index = {}
@@ -58,7 +65,7 @@ def infer(path, address, text):
         key = ((i+address) % 4096, fingerprint(text[i:i+16]))
         index[key] = None if key in index else i
     votes = defaultdict(set)
-    for pc, n, prefix, _, _, mask in records(path):
+    for pc, n, prefix, _, _, mask in rows:
         if n < 16 or pc % 64 or not mask & ~1:
             continue
         pos = index.get((pc % 4096, prefix))

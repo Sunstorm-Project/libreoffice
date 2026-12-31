@@ -75,7 +75,52 @@ def call_site(block, address):
 phases=('writer-save','calc-reopen','draw-release')
 
 
-def report(vm, package, plugin, calls=None,phase='writer-save'):
+def system_images(package,plugin,evidence,proof,disk):
+    # Use only the stopped disk and UFS extent map sealed with this trace.
+    # The final extent is fragment-rounded. Read only ELF section contents.
+    verified=profile['prepare'](package,proof,disk,plugin)
+    if any(evidence.get(k)!=v for k,v in verified.items()):
+        raise ValueError('native image evidence differs from recorded guest')
+    images={}
+    fixed={'/platform/sun4c/kernel/unix','/usr/openwin/bin/Xsun',
+           '/export/home/cde/lib/libXm.so.3','/usr/openwin/lib/libX11.so.4',
+           '/usr/openwin/lib/libXt.so.4'}
+    fixed.update('/usr/lib/'+name+'.so.1' for name in
+                 ('ld','libc','libelf','libm','libkvm','libnsl','libsocket','libthread'))
+    fixed.update('/usr/bin/'+name for name in
+                 ('vmstat','netstat','iostat','uptime','ps','ls','ksh'))
+    reader=runpy.run_path(str(here/'qcow-read251.py'))
+    with reader['open_disk'](disk) as source, (proof.parent/'map.tsv').open() as extents:
+        for line in extents:
+            off,length,pos,name=line.rstrip('\n').split('\t',3)
+            if name in fixed or name.startswith(('/usr/openwin/server/lib/',
+                                                 '/usr/openwin/server/modules/ddxSUNWcg')):
+                data=images.setdefault(name,bytearray())
+                if len(data)!=int(pos):
+                    raise ValueError(('noncontiguous system image',name))
+                data.extend(source[int(off):int(off)+int(length)])
+    for name,data in images.items():
+        if data[:6]==b'\x7fELF\x01\x02':
+            yield name,data
+
+
+def package_images(package,program):
+    for line in (package/'SHA256SUMS').read_text().splitlines():
+        checksum,filename = line.split('  ',1)
+        elf = package/'tree'/filename
+        if filename=='libreoffice/program/libuno_sal.so.3':
+            continue
+        if elf.parent!=program and filename!='pipewake/libuno_sal.so.3':
+            continue
+        data = elf.read_bytes()
+        if data[:6]!=b'\x7fELF\x01\x02':
+            continue
+        if sha256(data).hexdigest()!=checksum:
+            raise ValueError('changed program file')
+        yield elf.name,data
+
+
+def report(vm, package, plugin, calls=None,phase='writer-save',system=None):
     if phase not in phases:
         raise ValueError('unknown phase')
     program = package/'tree/libreoffice/program'
@@ -93,18 +138,11 @@ def report(vm, package, plugin, calls=None,phase='writer-save'):
     print('all guest block entries',whole,flush=True)
     matched = {}
     sites = {}
-    for line in (package/'SHA256SUMS').read_text().splitlines():
-        checksum,filename = line.split('  ',1)
-        elf = package/'tree'/filename
-        if filename=='libreoffice/program/libuno_sal.so.3':
-            continue
-        if elf.parent!=program and filename!='pipewake/libuno_sal.so.3':
-            continue
-        data = elf.read_bytes()
-        if data[:6]!=b'\x7fELF\x01\x02':
-            continue
-        if sha256(data).hexdigest()!=checksum:
-            raise ValueError('changed program file')
+    def images():
+        yield from package_images(package,program)
+        if system:
+            yield from system_images(package,plugin,evidence,*system)
+    for module,data in images():
         # The merged desktop supplies several data-only library stubs.
         # Skip only images that have no executable section at all.
         start, = struct.unpack_from('>I',data,32)
@@ -112,20 +150,20 @@ def report(vm, package, plugin, calls=None,phase='writer-save'):
         headers = struct.iter_unpack('>10I',data[start:start+size*count])
         if not any(h[2]&4 for h in headers):
             continue
-        address,offset,text = trace['code'](elf)
+        address,offset,text = trace['code_bytes'](data)
         if len(text)<32768:
             continue
-        if elf.name=='soffice.bin':
+        if module=='soffice.bin':
             bases=[0]
         else:
             try:
-                bases=trace['infer'](path,address,text)
+                bases=trace['infer_records'](rows,address,text)
             except ValueError as error:
                 if str(error)!='insufficient independent matching pages':
                     raise
                 continue
         names=functions(data)
-        imports = linkage(data) if calls else {}
+        imports = linkage(data) if calls and not module.startswith('/') else {}
         starts=sorted(names)
         for pc,n,_,digest,count,_ in rows:
             for base in bases:
@@ -138,7 +176,7 @@ def report(vm, package, plugin, calls=None,phase='writer-save'):
                 if i>=0 and pc-base+n<=names[starts[i]][0]:
                     label=names[starts[i]][1]
                 at_entry = i>=0 and starts[i]==pc-base and label!='(no covering symbol)'
-                matched.setdefault(key,set()).add((elf.name,offset+pos,label,at_entry))
+                matched.setdefault(key,set()).add((module,offset+pos,label,at_entry))
                 if calls:
                     edge = call_site(text[pos:pos+n], pc-base)
                     if edge:
@@ -148,7 +186,7 @@ def report(vm, package, plugin, calls=None,phase='writer-save'):
                             kind, target = 'plt', imports[dest]
                         elif dest in names:
                             kind, target = 'local', names[dest][1]
-                        sites[key] = (elf.name, site, label, dest, kind, target)
+                        sites[key] = (module, site, label, dest, kind, target)
     if calls:
         totals = Counter()
         for pc,n,_,digest,count,_ in rows:
@@ -180,7 +218,9 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--calls', type=Path, help='write direct call block weights by site (TSV)')
     parser.add_argument('--phase',choices=phases,default='writer-save')
+    parser.add_argument('--system',type=Path,nargs=2,metavar=('PROOF','STOPPED_DISK'),
+                        help='include matching Solaris, CDE and X images from this guest')
     for name in ('vm','package','plugin'):
         parser.add_argument(name,type=Path)
     args=parser.parse_args()
-    report(args.vm,args.package,args.plugin,args.calls,args.phase)
+    report(args.vm,args.package,args.plugin,args.calls,args.phase,args.system)

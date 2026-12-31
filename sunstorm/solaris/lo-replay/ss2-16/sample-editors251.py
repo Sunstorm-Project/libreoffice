@@ -18,8 +18,20 @@ docs=large['docs']
 header=b'epoch rssKiB virtKiB brkKiB userMs sysMs minor major\n'
 
 
+def launch_record(raw,app,expected):
+    lines=[line for line in raw.splitlines() if line.startswith(b'launch251')]
+    if len(lines)!=1:
+        raise ValueError(('expected one launcher record',lines))
+    ext=docs['exts'][app].encode()
+    match=re.fullmatch(rb'launch251 --norestore fresh '+ext+rb' ([1-9][0-9]*) (private|system)',lines[0])
+    if not match or match[2].decode()!=expected:
+        raise ValueError(('unexpected launch policy',lines,app,expected))
+    return dict(pid=int(match[1]),egd_mode=expected)
+
+
 class Measured(docs['Documents']):
     sample_reopen=False
+    egd_mode='private'
 
     def disk(self):
         self.monitor.sendall(b'info blockstats\n')
@@ -37,9 +49,15 @@ class Measured(docs['Documents']):
             # Writer sampler. Keep the original first-open run comparable.
             mode='SST251_PARENT_VMSTAT=1 ' if self.sample_reopen else ''
             command='env SST251_SAMPLE_1S=1 SST251_PHASE_MARKS=1 '+mode+command
-            if not self.sample_reopen:
-                self.before=self.disk()
-                self.start=time.monotonic()
+        # Pass the same explicit policy on both launches. In a measured
+        # command this assignment is part of env's argument list.
+        launcher='/bin/ksh /mnt/office-run.sh '
+        if command.count(launcher)!=1:
+            raise ValueError('expected one editor launcher')
+        command=command.replace(launcher,'SST251_EGD_MODE='+self.egd_mode+' '+launcher)
+        if not self.sample_reopen and step=='initial':
+            self.before=self.disk()
+            self.start=time.monotonic()
         return super().open_file(step,command,timeout=timeout)
 
     def before_submit(self,step):
@@ -63,6 +81,8 @@ class Measured(docs['Documents']):
             self.elapsed=time.monotonic()-self.start
             self.delta={k:v-self.before[k] for k,v in self.disk().items()}
             raw=(self.vm/'serial.log').read_bytes()[self.offset:]
+            self.launch=launch_record(raw,self.app,self.egd_mode)
+            (self.folder/'launch.log').write_bytes(raw)
             self.marks=list(map(int,re.findall(rb'(?m)^watch251 (\d+)\r?$',raw)))
             self.collect(self.seen)
         return data
@@ -91,7 +111,7 @@ class Measured(docs['Documents']):
             raise ValueError('incomplete sampling')
         if any(a[0]>=b[0] or any(x>y for x,y in zip(a[4:],b[4:])) for a,b in zip(rows,rows[1:])):
             raise ValueError('nonmonotonic counters')
-        result=dict(app=self.app,package=self.evidence.package,samples=len(rows),
+        result=dict(app=self.app,package=self.evidence.package,samples=len(rows),launch=self.launch,
                     through_last_user_ms=rows[-1][4],through_last_sys_ms=rows[-1][5],
                     peak_rss_KiB=max(r[1] for r in rows),major=rows[-1][7],
                     elapsed_including_input_and_waits=self.elapsed,guest_disk=self.delta)
@@ -131,6 +151,8 @@ def grid_checkpoints(folder,rows):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--calc-reopen',action='store_true')
+    parser.add_argument('--egd-mode',choices=('private','system'),default='private',
+                        help='require the selected entropy service in the launcher record')
     for name in ('vm','output','icons','inventory','receipt'):
         parser.add_argument(name,type=Path)
     args=parser.parse_args()
@@ -138,6 +160,7 @@ if __name__=='__main__':
     seen=set()
     for app in (('calc',) if args.calc_reopen else ('calc','draw','writer')):
         desk=Measured(args.vm,app,args.output/app)
+        desk.egd_mode=args.egd_mode
         desk.grid_trace=desk.sample_reopen=args.calc_reopen
         with desk.monitor:
             desk.evidence=docs['tools']['Evidence'](desk.folder,args.inventory,args.vm,app,args.receipt)

@@ -31711,3 +31711,47 @@ Writer reached Character and cancelled twice. The ledger has effects
 for two Writer menu entries, three Writer toolbar entries and one Calc
 toolbar entry, plus one cancelled Writer button. Draw's initial empty
 canvas probe included the pointer. Park it before the probe next run.
+
+### SS2 placement replay and system attribution during the 735 build
+
+Kit 119 built the indexed DIB unit but could not reproduce kit 118's
+placement input links. Repeating the placement procedure on the new
+binaries then failed the linked order check. The sole text selector
+difference between the two dibtools.o files was the private palette
+helper's second argument. The adapter retains the old input section
+key only, leaving the actual symbol and calling convention unchanged.
+The archived and adapted object text section lists compared equal.
+Both reordered link verifications passed (73,926 and 73,948 contributions,
+5,996 moved). The sealed string permutation has the same 19,518 positions.
+The rebuilt DIB object for the placement proof has SHA-256
+ae61c5fe30328ef6c226d8926eeb6860c8e4b28a0f89999486e781512caaab0e.
+Check the clean build against that proof independently.
+
+For a captured 64 MiB 8-bit QEMU guest, use save-profile251.py
+--phase calc-reopen --system PROVENANCE STOPPED_BASE TRACE PACKAGE PLUGIN.
+The map, disk, manifest, executable and plugin must match the trace.
+This adds candidate Solaris runtime, kernel, CDE and X images, reading
+ELF sections in memory from the recorded UFS extents. The same minimum
+of eight supporting pages still applies. Multiple matches receive no
+credit. This is a selected image set. It cannot identify a process.
+The host rejected a modified block-map identity. Without --system both
+previous 733 reports and both direct-call tables reproduced byte for byte.
+
+| 733 trace | Guest entries | Unassigned before | Unassigned with system images |
+| --- | ---: | ---: | ---: |
+| Calc reopen through numeric cells | 624935897 | 564928653 | 201832627 |
+| Draw release through canvas fill | 79373773 | 58571422 | 23508268 |
+
+The Calc interval matched 143,265,316 entries in libc.so.1, 133,368,514
+in the sun4c kernel and 74,423,200 in ld.so.1. The libc strcmp range
+covered 56,910,778 entries. These are translated block entries across
+all guest activity. Do not interpret them as call counts, timings or
+editor-only CPU costs. The private PRNGD launcher starts external
+gatherers. Its contribution requires a separate comparison.
+
+sample-editors251.py --calc-reopen --egd-mode private or system sets
+the requested policy for both launches and requires exactly one matching
+record for the measured process. Configure the trusted system service
+in the disposable guest before measuring system mode. Report service
+setup separately. Keep the same package, input and telemetry and retain
+the final grid and document gates. No automatic service substitution.
