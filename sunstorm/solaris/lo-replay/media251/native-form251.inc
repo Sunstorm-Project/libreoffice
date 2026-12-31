@@ -425,7 +425,8 @@ static void retire_form251(struct form_session251 *s) {
         unlink_widget251((struct widget_binding251 *)s->popupOps->handle);
     if(s->window && s->window->session==s) {
         struct window251 *v=s->window;
-        invoke_window251(s,WREAD251);
+        if(!invoke_window251(s,WREAD251))
+            fprintf(stderr,"weld251 cannot read native dialog frame before destruction\n");
         if(s->collapsed) {v->width=s->collapsed->width;v->height=s->collapsed->height;}
         if(v->ops && v->ops->handle) unlink_widget251((struct widget_binding251 *)v->ops->handle);
         v->session=NULL;v->invoke=NULL;v->xid=0;v->display=NULL;v->visual=NULL;

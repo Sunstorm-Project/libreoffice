@@ -10,7 +10,7 @@ void window_move(int x,int y) override {
 }
 bool get_resizable() const override {return model->window.resizable;}
 Size get_size() const override {
-    syncWindow251(WREAD251);
+    syncWindow251(WREADSIZE251);
     auto& w=model->window;
     return Size(w.width>0?w.width:std::max(0,part.layout.width),
                 w.height>0?w.height:std::max(0,part.layout.height));

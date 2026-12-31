@@ -32047,3 +32047,39 @@ For kit 124 the 25 provider binaries, four link records, 83 desktop
 object records and pooled executable match 737. class.link and the
 decompressed constants differ only by the temporary build prefix.
 The Motif plugin changed. Separate the new guest results from 737.
+
+### 738 integrated guest results
+
+64 MiB SS2 emulation, Solaris 2.5.1, 8-bit CDE, 4 MiB/s disk cap.
+Final package effad7cc931c323b8c268cd4163668f6bb2f6f6007ff972015f84d59df17097f.
+All four 3,260-file variants changed only libvclplug_genlo.so.
+The stopped UFS installation also included tdf120731.odt and passed
+the 3,261-file check. No physical qualification.
+
+exercise-format-menu251.py --gesture drag verified 12 Writer and 14 Calc
+style changes after reopening the saved files. The second archives
+matched the originals. Calc --gesture hover stopped with Text highlighted
+and no Bold submenu. Do not transfer credit between these gestures.
+The Character dialog twice showed CDE relief on Position, Above text
+and Individual words, followed by Cancel and both history routes.
+Replay with check-character-captions251.py OLD_PANEL NEW_PANEL SELECTED
+using 737 and 738 panel-color directories and a completed 738 Font Effects
+capture. Both the old option gadget and erased captions must fail.
+
+The fontlong diagnostic traced open and mmap and passed all four
+Outline and Shadow changes, including the guard paragraphs and reopen.
+The ordinary fontplain launch still ended with signal 11 and abort
+status 134. The archive recovered from its stopped UFS image passed
+the style check, but that run gets no close or reopen credit.
+exercise-font-effects251.py --reset additionally exercises the
+disabled Individual words checkbox, Hidden and Reset before Outline.
+The checkbox state and selected preview must be restored. A hidden
+style on any selected or guard paragraph fails archive verification.
+
+The 738 fontreset run kept Individual words disabled and checked Hidden.
+Reset cleared the checkbox and restored the 302 preview, but moved the
+dialog by (+5,+24) pixels. The fixed-position guard stopped the run.
+Use the root child's frame coordinates for replacement shells. Keep
+size-only reads local to Xt. check-window-origin251.py covers nested,
+bare and failed window queries with a host fixture. Require the two
+actual resets and document round trip on the replacement guest.

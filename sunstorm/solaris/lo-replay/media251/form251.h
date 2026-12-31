@@ -53,7 +53,7 @@ struct widgetops251 {
     struct canvas251 *(*art)(void*,int,int,int,struct rowstyle251*);
     const char *(*tip)(void*,int);
 };
-enum windowop251 {WREAD251,WPLACE251,WSIZE251,WFOCUS251,WPRESENT251,WMODAL251,WCOLLAPSE251,WRESTORE251};
+enum windowop251 {WREAD251,WPLACE251,WSIZE251,WFOCUS251,WPRESENT251,WMODAL251,WCOLLAPSE251,WRESTORE251,WREADSIZE251};
 struct window251 {
     int modal,resizable,center,track,placed,x,y,width,height,screen;
     unsigned long xid;

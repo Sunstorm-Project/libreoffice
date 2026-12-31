@@ -41,6 +41,19 @@ def character_cancel(frame):
     return None
 
 
+def disabled_captions(frame):
+    # Fixed 1152x900 CDE test desktop. Verify each caption independently.
+    # The option gadget previously reset its pixmap to stippled black
+    # even when the Position label and Individual words rendered correctly.
+    captions=(
+        ((338,592,420,610),'08d4c6bad80a4186b1cd89c23560e82b8531ba044e70ecbf8be80802d458161a'),
+        ((461,592,539,610),'bfd15ba10f62750442ff68056903458dc1b013c5e4cb0b85ba9d8f2afaddb68b'),
+        ((472,415,600,433),'1e8b5315991ca9e26df5b15328f5f501101f465318534763eb0d3f88ddfa4d01'),
+    )
+    return all(sha256(frame.crop(box).tobytes()).hexdigest()==expected
+               for box,expected in captions)
+
+
 def character_preview(frame):
     # The SS2 Character / Font Effects preview used to paint only a
     # 114x55 corner. Require paper across the viewport and text in its
@@ -242,10 +255,14 @@ class Toolbar(desktop['Desktop']):
             def dialog(before):
                 for i in range(12):
                     shot = self.shot(case+'-dialog')
-                    if character_cancel(shot) and character_preview(shot):
+                    if character_cancel(shot) and character_preview(shot) and disabled_captions(shot):
                         return 'Character dialog with Cancel'
                     time.sleep(2)
-                return 'clipped or absent font preview' if character_cancel(shot) else 'missing Character dialog'
+                if not character_cancel(shot):
+                    return 'missing Character dialog'
+                if not character_preview(shot):
+                    return 'clipped or absent font preview'
+                return 'incorrect disabled captions'
             self.exercise('textobjectbar','.uno:Color',case,'Character dialog with Cancel',dialog)
             entry = self.evidence.resolve('modules/swriter/ui/characterproperties.ui','','cancel')
             before = self.shot(case+'-cancel')

@@ -170,7 +170,9 @@ for app in test['cases']:
             rejected(inspected,change)
         for name in dialog.extra_properties:
             obj.resolve(font['page'],'',name)
-        obj.resolve(font['dialog'],'','ok')
+        obj.resolve(font['page'],'','individualwordscb')
+        for action in ('reset','ok'):
+            obj.resolve(font['dialog'],'',action)
         print('Writer character options, OK, saved effects and guard checks')
     commands=menu['plan'](app)
     def nested_effects(change):
