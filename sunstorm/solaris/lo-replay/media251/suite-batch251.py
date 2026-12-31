@@ -71,6 +71,12 @@ def prepare(ref, target, *, placement=None, trace_services=False):
                            input=git('-C',str(media.parents[3]),'archive',rev+':'+prefix))
         if digest(root/'current/media251'/Path(__file__).name)!=digest(Path(__file__)):
             raise ValueError('commit the current recipe before preparing a build')
+        # Customization uses the same sort menu as the Basic IDE. Only
+        # the XML is required, with the revision fixed by this build kit.
+        sortmenu=git('show',revision+':basctl/uiconfig/basicide/ui/sortmenu.ui')
+        if sha256(sortmenu).hexdigest()!='51658079e71d08dc1e46891521017c7dc38f715c6bfdec0930b33a49c9a026d0':
+            raise ValueError('review shared sort menu')
+        (root/'sortmenu.ui').write_bytes(sortmenu)
         shutil.copyfile(ref/'images_colibre.zip',root/'images_colibre.zip')
         for name in ['uno508','docs508','icons']:
             shutil.copytree(ref/name,root/name,symlinks=True)

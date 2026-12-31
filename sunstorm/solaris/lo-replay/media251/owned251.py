@@ -34,6 +34,13 @@ for k in families:
             auto* tabs=model->find(u"tabcontrol"_ustr);
             if(tabs && tabs->type==u"GtkNotebook") return nullptr;
         }'''
+    elif k=='Menu':
+        # SwContentTree still probes the retired drag-mode submenu. Like
+        # SalInstanceBuilder and GTK, return null for this absent object.
+        # Missing required menus and wrong types remain hard failures.
+        optional='''
+        if(!p && id==u"dragmodemenu" && model->file==u"modules/swriter/ui/navigatorcontextmenu.ui")
+            return nullptr;'''
     elif k=='Container':
         # WeldToolbarPopup requests its content by role. Some GtkPopover
         # layouts name that same direct child box1/grid1 or omit its ID.

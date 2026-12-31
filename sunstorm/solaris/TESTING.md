@@ -32280,3 +32280,20 @@ control-results251.py --exclusions NEW_JSONL INVENTORY MANIFEST LOGS...
 to retain duplicate observations and unchanged effect frames outside the
 ledger. Replaying 739 reproduced all 124 retained observations and kept
 16 exclusions. Startup and timing experiments require isolated launches.
+
+The installed 739 menu model exercise now covers 109 roots, 635 rows
+and 39 submenu links outside the 370 Notebookbar roots. It checks
+controller population of empty submenus as well as removal and stale
+indexes. The host supplies test captions. It cannot confirm translation,
+delivery of a key or a live editor effect. The 460 reference at
+2acfbaded passed the unchanged Motif allocation test.
+
+Kit 131 compiled the native panel and the desktop builder. Its initial
+panel contract still expected the old command exports. Comparing with
+740 found exactly the three version changes, unchanged imports and no
+new dependency. Check those names on both link and install. Update the
+508 seed before relink and compare the assembled object byte for byte
+apart from those names. The 19,518-string permutation is unchanged.
+Writer probes an absent, unused dragmodemenu in its Navigator. Preserve
+the upstream null result there. The customization dialog requests the
+BasicIDE sort menu. Include the pinned XML only and rebuild the inventory.

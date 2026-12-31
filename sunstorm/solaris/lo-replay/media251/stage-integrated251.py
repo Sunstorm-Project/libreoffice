@@ -612,6 +612,11 @@ def assemble(args, *, capture=None, wait_service=None, cached_tables=False):
             require(src.is_file(), src)
             selected.setdefault(src.relative_to(base), src)
     locale_demand = runpy.run_path(str(here/'locale-demand251.py'))
+    if getattr(args,'sortmenu',None) is not None:
+        rel=Path('libreoffice/share/config/soffice.cfg/modules/BasicIDE/ui/sortmenu.ui')
+        require(rel not in selected and args.sortmenu.is_file() and not args.sortmenu.is_symlink(),
+                'ambiguous shared sort menu')
+        selected[rel]=args.sortmenu
     if args.document_links:
         linked = args.document_links/'shared'
         needs_us = locale_demand['small'].encode()+b'\0' in (linked/locale_demand['pool']).read_bytes()

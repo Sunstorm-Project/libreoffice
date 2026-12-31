@@ -109,7 +109,10 @@ def build(listing, assets, runtime, fonts, root):
         if name in ('XmCreateSeparator','XmListAddItemsUnselected'):
             name+='@SUNW_1.2'
         syms[name,'FUNC','GLOBAL','DEFAULT',True,''] += 1
-    for name in stage['measurement_api'] | stage['capture_api']:
+    for name in stage['flat_commands']:
+        if syms.pop((name,'FUNC','GLOBAL','DEFAULT',False,''),0)!=1:
+            raise ValueError(('unexpected flat command export',name))
+    for name in stage['nested_commands'] | stage['measurement_api'] | stage['capture_api']:
         syms[name,'FUNC','GLOBAL','DEFAULT',False,''] += 1
     if contract(root/'trial'/plugin)!=(deps,syms):
         raise ValueError('review native plugin contract')

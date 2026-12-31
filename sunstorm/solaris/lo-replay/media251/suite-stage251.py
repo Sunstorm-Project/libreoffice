@@ -124,6 +124,9 @@ def assemble(kit, received, inputs, dest, wait_service, bundle=None):
         args = stage['arguments'](['ss2','--feature-tables',str(inputs),str(final),*map(str,sdk)],
                                   process_sampler=True,trace_services=diagnostic)
         args.providers = providers
+        args.sortmenu = kit/'sortmenu.ui'
+        require(digest(args.sortmenu)=='51658079e71d08dc1e46891521017c7dc38f715c6bfdec0930b33a49c9a026d0',
+                'wrong shared sort menu')
         # The verified object inventory identifies which constructor profile
         # to expect. Never infer this from the count being checked.
         args.locale_discovery = any(

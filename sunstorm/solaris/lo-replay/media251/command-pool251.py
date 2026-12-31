@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Keep the 508 string order while upgrading the three Motif command entry points."""
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+previous = 'efafdfa6b85ee4e61bf7823072fc721cb5f2fc4350472cd745974389e1777f04'
+current = 'cc75add9c8ddb8a7e882257612f978a4b89fb2c04eb057cc647e1b646670a147'
+
+
+def upgrade(blob):
+    if sha256(blob).hexdigest()!=previous:
+        raise ValueError('unexpected 508 command pool')
+    for stem, old, new in ((b'form',31,32),(b'begin_form',31,32),(b'popup',5,6)):
+        prefix = b'sst251_'+stem+b'_v'
+        before, after = (prefix+str(v).encode()+b'\0' for v in (old,new))
+        if blob.count(before)!=1 or after in blob or len(before)!=len(after):
+            raise ValueError('ambiguous Motif command name')
+        blob=blob.replace(before,after)
+    if sha256(blob).hexdigest()!=current:
+        raise ValueError('wrong Motif command pool')
+    return blob
+
+
+def verify(old, new, seed):
+    blob=seed.read_bytes()
+    updated=upgrade(blob)
+    original=old.read_bytes()
+    if original.count(blob)!=1 or original.replace(blob,updated)!=new.read_bytes():
+        raise ValueError('unexpected bytes outside the reviewed Motif command names')
+
+
+if __name__=='__main__':
+    verify(*(Path(p) for p in sys.argv[1:]))

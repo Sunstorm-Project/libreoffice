@@ -10,7 +10,7 @@ u=${3:?SDK usr}
 services=${4:?services.rdb}
 dest=${5:?fresh link directory}
 for item in "$previous" "$profile" "$u" "$services" "$dest"; do [[ $item == /* ]]; done
-for file in body order.ld visibility.map main.o pool.bin control.sha256; do
+for file in body order.ld visibility.map main.o control.sha256; do
     cmp "$previous/desktop/profile/$file" "$profile/$file"
 done
 # An archived receipt is never rewritten in place.
@@ -32,7 +32,8 @@ source "$recipe/desktop-link251.sh"
 desktop_entry "$dir"
 cp "$previous/linked/"{bind.o,libsofficeapp.so} "$dir/"
 (cd "$profile"; sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings -o "$dir/pool.o" "$recipe/data-pool251.s")
-cmp "$dir/pool.o" "$previous/linked/pool.o"
+python3 -IB "$recipe/command-pool251.py" "$previous/desktop/profile/pool.bin" "$profile/pool.bin" "$previous/desktop/profile/pool.bin"
+python3 -IB "$recipe/command-pool251.py" "$previous/linked/pool.o" "$dir/pool.o" "$previous/desktop/profile/pool.bin"
 python3 -IB "$recipe/desktop-inputs251.py" prepare "$profile" "$u" "$dir"
 pool_args=(-Wl,-u,sst_pool_anchor "$dir/pool.o")
 class_args=()

@@ -385,6 +385,8 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
         return shutil.copy2(source,dest)
     target = out/'profile'
     shutil.copytree(profile,target,copy_function=install,symlinks=True)
+    pool_api=runpy.run_path(str(here/'command-pool251.py'))
+    (target/'pool.bin').write_bytes(pool_api['upgrade']((profile/'pool.bin').read_bytes()))
     with (out/'objects.tsv').open('x') as receipt:
         for name in names:
             new = digest(target/name)
