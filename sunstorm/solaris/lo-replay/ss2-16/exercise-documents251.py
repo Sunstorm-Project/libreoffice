@@ -113,16 +113,18 @@ class Documents(tools['Toolbar']):
                 counters=self.grid_counters()
                 pixel=frame.load()
                 rows=sum(pixel[153,y]==gray for y in range(165,806,16))
-                cols=sum(any(pixel[x,y]==gray for y in (237,477,769))
-                         for x in range(118,1103,82))
+                def vertical(x):
+                    return any(pixel[x,y]==gray for y in (237,477,769))
+                others=sum(vertical(x) for x in range(118,1103,82) if x!=610)
+                cols=others+vertical(610)
                 ink=sum(pixel[x,y][0]<120 for x in range(79,117) for y in range(151,181))
                 guide=sum(pixel[610,y]==(102,102,102) for y in range(152,815))
-                state=rows,cols,ink,guide
+                state=rows,cols,ink,guide,others
                 if state!=last:
                     frame.save(self.folder/f'grid-{begin:.3f}.png')
                     last=state
                 print(json.dumps(dict(begin=begin,end=end,rows=rows,cols=cols,ink=ink,guide=guide,
-                                      **counters)),file=out,flush=True)
+                                      other_cols=others,**counters)),file=out,flush=True)
                 if rows==41 and (cols==13 or (cols==12 and guide==317)) and ink==117 and first is None:
                     self.first_grid()
                     first=end
@@ -212,6 +214,25 @@ class Documents(tools['Toolbar']):
             return '21 and formula 42'
         return shape(frame,'rectangle')
 
+    def await_shape(self,name,want):
+        # The preview can finish before the page. Never accept the preview
+        # alone, issue a second drag, or force an expose to complete a test.
+        start=time.monotonic()
+        attempt=0
+        while True:
+            tag=name if not attempt else name+'-'+str(attempt)
+            frame=self.editor(tag)
+            state=self.show_content(frame)
+            elapsed=time.monotonic()-start
+            with (self.folder/'draw-paint.jsonl').open('a') as out:
+                print(json.dumps(dict(frame=tag,elapsed=elapsed,want=want,state=state)),file=out)
+            if state==want:
+                return state
+            if elapsed>=10:
+                raise ValueError((name,'canvas did not settle',want,state))
+            time.sleep(.25)
+            attempt+=1
+
     def edit(self):
         if self.app=='draw':
             def rectangle(before):
@@ -220,16 +241,14 @@ class Documents(tools['Toolbar']):
                 self.send('sendkey esc',1)
                 self.position(157,217)
                 if self.toolbar_keys:
-                    self.show_content(self.editor('before-history'))
+                    self.await_shape('before-history','rectangle')
                     self.park_on_control('.uno:BasicShapes.rectangle')
                     for cycle in (1,2):
                         self.send('sendkey ctrl-z',2)
-                        blank=self.editor('key-undo'+str(cycle))
-                        if blank.crop((570,380,680,456)).getextrema()!=((255,255),)*3:
-                            raise ValueError('keyboard Undo left rectangle visible')
+                        self.await_shape('key-undo'+str(cycle),'empty')
                         self.send('sendkey ctrl-y',2)
-                        self.show_content(self.editor('key-redo'+str(cycle)))
-                return self.show_content(self.editor('inserted'))
+                        self.await_shape('key-redo'+str(cycle),'rectangle')
+                return self.await_shape('inserted','rectangle')
             self.exercise('toolbar','.uno:BasicShapes.rectangle','draw-insert','rectangle',rectangle)
         else:
             if self.toolbar_keys:
@@ -290,9 +309,11 @@ def check_grid(folder):
     observed=samples[first:]
     if not observed or observed[-1]['end']-observed[0]['end']<5:
         raise ValueError('incomplete observation after numeric cells appeared')
-    lost=[r for r in observed if r['rows']!=41 or r['ink']!=117]
+    lost=[r for r in observed if r['rows']!=41 or r['ink']!=117 or r['cols']<12]
     if lost:
         raise ValueError(('unrelated cells cleared during repaint',lost[0]))
+    if any(r['other_cols']!=12 for r in observed):
+        raise ValueError('expected all twelve non-guide columns throughout repaint')
     if any(r['guide']!=317 or r['cols']!=12 for r in observed[-3:]):
         raise ValueError('expected dashed page break in the final grid')
     print('page break visible, numeric cells and horizontal grid stable',flush=True)

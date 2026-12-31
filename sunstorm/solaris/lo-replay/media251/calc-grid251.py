@@ -55,57 +55,89 @@ before = """
             std::vector<BreakEdge251<SCROW>> rows;
             auto colBreak = [&](SCCOL col) { return rDoc.HasColBreak(col, nCurrentTab); };
             auto rowBreak = [&](SCROW row) { return rDoc.HasRowBreak(row, nCurrentTab); };
-            for (auto* shell = SfxViewShell::GetFirst(); shell; shell = SfxViewShell::GetNext(*shell))
-            {
-                auto* view = dynamic_cast<ScTabViewShell*>(shell);
-                if (!view)
-                    continue;
-                auto& data = view->GetViewData();
-                if (&data.GetDocument() != &rDoc || data.CurrentTabForData() != nCurrentTab
-                    || !data.GetOptions().GetOption(sc::ViewOption::PAGEBREAKS))
-                    continue;
-                bool seenX[2]{}, seenY[2]{};
-                for (int i = 0; i < 4; ++i)
+            auto visitPanes = [&](auto visit) {
+                for (auto* shell = SfxViewShell::GetFirst(); shell; shell = SfxViewShell::GetNext(*shell))
                 {
-                    auto pos = static_cast<ScSplitPos>(i);
-                    auto* pane = data.GetView()->GetWindowByPos(pos);
-                    if (!pane || !pane->IsVisible())
+                    auto* view = dynamic_cast<ScTabViewShell*>(shell);
+                    if (!view)
                         continue;
-                    auto x = WhichH(pos);
-                    auto y = WhichV(pos);
-                    if (!seenX[x])
+                    auto& data = view->GetViewData();
+                    if (&data.GetDocument() != &rDoc || data.CurrentTabForData() != nCurrentTab
+                        || !data.GetOptions().GetOption(sc::ViewOption::PAGEBREAKS))
+                        continue;
+                    bool seenX[2]{}, seenY[2]{};
+                    for (int i = 0; i < 4; ++i)
                     {
-                        seenX[x] = true;
-                        SCCOL first = data.GetPosX(x);
-                        SCCOL last = first + data.VisibleCellsX(x) + 1;
-                        rememberEdges251(columns, first, last, rDoc.MaxCol(),
-                            [&](SCCOL col, SCCOL* end) { return rDoc.ColHidden(col, nCurrentTab, nullptr, end); },
-                            colBreak);
-                    }
-                    if (!seenY[y])
-                    {
-                        seenY[y] = true;
-                        SCROW first = data.GetPosY(y);
-                        SCROW last = first + data.VisibleCellsY(y) + 1;
-                        rememberEdges251(rows, first, last, rDoc.MaxRow(),
-                            [&](SCROW row, SCROW* end) { return rDoc.RowHidden(row, nCurrentTab, nullptr, end); },
-                            rowBreak);
+                        auto pos = static_cast<ScSplitPos>(i);
+                        auto* pane = data.GetView()->GetWindowByPos(pos);
+                        if (pane && pane->IsVisible())
+                            visit(data, pos, pane, seenX[WhichH(pos)], seenY[WhichV(pos)]);
                     }
                 }
-            }
+            };
+            visitPanes([&](auto& data, auto pos, auto*, bool& seenColumn, bool& seenRow) {
+                auto x = WhichH(pos);
+                auto y = WhichV(pos);
+                if (!seenColumn)
+                {
+                    seenColumn = true;
+                    SCCOL first = data.GetPosX(x);
+                    SCCOL last = first + data.VisibleCellsX(x) + 1;
+                    rememberEdges251(columns, first, last, rDoc.MaxCol(),
+                        [&](SCCOL col, SCCOL* end) { return rDoc.ColHidden(col, nCurrentTab, nullptr, end); },
+                        colBreak);
+                }
+                if (!seenRow)
+                {
+                    seenRow = true;
+                    SCROW first = data.GetPosY(y);
+                    SCROW last = first + data.VisibleCellsY(y) + 1;
+                    rememberEdges251(rows, first, last, rDoc.MaxRow(),
+                        [&](SCROW row, SCROW* end) { return rDoc.RowHidden(row, nCurrentTab, nullptr, end); },
+                        rowBreak);
+                }
+            });
 """
 
-after = """            ScRangeList damage;
+after = """            // ScDocShell::PostPaint combines disjoint ranges into one
+            // bounding box. Keep these display-only lines separate and clip
+            // to each pane. DrawGrid uses the last pixel before the next
+            // cell, mirrored horizontally on a right-to-left sheet.
+            std::vector<SCCOL> changedColumns;
+            std::vector<SCROW> changedRows;
             changedEdges251(columns, colBreak, [&](SCCOL col) {
-                damage.push_back(ScRange(col, 0, nCurrentTab, col, rDoc.MaxRow(), nCurrentTab));
+                changedColumns.push_back(col);
             });
             changedEdges251(rows, rowBreak, [&](SCROW row) {
-                damage.push_back(ScRange(0, row, nCurrentTab, rDoc.MaxCol(), row, nCurrentTab));
+                changedRows.push_back(row);
             });
-            // A zero width hint keeps PaintArea from extending a grid-only
-            // update to the right edge. Text and formatting have not changed.
-            if (!damage.empty())
-                pDocSh->PostPaint(damage, PaintPartFlags::Grid, 0, 0);"""
+            if (!changedColumns.empty() || !changedRows.empty())
+            {
+                const int sign = rDoc.IsLayoutRTL(nCurrentTab) ? -1 : 1;
+                visitPanes([&](auto& data, auto pos, auto* pane, bool&, bool&) {
+                    const auto size = pane->GetOutputSizePixel();
+                    if (size.Width() <= 0 || size.Height() <= 0)
+                        return;
+                    const SCCOL left = data.GetPosX(WhichH(pos));
+                    const SCROW top = data.GetPosY(WhichV(pos));
+                    for (auto col : changedColumns)
+                    {
+                        if (col < left)
+                            continue;
+                        const auto x = data.GetScrPos(col + 1, top, pos).X() - sign;
+                        if (x >= 0 && x < size.Width())
+                            pane->Invalidate(pane->PixelToLogic(tools::Rectangle(x, 0, x, size.Height()-1)));
+                    }
+                    for (auto row : changedRows)
+                    {
+                        if (row < top)
+                            continue;
+                        const auto y = data.GetScrPos(left, row + 1, pos).Y() - 1;
+                        if (y >= 0 && y < size.Height())
+                            pane->Invalidate(pane->PixelToLogic(tools::Rectangle(0, y, size.Width()-1, y)));
+                    }
+                });
+            }"""
 
 
 def transform(text):
@@ -116,5 +148,5 @@ def transform(text):
     start = text.index('            // Even setting the same size', first)
     post = text.index('            pDocSh->PostPaint(0, 0, nCurrentTab,', start)
     end = text.index('\n',post)
-    return ('#include <rangelst.hxx>\n' + text[:first] + helper + text[first:start] + before
+    return (text[:first] + helper + text[first:start] + before
             + text[start:post] + after + text[end:])

@@ -8,8 +8,22 @@ import argparse
 from pathlib import Path
 import runpy
 import time
+from PIL import Image
 
 docs = runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
+
+
+def cleared(frame):
+    # A selected paragraph can disappear from OCR even when text remains.
+    # Require a white background with only the exact two-pixel insertion
+    # caret allowed in its on phase. Check the first line independently.
+    area=frame.crop((252,237,490,301)).convert('RGB')
+    empty=Image.new('RGB',area.size,'white')
+    if area.tobytes()!=empty.tobytes():
+        empty.paste((0,0,0),(4,0,6,17))
+        if area.tobytes()!=empty.tobytes():
+            return False
+    return docs['words'](frame,(252,219,490,237)).strip()=='12345'
 
 
 class Clipboard(docs['Documents']):
@@ -19,7 +33,7 @@ class Clipboard(docs['Documents']):
         time.sleep(1)
 
     def lines(self, name):
-        return self.writer_lines(name)
+        return self.writer_lines(name,('12345 67890','12345 12345'))
 
     def selection(self, case, top):
         # Verify the blue selection outline around both ends of the
@@ -38,6 +52,9 @@ class Clipboard(docs['Documents']):
             self.keys('ctrl-home',*(['down']*row))
 
             def destination(name):
+                # The Edit menu's Paste row puts the pointer over A2.
+                # Move it out of the OCR area before inspecting the cells.
+                self.position(157,217)
                 frame=self.editor(case+'-'+name)
                 self.show_content(frame)
                 # The A3 fill handle covers the last two corner pixels.
@@ -69,7 +86,7 @@ class Clipboard(docs['Documents']):
             # satisfy successive Paste checks. Keep the source selected
             # only through the click. Paste at a verified empty line.
             def paste(case, value):
-                if self.lines(case+'-empty') != '12345':
+                if not cleared(self.editor(case+'-empty')):
                     raise ValueError('second paragraph was not cleared')
                 self.clipboard_action('Paste', case, '12345 '+value,
                               lambda before: self.lines(case+'-inserted'))

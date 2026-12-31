@@ -31567,3 +31567,69 @@ Both complete sequences preserved the expected ODF contents and reopened
 identically. The first 732 run observed an empty canvas after dragging and
 stopped at Draw. Its Calc user time was 15003 ms. A repeat passing does
 not dismiss that failure or establish a speedup. No complete UI coverage.
+
+### SS2 build 733, Calc reopen and toolbar key routing
+
+Source 64b0f7a88, reviewed package and profile drivers through d61a712c7.
+Kit 117 SHA256SUMS 5ee2ce68080257c16f1c1151053a39d4ac7c377ca85a2512182e61c261845d93.
+Final manifest ece3320fc837bd19791d0599aff69b2995784e53ce3cbb42ed036eb61a8c5c1b.
+QEMU only, Solaris 2.5.1, SS2, 64 MiB, 8-bit CDE, 4 MiB/s disk cap.
+The four stages retained 3,260 files. Only the Calc, Writer, i18npool
+and gen plugin images differed. All 82 desktop object rows, provider
+program and links matched. Ownership data matched after replacing the
+verified build directory in each. The installed image had one extra
+Writer document. Offline verification covered all 3,261 files and modes.
+
+The 732 X event trace showed the bulletin board selected key presses
+and releases despite the post-realize mask change. Alternating the
+pointer between Save and the page while typing 2, 3, 4 and 5 produced
+only 3 and 5. On 733, passive toolbar handlers forwarded the original
+key codes and modifiers to the editor connection. With the pointer over
+Save, Writer entered two paragraphs and Calc entered 21 and =A1*2.
+Draw undid and redid a rectangle twice over the vertical toolbar. All
+three saved with the toolbar, reopened with correct content and returned
+byte-identical files. This does not verify Compose or all keyboard routes.
+
+One-second watch251 samples matched to captured grid frames on reopen.
+The first 732 sample run lost launcher status (office 127) after an
+early exit during foreground vmstat. Discard that run. The comparison
+used SST251_PARENT_VMSTAT=1 on both builds to wait directly for Calc.
+Both verified the formula and archive. The guests had different
+concurrent host loads. Do not infer a speedup from one pair.
+
+| Reopen milestone | 732 | 733 |
+|---|---:|---:|
+| First sampled grid after command submission, host seconds | 20.89 | 19.49 |
+| Complete numeric cells, host seconds | 21.14 | 19.75 |
+| User plus system CPU at latest sample before grid, ms | 8621 | 7409 |
+| Major faults at that sample | 303 | 286 |
+| Peak process RSS through close, KiB | 27124 | 27360 |
+| Guest disk bytes read through close | 2860032 | 2601984 |
+
+On 732, between sample 14 and sample 18 the disk stayed at 2,719,744
+bytes read, major faults at 303 and process CPU advanced by 2,788 ms.
+The 733 execution profile used a separate counts-only guest from reopen
+submission to the first complete numeric grid. Of 624,935,897 translated
+block entries, 564,928,653 did not match a unique installed image.
+The largest matched totals were soffice.bin 11,540,515, UNO SAL 10,803,182,
+Cairo 10,468,907, solcompat 6,625,606 and configmgr 5,284,773. These are
+block counts across guest processes, not CPU percentages or proof that
+one particular function caused the delay.
+
+733 preserved both numbers and all 41 sampled horizontal lines through
+the page break update. The final guide appeared in three runs. Review
+of intermediate frames showed vertical lines disappearing to its right,
+leaving 5, 6 or 6 sampled columns. Count the repaint as incomplete.
+The revised check rejects all three recordings. The follow-up changes
+the invalidation to individual clipped pixel lines per pane. Host probes
+cover splits, hidden spans, RTL, removal and off-screen boundaries.
+The follow-up still requires a cross-build and guest verification.
+
+The separate measured editor sequence stopped on an empty Draw canvas.
+The thumbnail already showed a rectangle and the next frame showed it
+on the page. The revised driver records each observation for up to ten
+seconds without another input. Calc Edit Paste placed 21 in A3, but the
+pointer obscured OCR of A2. Writer toolbar Cut left a blank second line
+and an insertion caret, which OCR read as text. Selected text could also
+be missed by OCR alone. Require an empty area or the exact caret and
+verify the first line independently. No clipboard pass from these runs.
