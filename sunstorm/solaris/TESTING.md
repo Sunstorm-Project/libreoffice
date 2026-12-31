@@ -31922,3 +31922,46 @@ All 193 native toolbar occurrences were located. 13 Writer, six Calc and
 eight Draw toolbar occurrences have recorded effects on this package.
 Other packages have separate evidence. This is partial coverage. All
 736 test guests were closed and their disposable overlays removed.
+
+### 736 follow-up, 64 MiB SS2 QEMU, 8-bit Solaris 2.5.1
+
+The additional Writer and Calc formatting runs verified 18 and 26
+numbered row effects respectively after reopening. Writer Edit-menu
+Paste initially returned a spurious trailing bracket in OCR. All three
+captures show the same one-pixel-wide black insertion caret at x=294.
+Check the duplicate against the unchanged first line and empty destination,
+allowing only that exact 17-pixel caret. Five retained captures passed,
+and changing one pixel at six locations per capture failed. A new Writer
+Edit-menu run saved and reopened after both clipboard cycles. Calc
+verified two rounds of toolbar and Edit-menu Undo and Redo on the grid.
+
+The ledger through this batch retained 250 observations on 67 installed
+occurrences. There were 208 effects, 14 cancellations, four disabled
+checks, 16 blocks and eight failures. Native toolbar occurrences with
+effects were 23 Writer, 22 Calc and nine Draw. A clipboard command can
+produce the correct result and still fail the separate redraw check.
+
+Run exercise-copy-border251.py with system or off, the installed 736
+lean-profile.xcu, the private VM directory, output directory, icons,
+inventory and receipt. Use separate overlays. Before launching, verify
+the guest profile over serial. The earlier setup attempts failed before
+launch on shell export and uuencode padding. The paired runs used the
+same template with AllowAnimatedOthers 0 and 1 respectively.
+
+| Six seconds after each action | System frames missing ink / total | Stationary frames missing ink / total |
+| --- | ---: | ---: |
+| Copy A1 | 6 / 70 | 0 / 78 |
+| Paste A1 into A3 | 6 / 70 | 0 / 80 |
+| Undo | 3 / 79 | 0 / 76 |
+| Copy A2 | 4 / 71 | 0 / 83 |
+| Paste A2 into A3 | 2 / 72 | 0 / 80 |
+| Undo | 4 / 73 | 0 / 84 |
+
+Only the copied row lost its digits. In the 435 system frames, A1
+was blank 15 times and A2 ten times. Each stationary interval retained
+one edge signature and both numbers. The animated run failed the idle
+gate. Both runs verified relative paste, the restored 21 and formula
+result 42, and byte identity on reopen within each run. The sampling
+does not measure CPU time, full-grid latency or physical SPARC speed.
+Use installed on the new SS2 package to exercise its fresh profile with
+no session override. Existing session profiles remain user-owned.

@@ -27,7 +27,28 @@ def cleared(frame):
     return docs['words'](frame,(252,219,490,237)).strip()=='12345'
 
 
+def duplicate_matches(before,after):
+    # Paste the first five digits onto the empty second line. The source
+    # includes the margin guide at its upper left, outside the glyphs.
+    if before.size!=after.size or after.size!=(1152,900) or not cleared(before):
+        return False
+    area=(252,219,490,237)
+    if before.crop(area).tobytes()!=after.crop(area).tobytes():
+        return False
+    expected=Image.new('RGB',(234,64),'white')
+    expected.paste(before.crop((257,220,294,237)),(1,0))
+    actual=after.crop((256,237,490,301)).convert('RGB').tobytes()
+    if actual==expected.tobytes():
+        return True
+    # Only the observed one-pixel insertion caret can differ.
+    expected.paste((0,0,0),(38,0,39,17))
+    return actual==expected.tobytes()
+
+
 class Clipboard(docs['Documents']):
+    def observe_source(self,case,row):
+        pass
+
     def keys(self, *keys):
         for key in keys:
             self.send('sendkey ' + key, .35)
@@ -80,15 +101,18 @@ class Clipboard(docs['Documents']):
 
             def copy(before):
                 self.keys('ctrl-home','down','down')
+                self.observe_source(case+'-copied',row)
                 return self.clipboard_action('Paste',case+'-paste',want,
                                              lambda frame:destination('pasted'))
 
             if destination('blank')!='empty':
                 raise ValueError('A3 must start empty')
             self.clipboard_action('Copy',case,want,copy)
+            self.observe_source(case+'-pasted',row)
             # Capture the Copy effect with the verified paste still visible.
             # Undo can restore the exact original frame, including pointer.
             self.keys('ctrl-z','ctrl-home')
+            self.observe_source(case+'-undone',row)
             if destination('undone')!='empty':
                 raise ValueError('paste undo did not clear A3')
 
@@ -102,13 +126,19 @@ class Clipboard(docs['Documents']):
             # satisfy successive Paste checks. Keep the source selected
             # only through the click. Paste at a verified empty line.
             def paste(case, value):
-                if not cleared(self.editor(case+'-empty')):
+                empty=self.editor(case+'-empty')
+                if not cleared(empty):
                     raise ValueError('second paragraph was not cleared')
+                def inserted(before):
+                    if value!='12345':
+                        return self.lines(case+'-inserted')
+                    frame=self.editor(case+'-inserted')
+                    return '12345 12345' if duplicate_matches(empty,frame) else 'duplicate mismatch'
                 # The nested Paste already verified both lines. Propagate
                 # that exact observation to Copy/Cut without a second OCR
                 # pass on a different phase of the insertion caret.
                 return self.clipboard_action('Paste', case, '12345 '+value,
-                                             lambda before: self.lines(case+'-inserted'))
+                                             inserted)
 
             def cut(before):
                 return paste('restore'+repeat, '67890')

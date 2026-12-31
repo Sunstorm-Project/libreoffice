@@ -691,6 +691,13 @@ def assemble(args, *, capture=None, wait_service=None, cached_tables=False):
                 text = text.replace(user, ' <cachedir>/var/lo37-fc</cachedir>\n'+user)
                 target.write_text(text)
                 expected = sha256(text.encode()).hexdigest()
+            elif args.cde_palette and rel == Path('lean-profile.xcu'):
+                # The sealed base already includes Motif accelerators and
+                # the spelling fixture. Apply only the fresh-profile setting.
+                defaults = runpy.run_path(str(here/'motif-profile251.py'))['ss2_defaults']
+                text = defaults(src.read_text())
+                target.write_text(text)
+                expected = sha256(text.encode()).hexdigest()
             elif rel == Path('office-run.sh'):
                 text = src.read_text()
                 require(text.count('set -eu\n') == 1, 'Unexpected launcher')

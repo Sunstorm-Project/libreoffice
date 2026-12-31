@@ -170,6 +170,8 @@ class Documents(shapes['CanvasToolbar']):
             time.sleep(.5)
             name=step+'-focus-wait'
         keys={'=':'equal','_':'shift-minus',' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7','*':'shift-8'}
+        keys.update({"'":'apostrophe','"':'shift-apostrophe',':':'shift-semicolon',
+                     '<':'shift-comma','|':'shift-backslash'})
         for char in command:
             self.send('sendkey '+keys.get(char,'shift-'+char.lower() if char.isupper() else char)+' 45',.115)
         self.before_submit(step)

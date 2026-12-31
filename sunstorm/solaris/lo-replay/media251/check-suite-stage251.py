@@ -20,6 +20,26 @@ def reject(fn):
     raise AssertionError('unexpected acceptance')
 
 
+def check_ss2_profile():
+    policy=runpy.run_path(str(Path(__file__).with_name('motif-profile251.py')))
+    template='<oor:items xmlns:oor="http://openoffice.org/2001/registry"></oor:items>'
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/'lean-profile.xcu'
+        path.write_text(template)
+        policy['create'](path)
+        combined=path.read_text()
+        setting=policy['stationary']
+        assert combined.count(setting)==1
+        assert policy['ss2_defaults'](combined.replace(setting,''))==combined
+        assert 'SetDocumentProperties' in combined and 'WarnGenericVCL' in combined
+        for mode in ('0','1','2'):
+            reject(lambda:policy['ss2_defaults'](combined.replace('<value>1','<value>'+mode)))
+        reject(lambda:policy['ss2_defaults'](template+template))
+
+
+check_ss2_profile()
+
+
 def check_service_trees():
     keys = runpy.run_path(str(Path(__file__).with_name('demand-trees251.py')))['services']
     detect = stage['service_trees251']

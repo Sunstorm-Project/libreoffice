@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 737. Motif disabled captions. Provider binaries match 736.
+    ('5fa8560fb74fbfc1ed1f14d0a450bac9110ca3d9205042770293ee73e74a77a2',
+     'ce12884ebaa2d7d5c98aeb120960a7d0191a165ecd89e6eb6f6b1d1021e64b0a',
+     '21ca7df1c312d6120d895c61b7f66ed98daf0806633daa8f34e37269192e49d0'):
+        '489d8791a5bc33c110eda8a0d50b82fffeb8757ac7cb875b900226d869d6be7d',
     # 736. Fill fixed single-canvas Motif viewports. Editor engines unchanged.
     ('5d62ea0490dc0eb04da3fd66a57bc5b95b76fe9e887674affb364eed19222045',
      'ce12884ebaa2d7d5c98aeb120960a7d0191a165ecd89e6eb6f6b1d1021e64b0a',
