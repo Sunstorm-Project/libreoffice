@@ -13,9 +13,18 @@ for target in ('bar', 'shell'):
     if creation.count('!pass_editor_keys251(item->' + target + ')') != 1:
         raise ValueError('missing keyboard propagation on ' + target)
 panel = Path(__file__).with_name('native-panel.c').read_text()
+for requirement in ('"tools",xmBulletinBoardWidgetClass,toolbar,',
+                    'XtAddCallback(shell,XmNdestroyCallback,destroy_toolbar251,(XtPointer)toolbar)',
+                    'Widget toolbar=XtParent(tools);',
+                    'XReparentWindow(display,XtWindow(toolbar),parent,x,y+menuHeight)',
+                    'XMoveResizeWindow(display,XtWindow(shell),x,y,width,menuHeight)',
+                    'XMoveResizeWindow(display,XtWindow(toolbar),x,y+menuHeight,width,height)',
+                    'XtMapWidget(toolbar);'):
+    if panel.count(requirement)!=1:
+        raise ValueError('review passive toolbar ancestry and layout: '+requirement)
 strip = Path(__file__).with_name('native-strip251.inc').read_text()
 for block, targets in [
-        (panel.split('int native_place(',1)[1], ('tools','XtParent(tools)','shell')),
+        (panel.split('int native_place(',1)[1], ('tools','toolbar')),
         (panel.split('int native_dock(',1)[1], ('box','shell')),
         (strip.split('XtRealizeWidget(k->shell)',1)[1], ('k->button','k->shell'))]:
     if 'tools' in targets or 'box' in targets:

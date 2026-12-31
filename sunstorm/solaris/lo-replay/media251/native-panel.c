@@ -99,17 +99,24 @@ void native_stop(void) {
     if(ctx) XtDestroyApplicationContext(ctx);
     ctx=NULL;
 }
+static void destroy_toolbar251(Widget owner,XtPointer data,XtPointer call) {
+    (void)owner;
+    (void)call;
+    XtDestroyWidget((Widget)data);
+}
 void *native_create(unsigned width,void **menu,void **tools) {
     Widget shell=embedded_shell251("office",width,64,True);
+    /* XmForm can restore its key handlers when the menu changes focus.
+       Keep that form out of the X ancestry of the passive tool gadgets. */
+    Widget toolbar=embedded_shell251("toolbar",width,32,True);
     Widget form=XtVaCreateManagedWidget("panel",xmFormWidgetClass,shell,NULL);
+    XtAddCallback(shell,XmNdestroyCallback,destroy_toolbar251,(XtPointer)toolbar);
     *menu=XtVaCreateManagedWidget("menu",xmRowColumnWidgetClass,form,
         XmNrowColumnType,XmMENU_BAR,XmNtopAttachment,XmATTACH_FORM,
         XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
-    *tools=XtVaCreateManagedWidget("tools",xmBulletinBoardWidgetClass,form,
+    *tools=XtVaCreateManagedWidget("tools",xmBulletinBoardWidgetClass,toolbar,
         XmNtraversalOn,False,
-        XmNresizePolicy,XmRESIZE_NONE,XmNmarginWidth,0,XmNmarginHeight,0,XmNshadowThickness,0,
-        XmNtopAttachment,XmATTACH_WIDGET,XmNtopWidget,*menu,XmNbottomAttachment,XmATTACH_FORM,
-        XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
+        XmNresizePolicy,XmRESIZE_NONE,XmNmarginWidth,0,XmNmarginHeight,0,XmNshadowThickness,0,NULL);
     return shell;
 }
 /* Read the current Motif dimensions on each layout. The scratch space
@@ -209,9 +216,8 @@ int native_tool(void *handle,const char *label,int boundary,int id,const char *c
 }
 int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
     struct toolbar_layout251 layout;
-    Boolean initial=!XtIsRealized(shell);
+    Widget toolbar=XtParent(tools);
     Dimension menuHeight;
-    Position toolsY;
     int height;
     finish_icons251();
     if(!XtIsRealized(shell)) {
@@ -237,24 +243,25 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
         XReparentWindow(display,XtWindow(shell),parent,x,y);
     }
     XtVaGetValues(menu,XmNheight,&menuHeight,NULL);
-    XtVaGetValues(tools,XmNy,&toolsY,NULL);
-    if(toolsY>menuHeight) menuHeight=toolsY;
-    XtVaSetValues(shell,XtNheight,height+menuHeight,NULL);
+    XtVaSetValues(shell,XtNheight,menuHeight,NULL);
+    XMoveResizeWindow(display,XtWindow(shell),x,y,width,menuHeight);
+    XtVaSetValues(toolbar,XtNwidth,width,XtNheight,height,NULL);
+    if(!XtIsRealized(toolbar)) {
+        XtRealizeWidget(toolbar);
+        XReparentWindow(display,XtWindow(toolbar),parent,x,y+menuHeight);
+    }
     position_tools251(&layout);
-    XtVaGetValues(tools,XmNy,&toolsY,NULL);
-    if(toolsY>menuHeight) menuHeight=toolsY;
-    XtVaSetValues(shell,XtNheight,height+menuHeight,NULL);
-    XMoveResizeWindow(display,XtWindow(shell),x,y,width,height+menuHeight);
+    XMoveResizeWindow(display,XtWindow(toolbar),x,y+menuHeight,width,height);
     /* XtManageChildren installs gadget handlers on the bulletin board.
        Set the passive keyboard masks only after that final selection.
        The menu and its pulldowns keep their own bindings. */
-    if(initial && (!pass_editor_keys251(tools) || !pass_editor_keys251(XtParent(tools)) ||
-                   !pass_editor_keys251(shell))) {
+    if(!pass_editor_keys251(tools) || !pass_editor_keys251(toolbar)) {
         fprintf(stderr,"Motif toolbar keyboard routing failed\n");
         return 0;
     }
     XtMapWidget(shell);
-    fprintf(stderr,"toolbar y=%d height=%d menu=%d\n",toolsY,height,menuHeight);
+    XtMapWidget(toolbar);
+    fprintf(stderr,"toolbar y=%d height=%d menu=%d\n",y+menuHeight,height,menuHeight);
     XFlush(display);
     return height+menuHeight;
 }

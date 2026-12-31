@@ -61,6 +61,43 @@ def change(text, old, new):
     return text.replace(old, new)
 
 
+# UNO sequences construct every Any and OUString, even for entries that
+# are discarded by direct-only queries. Grow only on emitted values.
+capacity = """
+namespace {
+template<typename Sequence>
+auto& outputSlot251(Sequence& values, sal_Int32 used, sal_Int32 limit)
+{
+    if (used == values.getLength())
+    {
+        // At most limit entries are ever emitted. Avoid signed overflow.
+        const sal_Int32 step = used ? used : 4;
+        values.realloc(used + std::min(step, sal_Int32(limit - used)));
+    }
+    return values.getArray()[used];
+}
+}
+"""
+
+
+def direct_cells(body):
+    first = body.index('    uno::Sequence < beans::GetDirectPropertyTolerantResult >')
+    last = body.index('    const SfxItemPropertyMap&',first)
+    body = body[:first] + '    uno::Sequence<beans::GetDirectPropertyTolerantResult> aReturns;\n\n' + body[last:]
+    # An unknown property is excluded from the compact direct-only result.
+    # Do not touch getPropertyValuesTolerant's per-input error slots.
+    first = body.index('        if (!pEntry)')
+    last = body.index('            sal_uInt16 nItemWhich',first)
+    body = body[:first] + '        if (pEntry)\n        {\n' + body[last:]
+    body = change(body,'pReturns[j].State = GetOnePropertyState','const auto state = GetOnePropertyState')
+    body = change(body,'if (pReturns[j].State == beans::PropertyState_DIRECT_VALUE)\n            {',
+                  '''if (state == beans::PropertyState_DIRECT_VALUE)
+            {
+                auto& result = outputSlot251(aReturns, j, nCount);
+                result.State = state;''')
+    return body.replace('pReturns[j].','result.').replace('if (j < nCount)','if (j < aReturns.getLength())')
+
+
 def transform(stem, text):
     unit = Path(stem).name
     if sha256(text.encode()).hexdigest() != sources[unit]:
@@ -69,7 +106,7 @@ def transform(stem, text):
         # Preserve derived-class maps, partial/unknown results, item aliases
         # and the output order. The same range can be edited between reads.
         first = text.index('uno::Sequence<beans::PropertyState> SAL_CALL ScCellRangesBase::getPropertyStates(')
-        text = text[:first] + plan + text[first:]
+        text = text[:first] + plan + capacity + text[first:]
         for method in ('getPropertyStates', 'getPropertyValues', 'getPropertyValuesTolerant',
                        'getDirectPropertyValuesTolerant'):
             start = text.index('ScCellRangesBase::'+method+'(')
@@ -84,6 +121,8 @@ def transform(stem, text):
             else:
                 body = change(body, 'rPropertyMap.getByName( aPropertyNames[i] )',
                               'plan.resolve(rPropertyMap, i, aPropertyNames[i])')
+            if method == 'getDirectPropertyValuesTolerant':
+                body = direct_cells(body)
             text = text[:start]+body+text[end:]
         return text
     if unit == 'unoobj':
@@ -123,6 +162,14 @@ def transform(stem, text):
         tail = change(tail, '                        aResultVector.push_back( aResult );',
                       '''                        aResult.Name = pProp[i];
                         aResultVector.push_back(std::move(aResult));''')
+        # Most text properties are inherited. Preserve the Ruby override
+        # and run all original error handlers for candidates that need a value.
+        tail = change(tail,'            beans::GetDirectPropertyTolerantResult aResult;',
+                      """            if (bDirectValuesOnly && pPropertyStates[i] != beans::PropertyState_DIRECT_VALUE
+                && m_ePortionType != PORTION_RUBY_START
+                && (entries[i] || pPropertyStates[i] == beans::PropertyState::PropertyState_MAKE_FIXED_SIZE))
+                continue;
+            beans::GetDirectPropertyTolerantResult aResult;""")
         return head + plan + signature + ';\n\n' + tail
 
     start = text.index('uno::Sequence< beans::GetDirectPropertyTolerantResult >\nSwXParagraph::GetPropertyValuesTolerant_Impl(')
@@ -136,7 +183,12 @@ def transform(stem, text):
     body = change(body, '                    rResult.Value  = std::move(aValue);',
                   '''                    rResult.Name = rProp;
                     rResult.Value  = std::move(aValue);''')
-    text = text[:start] + plan + body + text[end:]
+    body = change(body,'aResult( nProps );','aResult( bDirectValuesOnly ? 0 : nProps );')
+    body = change(body,'    beans::GetDirectPropertyTolerantResult *pResult = aResult.getArray();\n','')
+    body = change(body,'&rResult = pResult[nIdx];','&rResult = outputSlot251(aResult, nIdx, nProps);')
+    body = change(body,'pResult[nIdx - 1].Result','aResult.getConstArray()[nIdx - 1].Result')
+    body = change(body,'    aResult.realloc( nIdx );','    if (nIdx < aResult.getLength())\n        aResult.realloc( nIdx );')
+    text = text[:start] + plan + capacity + body + text[end:]
     # Register a document position only for states which actually inspect it.
     cursor = '    SwPosition aPos(rTextNode);\n    SwPaM aPam(aPos);\n'
     text = change(text, cursor, '')

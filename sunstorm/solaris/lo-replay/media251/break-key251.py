@@ -35,11 +35,34 @@ resolve = """
         LanguageTag::convertToBcp47(aKeyBuf, rLocale);"""
 
 
+same_text = """
+            // The character iterator has one rule. Compare the installed
+            // full key and current backing string before rebuilding it.
+            if (rBreakType == LOAD_CHARACTER_BREAKITERATOR && breakType == 3
+                && nWordType == 0 && rule && std::strcmp(rule, "char") == 0
+                && icuBI->mpValue && icuBI->mpValue->mpBreakIterator
+                && icuBI->mpValue->maICUText.pData == rText.pData)
+            {
+                static_assert(LOAD_CHARACTER_BREAKITERATOR == 0);
+                const auto& key = icuBI->maBIMapKey;
+                constexpr std::string_view suffix = ";char;3;0;0";
+                if (key.getLength() == previous.length + static_cast<sal_Int32>(suffix.size())
+                    && !std::memcmp(key.getStr(), previous.bytes, previous.length)
+                    && !std::memcmp(key.getStr() + previous.length, suffix.data(), suffix.size()))
+                    return;
+            }
+"""
+
+
 def transform(text):
     if sha256(text.encode()).hexdigest() != '61dbfd022203f19027ede50659baf18e54e5357e516232b022f510451ad4cf71':
         raise ValueError('review Unicode break iterator and locale key semantics')
     old = '\n    LanguageTag::convertToBcp47(aKeyBuf, rLocale);'
     if text.count(old) != 1:
         raise ValueError('review break iterator key')
+    marker = '            std::memcpy(aKeyBuf.getMutableStr(),'
+    if resolve.count(marker)!=1:
+        raise ValueError('review cached key copy')
     return text.replace('#include <breakiterator_unicode.hxx>',
-                        '#include <breakiterator_unicode.hxx>\n#include <i18nlangtag/mslangid.hxx>\n#include <cstring>').replace(old, resolve)
+                        '#include <breakiterator_unicode.hxx>\n#include <i18nlangtag/mslangid.hxx>\n#include <cstring>').replace(
+                            old, resolve.replace(marker,same_text+marker))

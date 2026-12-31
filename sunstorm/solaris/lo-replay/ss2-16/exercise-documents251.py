@@ -86,6 +86,30 @@ def terminal(frame):
 
 
 class Documents(tools['Toolbar']):
+    toolbar_keys=False
+
+    def park_on_control(self,command):
+        frame,rows=self.scan('key-route')
+        row,=[r for r in rows if r['command']==command]
+        (x,y),=row['centers']
+        self.position(x,y)
+        target=self.editor('key-route-target')
+        rect=(x-8,y-8,x+8,y+8)
+        if frame.crop(rect).tobytes()==target.crop(rect).tobytes():
+            raise ValueError('pointer arrival over toolbar not verified')
+
+    def writer_lines(self,name):
+        # Sample both phases of the blinking caret. Keep the original
+        # screenshots and accept only exact OCR, never strip punctuation.
+        for attempt in range(3):
+            if attempt:
+                time.sleep(.45)
+            frame=self.editor(name+('' if not attempt else '-blink'+str(attempt)))
+            lines=words(frame,(252,219,490,301)).replace(' ','').split()
+            if lines in (['12345'],['12345','67890'],['12345','12345']):
+                break
+        return ' '.join(lines)
+
     def shell(self,command,step):
         # Never type a shell command into an editor or a save prompt.
         frame=self.shot(step+'-focus')
@@ -146,9 +170,21 @@ class Documents(tools['Toolbar']):
                 self.drag(540,350,170,136)
                 self.send('sendkey esc',1)
                 self.position(157,217)
+                if self.toolbar_keys:
+                    self.show_content(self.editor('before-history'))
+                    self.park_on_control('.uno:BasicShapes.rectangle')
+                    for cycle in (1,2):
+                        self.send('sendkey ctrl-z',2)
+                        blank=self.editor('key-undo'+str(cycle))
+                        if blank.crop((570,380,680,456)).getextrema()!=((255,255),)*3:
+                            raise ValueError('keyboard Undo left rectangle visible')
+                        self.send('sendkey ctrl-y',2)
+                        self.show_content(self.editor('key-redo'+str(cycle)))
                 return self.show_content(self.editor('inserted'))
             self.exercise('toolbar','.uno:BasicShapes.rectangle','draw-insert','rectangle',rectangle)
         else:
+            if self.toolbar_keys:
+                self.park_on_control('.uno:Save')
             keys=('1 2 3 4 5 ret 6 7 8 9 0' if self.app=='writer' else
                   '2 1 ret equal shift-a 1 shift-8 2 ret')
             for key in keys.split():
@@ -183,10 +219,12 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('vm',type=Path)
     parser.add_argument('app',choices=exts)
+    parser.add_argument('--toolbar-keys',action='store_true')
     for key in ('output','icons','inventory','receipt'):
         parser.add_argument(key,type=Path)
     args=parser.parse_args()
     desk=Documents(args.vm,args.app,args.output)
+    desk.toolbar_keys=args.toolbar_keys
     with desk.monitor:
         desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)
         desk.icons=args.icons

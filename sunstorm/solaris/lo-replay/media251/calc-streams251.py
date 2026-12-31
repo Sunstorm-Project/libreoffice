@@ -48,6 +48,28 @@ def wrapper(text):
 
 
 def writer(text):
+    # Stored note and rich-text style lists are often empty. Keep each
+    # mapper local to this pass and construct it at its first real filter.
+    for var, factory, uses in (
+            ('xShapeMapper','XMLShapeExport::CreateShapePropMapper( *this )',1),
+            ('xParaPropMapper','GetTextParagraphExport()->GetParagraphPropertyMapper()',1),
+            ('xTextPropMapper','XMLTextParagraphExport::CreateCharExtPropMapper( *this )',2)):
+        declaration = 'rtl::Reference<SvXMLExportPropertyMapper> '+var
+        text = once(text,declaration+' = '+factory+';',declaration+';')
+        calls = [line for line in text.splitlines() if var+'->Filter(' in line]
+        if len(calls)!=uses:
+            raise ValueError(('review stored style consumers',var))
+        for line in calls:
+            pad = line[:len(line)-len(line.lstrip())]
+            text = once(text,'\n'+line+'\n','\n'+pad+'if (!'+var+'.is())\n'+pad+
+                        '    '+var+' = '+factory+';\n'+line+'\n')
+    start = text.index('    sAttrName = GetNamespaceMap().GetQNameByKey(')
+    end = text.index('\n}',start)
+    block = text[start:end]
+    if block.count('GetNamespaceMap()')!=12:
+        raise ValueError('review namespace initialization')
+    text = text[:start]+'    auto& namespaces = GetNamespaceMap();\n'+block.replace(
+        'GetNamespaceMap()', 'namespaces')+text[end:]
     if 'const auto stream = getExportFlags()' in text or 'if (xScPropHdlFactory.is())' in text:
         raise ValueError('review Calc stream guard')
     # Ordinary and OASIS metadata still compute shared statistics, shapes

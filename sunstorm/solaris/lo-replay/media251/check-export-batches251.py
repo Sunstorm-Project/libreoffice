@@ -38,7 +38,33 @@ struct SfxItemPropertyMap {
         return it==entries.end()?nullptr:*it;
     }
 };
-''' + properties['plan'] + r'''
+''' + properties['plan'] + properties['capacity'] + r'''
+struct Sequence {
+    std::vector<int> v;
+    sal_Int32 getLength() const {return v.size();}
+    void realloc(int n) {assert(n>getLength()); v.resize(n);}
+    int* getArray() {return v.data();}
+};
+struct Installed {
+    std::string bytes;
+    const char* getStr() const {return bytes.data();}
+    int getLength() const {return bytes.size();}
+};
+struct Text {int pData;};
+struct Value {bool mpBreakIterator; Text maICUText;};
+struct Iterator {Value* mpValue; Installed maBIMapKey;};
+constexpr int LOAD_CHARACTER_BREAKITERATOR=0;
+bool hit(Iterator* icuBI,Text rText,const char* rule,int rBreakType=0,int nWordType=0) {
+    struct {int length; const char* bytes;} previous{5,"en-US"};
+    int breakType=3;
+    auto run=[&](bool& missed) {
+''' + locale['same_text'] + r'''
+        missed=true;
+    };
+    bool missed=false;
+    run(missed);
+    return !missed;
+}
 constexpr int LANGUAGE_SYSTEM=0;
 int configured=1, conversions=0;
 struct MsLangId { static int getRealLanguage(int) {return configured;} };
@@ -67,6 +93,26 @@ std::string key(const Locale& rLocale) {
     return {aKeyBuf.bytes,static_cast<size_t>(aKeyBuf.n)};
 }
 int main() {
+    Value live{true,{10}};
+    Iterator bi{&live,{"en-US;char;3;0;0"}};
+    assert(hit(&bi,{10},"char"));
+    assert(!hit(&bi,{11},"char") && !hit(&bi,{10},"word") && !hit(&bi,{10},nullptr));
+    assert(!hit(&bi,{10},"char",1) && !hit(&bi,{10},"char",0,2));
+    for(auto& c:bi.maBIMapKey.bytes) {
+        c^=1; assert(!hit(&bi,{10},"char")); c^=1;
+    }
+    live.mpBreakIterator=false;
+    assert(!hit(&bi,{10},"char"));
+    bi.mpValue=nullptr;
+    assert(!hit(&bi,{10},"char"));
+    for(int limit:{1,3,4,5,8,9,255,512,513}) {
+        Sequence seq;
+        for(int i=0;i<limit;++i) {
+            outputSlot251(seq,i,limit)=i;
+            assert(seq.getLength()<=limit);
+        }
+        for(int i=0;i<limit;++i) assert(seq.v[i]==i);
+    }
     SfxItemPropertyMapEntry a{u"Alpha",1},b{u"Alphabeta",2}, c{u"\u3000",3},other{u"Alpha",9};
     SfxItemPropertyMap first{{&a,&b,&c}}, second{{&other,&c}}, none;
     PropertyPlan251 plan;

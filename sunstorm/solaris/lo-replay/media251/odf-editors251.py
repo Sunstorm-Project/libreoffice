@@ -53,6 +53,26 @@ def replacements(module, output, private):
     return [(original(private,stem),output/'trial'/(stem+'.o')) for stem in units[module]]
 
 
+def draw_export(text):
+    # This is an existence query. Avoid listing every custom property,
+    # preserving the original value extraction and propagated UNO errors.
+    first = text.index('    const uno::Sequence<beans::Property> lProps = xSourcePropertySet')
+    last = text.index('        uno::Any aFromSlideSorter',first)
+    text = text[:first]+'''    if (xSourcePropertySet->getPropertySetInfo()->hasPropertyByName(u"slidesorter"_ustr))
+    {
+'''+text[last:]
+    # Keep per-stream filter creation, output and StreamName updates. The
+    # arguments hold references to the same live objects throughout Export.
+    loop = text.index('            // doc export\n            do')
+    first = text.index('                uno::Sequence< uno::Any > aArgs(',loop)
+    last = text.index('                uno::Reference< document::XFilter > xFilter(',first)
+    args = text[first:last]
+    if args.count('<<=')!=5 or 'pServices' in args or 'xDocOut' in args:
+        raise ValueError('review Draw stream dependencies')
+    return (text[:loop]+''.join(line[4:] if line.startswith('    ') else line
+                                for line in args.splitlines(True))+text[loop:first]+text[last:])
+
+
 def compile_editors(output, private):
     src, build = Path('/src'), Path('/tmp/check')
     output.mkdir()
@@ -62,6 +82,8 @@ def compile_editors(output, private):
         if path.parts[0] in units:
             if path.stem=='xmlwrap':
                 text = streams['wrapper'](text)
+            if path.stem=='sdxmlwrp':
+                text = draw_export(text)
             target = output/'changed'/path
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open('x') as stream:

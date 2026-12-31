@@ -19,8 +19,7 @@ class Clipboard(docs['Documents']):
         time.sleep(1)
 
     def lines(self, name):
-        frame = self.editor(name)
-        return ' '.join(docs['words'](frame, (252,219,490,301)).replace(' ','').split())
+        return self.writer_lines(name)
 
     def selection(self, case, top):
         # Verify the blue selection outline around both ends of the
@@ -61,7 +60,8 @@ class Clipboard(docs['Documents']):
             self.selection('copy'+repeat, 220)
             self.exercise('standardbar', '.uno:Copy', 'copy'+repeat, '12345 12345', copy)
             self.keys('ctrl-end', 'shift-home', *'67890')
-            self.show_content(self.editor('restored'+repeat))
+            if self.lines('restored'+repeat) != '12345 67890':
+                raise ValueError('failed to restore original paragraphs')
         return expected
 
 
