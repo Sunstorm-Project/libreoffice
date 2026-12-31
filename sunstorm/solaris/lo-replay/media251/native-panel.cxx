@@ -91,7 +91,11 @@ static OString menuText251(const OUString& text) {
 }
 void populate(Menu *root, Menu *owner, void *pane) {
     MenuRows251 rows;
+    const bool survey=std::getenv("SST251_CONTROL_TRACE")!=nullptr;
     const auto count=owner->GetItemCount();
+    if(survey) std::fprintf(stderr,"control251 menu %p %p %d %u\n",
+        static_cast<void*>(root),static_cast<void*>(owner),
+        int(context251 && context251->root==root),unsigned(count));
     for(sal_uInt16 pos=0; pos<count; ++pos) {
         if(!visible251(owner,pos)) continue;
         // Read the same positional row that passed ImplIsVisible. Keep
@@ -101,6 +105,17 @@ void populate(Menu *root, Menu *owner, void *pane) {
         if(!id) { if(owner!=root || (context251 && root==context251->root)) native_add(pane,nullptr,0,0,0,0,0,nullptr,nullptr); continue; }
         const auto bits=item->nBits;
         const bool checked=item->bChecked,enabled=item->bEnabled,cascade=item->pSubMenu.get()!=nullptr;
+        if(survey) {
+            // Dynamic rows can contain filenames. Keep only an occurrence
+            // token, never command parameters, labels or document contents.
+            unsigned token=2166136261u;
+            const auto& command=item->aCommandStr;
+            for(sal_Int32 j=0;j<command.getLength();++j)
+                token=(token^unsigned(command[j]))*16777619u;
+            std::fprintf(stderr,"control251 row %p %u %u %p %d %d %08x\n",
+                static_cast<void*>(owner),unsigned(pos),unsigned(id),
+                static_cast<void*>(item->pSubMenu.get()),int(enabled),int(checked),token);
+        }
         auto accel=item->aAccelKey;
         auto raw=item->aText;
         unsigned mnemonic=0;
@@ -121,6 +136,7 @@ void populate(Menu *root, Menu *owner, void *pane) {
                    kind,checked,mnemonic,shortcut.getStr(),
                    enabled?rows.append(root,owner,id):nullptr);
     }
+    if(survey) std::fprintf(stderr,"control251 end %p\n",static_cast<void*>(owner));
 }
 const Tool251 *moduleTools(MenuBar *bar) {
     const auto count=bar->GetItemCount();

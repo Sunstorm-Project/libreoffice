@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 """Compare the native menu traversals using upstream VCL accessors and an Xt sink."""
 from pathlib import Path
+import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -61,4 +63,18 @@ with tempfile.TemporaryDirectory() as d:
     exe = Path(d)/'menus'
     subprocess.run(['c++','-std=c++20','-Wall','-Werror','-O1','-fsanitize=address,undefined',
                     '-fno-sanitize-recover=all','-x','c++','-','-o',exe],input=code,text=True,check=True)
-    subprocess.run([exe],input='\n'.join(cases),text=True,check=True)
+    result=subprocess.run([exe],input='\n'.join(cases),text=True,stderr=subprocess.PIPE,
+                          env={**os.environ,'SST251_CONTROL_TRACE':'1'})
+    if result.returncode:
+        sys.stderr.write(result.stderr[-4096:])
+        result.check_returncode()
+    if cases:
+        trace=runpy.run_path(str(here.parent/'ss2-16/menu-observations251.py'))
+        panes=trace['panes'](result.stderr.splitlines())
+        actual=[(context,[(int(bool(row['child'])),row['token']) for row in rows])
+                for root,owner,context,rows in panes if rows]
+        expected=[(int(area=='popupmenu'),[(cascade,trace['token'](cmd)) for cascade,cmd in entries])
+                  for (area,_,_),entries in groups.items()]
+        if actual[:len(expected)]!=expected:
+            raise ValueError('control trace did not preserve the offered rows')
+        print(len(expected),'menu groups matched command tokens and cascade state')
