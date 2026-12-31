@@ -79,8 +79,23 @@ static void fill(Widget w,XtPointer data,XtPointer unused) {
         fprintf(stderr,"menu cascade items=%u\n",(unsigned)count);
     }
 }
+extern void native_cascade_wake251(unsigned);
+static void cascade_enter251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
+    int delay=0;
+    unsigned char type=0;
+    (void)data;
+    (void)dispatch;
+    if(event->type!=EnterNotify || !XtIsSensitive(w)) return;
+    XtVaGetValues(XtParent(w),XmNrowColumnType,&type,NULL);
+    if(type!=XmMENU_PULLDOWN) return;
+    XtVaGetValues(w,XmNmappingDelay,&delay,NULL);
+    /* Xt installs its timeout during this dispatch. Allow for rounding
+       between the millisecond scheduler and the Xt wall clock. */
+    if(delay>0) native_cascade_wake251((unsigned)delay+1U);
+}
+#define PANEL_EVENTS251 (XtIMXEvent|XtIMTimer)
 int native_pending(int fd,void *unused) {
-    return display && !busy && (XtAppPending(ctx)&XtIMXEvent);
+    return display && !busy && (XtAppPending(ctx)&PANEL_EVENTS251);
 }
 #ifdef DIALOG_PLUGIN251
 static void drain_form251(void);
@@ -89,7 +104,7 @@ static void close_metrics251(void);
 int native_dispatch(int fd,void *unused) {
     if(!native_pending(fd,NULL)) return 0;
     busy=1;
-    XtAppProcessEvent(ctx,XtIMXEvent);
+    XtAppProcessEvent(ctx,PANEL_EVENTS251);
     drain_menus251();
     busy=0;
 #ifdef DIALOG_PLUGIN251
@@ -108,6 +123,7 @@ int native_start(void) {
     return display ? ConnectionNumber(display) : -1;
 }
 void native_stop(void) {
+    native_cascade_wake251(0);
     while(scrolls) drop_scroll(&scrolls);
     finish_icons251();
     detach_palettes251();
@@ -306,6 +322,7 @@ void native_add(Widget parent,const char *label,int cascade,int enabled,int kind
             XtAddCallback(pane,XmNunmapCallback,queue_closed251,NULL);
             XtAddCallback(pane,XmNdestroyCallback,forget_closed251,NULL);
             XtAddCallback(w,XmNcascadingCallback,fill,(XtPointer)data);
+            XtInsertEventHandler(w,EnterWindowMask,False,cascade_enter251,NULL,XtListTail);
         }
     } else if(kind) {
         XtSetArg(args[n],XmNset,checked ? True : False); ++n;

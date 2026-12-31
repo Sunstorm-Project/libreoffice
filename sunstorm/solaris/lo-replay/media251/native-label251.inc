@@ -38,7 +38,7 @@ static int refresh_caption251(struct widget_binding251 *b,int styleChanged) {
     unsigned char type=XmSTRING;
     Pixel bg,fg,light,shadow;
     int depth=0;
-    Pixmap pix;
+    Pixmap pix,installed=XmUNSPECIFIED_PIXMAP;
     GC gc;
     if(!w) return 1;
     if(XtIsSensitive(b->w) || b->icon) {
@@ -51,7 +51,13 @@ static int refresh_caption251(struct widget_binding251 *b,int styleChanged) {
         release_caption251(b,1);
         return 1;
     }
-    if(current && type==XmPIXMAP && !styleChanged && XmStringCompare(current->text,text)) {
+    if(current && !styleChanged && XmStringCompare(current->text,text)) {
+        /* Motif may copy the selected item's resources again, even
+           when the selection text is unchanged. Reuse the live image. */
+        if(w!=b->w && type==XmPIXMAP)
+            XtVaGetValues(w,XmNlabelInsensitivePixmap,&installed,NULL);
+        if(type!=XmPIXMAP || (w!=b->w && installed!=current->pix))
+            set_caption251(w,current->pix,False);
         XmStringFree(text);
         return 1;
     }

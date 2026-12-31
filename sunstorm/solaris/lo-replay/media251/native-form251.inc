@@ -773,7 +773,10 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         }
         if(ops->focus && ops->canFocus!=0) focus=f->widgets[i];
         else if(focus==f->widgets[i] && ops->canFocus==0) focus=NULL;
-        if(!form_caption251(f,i)) return reject_form251(s,"disabled caption",i);
+        /* An option menu copies its history item's label into the
+           cascade gadget during layout. Keep the text for measurement. */
+        if(items[i].kind!=COMBO251 && !form_caption251(f,i))
+            return reject_form251(s,"disabled caption",i);
     }
     if(layout) {
         if(!group_sizes251(f)) {return reject_form251(s,"size groups",-1);}
@@ -854,6 +857,8 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     }
     if(layout) for(i=0;i<count;i++) {
         struct widgetops251 *ops=layout[i].ops;
+        if(items[i].kind==COMBO251 && !form_caption251(f,i))
+            return reject_form251(s,"disabled option caption",i);
         if(ops && ops->target && (!ops->op || !ops->op(ops->handle,ATTACHDROP251,NULL))) {
             return reject_form251(s,"widget drop target",i);
         }

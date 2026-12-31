@@ -1,4 +1,5 @@
 #include <vcl/menu.hxx>
+#include <vcl/timer.hxx>
 #include <menuitemlist.hxx>
 #include <memory>
 #include <iterator>
@@ -30,6 +31,24 @@ void native_add(void*,const char*,int,int,int,int,unsigned,const char*,void*);
 int native_register();
 int native_context251(unsigned long,int,int,void*,void(*)(void*,void*));
 }
+// SalXLib can sleep indefinitely in select() on an idle X connection.
+// Wake it once after Motif's mapping delay. Xt retains the actual timer,
+// cancellation and widget lifetime. No widget pointer crosses this call.
+static Timer *cascadeWake251;
+extern "C" __attribute__((visibility("hidden")))
+void native_cascade_wake251(unsigned delay)
+{
+    if (!delay) {
+        delete cascadeWake251;
+        cascadeWake251=nullptr;
+        return;
+    }
+    if (!cascadeWake251)
+        cascadeWake251=new Timer("Motif cascade wake");
+    cascadeWake251->SetTimeout(delay);
+    cascadeWake251->Start();
+}
+
 namespace {
 // Xt retains a stable callback address until each gadget is destroyed.
 // The builder owns one reference while adding rows, including reentrant

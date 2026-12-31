@@ -76,6 +76,12 @@ static Widget XtCreateWidget(char *name,int k,Widget p,Arg *a,Cardinal n) {
 static void XtAddCallback(Widget w,int event,int action,void *data) {
     ++callbacks[action];
 }
+enum {EnterWindowMask=16,cascade_enter251=32,XtListTail=1};
+static void XtInsertEventHandler(Widget w,int mask,int nonmask,int action,void *data,int order) {
+    assert(w==kids[0] && mask==EnterWindowMask && !nonmask && action==cascade_enter251);
+    assert(!data && order==XtListTail);
+    ++callbacks[action];
+}
 ''' + layout + menu + r'''
 int main(void) {
     struct toolbar_layout251 l;
@@ -97,6 +103,7 @@ int main(void) {
         assert(values[XmNsensitive]==enabled && !!values[XmNacceleratorText]==!cascade);
         assert(callbacks[release]==1 && callbacks[run]==(enabled && !cascade));
         assert(callbacks[fill]==(enabled && cascade));
+        assert(callbacks[cascade_enter251]==(enabled && cascade));
         assert(!!values[XmNsubMenuId]==(enabled && cascade));
         if(!cascade && kind) {
             assert(values[XmNset]==checked);

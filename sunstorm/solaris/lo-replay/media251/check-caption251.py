@@ -84,6 +84,15 @@ int main(void){
         unsigned count=updates;
         for(int i=0;i<50;i++) assert(refresh_caption251(&b,0) && count==updates);
         assert(target->value[XmNlabelInsensitivePixmap]==b.dim->pix);
+        if(mode==2) {
+            unsigned prior=allocations;
+            target->value[XmNlabelType]=XmSTRING;
+            assert(refresh_caption251(&b,0) && target->value[XmNlabelType]==XmPIXMAP);
+            target->value[XmNlabelInsensitivePixmap]=XmUNSPECIFIED_PIXMAP;
+            assert(refresh_caption251(&b,0) && target->value[XmNlabelInsensitivePixmap]==b.dim->pix);
+            assert(allocations==prior && updates==count+2);
+            count=updates;
+        }
         if(mode==1) assert(target->value[XmNselectInsensitivePixmap]==b.dim->pix);
         target->text="Changed";
         assert(refresh_caption251(&b,0) && updates==count+1);
