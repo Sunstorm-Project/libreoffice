@@ -242,6 +242,7 @@ struct Peer251 {
     virtual void closePopup251() {}
     virtual Part251* spin251(){return nullptr;}
     virtual void changed251(Part251&) {}
+    virtual bool entryActivate251() {return false;}
     virtual void editEvent251(const celledit251&) {}
     virtual bool supported251() const {return true;}
     virtual bool detachPage251(FormModel251*,Part251*) {return false;}
@@ -1090,7 +1091,10 @@ struct FormModel251 {
         auto& origin=s.rowModel(index);
         const int oldPage=p.kind==BOOK251?p.layout.value:-1;
         auto* editEvent=p.kind==LIST251 && active==-3?reinterpret_cast<const celledit251*>(value):nullptr;
-        if(editEvent) { /* dispatched to the owning tree peer below */ }
+        const bool activation=(p.kind==FIELD251 || (p.kind==COMBO251 && p.edit)) &&
+                              !value && active==ENTRY_ACTIVATE251;
+        bool handled=false;
+        if(editEvent || activation) { /* dispatched to the owning peer below */ }
         else if(p.kind==TOOLS251 || p.kind==MENU251) {
             if(!p.commands->choose(active)) return 1;
         }
@@ -1201,7 +1205,9 @@ struct FormModel251 {
         auto peers=current;
         for(auto* peer:peers) {
             if(std::find(current.begin(),current.end(),peer)!=current.end()) {
-                if(!editEvent) peer->changed251(p);
+                if(activation) {
+                    if(!handled && peer->part251()==&p) handled=peer->entryActivate251();
+                } else if(!editEvent) peer->changed251(p);
                 else if(peer->part251()==&p) peer->editEvent251(*editEvent);
             }
             if(!s.running) return -1;
@@ -1242,7 +1248,7 @@ struct FormModel251 {
                 s.items[i].text=row.bytes.getStr();
             }
         }
-        return 1;
+        return activation && !handled?ENTRY_DEFAULT251:1;
     }
     unsigned long handle(){
         auto* data=parent?parent->GetSystemData():nullptr;

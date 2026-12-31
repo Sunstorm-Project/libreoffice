@@ -77,7 +77,9 @@ struct item251 {
 /* SPIN251 sends text edits as value, or NULL with state -1/+1 to step
    and 0 to commit using the application formatter. */
 /* Deliver page replacement through the form loop after Xt dispatch. */
-enum { REMOUNT251 = -3 };
+/* Entry activation is a separate event from editing or choosing a row.
+   Only ENTRY_DEFAULT251 permits Xt to continue with the default action. */
+enum { REMOUNT251 = -3, ENTRY_ACTIVATE251 = -4, ENTRY_DEFAULT251 = 2 };
 typedef int (*change251)(void *,int,const char *,int);
 
 typedef void (*finish251)(void *,int);

@@ -1,3 +1,7 @@
+bool entryActivate251() override {
+    auto handler=m_aEntryActivateHdl;
+    return handler.IsSet() && handler.Call(*this);
+}
 ComboState251& combo251state() const {return *part.combo;}
 edit251& entry251() const {
     if(!part.edit) fail251(model->file,part.id,"combo without entry");

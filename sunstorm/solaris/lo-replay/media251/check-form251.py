@@ -16,6 +16,11 @@ test=r'''
 typedef struct widget { int enabled,checked,pos; } *Widget;
 typedef void *XtPointer;
 #define False 0
+typedef int Boolean;
+typedef unsigned long KeySym;
+typedef struct {int type; struct {unsigned state; KeySym sym;} xkey;} XEvent;
+enum {KeyPress=2, ShiftMask=1, ControlMask=4, Mod1Mask=8, XK_Return=13, XK_KP_Enter=14};
+#define XLookupKeysym(key,index) ((key)->sym)
 typedef struct { int item_position,reason,selected_item_count; int *selected_item_positions; } XmListCallbackStruct;
 typedef struct { int reason; } XmScrollBarCallbackStruct;
 typedef struct { int click_count; } XmPushButtonCallbackStruct;
@@ -67,8 +72,13 @@ static int ranges;
 #define XmToggleButtonSetState(w,v,notify) do { assert(!(notify)); (w)->checked=(v); } while(0)
 #define XtSetSensitive(w,v) ((w)->enabled=(v))
 #define label251(w,s) 0
-''' + section('struct form251 {','static int label251') + selection + section('static struct form251 *live_form251;', 'void sst251_indicator_v1') + section('static void form_change251(Widget w,', 'static void spin_commit251') + r'''
-static int clicks;
+''' + section('struct form251 {','static int label251') + selection + section('static struct form251 *live_form251;', 'void sst251_indicator_v1') + section('static void sync_change251(struct form251 *,int,int);', 'static void spin_commit251') + r'''
+static int clicks,activation;
+static int activate(void *data,int i,const char *value,int state) {
+    assert(i==35 && !value && state==ENTRY_ACTIVATE251);
+    ++clicks;
+    return activation;
+}
 static int change(void *data,int i,const char *value,int state) {
     struct item251 *a=data;
     assert(!value && i==35);
@@ -128,6 +138,21 @@ int main(void) {
         }
     }
     assert(clicks==4);
+    f->change=activate;
+    for(int async=0;async<2;async++) {
+        live_form251=async?f:NULL;
+        for(int pass=0;pass<2;pass++) {
+            Boolean dispatch=1;
+            XEvent e={KeyPress,{ControlMask,pass?XK_KP_Enter:XK_Return}};
+            int before=clicks;
+            entry_key251(ptrs[35],&b,&e,&dispatch);
+            assert(dispatch && clicks==before);
+            e.xkey.state=0;
+            activation=pass?ENTRY_DEFAULT251:1;
+            entry_key251(ptrs[35],&b,&e,&dispatch);
+            assert(dispatch==pass && clicks==before+1 && f->result==-2);
+        }
+    }
     items[35].kind=items[36].kind=LIST251;
     items[35].length=items[36].length=12;
     f->change=browse;
@@ -171,6 +196,13 @@ int main(void) {
     f->change=dispose;
     form_change251(ptrs[35],&b,NULL);
     assert(!live_form251);
+    live_form251=b.form=calloc(1,sizeof(*f));
+    b.form->change=dispose;
+    b.form->result=-2;
+    Boolean dispatch=1;
+    XEvent enter={KeyPress,{0,XK_Return}};
+    entry_key251(ptrs[35],&b,&enter,&dispatch);
+    assert(!dispatch && !live_form251);
 }
 '''
 with TemporaryDirectory() as tmp:

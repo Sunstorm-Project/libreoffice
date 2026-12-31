@@ -111,6 +111,23 @@ static void form_change251(Widget,XtPointer,XtPointer);
 #include "native-columns251.inc"
 #include "native-layout251.inc"
 #include "native-widgetops251.inc"
+static void sync_change251(struct form251 *,int,int);
+static void entry_key251(Widget field,XtPointer data,XEvent *ev,Boolean *dispatch) {
+    struct binding251 *b=(struct binding251 *)data;
+    struct form251 *f=b->form;
+    KeySym sym;
+    int ok,async=(f==live_form251);
+    (void)field;
+    if(ev->type!=KeyPress || (ev->xkey.state&(ShiftMask|ControlMask|Mod1Mask))) return;
+    sym=XLookupKeysym(&ev->xkey,0);
+    if(sym!=XK_Return && sym!=XK_KP_Enter) return;
+    *dispatch=False;
+    if(f->updating || f->result!=-2) return;
+    ok=f->change(f->model,b->index,NULL,ENTRY_ACTIVATE251);
+    sync_change251(f,async,ok);
+    if(async && f!=live_form251) return;
+    if(ok==ENTRY_DEFAULT251 && f->result==-2) *dispatch=1;
+}
 static void form_change251(Widget w,XtPointer data,XtPointer event) {
     struct binding251 *b=(struct binding251 *)data;
     struct form251 *f=b->form;
@@ -201,6 +218,10 @@ static void form_change251(Widget w,XtPointer data,XtPointer event) {
                          e->item_position-1);
         }
     } else ok=f->change(f->model,i,NULL,XmToggleButtonGetState(w));
+    sync_change251(f,async,ok);
+}
+static void sync_change251(struct form251 *f,int async,int ok) {
+    int i;
     if (async && f!=live_form251) return;
     if (ok==REMOUNT251) { f->result=REMOUNT251; return; }
     if (ok<0) return;
@@ -596,7 +617,10 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         }
         if(a->kind==COMBO251) {
             w=create_combo251(column,a,&binds[i]);
-            if(!focus && XmIsTextField(w) && a->enabled) focus=w;
+            if(XmIsTextField(w)) {
+                XtInsertEventHandler(w,KeyPressMask,False,entry_key251,(XtPointer)&binds[i],XtListHead);
+                if(!focus && a->enabled) focus=w;
+            }
             a->select_all=0;
             f->widgets[i]=w;
             continue;
@@ -658,7 +682,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
                 XtAddCallback(down,XmNactivateCallback,form_change251,(XtPointer)&binds[i]);
                 XtAddCallback(w,XmNlosingFocusCallback,spin_commit251,(XtPointer)&binds[i]);
                 XtInsertEventHandler(w,KeyPressMask,False,spin_key251,(XtPointer)&binds[i],XtListHead);
-            }
+            } else XtInsertEventHandler(w,KeyPressMask,False,entry_key251,(XtPointer)&binds[i],XtListHead);
             if (a->length>0) XmTextFieldSetMaxLength(w,a->length);
             if (!focus && a->enabled) focus=w;
             XtAddCallback(w,XmNvalueChangedCallback,form_change251,(XtPointer)&binds[i]);

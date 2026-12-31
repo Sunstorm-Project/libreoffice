@@ -193,7 +193,11 @@ for k in families:
         body.append('void changed251(Part251& v) override {if(&v==&part) signal_changed();}')
     if k=='Entry':
         body.append("""
-        bool supported251() const override {return !m_aInsertTextHdl.IsSet() && !m_aActivateHdl.IsSet();}
+        bool supported251() const override {return !m_aInsertTextHdl.IsSet();}
+        bool entryActivate251() override {
+            auto handler=m_aActivateHdl;
+            return handler.IsSet() && handler.Call(*this);
+        }
         void changed251(Part251& v) override {if(&v==&part) signal_changed();}
         void connect_changed(const Link<Entry&,void>& link) override {
             Entry::connect_changed(link);
