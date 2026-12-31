@@ -547,6 +547,18 @@ struct FormModel251 {
                 continue;
             }
             if(n.type==u"GtkNotebook" || n.type==u"GtkPaned" || n.type==u"GtkScrolledWindow" || n.type==u"GtkExpander") {
+                // A natural-size wrapper with both scrollbars forbidden has
+                // no independent viewport. Keep its controls in the same row
+                // as their siblings (e.g. the file chooser navigation bar).
+                if(n.type==u"GtkScrolledWindow" && p.id.isEmpty() && p.visible && p.enabled
+                   && p.layout.width<0 && p.layout.height<0
+                   && property251(props,u"hscrollbar-policy"_ustr)==u"never"
+                   && property251(props,u"vscrollbar-policy"_ustr)==u"never"
+                   && property251(props,u"propagate-natural-width"_ustr)==u"True"
+                   && property251(props,u"propagate-natural-height"_ustr)==u"True") {
+                    if(parentPart && parentPart->type==u"GtkBox") materialize251(*parentPart);
+                    continue;
+                }
                 p.kind=n.type==u"GtkNotebook"?BOOK251:n.type==u"GtkPaned"?SPLIT251:n.type==u"GtkScrolledWindow"?VIEW251:EXPAND251;
                 p.layout.vertical=property251(props,u"orientation"_ustr)==u"vertical";
                 p.layout.width=property251(props,u"width-request"_ustr).toInt32();
@@ -571,6 +583,8 @@ struct FormModel251 {
                     p.text=property251(props,u"label"_ustr);
                 }
                 if(n.type==u"GtkGrid") p.kind=GRID251;
+                if(parentPart && parentPart->kind==PANE251 && n.type==u"GtkBox")
+                    p.kind=GROUPBOX251;
                 if(p.parent && p.parent->kind==GRID251 && n.type!=u"GtkGrid") p.kind=GROUPBOX251;
                 if(n.type==u"GtkBox") for(const auto& g:tree.sizeGroups251())
                     if(std::find(g.m_aWidgets.begin(),g.m_aWidgets.end(),p.id)!=g.m_aWidgets.end()) {
@@ -1350,6 +1364,12 @@ struct FormModel251 {
         }
         return false;
     }
+    void exposeParent251() {
+        // Xt owns the transient on a separate X connection. Schedule one
+        // repaint of the document and child windows on final dismissal.
+        if(!popup && !embedded && parent && !parent->isDisposed())
+            parent->Invalidate(InvalidateFlags::Children);
+    }
     int run(){
         using Fn=int(*)(unsigned long,const char*,item251*,int,int,int,int,change251,void*,layout251*);
         static auto fn=plugin()?reinterpret_cast<Fn>(dlsym(plugin(),"sst251_form_v31")):nullptr;
@@ -1358,6 +1378,7 @@ struct FormModel251 {
             if(trace()) std::fprintf(stderr,"owned251 sync %s fields=%d\n",OUStringToOString(file,RTL_TEXTENCODING_UTF8).getStr(),fields);
             int index=fn(handle(),caption.getStr(),items.data(),fields,items.size(),def,cancel,change,this,layout.data());
             if(index==REMOUNT251) {running=false;continue;}
+            if(index>=0) exposeParent251();
             int answer=result(index);
             running=false;
             if(dispatchWizard(answer)) {
@@ -1371,6 +1392,7 @@ struct FormModel251 {
     }
     void complete(int id){
         if(drop) { auto end=drop; drop=nullptr; end(this); }
+        exposeParent251();
         running=false;
         auto hold=std::move(owner);
         auto cb=std::move(callback);
@@ -1405,6 +1427,7 @@ struct FormModel251 {
         if(id==RET_HELP && !s.rows[index]->click){ s.help(); return; }
         if(id>=0 && (s.wizard || (index>=0 && size_t(index)<s.rows.size() && s.rows[index]->click))) {
             if(s.drop){auto end=s.drop;s.drop=nullptr;end(&s);}
+            s.exposeParent251();
             s.running=false;
             auto cb=std::move(s.callback);s.owner.reset();
             if(s.dispatchWizard(id)) {

@@ -26,8 +26,13 @@ static Widget layout_widget251(Widget parent,struct item251 *a,struct layout251 
                 XmNuserData,outer,XmNorientation,XmVERTICAL,NULL);
             break;
         case SPLIT251:
-            w=XtVaCreateManagedWidget("split",xmPanedWindowWidgetClass,parent,
-                XmNorientation,l->vertical?XmVERTICAL:XmHORIZONTAL,NULL);
+            /* Solaris Motif 1.2 PanedWindow stacks children vertically.
+               Pack horizontal panes side by side at their natural widths. */
+            if(l->vertical)
+                w=XtVaCreateManagedWidget("split",xmPanedWindowWidgetClass,parent,NULL);
+            else
+                w=XtVaCreateManagedWidget("split",xmRowColumnWidgetClass,parent,
+                    XmNorientation,XmHORIZONTAL,XmNpacking,XmPACK_TIGHT,NULL);
             break;
         case PANE251:
             w=XtVaCreateManagedWidget("pane",xmRowColumnWidgetClass,parent,
