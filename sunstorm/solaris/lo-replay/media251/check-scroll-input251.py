@@ -18,7 +18,10 @@ for block, targets in [
         (panel.split('int native_place(',1)[1], ('tools','XtParent(tools)','shell')),
         (panel.split('int native_dock(',1)[1], ('box','shell')),
         (strip.split('XtRealizeWidget(k->shell)',1)[1], ('k->button','k->shell'))]:
-    setup=block.split('XReparentWindow(',1)[0]
+    if 'tools' in targets or 'box' in targets:
+        setup=block.split('XtMapWidget(shell)',1)[0].split('position_tools251(&layout);',1)[1]
+    else:
+        setup=block.split('XReparentWindow(',1)[0]
     for target in targets:
         if setup.count('!pass_editor_keys251('+target+')')!=1:
             raise ValueError('missing passive key propagation on '+target)

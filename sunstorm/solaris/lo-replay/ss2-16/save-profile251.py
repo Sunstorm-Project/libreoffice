@@ -9,6 +9,7 @@ from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 import argparse
+import csv
 import runpy
 import struct
 
@@ -35,7 +36,43 @@ def functions(data):
     return names
 
 
-def report(vm, package, plugin):
+def linkage(data):
+    """SPARC ELF32 R_SPARC_JMP_SLOT offsets identify PLT destinations."""
+    start, = struct.unpack_from('>I', data, 32)
+    size, count = struct.unpack_from('>HH', data, 46)
+    sections = list(struct.iter_unpack('>10I', data[start:start+size*count]))
+    result = {}
+    for section in sections:
+        if section[1] != 4:  # SHT_RELA
+            continue
+        offset, length, link = section[4:7]
+        symbols = sections[link]
+        pool = sections[symbols[6]]
+        for target, info, _ in struct.iter_unpack('>III', data[offset:offset+length]):
+            if info & 255 != 21:  # R_SPARC_JMP_SLOT
+                continue
+            slot = (info >> 8) * 16
+            if symbols[9] != 16 or slot >= symbols[5] or target in result:
+                raise ValueError('ambiguous PLT reference')
+            name, = struct.unpack_from('>I', data, symbols[4]+slot)
+            result[target] = data[pool[4]+name:data.index(0, pool[4]+name, pool[4]+pool[5])].decode()
+    return result
+
+
+def call_site(block, address):
+    # Include only a terminal direct CALL followed by its delay slot.
+    # A branch with an annulled slot, an indirect jump or a split block
+    # provides insufficient evidence to name a direct destination.
+    if len(block) < 8 or len(block) % 4 or address % 4:
+        return None
+    op, = struct.unpack_from('>I', block, len(block)-8)
+    if op >> 30 != 1:
+        return None
+    site = address + len(block)-8
+    return site, (site + (op << 2)) & 0xffffffff
+
+
+def report(vm, package, plugin, calls=None):
     program = package/'tree/libreoffice/program'
     evidence = profile['verify'](vm,program/'soffice.bin')
     if (evidence['plugin']!=profile['digest'](plugin) or
@@ -50,6 +87,7 @@ def report(vm, package, plugin):
     whole = sum(r[4] for r in rows)
     print('all guest block entries',whole,flush=True)
     matched = {}
+    sites = {}
     for line in (package/'SHA256SUMS').read_text().splitlines():
         checksum,filename = line.split('  ',1)
         elf = package/'tree'/filename
@@ -82,6 +120,7 @@ def report(vm, package, plugin):
                     raise
                 continue
         names=functions(data)
+        imports = linkage(data) if calls else {}
         starts=sorted(names)
         for pc,n,_,digest,count,_ in rows:
             for base in bases:
@@ -95,6 +134,27 @@ def report(vm, package, plugin):
                     label=names[starts[i]][1]
                 at_entry = i>=0 and starts[i]==pc-base and label!='(no covering symbol)'
                 matched.setdefault(key,set()).add((elf.name,offset+pos,label,at_entry))
+                if calls:
+                    edge = call_site(text[pos:pos+n], pc-base)
+                    if edge:
+                        site, dest = edge
+                        kind, target = 'unknown', ''
+                        if dest in imports:
+                            kind, target = 'plt', imports[dest]
+                        elif dest in names:
+                            kind, target = 'local', names[dest][1]
+                        sites[key] = (elf.name, site, label, dest, kind, target)
+    if calls:
+        totals = Counter()
+        for pc,n,_,digest,count,_ in rows:
+            key = pc,n,digest
+            if key in sites and len(matched[key]) == 1:
+                totals[sites[key]] += count
+        with calls.open('x', newline='') as out:
+            writer = csv.writer(out, delimiter='\t')
+            writer.writerow(['block_entries','module','site','caller','destination','kind','target'])
+            for (module,site,caller,dest,kind,target),count in totals.most_common():
+                writer.writerow([count,module,hex(site),caller,hex(dest),kind,target])
     modules,symbols,blocks,starts_seen=Counter(),Counter(),Counter(),Counter()
     for pc,n,_,digest,count,_ in rows:
         hits=matched.get((pc,n,digest),())
@@ -113,7 +173,8 @@ def report(vm, package, plugin):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--calls', type=Path, help='write direct call block weights by site (TSV)')
     for name in ('vm','package','plugin'):
         parser.add_argument(name,type=Path)
     args=parser.parse_args()
-    report(args.vm,args.package,args.plugin)
+    report(args.vm,args.package,args.plugin,args.calls)

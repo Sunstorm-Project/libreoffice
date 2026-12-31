@@ -91,9 +91,11 @@ def interface(old,new,changed):
     for attr in ('needed','defs','refs','weak_refs'):
         x,y = getattr(left,attr),getattr(right,attr)
         # Removing the mapper deque removes this pool's last memmove
-        # reference. Require exactly that import delta in all three modes.
+        # reference. Break iterators also read the configured language ID
+        # from the existing language provider before reusing system keys.
         if changed and old.name==new.name==pool and attr=='refs':
-            require(x-y=={'memmove'} and not y-x, ('locale imports',old,new,x-y,y-x))
+            system = runpy.run_path(str(here/'break-key251.py'))['system']
+            require(x-y=={'memmove'} and y-x=={system}, ('locale imports',old,new,x-y,y-x))
         else:
             require(x==y,('document interface',attr,old,new,x-y,y-x))
     if changed:

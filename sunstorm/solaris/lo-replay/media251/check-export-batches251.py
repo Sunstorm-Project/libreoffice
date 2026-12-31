@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Exercise position hints, missing properties, system changes and call decoding."""
+from pathlib import Path
+import os
+import runpy
+import struct
+import subprocess
+import tempfile
+
+here = Path(__file__).resolve().parent
+properties = runpy.run_path(str(here/'export-properties251.py'))
+locale = runpy.run_path(str(here/'break-key251.py'))
+calls = runpy.run_path(str(here.parent/'ss2-16/save-profile251.py'))
+for address, target in [(0x1234,0x2348),(0xc1230000,0xc1100000),(0xfffffffc,0x00000020)]:
+    op = 0x40000000 | (((target-address)//4) & 0x3fffffff)
+    block = struct.pack('>II',op,0x01000000)
+    assert calls['call_site'](block,address) == (address,target)
+    assert calls['call_site'](block[:4],address) is None
+    assert calls['call_site'](block,address+1) is None
+assert calls['call_site'](struct.pack('>II',0x81c7e008,0x01000000),0x100) is None
+
+code = r'''
+#include <algorithm>
+#include <cassert>
+#include <cstring>
+#include <cstdint>
+#include <string>
+#include <vector>
+using sal_uInt16 = uint16_t;
+using sal_Int32 = int32_t;
+using OUString = std::u16string;
+struct SfxItemPropertyMapEntry { OUString aName; int value; };
+struct SfxItemPropertyMap {
+    std::vector<const SfxItemPropertyMapEntry*> entries;
+    const auto& getPropertyEntries() const {return entries;}
+    const auto* getByName(const OUString& key) const {
+        auto it=std::find_if(entries.begin(),entries.end(),[&](auto p){return p->aName==key;});
+        return it==entries.end()?nullptr:*it;
+    }
+};
+''' + properties['plan'] + r'''
+constexpr int LANGUAGE_SYSTEM=0;
+int configured=1, conversions=0;
+struct MsLangId { static int getRealLanguage(int) {return configured;} };
+struct StackString64 {
+    char bytes[64]{};
+    int n=0;
+    int getLength() const {return n;}
+    void setLength(int size) {n=size;}
+    char* getMutableStr() {return bytes;}
+};
+struct Locale {
+    struct { bool empty; bool isEmpty() const {return empty;} } Language;
+    std::string tag;
+};
+struct LanguageTag {
+    static void convertToBcp47(StackString64& b,const Locale& loc) {
+        ++conversions;
+        std::string tag=loc.Language.empty?(configured==1?"en-US":"zh-Hant-TW"):loc.tag;
+        std::memcpy(b.bytes,tag.data(),tag.size());
+        b.n=tag.size();
+    }
+};
+std::string key(const Locale& rLocale) {
+    StackString64 aKeyBuf;
+''' + locale['resolve'] + r'''
+    return {aKeyBuf.bytes,static_cast<size_t>(aKeyBuf.n)};
+}
+int main() {
+    SfxItemPropertyMapEntry a{u"Alpha",1},b{u"Alphabeta",2}, c{u"\u3000",3},other{u"Alpha",9};
+    SfxItemPropertyMap first{{&a,&b,&c}}, second{{&other,&c}}, none;
+    PropertyPlan251 plan;
+    for(auto i:{0u,1u,255u,256u,511u,512u,2048u})
+        for(auto* map:{&first,&second,&none,&first})
+            for(auto name:{u"",u"A",u"Alpha",u"Alphabeta",u"Alphabeta",u"\u3000",u"missing"})
+                assert(plan.resolve(*map,i,name)==map->getByName(name));
+    a.value=5;
+    assert(plan.resolve(first,0,a.aName)->value==5);
+    const Locale system{{true},""}, explicitTag{{false},"ja-JP"};
+    for(int i=0;i<10000;++i) assert(key(system)=="en-US");
+    assert(conversions==1);
+    configured=2;
+    assert(key(system)=="zh-Hant-TW");
+    assert(key(explicitTag)=="ja-JP");
+    assert(key(system)=="zh-Hant-TW");
+    configured=1;
+    assert(key(system)=="en-US" && conversions==4);
+}
+'''
+with tempfile.TemporaryDirectory() as d:
+    exe = Path(d)/'batches'
+    subprocess.run([os.getenv('CXX','c++'),'-std=c++20','-Wall','-Wextra','-Werror',
+                    '-fsanitize=address,undefined','-x','c++','-','-o',exe],input=code,text=True,check=True)
+    subprocess.run([exe],check=True)
+print('SPARC direct calls, changing property maps and system-language keys passed')

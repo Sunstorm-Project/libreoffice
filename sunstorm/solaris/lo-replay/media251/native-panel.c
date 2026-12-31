@@ -106,6 +106,7 @@ void *native_create(unsigned width,void **menu,void **tools) {
         XmNrowColumnType,XmMENU_BAR,XmNtopAttachment,XmATTACH_FORM,
         XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
     *tools=XtVaCreateManagedWidget("tools",xmBulletinBoardWidgetClass,form,
+        XmNtraversalOn,False,
         XmNresizePolicy,XmRESIZE_NONE,XmNmarginWidth,0,XmNmarginHeight,0,XmNshadowThickness,0,
         XmNtopAttachment,XmATTACH_WIDGET,XmNtopWidget,*menu,XmNbottomAttachment,XmATTACH_FORM,
         XmNleftAttachment,XmATTACH_FORM,XmNrightAttachment,XmATTACH_FORM,NULL);
@@ -208,6 +209,7 @@ int native_tool(void *handle,const char *label,int boundary,int id,const char *c
 }
 int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
     struct toolbar_layout251 layout;
+    Boolean initial=!XtIsRealized(shell);
     Dimension menuHeight;
     Position toolsY;
     int height;
@@ -232,15 +234,6 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     XtVaSetValues(shell,XtNwidth,width,NULL);
     if(!XtIsRealized(shell)) {
         XtRealizeWidget(shell);
-        /* Push button gadgets share the bulletin board window. Pass
-           keyboard events through every ancestor between it and the
-           document. The menu and its pulldowns keep their own bindings. */
-        if(!pass_editor_keys251(tools) || !pass_editor_keys251(XtParent(tools)) ||
-           !pass_editor_keys251(shell)) {
-            fprintf(stderr,"Motif toolbar keyboard routing failed\n");
-            free_layout251(&layout);
-            return 0;
-        }
         XReparentWindow(display,XtWindow(shell),parent,x,y);
     }
     XtVaGetValues(menu,XmNheight,&menuHeight,NULL);
@@ -252,6 +245,14 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     if(toolsY>menuHeight) menuHeight=toolsY;
     XtVaSetValues(shell,XtNheight,height+menuHeight,NULL);
     XMoveResizeWindow(display,XtWindow(shell),x,y,width,height+menuHeight);
+    /* XtManageChildren installs gadget handlers on the bulletin board.
+       Set the passive keyboard masks only after that final selection.
+       The menu and its pulldowns keep their own bindings. */
+    if(initial && (!pass_editor_keys251(tools) || !pass_editor_keys251(XtParent(tools)) ||
+                   !pass_editor_keys251(shell))) {
+        fprintf(stderr,"Motif toolbar keyboard routing failed\n");
+        return 0;
+    }
     XtMapWidget(shell);
     fprintf(stderr,"toolbar y=%d height=%d menu=%d\n",toolsY,height,menuHeight);
     XFlush(display);
@@ -391,12 +392,14 @@ int native_focus(Widget menu, XKeyEvent *key) {
 void *native_strip(void **box) {
     Widget shell=embedded_shell251("drawing",32,400,True);
     *box=XtVaCreateManagedWidget("drawingTools",xmBulletinBoardWidgetClass,shell,
+        XmNtraversalOn,False,
         XmNresizePolicy,XmRESIZE_NONE,XmNmarginWidth,0,XmNmarginHeight,0,
         XmNshadowThickness,0,NULL);
     return shell;
 }
 int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int height) {
     struct toolbar_layout251 layout;
+    Boolean initial=!XtIsRealized(shell);
     int w;
     if(height<40 || width<80) {
         if(XtIsRealized(shell)) XtUnmapWidget(shell);
@@ -413,15 +416,14 @@ int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int 
     if(!XtIsRealized(shell)) {
         if(tracePointer251) trace_panel251(box);
         XtRealizeWidget(shell);
-        if(!pass_editor_keys251(box) || !pass_editor_keys251(shell)) {
-            fprintf(stderr,"Motif drawing toolbar keyboard routing failed\n");
-            free_layout251(&layout);
-            return -1;
-        }
         XReparentWindow(display,XtWindow(shell),parent,x,y);
     }
     position_tools251(&layout);
     XMoveResizeWindow(display,XtWindow(shell),x,y,w,height);
+    if(initial && (!pass_editor_keys251(box) || !pass_editor_keys251(shell))) {
+        fprintf(stderr,"Motif drawing toolbar keyboard routing failed\n");
+        return -1;
+    }
     XtMapWidget(shell);
     XFlush(display);
     return w;

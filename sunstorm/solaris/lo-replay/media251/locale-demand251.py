@@ -149,7 +149,9 @@ def prepare(locale, dest, desk):
     service = runpy.run_path(str(here/'locale-services251.py'))
     queries = runpy.run_path(str(here/'locale-queries251.py'))
     numeric = runpy.run_path(str(here/'number-formats251.py'))
-    units = {**queries['units'],numeric['mapper']:numeric['formats']}
+    boundaries = runpy.run_path(str(here/'break-key251.py'))
+    units = {**queries['units'],numeric['mapper']:numeric['formats'],
+             boundaries['stem']:boundaries['transform']}
     header = 'numberformatcode.hxx'
     (dest/header).write_text(numeric['header']((src/'i18npool/inc'/header).read_text()))
     table = objects['recipes']({stem,*units},src,work,dest/'commands',['i18npool'])
