@@ -65,6 +65,11 @@ int sst251_strip_v1(void **handle,unsigned long parent,void *peer,strip_event251
         XtAddEventHandler(k->button,ButtonPressMask|ButtonReleaseMask,False,strip_mouse251,(XtPointer)k);
         XtAddCallback(k->shell,XmNdestroyCallback,strip_free251,(XtPointer)k);
         XtRealizeWidget(k->shell);
+        if(!pass_editor_keys251(k->button) || !pass_editor_keys251(k->shell)) {
+            fprintf(stderr,"Motif navigation keyboard routing failed\n");
+            XtDestroyWidget(k->shell);
+            return 0;
+        }
         XReparentWindow(display,XtWindow(k->shell),parent,x,y);
         *handle=k;
     }

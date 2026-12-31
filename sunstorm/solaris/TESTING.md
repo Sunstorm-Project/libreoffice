@@ -31293,3 +31293,38 @@ Run check-metric-display251.py, check-scroll-input251.py and
 check-native-paint251.py before the integrated build. The paint check
 now requires the named image rejection path and verifies that it returns
 false, preserving the prior failure contract.
+
+### 728. Writer input and dialog isolation
+
+The integrated kit used 4ab44411e, with final manifest
+94073e1dc64a3ca256bb01e0facea6b3dfccece3b26c07b2a3eb2e18666fc246.
+The temporary UFS test installation added tdf120731.odt and verified
+3,261 files offline. Tests used a private Solaris 2.5.1 QEMU SS2
+with 64 MiB, 8-bit CDE and a 4 MiB/s disk cap. No hardware results.
+
+Writer showed and saved both paragraphs in the page, scroll with pointer
+over scrollbar, and hover-only bar cases. First observations were 1.302,
+1.309 and 1.321 seconds after Return, including typing and capture.
+The 727 hover-only archive failed the same paragraph check. The large
+document retained all 1,105 paragraphs and added 12345 at the start.
+The edited text appeared after 1.79 seconds. The page returned 68.98
+seconds after the saving indicator. Reopened text took 47.79 seconds
+after Ctrl+Home. Closing left the saved bytes unchanged.
+
+Open and untitled Save both failed during file_type option encoding.
+Default and cancel indices were valid. Run check-metric-display251.py
+with the installed share/registry/res/fcfg_langpack_en-US.xcd. The old
+encoder rejected Word 97–2003. The corrected display path passed all
+238 labels including 17 with en dashes. Verify actual chooser actions
+on the next build. The direct ODT launch cannot establish this.
+
+The first Character check missed the action row in full-screen OCR.
+Keep its failure and verify the focused CDE title and button separately.
+The repeat run opened Character and cancelled twice. Typing then changed
+the status count but the page stayed blank until scrolling. Keep this
+redraw defect open. Cut and Paste restored the second line once, then
+Ctrl+Home and Shift+End over Copy failed to select the first line. The
+same keys over the document selected it. Exercise with a fresh terminal
+using exercise-clipboard251.py VM OUTPUT ICONS INVENTORY RECEIPT and
+require the correct selection, two distinct Paste payloads, saved XML
+and an unchanged file after reopen. This checks Writer internally only.

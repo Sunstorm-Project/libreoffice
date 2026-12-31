@@ -261,6 +261,11 @@ int sst251_ui_v2(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
         return 0;
     }
     int height=native_place(shell,parent,x,y,width,menu,tools);
+    if(height<=0) {
+        if(strip) native_destroy(strip);
+        native_destroy(shell);
+        return 0;
+    }
     panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0});
     fprintf(stderr,"Motif panel width=%d height=%d menus=%u tools=%u\n",width,height,bar->GetItemCount(),n);
     return height;
@@ -281,6 +286,12 @@ int sst251_dock(void *key,int x,int y,int w,int h,int place) {
         if(place && (x!=p.sx || y!=p.sy || w!=p.sw || h!=p.sh)) {
             p.sx=x; p.sy=y; p.sw=w; p.sh=h;
             p.dockWidth=native_dock(p.strip,p.box,p.parent,x,y,w,h);
+            if(p.dockWidth<0) {
+                native_destroy(p.strip);
+                p.strip=nullptr;
+                p.box=nullptr;
+                p.dockWidth=0;
+            }
         }
         return p.dockWidth;
     }

@@ -1,17 +1,29 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Check keyboard propagation on both non-traversable Xt scrollbar windows."""
+"""Check keyboard propagation on passive Xt scrollbars, toolbars and navigation buttons."""
 from pathlib import Path
 import os
 import subprocess
 import tempfile
 
 native = Path(__file__).with_name('native-scroll251.inc').read_text()
-start = native.index('static int pass_scroll_keys251(')
+start = native.index('static int pass_editor_keys251(')
 end = native.index('static void scroll_changed(', start)
 creation = native[native.index('XtRealizeWidget(item->shell)'):native.index('XReparentWindow(display,XtWindow(item->shell),s->parent')]
 for target in ('bar', 'shell'):
-    if creation.count('!pass_scroll_keys251(item->' + target + ')') != 1:
+    if creation.count('!pass_editor_keys251(item->' + target + ')') != 1:
         raise ValueError('missing keyboard propagation on ' + target)
+panel = Path(__file__).with_name('native-panel.c').read_text()
+strip = Path(__file__).with_name('native-strip251.inc').read_text()
+for block, targets in [
+        (panel.split('int native_place(',1)[1], ('tools','XtParent(tools)','shell')),
+        (panel.split('int native_dock(',1)[1], ('box','shell')),
+        (strip.split('XtRealizeWidget(k->shell)',1)[1], ('k->button','k->shell'))]:
+    setup=block.split('XReparentWindow(',1)[0]
+    for target in targets:
+        if setup.count('!pass_editor_keys251('+target+')')!=1:
+            raise ValueError('missing passive key propagation on '+target)
+    if 'pass_editor_keys251(menu)' in setup:
+        raise ValueError('menu keyboard navigation belongs to Motif')
 code = r"""
 #include <assert.h>
 typedef int Widget, Window;
@@ -36,10 +48,10 @@ static void XChangeWindowAttributes(int d,Window w,int mask,XSetWindowAttributes
 }
 """ + native[start:end] + r"""
 int main(void) {
-    assert(!pass_scroll_keys251(2) && writes==0);
+    assert(!pass_editor_keys251(2) && writes==0);
     for(subscribed=0;subscribed<256;++subscribed)
         for(blocked=0;blocked<256;++blocked)
-            assert(pass_scroll_keys251(1));
+            assert(pass_editor_keys251(1));
     assert(writes==65536);
     return 0;
 }

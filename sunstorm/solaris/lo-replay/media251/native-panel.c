@@ -232,6 +232,15 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     XtVaSetValues(shell,XtNwidth,width,NULL);
     if(!XtIsRealized(shell)) {
         XtRealizeWidget(shell);
+        /* Push button gadgets share the bulletin board window. Pass
+           keyboard events through every ancestor between it and the
+           document. The menu and its pulldowns keep their own bindings. */
+        if(!pass_editor_keys251(tools) || !pass_editor_keys251(XtParent(tools)) ||
+           !pass_editor_keys251(shell)) {
+            fprintf(stderr,"Motif toolbar keyboard routing failed\n");
+            free_layout251(&layout);
+            return 0;
+        }
         XReparentWindow(display,XtWindow(shell),parent,x,y);
     }
     XtVaGetValues(menu,XmNheight,&menuHeight,NULL);
@@ -404,6 +413,11 @@ int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int 
     if(!XtIsRealized(shell)) {
         if(tracePointer251) trace_panel251(box);
         XtRealizeWidget(shell);
+        if(!pass_editor_keys251(box) || !pass_editor_keys251(shell)) {
+            fprintf(stderr,"Motif drawing toolbar keyboard routing failed\n");
+            free_layout251(&layout);
+            return -1;
+        }
         XReparentWindow(display,XtWindow(shell),parent,x,y);
     }
     position_tools251(&layout);

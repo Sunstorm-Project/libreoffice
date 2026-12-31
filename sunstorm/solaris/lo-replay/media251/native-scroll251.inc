@@ -11,10 +11,10 @@ struct NativeScroll {
 };
 static struct NativeScroll *scrolls;
 /* X starts normal key delivery at the pointer window when it is a
-   descendant of the focused editor. Neither of these non-traversable
-   windows owns keyboard input. Keep the editor's XIM and accelerators
+   descendant of the focused editor. These passive toolbar and scrollbar
+   windows do not own keyboard input. Keep the editor's XIM and accelerators
    on the original event path, including the matching key release. */
-static int pass_scroll_keys251(Widget w) {
+static int pass_editor_keys251(Widget w) {
     XWindowAttributes current;
     XSetWindowAttributes update;
     const long keys=KeyPressMask|KeyReleaseMask;
@@ -80,7 +80,7 @@ int sst251_embedded_scroll_v1(void *key,const struct Scroll251 *s,int reverse,vo
             XtAddCallback(item->bar,XmNpageDecrementCallback,scroll_changed,(XtPointer)item);
         }
         XtRealizeWidget(item->shell);
-        if(!pass_scroll_keys251(item->bar) || !pass_scroll_keys251(item->shell)) {
+        if(!pass_editor_keys251(item->bar) || !pass_editor_keys251(item->shell)) {
             fprintf(stderr,"Motif scrollbar keyboard routing failed\n");
             drop_scroll(&scrolls);
             return 0;

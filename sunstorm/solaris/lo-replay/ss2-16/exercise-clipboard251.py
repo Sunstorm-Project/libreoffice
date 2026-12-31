@@ -22,6 +22,15 @@ class Clipboard(docs['Documents']):
         frame = self.editor(name)
         return ' '.join(docs['words'](frame, (252,219,490,301)).replace(' ','').split())
 
+    def selection(self, case, top):
+        # Verify the blue selection outline around both ends of the
+        # intended five digits before clicking a clipboard command.
+        frame = self.editor(case+'-selection')
+        for y in (top, top+17):
+            row = [frame.getpixel((x,y)) for x in range(252,300)]
+            if sum(b-r>70 for r,g,b in row)<35:
+                raise ValueError((case,'missing selection',y))
+
     def edit(self):
         expected = super().edit()
         for repeat in ('1', '2'):
@@ -46,8 +55,10 @@ class Clipboard(docs['Documents']):
                 return paste('duplicate'+repeat, '12345')
 
             self.keys('ctrl-end', 'shift-home')
+            self.selection('cut'+repeat, 237)
             self.exercise('standardbar', '.uno:Cut', 'cut'+repeat, '12345 67890', cut)
             self.keys('ctrl-home', 'shift-end')
+            self.selection('copy'+repeat, 220)
             self.exercise('standardbar', '.uno:Copy', 'copy'+repeat, '12345 12345', copy)
             self.keys('ctrl-end', 'shift-home', *'67890')
             self.show_content(self.editor('restored'+repeat))
