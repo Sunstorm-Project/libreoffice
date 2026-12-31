@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 733. Calc grid damage, toolbar keys, property array and iterator key reuse.
+    ('5ee2ce68080257c16f1c1151053a39d4ac7c377ca85a2512182e61c261845d93',
+     '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',
+     'ec176621efcddc6fc271f2e0936a71af742e71cd0dffc611e08ade1887aba756'):
+        '4449788c88e0f75b142f8bd6c58d2810d685b484e1a4f25f99a12a3acb04801d',
     # 732. Sparse property results, text reuse, Calc and Draw streams, sibling toolbar.
     ('54847475f02dbe036536225d9f7215162178c070b59cc2c70ea83c0b914c8adf',
      '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',

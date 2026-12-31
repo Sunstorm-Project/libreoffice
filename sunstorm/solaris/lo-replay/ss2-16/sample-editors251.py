@@ -31,7 +31,12 @@ class Measured(docs['Documents']):
                 prepare,launch=command.rsplit(' && /bin/ksh ',1)
                 self.shell(prepare,'prepare')
                 command='/bin/ksh '+launch
-            command='env SST251_SAMPLE_1S=1 SST251_PHASE_MARKS=1 '+command
+            # A fast reopen can close before the launcher's foreground
+            # vmstat finishes. Solaris ksh then loses the completed child
+            # and wait returns 127. Use the same direct wait as the large
+            # Writer sampler. Keep the original first-open run comparable.
+            mode='SST251_PARENT_VMSTAT=1 ' if self.sample_reopen else ''
+            command='env SST251_SAMPLE_1S=1 SST251_PHASE_MARKS=1 '+mode+command
             if not self.sample_reopen:
                 self.before=self.disk()
                 self.start=time.monotonic()

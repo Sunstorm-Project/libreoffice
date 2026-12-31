@@ -92,6 +92,9 @@ class Documents(tools['Toolbar']):
     def grid_counters(self):
         return {}
 
+    def first_grid(self):
+        pass
+
     def observe_grid(self):
         # This is the fixed 8-bit SS2 A1/A2 fixture. Capture changes in the
         # two line directions separately from ink in the two numeric cells.
@@ -121,6 +124,7 @@ class Documents(tools['Toolbar']):
                 print(json.dumps(dict(begin=begin,end=end,rows=rows,cols=cols,ink=ink,guide=guide,
                                       **counters)),file=out,flush=True)
                 if rows==41 and (cols==13 or (cols==12 and guide==317)) and ink==117 and first is None:
+                    self.first_grid()
                     first=end
                 if first is not None and end-first>6:
                     return

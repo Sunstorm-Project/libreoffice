@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Join an active-phase-only QEMU trace to the verified Writer installation.
+"""Join a Writer save or Calc reopen QEMU trace to the verified installation.
 
 Report block entries, not cycles. The emulator sees all processes.
 Only assign symbols with nonzero, covering ELF function ranges.
@@ -72,18 +72,20 @@ def call_site(block, address):
     return site, (site + (op << 2)) & 0xffffffff
 
 
-def report(vm, package, plugin, calls=None):
+def report(vm, package, plugin, calls=None,phase='writer-save'):
+    if phase not in ('writer-save','calc-reopen'):
+        raise ValueError('unknown phase')
     program = package/'tree/libreoffice/program'
     evidence = profile['verify'](vm,program/'soffice.bin')
     if (evidence['plugin']!=profile['digest'](plugin) or
             evidence['manifest']!=profile['digest'](package/'SHA256SUMS') or
-            (vm/'tags52').read_text().splitlines()!=['1 writer-save'] or
+            (vm/'tags52').read_text().splitlines()!=['1 '+phase] or
             (vm/'phase52').read_bytes()!=bytes([0])):
         raise ValueError('wrong build or profile markers')
     path = vm/'blocks52'
     rows = list(trace['records'](path))
     if not rows or any(mask!=2 or count==0xffffffff for *_,count,mask in rows):
-        raise ValueError('require complete, unsaturated save-only counters')
+        raise ValueError('require complete, unsaturated single-phase counters')
     whole = sum(r[4] for r in rows)
     print('all guest block entries',whole,flush=True)
     matched = {}
@@ -174,7 +176,8 @@ def report(vm, package, plugin, calls=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--calls', type=Path, help='write direct call block weights by site (TSV)')
+    parser.add_argument('--phase',choices=('writer-save','calc-reopen'),default='writer-save')
     for name in ('vm','package','plugin'):
         parser.add_argument(name,type=Path)
     args=parser.parse_args()
-    report(args.vm,args.package,args.plugin,args.calls)
+    report(args.vm,args.package,args.plugin,args.calls,args.phase)
