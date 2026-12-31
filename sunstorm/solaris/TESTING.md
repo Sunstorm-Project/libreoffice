@@ -30974,3 +30974,68 @@ Writer failed. The verified Color button opened the notebook builder
 path but buildPage rejected cui/ui/charnamepage.ui for tabcontrol/font.
 Writer aborted before the Character dialog could be dismissed. Draw
 was not exercised in this session. No timing or hardware claims.
+
+### 715 and 716 — Native controls and 64 MiB functional evidence
+
+The 715 build input is 1be348c12. The host reproduction uses the internal
+child default from WidgetBuilder and the installed TreeView XML. All
+279 internal selections across 204 layouts passed the focused parser
+check, including the three font lists. Empty properties also pass.
+Wrong ownership, unsupported modes and explicit hidden selections fail.
+These checks do not exercise the complete Character dialog. The embedded
+editor focus check covers the SystemChildWindow route, disabled and
+disposed hosts, and ordinary dialog focus. SST251_MENU_TRACE reports
+activation attempts. A logged command alone proves no document change.
+
+The next source checkpoint 790a8576c separates passive GtkImage controls
+from GtkDrawingArea. The former use the existing XmLabel pixmap path,
+including replacement and clearing. Keep input and expose callbacks on
+actual drawing areas. In the 713 installation 507 child objects are
+declared as GtkImage and 204 as GtkDrawingArea. Those counts include
+optional modules and are neither live widget counts nor memory savings.
+Top-level image resources referenced by buttons are separate. The status
+bar still uses VCL drawing, including custom items. Turning off the
+sidebar at startup does not convert the sidebar. Calc's formula editor
+still renders formatted text in a Motif drawing area. An XmTextField
+alone cannot preserve that behavior.
+
+Generate an occurrence list with control_inventory251.py using the
+installed libreoffice directory and the matching kit's toolbar251.json.
+Run live-toolbar251.py FRAME ICONS APP on an unobscured maximized
+1152x900 SS2 desktop with the reference 8-bit CDE palette. A missing or
+ambiguous image prevents that click. The saved 713 frames matched 60
+Writer and 65 Calc toolbar occurrences across blank and repeat captures.
+The pointer obscured AlignBottom in blank Calc. These are image checks.
+
+For a fresh disposable capped 64 MiB guest with xset m 1 1, start a
+blank application and run exercise-toolbar251.py VM APP OUTPUT ICONS
+INVENTORY RECEIPT. Use a new output directory each time. RECEIPT is the
+three-line provenance305.txt for the verified UFS backing disk. Inspect
+the per-step frames and command traces. Use control-results251.py
+INVENTORY SHA256SUMS [OUTPUT/observations.jsonl ...] to emit the
+per-occurrence ledger. It preserves failures and blocked attempts and
+leaves other entries untested. A specific tested effect does not qualify
+a whole control across states or configurations. Installed declarations
+alone do not enumerate dynamically generated items.
+
+715 QEMU result, Solaris 2.5.1, SS2, 64 MiB, 8-bit CDE, 4 MiB/s.
+All 3,252 installed files verified offline. Only soffice.bin and the
+gen plugin changed executable text relative to 713. This run predates
+the passive image conversion. Launch used office-run.sh in the guest.
+
+* Writer Color entered the font lists, then failed creating
+  cui/ui/colorpage.ui inside the Area page's fillstylebox. No Color pass.
+* Calc accepted the first click into edit mode but did not display
+  12345. A second click, 9 and Return committed 9. After sheet focus,
+  Alt+E and Undo cleared it. No toolbar Redo activation was logged.
+  Both the first-click regression and menu focus remain open.
+* Draw's vertical Rectangle created a filled shape. The toolbar Undo and
+  Redo each changed the page correctly twice. After fixing the driver
+  to handle dynamic action suffixes and park the mouse outside Edit,
+  the menu Undo and Redo each changed the page correctly twice as well.
+  Earlier blocked attempts were retained. The five distinct Draw
+  controls exercised successfully do not represent full qualification.
+
+The two save prompts were dismissed with Don't Save on disposable
+fixtures. Both guest disks and the ISO were removed after shutdown.
+No physical hardware was used.

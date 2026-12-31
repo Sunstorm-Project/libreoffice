@@ -23,7 +23,7 @@ def locate_word(frame,label):
     result=subprocess.run(['tesseract','stdin','stdout','--psm','11','tsv'],
                           input=buf.getvalue(),stdout=subprocess.PIPE,check=True)
     rows=csv.DictReader(result.stdout.decode().splitlines(),delimiter='\t',quoting=csv.QUOTE_NONE)
-    row,=[r for r in rows if r['text']==label and float(r['conf'])>=75]
+    row,=[r for r in rows if r['text'].removesuffix(':')==label and float(r['conf'])>=75]
     return tuple((2*int(row[a])+int(row[b]))//4 for a,b in [('left','width'),('top','height')])
 
 
@@ -60,6 +60,7 @@ class Toolbar(desktop['Desktop']):
             self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',outcome)
 
     def history_menu(self, cmd, case, expected, observe):
+        self.position(157,217)
         entry=self.evidence.resolve(f'modules/s{self.app}/menubar/menubar.xml','.uno:'+cmd)
         if entry['parents']!=['.uno:EditMenu']:
             raise ValueError('wrong menu parent')
@@ -70,10 +71,18 @@ class Toolbar(desktop['Desktop']):
             time.sleep(1)
             menu=self.shot(case+'-menu')
             # Only choose the labeled entry in the posted Edit submenu.
-            x,y=locate_word(menu.crop((51,54,405,154)),cmd)
-            if x>120:
-                raise ValueError('unexpected Edit row')
-            self.send(f'mouse_move {x+51-72} {y+54-41}')
+            y=64 if cmd=='Undo' else 85
+            # Dynamic labels have a colon and action suffix. Only the
+            # enabled row has black text on this CDE color set.
+            row=menu.crop((65,y-9,110,y+9)).convert('L').point(lambda x:255 if x>65 else 0)
+            buf=io.BytesIO()
+            row.resize((225,90)).save(buf,format='PNG')
+            result=subprocess.run(['tesseract','stdin','stdout','--psm','7','tsv'],
+                                  input=buf.getvalue(),stdout=subprocess.PIPE,check=True)
+            labels=csv.DictReader(result.stdout.decode().splitlines(),delimiter='\t',quoting=csv.QUOTE_NONE)
+            if [r['text'].removesuffix(':') for r in labels if float(r['conf'])>=75]!=[cmd]:
+                raise ValueError('unverified Edit row '+cmd)
+            self.send(f'mouse_move 15 {y-41}')
             outcome='failed'
             try:
                 self.send('mouse_button 1')

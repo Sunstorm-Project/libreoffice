@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 715. Internal selections, embedded editor focus and command tracing.
+    ('c39faa62f8bdca752ec7c6e1576f5724c60712d78bf06d24225c7b7a4664418e',
+     'ef704e08212d93aadfcab7c76c6987bc78cb792f1771c14bafc9b9c0da5de663',
+     'fe64e669bf5b547155933bd0908b300e9c1377dd79993d68a0b6ae74aff40973'):
+        'bf51c24a061404dfe1a3e9c433407b517839593bec37328da7a1f7e50c183288',
     # 713. Notebook child models and Motif input-method shells.
     ('13e77a3b41def87c68c446d8ff64d95a2bbc511fc51467a06edd4b3369ad48aa',
      '35cc4acfd768bb3fa360158e29b27a088fe52873985ab8a564835b45eb1547b5',
