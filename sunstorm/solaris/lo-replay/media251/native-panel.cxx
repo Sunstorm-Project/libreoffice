@@ -221,9 +221,11 @@ extern "C" void native_command251(void *ptr,const char *command) {
     if(root->isDisposed() || (context251 && root.get()==context251->root)) return;
     try {
         const auto url=OUString::createFromAscii(command);
-        const bool parameterized=url==u".uno:StyleApply" || url==u".uno:CharFontName" ||
+        const char* colorTitle=documentColor251(url);
+        const bool parameterized=colorTitle || url==u".uno:LineWidth" ||
+                                 url==u".uno:StyleApply" || url==u".uno:CharFontName" ||
                                  url==u".uno:FontHeight";
-        if(!(parameterized ? toolbarChoice251(root.get(),url)
+        if(!(parameterized ? toolbarChoice251(root.get(),url,colorTitle)
                            : comphelper::dispatchCommand(url,css::uno::Sequence<css::beans::PropertyValue>())))
             fprintf(stderr,"Unavailable toolbar command %s\n",command);
     } catch(const css::uno::Exception&) {

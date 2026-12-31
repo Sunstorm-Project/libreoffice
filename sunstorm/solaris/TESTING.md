@@ -32312,3 +32312,30 @@ It found 8,929 previously missing command names in Notebookbar resources.
 The three additional sort menu rows require live customization tests.
 Direct docking windows and Notebookbar builders bypass the Weld factory.
 Track them separately from native Weld control coverage.
+
+### Native toolbar choices and 8-bit SS2 regressions, 741–743
+
+Keep the shipped toolbar XML and the actual Motif button inventory together.
+Run exercise-session251.py once per editor on a disposable 64 MiB desktop.
+The inventory alone cannot establish that any button works. Verify the
+saved ODF properties and compare the file after reopening. Treat an aborted
+group as incomplete even if several of its buttons were already clicked.
+
+For 741, the retained ledger contains 65 effects, three cancellations and
+seven blocked observations. One additional observation was excluded. The
+Writer keyboard menu case needs a bounded wait for the active pane.
+For 742, the installed inventory grew from 23,717 to 23,727 occurrences
+with the five font, size and paragraph style forms. Writer Character and
+Draw save, discard and document cases completed in QEMU. The original
+selector harness missed Cancel in Writer and misread the Calc grid as
+part of the dialog title. Inspect the focused title and both button
+captions before sending input. Preserve the first frame and failed runs.
+
+For 743, exercise color and line width separately from font choices.
+Compare both Draw line color buttons, saved stroke width, fill, cancelled
+changes and the reopened drawing. The two paint cases use distinct line
+colors. Verify Writer highlighting and Calc cell background on numbered
+rows with unchanged guards. Calc border color requires an existing border
+fixture and remains outside these cases. The host model contains 23,741
+occurrences. The model and plugin ABI checks give no guest or hardware
+credit. Verify the initially insensitive Apply caption in the 8-bit guest.

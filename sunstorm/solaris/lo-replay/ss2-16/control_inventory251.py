@@ -81,12 +81,21 @@ def controls(cfg, bars):
     # These controls are created in the native toolbar callback, without
     # .ui files. Count only builds containing the complete selector form.
     plugin=cfg.parents[2]/'program/libvclplug_genlo.so'
-    if plugin.is_file() and b'Size in points (2 - 999.9)\0' in plugin.read_bytes():
-        for module in ('swriter','scalc'):
+    binary=plugin.read_bytes() if plugin.is_file() else b''
+    selectors=set()
+    if b'Size in points (2 - 999.9)\0' in binary:
+        selectors.update(('.uno:FontHeight','.uno:CharFontName','.uno:StyleApply'))
+    if b'Width in mm (0 - 50.00)\0' in binary:
+        selectors.add('.uno:LineWidth')
+    if b'Document color (#RRGGBB)\0' in binary:
+        selectors.update(('.uno:CharBackColor','.uno:BackgroundColor','.uno:FrameLineColor',
+                          '.uno:XLineColor','.uno:FillColor'))
+    if selectors:
+        for module in EDITORS:
             for bar,sections in bars[module].items():
                 for section in sections:
                     for command in section:
-                        if command not in ('.uno:FontHeight','.uno:CharFontName','.uno:StyleApply'):
+                        if command not in selectors:
                             continue
                         source=cfg/'native'/module/bar/command[5:]
                         yield from occurrences(cfg,EDITORS[module],'form',source,

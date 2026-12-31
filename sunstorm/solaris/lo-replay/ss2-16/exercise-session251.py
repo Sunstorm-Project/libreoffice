@@ -27,6 +27,8 @@ def plan(app):
     yield 'document', 'documents', [app, '--toolbar-keys']
     if app == 'draw':
         yield 'layers', 'draw-order', []
+        for bar in ('toolbar','drawingobjectbar'):
+            yield 'paint-'+bar, 'draw-paint', [bar]
     else:
         yield 'format', 'format', [app]
         yield 'reverse', 'reverse', [app]

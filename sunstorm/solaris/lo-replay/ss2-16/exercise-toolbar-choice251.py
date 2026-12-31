@@ -16,11 +16,14 @@ ns=fmt['ns']
 key=fmt['key']
 choices={'CharFontName':('Font Name','Liberation Mono'),
          'FontHeight':('Font Size','17.5'),
-         'StyleApply':('Paragraph Style','Title')}
+         'StyleApply':('Paragraph Style','Title'),
+         'CharBackColor':('Highlight Color','ff8000'),
+         'BackgroundColor':('Background Color','ff8000')}
 
 
 def plan(app):
-    commands=list(choices) if app=='writer' else ['CharFontName','FontHeight']
+    commands=['CharFontName','FontHeight']
+    commands+=['StyleApply','CharBackColor'] if app=='writer' else ['BackgroundColor']
     return [None]+[(cmd,response) for _ in range(2) for cmd in commands
                    for response in ('Cancel','Apply')]+[None]
 
@@ -39,7 +42,7 @@ def check(app,data):
         family=families.get(font,font)
         size=row.get(key('fo:font-size'))
         style=paragraphs[i].get(key('text:style-name')) if app=='writer' else None
-        actual.append((family,size,style))
+        actual.append((family,size,style,row.get(key('fo:background-color'))))
     base=actual[0]
     if base!=actual[-1] or any(v in base for v in ('Liberation Mono','17.5pt','Title')):
         raise ValueError(('unexpected guard formatting',base,actual[-1]))
@@ -47,26 +50,69 @@ def check(app,data):
         if not case:
             continue
         cmd,response=case
-        family,size,style=actual[i]
+        family,size,style,background=actual[i]
         if response=='Cancel':
             valid=actual[i]==base
         elif cmd=='CharFontName':
             valid=family=='Liberation Mono' and size==base[1]
         elif cmd=='FontHeight':
             valid=size=='17.5pt' and family==base[0]
-        else:
+        elif cmd=='StyleApply':
             valid=style=='Title'
+        else:
+            valid=(background or '').lower()=='#ff8000' and background!=base[3] and actual[i][:3]==base[:3]
         if not valid:
             raise ValueError(('incorrect selector effect',i,case,actual[i],base))
     return actual
 
 
+def selector_bounds(frame):
+    if frame.size!=(1152,900):
+        raise ValueError('wrong selector desktop')
+    active=(178,77,122)
+    pixels=frame.load()
+    xs=[x for x in range(220,932) if pixels[x,450]==active]
+    if not xs:
+        raise ValueError('no focused selector')
+    left,right=min(xs),max(xs)
+    if not left<576<right or right-left<180:
+        raise ValueError('unexpected selector bounds')
+    bottom=max(y for y in range(450,800) if pixels[left,y]==active)
+    top=min(y for y in range(100,451) if pixels[left,y]==active)
+    return left,top,right,bottom
+
+
+def selector_title(frame):
+    # Grid lines behind the dialog confuse full-window text recognition.
+    left,top,right,_=selector_bounds(frame)
+    return tools['words'](frame,(left+25,top+4,right-5,top+22)).strip()
+
+
+def response_point(frame,response):
+    # Match both button captions inside the active CDE dialog. The size
+    # prompt has no list, so its action row is higher than the others.
+    left,_,_,bottom=selector_bounds(frame)
+    y=bottom-19
+    points={}
+    for name,offset,expected in (
+        ('Apply',47,'54cdb4b4cc2d792b9c78285238fa22b16ad0e013dd2abc9937a4790bb32cb389'),
+        ('Cancel',137,'6d7060fe24912310760dd37e558f4dfe5d74e40e171fa8ebeb71f8dd9e271648')):
+        x=left+offset
+        mask=frame.crop((x-35,y-9,x+35,y+10)).convert('L').point(lambda v:255 if not v else 0)
+        box=mask.getbbox()
+        if box is None or sha256(mask.crop(box).tobytes()).hexdigest()!=expected:
+            raise ValueError(('unverified selector button',name,x,y))
+        points[name]=(x,y)
+    return points[response]
+
+
 class Selectors(fmt['Formatting']):
     def choose(self,i,cmd,response,events):
         self.select(i)
-        title,value=choices[cmd]
+        self.activate(i,cmd,response,events,fmt['bars'][self.app],*choices[cmd])
+
+    def activate(self,i,cmd,response,events,bar,title,value):
         case=cmd+'-'+response+'-'+str(i)
-        bar=fmt['bars'][self.app]
         source=f'modules/s{self.app}/toolbar/{bar}.xml'
         control=self.evidence.resolve(source,'.uno:'+cmd,'native')
         button=self.evidence.resolve(f'native/s{self.app}/{bar}/{cmd}','',response)
@@ -76,20 +122,25 @@ class Selectors(fmt['Formatting']):
         events.append((case,control,button,i,response,value))
         self.click(*center,trace=case)
         deadline=time.monotonic()+45
+        frame=self.shot(case+'-first')
         while True:
-            frame=self.shot(case+'-form')
-            words=tools['words'](frame,(330,190,822,710))
-            if title in ' '.join(words.split()):
+            try:
+                words=selector_title(frame)
+            except ValueError as exc:
+                words=str(exc)
+            if words==title:
+                frame.save(self.folder/(case+'-form.png'))
                 break
             if time.monotonic()>deadline:
                 raise ValueError(('selector title missing',title,words))
             time.sleep(.5)
+            frame=self.shot(case+'-form')
         for char in value:
             name={' ':'spc','.':'dot'}.get(char,char.lower())
             self.send('sendkey '+('shift-' if char.isupper() else '')+name,.18)
         time.sleep(.6)
         entered=self.shot(case+'-entered')
-        x,y=tools['locate_word'](entered,response)
+        x,y=response_point(entered,response)
         if not (330<x<822 and 360<y<710):
             raise ValueError(('response outside selector',x,y))
         self.position(x,y)
@@ -133,24 +184,27 @@ class Selectors(fmt['Formatting']):
                 app=self.app,sha256=sha256(saved).hexdigest(),rows=result,cases=cases))+'\n')
             verified=result
         finally:
-            for case,control,button,i,response,value in events:
-                after=case+'-after.png'
-                if not (self.folder/after).is_file():
-                    self.shot(case+'-after')
-                files=[case+'-'+n+'.png' for n in ('form','pressed','entered','response')
-                       if (self.folder/(case+'-'+n+'.png')).is_file()]
-                outcome='blocked'
-                actual='no verified saved effect'
-                if verified is not None:
-                    ext=fmt['docs']['exts'][self.app]
-                    files.extend(['selectors.json','saved.'+ext,'returned.'+ext,'restored.png'])
-                    outcome='cancelled' if response=='Cancel' else 'effect'
-                    actual=json.dumps(verified[i])
-                self.evidence.record(control,case,response+' '+value,actual,
-                                     case+'-before.png',after,outcome,artifacts=files)
-                if case+'-response.png' in files:
-                    self.evidence.record(button,case,response+' '+value,actual,
-                                         case+'-entered.png',after,outcome,artifacts=files)
+            self.record_choices(events,verified)
+
+    def record_choices(self,events,verified):
+        for case,control,button,i,response,value in events:
+            after=case+'-after.png'
+            if not (self.folder/after).is_file():
+                self.shot(case+'-after')
+            files=[case+'-'+n+'.png' for n in ('form','pressed','entered','response')
+                   if (self.folder/(case+'-'+n+'.png')).is_file()]
+            outcome='blocked'
+            actual='no verified saved effect'
+            if verified is not None:
+                ext=fmt['docs']['exts'][self.app]
+                files.extend(['selectors.json','saved.'+ext,'returned.'+ext,'restored.png'])
+                outcome='cancelled' if response=='Cancel' else 'effect'
+                actual=json.dumps(verified[i])
+            self.evidence.record(control,case,response+' '+value,actual,
+                                 case+'-before.png',after,outcome,artifacts=files)
+            if case+'-response.png' in files:
+                self.evidence.record(button,case,response+' '+value,actual,
+                                     case+'-entered.png',after,outcome,artifacts=files)
 
 
 if __name__=='__main__':
