@@ -56,6 +56,7 @@ def verify(app,data,second):
     # Writer may stamp a new revision identifier on a saved paragraph.
     for props in rows:
         props.pop('{http://openoffice.org/2009/office}rsid',None)
+        props.pop('{http://openoffice.org/2009/office}paragraph-rsid',None)
     states=[state(r) for r in rows]
     base=state({})
     errors={}

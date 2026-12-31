@@ -5,6 +5,7 @@ Require the maximized untitled editor on the private capped test guest.
 Opening a chooser counts only as that effect. Never credit file I/O here.
 """
 import argparse
+import json
 from pathlib import Path
 import re
 import runpy
@@ -100,9 +101,32 @@ class Chooser(docs['Documents']):
             self.evidence.record(entry,case+'-cancel',expected,observed,
                                  case+'-dialog.png',case+'-returned.png',outcome)
 
-    def run(self):
-        self.untitled(self.editor('blank'))
-        content = self.edit()
+    def run(self,restored=None):
+        if restored is None:
+            self.untitled(self.editor('blank'))
+            content = self.edit()
+        else:
+            record=json.loads((restored/'front-panel.json').read_text())
+            if record['app']!=self.app or record['package']!=self.evidence.package:
+                raise ValueError('wrong restored editor or package')
+            content=record['restored']
+            if content!={'writer':'two paragraphs','calc':'21 and formula 42',
+                         'draw':'rectangle'}[self.app]:
+                raise ValueError('wrong restored fixture')
+            # Recheck the actual editor. Never launch another instance or
+            # edit twice when following a minimize/restore cycle.
+            for i in range(4):
+                frame=self.editor('resumed'+str(i))
+                self.untitled(frame)
+                try:
+                    if self.show_content(frame)==content:
+                        break
+                except ValueError:
+                    if self.app!='writer':
+                        raise
+                time.sleep(.5)
+            else:
+                raise ValueError('restored editor content missing')
         for trial in (1,2):
             for verb,command in [('Open',commands[self.app]),('Save','.uno:Save')]:
                 case = verb.lower()+str(trial)
@@ -113,6 +137,7 @@ class Chooser(docs['Documents']):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--restored',type=Path,help='completed exercise-front-panel251 output')
     parser.add_argument('vm',type=Path)
     parser.add_argument('app',choices=commands)
     for name in ('output','icons','inventory','receipt'):
@@ -122,4 +147,4 @@ if __name__ == '__main__':
     with desk.monitor:
         desk.icons = args.icons
         desk.evidence = tools['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)
-        desk.run()
+        desk.run(args.restored)

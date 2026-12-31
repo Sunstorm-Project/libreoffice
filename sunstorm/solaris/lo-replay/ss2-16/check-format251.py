@@ -28,6 +28,9 @@ def fixture(app,change='',*,paired=False,second=False):
     page=ET.SubElement(body,key('office:'+mime))
     if not writer:
         page=ET.SubElement(page,key('table:table'))
+        if change in ('column','row','unknown'):
+            ET.SubElement(page,key('table:table-column'),{
+                key('table:default-cell-style-name'):'s302' if change=='column' else 'missing'})
     commands=test['plan'](app)
     formats=test['cases'][app]
     if paired:
@@ -51,6 +54,12 @@ def fixture(app,change='',*,paired=False,second=False):
             row=ET.SubElement(page,key('table:table-row'))
             item=ET.SubElement(row,key('table:table-cell'),{
                 key('office:value-type'):'float',key('office:value'):value})
+            if change in ('column','row','unknown'):
+                if cmd=='Bold':
+                    if change=='row':
+                        row.set(key('table:default-cell-style-name'),'s302')
+                else:
+                    item.set(key('table:style-name'),'Default')
         if i==0 and change=='leak':
             cmd='Bold'
         if not cmd or (i==1 and change=='missing'):
@@ -71,7 +80,8 @@ def fixture(app,change='',*,paired=False,second=False):
                 if i==1 and change=='partial':
                     item.text=value[:1]
                     item.tail=value[1:]
-        item.set(key(('text' if writer else 'table')+':style-name'),'s'+value)
+        if cmd!='Bold' or change not in ('column','row','unknown'):
+            item.set(key(('text' if writer else 'table')+':style-name'),'s'+value)
         style=ET.SubElement(styles,key('style:style'),{
             key('style:family'):family,key('style:name'):'s'+value})
         if prop.startswith('number:'):
@@ -116,6 +126,10 @@ def rejected(fn,*args):
 for app in test['cases']:
     expected={i:[cmd] for i,cmd in enumerate(test['plan'](app)) if cmd}
     assert test['effects'](app,fixture(app))==expected
+    if app=='calc':
+        for source in ('column','row'):
+            assert test['effects'](app,fixture(app,source))==expected
+        rejected(test['effects'],app,fixture(app,'unknown'))
     for change in ['leak','wrong value']+(['partial'] if app=='writer' else
                                            ['wrong date','broken link','missing percent']):
         rejected(test['effects'],app,fixture(app,change))

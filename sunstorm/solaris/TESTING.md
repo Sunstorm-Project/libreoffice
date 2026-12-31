@@ -31853,3 +31853,42 @@ an earlier failure. Swapping Writer and Calc captures was rejected.
 The expanded check-format251.py exercises paired ODF setup, changed
 guards, unequal twins, missed reversal and reversal on the wrong row.
 No test credit is assigned from these generated archives.
+
+### 736 first integrated run, 64 MiB SS2 QEMU, Solaris 2.5.1, 8-bit
+
+The 4 MiB/s overlays ran concurrently. Writer, Calc and Draw saved
+and reopened their small fixtures and returned byte-identical archives.
+Calc retained 21 and 42 through the dashed guide with 41 rows, twelve
+unrelated columns and 317 dark guide pixels. The returned ODS artifact
+was recovered from the original serial uuencode stream after a copying
+error and matched both the recorded hash and first save. Draw retained
+the rectangle across two Ctrl+Z/Y cycles, launched from its CDE drawer,
+minimized and restored with its edit. The separate shape run recorded
+17 observations including line, ellipse, rectangle, disabled history,
+Undo/Redo and repeated toolbar Cut/Paste. No hardware qualification.
+
+Writer Character opened from Color twice and both cancellations returned
+to the page. Sample text was centered across the preview. The stricter
+host check accepted both 736 captures, rejected both clipped 735 frames
+and rejected line-only and missing-text mutations. The disabled captions
+remain difficult to read. Writer menu and toolbar Undo/Redo passed twice.
+
+On a private copy of upstream tdf120731.odt the large Writer exercise
+navigated to the end and start, typed 12345 and Return, saved, reopened,
+and verified 1,106 paragraphs and unchanged bytes after reopen. During
+28.21 host seconds around save the guest read 1,888,256 bytes and wrote
+2,082,816 bytes. These are whole-guest observations, not CPU attribution
+or physical SPARC timings. The full run including command input took
+142.1 seconds. Saved SHA-256
+53cb5d09afea713d1de14c12b606d91c432630111e2d99678f8538f4a7f9e110.
+
+An initial Calc setup verdict missed bold inherited from column ce1.
+Resolve explicit cell, row, then column style, preserving Default on
+guard cells. Writer's paragraph-rsid is revision metadata. The corrected
+verifier accepted the original prepared ODS and ODT with all 11 and 19
+rows respectively. A second-stage terminal check failed after the final
+right-hand toolbar clicks in both editors. The active window was File
+Manager. A 15-second wait alone did not restore focus in Calc. Park the
+pointer above the terminal before closing the editor and still verify
+focus before sending input. These setup checks alone do not demonstrate
+reversal. Use separate new directories for each attempt.

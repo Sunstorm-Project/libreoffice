@@ -48,8 +48,14 @@ def character_preview(frame):
     paper=(255,255,255)
     if any(frame.getpixel((x,y))!=paper for x in (344,580,816) for y in (644,735)):
         return False
-    return sum(n for n,rgb in frame.crop((478,662,684,720)).getcolors()
-               if max(rgb)<100)>=40
+    # A horizontal baseline alone can supply hundreds of dark pixels.
+    # Require glyph strokes on several rows in both sample runs.
+    for left,right in ((482,561),(583,671)):
+        lines=sum(4<=sum(max(frame.getpixel((x,y)))<100 for x in range(left,right))
+                  <right-left-4 for y in range(662,720))
+        if lines<6:
+            return False
+    return True
 
 
 # Enabled captions from the fixed 8-bit CDE Edit menu. Draw omits Repeat,

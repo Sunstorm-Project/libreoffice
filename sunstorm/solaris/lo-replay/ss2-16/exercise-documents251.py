@@ -160,10 +160,15 @@ class Documents(shapes['CanvasToolbar']):
         pass
 
     def shell(self,command,step):
-        # Never type a shell command into an editor or a save prompt.
-        frame=self.shot(step+'-focus')
-        if not terminal(frame):
-            raise ValueError('expected focused test terminal')
+        # The serial uuencode terminator can precede dtwm repainting
+        # the terminal title. Wait without input and retain both frames.
+        deadline=time.monotonic()+15
+        name=step+'-focus'
+        while not terminal(self.shot(name)):
+            if time.monotonic()>=deadline:
+                raise ValueError('expected focused test terminal')
+            time.sleep(.5)
+            name=step+'-focus-wait'
         keys={'=':'equal','_':'shift-minus',' ':'spc','/':'slash','.':'dot','-':'minus','>':'shift-dot','&':'shift-7','*':'shift-8'}
         for char in command:
             self.send('sendkey '+keys.get(char,'shift-'+char.lower() if char.isupper() else char)+' 45',.115)
@@ -188,6 +193,10 @@ class Documents(shapes['CanvasToolbar']):
         raise TimeoutError(step)
 
     def close_file(self,name,*,timeout=70):
+        # dtwm gives focus to the window under the pointer on close.
+        # A right-hand toolbar command can leave it over File Manager.
+        # Park over the test terminal's client area before Alt+F4.
+        self.position(157,217)
         self.editor(name+'-before-close')
         self.send('sendkey alt-f4',2)
         deadline=time.monotonic()+timeout

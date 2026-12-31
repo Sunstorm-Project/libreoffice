@@ -136,14 +136,23 @@ def read_styles(app,data,*,row_count=None):
         tables=root.findall('office:body/office:spreadsheet/table:table',ns)
         if len(tables)!=1:
             raise ValueError('expected one sheet')
+        # Calc can choose the most common style as the column default,
+        # then explicitly assign Default to the unformatted guard cells.
+        column=tables[0].find('table:table-column',ns)
+        default=key('table:default-cell-style-name')
+        column_style=column.get(default) if column is not None else None
         for i,r in enumerate(tables[0].findall('table:table-row',ns)):
             cell=r.find('table:table-cell',ns)
             if (cell is None or r.get(key('table:number-rows-repeated'),'1')!='1'
                     or cell.get(key('table:number-columns-repeated'),'1')!='1'
                     or cell.get(key('table:formula')) is not None):
                 raise ValueError(('unexpected A column',i))
-            props=properties(cell,'table-cell','table:style-name').copy()
-            link=links.get(('table-cell',cell.get(key('table:style-name'))))
+            name=cell.get(key('table:style-name'),r.get(default,column_style))
+            style_id=('table-cell',name)
+            if name not in (None,'Default') and style_id not in styles:
+                raise ValueError(('unresolved cell style',i,name))
+            props=styles.get(style_id,{}).copy()
+            link=links.get(style_id)
             props.update(verify_number(cell,i,formats.get(link)))
             values.append(props)
     if len(values)!=(len(plan(app)) if row_count is None else row_count):

@@ -6,6 +6,7 @@ Requires the test Front Panel, no other editor, 1:1 pointer movement
 and a clear desktop. Leave the unsaved edit open for further checks.
 """
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import runpy
@@ -49,12 +50,40 @@ def desktop_icon(frame,package,app):
 class Desktop(docs['Documents']):
     wait_for=cde['Actions'].wait_for
 
+    def workspace_three(self,package):
+        # The SS2 login workspace holds the setup terminal. Switch only
+        # from that terminal, using the actual CDE workspace button.
+        self.position(157,217)
+        before=self.shot('login-workspace')
+        panel(before,package)
+        caption=(441,862,494,885)
+        if not docs['terminal'](before) or words(before,caption).strip()!='Three':
+            raise ValueError('expected the test terminal and workspace Three')
+        def active(frame):
+            return all(frame.getpixel((x,860))==(178,77,122) for x in (436,452,478,550))
+        if active(before):
+            raise ValueError('already on workspace Three')
+        self.activate(before,(492,874),'workspace',1)
+        def clear(frame):
+            return (active(frame) and words(frame,caption).strip()=='Three'
+                    and not docs['terminal'](frame)
+                    # Exact CDE backdrop and parked pointer from 725.
+                    and sha256(frame.crop((0,0,1152,807)).tobytes()).hexdigest()
+                    =='1ddff676d24ae8d141159314970b0098a3f4dafb5c3ebdf547062a95ef2ad7cc')
+        self.wait_for('empty-workspace',clear,30)
+
     def activate(self,frame,center,name,count):
         x,y=center
-        self.position(x,y)
-        target=self.shot(name+'-pointer')
         area=x-8,y-8,x+8,y+8
-        if not ImageChops.difference(frame.crop(area),target.crop(area)).getbbox():
+        # dtwm can recenter the pointer during workspace initialization.
+        # Repeat only the motion, never the activation. Require the same
+        # target pixels before repositioning and a changed pointer crop.
+        for attempt in range(3):
+            self.position(x,y)
+            target=self.shot(name+'-pointer'+('' if not attempt else str(attempt)))
+            if ImageChops.difference(frame.crop(area),target.crop(area)).getbbox():
+                break
+        else:
             raise ValueError('pointer missed '+name)
         for _ in range(count):
             try:
@@ -115,6 +144,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('vm',type=Path)
     parser.add_argument('app',choices=cde['apps'])
+    parser.add_argument('--workspace-three',action='store_true')
     for key in ('output','package','icons','inventory','receipt'):
         parser.add_argument(key,type=Path)
     args=parser.parse_args()
@@ -122,4 +152,6 @@ if __name__=='__main__':
     with desk.monitor:
         desk.evidence=tools['Evidence'](args.output,args.inventory,args.vm,args.app,args.receipt)
         desk.icons=args.icons
+        if args.workspace_three:
+            desk.workspace_three(args.package)
         desk.cycle(args.package)
