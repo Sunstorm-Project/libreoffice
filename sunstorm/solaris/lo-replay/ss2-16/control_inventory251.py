@@ -45,13 +45,24 @@ def toolbar(root, compiled):
         raise ValueError('staged toolbar differs from native command list')
 
 
-def form(root):
-    for node in root.iter('object'):
-        kind = node.attrib['class']
-        if kind == 'GtkSeparatorMenuItem' or not kind.endswith(('Button', 'MenuItem')):
-            continue
-        command = node.findtext("property[@name='action-name']", '')
-        yield kind, command, (), node.get('id', '')
+def form(root, parents=()):
+    # Keep the original document-order occurrence numbers. Anonymous
+    # submenu panes inherit the cascade ID instead of losing the parent.
+    for node in root:
+        path=parents
+        if node.tag=='object':
+            kind=node.attrib['class']
+            ident=node.get('id','')
+            if kind!='GtkSeparatorMenuItem' and kind.endswith(('Button','MenuItem')):
+                command=node.findtext("property[@name='action-name']", None)
+                if command is None:
+                    command=node.findtext("property[@name='action_name']", '')
+                yield kind,command,parents,ident
+            if kind=='GtkMenu' and not parents:
+                path=(ident,)
+            elif kind.endswith('MenuItem') and node.find('./child/object[@class="GtkMenu"]') is not None:
+                path=parents+(ident,)
+        yield from form(node,path)
 
 
 def controls(cfg, bars):
@@ -71,6 +82,9 @@ def controls(cfg, bars):
     for file in sorted(cfg.rglob('*.ui')):
         parts = file.relative_to(cfg).parts
         app = EDITORS.get(parts[1], 'optional') if parts[0] == 'modules' else 'shared'
+        if file.relative_to(cfg).as_posix()=='modules/BasicIDE/ui/sortmenu.ui':
+            # Also opened by cui/source/customize/cfgutil.cxx.
+            app='shared'
         yield from occurrences(cfg, app, 'form', file, form(ET.parse(file).getroot()))
 
 

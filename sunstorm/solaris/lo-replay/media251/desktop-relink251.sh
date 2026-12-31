@@ -32,8 +32,14 @@ source "$recipe/desktop-link251.sh"
 desktop_entry "$dir"
 cp "$previous/linked/"{bind.o,libsofficeapp.so} "$dir/"
 (cd "$profile"; sparc-sun-solaris2.7-as -32 -Av7 --fatal-warnings -o "$dir/pool.o" "$recipe/data-pool251.s")
+if [[ $# == 6 ]]; then
+    # Ordering starts from the already upgraded link. Only the selector changes.
+    cmp "$previous/desktop/profile/pool.bin" "$profile/pool.bin"
+    cmp "$previous/linked/pool.o" "$dir/pool.o"
+else
 python3 -IB "$recipe/command-pool251.py" "$previous/desktop/profile/pool.bin" "$profile/pool.bin" "$previous/desktop/profile/pool.bin"
 python3 -IB "$recipe/command-pool251.py" "$previous/linked/pool.o" "$dir/pool.o" "$previous/desktop/profile/pool.bin"
+fi
 python3 -IB "$recipe/desktop-inputs251.py" prepare "$profile" "$u" "$dir"
 pool_args=(-Wl,-u,sst_pool_anchor "$dir/pool.o")
 class_args=()

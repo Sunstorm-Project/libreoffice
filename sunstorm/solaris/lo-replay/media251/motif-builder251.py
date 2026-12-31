@@ -35,6 +35,15 @@ s=s.replace(key,'''    if (!Application::IsHeadlessModeEnabled() && !comphelper:
         weld::fail251({},{},"CreateMessageDialog");
     }
 '''+key)
+key='    return std::make_unique<SalInstanceColorChooserDialog>(std::move(pColorPickerDialog));'
+assert s.count(key)==1
+s=s.replace(key,'''    if (!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())
+    {
+        auto* dialog=dynamic_cast<weld::OwnedDialog251*>(pColorPickerDialog->getDialog());
+        if(!dialog) weld::fail251({},{},"CreateColorChooserDialog");
+        return std::make_unique<weld::OwnedColorChooser251>(*dialog,std::move(pColorPickerDialog));
+    }
+'''+key)
 import os
 if not source and os.getenv("DIRECT_TEST251")=="1":
     key='    if(!Application::IsHeadlessModeEnabled() && !comphelper::LibreOfficeKit::isActive())' 

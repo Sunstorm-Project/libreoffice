@@ -285,7 +285,8 @@ for k in families:
         cleanup='part.select=false;'
     if k in ('TreeView','DrawingArea'):
         cleanup='if(part.ops.dragOwner==this){part.ops.dragOwner=nullptr;part.ops.drag=nullptr;if(part.ops.handle) part.operate(DRAGBIND251);}'+cleanup
-    out.append(f'''class {typ} final : public {k}, public Peer251 {{
+    base=': public virtual Dialog' if k=='Dialog' else 'final : public '+k
+    out.append(f'''class {typ} {base}, public Peer251 {{
     std::shared_ptr<FormModel251> model;
     Part251& part;
     Part251* part251() const override {{return &part;}}
@@ -293,9 +294,21 @@ public:
     {typ}(std::shared_ptr<FormModel251> m,Part251& p):model(m),part(p){{model->peers.push_back(this);{init}}}
     ~{typ}() override {{{cleanup}auto& v=model->peers; v.erase(std::remove(v.begin(),v.end(),this),v.end());}}
     ''')
+    if k=='Dialog':
+        out.append('friend class OwnedColorChooser251;')
     out.extend(body)
     out.extend(emit(bases,skip,'model->file,part.id'))
     out.append('};')
+# The picker controller already owns a native Dialog. Share its model and
+# root part so async completion, modality and color controls use one form.
+out.append('''class OwnedColorChooser251 final : public OwnedDialog251, public ColorChooserDialog {
+    std::unique_ptr<::ColorPickerDialog> picker;
+public:
+    OwnedColorChooser251(OwnedDialog251& dialog,std::unique_ptr<::ColorPickerDialog> controller)
+        : OwnedDialog251(dialog.model,dialog.part), picker(std::move(controller)) {}
+    void set_color(const Color& color) override { picker->SetColor(color); }
+    Color get_color() const override { return picker->GetColor(); }
+};''')
 out.append('''class OwnedEntryTreeView251 final : public EntryTreeView {
     std::unique_ptr<Container> host;
 public:
