@@ -2,17 +2,18 @@
 
 Run from the local port checkout on the Mac. Keep Codex, the repository, APFS
 package clones and native QEMU there. OrbStack runs a short-lived Linux worker.
-No Mac directory is mounted in the worker. The retired compiler is needed only
-for the one-time migration.
+No Mac directory is mounted in either worker. Both use the pinned Linux image
+and SDK without networking.
 
 ```sh
 cd ~/development/sunstorm/work/lo-solaris-dev/sunstorm/solaris/lo-replay
-python3 -IB local251/run.py test
+python3 -IB local251/run.py full
 ```
 
 | Command argument | Work performed |
 | --- | --- |
 | `verify` | Read back the Linux baseline, including paths and symlinks. |
+| `full` | Rebuild startup, native plugin, shared desktop, Calc, editor and provider batches from the sealed kit and archived objects. Compare to the archived build and run the package audits. |
 | `build` | Check the sealed kit, build the native plugin when needed and verify the package. |
 | `media` | Also generate the control inventory and verify an install ISO, then remove the ISO. |
 | `test` | Also install into a private 64 MiB SS2, audit the stopped UFS disk and run the existing Writer, Calc and Draw session groups. |
@@ -24,23 +25,41 @@ success and an editor failure with dummy monitors and disposable test files.
 The session groups cover selected functional regressions. They do not exercise
 every control, measure cold startup or qualify physical hardware.
 
-## Build boundary
+## Suite replay and new source revisions
 
 This is the diagnostic 743 build, based on the sealed kit138 and its reviewed
 transfer and provider bundle. The compiler uses the original cross toolchain
-and historical absolute names inside a read-only volume. The one-time
-`seed.sh` requires the original paused compiler and image, access to all its
-inputs and an absent target volume. It refuses to overwrite an existing
-baseline. Keep the old environment until the full cross-build path is migrated.
-A missing input or different digest requires review.
+and historical absolute names inside a read-only volume. The full replay uses
+private writable copies for generated makefiles, library staging, links and
+scratch files. Its object lists still depend on the archived build products.
+The original 743 transfer is a comparison reference. The newly returned files
+and provider bundle supply the full package assembly. Comparison covers paths,
+contents and owner execute bits of suite outputs except top-level diagnostic
+logs, plus the provider manifest and the native font probe. The 743 package
+still has to pass all four comparisons against 742.
+
+For an edited core, commit the recipe and create a **new** kit with the
+existing suite-batch command. Use absolute paths and the digest printed
+by preparation. Use a new destination outside the kit.
+
+```sh
+python3 -IB media251/suite-batch251.py prepare "$baseline" "$kit" --placement "$placement" --trace-services
+python3 -IB local251/core.py "$kit" "$digest" "$destination"
+```
+
+This separate cross-build exports `work/transfer.tar`, `providers/bundle` and
+`font-check` for independent review. A new kit requires review of the
+placement, object receipts and provider pairing before staging. It cannot
+replace the pinned 743 package automatically. The older Solaris 7 source
+bootstrap is described in [the port instructions](../../README.md).
 
 The incremental path accepts tracked changes to the native panel files listed
-in `run.py`. Untracked files are excluded. No changed core is built by this
-command. Other tracked product changes require the existing full suite and
+in `run.py`. Untracked files are excluded. The `build` command only compiles
+the selected plugin units. Other tracked product changes require the full suite and
 provider build and review of a new set of pins. The original kit and returned
 archive remain immutable. The package receipt records the overlay separately.
 
-A worker receives the sealed media recipes, icons and selected overlay through
+The incremental worker receives the sealed media recipes, icons and selected overlay through
 stdin. The compiler cache keys each of six objects on the baseline, command,
 working directory and preprocessed source. The worker returns only the plugin
 and checksum. All four package variants must match 742 outside the native
@@ -52,12 +71,24 @@ after diagnosing the cause.
 
 * `work/lo-assembly` contains kit138, inputs508 and its checksum, the SDK
   toolchain, suite742 and the pinned tdf120731.odt fixture.
+* The separate Solaris 7 bootstrap uses `work/lo-assembly/clean7`. In a
+  disposable copy of the Solaris directory, copy its `lo-first` contents
+  into `lo-first/` and its `downloads` directory into `lo-replay/`. Supply
+  its `overlay.tar` as the second argument to `lo-replay/replay.sh`.
+  All these inputs remain local and outside Git.
 * Keep `work/lo-runs/assembly/{build508,plain508}`, `work/lo-runs/prngd-trial`,
   `work/lo-runs/motif743/{transfer.tar,bundle}`, the full UI source in
   `repos/libreoffice` and the private QEMU lab in `work/ss2-lab`.
   The login helper and firmware stay outside Git.
 * Docker keeps the baseline, SDK, one object cache and a staging volume.
-  Only the last two are writable during compilation.
+  The incremental worker writes to the object and staging caches. The full
+  worker uses disposable volumes and checks for 24 GiB of free space.
+  Protect `sst-lo-baseline-743`, `sst-lo-inputs-743` and
+  `sst-lo-1215-sdk-bccdc4` from pruning. The supplemental volume holds 1,462
+  inputs including dereferenced UNO controls and the preview hint. Each
+  full worker checks its manifest before use. The old `seed.sh` describes
+  the original baseline migration only and needs the retired compiler.
+  Copy the three named volumes and the pinned image when moving hosts.
 * `work/lo-runs/local251` holds the lock, current package, receipt, stage log
   and last two test reports. One guest runs at a time. Each editor reuses
   one boot across its cases. Setup and child overlays are removed after

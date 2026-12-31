@@ -6,6 +6,7 @@ tmp=$2
 a="$root/work/lo-assembly"
 runs="$root/work/lo-runs"
 kit="$a/kit138"
+bundle=${3:-"$runs/motif743/bundle"}
 r="$tmp/received"
 export SST251_UI_SOURCE="$root/repos/libreoffice" SST251_ADAPTERS_ONLY=1
 cd "$(dirname "$0")/../media251"
@@ -13,7 +14,7 @@ python3 -IB check-suite-stage251.py
 cp -cR "$a/inputs508" "$tmp/inputs508"
 ln -s "$a/inputs508.sha256" "$a/toolchain" "$runs/assembly/plain508" "$runs/assembly/build508" "$tmp/"
 python3 -IB startup-batch251.py combined "$r/startup" "$tmp/inputs508" "$tmp/inputs" "$r/editors" "$r/panel"
-python3 -IB suite-stage251.py "$kit" "$r" "$tmp/inputs" "$tmp/suite" "$runs/prngd-trial" "$runs/motif743/bundle"
+python3 -IB suite-stage251.py "$kit" "$r" "$tmp/inputs" "$tmp/suite" "$runs/prngd-trial" "$bundle"
 prog="$tmp/suite/final/tree/libreoffice/program"
 python3 -IB check-provider-boundaries251.py "$prog"
 python3 -IB check-service-bootstrap251.py "$prog"

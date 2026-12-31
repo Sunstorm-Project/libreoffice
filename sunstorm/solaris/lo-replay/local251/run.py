@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Offline incremental native plugin build and SS2 suite runner for the 743 baseline."""
+"""Offline suite replay, incremental plugin build and SS2 suite runner for the 743 baseline."""
 import argparse
 import fcntl
 import hashlib
@@ -54,11 +54,14 @@ def inputs():
     names = subprocess.check_output(['git','diff','--name-only','--no-relative','-z', revision], cwd=here.parent).decode()
     changed = {}
     for name in filter(None, names.split('\0')):
+        if name in ('sunstorm/solaris/README.md','sunstorm/solaris/TESTING.md'):
+            continue
         if not name.startswith('sunstorm/solaris/lo-replay/'):
             raise ValueError(f'full suite build required for {name}')
         name = name.removeprefix('sunstorm/solaris/lo-replay/')
         p = here.parent/name
-        if name.startswith(('local251/', 'ss2-16/')) or name == 'media251/provider-stage251.py':
+        if name.startswith(('local251/', 'ss2-16/')) or name in (
+                'media251/provider-stage251.py','replay.sh','replay-source.sha256'):
             continue
         if not (p.parent == media and p.is_file() and not p.is_symlink() and
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
@@ -68,7 +71,7 @@ def inputs():
             raise ValueError(f'full suite build required for {name}')
         changed[name] = digest(p)
     files = [media/'provider-stage251.py', *[here/n for n in
-             ('run.py','worker.sh','build.sh','compiler.py','stage.sh')]]
+             ('run.py','worker.sh','build.sh','compiler.py','stage.sh','full.sh','replay-core.sh','members','core.py')]]
     return dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,
                 tools={p.name:digest(p) for p in files})
 
@@ -81,7 +84,7 @@ def executable_files(files):
     return sorted(name for name, (_, _, executable) in files.items() if executable)
 
 
-def build(tmp, key):
+def panel_build(tmp, key):
     received = tmp/'received'
     received.mkdir()
     run('tar','xf',archive,'-C',received)
@@ -106,13 +109,27 @@ def build(tmp, key):
             (received/item.name).write_bytes(tf.extractfile(item).read())
         if expected:
             raise ValueError(expected)
+    return panel
+
+
+def build(tmp, key, full=False):
+    bundle = runs/'motif743/bundle'
+    if full:
+        if key['overlay']:
+            raise ValueError('seal edited native sources in a new kit before a full replay')
+        core = runpy.run_path(str(here/'core.py'))
+        core['cross'](kit,kit_hash,tmp)
+        bundle = core['compare'](tmp,archive)
+        panel = tmp/'received/panel'
+    else:
+        panel = panel_build(tmp,key)
     if key['overlay'] and digest(panel/'trial'/plugin) == original:
         raise ValueError('overlay produced no change to the native plugin')
     if not key['overlay']:
         check(panel/'trial'/plugin,original)
     print('staging',digest(panel/'trial'/plugin),flush=True)
     with (cache/'stage.log').open('w') as log:
-        run('bash',here/'stage.sh',root,tmp,stdout=log,stderr=subprocess.STDOUT)
+        run('bash',here/'stage.sh',root,tmp,bundle,stdout=log,stderr=subprocess.STDOUT)
     if inputs() != key:
         raise ValueError('inputs changed during build')
     new = tmp/'suite/final'
@@ -135,7 +152,7 @@ def build(tmp, key):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['verify','build','media','test'])
+    parser.add_argument('mode', choices=['verify','build','full','media','test'])
     parser.add_argument('--rebuild',action='store_true',help='rerun linking and all package gates')
     args = parser.parse_args()
     os.umask(0o077)
@@ -151,11 +168,12 @@ def main():
         key = inputs()
         stamp = cache/'receipt.json'
         old = json.loads(stamp.read_text()) if stamp.exists() else {}
-        if args.rebuild or key != old.get('inputs'):
-            if shutil.disk_usage(cache).free < 8*1024**3:
-                raise OSError('less than 8 GiB free')
+        if args.mode == 'full' or args.rebuild or key != old.get('inputs'):
+            reserve = 24 if args.mode == 'full' else 8
+            if shutil.disk_usage(cache).free < reserve*1024**3:
+                raise OSError(f'less than {reserve} GiB free')
             with tempfile.TemporaryDirectory(dir=cache,prefix='assembly-') as scratch:
-                build(Path(scratch),key)
+                build(Path(scratch),key,args.mode == 'full')
         else:
             print('reuse audited package')
         pkg = cache/'package'
@@ -165,7 +183,7 @@ def main():
         if receipt['executables'] != executable_files(files):
             raise ValueError('package execute permissions changed')
         print(len(files),'files verified in',round(time.monotonic()-start,2),'seconds',pkg,flush=True)
-        if args.mode != 'build':
+        if args.mode in ('media','test'):
             run('bash',here/'test.sh',root,cache,args.mode)
 
 

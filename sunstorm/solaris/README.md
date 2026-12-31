@@ -65,6 +65,14 @@ not compile or qualify the suite.
 
 ## Build environment
 
+For the integrated 743 Solaris 2.5.1 build, use the [isolated SS2 runner](lo-replay/local251/README.md).
+The command below rebuilds the integrated suite from the pinned kit and its
+archived SPARC objects, then verifies the complete installed file set on the Mac.
+
+    python3 -IB lo-replay/local251/run.py full
+
+### Solaris 7 source bootstrap
+
 Work in a disposable copy of this directory. Place the gbuild archive and
 three external tarballs listed in `lo-full/recipe-baseline.sha256` under
 `lo-first` using their listed paths. Supply local Git repositories containing
@@ -77,7 +85,13 @@ It fetches missing downloads and exits before starting a container.
 
 For the Solaris 7 desktop build, use the local Docker image
 `sst-lo-host:tools1215`, SDK volume `sst-lo-1215-sdk-bccdc4` and a fresh
-container name. The build repeats input verification.
+container name. The build repeats input verification. A local copy of the
+verified X11 overlay tar may be supplied in place of the pipeline checkout.
+Use `--source-only` to stop after the patched source and toolchain preparation.
+The offline worker receives input archives over stdin. It writes to private
+Linux storage and returns the desktop archive, its checksum and manifest,
+and the probe directory to the disposable copy. Existing output is refused.
+The worker is removed on exit.
 
     LO_CONTAINER=lo-fresh bash lo-replay/replay.sh "$libreoffice" "$pipeline"
 
