@@ -74,7 +74,12 @@ int main(){
     assert(!parent.choose(4));
     assert(parent.choose(6) && parent.selectedId==u"y");
     assert(!b->entries[0].active && b->entries[1].active);
-    b->erase(u"x");
+    assert(parent.find(u"x")==&b->entries[0]);
+    parent.find(u"y")->visible=false;
+    assert(!parent.choose(6));
+    parent.find(u"y")->visible=true;
+    parent.erase(u"x");
+    assert(!parent.find(u"x") && parent.entries.size()==3 && b->entries.size()==1);
     assert(parent.pack() && !parent.choose(6) && parent.choose(5) && parent.selectedId==u"y");
     assert(!b->entries[0].bind251({{u"sst-key",u"unsupported"}}));
 '''

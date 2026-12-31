@@ -47,13 +47,6 @@ struct Commands251 {
     int selected=-1;
     vcl::ImageType size=vcl::ImageType::Small;
     Command251* at(int i) {return i>=0 && size_t(i)<entries.size()?&entries[i]:nullptr;}
-    Command251* find(const OUString& id){
-        for(auto& e:entries) if(e.id==id) return &e;
-        return nullptr;
-    }
-    void erase(const OUString& id){
-        if(auto* p=find(id)) entries.erase(entries.begin()+(p-entries.data()));
-    }
     Command251& add(int i,const OUString& id,const OUString& label,int kind){
         if(!at(i)) i=entries.size();
         return *entries.insert(entries.begin()+i,Command251{id,label,{},{},kind});
@@ -118,6 +111,25 @@ struct Commands251 {
             if(e.visible) e.redraw=false;
         }
         return true;
+    }
+    // Weld counts top-level rows only, but a controller may identify a
+    // nested leaf by name, including one inside an anonymous submenu.
+    Commands251* owner251(const OUString& id,size_t& index) {
+        for(size_t i=0;i<entries.size();++i)
+            if(entries[i].id==id) {index=i;return this;}
+        for(auto& e:entries)
+            if(e.sub) if(auto* owner=e.sub->owner251(id,index)) return owner;
+        return nullptr;
+    }
+    Command251* find(const OUString& id) {
+        size_t i=0;
+        auto* owner=owner251(id,i);
+        return owner?&owner->entries[i]:nullptr;
+    }
+    void erase(const OUString& id) {
+        size_t i=0;
+        if(auto* owner=owner251(id,i))
+            owner->entries.erase(owner->entries.begin()+i);
     }
     bool choose(int index) {
         if(index<first || index>=limit) return false;
