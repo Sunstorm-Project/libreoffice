@@ -301,6 +301,7 @@ static void sync_change251(struct form251 *f,int async,int ok) {
                 a->select_all=0;
             }
             f->updating=0;
+            if(!form_caption251(f,i)) {f->result=-1;return;}
             continue;
         }
         if (a->kind>=BOOK251 && a->kind<=EXPAND251) {
@@ -347,6 +348,7 @@ static void sync_change251(struct form251 *f,int async,int ok) {
             if(ops && ops->style && ops->style->wrap) wrap_label251(f->widgets[i],a->text,ops->width);
             else if(label251(f->widgets[i],a->text) && ops && ops->icon && ops->handle
                     && !button_icon251(ops->handle)) {f->result=-1;return;}
+            if(!form_caption251(f,i)) {f->result=-1;return;}
         }
     }
 }
@@ -771,6 +773,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         }
         if(ops->focus && ops->canFocus!=0) focus=f->widgets[i];
         else if(focus==f->widgets[i] && ops->canFocus==0) focus=NULL;
+        if(!form_caption251(f,i)) return reject_form251(s,"disabled caption",i);
     }
     if(layout) {
         if(!group_sizes251(f)) {return reject_form251(s,"size groups",-1);}

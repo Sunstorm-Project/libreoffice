@@ -72,6 +72,7 @@ static int ranges;
 #define XmToggleButtonSetState(w,v,notify) do { assert(!(notify)); (w)->checked=(v); } while(0)
 #define XtSetSensitive(w,v) ((w)->enabled=(v))
 #define label251(w,s) 0
+#define form_caption251(f,i) 1
 ''' + section('struct form251 {','static int label251') + selection + section('static struct form251 *live_form251;', 'void sst251_indicator_v1') + section('static void sync_change251(struct form251 *,int,int);', 'static void spin_commit251') + r'''
 static int clicks,activation;
 static int activate(void *data,int i,const char *value,int state) {

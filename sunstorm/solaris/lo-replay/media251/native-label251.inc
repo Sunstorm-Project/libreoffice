@@ -1,3 +1,104 @@
+/* Motif 1.2 stipples insensitive text on 8-bit screens. Keep the actual
+   widget insensitive, including its traversal and toggle semantics.
+   Only the label image is ours. Never take ownership of an icon. */
+struct dim_caption251 {
+    XmString text;
+    Pixmap pix;
+    Boolean recompute;
+};
+static void set_caption251(Widget w,Pixmap pix,Boolean recompute) {
+    Arg args[6];
+    Cardinal n=0;
+    XtSetArg(args[n],XmNrecomputeSize,recompute); ++n;
+    XtSetArg(args[n],XmNlabelType,pix==XmUNSPECIFIED_PIXMAP?XmSTRING:XmPIXMAP); ++n;
+    XtSetArg(args[n],XmNlabelPixmap,pix); ++n;
+    XtSetArg(args[n],XmNlabelInsensitivePixmap,pix); ++n;
+    if(XmIsToggleButton(w)) {
+        XtSetArg(args[n],XmNselectPixmap,pix); ++n;
+        XtSetArg(args[n],XmNselectInsensitivePixmap,pix); ++n;
+    }
+    XtSetValues(w,args,n);
+}
+static void release_caption251(struct widget_binding251 *b,int restore) {
+    struct dim_caption251 *old=b->dim;
+    if(!old) return;
+    b->dim=NULL;
+    /* Option gadgets can already have been destroyed with their parent. */
+    if(restore) set_caption251(b->caption,XmUNSPECIFIED_PIXMAP,old->recompute);
+    XFreePixmap(display,old->pix);
+    XmStringFree(old->text);
+    XtFree((char *)old);
+}
+static int refresh_caption251(struct widget_binding251 *b,int styleChanged) {
+    Widget w=b->caption;
+    struct dim_caption251 *current=b->dim;
+    XmString text=NULL;
+    XmFontList font=NULL;
+    Dimension width=0,height=0;
+    unsigned char type=XmSTRING;
+    Pixel bg,fg,light,shadow;
+    int depth=0;
+    Pixmap pix;
+    GC gc;
+    if(!w) return 1;
+    if(XtIsSensitive(b->w) || b->icon) {
+        release_caption251(b,1);
+        return 1;
+    }
+    XtVaGetValues(w,XmNlabelType,&type,XmNlabelString,&text,XmNfontList,&font,NULL);
+    if(!text || (!current && type!=XmSTRING)) {
+        if(text) XmStringFree(text);
+        release_caption251(b,1);
+        return 1;
+    }
+    if(current && type==XmPIXMAP && !styleChanged && XmStringCompare(current->text,text)) {
+        XmStringFree(text);
+        return 1;
+    }
+    if(font) XmStringExtent(font,text,&width,&height);
+    if(font && !width) {
+        XmStringFree(text);
+        release_caption251(b,1);
+        return 1;
+    }
+    XtVaGetValues(b->w,XmNdepth,&depth,XmNbackground,&bg,XmNforeground,&fg,
+                  XmNtopShadowColor,&light,XmNbottomShadowColor,&shadow,NULL);
+    if(!width || !height || width>8192 || height>1024 || !depth) {
+        XmStringFree(text);
+        return 0;
+    }
+    pix=XCreatePixmap(display,RootWindowOfScreen(XtScreen(b->w)),width+1,height+1,depth);
+    gc=XCreateGC(display,pix,0,NULL);
+    draw_insensitive251(pix,gc,width+1,height+1,bg,fg,light,shadow,font,text,width,NULL,0);
+    XFreeGC(display,gc);
+    if(!current) {
+        current=b->dim=(struct dim_caption251 *)XtCalloc(1,sizeof(*current));
+        XtVaGetValues(w,XmNrecomputeSize,&current->recompute,NULL);
+    }
+    set_caption251(w,pix,False);
+    if(current->pix) XFreePixmap(display,current->pix);
+    if(current->text) XmStringFree(current->text);
+    current->pix=pix;
+    current->text=text;
+    return 1;
+}
+static int form_caption251(struct form251 *f,int i) {
+    struct widgetops251 *ops=f->layout?f->layout[i].ops:NULL;
+    struct widget_binding251 *b=ops?ops->handle:NULL;
+    if(!b || !b->w) return 1;
+    if(!b->caption) {
+        switch(f->items[i].kind) {
+        case LABEL251: case CHECK251: case RADIO251: case TOGGLE251:
+        case ACTION251: case LINK251: case PUSH251:
+            if(XmIsLabel(b->w)) b->caption=b->w;
+            break;
+        case COMBO251:
+            if(XmIsRowColumn(b->w)) b->caption=XmOptionButtonGadget(b->w);
+            break;
+        }
+    }
+    return refresh_caption251(b,0);
+}
 static void mnemonic251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
     struct widget_binding251 *b=(struct widget_binding251 *)data;
     struct form251 *f=b->form;

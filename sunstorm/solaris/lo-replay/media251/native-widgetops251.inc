@@ -8,6 +8,8 @@ struct widget_binding251 {
     int frozen,busy,popup,unobscured,dropBound;
     Pixel originalBg,originalFg;
     Pixmap icon;
+    struct dim_caption251 *dim;
+    Widget caption;
     struct font_binding251 *font;
     int styleBound;
     XRectangle rowMark;
@@ -224,7 +226,7 @@ static int widget_op251(void *handle,int operation,int *args) {
         else XtUngrabPointer(w,CurrentTime);
         XSync(XtDisplay(w),False);return 1;
     case ATTACHDROP251: return attach_drop251(b);
-    case STYLE251: return style_widget251(b);
+    case STYLE251: return style_widget251(b) && refresh_caption251(b,1);
     case ICON251:
         if(XmIsRowColumn(w)) {
             int i;
@@ -235,13 +237,14 @@ static int widget_op251(void *handle,int operation,int *args) {
                 return paint_icon251(tab,b->state->icon,&b->icon,1);
             }
         }
-        return button_icon251(b);
+        release_caption251(b,1);
+        return button_icon251(b) && refresh_caption251(b,1);
     case READTEXT251: case SELECTTEXT251: case EDITCONFIG251: case WRITETEXT251:
         return edit_op251(b,operation);
     case APPLY251:
     case RESIZE251:
         apply_widget251(b);
-        return 1;
+        return refresh_caption251(b,1);
     case FOCUS251:
         return XtIsRealized(w) && XmProcessTraversal(w,XmTRAVERSE_CURRENT);
     case HASFOCUS251:
@@ -300,6 +303,7 @@ static void unlink_widget251(struct widget_binding251 *b) {
 }
 static void destroy_binding251(Widget w,XtPointer data,XtPointer unused) {
     struct widget_binding251 *b=(struct widget_binding251 *)data;
+    release_caption251(b,0);
     release_font251(b->font);
     if(b->icon) XFreePixmap(XtDisplay(w),b->icon);
     unlink_widget251(b);

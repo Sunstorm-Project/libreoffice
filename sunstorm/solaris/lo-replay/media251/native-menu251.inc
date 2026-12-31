@@ -54,6 +54,23 @@ static void drain_menus251(void) {
 static void free_insensitive251(Widget w,XtPointer data,XtPointer call) {
     XFreePixmap(XtDisplayOfObject(w),(Pixmap)data);
 }
+/* Share the native two-pass lettering with dialog captions. The owner
+   supplies the CDE pixels, the actual font list and a depth-matched GC. */
+static void draw_insensitive251(Pixmap pix,GC gc,Dimension width,Dimension height,
+        Pixel bg,Pixel fg,Pixel light,Pixel shadow,XmFontList font,
+        XmString label,Dimension tw,XmString acc,Dimension aw) {
+    int pass;
+    XSetForeground(display,gc,bg);
+    XFillRectangle(display,pix,gc,0,0,width,height);
+    XSetBackground(display,gc,bg);
+    for(pass=1;pass>=0;--pass) {
+        XSetForeground(display,gc,pass?light:(shadow==bg?fg:shadow));
+        XmStringDraw(display,pix,font,label,gc,pass,pass,tw,
+                     XmALIGNMENT_BEGINNING,XmSTRING_DIRECTION_L_TO_R,NULL);
+        if(aw) XmStringDraw(display,pix,font,acc,gc,width-aw-1+pass,pass,aw,
+                     XmALIGNMENT_BEGINNING,XmSTRING_DIRECTION_L_TO_R,NULL);
+    }
+}
 /* On the 8-bit GX, Motif's stipple erases most strokes of small fonts.
    Use each row's actual font and its pane's existing CDE shadow pixels.
    Leave the inactive gadget insensitive for traversal and dispatch. */
@@ -117,7 +134,6 @@ static void manage_entries251(Widget pane,Cardinal first) {
         XmFontList font=slot->font;
         Dimension tw=slot->width,th=slot->height,aw=0,ah=0,width,height;
         Pixmap pix;
-        int pass;
         if(acc && font) XmStringExtent(font,acc,&aw,&ah);
         if(!tw || !th || tw>8192 || aw>8192 || th>1024 || ah>1024) goto release;
         width=tw+1;
@@ -128,16 +144,7 @@ static void manage_entries251(Widget pane,Cardinal first) {
         else if(aw) goto release;
         pix=XCreatePixmap(display,RootWindowOfScreen(XtScreen(pane)),width,height,depth);
         if(!gc) gc=XCreateGC(display,pix,0,NULL);
-        XSetForeground(display,gc,bg);
-        XFillRectangle(display,pix,gc,0,0,width,height);
-        XSetBackground(display,gc,bg);
-        for(pass=1;pass>=0;--pass) {
-            XSetForeground(display,gc,pass?light:(shadow==bg?fg:shadow));
-            XmStringDraw(display,pix,font,label,gc,pass,pass,tw,
-                         XmALIGNMENT_BEGINNING,XmSTRING_DIRECTION_L_TO_R,NULL);
-            if(aw) XmStringDraw(display,pix,font,acc,gc,width-aw-1+pass,pass,aw,
-                         XmALIGNMENT_BEGINNING,XmSTRING_DIRECTION_L_TO_R,NULL);
-        }
+        draw_insensitive251(pix,gc,width,height,bg,fg,light,shadow,font,label,tw,acc,aw);
         XtVaSetValues(w,XmNrecomputeSize,False,XmNlabelType,XmPIXMAP,XmNlabelPixmap,pix,
                       XmNlabelInsensitivePixmap,pix,XmNacceleratorText,NULL,XmNmarginRight,0,NULL);
         XtAddCallback(w,XmNdestroyCallback,free_insensitive251,(XtPointer)pix);
