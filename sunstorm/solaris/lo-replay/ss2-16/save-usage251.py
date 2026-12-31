@@ -24,7 +24,21 @@ def usage(folder):
     start,end = samples[0]['watch'],samples[-1]['watch']
     if not 1<=start<end-1<len(rows)-1:
         raise ValueError('unbracketed save')
-    for name,i,j in [('inside',start+1,end),('nearest prior',start,end),('outside',start,end+1)]:
+    windows = [('inside',start+1,end),('nearest prior',start,end),('outside',start,end+1)]
+    layout = folder/'layout.jsonl'
+    if layout.exists():
+        observations = [json.loads(line) for line in layout.read_text().splitlines()]
+        if (not observations or observations[0]['stage']!='edited'
+                or observations[-1]['stage']!='after-save'
+                or any(a['watch']>b['watch'] or a['seconds']>b['seconds']
+                       for a,b in zip(observations,observations[1:]))):
+            raise ValueError('incomplete layout trace')
+        first,last = observations[0]['watch'],observations[-1]['watch']
+        if not 1<=first<=start<end<=last<=len(rows):
+            raise ValueError('layout trace outside process samples')
+        windows.extend([('before save',first,start),('after save',end,last),
+                        ('edited through final observation',first,last)])
+    for name,i,j in windows:
         diff = [b-a for a,b in zip(rows[i-1],rows[j-1])]
         print(name,i,j,dict(seconds=diff[0],user_ms=diff[4],system_ms=diff[5],
                             minor=diff[6],major=diff[7],peak_rss_KiB=max(r[1] for r in rows[i-1:j])))

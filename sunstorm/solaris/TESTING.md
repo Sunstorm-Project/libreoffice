@@ -32216,3 +32216,38 @@ waits for two matching changed cell images before advancing, and checks
 the same pixels again before save and on reopen. The old A7 capture
 fails the new gate as do two older 738 pointer observations.
 These checks do not measure a speedup or qualify physical hardware.
+
+### 739 drag and layout observations
+
+The drag --effects runs saved 20 Writer and 24 Calc style effects over
+two passes. Both saved files matched their respective returned bytes.
+Run writer-layout251.py VM OUTPUT ICONS SOURCE immediate or settled with
+the installed tdf120731.odt. Replay save-usage251.py OUTPUT to include
+the nearest preceding one-second process samples from the first edited
+frame through the final five-second stability check. The settled case
+also requires five stable seconds before saving.
+
+| 64 MiB SS2 QEMU, 739 | Immediate | Settled |
+|---|---:|---:|
+| CPU seconds before save | 0.790 | 60.426 |
+| CPU seconds during save | 20.767 | 6.924 |
+| CPU seconds after save | 47.190 | 0.319 |
+| Total CPU seconds | 68.747 | 67.669 |
+| Sampled elapsed seconds | 78 | 84 |
+| Peak RSS KiB within samples | 35904 | 35384 |
+| Saved page count / soft breaks | 126 / 125 | 132 / 131 |
+
+Concurrent guests. Both reached 132 displayed pages and archived 83,468
+words and 579,223 characters. Each returned its own archive unchanged.
+Waiting moved CPU work outside the save interval. These two observations
+do not isolate the cause or show an overall speedup.
+
+### 740 property batch
+
+Run check-export-batches251.py for map changes, sparse failure sequences
+and ordering. Regenerate the four pinned sources with export-properties251.py
+through the editor replay. Writer uses validated entries only on tolerant
+single writes, retaining the Any snapshot and both item range constructors.
+Text portions fill UNO sequences directly. Calc keeps style assignment
+first and stores small batches of entry pointers locally. Error output
+allocates on first failure. Host checks do not establish SPARC savings.

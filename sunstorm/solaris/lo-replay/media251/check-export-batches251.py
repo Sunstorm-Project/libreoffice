@@ -27,8 +27,24 @@ code = r'''
 #include <string>
 #include <vector>
 using sal_uInt16 = uint16_t;
+using sal_Int16 = int16_t;
 using sal_Int32 = int32_t;
 using OUString = std::u16string;
+namespace beans {
+struct SetPropertyTolerantFailed { OUString Name; sal_Int16 Result; };
+}
+namespace uno {
+static unsigned growth=0;
+template<class T> struct Sequence {
+    std::vector<T> v;
+    sal_Int32 getLength() const { return v.size(); }
+    T* getArray() { return v.data(); }
+    void realloc(sal_Int32 n) {
+        if (n>getLength()) ++growth;
+        v.resize(n);
+    }
+};
+}
 struct SfxItemPropertyMapEntry { OUString aName; int value; };
 struct SfxItemPropertyMap {
     std::vector<const SfxItemPropertyMapEntry*> entries;
@@ -38,7 +54,7 @@ struct SfxItemPropertyMap {
         return it==entries.end()?nullptr:*it;
     }
 };
-''' + properties['plan'] + properties['capacity'] + locale['character'] + r'''
+''' + properties['plan'] + properties['capacity'] + properties['failures'] + locale['character'] + r'''
 struct Sequence {
     std::vector<int> v;
     int requests=0;
@@ -94,6 +110,24 @@ std::string key(const Locale& rLocale) {
     return {aKeyBuf.bytes,static_cast<size_t>(aKeyBuf.n)};
 }
 int main() {
+    for(int n:{0,1,3,4,5,9,128,513}) {
+        for(int stride:{0,1,2,7}) {
+            uno::growth=0;
+            PropertyFailures251 failed(n);
+            for(int i=0;i<n;++i) {
+                if (stride && i%stride==0)
+                    failed.add(i%2 ? u"missing" : u"veto",i);
+            }
+            auto entries=failed.finish();
+            int count=stride ? (n+stride-1)/stride : 0;
+            assert(entries.getLength()==count && uno::growth<=9);
+            assert((uno::growth==0)==(count==0));
+            for(int j=0;j<count;++j) {
+                assert(entries.v[j].Name==((j*stride)%2 ? u"missing" : u"veto"));
+                assert(entries.v[j].Result==j*stride);
+            }
+        }
+    }
     Value live{true,{10}};
     Iterator bi{&live,{"en-US;char;3;0;0"}};
     assert(hit(&bi,{10},characterRule251));

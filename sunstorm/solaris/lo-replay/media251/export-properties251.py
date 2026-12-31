@@ -2,6 +2,7 @@
 """Reuse property positions in Writer and Calc, retaining no document values."""
 from hashlib import sha256
 from pathlib import Path
+import re
 
 directory = 'sw/source/core/unocore/'
 cells = 'sc/source/ui/unoobj/cellsuno'
@@ -102,6 +103,114 @@ def direct_cells(body):
     return body.replace('pReturns[j].','result.').replace('if (j < nCount)','if (j < aReturns.getLength())')
 
 
+# Tolerant setters emit failures in input order. Successful assignments
+# must not construct a result slot or retain the corresponding name.
+def sparse_failures(text, calc):
+    start = text.index('::setPropertyValuesTolerant(')
+    end = text.index('\n}', start)
+    body = text[start:end]
+    if calc:
+        body = change(body,'        std::unique_ptr<const SfxItemPropertyMapEntry*[]> pMapArray(new const SfxItemPropertyMapEntry*[nCount]);',
+                      '''        static PropertyPlan251 plan;
+        const SfxItemPropertyMapEntry* local[64];
+        std::unique_ptr<const SfxItemPropertyMapEntry*[]> large;
+        if (nCount > 64)
+            large.reset(new const SfxItemPropertyMapEntry*[nCount]);
+        auto pMapArray = large ? large.get() : local;''')
+        body = change(body,'rPropertyMap.getByName( pNames[i] )',
+                      'plan.resolve(rPropertyMap, i, pNames[i])')
+        first = body.index('        uno::Sequence < beans::SetPropertyTolerantFailed >')
+        last = body.index('        const SfxItemPropertyMap&',first)
+        body = body[:first]+body[last:]
+        marker = '        sal_Int32 nFailed(0);'
+        indent,limit,names = '        ','nCount','pNames'
+        body = change(body,'        aReturns.realloc(nFailed);\n\n        return aReturns;',
+                      '        return failures.finish();')
+    else:
+        first = body.index('    sal_Int32 nFailed = 0;')
+        last = body.index('\n\n',first)
+        marker = body[first:last]
+        indent,limit,names = '    ','nProps','pProp'
+        body = change(body,'rPropMap.getByName( pProp[i] )','setterPlan.resolve(rPropMap, i, pProp[i])')
+        body = change(body,'    aFailed.realloc( nFailed );\n    return aFailed;',
+                      '    return failures.finish();')
+    body = change(body,marker,indent+'PropertyFailures251 failures('+limit+');')
+    if not calc:
+        body = change(body,'    PropertyFailures251 failures(nProps);',
+                      '    static PropertyPlan251 setterPlan;\n    PropertyFailures251 failures(nProps);')
+    body,n = re.subn(r'(?m)^ +p(?:Failed|Returns)\[\s*nFailed\s*\]\.Name\s*= '+names+r'\[i\];\n','',body)
+    if n!=(3 if calc else 1):
+        raise ValueError('review failure names')
+    body,n = re.subn(r'p(?:Failed|Returns)\[\s*nFailed\+\+\s*\]\.Result\s*=\s*'
+                     r'(beans::TolerantPropertySetResultType::[A-Z_]+);',
+                     r'failures.add('+names+r'[i], \1);',body)
+    if n!=(4 if calc else 6) or 'nFailed' in body:
+        raise ValueError('review failure results')
+    return text[:start]+body+text[end:]
+
+
+failures = """
+namespace {
+class PropertyFailures251
+{
+    uno::Sequence<beans::SetPropertyTolerantFailed> values;
+    beans::SetPropertyTolerantFailed* data = nullptr;
+    sal_Int32 used = 0;
+    const sal_Int32 limit;
+public:
+    explicit PropertyFailures251(sal_Int32 count) : limit(count) {}
+    void add(const OUString& name, sal_Int16 code)
+    {
+        auto& item = outputSlot251(values, data, used, limit);
+        item.Name = name;
+        item.Result = code;
+        ++used;
+    }
+    uno::Sequence<beans::SetPropertyTolerantFailed> finish()
+    {
+        if (used < values.getLength())
+            values.realloc(used);
+        return std::move(values);
+    }
+};
+}
+"""
+
+# Call only from the validated, one-at-a-time tolerant setter loops.
+# Keep the Any snapshot across node updates. Batch writes still apply
+# properties with side effects first and group all remaining attributes.
+single = """void setResolvedProperty251(SwPaM& rPaM,
+    const SfxItemPropertyMapEntry* pEntry, uno::Any rValue)"""
+
+
+def resolved_setter(text):
+    first = text.index('    for (const auto& [pEntry, rValue] : aSideEffectsEntries)')
+    brace = text.index('\n    {',first)
+    end = text.index('\n    }',brace)+6
+    body = text[brace:end]
+    if body.count('SwUnoCursorHelper::SetCursorAttr(')!=1:
+        raise ValueError('review single attribute setter')
+    # Share the original one-item path rather than duplicating it.
+    body = body.replace('\n    ', '\n')
+    body = change(body, '    SfxItemSet aItemSet(rDoc.GetAttrPool(), pEntry->nWID, pEntry->nWID);',
+                  '''    const auto id = pEntry->nWID;
+    SfxItemSet aItemSet = dedicated
+        ? SfxItemSet(rDoc.GetAttrPool(), id, id)
+        : SfxItemSet(rDoc.GetAttrPool(), WhichRangesContainer().MergeRange(id, id));''')
+    helper = single + ';\n\n' + """static void applyProperty251(SwPaM& rPaM, SwDoc& rDoc,
+    const SfxItemPropertyMapEntry* pEntry, const uno::Any& rValue,
+    SetAttrMode nAttrMode, bool dedicated)""" + body + '\n\n' + single + """
+{
+    applyProperty251(rPaM, rPaM.GetDoc(), pEntry, rValue, SetAttrMode::DEFAULT,
+                     propertyCausesSideEffectsInNodes(pEntry->nWID));
+}
+
+"""
+    text = text[:brace]+'\n        applyProperty251(rPaM, rDoc, pEntry, rValue, nAttrMode, true);'+text[end:]
+    first = text.index('void SwUnoCursorHelper::SetPropertyValues(',text.index('static bool propertyCausesSideEffectsInNodes('))
+    return text[:first]+helper+text[first:]
+
+
 def transform(stem, text):
     unit = Path(stem).name
     if sha256(text.encode()).hexdigest() != sources[unit]:
@@ -110,7 +219,8 @@ def transform(stem, text):
         # Preserve derived-class maps, partial/unknown results, item aliases
         # and the output order. The same range can be edited between reads.
         first = text.index('uno::Sequence<beans::PropertyState> SAL_CALL ScCellRangesBase::getPropertyStates(')
-        text = text[:first] + plan + capacity + text[first:]
+        text = text[:first] + plan + capacity + failures + text[first:]
+        text = sparse_failures(text,True)
         for method in ('getPropertyStates', 'getPropertyValues', 'getPropertyValuesTolerant',
                        'getDirectPropertyValuesTolerant'):
             start = text.index('ScCellRangesBase::'+method+'(')
@@ -130,6 +240,7 @@ def transform(stem, text):
             text = text[:start]+body+text[end:]
         return text
     if unit == 'unoobj':
+        text = resolved_setter(text)
         old = text.index('uno::Sequence< beans::PropertyState >\nSwUnoCursorHelper::GetPropertyStates(')
         brace = text.index('\n{', old)
         end = text.index('\n}', brace)+2
@@ -140,7 +251,14 @@ def transform(stem, text):
     return getResolvedStates251(rPaM, rPropSet, rPropertyNames, eCaller, nullptr);
 }""" + text[end:])
 
+    text = sparse_failures(text,False)
+    at = text.rindex('uno::Sequence< beans::SetPropertyTolerantFailed >',0,
+                     text.index('::setPropertyValuesTolerant('))
+    text = text[:at]+plan+capacity+failures+single+';\n\n'+text[at:]
     if unit == 'unoport':
+        text = change(text,'''SwUnoCursorHelper::SetPropertyValue(
+                                rUnoCursor, *m_pPropSet, pProp[i], pValue[i] );''',
+                      'setResolvedProperty251(rUnoCursor, pEntry, pValue[i]);')
         start = text.index('uno::Sequence< beans::GetDirectPropertyTolerantResult > SwXTextPortion::GetPropertyValuesTolerant_Impl(')
         head, tail = text[:start], text[start:]
         tail = change(tail, '        uno::Sequence< beans::PropertyState > aPropertyStates;', """
@@ -163,9 +281,28 @@ def transform(stem, text):
                     SW_PROPERTY_STATE_CALLER_SWX_TEXT_PORTION_TOLERANT, entries);""")
         tail = change(tail, 'rPropMap.getByName( pProp[i] )', 'entries[i]')
         tail = change(tail, '                aResult.Name = pProp[i];\n', '')
+        tail = change(tail,'    std::vector< beans::GetDirectPropertyTolerantResult > aResultVector;',
+                      '''    uno::Sequence<beans::GetDirectPropertyTolerantResult> results;
+    beans::GetDirectPropertyTolerantResult* output = nullptr;
+    sal_Int32 used = 0;''')
+        tail = change(tail,'''                std::vector<beans::PropertyState> aStates;
+                for (const auto& rPropertyName : rPropertyNames)
+                {
+                    aStates.push_back(m_pPropSet->getPropertyState(rPropertyName, *pListSet));
+                }
+                aPropertyStates = comphelper::containerToSequence(aStates);''',
+                      '''                aPropertyStates.realloc(nProps);
+                auto states = aPropertyStates.getArray();
+                for (sal_Int32 i = 0; i < nProps; ++i)
+                    states[i] = m_pPropSet->getPropertyState(pProp[i], *pListSet);''')
         tail = change(tail, '                        aResultVector.push_back( aResult );',
                       '''                        aResult.Name = pProp[i];
-                        aResultVector.push_back(std::move(aResult));''')
+                        outputSlot251(results, output, used, nProps) = std::move(aResult);
+                        ++used;''')
+        tail = change(tail,'    return comphelper::containerToSequence(aResultVector);',
+                      '''    if (used < results.getLength())
+        results.realloc(used);
+    return results;''')
         # Most text properties are inherited. Preserve the Ruby override
         # and run all original error handlers for candidates that need a value.
         tail = change(tail,'            beans::GetDirectPropertyTolerantResult aResult;',
@@ -174,8 +311,11 @@ def transform(stem, text):
                 && (entries[i] || pPropertyStates[i] == beans::PropertyState::PropertyState_MAKE_FIXED_SIZE))
                 continue;
             beans::GetDirectPropertyTolerantResult aResult;""")
-        return head + plan + signature + ';\n\n' + tail
+        return head + signature + ';\n\n' + tail
 
+    text = change(text,'''SwUnoCursorHelper::SetPropertyValue(
+                        aCursor, m_rPropSet, pProp[i], pValue[i]);''',
+                  'setResolvedProperty251(aCursor, pEntry, pValue[i]);')
     start = text.index('uno::Sequence< beans::GetDirectPropertyTolerantResult >\nSwXParagraph::GetPropertyValuesTolerant_Impl(')
     end = text.index('\nbool ::sw::GetDefaultTextContentValue', start)
     body = change(text[start:end], '    for (const OUString& rProp : rPropertyNames)',
@@ -191,7 +331,7 @@ def transform(stem, text):
     body = change(body,'*pResult = aResult.getArray();','*pResult = bDirectValuesOnly ? nullptr : aResult.getArray();')
     body = change(body,'&rResult = pResult[nIdx];','&rResult = outputSlot251(aResult, pResult, nIdx, nProps);')
     body = change(body,'    aResult.realloc( nIdx );','    if (nIdx < aResult.getLength())\n        aResult.realloc( nIdx );')
-    text = text[:start] + plan + capacity + body + text[end:]
+    text = text[:start] + body + text[end:]
     # Register a document position only for states which actually inspect it.
     cursor = '    SwPosition aPos(rTextNode);\n    SwPaM aPam(aPos);\n'
     text = change(text, cursor, '')
