@@ -295,7 +295,8 @@ out.append('''class OwnedBuilder251 final : public Builder {
     std::shared_ptr<FormModel251> model;
 
 public:
-    explicit OwnedBuilder251(std::shared_ptr<FormModel251> m):model(m){}''')
+    explicit OwnedBuilder251(std::shared_ptr<FormModel251> m):model(m){}
+    ~OwnedBuilder251() override {model->releasePanel251();}''')
 methods['weld_metric_spin_button']='''std::unique_ptr<MetricSpinButton> weld_metric_spin_button(const OUString& id,FieldUnit unit) override {
     auto* p=model->find(id);
     if(p && p->kind==SPIN251)

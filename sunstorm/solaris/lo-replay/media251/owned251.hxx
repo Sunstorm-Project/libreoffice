@@ -285,6 +285,17 @@ struct FormModel251 {
     Part251* wizard=nullptr;
     std::weak_ptr<FormModel251> pageOwner;
     Part251* pageHost=nullptr;
+    bool panelsChanged=false;
+    void releasePanel251() {
+        auto outer=pageOwner.lock();
+        if(!outer || !pageHost || pageHost->kind==PAGE251 || pageHost->type==u"WizardPage") return;
+        // SetOptimalSize constructs the next panel before deleting the
+        // preceding one. Never detach its replacement.
+        if(pageHost->content.lock().get()==this) {
+            pageHost->content.reset();
+            outer->panelsChanged=true;
+        }
+    }
 
 #include "message-model251.inc"
     int answerOverride=-1;
@@ -306,6 +317,7 @@ struct FormModel251 {
         for(auto* peer:child->peers) if(!peer->supported251()) return false;
         std::vector<Part251*> local;
         child->collect251(local,false);
+        child->panelsChanged=false;
         mounted.push_back({child,rows.size(),rows.size()+local.size()});
         rows.insert(rows.end(),local.begin(),local.end());
         return true;
@@ -912,6 +924,7 @@ struct FormModel251 {
         rows.clear(); items.clear(); def=cancel=-1;
         collect251(rows,false);
         mounted.clear();
+        panelsChanged=false;
         if(wizard) {
             int index=wizard->layout.value;
             if(index<0 || index>=int(wizard->pages.size())) return false;
@@ -922,7 +935,11 @@ struct FormModel251 {
         // Appending an active page can introduce another notebook.
         for(size_t i=0;i<rows.size();++i) {
             auto& page=*rows[i];
-            if(page.kind!=PAGE251 || page.content.expired()) continue;
+            if(page.content.expired()) continue;
+            if(page.kind!=PAGE251) {
+                if((page.kind!=GROUPBOX251 && page.kind!=GRID251) || !mountPage(page)) return false;
+                continue;
+            }
             auto* book=page.parent;
             if(!book || book->kind!=BOOK251) return false;
             int current=book->layout.value;
@@ -958,7 +975,7 @@ struct FormModel251 {
         for(auto* p:rows) {
             auto& model=rowModel(layout.size());
             auto* parentRow=p->parent;
-            if(!parentRow && model.pageHost && model.pageHost->kind==PAGE251)
+            if(!parentRow && model.pageHost && model.pageHost->type!=u"WizardPage")
                 parentRow=model.pageHost;
             if(parentRow && p->kind!=ACTION251) {
                 auto it=std::find(rows.begin(),rows.end(),parentRow);
@@ -1161,6 +1178,9 @@ struct FormModel251 {
             if(!s.running) return -1;
         }
         if(p.ranged()) p.rangeState251().reason=0;
+        // Retain the old rows until Xt returns from the current callback.
+        if(s.panelsChanged || std::any_of(s.mounted.begin(),s.mounted.end(),
+            [](const MountedPage& page){return page.model->panelsChanged;})) return REMOUNT251;
         if(p.kind==BOOK251) {
             if(p.requested>=0) {p.layout.value=p.requested;p.requested=-1;}
             // Do not destroy a widget from inside its own Xt callback.
@@ -1477,14 +1497,25 @@ MessageDialog* directMessage251(vcl::Window* parent,const Prompt251& stock,const
 std::unique_ptr<Builder> buildPage251(OwnedContainer251& container,const OUString& root,const OUString& file) {
     auto outer=container.pageModel251();
     auto& page=container.pagePart251();
-    if(page.content.expired()) {
+    const bool fixed=page.kind==PAGE251 || page.type==u"WizardPage";
+    if(!fixed || page.content.expired()) {
         MotifTree251 tree(root,file);
         auto inner=std::make_shared<FormModel251>();
-        inner->embedded=true;inner->file=file;
-        if(!tree.nodes.empty() && (tree.nodes.front().type==u"GtkBox" || tree.nodes.front().type==u"GtkGrid" || tree.nodes.front().type==u"GtkFrame") &&
-            inner->parse(tree)) {
-            inner->root=root;inner->file=file;inner->parent=outer->parent;
-            inner->pageOwner=outer;inner->pageHost=&page;page.content=inner;
+        inner->root=root;inner->file=file;inner->parent=outer->parent;
+        if(!tree.nodes.empty()) {
+            const auto& type=tree.nodes.front().type;
+            inner->embedded=type==u"GtkBox" || type==u"GtkGrid" || type==u"GtkFrame";
+        }
+        if((inner->embedded || !fixed) && inner->parse(tree)) {
+            if(inner->embedded) {
+                if(!fixed) {
+                    bool visible=page.visible;
+                    outer->materialize251(page);
+                    page.visible=visible;
+                    outer->panelsChanged=true;
+                }
+                inner->pageOwner=outer;inner->pageHost=&page;page.content=inner;
+            }
             return std::make_unique<OwnedBuilder251>(inner);
         }
     }

@@ -31039,3 +31039,11 @@ the passive image conversion. Launch used office-run.sh in the guest.
 The two save prompts were dismissed with Don't Save on disposable
 fixtures. Both guest disks and the ISO were removed after shutdown.
 No physical hardware was used.
+
+After 715 the host-window focus takeover was reverted to preserve the
+713 formula entry behavior. The shared builder now recognizes empty
+box, grid and frame slots for embedded panels. A replacement panel can
+be constructed before its predecessor is destroyed. The outer form
+retains mounted rows until the active callback returns. The host test
+check-nested-panels251.py checks the Area slot, the five panel roots
+and replacement lifetime. This is not a guest retest.
