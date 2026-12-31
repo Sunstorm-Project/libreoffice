@@ -27,6 +27,19 @@ def locate_word(frame,label):
     return tuple((2*int(row[a])+int(row[b]))//4 for a,b in [('left','width'),('top','height')])
 
 
+def character_cancel(frame):
+    # The modal CDE frame, not the inactive Writer behind it, must have
+    # focus. OCR the two separate regions to avoid merging preview text
+    # with the action row in this 1152x900 test configuration.
+    if frame.size!=(1152,900) or any(frame.getpixel((x,y))!=(178,77,122)
+            for x in (318,842) for y in (120,810)):
+        return None
+    if (words(frame,(519,115,641,132)).strip()=='Character' and
+            words(frame,(509,789,583,809)).strip()=='Cancel'):
+        return (545,798)
+    return None
+
+
 class Toolbar(desktop['Desktop']):
     def scan(self, name):
         # Park the cursor clear of both toolbars before pixel comparisons.
@@ -166,8 +179,7 @@ class Toolbar(desktop['Desktop']):
             def dialog(before):
                 for i in range(12):
                     shot = self.shot(case+'-dialog')
-                    text = words(shot,(45,45,1107,850))
-                    if re.search(r'\bCharacter\b',text,re.I) and re.search(r'\bCancel\b',text,re.I):
+                    if character_cancel(shot):
                         return 'Character dialog with Cancel'
                     time.sleep(2)
                 return 'missing Character dialog'
@@ -176,8 +188,12 @@ class Toolbar(desktop['Desktop']):
             before = self.shot(case+'-cancel')
             outcome,observed = 'blocked','no Cancel'
             try:
-                x,y = locate_word(before,'Cancel')
-                self.position(x,y)
+                target=character_cancel(before)
+                if not target:
+                    raise ValueError('expected focused Character dialog with Cancel')
+                self.position(*target)
+                if character_cancel(self.shot(case+'-target-cancel'))!=target:
+                    raise ValueError('Character dialog changed before click')
                 outcome='failed'
                 try:
                     self.send('mouse_button 1')

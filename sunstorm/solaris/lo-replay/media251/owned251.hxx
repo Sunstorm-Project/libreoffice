@@ -817,6 +817,10 @@ struct FormModel251 {
         if(p.kind==SPIN251 && !p.mask)
             return encode(text.replace(0x2033, u'"').replace(0x2032, u'\'')
                               .replace(0x00a0, u' ').replace(0x202f, u' '),bytes);
+        // A choice label is display-only. Keep the original option, index
+        // and ID for filter lookup, and never rewrite editable paths.
+        if(p.kind==COMBO251 && !p.edit && text.indexOf(u'\u2013')>=0)
+            return encode(text,bytes) || encode(text.replace(0x2013,u'-'),bytes);
         return encode(text,bytes);
     }
     static bool displayText251(const Part251& p,const OUString& text,OString& bytes) {

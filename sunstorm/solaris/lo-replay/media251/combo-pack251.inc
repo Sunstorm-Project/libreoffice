@@ -14,7 +14,7 @@
         c.wire.icons=c.icons.empty()?nullptr:c.icons.data();
         auto append=[&](int i) {
             OString bytes;
-            if(!encode(p.options[i].m_sItem,bytes)) return false;
+            if(!controlText251(p,p.options[i].m_sItem,bytes)) return false;
             rows.append(bytes);rows.append(char(0));c.indices.push_back(i);
             return true;
         };

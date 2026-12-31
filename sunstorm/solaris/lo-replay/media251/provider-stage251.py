@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 728. Scrollbar key propagation, metric measurement and dialog diagnostics.
+    ('411bf123912eb86bf16db55dabe3e0addd8fd14a370f2acf83820af01bed4a2b',
+     'ca60f621ac5c30dfd8884750c4fffde6025842d797f87be83f6823ac730348ed',
+     'ab0dd04049535a1b928a71bf13ccd8f531dc19a143999f15d9f5dd0566efdca3'):
+        'c65db16102130e321b951486c0f2d979ca60a82a4268e35bd9feda0e3ed86273',
     # 727. File chooser response handlers and single-byte metric spin displays.
     ('395ea5f09b37b1a208001ac24bce01c3c37ace1447c12286693bcf819e61a0be',
      '5e86af7f34a5bc7aa1202fb46ed69be07e15453ef1d59efd61f9c1b35ff8328e',
