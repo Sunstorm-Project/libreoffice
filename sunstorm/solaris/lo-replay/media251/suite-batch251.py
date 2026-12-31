@@ -156,14 +156,25 @@ def build(work,core,modules,details,live):
         for f in sorted(inputs):
             if f.is_file():
                 print(digest(f),f,sep='\t',file=log)
-    for name,args in plan.items():
+    # The native and Weld compilations consume only sealed inputs. Collect
+    # both sets of diagnostics before starting the dependent suite links.
+    independent = ('panel','desktop')
+    failures = []
+    for name in (*independent,*(key for key in plan if key not in independent)):
+        if failures and name not in independent:
+            raise RuntimeError(('failed UI builds', failures))
+        args = plan[name]
         print('building',name,flush=True)
         log = work/(name+'.log')
         with log.open('xb') as output:
-            subprocess.run([sys.executable,'-IB',*args],cwd=work,stdout=output,
+            result = subprocess.run([sys.executable,'-IB',*args],cwd=work,stdout=output,
                            # Nested shell recipes import helpers from the sealed kit.
                            env={**os.environ, 'PYTHONDONTWRITEBYTECODE':'1'},
-                           stderr=subprocess.STDOUT,check=True)
+                           stderr=subprocess.STDOUT,check=False)
+            if result.returncode:
+                if name not in independent:
+                    result.check_returncode()
+                failures.append((name,result.returncode))
     # Export only reviewed paths. The Mac independently verifies each
     # receipt and the archived controls before publishing the new inputs.
     desktop = work/'ordered' if (root/'placement').is_dir() else work

@@ -332,7 +332,7 @@ static void tile_input251(Widget w,XtPointer data,XEvent *ev,Boolean *dispatch) 
         if(!activate) cb.reason=XmCR_EXTENDED_SELECT;
     }
     /* Selection may close this dialog. No access to v after dispatch. */
-    form_change251(w,(XtPointer)b,&cb);
+    form_change251(w,(XtPointer)b,(XtPointer)&cb);
     if(positions) XtFree((char*)positions);
 }
 static void tile_destroy251(Widget w,XtPointer data,XtPointer call) {XtFree((char*)data);}

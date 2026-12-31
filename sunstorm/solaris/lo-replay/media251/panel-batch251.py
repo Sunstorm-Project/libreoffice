@@ -118,8 +118,12 @@ def build(listing, assets, runtime, fonts, root):
             raise ValueError(('unexpected flat command export',name))
     for name in stage['nested_commands'] | stage['measurement_api'] | stage['capture_api']:
         syms[name,'FUNC','GLOBAL','DEFAULT',False,''] += 1
-    if contract(root/'trial'/plugin)!=(deps,syms):
-        raise ValueError('review native plugin contract')
+    actual_deps,actual = contract(root/'trial'/plugin)
+    if (actual_deps,actual)!=(deps,syms):
+        for what,delta in [('added',actual-syms),('removed',syms-actual)]:
+            for entry,count in sorted(delta.items()):
+                print('native contract',what,count,entry,flush=True)
+        raise ValueError(('review native plugin contract',deps,actual_deps))
     (root/'SHA256SUMS').write_text(digest(root/'trial'/plugin)+'  trial/'+plugin+'\n')
 
 

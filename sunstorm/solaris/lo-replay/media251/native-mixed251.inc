@@ -3,7 +3,7 @@
    focus, label and activation. Superimpose the mixed dash after Xt draws.
    Check buttons never own a list, so they can share the paint timer slot. */
 static void paint_mixed251(XtPointer data,XtIntervalId *unused) {
-    struct widget_binding251 *b=data;
+    struct widget_binding251 *b=(struct widget_binding251*)data;
     Widget w=b->w;
     Dimension edge,margin,shadow,highlight,height;
     XGCValues ink;
@@ -23,20 +23,20 @@ static void paint_mixed251(XtPointer data,XtIntervalId *unused) {
     XtReleaseGC(w,gc);
 }
 static void queue_mixed251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
-    struct widget_binding251 *b=data;
+    struct widget_binding251 *b=(struct widget_binding251*)data;
     (void)w;(void)event;(void)dispatch;
     if(b->mixed && !b->artTimer)
-        b->artTimer=XtAppAddTimeOut(ctx,0,paint_mixed251,b);
+        b->artTimer=XtAppAddTimeOut(ctx,0,paint_mixed251,(XtPointer)b);
 }
 static void mixed_state251(struct widget_binding251 *b,int mixed) {
     EventMask mask=ExposureMask|StructureNotifyMask|ButtonReleaseMask|FocusChangeMask;
     if(!b || b->mixed==mixed) return;
     b->mixed=mixed;
     if(mixed) {
-        XtAddEventHandler(b->w,mask,False,queue_mixed251,b);
-        if(XtIsRealized(b->w)) queue_mixed251(b->w,b,NULL,NULL);
+        XtAddEventHandler(b->w,mask,False,queue_mixed251,(XtPointer)b);
+        if(XtIsRealized(b->w)) queue_mixed251(b->w,(XtPointer)b,NULL,NULL);
     } else {
-        XtRemoveEventHandler(b->w,mask,False,queue_mixed251,b);
+        XtRemoveEventHandler(b->w,mask,False,queue_mixed251,(XtPointer)b);
         if(b->artTimer) {XtRemoveTimeOut(b->artTimer);b->artTimer=0;}
         if(XtIsRealized(b->w)) XClearArea(display,XtWindow(b->w),0,0,0,0,True);
     }
