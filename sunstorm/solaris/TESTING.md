@@ -31134,3 +31134,17 @@ tests whether inconsistent Xt input routing accounts for the missing
 clicks. SST251_POINTER_TRACE=1 records button events delivered to
 the toolbar managers and menu headings through Xt event handlers. Compare with SST251_MENU_TRACE=1 activation records and the
 press and effect captures. No product fix is credited before replay.
+
+### Flat Colibre CDE icons
+
+The pixel artwork in cde251/Lo*.pm is based on the Colibre res/*128.svg
+silhouettes. The symbols are enlarged for the SS2. The CDE actions and
+dtwm hints both use the 32 pixel variant. The 16 and 48 pixel files are
+also staged. These use binary masks and request #0063B1, #309048,
+#ED8733 and shared #FAFAFA. They can consume four additional colormap
+entries across the suite. Do not assume the static CDE colors match.
+
+Run python3 -IB check-launch251.py for the three sizes. After installing
+the new plugin and XPMs together, run exercise-front-panel251.py on the
+8-bit desktop to compare both launchers and minimized windows to the
+requested RGB values. Old captures use the original named palette.

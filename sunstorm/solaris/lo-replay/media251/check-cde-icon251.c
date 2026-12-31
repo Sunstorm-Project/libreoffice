@@ -44,7 +44,8 @@ int main(void) {
             assert(XParseColor(wm,map,rows[j]+4,&expected));
             actual.pixel=XGetPixel(image,x,y);
             XQueryColor(wm,map,&actual);
-            assert(actual.red==expected.red && actual.green==expected.green && actual.blue==expected.blue);
+            assert((actual.red>>8)==(expected.red>>8) && (actual.green>>8)==(expected.green>>8)
+                   && (actual.blue>>8)==(expected.blue>>8));
         }
         XDestroyImage(image);
         XDestroyImage(mask);

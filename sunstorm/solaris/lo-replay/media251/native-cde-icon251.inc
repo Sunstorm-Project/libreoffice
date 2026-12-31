@@ -20,10 +20,16 @@ static int make_cde_icon251(struct cde_icon251 *icon, char **xpm) {
     if(DefaultDepth(display,screen)!=8 ||
        sscanf(xpm[0],"32 32 %u 1",&n)!=1 || n>8 || strcmp(xpm[1],"  c None")) return 0;
     /* Built-in, host-checked XPMs use one character per pixel, transparent
-       space and named colors already in the CDE default colormap. */
+       space and flat Colibre RGB. Expand each byte across the XColor word. */
     for(i=2;i<=n;i++) {
-        XColor exact,screen_color;
-        if(!XAllocNamedColor(display,cmap,xpm[i]+4,&screen_color,&exact)) goto fail;
+        unsigned r,g,b;
+        XColor screen_color;
+        if(sscanf(xpm[i]+4,"#%2x%2x%2x",&r,&g,&b)!=3) goto fail;
+        screen_color.red=r*257;
+        screen_color.green=g*257;
+        screen_color.blue=b*257;
+        screen_color.flags=DoRed|DoGreen|DoBlue;
+        if(!XAllocColor(display,cmap,&screen_color)) goto fail;
         refs[held++]=pixels[(unsigned char)xpm[i][0]]=screen_color.pixel;
     }
     icon->image=XCreatePixmap(display,root,32,32,8);

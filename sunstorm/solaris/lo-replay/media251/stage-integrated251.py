@@ -591,7 +591,8 @@ def assemble(args, *, capture=None, wait_service=None, cached_tables=False):
         font['select'](args.shared_fonts, selected, base, program, font_raw, audit['Image'])
     selected[Path('office-run.sh')] = here/'office-run.sh'
     if args.cde_palette:
-        for leaf in ('open.sh', 'office.dt', 'office.fp', 'LoWriter.m.pm', 'LoCalc.m.pm', 'LoDraw.m.pm'):
+        icons = [f'Lo{app}.{size}.pm' for app in ('Writer','Calc','Draw') for size in 'tml']
+        for leaf in ('open.sh', 'office.dt', 'office.fp', *icons):
             rel = Path('cde251')/leaf
             selected[rel] = here/rel
     for src in selected.values():

@@ -312,15 +312,15 @@ fi''')
             assert props==dict(TYPE='icon', CONTAINER_NAME='Top', CONTAINER_TYPE='BOX',
                                POSITION_HINTS=str(14+('Writer','Calc','Draw').index(app)),
                                ICON=fields['ICON'],LABEL=app,PUSH_ACTION=name)
-            xpm = (cde/(name+'.m.pm')).read_text().splitlines()
-            width,height,count,cpp = map(int,xpm[2].strip('",').split())
-            assert (width,height,cpp)==(32,32,1)
-            palette = {line[1]:line[5:].split('"')[0] for line in xpm[3:3+count]}
-            assert set(palette.values()) <= {'None','black','white','green','blue','yellow'}
-            pixels = [line[1:33] for line in xpm[3+count:] if line.startswith('"')]
-            assert len(pixels)==32 and all(len(row)==32 for row in pixels)
-            assert {'None','white',{'Writer':'blue','Draw':'yellow','Calc':'green'}[app]} <= {
-                palette[pixel] for row in pixels for pixel in row}
+            accent = {'Writer':'#0063B1','Calc':'#309048','Draw':'#ED8733'}[app]
+            for suffix,size in [('t',16),('m',32),('l',48)]:
+                xpm = (cde/(name+'.'+suffix+'.pm')).read_text().splitlines()
+                assert xpm[2:6]==[f'"{size} {size} 3 1",','"  c None",',
+                                  f'". c {accent}",','"# c #FAFAFA",']
+                pixels = [line.split('"')[1] for line in xpm[6:] if line.startswith('"')]
+                assert len(pixels)==size and all(len(row)==size for row in pixels)
+                assert set(''.join(pixels))==set(' .#')
+                assert sum(row.count('#') for row in pixels)>=size*size//10
             command = fields['EXEC_STRING'].split()
             assert command==['/bin/ksh','/mnt/office-run.sh',app.lower()]
             subprocess.run([media/'office-run.sh',command[-1]],env=unmarked,cwd=tmp,

@@ -28,7 +28,10 @@ def icon(frame, path):
         role, value = row[1:].split()
         if role!='c':
             raise ValueError(row)
-        mapping[row[0]] = None if value=='None' else colors[value].to_bytes(3,'big')
+        if re.fullmatch(r'#[0-9a-fA-F]{6}',value):
+            mapping[row[0]] = bytes.fromhex(value[1:])
+        else:
+            mapping[row[0]] = None if value=='None' else colors[value].to_bytes(3,'big')
     spans = []
     for y,row in enumerate(rows[1+count:]):
         if len(row)!=w:
