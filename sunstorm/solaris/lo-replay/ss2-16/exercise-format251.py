@@ -92,7 +92,7 @@ def verify_number(cell,i,style):
     return {style.tag:kind}
 
 
-def read_styles(app,data):
+def read_styles(app,data,*,row_count=None):
     with ZipFile(io.BytesIO(data)) as archive:
         mime='text' if app=='writer' else 'spreadsheet'
         if (archive.testzip() or len(archive.namelist())!=len(set(archive.namelist()))
@@ -146,7 +146,7 @@ def read_styles(app,data):
             link=links.get(('table-cell',cell.get(key('table:style-name'))))
             props.update(verify_number(cell,i,formats.get(link)))
             values.append(props)
-    if len(values)!=len(plan(app)):
+    if len(values)!=(len(plan(app)) if row_count is None else row_count):
         raise ValueError(('wrong row count',len(values)))
     return values
 
@@ -176,13 +176,14 @@ class Formatting(docs['Documents']):
     def apply(self,i,cmd,attempts):
         self.select(i)
         case=cmd+'-'+str(301+i)
-        source='modules/s'+self.app+'/toolbar/'+bars[self.app]+'.xml'
+        bar='standardbar' if self.app=='calc' and cmd=='ResetAttributes' else bars[self.app]
+        source='modules/s'+self.app+'/toolbar/'+bar+'.xml'
         entry=self.evidence.resolve(source,'.uno:'+cmd,'native')
         before,rows=self.scan(case+'-before')
         attempts[i]=entry,case
         row,=[r for r in rows if r['source']==source and r['command']=='.uno:'+cmd]
         center,=row['centers']
-        self.click(*center)
+        self.click(*center,trace=case)
         time.sleep(1)
         self.editor(case+'-after')
 

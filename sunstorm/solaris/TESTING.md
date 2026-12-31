@@ -31803,3 +31803,17 @@ remain in the ledger alongside later effects. Character opened and
 cancelled twice but its preview was clipped. The new full-area preview
 check and native viewport changes postdate this package. The generated
 builder inventory records only partial routes, never functional passes.
+
+### Paired formatting regression fixture
+
+Run exercise-reverse251.py with the same private terminal, app, output,
+icons, inventory and package receipt arguments as exercise-format251.py.
+Use a fresh guest overlay and output directory per app. The first document
+contains matching pairs of bold and indented rows in Writer and Calc, plus
+centered and spaced paragraphs in Writer. The second pass resets just one
+member of each pair with Reset Attributes, Decrease Indent, Align Left
+(Writer) or Decrease Paragraph Spacing (Writer). Each pair occurs twice.
+The harness checks the first saved archive, the edited archive, unchanged
+twins and guard rows, and byte identity on the final reopen. Revision
+identifiers are excluded from style comparison. No guest credit from
+host checks. Retain the terminal log, action frames and returned ODF files.
