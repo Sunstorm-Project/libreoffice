@@ -31178,3 +31178,28 @@ folder. The login gathered the group without panel changes. Writer,
 Calc and Draw each launched and closed twice, returning to the group.
 This is per-user registration in the development fixture. System-wide
 SVR4 packaging and physical hardware remain unverified.
+
+### SS2 725 LibreOffice subpanel
+
+For a fresh private CDE installation with a panel button use
+`python3 -IB install-ufs251.py "$vm" --panel` in the setup sequence.
+This runs `/bin/ksh /mnt/cde251/open.sh --install-panel` in place of
+`--install`. The default stays Application Manager only. This replaces
+the 724 --test-panel fixture. The drawer reads the installed XPMs from
+/export/home/lo37 at login, before the replay driver mounts the read-only
+LOFS view at /mnt. Editor actions still require that mount. Existing
+conflicting definitions are rejected. Use a fresh profile for this test.
+
+In a 64 MiB Solaris 2.5.1 QEMU SS2, 8-bit X and 4 MiB/s disk cap, the
+verified 3,260-file installation yielded one suite button. Clicking it
+opened the three actions in File Manager. The triangle showed a native
+CDE subpanel. CDE supplies Install Icon and a copy of the main button.
+The login also gathered LibreOffice in Application Manager. Run
+exercise-front-panel251.py on an empty workspace for each editor.
+Use the open drawer frame as the last input to check-desktop-evidence251.py.
+The drawer check rejected obscured entries and distinguished the desktop
+icons. Each editor launched from its drawer entry and minimized and
+restored with its edits. Writer required a fresh capture for the blinking
+caret, now handled by requiring an exact reread. Calc retained 21 and
+the result 42. Draw retained the rectangle. These are launch and
+restore checks, not qualification of the full UI or physical SPARC.

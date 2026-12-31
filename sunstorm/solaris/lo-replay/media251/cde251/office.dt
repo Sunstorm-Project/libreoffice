@@ -25,3 +25,12 @@ ACTION LoDraw
     WINDOW_TYPE NO_STDIO
     DESCRIPTION Open a new LibreOffice Draw document.
 }
+ACTION LoSuite
+{
+    LABEL LibreOffice
+    ICON /export/home/lo37/cde251/LoSuite.m.pm
+    TYPE COMMAND
+    EXEC_STRING /usr/dt/bin/dtfile -folder $HOME/.dt/appmanager/LibreOffice
+    WINDOW_TYPE NO_STDIO
+    DESCRIPTION Open the LibreOffice application group.
+}

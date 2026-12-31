@@ -27,7 +27,32 @@ def refuse(function,*args):
     raise AssertionError('accepted ambiguous or incomplete target')
 
 
-def check(package,icons,launch,writer,calc,draw):
+def check_drawer(desk,package,opened):
+    positions=front['drawer'](opened,package)
+    refuse(front['drawer'],desk,package)
+    x,y=front['panel'](opened,package)
+    hidden=opened.copy()
+    hidden.paste('black',(x-16,y-16,x+16,y+16))
+    refuse(front['panel'],hidden,package)
+    for app,(x,y) in positions.items():
+        # Synthetic frames test recognition only. The real drawer must
+        # never count as a minimized window.
+        icon=front['desktop_icon']
+        refuse(icon,opened,package,app)
+        tile=opened.crop((x-16,y-16,x+16,y+16))
+        example=opened.copy()
+        example.paste(tile,(15,20))
+        assert icon(example,package,app)==(31,36)
+        refuse(front['drawer'],example,package)
+        example.paste(tile,(80,20))
+        refuse(icon,example,package,app)
+        covered=opened.copy()
+        covered.paste('black',(x-16,y-16,x+16,y+16))
+        refuse(front['drawer'],covered,package)
+    print('Suite button, drawer and minimized icon regions distinguished')
+
+
+def check(package,icons,launch,writer,calc,draw,opened):
     desk=image(launch)
     positions=folder(desk,package)
     assert len(set(positions.values()))==3
@@ -40,28 +65,7 @@ def check(package,icons,launch,writer,calc,draw):
         covered.paste((128,128,128),rect)
         refuse(folder,covered,package)
     print('CDE action artwork, duplicate and obscured action checks passed')
-    # Synthetic locations exercise identification only. They are never
-    # recorded as launches, minimizes or restores.
-    mock=Image.new('RGB',desk.size,(100,100,100))
-    tiles={}
-    for i,app in enumerate(actions['apps']):
-        x,y=positions[app]
-        tiles[app]=desk.crop((x-16,y-16,x+16,y+16))
-        mock.paste(tiles[app],(850+55*i,842))
-    assert front['panel'](mock,package)=={
-        app:(866+55*i,858) for i,app in enumerate(actions['apps'])}
-    refuse(front['panel'],desk,package)
-    for app,tile in tiles.items():
-        icon=front['desktop_icon']
-        refuse(icon,mock,package,app)
-        example=mock.copy()
-        example.paste(tile,(15,20))
-        assert icon(example,package,app)==(31,36)
-        assert front['panel'](example,package)==front['panel'](mock,package)
-        refuse(folder,example,package)
-        example.paste(tile,(80,20))
-        refuse(icon,example,package,app)
-    print('Front Panel and minimized icon regions distinguished in synthetic tests')
+    check_drawer(desk,package,image(opened))
     for app,path,count in [('writer',writer,60),('calc',calc,65),('draw',draw/'rectangle-before.png',68)]:
         frame=image(path)
         refuse(folder,frame,package)

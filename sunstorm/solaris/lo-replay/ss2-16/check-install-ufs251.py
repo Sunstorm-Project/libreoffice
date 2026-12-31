@@ -19,10 +19,13 @@ with TemporaryDirectory() as d:
         i = len(sent)
         sent.append(line)
         if line=='halt\n':
-            assert i==len(steps) and stop is None
+            assert i==len(steps) and stop in (None,'panel')
             return
         marker = f'lo{token}{i}'
-        assert line == setup['command'](steps[i][1],marker)
+        expected = steps[i][1]
+        if stop=='panel' and steps[i][0]=='applications':
+            expected='/bin/ksh /mnt/cde251/open.sh --install-panel'
+        assert line == setup['command'](expected,marker)
         assert re.fullmatch(r'[a-zA-Z0-9 ./&|!>\-]+\n',line)
         with serial.open('a') as out:
             out.write('font setup output\r\n')
@@ -32,17 +35,17 @@ with TemporaryDirectory() as d:
                 out.write(marker+('err' if stop==i else 'ok')+'\r\n')
 
     with patch('secrets.token_hex',return_value=token),patch('time.monotonic',side_effect=range(0,100000,1000)):
-        for stop in [None,*range(len(steps)),'stale']:
+        for stop in [None,'panel',*range(len(steps)),'stale']:
             sent = []
             serial.write_text(f'lo{token}0ok\r\n')
             try:
-                setup['install'](guest,send)
+                setup['install'](guest,send,panel=stop=='panel')
             except TimeoutError:
                 assert stop=='stale' and len(sent)==1
             except RuntimeError as exc:
                 assert type(stop) is int and steps[stop][0] in str(exc) and len(sent)==stop+1
             else:
-                assert stop is None and sent[-1]=='halt\n'
+                assert stop in (None,'panel') and sent[-1]=='halt\n'
     for invalid in ('phase52','text-profile251.json','reads.trace','qualification'):
         sent = []
         flag = guest/invalid
@@ -51,7 +54,7 @@ with TemporaryDirectory() as d:
         else:
             flag.touch()
         try:
-            setup['install'](guest,send)
+            setup['install'](guest,send,panel=True)
         except ValueError:
             assert not sent
         else:

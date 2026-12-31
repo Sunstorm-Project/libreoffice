@@ -286,12 +286,13 @@ fi''')
         home = root/'CDE user'
         cde = recipes.resolve()/'cde251'
         desktop = (cde/'open.sh').read_text().replace('/mnt/cde251',str(cde))
+        desktop = desktop.replace('/export/home/lo37/cde251',str(cde))
         desktop = desktop.replace('/mnt/',str(media)+'/').replace('/usr/dt/bin/',str(root)+'/')
         script(root/'dtaction', 'test "$1" = ReloadActions')
         script(root/'dtfile', 'test "$1" = -folder && test -d "$2" && echo "$2" > "$ROOT/folder"')
         session = dict(unmarked, HOME=str(home), DISPLAY=':0')
         def register(*options):
-            env = session if '--install' not in options else {k:v for k,v in session.items() if k!='DISPLAY'}
+            env = session if not options else {k:v for k,v in session.items() if k!='DISPLAY'}
             return subprocess.run(['bash','-c',desktop,'open.sh',*options],env=env,capture_output=True,timeout=8)
         assert register('--invalid').returncode and not home.exists()
         register('--install').check_returncode()
@@ -303,11 +304,23 @@ fi''')
         definitions = home/'.dt/types/sunstorm-office.dt'
         panel = definitions.with_suffix('.fp')
         assert folder==group and not panel.exists()
-        register('--test-panel').check_returncode()
-        buttons = panel.read_text().split('CONTROL ')[1:]
+        register('--install-panel').check_returncode()
+        register('--install-panel').check_returncode()
+        main,children = panel.read_text().split('SUBPANEL SunstormEditors\n')
+        assert main.startswith('CONTROL SunstormLibreOffice\n')
+        def properties(block):
+            return dict(line.split() for line in block.splitlines() if line.startswith(' '))
+        prefix='/export/home/lo37/cde251/'
+        assert properties(main)==dict(TYPE='icon',CONTAINER_NAME='Top',CONTAINER_TYPE='BOX',
+                                     POSITION_HINTS='14',ICON=prefix+'LoSuite.m.pm',
+                                     LABEL='LibreOffice',PUSH_ACTION='LoSuite')
+        sub,*buttons=children.split('CONTROL ')
+        assert properties(sub)==dict(CONTAINER_NAME='SunstormLibreOffice',TITLE='LibreOffice')
         assert len(buttons)==3
         actions = definitions.read_text().split('ACTION ')[1:]
-        assert len(actions)==3 and len(list(folder.iterdir()))==3
+        suite, = [a for a in actions if a.startswith('LoSuite\n')]
+        assert 'EXEC_STRING /usr/dt/bin/dtfile -folder $HOME/.dt/appmanager/LibreOffice\n' in suite
+        assert len(actions)==4 and len(list(folder.iterdir()))==3
         for app in ('Writer', 'Calc', 'Draw'):
             name = 'Lo'+app
             assert os.access(folder/name,os.X_OK) and not (folder/name).stat().st_size
@@ -315,10 +328,10 @@ fi''')
             fields = dict(line.strip().split(' ',1) for line in action.splitlines() if line.startswith(' '))
             assert fields['LABEL']==app and fields['ICON']=='/mnt/cde251/'+name+'.m.pm'
             button, = [b for b in buttons if b.startswith('Sunstorm'+app+'\n')]
-            props = dict(line.split() for line in button.splitlines() if line.startswith(' '))
-            assert props==dict(TYPE='icon', CONTAINER_NAME='Top', CONTAINER_TYPE='BOX',
-                               POSITION_HINTS=str(14+('Writer','Calc','Draw').index(app)),
-                               ICON=fields['ICON'],LABEL=app,PUSH_ACTION=name)
+            props = properties(button)
+            assert props==dict(TYPE='icon', CONTAINER_NAME='SunstormEditors', CONTAINER_TYPE='SUBPANEL',
+                               POSITION_HINTS=str(1+('Writer','Calc','Draw').index(app)),
+                               ICON=prefix+name+'.m.pm',LABEL=app,PUSH_ACTION=name)
             accent = {'Writer':'#0063B1','Calc':'#309048','Draw':'#ED8733'}[app]
             for suffix,size in [('t',16),('m',32),('l',48)]:
                 xpm = (cde/(name+'.'+suffix+'.pm')).read_text().splitlines()
@@ -337,7 +350,7 @@ fi''')
         register('--install').check_returncode()
         register().check_returncode()
         assert panel.read_text()=='user panel'
-        assert register('--test-panel').returncode and panel.read_text()=='user panel'
+        assert register('--install-panel').returncode and panel.read_text()=='user panel'
         panel.write_bytes((cde/'office.fp').read_bytes())
         definitions.write_text('user action')
         assert register().returncode and definitions.read_text()=='user action'

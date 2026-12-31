@@ -25,7 +25,7 @@ def keys(vm, line):
     subprocess.run([sys.executable, here/'keys.py', vm, line, '1'], check=True)
 
 
-def install(vm, send=keys):
+def install(vm, send=keys, *, panel=False):
     if (vm/'test-mode.txt').read_text().splitlines() != ['ram_MiB=64','role=ui-development']:
         raise ValueError('expected a 64 MiB setup guest without a disk cap')
     if any((vm/name).exists() for name in ('phase52','text-profile251.json','reads.trace')):
@@ -33,6 +33,8 @@ def install(vm, send=keys):
     serial = vm/'serial.log'
     nonce = secrets.token_hex(4)
     for index,(stage, line, timeout) in enumerate(steps):
+        if panel and stage=='applications':
+            line += '-panel'
         marker = f'lo{nonce}{index}'
         start = serial.stat().st_size
         send(vm, command(line, marker))
@@ -65,4 +67,6 @@ if __name__ == '__main__':
     guest = Path(sys.argv[1]).resolve()
     if guest.parent != Path('/private/tmp') or not guest.name.startswith('lo-ss2.') or not (guest/'monitor').is_socket():
         raise ValueError('expected a private lo-ss2 guest monitor')
-    install(guest)
+    if sys.argv[2:] not in ([], ['--panel']):
+        raise ValueError('expected an optional --panel after the guest directory')
+    install(guest, panel=bool(sys.argv[2:]))

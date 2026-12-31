@@ -592,7 +592,7 @@ def assemble(args, *, capture=None, wait_service=None, cached_tables=False):
     selected[Path('office-run.sh')] = here/'office-run.sh'
     if args.cde_palette:
         icons = [f'Lo{app}.{size}.pm' for app in ('Writer','Calc','Draw') for size in 'tml']
-        for leaf in ('open.sh', 'office.dt', 'office.fp', *icons):
+        for leaf in ('open.sh', 'office.dt', 'office.fp', 'LoSuite.m.pm', *icons):
             rel = Path('cde251')/leaf
             selected[rel] = here/rel
     for src in selected.values():

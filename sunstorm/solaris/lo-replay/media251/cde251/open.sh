@@ -5,12 +5,19 @@ set -eu
 umask 077
 : "${HOME:?}"
 # CDE gathers personal application groups at the next login. The separate
-# Front Panel fixture is opt-in, never part of the normal installation.
+# Front Panel subpanel is opt-in and needs the installed UFS paths.
 case "$#:${1-}" in
     0:) mode=open; set -- dt ;;
     1:--install) mode=install; set -- dt ;;
-    1:--test-panel) mode=open; set -- dt fp ;;
-    *) echo "Usage: open.sh [--install|--test-panel]" >&2; exit 2 ;;
+    1:--install-panel)
+        for icon in LoSuite LoWriter LoCalc LoDraw; do
+            cmp -s "/mnt/cde251/$icon.m.pm" "/export/home/lo37/cde251/$icon.m.pm" || {
+                echo "Missing or mismatched installed icon $icon" >&2
+                exit 1
+            }
+        done
+        mode=install; set -- dt fp ;;
+    *) echo "Usage: open.sh [--install|--install-panel]" >&2; exit 2 ;;
 esac
 if test "$mode" = open; then : "${DISPLAY:?}"; fi
 test -r /mnt/office-run.sh && test -x /mnt/libreoffice/program/soffice.bin || {
