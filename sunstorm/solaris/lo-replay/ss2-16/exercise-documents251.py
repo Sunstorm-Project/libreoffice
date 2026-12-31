@@ -131,7 +131,7 @@ class Documents(tools['Toolbar']):
         if frame.crop(rect).tobytes()==target.crop(rect).tobytes():
             raise ValueError('pointer arrival over toolbar not verified')
 
-    def writer_lines(self,name):
+    def writer_lines(self,name,expected=('12345','12345 67890','12345 12345')):
         # Sample both phases of the blinking caret. Keep the original
         # screenshots and accept only exact OCR, never strip punctuation.
         for attempt in range(3):
@@ -139,7 +139,7 @@ class Documents(tools['Toolbar']):
                 time.sleep(.45)
             frame=self.editor(name+('' if not attempt else '-blink'+str(attempt)))
             lines=words(frame,(252,219,490,301)).replace(' ','').split()
-            if lines in (['12345'],['12345','67890'],['12345','12345']):
+            if ' '.join(lines) in expected:
                 break
         return ' '.join(lines)
 
@@ -225,6 +225,11 @@ class Documents(tools['Toolbar']):
             for key in keys.split():
                 self.send('sendkey '+key,1.5 if key=='ret' else .2)
             time.sleep(2)
+        if self.app=='writer':
+            lines=self.writer_lines('edited',('12345 67890',))
+            if lines!='12345 67890':
+                raise ValueError(('unexpected Writer rendering',lines))
+            return 'two paragraphs'
         return self.show_content(self.editor('edited'))
 
     def run_document(self):

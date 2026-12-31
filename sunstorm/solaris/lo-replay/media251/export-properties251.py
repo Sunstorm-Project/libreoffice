@@ -65,16 +65,17 @@ def change(text, old, new):
 # are discarded by direct-only queries. Grow only on emitted values.
 capacity = """
 namespace {
-template<typename Sequence>
-auto& outputSlot251(Sequence& values, sal_Int32 used, sal_Int32 limit)
+template<typename Sequence, typename Item>
+auto& outputSlot251(Sequence& values, Item*& data, sal_Int32 used, sal_Int32 limit)
 {
     if (used == values.getLength())
     {
         // At most limit entries are ever emitted. Avoid signed overflow.
         const sal_Int32 step = used ? used : 4;
         values.realloc(used + std::min(step, sal_Int32(limit - used)));
+        data = values.getArray();
     }
-    return values.getArray()[used];
+    return data[used];
 }
 }
 """
@@ -83,7 +84,10 @@ auto& outputSlot251(Sequence& values, sal_Int32 used, sal_Int32 limit)
 def direct_cells(body):
     first = body.index('    uno::Sequence < beans::GetDirectPropertyTolerantResult >')
     last = body.index('    const SfxItemPropertyMap&',first)
-    body = body[:first] + '    uno::Sequence<beans::GetDirectPropertyTolerantResult> aReturns;\n\n' + body[last:]
+    body = body[:first] + '''    uno::Sequence<beans::GetDirectPropertyTolerantResult> aReturns;
+    beans::GetDirectPropertyTolerantResult* output = nullptr;
+
+''' + body[last:]
     # An unknown property is excluded from the compact direct-only result.
     # Do not touch getPropertyValuesTolerant's per-input error slots.
     first = body.index('        if (!pEntry)')
@@ -93,7 +97,7 @@ def direct_cells(body):
     body = change(body,'if (pReturns[j].State == beans::PropertyState_DIRECT_VALUE)\n            {',
                   '''if (state == beans::PropertyState_DIRECT_VALUE)
             {
-                auto& result = outputSlot251(aReturns, j, nCount);
+                auto& result = outputSlot251(aReturns, output, j, nCount);
                 result.State = state;''')
     return body.replace('pReturns[j].','result.').replace('if (j < nCount)','if (j < aReturns.getLength())')
 
@@ -184,9 +188,8 @@ def transform(stem, text):
                   '''                    rResult.Name = rProp;
                     rResult.Value  = std::move(aValue);''')
     body = change(body,'aResult( nProps );','aResult( bDirectValuesOnly ? 0 : nProps );')
-    body = change(body,'    beans::GetDirectPropertyTolerantResult *pResult = aResult.getArray();\n','')
-    body = change(body,'&rResult = pResult[nIdx];','&rResult = outputSlot251(aResult, nIdx, nProps);')
-    body = change(body,'pResult[nIdx - 1].Result','aResult.getConstArray()[nIdx - 1].Result')
+    body = change(body,'*pResult = aResult.getArray();','*pResult = bDirectValuesOnly ? nullptr : aResult.getArray();')
+    body = change(body,'&rResult = pResult[nIdx];','&rResult = outputSlot251(aResult, pResult, nIdx, nProps);')
     body = change(body,'    aResult.realloc( nIdx );','    if (nIdx < aResult.getLength())\n        aResult.realloc( nIdx );')
     text = text[:start] + plan + capacity + body + text[end:]
     # Register a document position only for states which actually inspect it.

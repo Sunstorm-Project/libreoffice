@@ -41,9 +41,10 @@ struct SfxItemPropertyMap {
 ''' + properties['plan'] + properties['capacity'] + r'''
 struct Sequence {
     std::vector<int> v;
+    int requests=0;
     sal_Int32 getLength() const {return v.size();}
     void realloc(int n) {assert(n>getLength()); v.resize(n);}
-    int* getArray() {return v.data();}
+    int* getArray() {++requests;return v.data();}
 };
 struct Installed {
     std::string bytes;
@@ -106,12 +107,18 @@ int main() {
     bi.mpValue=nullptr;
     assert(!hit(&bi,{10},"char"));
     for(int limit:{1,3,4,5,8,9,255,512,513}) {
-        Sequence seq;
-        for(int i=0;i<limit;++i) {
-            outputSlot251(seq,i,limit)=i;
-            assert(seq.getLength()<=limit);
+        for(bool dense:{false,true}) {
+            Sequence seq;
+            if(dense) seq.realloc(limit);
+            int* data=dense?seq.getArray():nullptr;
+            for(int i=0;i<limit;++i) {
+                for(int pass=0;pass<3;++pass)
+                    outputSlot251(seq,data,i,limit)=i;
+                assert(seq.getLength()<=limit);
+            }
+            for(int i=0;i<limit;++i) assert(seq.v[i]==i);
+            assert(seq.requests<=(dense?1:9));
         }
-        for(int i=0;i<limit;++i) assert(seq.v[i]==i);
     }
     SfxItemPropertyMapEntry a{u"Alpha",1},b{u"Alphabeta",2}, c{u"\u3000",3},other{u"Alpha",9};
     SfxItemPropertyMap first{{&a,&b,&c}}, second{{&other,&c}}, none;

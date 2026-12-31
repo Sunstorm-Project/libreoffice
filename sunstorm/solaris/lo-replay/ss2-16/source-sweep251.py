@@ -72,7 +72,7 @@ def scan(revision, output):
                     continue
                 pairs[family]+=1
                 print(family,path, data.count(b'\n',0,last)+1,data.count(b'\n',0,pos)+1,
-                      expr.decode(errors='replace').replace('\t',' '),sep='\t',file=out)
+                      ' '.join(expr.decode(errors='replace').split()),sep='\t',file=out)
         pipe.stdin.close()
         if pipe.wait():
             raise RuntimeError('git cat-file failed')

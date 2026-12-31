@@ -2,6 +2,7 @@
 """Bind a 64 MiB SS2 execution profile to the installed desktop and UFS proof."""
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import runpy
 import sys
@@ -63,6 +64,10 @@ def verify(vm, reference):
 
 
 def arguments(plugin, record):
+    if record.get('counts_only'):
+        # Executed251's two-argument mode keeps the block counts and
+        # omits the independent, bounded desktop locality window stream.
+        return f"{plugin},out=blocks52,phase=phase52"
     image = record['image']
     return (f"{plugin},out=blocks52,phase=phase52,windows=visits327,"
             f"low={image['low']:x},high={image['high']:x}")
@@ -71,6 +76,11 @@ def arguments(plugin, record):
 if __name__ == '__main__':
     package, proof, base, plugin = map(Path, sys.argv[1:])
     record = prepare(package, proof, base, plugin)
+    counts = os.environ.get('SS2_TEXT_COUNTS_ONLY','0')
+    if counts not in ('0','1'):
+        raise ValueError('SS2_TEXT_COUNTS_ONLY must be 0 or 1')
+    if counts=='1':
+        record['counts_only']=True
     with Path('text-profile251.json').open('x') as out:
         print(json.dumps(record, sort_keys=True), file=out)
     print(arguments(plugin, record))

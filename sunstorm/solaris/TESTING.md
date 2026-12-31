@@ -31469,3 +31469,101 @@ toolbar ancestry showed KeyPress and KeyRelease on the intervening XmForm
 and editor, absent on the bulletin board and shell. None blocked key
 propagation. Moving initial event masking past gadget management did not
 prevent the form subscribing again. Keep this failure open.
+
+## 732. Sweep, sparse property results, input routing and Calc repaint
+
+The source inventory at c04cd427b used source-sweep251.py against Git
+objects. 26,444 source files and all 1,636 Sunstorm blobs were scanned.
+122,737 other entries outside the selected suffixes and 59 links were
+excluded. This includes test and third-party source where tracked. It
+does not expand archives, execute generators or scan untracked builds.
+The matcher handles simple arguments and a limited set of names. It
+cannot distinguish overloads, changing state, different objects behind
+the same identifier or comments. Counts are lexical candidates only.
+The second scan confirmed the same totals after flattening four multi-line
+expressions in the TSV output.
+
+| Within 24 lines and 2,048 bytes | Nearby repeats |
+|---|---:|
+| Lookup | 11,211 |
+| UI and rendering | 2,781 |
+| Import and export | 2,657 |
+| Properties | 2,253 |
+| Text and layout | 2,068 |
+| Object creation | 866 |
+| Conversions | 847 |
+| Services and configuration | 843 |
+
+There were 23,526 pairs across 3,977 files. 5,879 matched the simple
+qa/test path filter. Separate GetItemSet calls after changing the Draw
+style sheet are an example where consolidation would be wrong.
+
+Build 105f1b917, kit 54847475f02dbe036536225d9f7215162178c070b59cc2c70ea83c0b914c8adf.
+All four 3,260-file manifests retained the same paths. Only the three
+editors, i18npool and the native plugin changed. Final manifest
+8351fe41e9b197de3aa9e1c82f776527c21ff5e47dcafe5f70c459680885949b.
+Verified all 3,261 installed entries including tdf120731.odt offline.
+Solaris 2.5.1, QEMU SS2, 64 MiB, 8-bit X, 4 MiB/s cap. No hardware claims.
+
+In exercise-documents251.py --grid-trace, reopening the saved Calc
+fixture showed 21 and 42 at 18.649 s after pointer positioning, zero
+numeric ink at 18.906 s, 6 vertical and zero horizontal sampled lines
+at 19.179 s, and both numbers again at 19.722 s. The new dashed break
+at x=610 replaced one of 13 gray lines. All 41 sampled horizontal lines
+were back. The archive retained 21, the A1 times two formula and 42
+and was unchanged after reopen. The capture ran to 24.56 s with no
+further changes to these samples. These are sampled host times.
+ScGridWindow::SetupInitialPageBreaks starts a default-idle timer and
+InitiatePageBreaksTimer updates breaks and posts a grid paint from
+(0,0) to (MaxCol,MaxRow). The sequence matches that path. A toolbar
+update also coincided. No timer attribution or first-paint cost was
+isolated. The all-sheet range is clipped during display.
+
+The sibling toolbar failed keyboard entry twice with the pointer over
+Save. Writer's separate clipboard attempt stopped at OCR reading a
+trailing bracket before Cut. Replaying the captured bracket and clean
+frames passed the updated strict check, while three bracket frames
+failed. No guest credit for clipboard or toolbar keyboard input.
+
+For the large Writer edit all three candidate runs returned 1,106
+paragraphs and byte-identical archives after reopen. On the uninstrumented
+emulator with guest sampling, the save-to-page interval changed from
+25.36 to 206.99 s with 22.988 to 191.333 user CPU seconds inside and
+249 to 256 major faults. The earlier page indicator reported 126 pages
+and 6,139 words. The new one reported 132 pages and 83,468 words.
+Different amounts of layout completed before the observed endpoint.
+No isolated serializer speed conclusion follows.
+
+The initial active-phase profile exceeded the locality stream limit
+and was rejected. SS2_TEXT_COUNTS_ONLY=1 selected the same plugin's
+two-argument mode on a new overlay. The valid trace ended with 182,535
+rows and zero drops. Both desktop text digests matched class.link.
+Block weights at HarfBuzz hb-ot-layout.cc.o 0x21a4d4 increased from
+3,567 to 5,868,344 and VCL ImplLayoutArgs.o 0x220808 from 2,200 to
+4,204,987. Examine layout scheduling before blaming the file system.
+The sparse paragraph output helper also introduced a hot call to
+uno_type_sequence_reference2One with 373,828 entries. Reacquiring
+the writable array per property should be avoided. The shared system
+character key reduced one strlen site from 997,557 to 255,945, while
+introducing a strcmp with 993,721 and two memcmp sites with 909,149
+each. These are different phase workloads and do not prove a saving.
+
+The subsequent source update retains the writable pointer locally until
+reallocation. Host ASan/UBSan probes check repeated access at each index,
+both dense and growing outputs and up to 513 entries. No guest measurement
+of this follow-up yet.
+
+sample-editors251.py compared the first process through the last one-second
+sample of open, edit, toolbar save and close. The reopen is checked separately.
+Same order and 64 MiB settings, different concurrent host workloads.
+
+| Editor | User ms 731 / 732 | System ms | Peak RSS KiB | Major faults |
+|---|---:|---:|---:|---:|
+| Calc | 14146 / 12664 | 2861 / 2421 | 27536 / 27484 | 3242 / 3188 |
+| Draw | 10658 / 11752 | 1738 / 1928 | 28336 / 28588 | 807 / 790 |
+| Writer | 7102 / 5623 | 1399 / 1081 | 29420 / 29340 | 979 / 913 |
+
+Both complete sequences preserved the expected ODF contents and reopened
+identically. The first 732 run observed an empty canvas after dragging and
+stopped at Draw. Its Calc user time was 15003 ms. A repeat passing does
+not dismiss that failure or establish a speedup. No complete UI coverage.
