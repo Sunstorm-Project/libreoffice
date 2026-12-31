@@ -31375,3 +31375,35 @@ Open and Save As both reached the native ExplorerFileDialog this time.
 The visible viewport did not show file name and type. Both commands
 remain failed in the control ledger. Cancel returned to Writer. The
 toolbar propagation change at ec1d7cdb4 postdates this build.
+
+### 730. Native chooser layout and Writer dialog return
+
+Kit 114 at 5450f26fe with the reviewed provider bundle produced 3,260
+files, manifest de0d13b39ed02f1a616464ccb74e5da294f97687a9631febc2cd51909ecfb111.
+Only soffice.bin and libvclplug_genlo.so changed executable text from
+729. Host checks covered form events, panel layout, scroll input, native
+paint, icon upload, metric display, generated adapters and staged service
+and provider boundaries. The private installation included the same
+tdf120731.odt fixture and passed offline verification of all 3,261 files.
+
+64 MiB Solaris 2.5.1 SS2 QEMU, 8-bit CDE, 4 MiB/s guest disk cap.
+Writer results, independent of physical hardware qualification
+
+* The two panes now share a row. Horizontal splits use natural widths
+  without an adjustable sash. The chooser shows file name and type.
+  Whole-screen OCR missed these. The revised field checks rejected both
+  729 frames and the wrong action. A blinking caret also interfered with
+  one reading. Require the exact two paragraphs on a second capture if
+  this occurs. Repeated exercise-chooser251.py's toolbar and dismiss
+  sequence on the edited Untitled 1 twice. Open and unsaved Save each
+  presented their expected dialog and Cancel preserved both paragraphs
+  each time. This does not qualify accepting a path in either dialog.
+* exercise-toolbar251.py writer passed two Character open/cancel cycles,
+  visible typing, two toolbar Undo/Redo cycles and two menu Undo/Redo
+  cycles. exercise-writer-return251.py --park bar showed both paragraphs
+  on the first capture 1.29 seconds after input and saved the ODT.
+* exercise-clipboard251.py restored the second paragraph via Cut and
+  Paste but failed before Copy. No selection after Ctrl+Home, Shift+End.
+  With the pointer on the page these keys selected the first line.
+  Over Copy and Paste, even Ctrl+End left that selection unchanged.
+  The toolbar ancestor change alone is insufficient.

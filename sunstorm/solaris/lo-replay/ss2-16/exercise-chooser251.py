@@ -18,12 +18,22 @@ commands = {'writer': '.uno:OpenFromWriter', 'calc': '.uno:OpenFromCalc', 'draw'
 
 
 def identify(frame, verb):
-    text = words(frame, (0, 0, 1152, 900))
-    if not re.search(r'\bFile\s+name\b', text, re.I) or not re.search(r'\bFile\s+type\b', text, re.I):
-        raise ValueError('missing file name or type')
-    if not re.search(r'\b' + verb + r'\b', text):
-        raise ValueError('wrong chooser action')
-    return tools['locate_word'](frame, 'Cancel')
+    # Anchor to the active CDE frame. A whole-screen OCR pass merges the
+    # toolbar, file listing and labels and may find Cancel in a filename.
+    if frame.size != (1152, 900) or verb not in ('Open', 'Save'):
+        raise ValueError('unexpected chooser configuration')
+    active = (178, 77, 122)
+    x = min(i for i in range(frame.width) if frame.getpixel((i,450)) == active)
+    y = max(i for i in range(frame.height) if frame.getpixel((x,i)) == active)
+    for label, rect in [('File name:', (4,-248,85,-216)),
+                        ('File type:', (4,-211,85,-180)),
+                        ('Open' if verb == 'Open' else 'Save as', (380,-483,480,-464)),
+                        (verb, (10,-34,86,-4)), ('Cancel', (91,-34,179,-4))]:
+        a,b,c,e = rect
+        actual = words(frame, (x+a,y+b,x+c,y+e)).strip()
+        if actual != label:
+            raise ValueError((label, actual))
+    return x+135,y-19
 
 
 class Chooser(docs['Documents']):
@@ -67,7 +77,18 @@ class Chooser(docs['Documents']):
             self.untitled(frame)
             if 'Cancel' in words(frame,(0,45,1152,873)):
                 raise ValueError('dialog still present')
-            observed = 'untitled ' + self.show_content(frame)
+            try:
+                observed = 'untitled ' + self.show_content(frame)
+            except ValueError as error:
+                # A blinking insertion caret can touch the last digit. Require
+                # an exact second reading, never strip punctuation from text.
+                if self.app != 'writer' or error.args != (('unexpected Writer rendering',
+                                                         ['12345','67890|']),):
+                    raise
+                time.sleep(.5)
+                frame = self.editor(case+'-blink')
+                self.untitled(frame)
+                observed = 'untitled ' + self.show_content(frame)
             if observed != expected:
                 raise ValueError(observed)
             outcome = 'cancelled'

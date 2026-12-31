@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 730. Native pane layout, dialog repaint and toolbar key propagation.
+    ('065458bd0be249445cde85fbde837ace3304b47e1e6567d3900afe3cdc4ad5b8',
+     '65f932ff7234bc1e13c699d27fc5a814e209587b9ee99aae86ccbfbb4f1e7ea5',
+     'ec176621efcddc6fc271f2e0936a71af742e71cd0dffc611e08ade1887aba756'):
+        '1a5fcf2e351c178b1a9e7e22d1fc7995fecf04bbc9bffb01777864052f7f2301',
     # 729. File type display labels and entry activation in native forms.
     ('c27251f7a2ce95d17cbc9a93428c4f0ff9346324699e598973094255f3e9cd37',
      '123fef4e3b4981ef1758c24989bcfcb4e9c90c64a15e41f3c1c8ca8f3f7d8fae',
