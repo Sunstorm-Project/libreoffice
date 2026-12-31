@@ -96,11 +96,11 @@ class Documents(tools['Toolbar']):
             self.send('sendkey '+keys.get(char,char)+' 45',.115)
         self.send('sendkey ret',1)
 
-    def open_file(self,step,command):
+    def open_file(self,step,command,*,timeout=120):
         self.offset=(self.vm/'serial.log').stat().st_size
         self.shell(command,step)
         self.position(157,217)
-        deadline=time.monotonic()+120
+        deadline=time.monotonic()+timeout
         while time.monotonic()<deadline:
             frame=self.shot(step+'-opening')
             if tools['desktop']['maximized'](frame):
@@ -111,10 +111,10 @@ class Documents(tools['Toolbar']):
             time.sleep(2)
         raise TimeoutError(step)
 
-    def close_file(self,name):
+    def close_file(self,name,*,timeout=70):
         self.editor(name+'-before-close')
         self.send('sendkey alt-f4',2)
-        deadline=time.monotonic()+70
+        deadline=time.monotonic()+timeout
         while time.monotonic()<deadline:
             with (self.vm/'serial.log').open('rb') as stream:
                 stream.seek(self.offset)

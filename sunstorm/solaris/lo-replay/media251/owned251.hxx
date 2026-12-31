@@ -719,7 +719,14 @@ struct FormModel251 {
                 if(!p.stripIcon || property251(top.props,u"orientation"_ustr)==u"vertical") return false;
                 p.kind=PUSH251;
             } else if(n.type==u"GtkButton" && !tree.responses.count(p.id)){
-                p.kind=PUSH251;
+                // SvtFileDialog defines only Help in action-widgets. The other
+                // two buttons complete through connected click handlers.
+                if(dialogId==u"ExplorerFileDialog" && n.parent->type==u"GtkButtonBox" &&
+                   (p.id==u"open" || p.id==u"cancel")) {
+                    p.kind=ACTION251;
+                    p.response=p.id==u"open"?RET_OK:RET_CANCEL;
+                    if(property251(props,u"has-default"_ustr)==u"True") defaultId=p.response;
+                } else p.kind=PUSH251;
             } else if(n.type==u"GtkButton" && n.parent->type==u"GtkButtonBox"){
                 auto it=tree.responses.find(p.id);
                 if(it==tree.responses.end() || it->second<0) return false;
@@ -802,6 +809,11 @@ struct FormModel251 {
     }
     static bool displayText251(const Part251& p,const OUString& text,OString& bytes) {
         if(p.kind==CHECK251 && p.mixed) return encode(u"[-] "_ustr+text,bytes);
+        // Numeric unit suffixes use typographic primes in Writer. Keep
+        // character offsets identical in the single-byte Motif editor.
+        if(p.kind==SPIN251 && !p.mask)
+            return encode(text.replace(0x2033, u'"').replace(0x2032, u'\'')
+                              .replace(0x00a0, u' ').replace(0x202f, u' '),bytes);
         if(!p.mask) return encode(text,bytes);
         bytes=OString(std::string(text.getLength(),'*').c_str());
         return true;
@@ -952,6 +964,8 @@ struct FormModel251 {
         collect251(buttons,true);
         for(auto* button:buttons) {
             auto& p=*button;
+            if(dialogId==u"ExplorerFileDialog" && (p.id==u"open" || p.id==u"cancel") && !p.click)
+                return false;
             if(p.enabled && p.response==defaultId) def=rows.size();
             if(p.enabled && (p.response==RET_CANCEL || p.response==RET_CLOSE)) cancel=rows.size();
             rows.push_back(&p);

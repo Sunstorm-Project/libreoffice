@@ -56,11 +56,12 @@ void do_set_text(const OUString& v) override {
     auto& e=editState251();
     auto value=part.length>0 && v.getLength()>part.length?v.copy(0,part.length):v;
     OString encoded;
-    if(!FormModel251::displayText251(part,value,encoded)) fail251(model->file,part.id,__func__);
+    if(!FormModel251::displayText251(part,value,encoded))
+        fail251(model->file,part.id,"do_set_text encoding");
     part.text=value;part.dirtyText=true;
     e.value=encoded.getStr();
     if(part.ops.handle && !part.operate(WRITETEXT251)) {
-        e.value=nullptr;fail251(model->file,part.id,__func__);
+        e.value=nullptr;fail251(model->file,part.id,"do_set_text native write");
     }
     e.value=nullptr;
     do_set_position(0);
