@@ -38,7 +38,7 @@ struct SfxItemPropertyMap {
         return it==entries.end()?nullptr:*it;
     }
 };
-''' + properties['plan'] + properties['capacity'] + r'''
+''' + properties['plan'] + properties['capacity'] + locale['character'] + r'''
 struct Sequence {
     std::vector<int> v;
     int requests=0;
@@ -56,7 +56,7 @@ struct Value {bool mpBreakIterator; Text maICUText;};
 struct Iterator {Value* mpValue; Installed maBIMapKey;};
 constexpr int LOAD_CHARACTER_BREAKITERATOR=0;
 bool hit(Iterator* icuBI,Text rText,const char* rule,int rBreakType=0,int nWordType=0) {
-    struct {int length; const char* bytes;} previous{5,"en-US"};
+    struct {int length; char bytes[64];} previous{5,"en-US;char;3;0;0"};
     int breakType=3;
     auto run=[&](bool& missed) {
 ''' + locale['same_text'] + r'''
@@ -96,16 +96,16 @@ std::string key(const Locale& rLocale) {
 int main() {
     Value live{true,{10}};
     Iterator bi{&live,{"en-US;char;3;0;0"}};
-    assert(hit(&bi,{10},"char"));
-    assert(!hit(&bi,{11},"char") && !hit(&bi,{10},"word") && !hit(&bi,{10},nullptr));
-    assert(!hit(&bi,{10},"char",1) && !hit(&bi,{10},"char",0,2));
+    assert(hit(&bi,{10},characterRule251));
+    assert(!hit(&bi,{11},characterRule251) && !hit(&bi,{10},"word") && !hit(&bi,{10},nullptr));
+    assert(!hit(&bi,{10},characterRule251,1) && !hit(&bi,{10},characterRule251,0,2));
     for(auto& c:bi.maBIMapKey.bytes) {
-        c^=1; assert(!hit(&bi,{10},"char")); c^=1;
+        c^=1; assert(!hit(&bi,{10},characterRule251)); c^=1;
     }
     live.mpBreakIterator=false;
-    assert(!hit(&bi,{10},"char"));
+    assert(!hit(&bi,{10},characterRule251));
     bi.mpValue=nullptr;
-    assert(!hit(&bi,{10},"char"));
+    assert(!hit(&bi,{10},characterRule251));
     for(int limit:{1,3,4,5,8,9,255,512,513}) {
         for(bool dense:{false,true}) {
             Sequence seq;

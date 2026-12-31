@@ -109,12 +109,13 @@ class Documents(tools['Toolbar']):
                 cols=sum(any(pixel[x,y]==gray for y in (237,477,769))
                          for x in range(118,1103,82))
                 ink=sum(pixel[x,y][0]<120 for x in range(79,117) for y in range(151,181))
-                state=rows,cols,ink
+                guide=sum(pixel[610,y]==(102,102,102) for y in range(152,815))
+                state=rows,cols,ink,guide
                 if state!=last:
                     frame.save(self.folder/f'grid-{begin:.3f}.png')
                     last=state
-                print(json.dumps(dict(begin=begin,end=end,rows=rows,cols=cols,ink=ink)),file=out,flush=True)
-                if rows==41 and cols==13 and ink>0 and first is None:
+                print(json.dumps(dict(begin=begin,end=end,rows=rows,cols=cols,ink=ink,guide=guide)),file=out,flush=True)
+                if rows==41 and (cols==13 or (cols==12 and guide==317)) and ink==117 and first is None:
                     first=end
                 if first is not None and end-first>6:
                     return
@@ -265,6 +266,23 @@ class Documents(tools['Toolbar']):
             raise ValueError('close after reopen modified the saved document')
         (self.folder/'roundtrip.json').write_text(json.dumps(dict(app=self.app,content=expected,
             package=self.evidence.package,sha256=sha256(second).hexdigest()))+'\n')
+        if self.grid_trace:
+            check_grid(self.folder)
+
+
+def check_grid(folder):
+    # Keep the document result distinct from the repaint verdict.
+    samples=[json.loads(line) for line in (folder/'grid.jsonl').read_text().splitlines()]
+    first=next(i for i,r in enumerate(samples) if r['rows']==41 and r['ink']==117 and r['cols']>=12)
+    observed=samples[first:]
+    if not observed or observed[-1]['end']-observed[0]['end']<5:
+        raise ValueError('incomplete observation after numeric cells appeared')
+    lost=[r for r in observed if r['rows']!=41 or r['ink']!=117]
+    if lost:
+        raise ValueError(('unrelated cells cleared during repaint',lost[0]))
+    if any(r['guide']!=317 or r['cols']!=12 for r in observed[-3:]):
+        raise ValueError('expected dashed page break in the final grid')
+    print('page break visible, numeric cells and horizontal grid stable',flush=True)
 
 
 if __name__=='__main__':

@@ -28,6 +28,27 @@ static Widget embedded_shell251(const char *name,int width,int height,Boolean re
 static XtAppContext ctx;
 static int busy;
 static int tracePointer251;
+/* Motif selects key events again when it updates gadget handlers. Route
+   both halves of a keystroke to the editor connection without translating
+   the keycode or running a second set of toolbar bindings. */
+static void toolbar_key251(Widget w,XtPointer target,XEvent *event,Boolean *dispatch) {
+    XEvent copy;
+    Window parent=(Window)target;
+    (void)w;
+    if(event->type!=KeyPress && event->type!=KeyRelease) return;
+    *dispatch=False;
+    copy=*event;
+    copy.xkey.window=parent;
+    if(!XTranslateCoordinates(display,event->xkey.root,parent,event->xkey.x_root,
+                              event->xkey.y_root,&copy.xkey.x,&copy.xkey.y,&copy.xkey.subwindow)
+       || !XSendEvent(display,parent,False,event->type==KeyPress?KeyPressMask:KeyReleaseMask,&copy))
+        fprintf(stderr,"Motif toolbar keyboard routing failed\n");
+    XFlush(display);
+}
+static void toolbar_keys251(Widget board,Widget shell,Window parent) {
+    XtInsertEventHandler(board,KeyPressMask|KeyReleaseMask,False,toolbar_key251,(XtPointer)parent,XtListHead);
+    XtInsertEventHandler(shell,KeyPressMask|KeyReleaseMask,False,toolbar_key251,(XtPointer)parent,XtListHead);
+}
 static void panel_pointer251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
     (void)data;
     (void)dispatch;
@@ -247,18 +268,12 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     XMoveResizeWindow(display,XtWindow(shell),x,y,width,menuHeight);
     XtVaSetValues(toolbar,XtNwidth,width,XtNheight,height,NULL);
     if(!XtIsRealized(toolbar)) {
+        toolbar_keys251(tools,toolbar,parent);
         XtRealizeWidget(toolbar);
         XReparentWindow(display,XtWindow(toolbar),parent,x,y+menuHeight);
     }
     position_tools251(&layout);
     XMoveResizeWindow(display,XtWindow(toolbar),x,y+menuHeight,width,height);
-    /* XtManageChildren installs gadget handlers on the bulletin board.
-       Set the passive keyboard masks only after that final selection.
-       The menu and its pulldowns keep their own bindings. */
-    if(!pass_editor_keys251(tools) || !pass_editor_keys251(toolbar)) {
-        fprintf(stderr,"Motif toolbar keyboard routing failed\n");
-        return 0;
-    }
     XtMapWidget(shell);
     XtMapWidget(toolbar);
     fprintf(stderr,"toolbar y=%d height=%d menu=%d\n",y+menuHeight,height,menuHeight);
@@ -406,7 +421,6 @@ void *native_strip(void **box) {
 }
 int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int height) {
     struct toolbar_layout251 layout;
-    Boolean initial=!XtIsRealized(shell);
     int w;
     if(height<40 || width<80) {
         if(XtIsRealized(shell)) XtUnmapWidget(shell);
@@ -422,15 +436,12 @@ int native_dock(Widget shell,Widget box,Window parent,int x,int y,int width,int 
     XtVaSetValues(shell,XtNwidth,w,XtNheight,height,NULL);
     if(!XtIsRealized(shell)) {
         if(tracePointer251) trace_panel251(box);
+        toolbar_keys251(box,shell,parent);
         XtRealizeWidget(shell);
         XReparentWindow(display,XtWindow(shell),parent,x,y);
     }
     position_tools251(&layout);
     XMoveResizeWindow(display,XtWindow(shell),x,y,w,height);
-    if(initial && (!pass_editor_keys251(box) || !pass_editor_keys251(shell))) {
-        fprintf(stderr,"Motif drawing toolbar keyboard routing failed\n");
-        return -1;
-    }
     XtMapWidget(shell);
     XFlush(display);
     return w;

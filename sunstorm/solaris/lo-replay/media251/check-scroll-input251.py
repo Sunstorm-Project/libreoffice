@@ -28,7 +28,10 @@ for block, targets in [
         (panel.split('int native_dock(',1)[1], ('box','shell')),
         (strip.split('XtRealizeWidget(k->shell)',1)[1], ('k->button','k->shell'))]:
     if 'tools' in targets or 'box' in targets:
-        setup=block.split('XtMapWidget(shell)',1)[0].split('position_tools251(&layout);',1)[1]
+        setup=block.split('XtRealizeWidget('+targets[1]+')',1)[0]
+        if setup.count('toolbar_keys251('+','.join(targets)+',parent)')!=1:
+            raise ValueError('review toolbar key routing')
+        continue
     else:
         setup=block.split('XReparentWindow(',1)[0]
     for target in targets:
@@ -38,7 +41,8 @@ for block, targets in [
         raise ValueError('menu keyboard navigation belongs to Motif')
 code = r"""
 #include <assert.h>
-typedef int Widget, Window;
+typedef int Widget;
+typedef unsigned long Window;
 enum {KeyPressMask=1, KeyReleaseMask=2, CWEventMask=16, CWDontPropagate=32};
 typedef struct { long your_event_mask, do_not_propagate_mask; } XWindowAttributes;
 typedef struct { long event_mask, do_not_propagate_mask; } XSetWindowAttributes;
@@ -59,7 +63,36 @@ static void XChangeWindowAttributes(int d,Window w,int mask,XSetWindowAttributes
     ++writes;
 }
 """ + native[start:end] + r"""
+#include <stdio.h>
+typedef void *XtPointer;
+typedef int Boolean;
+enum {False=0, KeyPress=2, KeyRelease=3};
+typedef struct { int window,root,x_root,y_root,x,y; Window subwindow; int state,keycode,time; } Key;
+typedef struct { int type; Key xkey; } XEvent;
+static int sent;
+static int XTranslateCoordinates(int d,int root,int parent,int x,int y,int* a,int* b,Window* child){
+    assert(d==42 && root==7 && parent==13);
+    *a=x-10; *b=y-20; *child=16; return 1;
+}
+static int XSendEvent(int d,int parent,int propagate,int mask,XEvent* e){
+    assert(d==42 && parent==13 && !propagate);
+    assert(mask==(e->type==KeyPress?KeyPressMask:KeyReleaseMask));
+    Key k=e->xkey;
+    assert(k.window==13 && k.subwindow==16 && k.x==5 && k.y==8);
+    assert(k.state==9 && k.keycode==42 && k.time==123);
+    ++sent;
+    return 1;
+}
+static void XFlush(int d){assert(d==42);}
+""" + panel[panel.index('static void toolbar_key251('):panel.index('static void toolbar_keys251(')] + r"""
 int main(void) {
+    for(int i=2;i<=4;i++){
+        XEvent event={i,{16,7,15,28,0,0,0,9,42,123}};
+        Boolean dispatch=1;
+        toolbar_key251(1,(XtPointer)13,&event,&dispatch);
+        assert(event.xkey.window==16 && dispatch==(i==4));
+    }
+    assert(sent==2);
     assert(!pass_editor_keys251(2) && writes==0);
     for(subscribed=0;subscribed<256;++subscribed)
         for(blocked=0;blocked<256;++blocked)

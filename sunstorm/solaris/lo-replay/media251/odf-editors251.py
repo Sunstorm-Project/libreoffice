@@ -12,12 +12,13 @@ here = Path(__file__).resolve().parent
 ops = runpy.run_path(str(here.parent/'odf-services.py'))
 types = runpy.run_path(str(here/'type-desktop251.py'))
 streams = runpy.run_path(str(here/'calc-streams251.py'))
+grid = runpy.run_path(str(here/'calc-grid251.py'))
 tables = runpy.run_path(str(here/'writer-streams251.py'))
 reader = 'sc/source/filter/xml/xmlimprt'
 writer = 'sc/source/filter/xml/xmlexprt'
 units = {module: (module+'/source/filter/xml/'+stem,)
          for module, (_, _, stem, _, _) in ops['editors'].items()}
-units['sc'] += (reader,writer)
+units['sc'] += (reader,writer,grid['stem'])
 units['sw'] += tuple(tables['units'])
 typing = runpy.run_path(str(here/'writer-input251.py'))
 units['sw'] += tuple(typing['controls'])
@@ -34,6 +35,8 @@ fixed = Path('/tmp/import249.RoippDLr/fixed')
 
 
 def original(private, stem):
+    if stem == grid['stem']:
+        return models['lengths']/'trial'/(stem+'.o')
     if stem == typing['keyboard']:
         return models['settings']/'candidate4/objects'/(stem+'.o')
     if stem in typing['glossaries']:
@@ -89,10 +92,11 @@ def compile_editors(output, private):
             with target.open('x') as stream:
                 stream.write(text)
 
-    path = Path(proofing['stem']+'.cxx')
-    (output/'changed'/path).parent.mkdir(parents=True,exist_ok=True)
-    with (output/'changed'/path).open('x') as stream:
-        stream.write(proofing['transform']((src/path).read_text()))
+    for adapter in (proofing,grid):
+        path = Path(adapter['stem']+'.cxx')
+        (output/'changed'/path).parent.mkdir(parents=True,exist_ok=True)
+        with (output/'changed'/path).open('x') as stream:
+            stream.write(adapter['transform']((src/path).read_text()))
 
     for path,text in tables['generate'](src).items():
         with (output/'changed'/path).open('x') as stream:
@@ -128,10 +132,12 @@ def compile_editors(output, private):
     def compile_pair(stem):
         module = stem.split('/')[0]
         split = stem in properties['split'] or stem in models['inputs'] or module=='sd' or stem in (
-            reader,writer,'sw/source/filter/xml/xmlimp',typing['keyboard'])
+            reader,writer,grid['stem'],'sw/source/filter/xml/xmlimp',typing['keyboard'])
         unit = (stem, None, 'stock+split' if split else 'stock')
         prior = original(private,stem)
         hashes = [sha256(prior.read_bytes()).hexdigest()]
+        if stem==grid['stem'] and hashes[0]!=grid['control']:
+            raise ValueError('review split Calc grid input')
         if stem in properties['controls'] and hashes[0]!=properties['controls'][stem]:
             raise ValueError(('review property object',stem))
         if stem in typing['controls'] and hashes[0]!=typing['controls'][stem]:
@@ -143,13 +149,13 @@ def compile_editors(output, private):
         for mode in ['control','trial']:
             new = output/mode/(stem+'.o')
             new.parent.mkdir(parents=True,exist_ok=True)
-            stock = stem in typing['controls'] or stem in (reader,item_reader,proofing['stem'],models['writer'])
+            stock = stem in typing['controls'] or stem in (reader,item_reader,proofing['stem'],models['writer'],grid['stem'])
             overlay = None if stock else private/'normal'
             flags = types['command'](table,src,build,None,unit,new,overlay)
             if stem == typing['keyboard']:
                 flags[1:1] = ['-I'+str(models['settings']/'candidate/sw/inc'),
                               '-I'+str((src/stem).parent)]
-            if stem in models['inputs']:
+            if stem in models['inputs'] or stem==grid['stem']:
                 flags.insert(1,'-I'+str(models['lengths']/'patched/include'))
                 if stem == models['writer']:
                     flags[2:2] = ['-I'+str(models['settings']/'candidate/sw/inc'),
@@ -164,7 +170,7 @@ def compile_editors(output, private):
                 # Only the XML units use the inline cached-table visitors.
                 # Model sources also include the original header indirectly
                 # via sibling headers such as sc/inc/optuno.hxx.
-                if stem not in models['inputs'] and stem not in typing['controls'] and stem not in properties['controls']:
+                if stem!=grid['stem'] and stem not in models['inputs'] and stem not in typing['controls'] and stem not in properties['controls']:
                     flags.insert(1,'-I'+str(changed/module/'inc'))
             subprocess.run(flags,check=True,cwd=src)
             hashes.append(sha256(new.read_bytes()).hexdigest())
