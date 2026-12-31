@@ -31892,3 +31892,33 @@ Manager. A 15-second wait alone did not restore focus in Calc. Park the
 pointer above the terminal before closing the editor and still verify
 focus before sending input. These setup checks alone do not demonstrate
 reversal. Use separate new directories for each attempt.
+
+### 736 paired controls and CDE completion of the integrated batch
+
+With the pointer parked over the test terminal before Alt+F4 and the
+focus check still enforced, Writer verified 24 setup and reversal actions
+across 19 paragraphs. Calc verified 12 across 11 rows. The second saves
+retained the companion rows and guards, and both returned byte-identical
+documents after reopen. The setup-only failures remain in the raw logs.
+
+Use exercise-front-panel251.py --workspace-three from the mounted
+test terminal. Pass its output directory to exercise-chooser251.py
+--restored in the same guest with a separate output directory. Early
+workspace pointer misses stopped before activation. On a miss the updated
+driver repeats motion only. Each editor subsequently passed at least two
+drawer launch, edit, minimize, desktop icon and restore cycles. Each
+opened and cancelled Open and Save twice after restore, retaining its
+fixture. This does not test selecting a file or accepting a save from
+the chooser. Four Writer captures differed from the verified clean
+restore only at the 34 black pixels of the 2x17 caret at (294,237).
+The paired check accepted these and rejected changed pixels inside and
+outside the caret. A fresh Writer run then completed both cycles.
+
+The package ledger retained 150 observations across 33 occurrences,
+excluding one identical Draw insertion event. It includes 112 effects,
+14 cancellations, four disabled checks, 16 blocked Writer setup actions
+and four failed Calc setup actions from the initial verifier trials.
+All 193 native toolbar occurrences were located. 13 Writer, six Calc and
+eight Draw toolbar occurrences have recorded effects on this package.
+Other packages have separate evidence. This is partial coverage. All
+736 test guests were closed and their disposable overlays removed.
