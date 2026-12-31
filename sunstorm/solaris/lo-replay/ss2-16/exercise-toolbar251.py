@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Exercise real Motif buttons on a new disposable SS2 document."""
+import argparse
+import json
+import io
+import re
+import subprocess
+import csv
+from pathlib import Path
+import runpy
+import time
+
+here = Path(__file__).resolve().parent
+desktop = runpy.run_path(str(here/'exercise-controls251.py'))
+words = desktop['words']
+locate = runpy.run_path(str(here/'live-toolbar251.py'))['locate']
+Evidence = runpy.run_path(str(here/'control-results251.py'))['Evidence']
+
+
+def locate_word(frame,label):
+    buf=io.BytesIO()
+    frame.resize((frame.width*2,frame.height*2)).save(buf,format='PNG')
+    result=subprocess.run(['tesseract','stdin','stdout','--psm','11','tsv'],
+                          input=buf.getvalue(),stdout=subprocess.PIPE,check=True)
+    rows=csv.DictReader(result.stdout.decode().splitlines(),delimiter='\t',quoting=csv.QUOTE_NONE)
+    row,=[r for r in rows if r['text']==label and float(r['conf'])>=75]
+    return tuple((2*int(row[a])+int(row[b]))//4 for a,b in [('left','width'),('top','height')])
+
+
+class Toolbar(desktop['Desktop']):
+    def scan(self, name):
+        # Park the cursor clear of both toolbars before pixel comparisons.
+        self.position(157,217)
+        frame = self.editor(name)
+        rows = list(locate(frame,self.icons,self.app))
+        (self.folder/(name+'.json')).write_text(json.dumps(rows,indent=2))
+        return frame,rows
+
+    def exercise(self, bar, command, case, expected, observe):
+        source = f'modules/s{self.app}/toolbar/{bar}.xml'
+        entry = self.evidence.resolve(source, command, 'native')
+        before,rows = self.scan(case+'-before')
+        outcome = 'blocked'
+        observed = 'no activation'
+        try:
+            row, = [r for r in rows if r['source']==source and r['command']==command]
+            center, = row['centers']
+            self.click(*center)
+            outcome = 'failed'
+            time.sleep(2)
+            observed = observe(before)
+            if observed!=expected:
+                raise ValueError((case,expected,observed))
+            outcome = 'effect'
+        except Exception as error:
+            observed = str(error)
+            raise
+        finally:
+            self.shot(case+'-after')
+            self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',outcome)
+
+    def history_menu(self, cmd, case, expected, observe):
+        entry=self.evidence.resolve(f'modules/s{self.app}/menubar/menubar.xml','.uno:'+cmd)
+        if entry['parents']!=['.uno:EditMenu']:
+            raise ValueError('wrong menu parent')
+        before=self.editor(case+'-before')
+        outcome,observed='blocked','Edit did not open'
+        try:
+            self.click(72,41)
+            time.sleep(1)
+            menu=self.shot(case+'-menu')
+            # Only choose the labeled entry in the posted Edit submenu.
+            x,y=locate_word(menu.crop((51,54,405,154)),cmd)
+            if x>120:
+                raise ValueError('unexpected Edit row')
+            self.send(f'mouse_move {x+51-72} {y+54-41}')
+            outcome='failed'
+            try:
+                self.send('mouse_button 1')
+            finally:
+                self.send('mouse_button 0',2)
+            observed=observe(before)
+            if observed!=expected:
+                raise ValueError((case,expected,observed))
+            outcome='effect'
+        except Exception as error:
+            observed=str(error)
+            raise
+        finally:
+            self.shot(case+'-after')
+            self.evidence.record(entry,case,expected,observed,case+'-before.png',case+'-after.png',outcome)
+
+    def history(self, undo, redo, observe):
+        for control in ('toolbar','menu'):
+            for run in (1,2):
+                for cmd,want in [('Undo',undo),('Redo',redo)]:
+                    case=control+cmd+str(run)
+                    if control=='toolbar':
+                        self.exercise('standardbar','.uno:'+cmd,case,want,observe)
+                    else:
+                        self.history_menu(cmd,case,want,observe)
+
+    def drag(self, x, y, dx, dy, release=(0,0)):
+        self.position(x,y)
+        try:
+            self.send('mouse_button 1')
+            # Send motion in bounded relative steps on the unaccelerated Sun mouse.
+            steps = max(abs(dx),abs(dy))//40 + 1
+            for i in range(steps):
+                a = (i+1)*dx//steps-i*dx//steps
+                b = (i+1)*dy//steps-i*dy//steps
+                self.send(f'mouse_move {a} {b}')
+            if release!=(0,0):
+                self.send(f'mouse_move {release[0]} {release[1]}')
+        finally:
+            self.send('mouse_button 0',1)
+
+    def cell(self, name):
+        frame = self.editor(name)
+        return words(frame,(76,151,117,165)).strip().replace(' ','')
+
+    def calc(self):
+        super().calc()
+        self.send('sendkey up',1)
+        self.editor('reselect')
+        self.drag(132,119,-42,0,(-18,45))
+        for key in '987':
+            self.send('sendkey '+key)
+        self.send('sendkey ret',2)
+        if self.cell('replaced')!='987':
+            raise ValueError('formula selection did not replace 12345 with 987')
+        self.history('12345','987',lambda before:self.cell('A1-check'))
+
+    def writer(self):
+        # Check the reported failure before preparing a history fixture.
+        for run in (1,2):
+            case = 'color'+str(run)
+            def dialog(before):
+                for i in range(12):
+                    shot = self.shot(case+'-dialog')
+                    text = words(shot,(45,45,1107,850))
+                    if re.search(r'\bCharacter\b',text,re.I) and re.search(r'\bCancel\b',text,re.I):
+                        return 'Character dialog with Cancel'
+                    time.sleep(2)
+                return 'missing Character dialog'
+            self.exercise('textobjectbar','.uno:Color',case,'Character dialog with Cancel',dialog)
+            entry = self.evidence.resolve('modules/swriter/ui/characterproperties.ui','','cancel')
+            before = self.shot(case+'-cancel')
+            outcome,observed = 'blocked','no Cancel'
+            try:
+                x,y = locate_word(before,'Cancel')
+                self.position(x,y)
+                outcome='failed'
+                try:
+                    self.send('mouse_button 1')
+                finally:
+                    self.send('mouse_button 0',2)
+                closed=self.editor(case+'-closed')
+                region=(260,226,860,740)
+                if closed.crop(region).getextrema()!=((255,255),)*3:
+                    raise ValueError('document area changed or dialog still present')
+                observed='returned to empty page'
+                outcome='cancelled'
+            except Exception as error:
+                observed=str(error)
+                raise
+            finally:
+                self.shot(case+'-dismissed')
+                self.evidence.record(entry,case,'returned to empty page',observed,
+                                     case+'-cancel.png',case+'-dismissed.png',outcome)
+        self.position(157,217)
+        for key in '12345':
+            self.send('sendkey '+key)
+        time.sleep(2)
+        def text(before):
+            frame=self.editor('text-check')
+            region=frame.crop((260,222,392,247))
+            if region.getextrema()==((255,255),)*3:
+                return 'empty'
+            return words(frame,(252,220,400,252)).strip().replace(' ','') or 'unreadable'
+        if text(None)!='12345':
+            raise ValueError('expected typed Writer text')
+        self.history('empty','12345',text)
+
+    def draw(self):
+        region = (570,380,680,456)
+        def pixels(frame):
+            return frame.crop(region).tobytes()
+        original = pixels(self.editor('blank'))
+        if original!=b'\xff'*len(original):
+            raise ValueError('expected blank page interior')
+        def rectangle(before):
+            self.editor('selected-tool')
+            self.drag(540,350,170,136)
+            self.send('sendkey esc',1)
+            self.position(157,217)
+            result = self.editor('drawn')
+            self.fill = pixels(result)
+            if self.fill==original or self.fill!=self.fill[:3]*(len(original)//3):
+                return 'missing or nonuniform rectangle fill'
+            for x,y in [(515,408),(738,408),(600,325),(600,514)]:
+                if result.getpixel((x,y))!=before.getpixel((x,y)):
+                    return 'changed outside expected shape'
+            return 'filled rectangle'
+        self.exercise('toolbar','.uno:BasicShapes.rectangle','rectangle','filled rectangle',rectangle)
+        def state(before):
+            result = pixels(self.editor('shape-check'))
+            return 'blank' if result==original else 'filled rectangle' if result==self.fill else 'other'
+        self.history('blank','filled rectangle',state)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('vm',type=Path)
+    parser.add_argument('app',choices=('writer','calc','draw'))
+    for key in ('output','icons','inventory','receipt'):
+        parser.add_argument(key,type=Path)
+    args=parser.parse_args()
+    desk=Toolbar(args.vm,args.app,args.output)
+    with desk.monitor:
+        desk.evidence=Evidence(args.output,args.inventory,args.vm,args.app,args.receipt)
+        desk.icons=args.icons
+        getattr(desk,args.app)()
