@@ -6,6 +6,7 @@ click gets its own target. Credit only after the saved file survives a
 second open/close and the target's direct formatting has been checked.
 """
 import argparse
+from datetime import date,timedelta
 from hashlib import sha256
 import io
 import json
@@ -18,7 +19,7 @@ from zipfile import ZipFile
 
 docs=runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
 tools=docs['tools']
-ns=docs['ns']
+ns=dict(docs['ns'],number='urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0')
 common={
     'Bold':('fo:font-weight','bold'),
     'Italic':('fo:font-style','italic'),
@@ -26,13 +27,20 @@ common={
 }
 cases={
     'writer':dict(common,Strikeout=('style:text-line-through-style','solid'),
+                  SuperScript=('style:text-position','super'),
+                  SubScript=('style:text-position','sub'),
                   CenterPara=('fo:text-align','center'),EndPara=('fo:text-align','end'),
                   JustifyPara=('fo:text-align','justify')),
     'calc':dict(common,AlignLeft=('fo:text-align','start'),
                 AlignHorizontalCenter=('fo:text-align','center'),
+                AlignRight=('fo:text-align','end'),
                 AlignTop=('style:vertical-align','top'),
                 AlignVCenter=('style:vertical-align','middle'),
-                WrapText=('fo:wrap-option','wrap')),
+                AlignBottom=('style:vertical-align','bottom'),
+                WrapText=('fo:wrap-option','wrap'),
+                NumberFormatCurrency=('number:currency-style','currency'),
+                NumberFormatPercent=('number:percentage-style','percentage'),
+                NumberFormatDate=('number:date-style','date')),
 }
 bars={'writer':'textobjectbar','calc':'formatobjectbar'}
 
@@ -46,6 +54,44 @@ def plan(app):
     return [None,*cases[app],None,*cases[app],None]
 
 
+def number_formats(root):
+    formats={}
+    for style in root.find('office:automatic-styles',ns):
+        if not style.tag.startswith('{'+ns['number']+'}'):
+            continue
+        name=style.attrib[key('style:name')]
+        if name in formats:
+            raise ValueError(('ambiguous number format',name))
+        formats[name]=style
+    return formats
+
+
+def verify_number(cell,i,style):
+    kind=cell.get(key('office:value-type'))
+    if kind=='date':
+        # The blank fixture uses Calc's standard null date.
+        expected=(date(1899,12,30)+timedelta(days=301+i)).isoformat()
+        if cell.get(key('office:date-value'))!=expected:
+            raise ValueError(('date changed the underlying serial',i))
+    elif kind not in ('float','percentage','currency') or cell.get(key('office:value'))!=str(301+i):
+        raise ValueError(('unexpected numeric value',i))
+    if kind=='float':
+        if style is not None and style.tag in {key(p) for p,_ in cases['calc'].values() if p.startswith('number:')}:
+            raise ValueError(('format/type disagreement',i))
+        return {}
+    required={'currency':('currency-symbol','number'),'percentage':('number',),
+              'date':('day','month','year')}[kind]
+    if (style is None or style.tag!=key('number:'+kind+'-style')
+            or any(style.find('number:'+part,ns) is None for part in required)):
+        raise ValueError(('missing or inconsistent numeric style',i))
+    if kind=='percentage' and '%' not in ''.join(style.itertext()):
+        raise ValueError(('missing percentage sign',i))
+    if kind=='currency' and (not cell.get(key('office:currency'))
+                             or not style.findtext('number:currency-symbol',namespaces=ns)):
+        raise ValueError(('missing currency',i))
+    return {style.tag:kind}
+
+
 def read_styles(app,data):
     with ZipFile(io.BytesIO(data)) as archive:
         mime='text' if app=='writer' else 'spreadsheet'
@@ -54,6 +100,8 @@ def read_styles(app,data):
             raise ValueError('invalid format fixture')
         root=ET.fromstring(archive.read('content.xml'))
     styles={}
+    formats=number_formats(root)
+    links={}
     for style in root.findall('office:automatic-styles/style:style',ns):
         name=(style.get(key('style:family')),style.get(key('style:name')))
         if name in styles:
@@ -63,6 +111,7 @@ def read_styles(app,data):
             if child.tag in map(key,('style:text-properties','style:paragraph-properties',
                                      'style:table-cell-properties')):
                 props.update(child.attrib)
+        links[name]=style.get(key('style:data-style-name'))
         styles[name]=props
     def properties(element,family,attr):
         return styles.get((family,element.get(key(attr))),{})
@@ -79,6 +128,9 @@ def read_styles(app,data):
                 if len(p)!=1 or p[0].tag!=key('text:span') or len(p[0]) or p[0].text!=label:
                     raise ValueError(('partial or mixed formatting',i))
                 props.update(properties(p[0],'text','text:style-name'))
+            pos=key('style:text-position')
+            if pos in props:
+                props[pos]=props[pos].split()[0]
             values.append(props)
     else:
         tables=root.findall('office:body/office:spreadsheet/table:table',ns)
@@ -88,11 +140,12 @@ def read_styles(app,data):
             cell=r.find('table:table-cell',ns)
             if (cell is None or r.get(key('table:number-rows-repeated'),'1')!='1'
                     or cell.get(key('table:number-columns-repeated'),'1')!='1'
-                    or cell.get(key('office:value-type'))!='float'
-                    or cell.get(key('office:value'))!=str(301+i)
                     or cell.get(key('table:formula')) is not None):
                 raise ValueError(('unexpected A column',i))
-            values.append(properties(cell,'table-cell','table:style-name'))
+            props=properties(cell,'table-cell','table:style-name').copy()
+            link=links.get(('table-cell',cell.get(key('table:style-name'))))
+            props.update(verify_number(cell,i,formats.get(link)))
+            values.append(props)
     if len(values)!=len(plan(app)):
         raise ValueError(('wrong row count',len(values)))
     return values

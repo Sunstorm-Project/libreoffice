@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Draw geometry and clipboard regressions in a disposable blank SS2 editor."""
 import argparse
+import json
 from hashlib import sha256
 import time
 from pathlib import Path
@@ -58,7 +59,28 @@ def disabled(frame,cmd):
     return sha256(frame.crop((68,y-8,103,y+9)).tobytes()).hexdigest()==expected
 
 
-class Shapes(tools['Toolbar']):
+class CanvasToolbar(tools['Toolbar']):
+    def await_shape(self,name,want):
+        # The preview can finish before the page. Never accept the preview
+        # alone, issue a second drag, or force an expose to complete a test.
+        start=time.monotonic()
+        attempt=0
+        while True:
+            tag=name if not attempt else name+'-'+str(attempt)
+            frame=self.editor(tag)
+            state=geometry(frame,want)
+            elapsed=time.monotonic()-start
+            with (self.folder/'draw-paint.jsonl').open('a') as out:
+                print(json.dumps(dict(frame=tag,elapsed=elapsed,want=want,state=state)),file=out)
+            if state==want:
+                return state
+            if elapsed>=10:
+                raise ValueError((name,'canvas did not settle',want,state))
+            time.sleep(.25)
+            attempt+=1
+
+
+class Shapes(CanvasToolbar):
     def disabled_history(self,cmd,case):
         entry=self.evidence.resolve('modules/sdraw/menubar/menubar.xml','.uno:'+cmd)
         self.position(157,217)
@@ -105,13 +127,13 @@ class Shapes(tools['Toolbar']):
             self.drag(540,350,170,136)
             self.send('sendkey esc',1)
             self.position(157,217)
-            return geometry(self.editor(name+'-result'),name)
+            return self.await_shape(name+'-result',name)
         self.exercise('toolbar','.uno:'+command,name,name,observe)
 
     def verify(self, name, kind):
         self.send('sendkey esc',1)
         self.position(157,217)
-        return geometry(self.editor(name),kind)
+        return self.await_shape(name,kind)
 
     def run_shapes(self):
         # A newly mapped CDE frame can recenter the pointer over the page.
@@ -123,7 +145,11 @@ class Shapes(tools['Toolbar']):
             self.shape(name,command)
             self.disabled_history('Redo',name+'-no-redo')
             self.exercise('standardbar','.uno:Undo',name+'-undo','empty',
-                          lambda before:self.verify(name+'-removed',name))
+                          lambda before:self.verify(name+'-removed','empty'))
+            self.edit_menu('Redo',name+'-menu-redo',name,
+                           lambda before:self.verify(name+'-redrawn',name))
+            self.edit_menu('Undo',name+'-menu-undo','empty',
+                           lambda before:self.verify(name+'-erased','empty'))
             self.disabled_history('Undo',name+'-no-undo')
         self.shape('rectangle','BasicShapes.rectangle')
         # A uniquely identified selection is required before manipulating it.
@@ -132,12 +158,12 @@ class Shapes(tools['Toolbar']):
             self.click(625,415)
             self.position(157,217)
             selected=self.editor(case+'-selected')
-            with Image.open(self.folder/'rectangle-result.png') as plain:
+            with Image.open(self.folder/'rectangle-after.png') as plain:
                 change=ImageChops.difference(plain.crop(page),selected.crop(page)).getbbox()
             if not change or change[2]-change[0]<145 or change[3]-change[1]<110:
                 raise ValueError('selection handles were not observed')
             self.clipboard_action('Cut',case+'-cut','empty',
-                          lambda before:self.verify(case+'-absent','rectangle'))
+                          lambda before:self.verify(case+'-absent','empty'))
             self.clipboard_action('Paste',case+'-paste','rectangle',
                           lambda before:self.verify(case+'-restored','rectangle'))
 

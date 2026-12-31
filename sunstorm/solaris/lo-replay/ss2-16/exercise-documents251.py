@@ -18,8 +18,9 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 here=Path(__file__).resolve().parent
-tools=runpy.run_path(str(here/'exercise-toolbar251.py'))
-shape=runpy.run_path(str(here/'exercise-shapes251.py'))['geometry']
+shapes=runpy.run_path(str(here/'exercise-shapes251.py'))
+tools=shapes['tools']
+shape=shapes['geometry']
 words=tools['words']
 exts={'writer':'odt','calc':'ods','draw':'odg'}
 ns={name:'urn:oasis:names:tc:opendocument:xmlns:'+suffix+':1.0'
@@ -85,7 +86,7 @@ def terminal(frame):
     return False
 
 
-class Documents(tools['Toolbar']):
+class Documents(shapes['CanvasToolbar']):
     toolbar_keys=False
     grid_trace=False
 
@@ -213,25 +214,6 @@ class Documents(tools['Toolbar']):
                 raise ValueError(('unexpected Calc rendering',cells))
             return '21 and formula 42'
         return shape(frame,'rectangle')
-
-    def await_shape(self,name,want):
-        # The preview can finish before the page. Never accept the preview
-        # alone, issue a second drag, or force an expose to complete a test.
-        start=time.monotonic()
-        attempt=0
-        while True:
-            tag=name if not attempt else name+'-'+str(attempt)
-            frame=self.editor(tag)
-            state=self.show_content(frame)
-            elapsed=time.monotonic()-start
-            with (self.folder/'draw-paint.jsonl').open('a') as out:
-                print(json.dumps(dict(frame=tag,elapsed=elapsed,want=want,state=state)),file=out)
-            if state==want:
-                return state
-            if elapsed>=10:
-                raise ValueError((name,'canvas did not settle',want,state))
-            time.sleep(.25)
-            attempt+=1
 
     def edit(self):
         if self.app=='draw':

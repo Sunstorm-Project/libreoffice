@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise the formatting oracle against generated XML, never guest credit."""
 from contextlib import redirect_stdout,redirect_stderr
+from datetime import date,timedelta
 from io import BytesIO,StringIO
 from pathlib import Path
 import runpy
@@ -60,7 +61,30 @@ def fixture(app,change=''):
         item.set(key(('text' if writer else 'table')+':style-name'),'s'+value)
         style=ET.SubElement(styles,key('style:style'),{
             key('style:family'):family,key('style:name'):'s'+value})
-        ET.SubElement(style,key('style:'+group+'-properties'),{key(prop):want})
+        if prop.startswith('number:'):
+            name='N'+value
+            style.set(key('style:data-style-name'),name)
+            fmt=ET.SubElement(styles,key(prop),{key('style:name'):name})
+            item.set(key('office:value-type'),want)
+            if want=='date':
+                del item.attrib[key('office:value')]
+                serial=int(value)+(change=='wrong date')
+                item.set(key('office:date-value'),(date(1899,12,30)+timedelta(days=serial)).isoformat())
+                for part in ('year','month','day'):
+                    ET.SubElement(fmt,key('number:'+part))
+            else:
+                ET.SubElement(fmt,key('number:number'))
+                if want=='currency':
+                    item.set(key('office:currency'),'USD')
+                    ET.SubElement(fmt,key('number:currency-symbol')).text='$'
+                    if change=='broken link':
+                        style.set(key('style:data-style-name'),'missing')
+                elif change!='missing percent':
+                    ET.SubElement(fmt,key('number:text')).text='%'
+        else:
+            if prop=='style:text-position':
+                want+=' 58%'
+            ET.SubElement(style,key('style:'+group+'-properties'),{key(prop):want})
     buf=BytesIO()
     with ZipFile(buf,'w') as out:
         out.writestr('content.xml',ET.tostring(root))
@@ -79,7 +103,8 @@ def rejected(fn,*args):
 for app in test['cases']:
     expected={i:[cmd] for i,cmd in enumerate(test['plan'](app)) if cmd}
     assert test['effects'](app,fixture(app))==expected
-    for change in ['leak','wrong value']+(['partial'] if app=='writer' else []):
+    for change in ['leak','wrong value']+(['partial'] if app=='writer' else
+                                           ['wrong date','broken link','missing percent']):
         rejected(test['effects'],app,fixture(app,change))
     assert test['effects'](app,fixture(app,'missing'))[1]==[]
     obj=object.__new__(ledger['Evidence'])
