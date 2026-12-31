@@ -34,6 +34,21 @@ for k in families:
             auto* tabs=model->find(u"tabcontrol"_ustr);
             if(tabs && tabs->type==u"GtkNotebook") return nullptr;
         }'''
+    elif k=='Container':
+        # WeldToolbarPopup requests its content by role. Some GtkPopover
+        # layouts name that same direct child box1/grid1 or omit its ID.
+        # Preserve its original ID and return the very same native part.
+        optional='''
+        if(!p && model->popup && id==u"container") {
+            auto* root=model->find(model->dialogId);
+            if(root && root->type==u"GtkPopover") {
+                for(auto& child:model->parts) {
+                    if(child.logicalParent!=root) continue;
+                    if(p) fail251(model->file,id,"ambiguous popover content");
+                    p=&child;
+                }
+            }
+        }'''
     elif k=='Widget':
         # Align only tab pages which supply a main grid (sfx2/tabdlg.cxx).
         optional='\n        if(!p && id==u"maingrid") return nullptr;'

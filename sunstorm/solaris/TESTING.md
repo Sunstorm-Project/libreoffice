@@ -31101,3 +31101,36 @@ fixture and does not install or register an SVR4 package. Build 720 contains
 differ from 718 in executable code only in soffice.bin and the X11/Motif
 plugin. Host assembly, provider, ABI, launcher and CDE registration checks
 passed. Those results do not qualify GUI operations.
+
+### Build 720 CDE session and next input changes
+
+In a private Solaris 2.5.1 QEMU SS2 with 64 MiB, 8-bit X and a 4 MiB/s
+disk limit, run cde251/open.sh under ksh and restart the disposable session's
+workspace manager. Switch to a clear workspace before running
+exercise-front-panel251.py. Each of the three buttons launched its own
+editor. After editing, the script clicked the dtwm minimize button, checked
+the application-specific desktop icon separately from the Front Panel,
+double-clicked the icon and verified the restored content. Writer retained
+two paragraphs, Calc displayed 21 and 42, and Draw retained a rectangle.
+These checks did not test saving. Physical hardware is unverified.
+
+The Writer Color attempt passed the previous Area teardown point but
+aborted at weld_container("container") in svt/ui/linewindow.ui. The
+controller requests a standard content slot, while this popover names
+its sole direct child box1. The next builder resolves that role without
+renaming the part. The generated lookup passed the 44 installed popup
+fixtures and rejected duplicate, missing and wrong-type content.
+
+Calc's pointer failed to post Edit even on a fresh blank launch. Undo did
+not arm during the direct grid test. Ctrl+Z restored the original number
+after focusing the sheet. Alt+E then pointer Redo restored the replacement
+and logged the command. That observation does not qualify the toolbar.
+The menu trace matched 27 exact rows and showed one item promoted to a
+cascade at runtime (ObjectMenue). Keep kind changes separate from matches.
+
+The next plugin uses the same Xt VendorShell hierarchy for reparented
+panels, navigation controls, scrollbars and the embedded editor. This
+tests whether inconsistent Xt input routing accounts for the missing
+clicks. SST251_POINTER_TRACE=1 records queued button events at the Xt
+dispatcher. Compare with SST251_MENU_TRACE=1 activation records and the
+press and effect captures. No product fix is credited before replay.

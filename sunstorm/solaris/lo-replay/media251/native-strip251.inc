@@ -54,8 +54,7 @@ int sst251_strip_v1(void **handle,unsigned long parent,void *peer,strip_event251
     if(!k) {
         k=(struct strip_key251*)XtCalloc(1,sizeof(*k));
         k->peer=peer;k->send=send;
-        k->shell=XtVaAppCreateShell("navigation","Office",overrideShellWidgetClass,display,
-            XtNmappedWhenManaged,False,XtNwidth,width,XtNheight,height,NULL);
+        k->shell=embedded_shell251("navigation",width,height,False);
         k->button=XtVaCreateManagedWidget("button",xmPushButtonWidgetClass,k->shell,
             XmNtraversalOn,False,XmNhighlightThickness,0,XmNshadowThickness,1,
             XmNmarginWidth,0,XmNmarginHeight,0,XmNrecomputeSize,False,

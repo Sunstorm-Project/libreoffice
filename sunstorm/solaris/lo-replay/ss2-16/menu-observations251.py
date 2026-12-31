@@ -86,6 +86,13 @@ def reconcile(catalogue, app, log):
                     tree[child]=path
             state=('unresolved-parent' if parent is None else 'unlisted' if not matches
                    else 'ambiguous' if len(matches)>1 else 'offered')
+            # LO can attach a submenu at runtime to a menuitem such as
+            # ObjectMenue. Keep it distinct from a verified exact match.
+            if state=='unlisted':
+                other='item' if child else 'cascade'
+                matches=available.get((area,parent,other,row['token']),[])
+                if matches:
+                    state='kind-changed' if len(matches)==1 else 'ambiguous'
             yield dict(app=app,area=area,pane=sequence,kind=kind,state=state,
                        candidates=[m['control'] for m in matches],**row)
 

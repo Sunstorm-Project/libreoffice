@@ -52,8 +52,7 @@ int sst251_embedded_scroll_v1(void *key,const struct Scroll251 *s,int reverse,vo
     if(!item || item->key!=key) {
         item=(struct NativeScroll*)XtCalloc(1,sizeof(*item));
         item->next=*link; *link=item; item->key=key;
-        item->shell=XtVaAppCreateShell("scroll","Office",overrideShellWidgetClass,display,
-            XtNmappedWhenManaged,False,XtNwidth,s->w,XtNheight,s->h,NULL);
+        item->shell=embedded_shell251("scroll",s->w,s->h,False);
         item->bar=XtVaCreateManagedWidget("scrollbar",xmScrollBarWidgetClass,item->shell,
             XmNorientation,s->horizontal?XmHORIZONTAL:XmVERTICAL,
             XmNtraversalOn,False,XmNhighlightThickness,0,NULL);

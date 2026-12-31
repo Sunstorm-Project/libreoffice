@@ -267,9 +267,7 @@ int sst251_embedded_canvas_v3(void **slot,unsigned long parent,struct canvas251 
         Widget child;
         /* XmImMbLookupString needs Motif's VendorShell extension even
            when the canvas is reparented into an existing X window. */
-        shell=XtVaAppCreateShell("embedded","Office",topLevelShellWidgetClass,display,
-            XtNoverrideRedirect,True,XtNmappedWhenManaged,False,
-            XtNwidth,width,XtNheight,height,NULL);
+        shell=embedded_shell251("embedded",width,height,False);
         c->width=width;c->height=height;
         child=make_canvas251(shell,c);
         XtRealizeWidget(shell);

@@ -15,9 +15,19 @@
 static Display *display;
 #include "icon-pixmap251.h"
 #include "native-cde-icon251.inc"
+/* Reparenting an X window does not change its Xt widget hierarchy.
+   Keep every interactive embedded root on the same VendorShell path as
+   Calc's editor, including its Motif input-method and grab handling.
+   Override redirection still keeps dtwm from framing embedded controls. */
+static Widget embedded_shell251(const char *name,int width,int height,Boolean resize) {
+    return XtVaAppCreateShell(name,"Office",topLevelShellWidgetClass,display,
+        XtNoverrideRedirect,True,XtNallowShellResize,resize,
+        XtNmappedWhenManaged,False,XtNwidth,width,XtNheight,height,NULL);
+}
 #include "native-scroll251.inc"
 static XtAppContext ctx;
 static int busy;
+static int tracePointer251;
 extern void native_activate(void *);
 extern void native_fill(void *,void *);
 extern void native_free(void *);
@@ -48,6 +58,16 @@ static void close_metrics251(void);
 int native_dispatch(int fd,void *unused) {
     if(!native_pending(fd,NULL)) return 0;
     busy=1;
+    if(tracePointer251 && XEventsQueued(display,QueuedAlready)>0) {
+        XEvent event;
+        XPeekEvent(display,&event);
+        if(event.type==ButtonPress || event.type==ButtonRelease) {
+            Widget w=XtWindowToWidget(display,event.xbutton.window);
+            fprintf(stderr,"pointer251 %s window=%lx widget=%s sensitive=%d button=%u state=%x\n",
+                    event.type==ButtonPress?"press":"release",event.xbutton.window,
+                    w?XtName(w):"unknown",w && XtIsSensitive(w),event.xbutton.button,event.xbutton.state);
+        }
+    }
     XtAppProcessEvent(ctx,XtIMXEvent);
     drain_menus251();
     busy=0;
@@ -60,6 +80,7 @@ int native_start(void) {
     static char name[]="soffice";
     char *argv[]={name,NULL};
     int argc=1;
+    tracePointer251=getenv("SST251_POINTER_TRACE")!=NULL;
     XtToolkitInitialize();
     ctx=XtCreateApplicationContext();
     display=XtOpenDisplay(ctx,NULL,name,"Office",NULL,0,&argc,argv);
@@ -79,8 +100,7 @@ void native_stop(void) {
     ctx=NULL;
 }
 void *native_create(unsigned width,void **menu,void **tools) {
-    Widget shell=XtVaAppCreateShell("office","Office",overrideShellWidgetClass,display,
-        XtNallowShellResize,True,XtNmappedWhenManaged,False,XtNwidth,width,XtNheight,64,NULL);
+    Widget shell=embedded_shell251("office",width,64,True);
     Widget form=XtVaCreateManagedWidget("panel",xmFormWidgetClass,shell,NULL);
     *menu=XtVaCreateManagedWidget("menu",xmRowColumnWidgetClass,form,
         XmNrowColumnType,XmMENU_BAR,XmNtopAttachment,XmATTACH_FORM,
@@ -355,8 +375,7 @@ int native_focus(Widget menu, XKeyEvent *key) {
 }
 
 void *native_strip(void **box) {
-    Widget shell=XtVaAppCreateShell("drawing","Office",overrideShellWidgetClass,display,
-        XtNallowShellResize,True,XtNmappedWhenManaged,False,XtNwidth,32,XtNheight,400,NULL);
+    Widget shell=embedded_shell251("drawing",32,400,True);
     *box=XtVaCreateManagedWidget("drawingTools",xmBulletinBoardWidgetClass,shell,
         XmNresizePolicy,XmRESIZE_NONE,XmNmarginWidth,0,XmNmarginHeight,0,
         XmNshadowThickness,0,NULL);

@@ -32,6 +32,11 @@ rows=list(tool['reconcile'](inventory,'writer',sample.splitlines()))
 assert [r['state'] for r in rows]==['offered','offered','unlisted','ambiguous','unresolved-parent']
 assert rows[1]['candidates']==['file#2'] and not rows[1]['enabled'] and rows[2]['checked']
 assert all('outcome' not in r for r in rows)
+dynamic=sample.replace('2 0 41 0 0 0','2 0 41 0x6 0 0')
+changed=list(tool['reconcile'](inventory,'writer',dynamic.splitlines()))
+assert changed[1]['state']=='kind-changed' and changed[1]['kind']=='cascade'
+assert changed[1]['candidates']==['file#2'] and not changed[1]['enabled']
+assert not any('outcome' in r for r in changed)
 for broken in [sample[:-1],sample.replace('2 0 41','2 2 41'),sample.replace('end 2','end 1')]:
     try:
         list(tool['reconcile'](inventory,'writer',broken.splitlines()))
