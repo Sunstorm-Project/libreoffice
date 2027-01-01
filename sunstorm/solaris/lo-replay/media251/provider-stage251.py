@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 754. Same desktop and providers, editable selectors populated at posting.
+    ('1defe195930aac4bb42f67fae412c40baa2fee10312114cca7560c24789dae54',
+     '57ee8acba923db07d4e749e02d8e46300e9293e64f7a71eca0e69aac44e67fb4',
+     '326cf5cb8df891982e5c64f5e41376cd4b589230ee25e7ebeaf6ba17a36e23f3'):
+        'dbc74fc790125facefd1d3fbb4bae5ba74582212f0fdd98f36f227be76c3c212',
     # 752. Same desktop and providers, new Motif controls and menu dispatch.
     ('3cd2a226d346e57f326b71016d0df96790e5e8444250e6c0e3a809211d4ceb90',
      '57ee8acba923db07d4e749e02d8e46300e9293e64f7a71eca0e69aac44e67fb4',

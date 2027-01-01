@@ -89,7 +89,10 @@ approved[kit750] = {
 kit752 = '3cd2a226d346e57f326b71016d0df96790e5e8444250e6c0e3a809211d4ceb90'
 # Only the separately verified native plugin may differ from 750.
 approved[kit752] = dict(approved[kit750])
-writer_kits = {kit752, kit750, kit749,
+kit754 = '1defe195930aac4bb42f67fae412c40baa2fee10312114cca7560c24789dae54'
+# Only the separately verified native plugin may differ from 752.
+approved[kit754] = dict(approved[kit752])
+writer_kits = {kit754, kit752, kit750, kit749,
                '2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2',
                'e1bf0ead6af3a5630c6e23d88a219806ee8a5931540888959e3253a971bfcaec'}
 writer = 'libreoffice/program/libswlo.so'

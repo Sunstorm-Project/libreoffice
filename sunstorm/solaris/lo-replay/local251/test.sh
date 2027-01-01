@@ -10,7 +10,7 @@ u=$(cd "$here/../ss2-16" && pwd)
 cd "$u"
 lab="$root/work/ss2-lab"
 cwd="$root/assessment/lo-replay/ss2-16"
-icons="$root/work/lo-assembly/kit157/icons"
+icons="$root/work/lo-assembly/kit159/icons"
 [[ "$cache" == "$root/work/lo-runs/local251" && ( "$mode" == test || "$mode" == media ) ]]
 if [[ "$mode" == test ]]; then
     [[ -f "$lab/private/ss2-root" && ! -L "$lab/private/ss2-root" &&

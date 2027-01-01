@@ -32721,3 +32721,26 @@ Writer's Font page, checks unchanged contents, cancels Character, then
 edits, saves and reopens. This only credits cancellation for each field.
 The new routes passed scheduler simulation and archived locator checks.
 Live selector operation and actual choice changes are unverified.
+
+## 754 cross-build and active 751 desktop
+
+The 753 cross-build stopped at the Solaris 2.5.1 C headers, which did
+not declare snprintf for range captions. The 754 panel writes the bounded
+ordinal and two 22-byte labels directly. The host fixture covers a
+ten-digit ordinal and truncation. The sealed kit159 at c58495d56 passed
+the full SPARC cross-build and independent transfer review. Staging
+matched all four 3,261-file manifests outside the verified plugin and
+passed ABI and provider checks. All 35 host checks passed.
+
+The existing 751 SS2 Writer session returned 13/16 groups. All 12
+mnemonic sequences reached activation, and the saved and reopened
+styles passed. No opening-release marker appeared, so this does not
+demonstrate that the guard resolved the intermittent issue. Writer
+launched, minimized and restored via CDE. The chooser group then
+failed to identify Open. The captured dialog was nine pixels shorter
+than in 749 and the old driver looked for its title relative to the
+bottom. The updated locator verifies the actual top and bottom borders
+and checks each caption independently. Replay passed on all 18 previous
+chooser images and the new Open capture, and rejected a wrong verb
+and damaged titles, file labels or Cancel buttons. Keep that live
+failure and the Character and history failures in the 751 report.

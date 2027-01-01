@@ -24,11 +24,23 @@ def identify(frame, verb):
     if frame.size != (1152, 900) or verb not in ('Open', 'Save'):
         raise ValueError('unexpected chooser configuration')
     active = (178, 77, 122)
-    x = min(i for i in range(frame.width) if frame.getpixel((i,450)) == active)
-    y = max(i for i in range(frame.height) if frame.getpixel((x,i)) == active)
+    edges = [i for i in range(frame.width) if frame.getpixel((i,450)) == active]
+    if not edges or not edges[0] < 576 < edges[-1]:
+        raise ValueError('no centered active chooser')
+    x, right = edges[0], edges[-1]
+    border = [i for i in range(frame.height)
+              if frame.getpixel((x,i)) == frame.getpixel((right,i)) == active]
+    if not border or not border[0] < 450 < border[-1] or border[-1]-border[0] < 280:
+        raise ValueError('missing chooser frame')
+    # A change in the editable row metrics moves the top and bottom
+    # independently. Never derive the title from a fixed dialog height.
+    top, y = border[0], border[-1]
+    mid = (x+right)//2
+    title = words(frame,(mid-50,top+2,mid+50,top+21)).strip()
+    if title != ('Open' if verb == 'Open' else 'Save as'):
+        raise ValueError(('unexpected chooser title', title))
     for label, rect in [('File name:', (4,-248,85,-216)),
                         ('File type:', (4,-211,85,-180)),
-                        ('Open' if verb == 'Open' else 'Save as', (380,-483,480,-464)),
                         (verb, (10,-34,86,-4)), ('Cancel', (91,-34,179,-4))]:
         a,b,c,e = rect
         actual = words(frame, (x+a,y+b,x+c,y+e)).strip()
@@ -64,11 +76,12 @@ class Chooser(docs['Documents']):
             frame = self.shot(case+'-dialog')
             try:
                 self.cancel_at = identify(frame,verb)
-            except ValueError:
+            except ValueError as error:
+                last = error
                 time.sleep(1)
                 continue
             return verb + ' chooser with Cancel'
-        raise ValueError('no verified '+verb+' chooser')
+        raise ValueError('no verified '+verb+' chooser') from last
 
     def dismiss(self, case, verb, content):
         entry = self.evidence.resolve('fps/ui/explorerfiledialog.ui','','cancel')

@@ -196,3 +196,19 @@ if len(sys.argv)>4:
             assert choices['popup'](before,pane,50,41)[0]==50
             reject(choices['popup'],before,pane,119,41)
     print('Verified three Western arrows, damaged controls and native menu borders')
+
+if len(sys.argv)>4:
+    chooser=runpy.run_path(str(here/'exercise-chooser251.py'))['identify']
+    for app in ('writer','calc','draw'):
+        for name,action in [('open','Open'),('save','Save'),('save-as','Save')]:
+            for i in (1,2):
+                with Image.open(Path(sys.argv[3])/app/'choosers'/f'{name}{i}-dialog.png') as f:
+                    assert chooser(f,action)==(285,686)
+    with Image.open(Path(sys.argv[4])/'writer/choosers/open1-dialog.png') as f:
+        assert chooser(f,'Open')==(285,682)
+        reject(chooser,f,'Save')
+        for rect in [(530,229,630,248),(241,667,329,697),(154,453,235,485)]:
+            changed=f.copy()
+            changed.paste((174,178,195),rect)
+            reject(chooser,changed,'Open')
+    print('Verified CDE Open and Save titles at both captured dialog heights')

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Offline suite replay, incremental plugin build and SS2 suite runner for the 752 baseline."""
+"""Offline suite replay, incremental plugin build and SS2 suite runner for the 754 baseline."""
 import argparse
 import fcntl
 import hashlib
@@ -20,13 +20,13 @@ ss2 = here.parent/'ss2-16'
 root = Path.home()/'development/sunstorm'
 runs = root/'work/lo-runs'
 cache = runs/'local251'
-kit = root/'work/lo-assembly/kit157'
-archive = runs/'motif752/work/transfer.tar'
+kit = root/'work/lo-assembly/kit159'
+archive = runs/'motif754/work/transfer.tar'
 plugin = 'libvclplug_genlo.so'
-revision = '89186607da0dce371a13cc2acd1e25692e6184a7'
-original = '94ef97a71974ce06ba989f2155b5a640b4d3d5e625489ec39a0be5fa31583d8b'
-kit_hash = '3cd2a226d346e57f326b71016d0df96790e5e8444250e6c0e3a809211d4ceb90'
-transfer_hash = 'c3919ce978b1e5577bc8cbd38f72cbccc498a7d22f17eef1f7b27a28224a98c7'
+revision = 'c58495d56ad431126259390fa0f1d7a427ae2036'
+original = 'aea7068e2c6520d9c58357b2d765e010b417b1e5d53c1a1a64ac74d68d18021b'
+kit_hash = '1defe195930aac4bb42f67fae412c40baa2fee10312114cca7560c24789dae54'
+transfer_hash = 'c5dc4de8ce4389e385e4951bab62534daf8dbde769f1e69e956fb757cb72efb3'
 
 
 def digest(path):
@@ -120,7 +120,7 @@ def panel_build(tmp, key):
 
 
 def build(tmp, key, full=False):
-    bundle = runs/'motif752/providers/bundle'
+    bundle = runs/'motif754/providers/bundle'
     if full:
         if key['overlay']:
             raise ValueError('seal edited native sources in a new kit before a full replay')
