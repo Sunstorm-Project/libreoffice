@@ -63,6 +63,7 @@ def run(source, package, icons, scratch):
     case('format-effects', ss2/'check-format251.py', controls, requires=('controls',))
     case('popup-callbacks', ss2/'check-palette251.py', package, source, icons/'toolbar251.json')
     case('tab-buttons', media/'check-tab-buttons251.py', adapters, ui, requires=('adapters',))
+    case('canvas-capture', media/'check-canvas-capture251.py')
     case('form-index', media/'check-form-index251.py', scratch, ui, requires=('adapters',))
     case('menu-bindings', media/'check-menu-bindings251.py', source, controls, requires=('controls',))
     for name, args in (

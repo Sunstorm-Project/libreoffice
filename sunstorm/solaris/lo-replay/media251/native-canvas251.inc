@@ -28,7 +28,10 @@ int sst251_canvas_capture_v1(struct canvas251 *surface,int operation) {
 }
 /* Widget-owned binding. The form detaches the borrowed Weld surface
    before requesting widget destruction, including on partial builds. */
-struct canvas_binding251 { struct canvas251 *surface; unsigned refs; int im,focused,cursorShape; };
+struct canvas_binding251 { struct canvas251 *surface; unsigned refs; int im,focused,cursorShape;
+    XtIntervalId timer;
+    int pending,left,top,right,bottom;
+};
 #include "native-canvas-input251.inc"
 static void release_canvas251(struct canvas_binding251 *b) {
     if(--b->refs==0) XtFree((char *)b);
@@ -38,6 +41,10 @@ static void detach_canvas251(Widget w) {
     XtVaGetValues(w,XmNuserData,&b,NULL);
     if(pointer_owner251==w) capture_pointer251(w,0,UNGRAB251);
     if(b && b->surface) {
+        if(b->pending) {
+            XtRemoveTimeOut(b->timer);
+            b->pending=0;
+        }
         if(b->im) {XmImUnregister(w);b->im=0;}
         if(b->surface->widget==w) {
             b->surface->widget=NULL;
@@ -183,7 +190,12 @@ static void expose_canvas251(Widget w,XtPointer data,XtPointer event) {
     struct paint_cache251 cache;
     Dimension fullWidth=0,fullHeight=0;
     int depth=0,x=0,y=0,width,height;
-    if(!c || !XtIsRealized(w)) return;
+    int pending=binding->pending;
+    if(pending) {
+        if(cb) XtRemoveTimeOut(binding->timer);
+        binding->pending=0;
+    }
+    if(!c || c->widget!=w || !XtIsRealized(w)) return;
     XtVaGetValues(w,XmNwidth,&fullWidth,XmNheight,&fullHeight,
                   XmNbackground,&cache.background,XmNforeground,&cache.foreground,
                   XmNdepth,&depth,XmNcolormap,&attr.colormap,NULL);
@@ -194,17 +206,29 @@ static void expose_canvas251(Widget w,XtPointer data,XtPointer event) {
         XExposeEvent *e=&cb->event->xexpose;
         x=e->x;y=e->y;width=e->width;height=e->height;
     }
+    /* A real expose may arrive before our timeout. Consume both in
+       one paint, clearing pending before begin can request more work. */
+    if(pending) {
+        int right=x+width,bottom=y+height;
+        if(!cb || binding->left<x) x=binding->left;
+        if(!cb || binding->top<y) y=binding->top;
+        if(!cb || binding->right>right) right=binding->right;
+        if(!cb || binding->bottom>bottom) bottom=binding->bottom;
+        width=right-x;height=bottom-y;
+    }
     if(x<0 || y<0 || x>=fullWidth || y>=fullHeight) return;
     if(width>fullWidth-x) width=fullWidth-x;
     if(height>fullHeight-y) height=fullHeight-y;
     if(width<=0 || height<=0) return;
     ++binding->refs;
-    if(!c->begin(c->data,fullWidth,fullHeight,x,y,width,height) || !binding->surface) {
+    if(!c->begin(c->data,fullWidth,fullHeight,x,y,width,height) || binding->surface!=c) {
+        if(binding->surface==c) fprintf(stderr,"Motif canvas begin failed\n");
         release_canvas251(binding);
         return;
     }
     begin_paint251(&cache);
-    paint_at251(XtWindow(w),c,&attr,x,y,width,height,x,y,&cache);
+    if(!paint_at251(XtWindow(w),c,&attr,x,y,width,height,x,y,&cache))
+        fprintf(stderr,"Motif canvas upload failed\n");
     end_paint251(&cache);
     c->end(c->data);
     release_canvas251(binding);
@@ -225,9 +249,35 @@ static void canvas_input251(Widget w,XtPointer data,XEvent *e,Boolean *dispatch)
         if(c->input(c->data,kind,e->xbutton.x,e->xbutton.y,button,e->xbutton.state)) *dispatch=False;
     }
 }
+/* Keep the old pixels until their replacement is ready. A zero extent
+   means through the edge, resolved against the geometry at paint time. */
+static void flush_canvas251(XtPointer data,XtIntervalId *id) {
+    struct canvas_binding251 *b=(struct canvas_binding251 *)data;
+    Widget w;
+    if(!b->pending || b->timer!=*id) return;
+    w=b->surface?(Widget)b->surface->widget:NULL;
+    if(!w || !XtIsRealized(w)) { b->pending=0;return; }
+    expose_canvas251(w,data,NULL);
+}
 static void canvas_refresh251(void *widget,int x,int y,int w,int h) {
     Widget canvas=(Widget)widget;
-    if(XtIsRealized(canvas)) XClearArea(display,XtWindow(canvas),x,y,w,h,True);
+    struct canvas_binding251 *b=NULL;
+    int right,bottom;
+    if(!XtIsRealized(canvas) || w<0 || h<0 || x>=65535 || y>=65535) return;
+    right=(!w || x>65535-w)?65535:x+w;
+    bottom=(!h || y>65535-h)?65535:y+h;
+    if(right<=0 || bottom<=0) return;
+    if(x<0) x=0;
+    if(y<0) y=0;
+    XtVaGetValues(canvas,XmNuserData,&b,NULL);
+    if(!b || !b->surface || b->surface->widget!=canvas) return;
+    if(!b->pending || x<b->left) b->left=x;
+    if(!b->pending || y<b->top) b->top=y;
+    if(!b->pending || right>b->right) b->right=right;
+    if(!b->pending || bottom>b->bottom) b->bottom=bottom;
+    if(b->pending) return;
+    b->pending=1;
+    b->timer=XtAppAddTimeOut(XtWidgetToApplicationContext(canvas),0,flush_canvas251,b);
 }
 static void forget_canvas251(Widget w,XtPointer data,XtPointer unused) {
     detach_canvas251(w);
