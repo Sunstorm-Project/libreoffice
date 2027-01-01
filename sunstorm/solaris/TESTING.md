@@ -33055,3 +33055,28 @@ Verify the data block, then explicitly request Select All again and check
 the outer cells and headers. The 758 run failed before the second command.
 No live credit was added. All 38 host gates, capture replay and session
 simulation passed. The new paths need live verification.
+
+### Writer direct repaint and clip restoration, 771
+
+In the 758 emulated Writer history case the saved paragraphs and the
+reopened display agreed, but the original window showed only the first
+line after undo, redo, Ctrl+End and Return. The second caret stopped
+after two rows. In the direct path SwViewShell::DLPrePaint2 can set a
+temporary device clip. DLPostPaint2 finishes the layers without restoring
+that clip. VCL then resumes the cursor on the same device. Preserve the
+caller's clip with ScopedPush(CLIPREGION) around SwEditWin's paint call.
+This adds no invalidation and requests no extra repaint.
+
+The independent SPARC control reproduced the 58,800-byte options478
+edtwin2 object. The trial was 59,016 bytes. Both digests matched the
+full kit166 build. The linked Writer text grew by 36 bytes. Relative to
+767 the normal transfer changed only the Writer engines and build records.
+The provider bundle, desktop, Calc, Draw and ordinary plugin matched.
+
+The isolated diagnostic staging comparison against ordinary 767 changed
+only libswlo.so and the private clip-tracing plugin in all four 3,261-file
+layouts. All four manifest, service and ABI checks passed, as did the
+38 host checks, archived capture replay and session simulation.
+This is a build checkpoint. The 758 run predates the change. Verify
+both lines and the full caret before Save in the new 64 MiB SS2 run.
+Retain the archive and reopen assertions independently of screen results.

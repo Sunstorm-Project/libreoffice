@@ -117,6 +117,12 @@ def review(kit, result, tmp):
                 and trial=='76bd753540ca811e8e296a69487bd62db34099aa365497ae3b179e643816d4f6',
                 'invalid Writer object receipt')
         rows.remove(row)
+        if pin == 'd1218c6874089f2ddacae226328f3b238084e99f66b9349722a197a86d286606':
+            # Recompiled independently from the options478 Writer headers.
+            unit = 'sw/source/uibase/docvw/edtwin2'
+            original = '8719f1fe48dc1a03e85b660c7a6828aaa5b75a642488181ffe937904dcd46725'
+            trial = '403c8fe61edc6a9d5aa975630b6b88298956742c023a94283ace076c73fb025a'
+            rows.remove('\t'.join((unit,original,original,trial)))
         require(rows==editor_rows(old),'unrelated editor object changes')
         for key in writer:
             require(digest(old/key)!=digest(new/key),('unchanged Writer link',key))

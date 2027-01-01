@@ -108,12 +108,22 @@ approved[kit767] = {
     'shared': '50f08ade97d8155227c2aee5d69105ecff0632d0e114d787dfa26f4fbe010de8',
     'final': '33b8d5c6e5e3588e07614c8795c5d3d4c161ed02abbd74855f1b9f2d9dbb8b19',
 }
-writer_kits = {kit767, kit760, kit757, kit756, kit754, kit752, kit750, kit749,
+kit771 = 'd1218c6874089f2ddacae226328f3b238084e99f66b9349722a197a86d286606'
+approved[kit771] = {
+    'plain': '14c1a3b8967c4395ad8ec224479dad9000cc843ac83d8ef9d28b9aa027c70591',
+    'preclass': '77effbecc309760ae8595fc7f28ddae6f8698b69518d02475b5973bf133ced9b',
+    'shared': '8f96810918330bf5935fad522c5777277c8e71b8b81f6584a5baee433a5416c5',
+    'final': 'a44e113a64756b0ecd41583abbc7e6c92b84cbed917523d617faefa655570609',
+}
+writer_kits = {kit771, kit767, kit760, kit757, kit756, kit754, kit752, kit750, kit749,
                '2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2',
                'e1bf0ead6af3a5630c6e23d88a219806ee8a5931540888959e3253a971bfcaec'}
 writer = 'libreoffice/program/libswlo.so'
 writer_code = ('d847f2eba857e57dd1f1666eaea107db2742df67745f8ec6c6a73ced70f1c391',
                'a3df2636114c79ff67ad762a7945142d2a78de2541bd5fd05bfcfcb9de258339')
+if kit == kit771:
+    # The edit-window clip guard adds 36 bytes to the raw Writer text.
+    writer_code = (writer_code[0], 'bc0d6e6eb9d9c5981c0d37e4e9b800c0a197e6f77380009d8664cb1186249ad0')
 comparison = {}
 for tag in ('plain','preclass','shared','final'):
     old, new = [files(Path(p)/tag) for p in sys.argv[1:3]]

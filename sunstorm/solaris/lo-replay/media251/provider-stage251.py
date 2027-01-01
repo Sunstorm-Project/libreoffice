@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 771. Writer edit-window clip scope, unchanged desktop and providers.
+    ('d1218c6874089f2ddacae226328f3b238084e99f66b9349722a197a86d286606',
+     '741c55c0b8c247b13e0a589d9bc22e3b84d762f3484dd5d515f2edcc8a55ddc5',
+     'd790ac3ccf1783d34761039aa916d312b24cb6bc6da1696f8f92e516d7ce14e2'):
+        '180b842c3a0e2558f83ad943d8148f396d5e19cbe766266429b6280ab7e34e62',
     # 767. Shared menu and popover anchors and lifetime-checked close.
     ('72325ba7ed4e16fb7be4f3f4e56ae6e265f949909d630f4cf10128ab423baea5',
      '741c55c0b8c247b13e0a589d9bc22e3b84d762f3484dd5d515f2edcc8a55ddc5',

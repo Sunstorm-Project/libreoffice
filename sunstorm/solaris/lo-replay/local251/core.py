@@ -20,6 +20,7 @@ def font_probe(kit_hash):
     # The standalone probe compiles native-columns251.inc directly.
     # Reproduced independently with the original compiler and source paths.
     if kit_hash in (
+            'd1218c6874089f2ddacae226328f3b238084e99f66b9349722a197a86d286606',
             '7099521e6529d5ee63b6881c4c2c50427965ab2ba2813245f3dda760c95bbd57',
             '038ee65da55bf3ade65c13860067363f3efd58d78ba156c9d69934ae47b86904',
             '1aa840767c1fee72f6dc3e62c99b8a353be74646292d4acd233336bfb0624328',

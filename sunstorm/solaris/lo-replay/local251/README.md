@@ -167,18 +167,18 @@ captures for timing. See the private caret comparison in TESTING.md.
 
 ## Suite replay and new source revisions
 
-This is the diagnostic 767 build, based on the sealed kit165 and its reviewed
+This is the diagnostic 771 build, based on the sealed kit166 and its reviewed
 transfer and provider bundle. The compiler uses the original cross toolchain
 and historical absolute names inside a read-only volume. The full replay uses
 private writable copies for generated makefiles, library staging, links and
 scratch files. Its object lists still depend on the archived build products.
-The reviewed 767 transfer is the replay reference. The 746 transfer remains
+The reviewed 771 transfer is the replay reference. The 746 transfer remains
 the reference for the independent UI change review. The newly returned files
 and provider bundle supply the full package assembly. Comparison covers paths,
 contents and owner execute bits of suite outputs except top-level diagnostic
 logs, plus the provider manifest and the native font probe. All four package layouts must match the reviewed checksums outside
 the separately verified native plugin. The comparison with 742 also checks
-that the file inventory and library interfaces remain unchanged. For 747 through 767
+that the file inventory and library interfaces remain unchanged. For 747 through 771
 the Writer engine must match the reviewed raw link's code in all four
 layouts. All other library code outside the plugin must remain identical.
 
