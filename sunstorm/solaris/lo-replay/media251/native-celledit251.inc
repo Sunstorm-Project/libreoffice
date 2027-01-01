@@ -38,8 +38,8 @@ static int edit_cell251(struct widget_binding251 *binding,int op,int *args) {
     Dimension width,height,limit;
     int i,j,offset=0;
     if(!XmIsList(list) || !XtIsRealized(list)) return 0;
-    for(i=0;i<f->count;i++) if(f->widgets[i]==list) break;
-    if(i==f->count) return 0;
+    i=bound_row251(binding);
+    if(i<0 || !f->bindings || !f->layout) return 0;
     b=f->bindings+i;
     if(op==ENDCELL251) {finish_cell251(b,1,1);return 1;}
     if(!request || b->editor || request->row<0 || request->row>=f->items[i].length) return 0;

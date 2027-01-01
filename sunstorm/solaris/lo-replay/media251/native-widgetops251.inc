@@ -27,6 +27,15 @@ struct widget_binding251 {
     int watchingHelp,watchingRows,dragButton,dragBound,dragX,dragY;
     Dimension left,right,top,bottom;
 };
+/* The binding is installed after the widget array is complete. Root
+   boards have no row. Never recover a stale binding by searching a
+   replacement form for a widget with the same address. */
+static int bound_row251(const struct widget_binding251 *b) {
+    const struct form251 *f=b->form;
+    if(!f || !b->w || !f->widgets || b->rowPlusOne<=0 || b->rowPlusOne>f->count)
+        return -1;
+    return f->widgets[b->rowPlusOne-1]==b->w ? b->rowPlusOne-1 : -1;
+}
 static void skip_expose251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
     if(event->type==Expose) *dispatch=False;
 }
@@ -314,15 +323,12 @@ static int widget_op251(void *handle,int operation,int *args) {
     }
     case BOOKSELECT251: {
         struct form251 *form=b->form;
-        int i;
-        if(!form || !form->layout || !args) return 0;
-        for(i=0;i<form->count;++i) if(form->widgets[i]==w && form->items[i].kind==BOOK251) {
-            if(*args<0 || *args>=form->layout[i].count) return 0;
-            form->layout[i].value=*args;
-            show_page251(form,i);
-            return 1;
-        }
-        return 0;
+        int i=bound_row251(b);
+        if(i<0 || !form->layout || form->items[i].kind!=BOOK251 || !args ||
+           *args<0 || *args>=form->layout[i].count) return 0;
+        form->layout[i].value=*args;
+        show_page251(form,i);
+        return 1;
     }
     case TABLABEL251: {
         struct tablabel251 *label=(struct tablabel251*)args;
@@ -338,15 +344,12 @@ static int widget_op251(void *handle,int operation,int *args) {
         return split_op251(w,operation,args);
     case SELMODE251: {
         struct form251 *f=b->form;
-        int i;
-        if(!XmIsList(w) || !f || !f->layout) return 0;
-        for(i=0;i<f->count;i++) if(f->widgets[i]==w) {
-            struct selection251 *s=(struct selection251 *)args;
-            f->layout[i].selection=s;
-            sync_selection251(w,s,f->items[i].length,f->items[i].checked);
-            return 1;
-        }
-        return 0;
+        int i=bound_row251(b);
+        struct selection251 *s=(struct selection251 *)args;
+        if(i<0 || !XmIsList(w) || !f->layout) return 0;
+        f->layout[i].selection=s;
+        sync_selection251(w,s,f->items[i].length,f->items[i].checked);
+        return 1;
     }
     case ROWAT251: return row_at251(b,args);
     case ANCHOR251: {
@@ -461,8 +464,9 @@ static int widget_op251(void *handle,int operation,int *args) {
     case STYLE251: return style_widget251(b) && refresh_caption251(b,1);
     case ICON251:
         if(XmIsRowColumn(w)) {
-            int i;
-            for(i=0;i<b->form->count;i++) if(b->form->widgets[i]==w && b->form->items[i].kind==PAGE251) {
+            int i=bound_row251(b);
+            if(b->rowPlusOne && i<0) return 0;
+            if(i>=0 && b->form->items[i].kind==PAGE251) {
                 Widget tab=NULL;
                 XtVaGetValues(w,XmNuserData,&tab,NULL);
                 if(!tab) return b->form->layout[i].hidden;
@@ -577,13 +581,11 @@ static void bind_widget251(Widget w,struct widgetops251 *p,int popup,struct form
     if(p->dragOwner) watch_drag251(b,1);
     if(XmIsList(w) && p->art) {watch_rows251(b,1);b->watchingRows=1;}
     if(XmIsDrawingArea(w) && p->art && form && form->layout) {
-        int i;
-        for(i=0;i<form->count;i++) if(form->widgets[i]==w && form->items[i].kind==LIST251 &&
-                (form->layout[i].count&LIST_ICONS251)) {
+        int i=bound_row251(b);
+        if(i>=0 && form->items[i].kind==LIST251 && (form->layout[i].count&LIST_ICONS251)) {
             b->watchingRows=2;
             XtAddEventHandler(w,PointerMotionMask|LeaveWindowMask|ButtonPressMask|KeyPressMask,
                 False,row_input251,(XtPointer)b);
-            break;
         }
     }
     if(!b->watchingRows && p->tip) watch_help_control251(b,1);

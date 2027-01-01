@@ -315,7 +315,34 @@ if len(sys.argv)>3:
                     erased=posted.copy()
                     erased.paste((174,178,195),(right-16,ys[index]-5,right-8,ys[index]+5))
                     reject(cascade['child'],erased,left,right,ys[index])
-        print('Checked Writer and Calc cascades, missing panes, wrong rows and erased arrows')
+                    # Geometry fixtures only. Reuse actual pixels, shift the
+                    # parent and put the same child on its other side.
+                    l,t,r,b=box
+                    pane=posted.crop(box)
+                    x=540
+                    end=x+right-left
+                    row=ys[index]
+                    for shift in (0,900-b+20):
+                        fixture=Image.new('RGB',posted.size,cascade['base'])
+                        fixture.paste(posted.crop((left,row-8,right,row+8)),(x,row+shift-8))
+                        top=min(t+shift,900-pane.height)
+                        leftbox=(x+5-pane.width,top,x+5,top+pane.height)
+                        fixture.paste(pane,leftbox)
+                        assert cascade['child'](fixture,x,end,row+shift)==leftbox
+                        broken=fixture.copy()
+                        broken.putpixel((leftbox[0],top+10),cascade['base'])
+                        reject(cascade['child'],broken,x,end,row+shift)
+                        fixture.paste(pane,(end-5,top))
+                        reject(cascade['child'],fixture,x,end,row+shift)
+                    empty=posted.copy()
+                    empty.paste(cascade['base'],(l+2,t+2,r-2,b-2))
+                    for j in range(t+15,b-5,24):
+                        empty.paste(cascade['shadow'],(l+3,j,r-3,j+1))
+                        empty.paste(cascade['light'],(l+3,j+1,r-3,j+2))
+                    reject(cascade['child'],empty,left,right,row)
+                    empty.paste((0,0,0),(l+24,t+6,l+44,t+7))
+                    reject(cascade['child'],empty,left,right,row)
+        print('Checked real cascades and synthetic left, shifted, ambiguous and empty panes')
     root=Path(sys.argv[3])
     controls=[json.loads(s) for s in (root/'controls.jsonl').read_text().splitlines()]
     for app in menus['titles']:

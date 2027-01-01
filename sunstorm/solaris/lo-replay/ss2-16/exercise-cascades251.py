@@ -90,13 +90,9 @@ def child(frame,left,right,y):
         if (any(pixels[i,t]!=light or pixels[i,b-1]!=shadow for i in range(l+2,r-2))
             or any(pixels[l,j]!=light or pixels[r-1,j]!=shadow for j in range(t+2,b-2))):
             continue
-        ink=frame.crop((l+12,t+3,r-6,b-3))
-        if ink.convert('L').histogram()[0]<12:
-            # A pane may be entirely insensitive. Require paired CDE shadows.
-            p=ink.load()
-            if sum(p[i,j]==shadow and p[i+1,j+1]==light
-                   for j in range(ink.height-1) for i in range(ink.width-1))<16:
-                continue
+        # Exclude check marks, cascade indicators and the outer bevel.
+        if not top['caption'](frame.crop((l+20,t+3,r-18,b-3))):
+            continue
         found.append((l,t,r,b))
     if len(found)!=1:
         raise ValueError(('expected one visible submenu',y,found))

@@ -33223,3 +33223,24 @@ submenu from a parent alone, a different row or damaged pixels. In the
 earlier 779 Writer heading survey the 38 enabled runtime arrows agreed
 with the visible count under each of 11 headings. These are routing
 checks only. No live cascade group has been credited by this comparison.
+
+### Native row lookup and submenu evidence, 787
+
+The Xt binding records a one-based row when mounted. Notebook selection,
+list selection mode, page icons, icon grid event attachment and cell
+editing now check the indexed widget directly. Root boards have no row.
+The form harness exercises all 257 fixture slots, duplicate addresses,
+a detached slot, a missing form and invalid bounds. The two included
+panel files are hashed overlay inputs. One trial object was recompiled
+on the permanent worker. The four isolated layouts passed staging at
+3,261 files each. The final trace-enabled manifest digest was
+91f8d8dab316de3a32979fd732b4ef771e13c45f3185b167157d757a886f31cf.
+
+Main and child menu checks require a cluster of black or embossed
+pixels across at least five rows in one text line. Empty separators
+and one-line ink no longer qualify. Host replay includes synthetic
+left-opening and vertically shifted panes, broken borders and competing
+children. The stricter checks recognized 20 Writer and 12 Calc child
+frames sampled during 779. All 40 host checks, lifecycle checks and
+archived capture replay passed. Live left-opening menus and the new
+binding code still need guest coverage. No timing or RAM claim.

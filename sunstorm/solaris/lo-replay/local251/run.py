@@ -69,6 +69,7 @@ def inputs(trace_clip=False):
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
                            'toolbar-choice251.inc','native-menu251.inc','native-scroll251.inc',
                            'native-warning251.inc','native-cde-icon251.inc',
+                           'native-widgetops251.inc','native-celledit251.inc',
                            'native-canvas251.inc','native-form251.inc','native-window251.inc') and
                 (kit/'current'/name).is_file()):
             raise ValueError(f'full suite build required for {name}')

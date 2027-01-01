@@ -41,6 +41,25 @@ def headings(app,frame):
     return ranges
 
 
+def caption(text):
+    # A separator can contribute hundreds of shadow pairs. Require a
+    # glyph-sized cluster in one text line, excluding solid rules.
+    pixels=text.load()
+    for color in ((0,0,0),(93,96,105)):
+        rows=[]
+        for y in range(text.height-1):
+            xs=[x for x in range(text.width-1) if pixels[x,y]==color and
+                (color==(0,0,0) or pixels[x+1,y+1]==(220,222,229))]
+            if not xs or len(xs)==text.width-1:
+                continue
+            rows=[row for row in rows if y-row[0]<14]
+            rows.append((y,xs))
+            if (len(rows)>=5 and sum(len(line) for _,line in rows)>=16 and
+                    len({x for _,line in rows for x in line})>=5):
+                return True
+    return False
+
+
 def pane(frame,span):
     # The two-pixel raised left edge must meet this specific heading,
     # with a matching horizontal edge and visible text inside the pane.
@@ -57,12 +76,8 @@ def pane(frame,span):
     # Motif draws insensitive captions with a raised shadow one pixel
     # down and right. Blank documents can have no enabled top rows.
     text=frame.crop((left+13,55,left+102,94))
-    if text.convert('L').histogram()[0]<16:
-        ink=text.load()
-        paired=[(x,y) for y in range(text.height-1) for x in range(text.width-1)
-                if ink[x,y]==(93,96,105) and ink[x+1,y+1]==light]
-        if len(paired)<16 or len({y for x,y in paired})<5 or len({x for x,y in paired})<5:
-            raise ValueError('no readable menu rows')
+    if not caption(text):
+        raise ValueError('no readable menu rows')
     return left
 
 

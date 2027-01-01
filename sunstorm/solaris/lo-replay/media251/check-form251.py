@@ -11,6 +11,7 @@ publish=model[model.index('    void publish251('):model.index('    void activate
 assert publish.index('p.operate(CONTROLVALUE251')<publish.index('if(caption) p.dirtyText=false;')
 assert 'publish251(p,true);' in publish
 ops=(root/'native-widgetops251.inc').read_text()
+bound=ops[ops.index('static int bound_row251('):ops.index('static void skip_expose251(')]
 control=ops[ops.index('case CONTROLVALUE251:'):ops.index('case LISTEN251:')]
 assert 'a->text=value->caption;' in control and 'label251(target,a->text)' in control
 assert 'return form_caption251(b->form,i);' in control
@@ -758,7 +759,33 @@ static void calendar_cases251(void) {
     assert(!calendar_action251(0,1));
     calendarFixture=NULL;
 }
+''' + bound + r'''
+static void verify_bound_rows(void) {
+    struct widget widgets[257]={0};
+    Widget refs[257];
+    struct form251 form={.count=257,.widgets=refs};
+    struct widget_binding251 binding={.form=&form};
+    int i;
+    for(i=0;i<257;i++) {
+        refs[i]=widgets+i;
+        binding.rowPlusOne=i+1;
+        binding.w=refs[i];
+        assert(bound_row251(&binding)==i);
+    }
+    refs[0]=binding.w;
+    assert(bound_row251(&binding)==256);
+    refs[256]=NULL;
+    assert(bound_row251(&binding)==-1);
+    binding.rowPlusOne=0;
+    assert(bound_row251(&binding)==-1);
+    binding.rowPlusOne=258;
+    assert(bound_row251(&binding)==-1);
+    binding.rowPlusOne=1;
+    binding.form=NULL;
+    assert(bound_row251(&binding)==-1);
+}
 int main(void) {
+    verify_bound_rows();
     calendar_cases251();
     assert(spin_step251(XK_Up)==1 && spin_step251(XK_Down)==-1);
     assert(spin_step251(XK_Prior)==2 && spin_step251(XK_Next)==-2);
