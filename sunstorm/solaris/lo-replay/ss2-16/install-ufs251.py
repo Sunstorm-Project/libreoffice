@@ -20,8 +20,27 @@ steps = (
 )
 
 
-def command(line, marker):
-    return f'{line} && echo {marker}ok >/dev/cua/a || echo {marker}err >/dev/cua/a\n'
+def media_script():
+    # Generate only the declared actions. A lost keystroke must not turn
+    # one operation into another. Check the stage number in the receipt.
+    lines=['# SPDX-License-Identifier: MPL-2.0','[ "$#" = 2 ] || exit 2',
+           'case "$2" in lo?????????) ;; *) exit 2 ;; esac',
+           'case "$2" in *[!a-z0-9]*) exit 2 ;; esac',
+           'exec 3>/dev/cua/a || exit 1', 'perform() {', 'case "$1:$2" in']
+    for index,(stage,line,_) in enumerate(steps):
+        if stage=='terminal':
+            continue
+        lines.append(f'{stage}:lo????????{index}) {line} ;;')
+        if stage=='applications':
+            lines.append(f'panel:lo????????{index}) {line}-panel ;;')
+    lines.extend(['*) return 2 ;;','esac','}',
+                  'if perform "$1" "$2"; then echo "${2}ok" >&3',
+                  'else echo "${2}err" >&3; exit 1; fi',''])
+    return '\n'.join(lines).encode('ascii')
+
+
+def command(stage, marker):
+    return f'/bin/ksh /cdrom/cdrom0/setup.sh {stage} {marker}\n'
 
 
 def keys(vm, line):
@@ -52,9 +71,9 @@ def editor(vm,send=keys):
 def acknowledged(vm,send,commands,panel=False):
     serial = vm/'serial.log'
     for index,(stage, line, timeout) in enumerate(commands):
-        # Poll only the empty terminal. Every action after this point
-        # (including mount, installation and launch) gets one attempt.
-        attempts = 2 if stage == 'terminal' else 1
+        # Poll only the empty terminal and read-only CD. Every mutation
+        # including mount, installation and launch gets one attempt.
+        attempts = 2 if stage in ('terminal','media') else 1
         for attempt in range(attempts):
             try:
                 exchange(vm,send,commands,panel,index,stage,line,timeout,serial)
@@ -62,25 +81,22 @@ def acknowledged(vm,send,commands,panel=False):
             except TimeoutError as exc:
                 if attempt + 1 == attempts:
                     raise
-                print(exc, 'polling terminal with a fresh nonce', file=sys.stderr, flush=True)
+                print(exc, 'polling',stage,'with a fresh nonce', file=sys.stderr, flush=True)
 
 
 def exchange(vm,send,commands,panel,index,stage,line,timeout,serial):
     nonce = secrets.token_hex(4)
-    if panel and stage=='applications':
-        line += '-panel'
     marker = f'lo{nonce}{index}'
     start = serial.stat().st_size
     if stage == 'terminal':
         # Opening dtterm does not mean the shell has focus yet. Send
-        # Return first, then a short read-only probe. Delimit the
-        # response even if boot messages left an incomplete serial line.
+        # Return first, then a short read-only probe.
         send(vm, '\n')
         send(vm, f'echo {marker}ok >/dev/cua/a\n')
     elif commands is editor_steps:
         send(vm,f'/bin/ksh /export/home/lo37/session251.sh {stage} {marker}\n')
     else:
-        send(vm, command(line, marker))
+        send(vm, command('panel' if panel and stage=='applications' else stage, marker))
     deadline = time.monotonic()+timeout
     with serial.open('rb') as stream:
         stream.seek(start)

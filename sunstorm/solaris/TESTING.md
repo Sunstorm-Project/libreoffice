@@ -32628,3 +32628,19 @@ The isolated panel build and local251/run.py build both produced
 b6f8296b51888cfc48a071877525a5dd33a1fe1e2f01661e0f2089421cf080c4.
 All four layout manifests, staged ABI, 34 host checks, simulated scheduler
 and offline 748/749 capture checks passed. The guest run is pending.
+
+## Private 751 install media
+
+The first 751 setup reported a failed media command. The serial directory
+listing showed a readable office.tar at the expected path. The command
+itself was not captured. The replacement sends short, stage-specific
+requests to /bin/ksh and puts the fixed setup actions alongside the USTAR
+payload on the CD. Read the script back and compare its bytes during ISO
+creation. Keep it outside the installed editor package.
+
+The host shell tests use inert substitutes for all actions and verify
+success, failure, incorrect stage receipts and panel selection. A temporary
+ISO round trip passed. On the SS2 the first read-only media probe received
+no bytes. The second used a fresh nonce and succeeded. All mutations
+ran once and all 3,263 test files passed the offline installed UFS check.
+This is setup evidence only.

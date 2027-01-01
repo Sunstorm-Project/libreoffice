@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import os
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -53,12 +54,17 @@ def iso(package,target,expected):
     target=target.absolute()
     with TemporaryDirectory(dir=target.parent) as tmp:
         folder=Path(tmp)
-        # A single USTAR member on the CD preserves names and modes on HSFS.
+        # Keep the private bootstrap outside the installed UFS tree.
+        script=runpy.run_path(str(Path(__file__).with_name('install-ufs251.py')))['media_script']()
+        (folder/'setup.sh').write_bytes(script)
+        # The USTAR member preserves names and modes on HSFS.
         with tarfile.open(folder/'office.tar','w',format=tarfile.USTAR_FORMAT) as archive:
             archive.add(package/'tree',arcname='lo37')
         image=folder/'suite.iso'
-        subprocess.run(['bsdtar','-cf',image,'--format','iso9660','office.tar'],
+        subprocess.run(['bsdtar','-cf',image,'--format','iso9660','office.tar','setup.sh'],
                        cwd=folder,env=dict(os.environ,COPYFILE_DISABLE='1'),check=True)
+        if subprocess.check_output(['bsdtar','-xOf',image,'setup.sh'])!=script:
+            raise ValueError('setup program differs from verified actions')
         seen={}
         with subprocess.Popen(['bsdtar','-xOf',image,'office.tar'],stdout=subprocess.PIPE) as proc:
             with tarfile.open(fileobj=proc.stdout,mode='r|') as archive:

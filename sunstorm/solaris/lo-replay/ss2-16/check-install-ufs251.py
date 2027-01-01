@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import runpy
+import subprocess
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -25,15 +26,15 @@ with TemporaryDirectory() as d:
             assert i==len(steps) and stop in (None,'panel')
             return
         marker = f'lo{token}{i}'
-        expected = steps[i][1]
+        expected = steps[i][0]
         if stop=='panel' and steps[i][0]=='applications':
-            expected='/bin/ksh /mnt/cde251/open.sh --install-panel'
+            expected='panel'
         if i==0:
             assert line==f'echo {marker}ok >/dev/cua/a\n'
         elif steps is setup['editor_steps']:
             assert line==f'/bin/ksh /export/home/lo37/session251.sh {steps[i][0]} {marker}\n'
         else:
-            assert line == setup['command'](expected,marker)
+            assert line==f'/bin/ksh /cdrom/cdrom0/setup.sh {expected} {marker}\n' and len(line)<64
         assert len(line)<256 and re.fullmatch(r'[a-zA-Z0-9 ./&|!>;\-]+\n',line)
         with serial.open('a') as out:
             out.write('font setup output\r\n')
@@ -119,3 +120,32 @@ with TemporaryDirectory() as d:
         if flag.exists():
             flag.unlink()
 print('Setup sequence, failure at every stage, stale markers and guest-role guards passed')
+
+# Execute only inert substitutes for the staged commands. Exercise the
+# same case labels and receipt plumbing used on the read-only ISO.
+with TemporaryDirectory() as d:
+    root=Path(d)
+    log=root/'response'
+    source=setup['media_script']().decode('ascii')
+    subprocess.run(['sh','-n'],input=source,text=True,check=True)
+    steps=setup['steps']
+    for i,(name,line,_) in enumerate(steps[1:],1):
+        if name=='applications':
+            assert source.count(line+'-panel ;;')==1
+            source=source.replace(line+'-panel ;;','echo panel ;;')
+        assert source.count(line+' ;;')==1
+        source=source.replace(line+' ;;','echo '+name+' ;;')
+    source=source.replace('/dev/cua/a',str(log))
+    assert '/mnt' not in source and '/cdrom' not in source and '/export' not in source
+    def probe(name,index,rc,expect,program=source):
+        marker='lo0123abcd'+str(index)
+        result=subprocess.run(['sh','-s',name,marker],input=program,text=True,capture_output=True)
+        assert result.returncode==rc and result.stdout.strip()==expect,(name,result)
+        assert log.read_text().strip()==marker+('err' if rc else 'ok')
+    for i,(name,_,_) in enumerate(steps[1:],1):
+        probe(name,i,0,name)
+        probe(name,0,1,'')
+        probe(name,i,1,'',source.replace('echo '+name+' ;;','false ;;'))
+    probe('panel',5,0,'panel')
+    probe('bad',1,1,'')
+    print('Private CD setup stage guards, redirects and failures passed')
