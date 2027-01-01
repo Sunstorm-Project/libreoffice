@@ -132,3 +132,32 @@ if len(sys.argv)>3:
         damaged.paste((255,255,255),(134,224,250,340))
         assert not order['two_segments'](first,damaged)
     print('749 Draw visibility, recoloured endpoint and missing stroke rejection verified')
+
+    menus=runpy.run_path(str(here/'exercise-headings251.py'))
+    root=Path(sys.argv[3])
+    controls=[json.loads(s) for s in (root/'controls.jsonl').read_text().splitlines()]
+    for app in menus['titles']:
+        source=f'modules/s{app}/menubar/menubar.xml'
+        installed=[r['command'] for r in controls if r['app']==app and r['kind']=='cascade'
+                   and r['control'].rsplit('#',1)[0]==source and not r['parents']]
+        assert installed==menus['commands'](app)
+        with Image.open(root/app/'document/initial-ready.png') as frame:
+            bands=menus['headings'](app,frame)
+            assert len(bands)==len(installed)
+            for span in bands:
+                reject(menus['pane'],frame,span)
+                broken=frame.copy()
+                broken.paste((255,255,255),(span[0],32,span[1]+1,49))
+                reject(menus['headings'],app,broken)
+        cases=[(1,'shape-menu/ellipse-menu-undo-menu.png')] if app=='draw' else [
+               (1,'history/menuUndo1-menu.png'),(4,'drag/drag-Bold-302-parent.png')]
+        for index,path in cases:
+            with Image.open(root/app/path) as posted:
+                left=menus['pane'](posted,bands[index])
+                for j,span in enumerate(bands):
+                    if j!=index:
+                        reject(menus['pane'],posted,span)
+                empty=posted.copy()
+                empty.paste((174,178,195),(left+2,55,left+105,94))
+                reject(menus['pane'],empty,bands[index])
+    print('Checked all three main bars, captured Edit and Format panes and damaged or wrong targets')

@@ -45,6 +45,7 @@ def plan(app):
         yield 'reverse', 'reverse', [app]
         yield 'drag', 'format-menu', [app, '--gesture', 'drag', '--effects']
         yield 'mnemonic', 'format-menu', [app, '--gesture', 'mnemonic']
+    yield 'headings','headings',[app]
     # Last only. This leaves an unsaved document on workspace Three.
     yield 'front-panel', 'front-panel', [app,'--workspace-three','--choosers']
 
@@ -88,6 +89,14 @@ def verify(folder, app, case):
             raise ValueError('missing or inconsistent large Writer evidence')
     elif not (folder/'observations.jsonl').read_text().strip():
         raise ValueError('missing control evidence')
+    if case=='headings':
+        commands=runpy.run_path(str(here/'exercise-headings251.py'))['commands'](app)
+        events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]
+        actions=['.uno:BasicShapes.rectangle'] if app=='draw' else []
+        if ([(e['command'],e['outcome']) for e in events]!=[(c,'effect') for c in commands+actions+['.uno:Save']]
+                or any(e['app']!=app for e in events)
+                or any(e['case']+'-restored.png' not in e['artifacts'] for e in events[:len(commands)])):
+            raise ValueError('missing main menu effects or restoration')
     if case == 'discard':
         if not (folder/('discard'+ext)).stat().st_size:
             raise ValueError('missing discarded fixture')

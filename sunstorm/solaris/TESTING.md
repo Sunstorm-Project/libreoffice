@@ -32662,3 +32662,24 @@ enabled tab against unobscured pixels. Offline dialog replay with 748,
 749 and 751 captures, the scheduler check and all 34 local251/motif.py
 host checks passed. The running 751 guest has its original drivers and
 binary. The selector changes require a new cross-build and guest check.
+
+## Notebook keyboard routing and main menu coverage
+
+The 752 sources use the same native controller callback for tab clicks,
+Left and Right on a focused tab, and Ctrl+Tab or Ctrl+Page Up/Down on
+bound notebook controls. The notebook fixture checks wrapping, nested
+selection, inactive tabs, veto, disposal and remount. The toolbar fixture
+reproduced a disabled-parent sensitivity failure on 1e0f21ac5 and passes
+with the local resource check. All 34 host checks passed on 89186607d.
+
+The additional headings group uses the installed main menubar.xml
+cascades in order. The fixed English CDE desktop has 11 in Writer, 11
+in Calc and 10 in Draw. Writer's separate compatibility menu is outside
+this group. Require the reviewed heading ink, attached Motif pane with
+visible row text, Escape and toolbar restoration for every heading.
+Then edit, save, verify the returned archive and reopen. A heading
+observation does not credit any child command. The independent offline
+checks cover all three unposted bars, damaged captions and five posted
+Edit or Format captures from 749 including wrong anchors and blank rows.
+The simulated scheduler accepted the expanded 43-group plan. Guest
+verification of the expanded plan is pending.
