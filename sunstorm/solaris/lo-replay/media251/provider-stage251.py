@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 750. Single-value Motif selectors and named preview viewport binding.
+    ('13535f92141876d57a6ea45e63c72eddd54f73a2b9eb6a03bab93ec0ba18ca02',
+     '57ee8acba923db07d4e749e02d8e46300e9293e64f7a71eca0e69aac44e67fb4',
+     '326cf5cb8df891982e5c64f5e41376cd4b589230ee25e7ebeaf6ba17a36e23f3'):
+        'dbc74fc790125facefd1d3fbb4bae5ba74582212f0fdd98f36f227be76c3c212',
     # 749. Identical desktop objects and providers, revised Motif panel.
     ('48b8c594bb9b3becf3876e8567689e9bca4b233e036f7c8531e8a595a4cefb2f',
      '76ae0b48113cdf186de94288a4537040230adc8d99e1926aba4d5288794d51e7',

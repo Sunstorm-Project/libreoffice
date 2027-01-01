@@ -2,10 +2,30 @@
 """Exercise both history routes twice and verify the resulting private document."""
 import argparse
 from pathlib import Path
+from hashlib import sha256
 import runpy
 import time
 
 docs=runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
+
+
+def writer_history_line(frame):
+    # The private fixture contains one exact line. Writer selects the
+    # restored run on Redo. Its blue outline touches the last digit and
+    # OCR interprets it as punctuation or a different number. Match the
+    # whole region, including the blank area below and both caret phases.
+    area=frame.crop((252,219,490,301))
+    stamp=sha256(area.tobytes()).hexdigest()
+    if stamp in (
+        '4be401c421a90667ce526ba3d6515dc3b20960432930eda34ea0f5b2928be49b',
+        '43b146cf765066f271aae2f91db66f5456d586895ef9914280860510c4da39be',
+        '9cb645ba56770bba01f4d0499eb1f5f6c508e537bbf85192c51b3c189adfdd87'):
+        return '12345'
+    if stamp in (
+        'e0eeafa6a1f2024c86899d2800ac3d958208b4c7eb21aad90cc10d118646afa1',
+        '763295f22b582ad3b7af133faacc26b0493d3108226aace3c458a63785990d81'):
+        return 'empty'
+    return None
 
 
 class History(docs['Documents'],docs['shapes']['Shapes']):
@@ -38,7 +58,7 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
             actual=observe(before)
             if actual!=want:
                 raise ValueError((case,want,actual))
-            result='effect'
+            result='cancelled' if response=='Cancel' else 'effect'
         except Exception as e:
             actual=str(e)
             raise
@@ -61,14 +81,15 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
             self.send('sendkey '+key,1.5 if key=='ret' else .2)
 
     def writer_history(self):
-        region=(256,220,490,238)
         def read(before):
-            frame=self.editor('writer-state')
-            area=frame.crop(region)
-            # A caret at the start can blink. Require no ink after it.
-            if area.crop((2,0,area.width,area.height)).getextrema()==((255,255),)*3:
-                return 'empty'
-            return self.writer_lines('history-line',('12345',))
+            for attempt in range(3):
+                if attempt:
+                    time.sleep(.45)
+                frame=self.editor('writer-state-'+str(attempt))
+                value=writer_history_line(frame)
+                if value is not None:
+                    return value
+            raise ValueError('unrecognized Writer history line')
         if read(None)!='empty':
             raise ValueError('expected empty first line')
         self.type_keys('1 2 3 4 5')

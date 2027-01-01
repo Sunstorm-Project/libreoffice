@@ -79,7 +79,14 @@ approved[kit749] = {
     'shared': '16dce2585a42eec52a7de8e95fed1d287497178202242b1d260c0d9d7da62e7d',
     'final': '99932c4b415c41bceb12037420d800ef1757077ccd3a40e78278ea28e7234685',
 }
-writer_kits = {kit749,
+kit750 = '13535f92141876d57a6ea45e63c72eddd54f73a2b9eb6a03bab93ec0ba18ca02'
+approved[kit750] = {
+    'plain': '56cf6525f8ac8da240cb7de2a94c424ab93bf8b47ce8216239c2443c83f6378f',
+    'preclass': 'dd7c4898a08c5ab09a9dce590fbf5fba37fd90053ba5c4e7043ed2a2807b14c3',
+    'shared': '95d399dabc8fd35f3de34029be5992b69ea108e3d686ec44dc417a7b9ac866f7',
+    'final': 'cd07315725b511116d5548ac88289270459456d02c4d212d28d25604ffb16d48',
+}
+writer_kits = {kit750, kit749,
                '2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2',
                'e1bf0ead6af3a5630c6e23d88a219806ee8a5931540888959e3253a971bfcaec'}
 writer = 'libreoffice/program/libswlo.so'

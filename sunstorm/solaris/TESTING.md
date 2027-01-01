@@ -32561,3 +32561,37 @@ local251/run.py build passed for kit154. All 34 local251/motif.py
 checks passed with the staged files and matching icons. check-session.py
 and check-dialog-captures251.py passed using the 748 captures for the
 latter. These are host results only. Guest validation is pending.
+
+## 749 runtime observations and 750 cross-build
+
+The first two setup guests exited before installation. The second read
+16 new serial bytes without a matching terminal receipt. The private
+setup now delimits the initial keystrokes and allows a second read-only
+probe with a fresh nonce on timeout. Explicit errors and all later
+commands remain single-shot. The third run installed and verified the
+UFS tree. Do not count setup as an editor pass.
+
+In the 64 MiB QEMU run Writer passed Return and scrolling, the popup,
+the 1,106-paragraph save/reopen, toolbar selectors, Save and Discard,
+document keys over the button and arrow, clipboard routes, formatting,
+reverse and drag. The large document page returned 16.63 seconds after
+Saving. The 17.22-second guest interval read 1,964,032 bytes and wrote
+2,075,648 bytes. These are whole-guest observations.
+
+The Character page now opens with its contents. The actual capture
+shows conflicting editable option captions and a small corner preview.
+The test stopped at the Font Effects tab before activating it. History
+stopped on Undo Cancel when OCR read a selected 12345 as [12349.
+The captured selection matches the preceding menu Redo image in the
+entire checked area. Replay check-dialog-captures251.py with the 748
+session, icons and 749 session to check both readers, including damaged
+images. Keep both live failures recorded. The mnemonic run separately
+observed map, selection return, KeyRelease and unmap at Italic. It
+did not reach the intended submenu.
+
+The 750 native changes replace the editable option label with a menu
+arrow and bind single-canvas named previews with both scroll policies
+disabled to the managed viewport. The sealed kit156 cross-build,
+placement, independent review, four 3,261-file layouts and 34 host
+checks passed in isolated storage while 749 retained the guest lock.
+This is not a live pass for the new controls.

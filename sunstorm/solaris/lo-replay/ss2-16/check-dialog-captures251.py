@@ -74,3 +74,20 @@ if len(sys.argv)>3:
         duplicate.paste(frame.crop((166,197,282,222)),(450,197))
         reject(tools['effects_tab'],duplicate,bounds)
     print('749 Font Effects tab identified and damaged or ambiguous labels rejected')
+
+if len(sys.argv)>3:
+    history=runpy.run_path(str(here/'exercise-history251.py'))['writer_history_line']
+    folder=Path(sys.argv[3])/'writer/history'
+    for name,value in [('toolbarUndo1-before','12345'),('toolbarUndo1-after','empty'),
+                       ('menuUndo1-after','empty'),('history-list-Undo-Cancel-start','12345'),
+                       ('history-list-Undo-Cancel-result','12345')]:
+        with Image.open(folder/(name+'.png')) as frame:
+            assert history(frame)==value
+            damaged=frame.copy()
+            damaged.putpixel((320,228),(0,0,0))
+            assert history(damaged) is None
+            if value=='12345':
+                damaged=frame.copy()
+                damaged.paste((255,255,255),(287,222,295,237))
+                assert history(damaged) is None
+    print('749 Writer history states and changed glyph rejection verified')
