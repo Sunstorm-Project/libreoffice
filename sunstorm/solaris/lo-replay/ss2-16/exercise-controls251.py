@@ -6,7 +6,9 @@ Leave the window and captures available for inspection on failure.
 """
 from pathlib import Path
 from hashlib import sha256
+from contextlib import contextmanager
 import argparse
+import os
 import re
 import runpy
 import socket
@@ -50,7 +52,8 @@ class Desktop:
             if not chunk:
                 raise EOFError('monitor closed')
             data.extend(chunk)
-        if b'unknown command' in data or b'Error:' in data:
+        if (b'unknown command' in data or b'Error:' in data or
+                b'unknown trace event' in data or b'not traceable' in data):
             raise RuntimeError(data[-200:])
 
     def send(self, text, delay=.15):
@@ -58,6 +61,25 @@ class Desktop:
         self.receive()
         if delay:
             time.sleep(delay)
+
+    @contextmanager
+    def input_trace(self, kind):
+        # Only the two synthetic gestures on the private test desktop.
+        # No tracing during boot, login, shell commands or manual sessions.
+        if os.environ.get('SST251_SESSION_INPUT')!=str(self.vm):
+            yield
+            return
+        events={'mouse':('input_event_rel','escc_sunmouse_event'),
+                'menu':('input_event_key_qcode','escc_sunkbd_event_in','escc_sunkbd_event_out')}
+        active=[]
+        try:
+            for event in events[kind]:
+                self.send('trace-event '+event+' on',0)
+                active.append(event)
+            yield
+        finally:
+            for event in reversed(active):
+                self.send('trace-event '+event+' off',0)
 
     def shot(self, name):
         path = self.vm/'screen.ppm'

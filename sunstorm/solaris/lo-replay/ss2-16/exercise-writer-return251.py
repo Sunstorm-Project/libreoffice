@@ -50,7 +50,8 @@ class ReturnTrial(docs['Documents']):
         if '12345' not in docs['words'](first, region):
             raise ValueError('initial digits missing')
         if scroll:
-            self.scrollbar(first)
+            with self.input_trace('mouse'):
+                self.scrollbar(first)
             for delta in (55,-55):
                 try:
                     self.send('mouse_button 1')

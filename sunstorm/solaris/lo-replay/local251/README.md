@@ -25,8 +25,15 @@ success and an editor failure with dummy monitors and disposable test files.
 The private lab needs its original owner-only `private/ss2-root` input
 beside `desklogin.py`. Keep both outside the source tree and package.
 The runner checks the login input before creating any test media.
-An editor failure stops that editor and records its exit code in
-`<editor>.status`. The remaining editors still run on separate overlays.
+A failed case retires its guest. If cases remain, status 75 requests a
+fresh overlay for the next unattempted case. The original failure stays in
+session.jsonl and the editor status remains nonzero. Each replacement
+must match the plan, inventory, receipt and verified backing disk.
+Other editors use independent overlays.
+The automatic Writer scrollbar and keyboard menu cases enable QEMU
+input and Sun serial-controller traces only around their synthetic gestures.
+Consult the corresponding editor log for the relative movement or translated
+keys. Never enable input tracing at login or on interactive user desktops.
 The overall result preserves the first editor failure. Installation,
 provenance and cleanup errors stop the batch.
 
@@ -34,6 +41,13 @@ The Writer session also exercises scrolling away and back, Return, delayed
 typing and saving, then edits and reopens the 1,105-paragraph upstream
 fixture. The document-only cases verify disk provenance and saved content
 separately from button coverage. The edit adds one paragraph.
+
+Writer and Calc exercise clipboard actions independently through toolbar and
+Edit menu. Draw checks grid and shadow changes and restores the drawing before
+saving. Each editor finishes on CDE workspace Three with a launch from the
+Front Panel drawer, an unsaved edit, minimize and restore, then two rounds
+of Open and Save with Cancel. This case runs last because the edit stays open
+in the disposable guest. Its launch evidence is separate from control results.
 
 After the three sessions, `coverage.jsonl` joins every installed occurrence
 to verified observations from that run. `coverage.log` groups the results

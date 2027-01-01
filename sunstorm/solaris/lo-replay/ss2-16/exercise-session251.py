@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Run a fixed functional regression group on one already mounted SS2 desktop.
 
-No boot, retry or reset. Keep cold starts, service profiles, crash isolation
+Each case runs once. A failed child needs a fresh, verified desktop. Keep cold starts, service profiles, crash isolation
 and layout timing outside these warm functional runs. Every child verifies
 its own backing disk and runs the normal editor and archive checks.
 """
@@ -32,20 +32,41 @@ def plan(app):
     yield 'discard', 'query-save', [app, 'discard']
     yield 'document', 'documents', [app, '--toolbar-keys']
     if app == 'draw':
+        yield 'effects', 'draw-effects', []
         yield 'layers', 'draw-order', []
         for bar in ('toolbar','drawingobjectbar'):
             yield 'paint-'+bar, 'draw-paint', [bar]
     else:
+        yield 'clipboard', 'clipboard', ['--app',app]
+        yield 'clipboard-menu', 'clipboard', ['--app',app,'--edit-menu']
         yield 'format', 'format', [app]
         yield 'reverse', 'reverse', [app]
         yield 'drag', 'format-menu', [app, '--gesture', 'drag', '--effects']
         yield 'mnemonic', 'format-menu', [app, '--gesture', 'mnemonic']
+    # Last only. This leaves an unsaved document on workspace Three.
+    yield 'front-panel', 'front-panel', [app,'--workspace-three','--choosers']
 
 
 def verify(folder, app, case):
     # Child exit status covers the semantic assertions. Require the
     # corresponding artifacts too. Individual credit stays in the ledger.
     ext = '.' + extensions[app]
+    if case=='front-panel':
+        restored=json.loads((folder/'front-panel.json').read_text())
+        if (restored['app']!=app or restored['restored']!=
+            {'writer':'two paragraphs','calc':'21 and formula 42','draw':'rectangle'}[app]):
+            raise ValueError('wrong restored document')
+        for name in ('drawer','launched','minimized','restored'):
+            if not (folder/(name+'.png')).stat().st_size:
+                raise ValueError('missing CDE evidence: '+name)
+        log=folder.parent/'choosers/observations.jsonl'
+        events=[json.loads(line) for line in log.read_text().splitlines()]
+        expected=[(verb+str(i)+suffix,result) for i in (1,2) for verb in ('open','save')
+                  for suffix,result in (('','effect'),('-cancel','cancelled'))]
+        if ([(e['case'],e['outcome']) for e in events]!=expected or
+            any(e['app']!=app or e['package']!=restored['package'] for e in events)):
+            raise ValueError('missing or inconsistent Open/Save chooser evidence')
+        return
     if case=='return-scroll':
         timing = json.loads((folder/'timing.json').read_text())
         if not timing['scroll'] or timing['pointer']!='page' or not timing['observations']:
@@ -72,31 +93,62 @@ def verify(folder, app, case):
 
 def run(vm, app, output, icons, inventory, receipt, fixture=None):
     cases = list(plan(app))
-    output.mkdir()
-    (output/'plan.json').write_text(json.dumps(dict(app=app, cases=cases, vm=str(vm)))+'\n')
-    with (output/'session.jsonl').open('x') as log:
-        for case, script, options in cases:
+    identity = json.loads(json.dumps(dict(app=app,cases=cases,
+        receipt=sha256(receipt.read_bytes()).hexdigest(),
+        inventory=sha256(inventory.read_bytes()).hexdigest())))
+    start_at=0
+    record=output/'session.jsonl'
+    if output.exists():
+        saved=json.loads((output/'plan.json').read_text())
+        previous=saved.pop('vm')
+        if saved!=identity:
+            raise ValueError('case plan or installation changed between desktops')
+        entries=[json.loads(line) for line in record.read_text().splitlines()]
+        terminals=[r for r in entries if 'returned' in r or 'error' in r]
+        starts=[r for r in entries if 'started' in r]
+        start_at=len(terminals)
+        if (not 0<start_at<len(cases) or not entries[-1].get('continue_clean')
+            or [r['case'] for r in starts]!=[c[0] for c in cases[:start_at]]
+            or [r['case'] for r in terminals]!=[r['case'] for r in starts]
+            or previous==str(vm) or any(r['vm']==str(vm) for r in starts)
+            or Path(starts[-1]['vm']).exists()):
+            raise ValueError('refusing repeated case or stale guest')
+    else:
+        output.mkdir()
+        (output/'plan.json').write_text(json.dumps(dict(identity,vm=str(vm)))+'\n')
+    with record.open('a' if start_at else 'x') as log:
+        for index,(case,script,options) in enumerate(cases[start_at:],start_at):
             folder = output/case
             command = [sys.executable, '-IBu', here/('exercise-'+script+'251.py'),
                        vm, *options, folder, icons, inventory, receipt]
+            if case=='front-panel':
+                command.insert(-3,receipt.parent/'package/tree')
             start = time.monotonic()
-            print(json.dumps(dict(case=case, started=time.time())), file=log, flush=True)
+            print(json.dumps(dict(case=case, started=time.time(), vm=str(vm))), file=log, flush=True)
             print(app, case, flush=True)
             try:
                 # Document-only checks have no control events. Validate the
                 # same installation and backing disk before sending input.
-                if case in ('return-scroll','large'):
+                if index==start_at or case in ('return-scroll','large'):
                     evidence=runpy.run_path(str(here/'control-results251.py'))['Evidence']
                     proof=evidence(folder,inventory,vm,app,receipt)
                     print(json.dumps(dict(case=case,package=proof.package,inventory=proof.inventory)),
                           file=log,flush=True)
+                if case in ('return-scroll','large'):
                     command = command[:3] + [vm,folder,icons,*options]
                     if case=='large':
                         if fixture is None:
                             raise ValueError('missing heavy Writer fixture')
                         command.append(fixture)
                 with (output/(case+'.log')).open('xb') as stream:
-                    subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True)
+                    child=subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT)
+                if child.returncode:
+                    more=index+1<len(cases)
+                    print(json.dumps(dict(case=case,seconds=time.monotonic()-start,
+                        error=f'{script} exited {child.returncode}',continue_clean=more)),
+                        file=log,flush=True)
+                    # The parent retains the failure even if all later cases pass.
+                    raise SystemExit(75 if more else 1)
                 verify(folder, app, case)
             except Exception as error:
                 print(json.dumps(dict(case=case, seconds=time.monotonic()-start,

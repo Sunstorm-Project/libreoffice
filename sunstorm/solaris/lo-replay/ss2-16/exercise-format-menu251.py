@@ -174,11 +174,12 @@ class MenuFormatting(fmt['Formatting']):
         if tools['words'](before,(5,29,700,52)).split()[:5]!=['File','Edit','View','Insert','Format']:
             raise ValueError('unexpected menu headings')
         if self.gesture=='mnemonic':
-            self.send('sendkey alt-o',.25)
-            self.wait_for_pane(case+'-parent',lambda frame:parent_point(self.app,parent,frame))
-            self.send('sendkey '+parent_keys[parent],.25)
-            self.wait_for_pane(case+'-cascade',lambda frame:leaf_point(self.app,parent,cmd,frame))
-            self.send('sendkey '+leaf_keys[cmd],1)
+            with self.input_trace('menu'):
+                self.send('sendkey alt-o',.25)
+                self.wait_for_pane(case+'-parent',lambda frame:parent_point(self.app,parent,frame))
+                self.send('sendkey '+parent_keys[parent],.25)
+                self.wait_for_pane(case+'-cascade',lambda frame:leaf_point(self.app,parent,cmd,frame))
+                self.send('sendkey '+leaf_keys[cmd],1)
         elif self.gesture=='drag':
             self.position(229,41)
             self.editor(case+'-target')

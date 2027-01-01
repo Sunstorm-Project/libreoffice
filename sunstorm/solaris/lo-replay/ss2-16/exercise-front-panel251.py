@@ -145,6 +145,8 @@ if __name__=='__main__':
     parser.add_argument('vm',type=Path)
     parser.add_argument('app',choices=cde['apps'])
     parser.add_argument('--workspace-three',action='store_true')
+    parser.add_argument('--choosers',action='store_true',
+                        help='exercise Open and Save on the restored unsaved edit')
     for key in ('output','package','icons','inventory','receipt'):
         parser.add_argument(key,type=Path)
     args=parser.parse_args()
@@ -155,3 +157,11 @@ if __name__=='__main__':
         if args.workspace_three:
             desk.workspace_three(args.package)
         desk.cycle(args.package)
+    if args.choosers:
+        chooser=runpy.run_path(str(here/'exercise-chooser251.py'))['Chooser']
+        output=args.output.parent/'choosers'
+        resumed=chooser(args.vm,args.app,output)
+        with resumed.monitor:
+            resumed.icons=args.icons
+            resumed.evidence=tools['Evidence'](output,args.inventory,args.vm,args.app,args.receipt)
+            resumed.run(args.output)

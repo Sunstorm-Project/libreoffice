@@ -139,28 +139,38 @@ SST251_UFS_PREFIX=/export/home/lo37/ python3 -IB ufs-map251.py "$base/root.qcow2
 shasum -a256 "$n/package/SHA256SUMS" "$n/map.tsv" "$base/root.qcow2" >"$n/provenance305.txt"
 first_failure=0
 for app in writer calc draw; do
-    shasum -a256 -c "$n/provenance305.txt"
-    boot "$app" SS2_DISK_CAP=4 "SS2_UFS_BASE=$base/root.qcow2"
-    marker=mounted$(python3 -c 'import secrets;print(secrets.token_hex(4))')
-    python3 keys.py "$vm" "/usr/openwin/bin/xset m 1 1 && mount -F lofs -o ro /export/home/lo37 /mnt && echo $marker >/dev/cua/a"$'\n' 0
-    for i in {1..45}; do
-        if grep -q "$marker" "$vm/serial.log"; then break; fi
-        sleep 1
+    app_rc=0
+    name=$app
+    part=1
+    while true; do
+        shasum -a256 -c "$n/provenance305.txt"
+        boot "$name" SS2_DISK_CAP=4 "SS2_UFS_BASE=$base/root.qcow2"
+        marker=mounted$(python3 -c 'import secrets;print(secrets.token_hex(4))')
+        python3 keys.py "$vm" "/usr/openwin/bin/xset m 1 1 && mount -F lofs -o ro /export/home/lo37 /mnt && echo $marker >/dev/cua/a"$'\n' 0
+        for i in {1..45}; do
+            if grep -q "$marker" "$vm/serial.log"; then break; fi
+            sleep 1
+        done
+        grep -q "$marker" "$vm/serial.log"
+        if SST251_SESSION_INPUT="$vm" python3 -IBu exercise-session251.py "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" --fixture "$fixture" >"$n/$name-session.log" 2>&1; then
+            rc=0
+        else
+            rc=$?
+            echo "$name session failed ($rc)" >&2
+            if (( app_rc == 0 )); then app_rc=$rc; fi
+            if (( first_failure == 0 )); then first_failure=$rc; fi
+        fi
+        stop_guest
+        [[ "$(cat "$vm/owner251")" == "$n" ]]
+        rm -rf -- "$vm"
+        vm=
+        if (( rc != 75 )); then break; fi
+        # Only an unsuccessful child with remaining cases returns 75.
+        # Never reuse the failed guest or run the failed case again.
+        ((part+=1))
+        name=$app-$part
     done
-    grep -q "$marker" "$vm/serial.log"
-    if python3 -IBu exercise-session251.py "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" --fixture "$fixture" >"$n/$app-session.log" 2>&1; then
-        echo 0 >"$n/$app.status"
-    else
-        rc=$?
-        echo "$rc" >"$n/$app.status"
-        echo "$app session failed ($rc)" >&2
-        # Stop this guest. Other editors get independent verified overlays.
-        if (( first_failure == 0 )); then first_failure=$rc; fi
-    fi
-    stop_guest
-    [[ "$(cat "$vm/owner251")" == "$n" ]]
-    rm -rf -- "$vm"
-    vm=
+    echo "$app_rc" >"$n/$app.status"
 done
 # Include evidence recorded before a failed case.
 shopt -s nullglob
