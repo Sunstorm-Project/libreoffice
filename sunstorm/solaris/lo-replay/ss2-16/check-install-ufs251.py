@@ -26,7 +26,7 @@ with TemporaryDirectory() as d:
         if stop=='panel' and steps[i][0]=='applications':
             expected='/bin/ksh /mnt/cde251/open.sh --install-panel'
         assert line == setup['command'](expected,marker)
-        assert re.fullmatch(r'[a-zA-Z0-9 ./&|!>\-]+\n',line)
+        assert len(line)<256 and re.fullmatch(r'[a-zA-Z0-9 ./&|!>;\-]+\n',line)
         with serial.open('a') as out:
             out.write('font setup output\r\n')
             if stop=='stale':
