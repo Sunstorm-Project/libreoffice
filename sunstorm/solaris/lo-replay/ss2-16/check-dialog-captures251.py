@@ -65,15 +65,30 @@ print('748 archives, history buttons, Save As panes, collapsed notebook and Draw
 if len(sys.argv)>3:
     with Image.open(Path(sys.argv[3])/'writer/character/outlinecb-302-open-result.png') as frame:
         bounds=tools['character_page_bounds'](frame)
-        assert bounds and tools['effects_tab'](frame,bounds)==(235,209)
+        # 749 captured the mouse over the text. Do not train the live
+        # recognizer to click a partially obscured control.
+        assert bounds
+        reject(tools['effects_tab'],frame,bounds)
         assert not tools['character_preview'](frame)
+        assert bounds[3]-bounds[1]>300
+
+if len(sys.argv)>4:
+    with Image.open(Path(sys.argv[4])/'writer/character/outlinecb-302-open-result.png') as frame:
+        bounds=tools['character_page_bounds'](frame)
+        assert bounds and tools['effects_tab'](frame,bounds)==(237,224)
+        assert all(frame.getpixel((x,y))==(255,255,255)
+                   for x in (42,580,1120) for y in (572,680))
+        assert all(frame.getpixel((x,632))==(0,0,0) for x in (42,1120))
         broken=frame.copy()
-        broken.paste((174,178,195),(194,201,282,217))
+        broken.paste((178,77,122),(550,182,635,196))
+        assert tools['character_page_bounds'](broken) is None
+        broken=frame.copy()
+        broken.paste((174,178,195),(196,216,284,232))
         reject(tools['effects_tab'],broken,bounds)
         duplicate=frame.copy()
-        duplicate.paste(frame.crop((166,197,282,222)),(450,197))
+        duplicate.paste(frame.crop((168,212,284,237)),(450,212))
         reject(tools['effects_tab'],duplicate,bounds)
-    print('749 Font Effects tab identified and damaged or ambiguous labels rejected')
+    print('751 Font Effects tab identified and damaged or ambiguous labels rejected')
 
 if len(sys.argv)>3:
     history=runpy.run_path(str(here/'exercise-history251.py'))['writer_history_line']

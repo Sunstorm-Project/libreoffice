@@ -70,7 +70,10 @@ def character_page_bounds(frame):
     if not ys or not ys[0]<450<ys[-1]:
         return None
     top,bottom=ys[0],ys[-1]
-    if words(frame,(left+25,top+4,right-5,top+22)).strip()!='Character':
+    # Compare the full title, excluding the cursor and window controls.
+    # The center stays fixed as CDE resizes the notebook around a page.
+    title=frame.crop((540,top+3,641,top+21))
+    if sha256(title.tobytes()).hexdigest()!='24f3a7451edfe76d2b2d41fb53f1b3292098d229d5277f2f938b98840375efb3':
         return None
     # Reset, OK, Cancel, Help in the installed Writer action area.
     x,y=left+228,bottom-18
@@ -93,7 +96,7 @@ def effects_tab(frame,bounds):
             if data[x,y]!=(255,73,85) or data[x-1,y]==data[x,y]:
                 continue
             tile=frame.crop((x,y-20,x+116,y+5))
-            if sha256(tile.tobytes()).hexdigest()=='e35889cfdeca97bff7e4df2eef4a4322e8f34b311bb3323441fac14837642867':
+            if sha256(tile.tobytes()).hexdigest()=='03a41e8b9317bc600678d2f24da6766257885447fb53ec267c76cf8c524599de':
                 hits.append((x+69,y-8))
     if len(hits)!=1:
         raise ValueError(('missing or ambiguous Font Effects tab',hits))
@@ -218,6 +221,10 @@ class Toolbar(desktop['Desktop']):
             self.shot(case+'-character-target')
             self.send('mouse_button 1')
             self.send('mouse_button 0',1)
+            # The menu command's final pointer position obscures part
+            # of the label on some notebook sizes. Leave the dialog
+            # unobscured before sampling the exact enabled caption.
+            self.position(8,450)
             result='failed'
             deadline=time.monotonic()+40
             while True:

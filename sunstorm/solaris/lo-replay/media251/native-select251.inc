@@ -55,12 +55,15 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
         if(custom) init_icons251(&batch);
         for(j=0;j<(int)count;j++) {
             Widget child=children[j];
-            if(j>=a->length ||
+            /* A second rebuild can run before Xt removes the destroyed
+               suffix. Only managed children belong to the live menu. */
+            if(!XtIsManaged(child) || j>=a->length ||
                (state->indices[j]<0 ? !XmIsSeparatorGadget(child) :
                  custom ? !XmIsPushButton(child) : !XmIsPushButtonGadget(child))) break;
             ++reuse;
         }
         for(j=count;j>reuse;--j) {
+            if(!XtIsManaged(children[j-1])) continue;
             XtUnmanageChild(children[j-1]);
             XtDestroyWidget(children[j-1]);
         }
@@ -150,6 +153,7 @@ static Widget create_combo251(Widget parent,struct item251 *a,struct binding251 
     return combo;
 }
 static void show_page251(struct form251 *f,int index) {
+    Widget incoming=NULL;
     int i;
     for(i=index+1;i<f->count;i++) {
         Widget tab=NULL;
@@ -157,14 +161,19 @@ static void show_page251(struct form251 *f,int index) {
         if(f->items[i].kind!=PAGE251 || f->layout[i].parent!=index) continue;
         selected=f->layout[i].value==f->layout[index].value;
         if(selected!=!!XtIsManaged(f->widgets[i])) {
-            if(selected) XtManageChild(f->widgets[i]); else XtUnmanageChild(f->widgets[i]);
+            if(selected) incoming=f->widgets[i];
+            else XtUnmanageChild(f->widgets[i]);
         }
         XtVaGetValues(f->widgets[i],XmNuserData,&tab,NULL);
         if(tab) {
-            if(!!XtIsSensitive(tab)!=!!f->items[i].enabled)
-                XtSetSensitive(tab,f->items[i].enabled);
+            /* XtIsSensitive also includes ancestors. Keep local sensitivity
+               correct even while the whole notebook is disabled. */
+            XtSetSensitive(tab,f->items[i].enabled?True:False);
             if(!!XmToggleButtonGetState(tab)!=selected)
                 XmToggleButtonSetState(tab,selected,False);
         }
     }
+    /* Backward navigation must also detach the outgoing page before
+       RowColumn measures the incoming one. */
+    if(incoming) XtManageChild(incoming);
 }

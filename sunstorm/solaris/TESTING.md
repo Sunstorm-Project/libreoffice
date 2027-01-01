@@ -32644,3 +32644,21 @@ ISO round trip passed. On the SS2 the first read-only media probe received
 no bytes. The second used a fresh nonce and succeeded. All mutations
 ran once and all 3,263 test files passed the offline installed UFS check.
 This is setup evidence only.
+
+## Shared selector and notebook checks after 751
+
+The host fixture check-notebook-layout251.py reproduces three failures
+against a646ed6a0. An editable list rebuilt twice in the same dispatch
+can reuse unmanaged children pending destruction. Switching backward
+can manage two pages during geometry negotiation. Disabling a tab under
+a disabled ancestor can leave its own sensitive flag set. Check each
+condition independently on the old source as the first assertion stops
+the fixture. All three pass together with the updated native selector.
+
+The 751 Writer Character capture shows the editable fields and enlarged
+preview. The driver stopped at title recognition before the tab action.
+The revised driver moves the pointer away and verifies the title and
+enabled tab against unobscured pixels. Offline dialog replay with 748,
+749 and 751 captures, the scheduler check and all 34 local251/motif.py
+host checks passed. The running 751 guest has its original drivers and
+binary. The selector changes require a new cross-build and guest check.
