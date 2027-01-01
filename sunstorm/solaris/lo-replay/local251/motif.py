@@ -68,7 +68,7 @@ def run(source, package, icons, scratch):
             ('form', ()), ('assistant', ()), ('form-contract', ()), ('interim-forms', (source,)), ('nested-panels', (ui,)),
             ('tree-selection', (source, ui, media)), ('tree-cells', ()),
             ('tool-host', ()), ('cascade', (ui,)), ('scroll-input', ()),
-            ('window-origin', ()), ('native-paint', ()), ('notebook-layout', ()), ('panel-layout', ()), ('panel-events', ()),
+            ('window-origin', ()), ('native-paint', ()), ('notebook-layout', ()), ('selector-demand', ()), ('panel-layout', ()), ('panel-events', ()),
             ('icon-upload', (icons, '--all-tools'))):
         case(name, media/f'check-{name}251.py', *args)
     case('combo-options', media/'check-combo-options251.py', source)

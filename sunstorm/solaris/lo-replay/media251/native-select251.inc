@@ -3,14 +3,22 @@
 /* XmOptionMenu always copies a selected label and negotiates space
    for its longest item. Editable selectors have one value, held by
    XmTextField. Post their native menu from an arrow instead. */
+static void editable_rows251(Widget,struct binding251 *);
 static void post_choices251(Widget arrow,XtPointer data,XtPointer call) {
     Widget pane=NULL,host=XtParent(arrow);
+    struct binding251 *binding=NULL;
     Position x,y;
     Dimension height;
     XButtonPressedEvent event={0};
     if(!XtIsSensitive(arrow) || !XtIsRealized(host)) return;
     XtVaGetValues(arrow,XmNuserData,&pane,NULL);
     if(!pane || XtIsManaged(pane)) return;
+    XtVaGetValues(pane,XmNuserData,&binding,NULL);
+    if(!binding || !attached_form251(binding->form) || binding->form->result!=-2 ||
+       binding->form->updating) return;
+    forget_closed251(pane,NULL,NULL);
+    editable_rows251(pane,binding);
+    if(binding->form->result!=-2) return;
     XtVaGetValues(host,XmNheight,&height,NULL);
     XtTranslateCoords(host,0,(Position)height,&x,&y);
     event.type=ButtonPress;event.button=Button3;event.display=display;
@@ -32,16 +40,13 @@ static void choice_key251(Widget field,XtPointer ptr,XEvent *ev,Boolean *dispatc
         post_choices251((Widget)ptr,NULL,NULL);
     }
 }
-static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *binding) {
+static void leaf_choices251(Widget menu,Widget combo,struct item251 *a,struct binding251 *binding) {
     const struct combo251 *state=(const struct combo251 *)a->text;
     const char *text=state->rows;
     int j;
     Cardinal count=0;
-    Widget menu=NULL,selected=NULL;
+    Widget selected=NULL;
     WidgetList children=NULL;
-    if(XmIsTextField(combo)) XtVaGetValues(combo,XmNuserData,&combo,NULL);
-    if(state->entry) XtVaGetValues(combo,XmNuserData,&menu,NULL);
-    else XtVaGetValues(combo,XmNsubMenuId,&menu,NULL);
     XtVaSetValues(menu,XmNpacking,XmPACK_COLUMN,XmNnumColumns,
         state->maxRows>0 && a->length>0?1+(a->length-1)/state->maxRows:1,NULL);
     XtVaGetValues(menu,XmNchildren,&children,XmNnumChildren,&count,NULL);
@@ -114,6 +119,111 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
         if(selected) XtVaSetValues(combo,XmNmenuHistory,selected,NULL);
         else label251(XmOptionButtonGadget(combo)," ");
     }
+}
+
+/* An editable language selector can hold hundreds of decorated rows.
+   Motif 1.2 menus have no scrollable viewport. Use bounded cascades,
+   creating each range only when the user enters it. Store indices,
+   never pointers into the model's replaceable packed text. */
+struct choice_range251 {
+    struct binding251 *binding;
+    int start,length,limit;
+};
+static void range_choices251(Widget menu,const struct choice_range251 *range);
+static void expand_choices251(Widget w,XtPointer data,XtPointer call) {
+    struct choice_range251 *range=(struct choice_range251*)data;
+    struct form251 *f=range->binding->form;
+    Widget sub=NULL;
+    Cardinal count=0;
+    if(!attached_form251(f) || f->result!=-2 || f->updating || !XtIsManaged(w)) return;
+    XtVaGetValues(w,XmNsubMenuId,&sub,NULL);
+    if(!sub) {f->result=-1;return;}
+    XtVaGetValues(sub,XmNnumChildren,&count,NULL);
+    if(!count) range_choices251(sub,range);
+}
+static int range_size251(int length,int limit) {
+    int groups=1+(length-1)/limit;
+    if(groups>20) groups=20;
+    return 1+(length-1)/groups;
+}
+static void range_choices251(Widget menu,const struct choice_range251 *range) {
+    struct binding251 *b=range->binding;
+    struct form251 *f=b->form;
+    struct item251 item=f->items[b->index];
+    struct combo251 slice=*(const struct combo251*)item.text;
+    const char *text=slice.rows;
+    int i,end,step;
+    if(range->start<0 || range->length<=0 || range->length>item.length-range->start) {
+        f->result=-1;return;
+    }
+    for(i=0;i<range->start;++i) text+=strlen(text)+1;
+    if(range->length<=range->limit) {
+        slice.indices+=range->start;
+        slice.rows=text;
+        slice.recent-=range->start;
+        if(slice.recent<0) slice.recent=0;
+        item.length=range->length;
+        item.text=(const char*)&slice;
+        leaf_choices251(menu,NULL,&item,b);
+        return;
+    }
+    step=range_size251(range->length,range->limit);
+    end=range->start+range->length;
+    while(i<end) {
+        int first=i,stop=step>end-i?end:i+step;
+        const char *left=NULL,*right=NULL;
+        char caption[80];
+        Widget sub,w;
+        XmString label;
+        struct choice_range251 *child;
+        for(;i<stop;++i) {
+            if(slice.indices[i]>=0) {
+                if(!left) left=text;
+                right=text;
+            }
+            text+=strlen(text)+1;
+        }
+        if(!left) continue;
+        sub=XmCreatePulldownMenu(menu,"range",NULL,0);
+        if(!sub) {f->result=-1;return;}
+        /* The ordinal disambiguates equal prefixes and repeated names. */
+        snprintf(caption,sizeof(caption),"%d. %.22s ... %.22s",first+1,left,right);
+        label=XmStringCreateLtoR(caption,XmFONTLIST_DEFAULT_TAG);
+        w=XtVaCreateManagedWidget("choicesRange",xmCascadeButtonWidgetClass,menu,
+                XmNsubMenuId,sub,XmNlabelString,label,NULL);
+        XmStringFree(label);
+        child=(struct choice_range251*)XtMalloc(sizeof(*child));
+        *child=*range;child->start=first;child->length=stop-first;
+        XtAddCallback(w,XmNdestroyCallback,release_menu251,(XtPointer)child);
+        XtAddCallback(w,XmNcascadingCallback,expand_choices251,(XtPointer)child);
+    }
+}
+static void editable_rows251(Widget menu,struct binding251 *b) {
+    struct item251 *a=b->form->items+b->index;
+    const struct combo251 *state=(const struct combo251 *)a->text;
+    int limit=HeightOfScreen(XtScreen(menu))/36;
+    struct choice_range251 root;
+    if(limit<2) limit=2;
+    if(limit>24) limit=24;
+    if(state->maxRows>0 && state->maxRows<limit) limit=state->maxRows;
+    clear_entries251(menu);
+    if(!a->length) return;
+    root.binding=b;root.start=0;root.length=a->length;root.limit=limit;
+    range_choices251(menu,&root);
+}
+static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *binding) {
+    const struct combo251 *state=(const struct combo251 *)a->text;
+    Widget menu=NULL;
+    if(XmIsTextField(combo)) XtVaGetValues(combo,XmNuserData,&combo,NULL);
+    if(state->entry) {
+        if(binding->comboPosted) {
+            XtVaGetValues(combo,XmNuserData,&menu,NULL);
+            editable_rows251(menu,binding);
+        }
+    } else {
+        XtVaGetValues(combo,XmNsubMenuId,&menu,NULL);
+        leaf_choices251(menu,combo,a,binding);
+    }
     /* The edit host owns sensitivity. On re-enable the arrow must
        reflect row availability even if no list rebuild was requested. */
     XtSetSensitive(combo,(state->entry || a->enabled) && a->length>0);
@@ -126,6 +236,11 @@ static Widget create_combo251(Widget parent,struct item251 *a,struct binding251 
         parent=XtVaCreateManagedWidget("editableCombo",xmFormWidgetClass,parent,NULL);
         XtSetArg(args[0],XmNpopupEnabled,False);
         menu=XmCreatePopupMenu(parent,"choices",args,1);
+        XtVaSetValues(menu,XmNuserData,binding,NULL);
+        /* Xt unposts before it delivers the row action. Retire the
+           children only after dispatch or at the next explicit post. */
+        XtAddCallback(menu,XmNunmapCallback,queue_closed251,NULL);
+        XtAddCallback(menu,XmNdestroyCallback,forget_closed251,NULL);
         combo=XtVaCreateManagedWidget("choicesArrow",xmArrowButtonGadgetClass,parent,
             XmNuserData,menu,XmNarrowDirection,XmARROW_DOWN,XmNwidth,21,
             XmNrightAttachment,XmATTACH_FORM,XmNtopAttachment,XmATTACH_FORM,
