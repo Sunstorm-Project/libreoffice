@@ -174,7 +174,12 @@ void *native_create(unsigned width,void **menu,void **tools) {
 __attribute__((visibility("hidden")))
 void native_tool_state251(void *button,int enabled,int down) {
     Widget w=(Widget)button;
-    if(XtIsSensitive(w)!=!!enabled) XtSetSensitive(w,enabled?True:False);
+    /* Solaris Motif remeasures an insensitive gadget with no alternate
+       pixmap as an empty label. Keep the icon, remove the raised border
+       and change sensitivity together, without moving adjacent tools. */
+    if(XtIsSensitive(w)!=!!enabled)
+        XtVaSetValues(w,XmNsensitive,enabled?True:False,
+                      XmNshadowThickness,enabled?1:0,NULL);
     if(XmIsToggleButtonGadget(w) && !!XmToggleButtonGadgetGetState(w)!=!!down)
         XmToggleButtonGadgetSetState(w,down?True:False,False);
 }
@@ -268,12 +273,14 @@ void *native_tool(void *handle,const char *label,int boundary,int id,const char 
     if(!pix) return 0;
     text=XmStringCreateLocalized((char*)label);
     w=XtVaCreateWidget("tool",toggle?xmToggleButtonGadgetClass:xmPushButtonGadgetClass,t->parent,
-        XmNlabelType,XmPIXMAP,XmNlabelPixmap,pix,
+        XmNlabelType,XmPIXMAP,XmNlabelPixmap,pix,XmNlabelInsensitivePixmap,pix,
         XmNuserData,(XtPointer)(long)boundary,XmNlabelString,text,
-        XmNmarginWidth,3,XmNmarginHeight,1,XmNhighlightThickness,1,NULL);
+        XmNrecomputeSize,False,XmNwidth,26,XmNheight,22,
+        XmNmarginWidth,3,XmNmarginHeight,1,XmNhighlightThickness,1,XmNshadowThickness,1,NULL);
     XmStringFree(text);
     if(toggle) XtVaSetValues(w,XmNindicatorOn,False,XmNfillOnSelect,True,
-                             XmNselectPixmap,pix,XmNspacing,0,NULL);
+                             XmNselectPixmap,pix,XmNselectInsensitivePixmap,pix,
+                             XmNmarginLeft,0,XmNmarginRight,0,XmNspacing,0,NULL);
     XtAddCallback(w,toggle?XmNvalueChangedCallback:XmNactivateCallback,run_tool251,(XtPointer)command);
     return w;
 }
