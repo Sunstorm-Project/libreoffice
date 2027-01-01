@@ -150,6 +150,7 @@ class Order(drawing['Drawing']):
         saved=self.close_file('saved')
         verify_order(saved)
         self.open_file('reopen',launch('returned'))
+        self.line_and_filling(reopened=True)
         self.observe('restored','front',order)
         if self.close_file('returned')!=saved:
             raise ValueError('saved layers changed on reopen')

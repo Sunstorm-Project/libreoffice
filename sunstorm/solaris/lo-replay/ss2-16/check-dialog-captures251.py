@@ -286,44 +286,45 @@ if len(sys.argv)>3:
                 empty.paste((174,178,195),(left+2,55,left+105,94))
                 reject(menus['pane'],empty,bands[index])
     if len(sys.argv)>5:
-        folder=Path(sys.argv[5])/'writer/headings'
-        with Image.open(folder/'headings.png') as frame:
-            spans=menus['headings']('writer',frame)
-        for index,heading in enumerate(('PickList','EditMenu')):
-            with Image.open(folder/f'post-{heading}-posted.png') as frame:
-                left=menus['pane'](frame,spans[index])
-                for i,other in enumerate(spans):
-                    if i!=index:
-                        reject(menus['pane'],frame,other)
-                if index==0:
-                    chooser=runpy.run_path(str(here/'exercise-chooser251.py'))
-                    locate=chooser['file_row']
-                    for key,y in [('open',85),('save',303),('save-as',324)]:
-                        assert locate(frame,spans[0],key,menus['pane'])==y
-                        area=(25,y-9,165,y+10)
-                        caption=frame.crop(area)
-                        changed=frame.copy()
-                        changed.paste((174,178,195),area)
-                        reject(locate,changed,spans[0],key,menus['pane'])
-                        changed.paste(caption,(25,181))
-                        assert locate(changed,spans[0],key,menus['pane'])==190
-                        changed.paste(caption,area)
-                        reject(locate,changed,spans[0],key,menus['pane'])
-                        disabled=caption.point(lambda p:93 if p==0 else p)
-                        changed=frame.copy()
-                        changed.paste(disabled,area)
-                        reject(locate,changed,spans[0],key,menus['pane'])
-                if index==1:
-                    assert left==50
-                    for key in chooser['file_labels']:
-                        reject(chooser['file_row'],frame,spans[0],key,menus['pane'])
-                    for shade in ((93,96,105),(220,222,229)):
-                        broken=frame.copy()
-                        for y in range(55,94):
-                            for x in range(left+13,left+102):
-                                if broken.getpixel((x,y))==shade:
-                                    broken.putpixel((x,y),(174,178,195))
-                        reject(menus['pane'],broken,spans[index])
+        for app,save in [('writer',303),('calc',303),('draw',261)]:
+            folder=Path(sys.argv[5])/app/'headings'
+            with Image.open(folder/'headings.png') as frame:
+                spans=menus['headings'](app,frame)
+            for index,heading in enumerate(('PickList','EditMenu')):
+                with Image.open(folder/f'post-{heading}-posted.png') as frame:
+                    left=menus['pane'](frame,spans[index])
+                    for i,other in enumerate(spans):
+                        if i!=index:
+                            reject(menus['pane'],frame,other)
+                    if index==0:
+                        chooser=runpy.run_path(str(here/'exercise-chooser251.py'))
+                        locate=chooser['file_row']
+                        for key,y in [('open',85),('save',save),('save-as',save+21)]:
+                            assert locate(frame,spans[0],key,menus['pane'])==y
+                            area=(25,y-9,165,y+10)
+                            caption=frame.crop(area)
+                            changed=frame.copy()
+                            changed.paste((174,178,195),area)
+                            reject(locate,changed,spans[0],key,menus['pane'])
+                            changed.paste(caption,(25,181))
+                            assert locate(changed,spans[0],key,menus['pane'])==190
+                            changed.paste(caption,area)
+                            reject(locate,changed,spans[0],key,menus['pane'])
+                            disabled=caption.point(lambda p:93 if p==0 else p)
+                            changed=frame.copy()
+                            changed.paste(disabled,area)
+                            reject(locate,changed,spans[0],key,menus['pane'])
+                    if index==1:
+                        assert left==50
+                        for key in chooser['file_labels']:
+                            reject(chooser['file_row'],frame,spans[0],key,menus['pane'])
+                        for shade in ((93,96,105),(220,222,229)):
+                            broken=frame.copy()
+                            for y in range(55,94):
+                                for x in range(left+13,left+102):
+                                    if broken.getpixel((x,y))==shade:
+                                        broken.putpixel((x,y),(174,178,195))
+                            reject(menus['pane'],broken,spans[index])
     # Simulated command records exercise the join only. Keep them outside
     # the guest ledger. A toolbar command with the same URL cannot count.
     import tempfile
@@ -407,6 +408,16 @@ if len(sys.argv)>4:
     with Image.open(captures/'history/history-result-blink2.png') as failed:
         ink=driver['writer_ink'](failed)
         assert ink['first']>60 and ink['second']==0 and ink['end_column']==2 and ink['last_visible_row']==238,ink
+        assert not driver['visible_second_caret'](failed)
+    with Image.open(captures/'document/save-pressed.png') as frame:
+        assert driver['visible_second_caret'](frame)
+        for y in range(237,254):
+            broken=frame.convert('RGB')
+            broken.putpixel((294,y),(255,255,255))
+            assert not driver['visible_second_caret'](broken)
+        broken=frame.convert('RGB')
+        broken.paste((255,255,255),(257,241,292,251))
+        assert not driver['visible_second_caret'](broken)
     for name in ('return-scroll/delay0.png','document/edited.png'):
         with Image.open(captures/name) as success:
             ink=driver['writer_ink'](success)

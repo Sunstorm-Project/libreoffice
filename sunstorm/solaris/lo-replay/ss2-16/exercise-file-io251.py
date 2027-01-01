@@ -73,8 +73,9 @@ class FileIO(chooser['Chooser']):
             self.position(cx-90,cy)
             try:
                 self.send('mouse_button 1')
-                self.shot(case+'-pressed')
-                artifacts.append(case+'-pressed.png')
+                # The toolbar press is already signed as case-pressed.png.
+                self.shot(case+'-accept-pressed')
+                artifacts.append(case+'-accept-pressed.png')
             finally:
                 self.send('mouse_button 0',1)
             self.position(157,217)

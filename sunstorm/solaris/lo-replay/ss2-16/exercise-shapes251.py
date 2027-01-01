@@ -136,11 +136,14 @@ def object_bar_state(rows):
 
 
 class CanvasToolbar(tools['Toolbar']):
-    def line_and_filling(self):
+    def line_and_filling(self,*,reopened=False):
+        # The private reopen starts a fresh process. A missing toolbar
+        # changes Fit Page zoom, so restore it before comparing pixels.
+        prefix='reopen-' if reopened else ''
         # DrawWindowState ships Line and Filling with Visible=false.
         # Use the supported View command on the private test desktop.
         # Never substitute a similarly named tool on another bar.
-        initial,rows=self.scan('bars-initial')
+        initial,rows=self.scan(prefix+'bars-initial')
         state=object_bar_state(rows)
         if state=='visible':
             return
@@ -175,21 +178,21 @@ class CanvasToolbar(tools['Toolbar']):
             self.position(117,41)
             self.send('mouse_button 1')
             try:
-                x,y=pane('bars-view',(91,55,270,320),'Toolbars')
-                artifacts.append('bars-view.png')
+                x,y=pane(prefix+'bars-view',(91,55,270,320),'Toolbars')
+                artifacts.append(prefix+'bars-view.png')
                 move(x-117,y-41)
-                tx,ty=pane('bars-menu',(x+75,55,750,862),'Line and Filling')
-                artifacts.append('bars-menu.png')
+                tx,ty=pane(prefix+'bars-menu',(x+75,55,750,862),'Line and Filling')
+                artifacts.append(prefix+'bars-menu.png')
                 result='failed'
                 move(tx-x,0)
                 move(0,ty-y)
-                self.shot('bars-target')
-                artifacts.append('bars-target.png')
+                self.shot(prefix+'bars-target')
+                artifacts.append(prefix+'bars-target.png')
             finally:
                 self.send('mouse_button 0',1)
             deadline=time.monotonic()+20
             while True:
-                _,rows=self.scan('bars-returned')
+                _,rows=self.scan(prefix+'bars-returned')
                 actual=object_bar_state(rows)
                 if actual=='visible':
                     result='effect'
@@ -201,9 +204,9 @@ class CanvasToolbar(tools['Toolbar']):
             actual=str(exc)
             raise
         finally:
-            self.shot('bars-final')
-            self.evidence.record(entry,'show-line-and-filling','visible',actual,
-                                 'bars-initial.png','bars-final.png',result,artifacts=artifacts)
+            self.shot(prefix+'bars-final')
+            self.evidence.record(entry,prefix+'show-line-and-filling','visible',actual,
+                                 prefix+'bars-initial.png',prefix+'bars-final.png',result,artifacts=artifacts)
 
     def blank_paper(self):
         # The initial CDE pointer can still cover the center of the page

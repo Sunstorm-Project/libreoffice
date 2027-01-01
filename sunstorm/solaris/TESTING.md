@@ -33080,3 +33080,30 @@ layouts. All four manifest, service and ABI checks passed, as did the
 This is a build checkpoint. The 758 run predates the change. Verify
 both lines and the full caret before Save in the new 64 MiB SS2 run.
 Retain the archive and reopen assertions independently of screen results.
+
+### 758 emulated SS2 results and next-session evidence
+
+The 64 MiB Solaris 2.5.1 run completed all 47 groups. The drivers
+returned success for 14/19 Writer, 13/15 Calc and 9/13 Draw groups.
+The run failed. The final inventory join rejected a supporting frame.
+Each editor reused the opening toolbar press filename when pressing
+the dialog's confirmation button for Save and Open. All six original
+presses are unavailable. Keep the original results and do not count
+them as validated inventory coverage. The next driver gives the
+confirmation presses their own names.
+
+Calc's two keyboard Wrap Text activations reached the submenu, and
+the mnemonic group passed its document checks. All three heading
+surveys stopped at insensitive Edit captions. The revised reader now
+recognizes all three archived Edit panes. Draw's File menu has Save
+and Save As 42 pixels above their Writer and Calc positions.
+
+Draw layers and both paint routes saved with Line and Filling shown
+and reopened with it hidden. In the paint toolbar captures Fit Page
+changed from 69 to 71 percent. Restore the same toolbar through View
+on the fresh process and keep the original stacking and pixel tests.
+The second invocation uses its own frame names. Writer history now
+also requires a complete 17-pixel second-line caret before Save.
+The archived control passes and deleting any one row fails. Capture
+replay, lifecycle simulation and 38 host checks passed. These changes
+require a new emulated run.

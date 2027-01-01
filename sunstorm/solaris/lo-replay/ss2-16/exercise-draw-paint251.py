@@ -83,6 +83,7 @@ class Paint(choices['Selectors']):
             saved=self.close_file('saved')
             actual=check(saved,line)
             self.open_file('reopen',launch('returned'))
+            self.line_and_filling(reopened=True)
             self.paper('restored',plain)
             if self.close_file('returned')!=saved:
                 raise ValueError('changed drawing on reopening')

@@ -27,6 +27,11 @@ def writer_ink(frame):
                 end_column=count((294,237,295,254)))
 
 
+def visible_second_caret(frame):
+    ink=writer_ink(frame)
+    return ink['first']>60 and ink['second']>60 and ink['end_column']==17
+
+
 def writer_history_line(frame):
     # The private fixture contains one exact line. Writer selects the
     # restored run on Redo. Its blue outline touches the last digit and
@@ -143,6 +148,17 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
                     sample(name,value)
                     if value=='12345 67890':
                         break
+        else:
+            # OCR can read both lines when the cursor is in its off phase.
+            # Sample passively before moving the pointer to Save. A partial
+            # caret never counts, even if reopening later repairs the page.
+            for sample_no in range(6):
+                if sample_no:
+                    time.sleep(.25)
+                if visible_second_caret(self.editor('history-caret-'+str(sample_no))):
+                    break
+            else:
+                self.history_failure=ValueError('full second-line caret not visible before Save')
         return 'two paragraphs'
 
     def close_file(self,name,*,timeout=70):
@@ -160,6 +176,7 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
         from PIL import Image
         frames=['history-list-Redo-Redo-result','history-ctrl-end','history-ret',
                 'history-result','history-result-blink1','history-result-blink2',
+                *('history-caret-'+str(i) for i in range(6)),
                 'history-wait-5','history-wait-10','history-wait-20',
                 'save-before','history-post-save','history-probe-shift-home',
                 'history-probe-ctrl-end','history-probe-ctrl-home',
