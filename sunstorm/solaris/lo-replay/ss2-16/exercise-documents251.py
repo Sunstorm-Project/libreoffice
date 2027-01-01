@@ -9,6 +9,7 @@ import binascii
 from hashlib import sha256
 import io
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -195,6 +196,27 @@ class Documents(shapes['CanvasToolbar']):
     def open_file(self,step,command,*,timeout=120):
         self.offset=(self.vm/'serial.log').stat().st_size
         self.shell(command,step)
+        if command.startswith('/bin/ksh /mnt/session251.sh '):
+            marker=('opening'+command.split()[-1]).encode()
+            deadline=time.monotonic()+30
+            with (self.vm/'serial.log').open('rb') as stream:
+                stream.seek(self.offset)
+                pending=b''
+                while True:
+                    pending+=stream.read()
+                    lines=pending.split(b'\n')
+                    pending=lines.pop()
+                    replies=[line.rstrip(b'\r') for line in lines]
+                    failure=next((line for line in replies if line.startswith(b'document-failed ')),None)
+                    if failure:
+                        self.shot(step+'-command-error')
+                        raise RuntimeError((step,failure))
+                    if marker in replies:
+                        break
+                    if time.monotonic()>=deadline:
+                        self.shot(step+'-submission-timeout')
+                        raise TimeoutError(step+' fixture did not acknowledge launch')
+                    time.sleep(.2)
         self.position(157,217)
         if self.grid_trace and step=='reopen':
             self.observe_grid()
@@ -283,8 +305,20 @@ class Documents(shapes['CanvasToolbar']):
             return 'two paragraphs'
         return self.show_content(self.editor('edited'))
 
+    def private_fixture(self):
+        return ('SST251_PRIVATE_MEDIA' in os.environ and
+                os.environ['SST251_PRIVATE_MEDIA']==str(self.vm))
+
     def fixture_command(self):
         ext=exts[self.app]
+        if self.private_fixture():
+            token=secrets.token_hex(4)
+            def guest_command(name,initial=False):
+                if name not in ('saved','prepared','returned','discard','save'):
+                    raise ValueError('unexpected returned archive name')
+                mode='new' if initial else 'again'
+                return f'/bin/ksh /mnt/session251.sh {mode} {token} {ext} {name} {secrets.token_hex(4)}'
+            return guest_command
         base='/var/tmp/ss'+secrets.token_hex(4)
         def command(name,initial=False):
             # Avoid repeating the full pathname four times in a 256-byte tty.

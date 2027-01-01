@@ -104,11 +104,3 @@ static int batch_icon251(Widget w,struct command251 *row,struct icon_batch251 *b
         return ok;
     }
 }
-static int command_icon251(Widget w,struct command251 *row) {
-    struct icon_batch251 batch;
-    int ok;
-    init_icons251(&batch);
-    ok=batch_icon251(w,row,&batch);
-    end_paint251(&batch.paint);
-    return ok;
-}

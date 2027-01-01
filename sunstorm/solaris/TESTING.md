@@ -32467,3 +32467,21 @@ the saved-page observation took 55.57 seconds after the Saving
 indicator, with 1,795,072 bytes read and the same amount written
 across the guest over 56.15 seconds. This single observation does
 not isolate I/O, CPU or scheduling costs.
+
+The third 747 editor guest failed at the read-only mount after
+acknowledging the terminal and pointer. The automated campaign exited
+with status 1 after five Writer groups. Calc and Draw did not run.
+The preceding selector capture showed an incomplete dtterm command
+and no editor. No selector action was verified.
+
+The new private session251.sh is added only to the cloned test media
+before the ISO and offline UFS inventory checks. It runs the same
+four setup steps with fresh per-stage markers and reports errors on
+the private serial channel. Common document fixtures use short commands
+with separate document IDs and launch receipts. The receipt precedes
+the office process. It never grants credit for a ready editor, a menu
+action or a save. Keep the screen and returned archive checks.
+The host metric fixture now requires an unmodified mixed checkbox
+caption. The mixed dash is painted within the native toggle indicator
+by native-mixed251.inc. The source guard checks both creation and
+updates, with live appearance still requiring the target desktop.

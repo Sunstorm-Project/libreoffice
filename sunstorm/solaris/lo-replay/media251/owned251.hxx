@@ -327,7 +327,8 @@ struct FormModel251 {
         OString bytes;
         int width=0,height=0;
         const char* pattern=part.ops.style?part.ops.style->pattern:nullptr;
-        if(!controlText251(part,text,bytes))
+        if(!controlText251(part,text,bytes) &&
+           !(part.kind==COMBO251 && optionLabel251(text,bytes,nullptr)))
             fail251(file,part.id,"Motif text extent encoding");
         if(!extent ||
            !extent(&measurements,part.ops.handle,part.kind,pattern,bytes.getStr(),&width,&height))
@@ -1784,7 +1785,11 @@ struct FormModel251 {
                 p.edit->anchor=text.getLength();
                 p.edit->cursor=p.text.getLength();p.edit->positioned=1;p.dirtyText=true;
             }
-            if(!encode(p.text,c.current)) return 0;
+            if(!comboEntry251(p,p.text,p.choice)) return 0;
+            if(p.edit->positioned) {
+                p.edit->anchor=c.toDisplay(p.edit->anchor);
+                p.edit->cursor=c.toDisplay(p.edit->cursor);
+            }
             c.wire.entry=c.current.getStr();
         }
         else if(p.kind==COMBO251) {

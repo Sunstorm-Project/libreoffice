@@ -69,6 +69,8 @@ fixture="$root/work/lo-assembly/tdf120731.odt"
 hash=07f5a7a712a44860db7b783c282c8e5cd519b75237530025aad46176235abd1e
 echo "$hash  $fixture" | shasum -a 256 -c -
 cp "$fixture" "$n/package/tree/"
+cp session251.sh "$n/package/tree/"
+(cd "$n/package/tree" && shasum -a 256 session251.sh >>"$n/package/SHA256SUMS")
 echo "$hash  tdf120731.odt" >>"$n/package/SHA256SUMS"
 LC_ALL=C sort -k2 -o "$n/package/SHA256SUMS" "$n/package/SHA256SUMS"
 python3 -IB control_inventory251.py "$n/package/tree/libreoffice" "$icons/toolbar251.json" >"$n/controls.jsonl"
@@ -165,7 +167,7 @@ for app in writer calc draw; do
             cat "$n/$name-setup.log" >&2
             exit 1
         }
-        if SST251_SESSION_INPUT="$vm" python3 -IBu "$drivers/exercise-session251.py" "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" --fixture "$fixture" >"$n/$name-session.log" 2>&1; then
+        if SST251_PRIVATE_MEDIA="$vm" SST251_SESSION_INPUT="$vm" python3 -IBu "$drivers/exercise-session251.py" "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" --fixture "$fixture" >"$n/$name-session.log" 2>&1; then
             rc=0
         else
             rc=$?

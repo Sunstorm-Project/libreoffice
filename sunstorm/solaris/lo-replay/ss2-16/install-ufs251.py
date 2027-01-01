@@ -38,12 +38,8 @@ def install(vm, send=keys, *, panel=False):
     print('Halt requested. Check firmware stop and verify the offline UFS inventory.')
 
 
-editor_steps = (
-    ('terminal','/bin/true',30),
-    ('pointer','/usr/openwin/bin/xset m 1 1',30),
-    ('mount','mount -F lofs -o ro /export/home/lo37 /mnt',45),
-    ('office','test -x /mnt/libreoffice/program/soffice.bin',30),
-)
+editor_steps = tuple((stage,None,timeout) for stage,timeout in (
+    ('terminal',30), ('pointer',30), ('mount',45), ('office',30)))
 
 
 def editor(vm,send=keys):
@@ -61,7 +57,10 @@ def acknowledged(vm,send,commands,panel=False):
             line += '-panel'
         marker = f'lo{nonce}{index}'
         start = serial.stat().st_size
-        send(vm, command(line, marker))
+        if commands is editor_steps:
+            send(vm,f'/bin/ksh /export/home/lo37/session251.sh {stage} {marker}\n')
+        else:
+            send(vm, command(line, marker))
         deadline = time.monotonic()+timeout
         with serial.open('rb') as stream:
             stream.seek(start)
@@ -83,6 +82,9 @@ def acknowledged(vm,send,commands,panel=False):
                                 data=query.read(4096)
                                 if end.encode() in data:
                                     print('CD paths:',data.split(end.encode())[0],file=sys.stderr)
+                        if commands is editor_steps:
+                            stream.seek(start)
+                            print('Setup diagnostic:',stream.read(1024),file=sys.stderr)
                         raise RuntimeError('guest command failed at '+stage)
                     if response == (marker+'ok').encode():
                         break

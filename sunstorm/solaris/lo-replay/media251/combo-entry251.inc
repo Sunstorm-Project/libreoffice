@@ -24,8 +24,9 @@ void set_entry_text(const OUString& text) override {
     auto& e=entry251();
     auto& c=combo251state();
     auto value=e.limit>0 && text.getLength()>e.limit?text.copy(0,e.limit):text;
-    if(!FormModel251::encode(value,c.current)) fail251(model->file,part.id,__func__);
-    part.text=value;part.choice=find_text(value);part.dirtyText=false;
+    int index=find_text(value);
+    if(!FormModel251::comboEntry251(part,value,index)) fail251(model->file,part.id,__func__);
+    part.text=value;part.choice=index;part.dirtyText=false;
     c.wire.entry=c.current.getStr();
     e.value=c.wire.entry;
     applyEntry251(WRITETEXT251);
@@ -35,15 +36,16 @@ void set_entry_text(const OUString& text) override {
 void select_entry_region(int start,int end) override {
     auto& e=entry251();
     int n=part.text.getLength();
-    e.anchor=start<0?n:std::min(n,start);
-    e.cursor=end<0?n:std::min(n,end);
+    e.anchor=combo251state().toDisplay(start<0?n:std::min(n,start));
+    e.cursor=combo251state().toDisplay(end<0?n:std::min(n,end));
     e.positioned=1;
     applyEntry251(SELECTTEXT251);
 }
 bool get_entry_selection_bounds(int& a,int& b) override {
     auto& e=entry251();
     applyEntry251(READTEXT251);
-    a=std::min(e.anchor,e.cursor);b=std::max(e.anchor,e.cursor);
+    a=combo251state().toModel(std::min(e.anchor,e.cursor));
+    b=combo251state().toModel(std::max(e.anchor,e.cursor));
     return a!=b;
 }
 void set_entry_editable(bool enabled) override {

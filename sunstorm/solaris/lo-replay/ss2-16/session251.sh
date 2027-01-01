@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MPL-2.0
+# Private regression media only. Avoid typing long shell programs through
+# the emulated keyboard. Mutations run once, with a fresh serial receipt.
+umask 077
+case "$1" in
+    terminal|pointer|mount|office)
+        [ "$#" = 2 ] || exit 2
+        case "$2" in lo?????????) ;; *) exit 2 ;; esac
+        case "$2" in *[!a-z0-9]*) exit 2 ;; esac
+        setup() {
+            case "$1" in
+                terminal) /bin/true ;;
+                pointer) /usr/openwin/bin/xset m 1 1 ;;
+                mount) /usr/sbin/mount -F lofs -o ro /export/home/lo37 /mnt ;;
+                office) test -x /mnt/libreoffice/program/soffice.bin ;;
+            esac
+        }
+        exec 3>/dev/cua/a || exit 1
+        if setup "$1" 2>&3; then
+            echo "$2ok" >&3
+        else
+            echo "$2err" >&3
+            exit 1
+        fi
+        exit 0 ;;
+esac
+[ "$#" = 5 ] || exit 2
+case "$1" in new|again|menu) ;; *) exit 2 ;; esac
+case "$2" in ????????) ;; *) exit 2 ;; esac
+case "$2" in *[!0-9a-f]*) exit 2 ;; esac
+case "$3" in odt|ods|odg) ;; *) exit 2 ;; esac
+case "$4" in saved|prepared|returned|discard|save) ;; *) exit 2 ;; esac
+case "$5" in ????????) ;; *) exit 2 ;; esac
+case "$5" in *[!0-9a-f]*) exit 2 ;; esac
+dir=/var/tmp/ss$2
+p=$dir/sample.$3
+run_document() {
+    if [ "$1" != again ]; then
+        mkdir "$dir" && cp "/mnt/blank.$3" "$p" && chmod 600 "$p" || return $?
+    fi
+    test -f "$p" || return 1
+    echo "opening$5" >/dev/cua/a || return $?
+    if [ "$1" = menu ]; then
+        SST251_MENU_FD=4 /bin/ksh /mnt/office-run.sh reopen "$p" 4>/dev/cua/a
+    else
+        /bin/ksh /mnt/office-run.sh reopen "$p"
+    fi && uuencode "$p" "$4" >/dev/cua/a
+}
+run_document "$@" || {
+    rc=$?
+    echo "document-failed $rc" >/dev/cua/a
+    exit "$rc"
+}

@@ -10,8 +10,16 @@ from xml.etree import ElementTree as ET
 
 model = Path(__file__).with_name('owned251.hxx').read_text()
 combo = Path(__file__).with_name('combo-pack251.inc').read_text()
-if 'controlText251(p,p.options[i].m_sItem,bytes)' not in combo or 'encode(p.text,c.current)' not in combo:
+if 'controlText251(p,p.options[i].m_sItem,bytes)' not in combo or 'comboEntry251(p,p.text,p.choice)' not in combo or 'if(encode(text,c.current))' not in combo:
     raise ValueError('separate option display conversion from editable path encoding')
+# The mixed mark is painted on the indicator, never inside the caption.
+native=Path(__file__).with_name('native-form251.inc').read_text()
+paint=Path(__file__).with_name('native-mixed251.inc').read_text()
+if ('p.mixed?2:int(p.active)' not in model or
+        'items[i].checked==2) mixed_state251(ops->handle,1)' not in native or
+        'mixed_state251(f->layout[i].ops->handle,a->checked==2)' not in native or
+        'XmNindicatorSize' not in paint or 'XFillRectangle(display,XtWindow(w)' not in paint):
+    raise ValueError('review native mixed indicator creation, update and drawing')
 measure = model.split('Size measure251(',1)[1].split('return Size(',1)[0]
 if 'controlText251(part,text,bytes)' not in measure or 'bytes.getStr()' not in measure:
     raise ValueError('metrics must measure the encoded display text')
@@ -60,7 +68,7 @@ int main() {
     assert(!displayText251({FIELD251},units,display));
     assert(!controlText251(spin,u"1\u2603",metrics));
     assert(displayText251({FIELD251,true},u"foo",display) && display=="***");
-    assert(displayText251({CHECK251,false,true},u"mixed",display) && display=="[-] mixed");
+    assert(displayText251({CHECK251,false,true},u"mixed",display) && display=="mixed");
 }
 """
 if len(sys.argv)==2:

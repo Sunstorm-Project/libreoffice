@@ -25,7 +25,10 @@ with TemporaryDirectory() as d:
         expected = steps[i][1]
         if stop=='panel' and steps[i][0]=='applications':
             expected='/bin/ksh /mnt/cde251/open.sh --install-panel'
-        assert line == setup['command'](expected,marker)
+        if steps is setup['editor_steps']:
+            assert line==f'/bin/ksh /export/home/lo37/session251.sh {steps[i][0]} {marker}\n'
+        else:
+            assert line == setup['command'](expected,marker)
         assert len(line)<256 and re.fullmatch(r'[a-zA-Z0-9 ./&|!>;\-]+\n',line)
         with serial.open('a') as out:
             out.write('font setup output\r\n')

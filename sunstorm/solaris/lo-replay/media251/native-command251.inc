@@ -22,7 +22,6 @@ static void init_icons251(struct icon_batch251 *batch) {
     begin_paint251(&batch->paint);
 }
 static int batch_icon251(Widget,struct command251 *,struct icon_batch251 *);
-static int command_icon251(Widget,struct command251 *);
 static Widget build_commands251(Widget pane,struct command251 *rows,int count,
                                 XtCallbackProc callback,XtPointer data) {
     int i;

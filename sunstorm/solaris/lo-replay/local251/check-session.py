@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory() as scratch:
     shutil.copyfile(Path.home()/'development/sunstorm/work/lo-assembly'/fixture, assembly/fixture)
     shutil.copyfile(here/'quit.py',harness/'quit.py')
     shutil.copyfile(here/'test.sh',harness/'test.sh')
+    shutil.copyfile(here.parent/'ss2-16/session251.sh',ss2/'session251.sh')
     (cache/'package/SHA256SUMS').touch()
     script(lab/'qemu-system-sparc-ss2','exit 99')
     (lab/'desklogin.py').write_text("monitor = 'desk.sock'\n")

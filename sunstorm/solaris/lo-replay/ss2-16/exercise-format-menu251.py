@@ -133,6 +133,10 @@ class MenuFormatting(fmt['Formatting']):
             text=launch(name,initial=initial)
             if not initial or not self.probe_enabled():
                 return text
+            if self.private_fixture():
+                if not text.startswith('/bin/ksh /mnt/session251.sh new '):
+                    raise ValueError('review private mnemonic launcher')
+                return text.replace(' new ',' menu ',1)
             old='/bin/ksh /mnt/office-run.sh reopen $p'
             if text.count(old)!=1:
                 raise ValueError('review mnemonic test launcher')

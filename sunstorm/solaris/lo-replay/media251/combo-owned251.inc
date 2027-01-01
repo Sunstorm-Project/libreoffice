@@ -9,16 +9,21 @@ void do_insert(int pos,const OUString& text,const OUString* id,const OUString* i
     part.options.emplace(part.options.begin()+pos,text,id?*id:OUString());
     part.combo->shiftArt(pos,1);
     if((icon && !icon->isEmpty()) || image) {
-        auto s=std::make_unique<Surface251>();
-        if(icon && !icon->isEmpty()) s->name=*icon;
-        else s->bitmap=image->GetBitmap(Point(),image->GetOutputSize());
-        part.combo->art[pos]=std::move(s);
+        if(icon && !icon->isEmpty()) {
+            auto shared=part.combo->namedArt(pos,*icon);
+            part.combo->art[pos]=std::move(shared);
+        } else {
+            auto s=std::make_shared<Surface251>();
+            s->bitmap=image->GetBitmap(Point(),image->GetOutputSize());
+            part.combo->art[pos]=std::move(s);
+        }
     }
     if(part.choice>=pos) ++part.choice;
     part.dirtyState=true;part.invalidateOptions251();
 }
 void insert_vector(const std::vector<weld::ComboBoxEntry>& items,bool keep) override {
     if(!keep) clear();
+    part.options.reserve(part.options.size()+items.size());
     for(auto& item:items) append(item);
 }
 void do_set_active(int i) override {

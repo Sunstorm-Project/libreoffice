@@ -16,6 +16,10 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
        the tail before appending new gadgets. Xt may defer destruction. */
     {
         int reuse=0,custom=state->render!=NULL || state->icons!=NULL;
+        /* A decorated list shares a single short-lived X paint cache.
+           The individual buttons still own their final pixmaps. */
+        struct icon_batch251 batch;
+        if(custom) init_icons251(&batch);
         for(j=0;j<(int)count;j++) {
             Widget child=children[j];
             if(j>=a->length ||
@@ -27,17 +31,20 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
             XtUnmanageChild(children[j-1]);
             XtDestroyWidget(children[j-1]);
         }
+        /* Re-read after removal. Xt may defer destruction during
+           dispatch. Never manage the retired, now hidden tail again. */
+        XtVaGetValues(menu,XmNchildren,&children,XmNnumChildren,&count,NULL);
         for(j=0;j<a->length;j++) {
             Widget button;
             int index=state->indices[j];
             if(index<0) {
-                if(j>=reuse) XtVaCreateManagedWidget("separator",xmSeparatorGadgetClass,menu,NULL);
+                if(j>=reuse) XtVaCreateWidget("separator",xmSeparatorGadgetClass,menu,NULL);
                 text+=strlen(text)+1;
                 continue;
             }
             if(j<reuse) button=children[j];
             else {
-                button=XtVaCreateManagedWidget("choice",custom?xmPushButtonWidgetClass:xmPushButtonGadgetClass,menu,NULL);
+                button=XtVaCreateWidget("choice",custom?xmPushButtonWidgetClass:xmPushButtonGadgetClass,menu,NULL);
                 XtAddCallback(button,XmNactivateCallback,combo_pick251,(XtPointer)binding);
             }
             {
@@ -46,9 +53,25 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
                     XmNmarginBottom,(state->recent && j==state->recent-1)?6:2,NULL);
                 XmStringFree(item);
             }
-            if(custom) combo_image251(button,state,index,index==a->checked,text,binding);
+            if(custom) {
+                combo_image251(button,state,index,index==a->checked,text,binding,&batch);
+                if(binding->form->result==-1) break;
+            }
             if(index==a->checked && j>=state->recent) selected=button;
             text+=strlen(text)+1;
+        }
+        if(custom) end_paint251(&batch.paint);
+        if(binding->form->result==-1) return;
+        if(a->length>reuse) {
+            Cardinal total=0;
+            /* Creation can relocate the children array. Negotiate layout
+               once with final captions and pixmaps for the entire suffix. */
+            XtVaGetValues(menu,XmNchildren,&children,XmNnumChildren,&total,NULL);
+            if(total<count || total-count!=(Cardinal)(a->length-reuse)) {
+                binding->form->result=-1;
+                return;
+            }
+            XtManageChildren(children+count,total-count);
         }
     }
     if(state->entry) label251(XmOptionButtonGadget(combo)," ");
