@@ -41,6 +41,8 @@ def check_character_layouts(lab,live):
                 point=target(frame,cmd)
                 assert point==fonts['buttons'][cmd][0]
                 assert not fonts['FontEffects'].checked(frame,*point)
+                assert not fonts['styled_preview'](frame,cmd,value)
+                plain=frame.copy()
                 for rect in [(332,688,390,706),(332,742,821,756),(566,670,588,698)]:
                     damaged=frame.copy()
                     damaged.paste((174,178,195),rect)
@@ -54,6 +56,21 @@ def check_character_layouts(lab,live):
                 assert target(moved,'ok')==(478,816)
             with Image.open(folder/f'{cmd}-{value}-checked.png') as marked:
                 assert fonts['FontEffects'].checked(marked,*point)
+                assert fonts['styled_preview'](marked,cmd,value)
+                assert not fonts['styled_preview'](marked,cmd,value+3 if value<305 else value-3)
+                stale=marked.copy()
+                x,y,end=tools['preview_paper'](marked)
+                box=(x,y,end,y+124)
+                stale.paste(plain.crop(box),box)
+                assert fonts['FontEffects'].checked(stale,*point)
+                assert not fonts['styled_preview'](stale,cmd,value)
+                stale.paste((174,178,195),box)
+                assert not fonts['styled_preview'](stale,cmd,value)
+                if cmd=='outlinecb':
+                    assert not preview(marked,value)
+                    with Image.open(folder/f'{cmd}-{value}-reset.png') as restored:
+                        assert preview(restored,value)
+                        assert not fonts['styled_preview'](restored,cmd,value)
     with Image.open(live/'writer/character/outlinecb-302-before.png') as clipped:
         assert tools['disabled_captions'](clipped)
         assert not preview(clipped,302) and not tools['character_preview'](clipped)

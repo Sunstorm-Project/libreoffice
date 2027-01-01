@@ -50,6 +50,29 @@ def selection_preview(frame,number):
     return tools['words'](frame,(center-12,y+51,center+14,y+67)).strip()==str(number)
 
 
+# Selected digits on the fixed 8-bit desktop in both 742 runs. Only
+# compare ink in the digit cell, independent of dialog origin and width.
+effect_masks={
+    ('outlinecb',302):'b8c61d25f3e64eb2a85925ee8252e1eb6a2127199c00ea112ce27a9cbb75a57c',
+    ('outlinecb',305):'dbb1cb85d8a721230ab079c057db7669b29e1c2f7c921ceaf1d6f65518a3130b',
+    ('shadowcb',303):'e462928f8b86e24125c85010bd9c9d3bb69d2a49073031b062d0ef504d696e32',
+    ('shadowcb',306):'2aa1f8342c2c758a89c258323dd58e8aed7b5d87941aac0515b09f0ca563f37c',
+}
+
+
+def styled_preview(frame,cmd,number):
+    paper=tools['preview_paper'](frame)
+    if not paper:
+        return False
+    x,y,end=paper
+    center=(x+end)//2
+    if any(frame.getpixel((i,y+67))!=(0,0,0) for i in (x+12,end-5)):
+        return False
+    digits=frame.crop((center-20,y+45,center+21,y+67)).convert('L')
+    mask=bytes(v<230 for v in digits.tobytes())
+    return sha256(mask).hexdigest()==effect_masks[cmd,number]
+
+
 class FontEffects(fmt['Formatting']):
     reset=False
     extra_properties={'outlinecb':('style:text-outline','true'),'shadowcb':('fo:text-shadow','1pt 1pt'),
@@ -74,6 +97,28 @@ class FontEffects(fmt['Formatting']):
         return sum(frame.getpixel((a,b))==(0,0,0)
                    for a in range(x-4,x+4) for b in range(y-4,y+4))>=12
 
+    def check_effect(self,before,cmd,number,label):
+        x,y=target(before,cmd)
+        box=(x-4,y-4,x+4,y+4)
+        if before.crop(box).getcolors()!=[(64,(174,178,195))]:
+            raise ValueError(('expected unchecked box',cmd))
+        self.press(x,y)
+        self.position(157,217)
+        for sample in range(8):
+            frame=self.shot(label)
+            if not tools['character_cancel'](frame):
+                raise ValueError((label,'dialog lost'))
+            if not self.checked(frame,x,y):
+                reason='missing check mark'
+            elif not styled_preview(frame,cmd,number):
+                reason='missing or incorrect '+cmd+' preview'
+            else:
+                return frame
+            if not sample:
+                frame.save(self.folder/(label+'-initial.png'))
+            time.sleep(.5)
+        raise ValueError((label,reason))
+
     def reset_effects(self,case,before,number):
         # Test the disabled control while no decoration is selected, then
         # deliberately dirty this page. Reset must leave the dialog open.
@@ -86,12 +131,20 @@ class FontEffects(fmt['Formatting']):
         for name in ('individualwordscb','hiddencb','reset'):
             entry=self.evidence.resolve(dialog if name=='reset' else page,'',name)
             label=case+'-'+name
+            if name=='reset':
+                # Hidden alone leaves the digits unchanged. Require a visible
+                # transition both ways so stale pixels cannot pass Reset.
+                prev=self.check_effect(prev,'outlinecb',number,case+'-dirty')
+                source=case+'-dirty.png'
+                if not self.checked(prev,*hidden):
+                    raise ValueError((label,'Hidden cleared before Reset'))
+                outline=target(prev,'outlinecb')
             x,y=target(prev,name)
             expected={'individualwordscb':'disabled','hiddencb':'checked','reset':'restored'}[name]
             self.press(x,y)
             self.position(157,217)
             observed='control state mismatch'
-            for _ in range(8):
+            for sample in range(8):
                 frame=self.shot(label)
                 if not tools['character_cancel'](frame):
                     observed='dialog lost'
@@ -102,13 +155,24 @@ class FontEffects(fmt['Formatting']):
                 elif name=='hiddencb':
                     valid=self.checked(frame,x,y)
                 else:
-                    hx,hy=hidden
-                    area=(hx-4,hy-4,hx+4,hy+4)
-                    valid=(frame.crop(area).tobytes()==before.crop(area).tobytes()
-                           and tools['disabled_captions'](frame) and selection_preview(frame,number))
+                    errors=[]
+                    for key,(hx,hy) in [('Hidden',hidden),('Outline',outline)]:
+                        area=(hx-4,hy-4,hx+4,hy+4)
+                        if frame.crop(area).tobytes()!=before.crop(area).tobytes():
+                            errors.append(key+' still marked')
+                    if not tools['disabled_captions'](frame):
+                        errors.append('disabled captions changed')
+                    if not tools['preview_paper'](frame):
+                        errors.append('missing preview canvas')
+                    elif not selection_preview(frame,number):
+                        errors.append('plain digits not restored')
+                    observed=', '.join(errors)
+                    valid=not errors
                 if valid:
                     observed=expected
                     break
+                if not sample:
+                    frame.save(self.folder/(label+'-initial.png'))
                 time.sleep(.5)
             outcome='failed' if observed!=expected else 'disabled' if name=='individualwordscb' else 'effect'
             self.evidence.record(entry,label,expected,observed,source,label+'.png',outcome)
@@ -135,15 +199,7 @@ class FontEffects(fmt['Formatting']):
             before=self.reset_effects(case,before,301+i)
         entry=self.evidence.resolve(page,'',cmd)
         attempts[i]=entry,case
-        x,y=target(before,cmd)
-        box=(x-4,y-4,x+4,y+4)
-        if before.crop(box).getcolors()!=[(64,(174,178,195))]:
-            raise ValueError(('expected unchecked box',cmd))
-        self.press(x,y)
-        self.position(157,217)
-        checked=self.shot(case+'-checked')
-        if not self.checked(checked,x,y):
-            raise ValueError(('missing check mark',cmd))
+        checked=self.check_effect(before,cmd,301+i,case+'-checked')
         self.press(*target(checked,'ok'))
         self.editor(case+'-ok')
         self.editor(case+'-after')
