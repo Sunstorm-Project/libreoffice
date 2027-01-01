@@ -69,11 +69,20 @@ chooser and cancelling must restore the same untitled content. This case
 runs last because the edit stays open
 in the disposable guest. Its launch evidence is separate from control results.
 
-The 40 groups include first-use and repeat Undo and Redo on each editor,
+The 47 groups include first-use and repeat Undo and Redo on each editor,
 history lists, and Draw clipboard actions through both menu and toolbar.
 The history cases verify the edited document again after saving and
 reopening it. Preserve failures for inaccessible controls and missing
 input events even when another route to the action succeeds.
+
+The headings group uses the private launcher's numeric menu records to
+match main menus and direct children against installed IDs. The per-editor
+headings/menus.trace and headings/menus.json retain the observed rows,
+enabled and disabled states, unknown or ambiguous rows, and commands never
+observed. A populated row is not evidence of activation. Edit > Select All
+is checked separately against text selection, sheet coverage or eight
+rectangle handles. Calc Cut and Paste move a formula out and back using
+both toolbar and menu routes. An extra populated cell fails the ODS check.
 
 After the three sessions, `coverage.jsonl` joins every installed occurrence
 to verified observations from that run. `coverage.log` groups the results

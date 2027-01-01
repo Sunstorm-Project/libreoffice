@@ -157,6 +157,16 @@ clipboard_labels={
 
 
 def edit_row(menu,cmd):
+    if cmd=='SelectAll':
+        # Include the whole underlined caption and its right margin.
+        # Draw inserts Duplicate where the text editors have Repeat.
+        ink=menu.crop((65,0,172,300)).convert('L').point(lambda p:255 if p==0 else 0)
+        hits=[y for y in range(167,280)
+              if sha256(ink.crop((0,y-10,107,y+10)).tobytes()).hexdigest()==
+              'cbb7e80e6fc80e40cabb56bdcee28025ca9fbd9d544b516928ea39e2bf8cd8bb']
+        if len(hits)!=1:
+            raise ValueError(('missing or ambiguous Select All',hits))
+        return hits[0]
     if cmd in clipboard_labels:
         hits=[]
         ink=menu.crop((65,0,136,205)).convert('L').point(lambda p:255 if p==0 else 0)

@@ -92,6 +92,29 @@ def verify(folder, app, case):
             raise ValueError('missing or inconsistent large Writer evidence')
     elif not (folder/'observations.jsonl').read_text().strip():
         raise ValueError('missing control evidence')
+    if case in ('clipboard','clipboard-menu','shape-menu'):
+        events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]
+        source=f'modules/s{app}/'+('toolbar/standardbar.xml' if case=='clipboard' else 'menubar/menubar.xml')
+        def need(name,cmd,want):
+            matches=[e for e in events if e['case']==name]
+            if len(matches)!=1:
+                raise ValueError(('missing or duplicated exercise',name))
+            e=matches[0]
+            if (e['app']!=app or e['command']!='.uno:'+cmd or e['outcome']!='effect'
+                    or e['observed']!=want or e['expected']!=want or
+                    e['control'].rsplit('#',1)[0]!=source):
+                raise ValueError(('unverified action',name))
+        if case=='shape-menu':
+            for i in (1,2):
+                need('rectangle'+str(i)+'-all','SelectAll','eight selection handles')
+        elif case=='clipboard-menu':
+            need('all','SelectAll','selected entire fixture')
+        if app=='calc':
+            for start,end in ((2,3),(3,2)):
+                for cmd in ('Cut','Paste'):
+                    need(f'move-A{start}-'+cmd.lower(),cmd,'42 in A'+str(end))
+            runpy.run_path(str(here/'exercise-clipboard251.py'))['Clipboard'].verify_saved(
+                app,(folder/'saved.ods').read_bytes())
     if case=='files':
         result=json.loads((folder/'files.json').read_text())
         events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]
@@ -123,6 +146,12 @@ def verify(folder, app, case):
     if case=='headings':
         commands=runpy.run_path(str(here/'exercise-headings251.py'))['commands'](app)
         events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]
+        inventory=folder.parent.parent/'controls.jsonl'
+        probe=runpy.run_path(str(here/'menu-observations251.py'))
+        survey=probe['survey'](map(json.loads,inventory.read_text().splitlines()),app,
+                               (folder/'menus.trace').read_bytes(),commands)
+        if survey['missing'] or json.loads((folder/'menus.json').read_text())!=survey:
+            raise ValueError('inconsistent private menu inventory')
         actions=['.uno:BasicShapes.rectangle'] if app=='draw' else []
         if ([(e['command'],e['outcome']) for e in events]!=[(c,'effect') for c in commands+actions+['.uno:Save']]
                 or any(e['app']!=app for e in events)

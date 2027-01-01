@@ -360,19 +360,15 @@ class Documents(shapes['CanvasToolbar']):
             frame=self.editor('reopen-paint')
 
     def run_document(self):
-        base='/var/tmp/ss'+secrets.token_hex(4)
-        ext=exts[self.app]
-        target=base+'/sample.'+ext
-        launch='/bin/ksh /mnt/office-run.sh reopen '+target+' && uuencode '+target+' '
-        first='mkdir '+base+' && cp /mnt/blank.'+ext+' '+target+' && chmod 600 '+target+' && '+launch
-        self.open_file('initial',first+'saved >/dev/cua/a')
+        launch=self.fixture_command()
+        self.open_file('initial',launch('saved',initial=True))
         expected=self.edit()
         def save(before):
             time.sleep(9)
             self.saved=self.close_file('saved')
             return self.verify_saved(self.app,self.saved)
         self.exercise('standardbar','.uno:Save','save',expected,save)
-        frame=self.open_file('reopen',launch+'returned >/dev/cua/a')
+        frame=self.open_file('reopen',launch('returned'))
         self.wait_content(frame,expected)
         second=self.close_file('returned')
         if second!=self.saved or self.verify_saved(self.app,second)!=expected:

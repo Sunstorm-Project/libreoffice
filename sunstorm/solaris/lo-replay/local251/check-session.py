@@ -97,7 +97,7 @@ from pathlib import Path
 if '--iso' in sys.argv:
     Path(sys.argv[-1]).touch()
 """)
-    for name in ('control_inventory251.py','ufs-map251.py','check-cells251.py','live-toolbar251.py','visual-nav251.py'):
+    for name in ('control_inventory251.py','ufs-map251.py','check-cells251.py','live-toolbar251.py','visual-nav251.py','menu-observations251.py'):
         (ss2/name).touch()
     shutil.copyfile(here.parent/'ss2-16/control-results251.py',ss2/'control-results251.py')
     (ss2/'exercise-session251.py').write_text("""import os,sys

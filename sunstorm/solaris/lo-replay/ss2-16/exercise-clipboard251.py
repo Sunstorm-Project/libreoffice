@@ -45,7 +45,98 @@ def duplicate_matches(before,after):
     return actual==expected.tobytes()
 
 
+def selection_state(app,frame):
+    if frame.size!=(1152,900):
+        raise ValueError('wrong selection geometry')
+    if app=='writer':
+        # A separate one-line selection cannot satisfy both outer edges.
+        return all(sum(b-r>70 for r,g,b in frame.crop((255,y,300,y+1)).getdata())>=35
+                   for y in (220,254))
+    if app=='calc':
+        # Require each far edge of the selected sheet, well outside the
+        # used range. Test headers as well as the empty cell interiors.
+        black=(0,0,0)
+        cols=(128,374,702,1030)
+        rows=(202,442,714,826)
+        return (all(frame.getpixel((x,140))==black for x in cols) and
+                all(frame.getpixel((10,y))==black for y in rows) and
+                all(frame.getpixel((x,y))!=(255,255,255) for x in cols for y in rows))
+    raise ValueError(app)
+
+
+def formula_location(frame):
+    # Keep the active cursor in A1 and clear the clipboard border first.
+    # Copying the relative A2 formula would show 84 in A3, moving it 42.
+    if docs['words'](frame,(78,151,117,165)).strip()!='21':
+        raise ValueError('lost A1 during formula move')
+    found=[]
+    for row,y in enumerate((167,183),2):
+        rect=(78,y,116,y+14)
+        if frame.crop(rect).getcolors()==[(38*14,(255,255,255))]:
+            continue
+        if docs['words'](frame,rect).strip()!='42':
+            raise ValueError(('unexpected formula result',row))
+        found.append(row)
+    if len(found)!=1:
+        raise ValueError(('expected one formula',found))
+    return '42 in A'+str(found[0])
+
+
 class Clipboard(docs['Documents']):
+    @staticmethod
+    def verify_saved(app,data):
+        expected=docs['verify'](app,data)
+        if app=='calc':
+            ns=docs['ns']
+            with docs['ZipFile'](docs['io'].BytesIO(data)) as z:
+                root=docs['ET'].fromstring(z.read('content.xml'))
+            rows=root.findall('office:body/office:spreadsheet/table:table/table:table-row',ns)
+            table='{'+ns['table']+'}'
+            office='{'+ns['office']+'}'
+            for index,row in enumerate(rows):
+                if index<2 and row.get(table+'number-rows-repeated','1')!='1':
+                    raise ValueError('unexpected repeated fixture row')
+                for col,cell in enumerate(row.findall('table:table-cell',ns)):
+                    if index<2 and col==0:
+                        if cell.get(table+'number-columns-repeated','1')!='1':
+                            raise ValueError('unexpected repeated fixture column')
+                    elif (cell.get(table+'formula') or cell.get(office+'value-type')
+                          or cell.get(office+'value') or ''.join(cell.itertext()).strip()):
+                        raise ValueError('extra saved cell after move')
+        return expected
+
+    def all_content(self):
+        def selected(before):
+            if selection_state(self.app,before):
+                raise ValueError('selection already active')
+            self.position(157,217)
+            deadline=time.monotonic()+10
+            while True:
+                frame=self.editor('all-visible')
+                if selection_state(self.app,frame):
+                    return 'selected entire fixture'
+                if time.monotonic()>=deadline:
+                    raise ValueError('incomplete selection')
+                time.sleep(.5)
+        self.edit_menu('SelectAll','all','selected entire fixture',selected)
+        self.keys('ctrl-end' if self.app=='writer' else 'ctrl-home')
+        if selection_state(self.app,self.editor('all-cleared')):
+            raise ValueError('selection did not collapse')
+
+    def move_formula(self):
+        for source,target in ((2,3),(3,2)):
+            case='move-A'+str(source)
+            self.keys('ctrl-home',*(['down']*(source-1)))
+            wanted='42 in A'+str(target)
+            def paste(before):
+                self.keys('ctrl-home',*(['down']*(target-1)))
+                def moved(frame):
+                    self.keys('ctrl-home')
+                    self.position(157,217)
+                    return formula_location(self.editor(case+'-result'))
+                return self.clipboard_action('Paste',case+'-paste',wanted,moved)
+            self.clipboard_action('Cut',case+'-cut',wanted,paste)
+
     def observe_source(self,case,row):
         pass
 
@@ -120,6 +211,9 @@ class Clipboard(docs['Documents']):
         expected = super().edit()
         if self.app=='calc':
             self.calc_clipboard()
+            self.move_formula()
+            if self.edit_menu_clipboard:
+                self.all_content()
             return expected
         for repeat in ('1', '2'):
             # Alternate the actual payload so a stale clipboard cannot
@@ -159,6 +253,8 @@ class Clipboard(docs['Documents']):
             self.keys('ctrl-end', 'shift-home', *'67890')
             if self.lines('restored'+repeat) != '12345 67890':
                 raise ValueError('failed to restore original paragraphs')
+        if self.edit_menu_clipboard:
+            self.all_content()
         return expected
 
 

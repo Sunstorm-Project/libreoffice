@@ -32827,3 +32827,29 @@ The rebuilt plugin SHA256 is
 00465d79b79d19e59be6e34e57be416a4a3696b17f7ccf800b0a02fa39aafc05.
 The four 3,261-file layouts matched 756 outside the plugin. Provider,
 ABI and all 35 host checks passed. Live 758 verification remains pending.
+
+## Menu availability and direct actions for the next integrated run
+
+The 47-group suite now reuses the private fixture launcher for ordinary
+edit/save/reopen cases. The headings group alone enables the existing
+numeric menu trace. It collects the completed launcher's records using
+a fresh marker, checks pane ownership and resolves direct occurrences
+against the installed command, hierarchy and kind. Unknown, ambiguous
+and disabled rows remain separate. No child receives activation credit
+from this survey. The simulated trace covered 262 Writer, 236 Calc and
+178 Draw main headings and direct children. Actual availability awaits
+the guest. The driver snapshot now includes the trace parser.
+
+Edit > Select All now requires the two outer Writer selection edges,
+distributed Calc grid and header highlighting or all eight Draw handles.
+Replay checks on 751 recognize the caption in each editor and reject
+a changed or duplicate caption. Compare each Draw selection against
+its immediately preceding shape. Paste changed some edge pixels in the
+captures. No change outside the handles is permitted across selection.
+
+Calc moves the A2 formula to A3 and back with Cut and Paste using both
+the toolbar and Edit menu. The expected moved value is 42. A relative
+copy returns 84. Offline checks reject duplicate values, the captured
+84 and an extra populated A3 in a modified ODS. The scheduler, all 35
+host checks, private media checks and 748/749/751 replay passed. No live
+activation result is claimed for these new cases.

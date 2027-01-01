@@ -24,7 +24,7 @@ with TemporaryDirectory() as folder:
     os.environ['FAIL']='0'
     def invoke(command,rc=0):
         serial.write_text('')
-        result=subprocess.run(['/bin/sh',runner,*command.split()[2:]])
+        result=subprocess.run(['/bin/sh',runner,*command.split()[2:]],cwd=root)
         assert result.returncode==rc,(command,result.returncode)
         return serial.read_text().splitlines()
     assert invoke('sh session mount lo123456782',1)==['lo123456782err']
@@ -47,6 +47,38 @@ with TemporaryDirectory() as folder:
         assert invoke(again,7)==['document-failed 7']
         os.environ['FAIL']='0'
         assert invoke(again.replace(again.split()[3],'../bogus'),2)==[]
+    # Trace only the fresh launcher with this PID. The regular file
+    # stands in for a serial device, so the last redirect owns the bytes.
+    heads=runpy.run_path(str(here/'exercise-headings251.py'))['Headings']
+    probe=runpy.run_path(str(here/'menu-observations251.py'))
+    (root/'office-run.sh').write_text(
+        'test "$1" = reopen || exit 8\n'
+        'if test "$SST251_CONTROL_TRACE" = 1; then\n'
+        'mkdir "$PWD/lo251.$$" || exit 9\n'
+        'echo "unrelated diagnostic" >"$PWD/lo251.$$/log"\n'
+        'if test "$TRACE" = full; then\n'
+        'echo "control251 menu 1 1 0 1" >>"$PWD/lo251.$$/log"\n'
+        'echo "control251 row 1 0 1 2 1 0 12345678" >>"$PWD/lo251.$$/log"\n'
+        'echo "control251 end 1" >>"$PWD/lo251.$$/log"\n'
+        'fi\nfi\nexit "$FAIL"\n'.replace('$PWD/',folder+'/'))
+    for app in ('writer','calc','draw'):
+        desk=object.__new__(heads)
+        desk.app=app
+        desk.vm=root
+        os.environ.update(TRACE='full',FAIL='0')
+        launch=desk.fixture_command()
+        first=launch('saved',initial=True)
+        assert len(first)<80 and first.split()[2]=='catalog'
+        result=invoke(first)
+        assert result[-2:]==['saved','fixture'] and len(result)==7,result
+        assert not any('unrelated' in line for line in result)
+        trace=probe['trace_block']('\r\n'.join(result).encode(),desk.nonce)
+        assert len(trace.splitlines())==3
+        assert invoke(launch('returned'))==['returned','fixture']
+        os.environ['TRACE']='missing'
+        assert invoke(desk.fixture_command()('saved',True),1)==['document-failed 1']
+        os.environ.update(TRACE='full',FAIL='7')
+        assert invoke(desk.fixture_command()('saved',True),7)==['document-failed 7']
     # A chooser trial launches only a blank editor. Model user acceptance,
     # cancellation, I/O error and an already occupied destination.
     launch=runpy.run_path(str(here/'exercise-file-io251.py'))['launch']

@@ -285,3 +285,81 @@ if len(sys.argv)>3:
                 log.write_text(broken)
                 reject(verify,folder,app,'files')
     print('Checked ODF and button identity, cancellation, absent event and archive mismatch rejection')
+
+if len(sys.argv)>4:
+    sample=Path(sys.argv[4])
+    clip=runpy.run_path(str(here/'exercise-clipboard251.py'))
+    draw=runpy.run_path(str(here/'exercise-shapes251.py'))
+    for rel in ('writer/clipboard-menu/copy1-menu','calc/clipboard-menu/copy1-menu',
+                'draw/shape-menu/line-no-redo-menu'):
+        with Image.open(sample/(rel+'.png')) as frame:
+            assert tools['edit_row'](frame,'SelectAll')==214
+            broken=frame.copy()
+            broken.paste((0,0,0),(142,212,148,216))
+            reject(tools['edit_row'],broken,'SelectAll')
+            broken.paste(frame.crop((65,204,172,224)),(65,238))
+            assert tools['edit_row'](broken,'SelectAll')==248
+            broken.paste(frame.crop((65,204,172,224)),(65,204))
+            reject(tools['edit_row'],broken,'SelectAll')
+    for rel in ('cut1-selection','copy1-selection','restored2'):
+        with Image.open(sample/'writer/clipboard-menu'/(rel+'.png')) as frame:
+            assert not clip['selection_state']('writer',frame)
+    with Image.open(sample/'calc/clipboard/copy2-undone.png') as frame:
+        assert not clip['selection_state']('calc',frame)
+        assert clip['formula_location'](frame)=='42 in A2'
+        moved=frame.copy()
+        moved.paste(frame.crop((78,167,116,181)),(78,183))
+        reject(clip['formula_location'],moved)
+        moved.paste((255,255,255),(78,167,116,181))
+        assert clip['formula_location'](moved)=='42 in A3'
+    with Image.open(sample/'calc/clipboard/copy2-pasted.png') as frame:
+        reject(clip['formula_location'],frame)
+    assert clip['Clipboard'].verify_saved('calc',(sample/'calc/clipboard/saved.ods').read_bytes())=='21 and formula 42'
+    # Compare the second selection to the actual first paste. Its outer
+    # antialiased edge is different from the original drag raster.
+    for i,base in enumerate(('rectangle-after','rectangle1-restored'),1):
+        with Image.open(sample/'draw/history'/(base+'.png')) as plain:
+            with Image.open(sample/'draw/history'/f'rectangle{i}-selected.png') as selected:
+                assert draw['rectangle_selection'](plain,selected)=='eight selection handles'
+                reject(draw['rectangle_selection'],plain,plain)
+                changed=selected.copy()
+                changed.paste((255,255,255),(622,416,628,422))
+                reject(draw['rectangle_selection'],plain,changed)
+    print('Checked Select All, formula moves, stale copies and Draw handles against 751')
+
+    # Synthesize the native wire format from every installed first level
+    # row. This exercises identity and coverage joins, never dispatch.
+    probe=runpy.run_path(str(here/'menu-observations251.py'))
+    catalogue=list(map(json.loads,(sample/'controls.jsonl').read_text().splitlines()))
+    for app in ('writer','calc','draw'):
+        commands=menus['commands'](app)
+        items=[r for r in catalogue if r['app']==app and r['area']=='menubar']
+        stream=[]
+        for idx,parents in enumerate([[]]+[[cmd] for cmd in commands],1):
+            direct=[r for r in items if r['parents']==parents]
+            stream.append(f'control251 menu 1 {idx:x} 0 {len(direct)}')
+            for index,r in enumerate(direct):
+                child=0
+                if r['kind']=='cascade':
+                    child=commands.index(r['command'])+2 if not parents else 1000*idx+index
+                stream.append(f"control251 row {idx:x} {index} {index+1} {child:x} {index%2} 0 {probe['token'](r['command'])}")
+            stream.append(f'control251 end {idx:x}')
+        trace=('\n'.join(stream)+'\n').encode()
+        result=probe['survey'](catalogue,app,trace,commands)
+        assert not result['missing']
+        assert [r['control'] for r in result['direct']]==[r['control'] for r in items if len(r['parents'])<=1]
+        uncertain={key for r in result['unresolved'] for key in r['candidates']}
+        assert {r['control'] for r in result['direct'] if r['states']==['not-observed']}==uncertain
+        assert 'outcome' not in repr(result)
+        print(app,len(result['direct']),'installed direct occurrences checked with mock events')
+    # Preserve correct A1/A2 but add an unintended extra A3 in the archive.
+    import io,zipfile
+    data=io.BytesIO()
+    with zipfile.ZipFile(sample/'calc/clipboard/saved.ods') as z,zipfile.ZipFile(data,'w') as out:
+        for member in z.namelist():
+            body=z.read(member)
+            if member=='content.xml':
+                assert body.count(b'</table:table>')==1
+                body=body.replace(b'</table:table>',b'<table:table-row><table:table-cell office:value-type="float" office:value="42"/></table:table-row></table:table>')
+            out.writestr(member,body)
+    reject(clip['Clipboard'].verify_saved,'calc',data.getvalue())

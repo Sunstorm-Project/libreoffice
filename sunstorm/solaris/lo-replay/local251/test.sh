@@ -80,7 +80,7 @@ if [[ "$mode" == media ]]; then exit 0; fi
 # final coverage join on the same revision while source work continues.
 drivers="$n/drivers"
 mkdir "$drivers"
-for file in exercise-*251.py check-cells251.py control-results251.py live-toolbar251.py visual-nav251.py; do
+for file in exercise-*251.py check-cells251.py control-results251.py menu-observations251.py live-toolbar251.py visual-nav251.py; do
     [[ -f "$file" && ! -L "$file" ]]
     cp "$file" "$drivers/"
 done

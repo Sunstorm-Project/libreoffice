@@ -93,8 +93,57 @@ def reconcile(catalogue, app, log):
                 matches=available.get((area,parent,other,row['token']),[])
                 if matches:
                     state='kind-changed' if len(matches)==1 else 'ambiguous'
-            yield dict(app=app,area=area,pane=sequence,kind=kind,state=state,
+            yield dict(app=app,area=area,pane=sequence,kind=kind,state=state,path=list(parent) if parent is not None else None,
                        candidates=[m['control'] for m in matches],**row)
+
+
+def trace_block(data,nonce):
+    """Accept only the framed trace from this private launch."""
+    if not re.fullmatch('[0-9a-f]{8}',nonce):
+        raise ValueError('invalid trace nonce')
+    lines=data.splitlines()
+    start,=[i for i,line in enumerate(lines) if line==('catalog-start-'+nonce).encode()]
+    stop,=[i for i,line in enumerate(lines) if line==('catalog-end-'+nonce).encode()]
+    records=lines[start+1:stop]
+    if not records or any(not line.startswith(b'control251 ') for line in records):
+        raise ValueError('missing or mixed trace')
+    trace=b'\n'.join(records)+b'\n'
+    # The grammar rejects malformed records and unrelated output.
+    if not list(panes(trace.decode('ascii').splitlines())):
+        raise ValueError('no menu pane')
+    return trace
+
+
+def survey(catalogue,app,trace,commands):
+    """Visibility and sensitivity only. Never grant an action result."""
+    items=[item for item in catalogue if item['app']==app and item['area']=='menubar']
+    roots={token(c):c for c in commands}
+    if len(roots)!=len(commands):
+        raise ValueError('duplicate heading tokens')
+    seen=defaultdict(set)
+    unresolved=[]
+    posted=set()
+    for row in reconcile(items,app,trace.decode('ascii').splitlines()):
+        if row['area']!='menubar':
+            continue
+        path=row['path']
+        if path and len(path)==1 and path[0] in roots:
+            posted.add(roots[path[0]])
+        if row['state']!='offered':
+            unresolved.append(row)
+            continue
+        key,=row['candidates']
+        seen[key].add('enabled' if row['enabled'] else 'disabled')
+    rows=[]
+    for item in items:
+        parents=item['parents']
+        if len(parents)>1:
+            continue
+        key=item['control']
+        states=sorted(seen.get(key,())) or ['not-observed']
+        rows.append(dict(control=key,states=states))
+    return dict(app=app,missing=[c for c in commands if c not in posted],
+                direct=rows,unresolved=unresolved)
 
 
 if __name__=='__main__':

@@ -25,7 +25,7 @@ case "$1" in
         exit 0 ;;
 esac
 [ "$#" = 5 ] || exit 2
-case "$1" in new|again|menu|chooser) ;; *) exit 2 ;; esac
+case "$1" in new|again|menu|chooser|catalog) ;; *) exit 2 ;; esac
 case "$2" in ????????) ;; *) exit 2 ;; esac
 case "$2" in *[!0-9a-f]*) exit 2 ;; esac
 case "$3" in odt|ods|odg) ;; *) exit 2 ;; esac
@@ -56,6 +56,23 @@ run_document() {
     fi
     test -f "$p" || return 1
     echo "opening$5" >/dev/cua/a || return $?
+    if [ "$1" = catalog ]; then
+        # Fresh blank fixture only. Collect the launcher's own numeric
+        # menu records after it exits, never the rest of its stderr.
+        [ "$4" = saved ] || return 2
+        SST251_CONTROL_TRACE=1 /bin/ksh /mnt/office-run.sh reopen "$p" &
+        launcher=$!
+        wait "$launcher" || return $?
+        log=/var/tmp/lo251.$launcher/log
+        test -f "$log" && test ! -L "$log" || return 1
+        {
+            echo "catalog-start-$5" || return $?
+            grep '^control251 ' "$log" || return $?
+            echo "catalog-end-$5" || return $?
+            uuencode "$p" "$4"
+        } >/dev/cua/a
+        return $?
+    fi
     if [ "$1" = menu ]; then
         SST251_MENU_FD=4 /bin/ksh /mnt/office-run.sh reopen "$p" 4>/dev/cua/a
     else

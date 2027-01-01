@@ -44,3 +44,20 @@ for broken in [sample[:-1],sample.replace('2 0 41','2 2 41'),sample.replace('end
         continue
     raise AssertionError('incomplete or corrupted trace was accepted')
 print('Nested, disabled, unlisted, ambiguous, orphaned and incomplete menu captures checked')
+
+framed=('catalog-start-aabbccdd\n'+sample+'\ncatalog-end-aabbccdd\n').encode()
+trace=tool['trace_block'](framed,'aabbccdd')
+inventory.append(item('file#3','menubar','.uno:Copy',['.uno:EditMenu']))
+summary=tool['survey'](inventory,'writer',trace,['.uno:EditMenu','.uno:PickList'])
+assert summary['missing']==['.uno:PickList']
+assert [i['states'] for i in summary['direct']]==[['enabled'],['disabled'],['not-observed']]
+assert [r['state'] for r in summary['unresolved']]==['unlisted','unresolved-parent']
+assert 'outcome' not in repr(summary)
+for invalid in (framed*2,framed[:-12],framed.replace(b'control251 row',b'other row'),
+                framed.replace(b'catalog-end-aabbccdd',b'catalog-end-abcdabcd')):
+    try:
+        tool['trace_block'](invalid,'aabbccdd')
+    except ValueError:
+        continue
+    raise AssertionError('invalid survey frame')
+print('Private menu trace framing and separate enabled, disabled and unseen inventory checks passed')

@@ -14,6 +14,27 @@ tools=runpy.run_path(str(here/'exercise-toolbar251.py'))
 page=(436,177,896,789)
 
 
+def rectangle_selection(before,after):
+    # The selection must add eight small handles around the same shape.
+    if geometry(before,'rectangle')!='rectangle':
+        raise ValueError('no initial rectangle')
+    base=before.crop(page)
+    box=ImageChops.difference(base,Image.new('RGB',base.size,'white')).getbbox()
+    left,top,right,bottom=box
+    changed=ImageChops.difference(base,after.crop(page))
+    for i,x in enumerate((left,(left+right)//2,right-1)):
+        for j,y in enumerate((top,(top+bottom)//2,bottom-1)):
+            if i==j==1:
+                continue
+            tile=(x-7,y-7,x+8,y+8)
+            if sum(1 for rgb in changed.crop(tile).getdata() if any(rgb))<25:
+                raise ValueError(('missing selection handle',i,j))
+            changed.paste((0,0,0),tile)
+    if changed.getbbox():
+        raise ValueError('rectangle changed outside the handles')
+    return 'eight selection handles'
+
+
 def geometry(frame, kind):
     crop=frame.crop(page)
     delta=ImageChops.difference(crop,Image.new('RGB',crop.size,'white'))
@@ -258,10 +279,17 @@ class Shapes(CanvasToolbar):
         # A uniquely identified selection is required before manipulating it.
         for run in (1,2):
             case='rectangle'+str(run)
-            self.click(625,415)
+            if self.edit_menu_clipboard:
+                def selected_all(before):
+                    self.position(157,217)
+                    return rectangle_selection(before,self.editor(case+'-handles'))
+                self.edit_menu('SelectAll',case+'-all','eight selection handles',selected_all)
+            else:
+                self.click(625,415)
             self.position(157,217)
             selected=self.editor(case+'-selected')
-            with Image.open(self.folder/'rectangle-after.png') as plain:
+            base='rectangle-after' if run==1 else 'rectangle1-restored'
+            with Image.open(self.folder/(base+'.png')) as plain:
                 change=ImageChops.difference(plain.crop(page),selected.crop(page)).getbbox()
             if not change or change[2]-change[0]<145 or change[3]-change[1]<110:
                 raise ValueError('selection handles were not observed')

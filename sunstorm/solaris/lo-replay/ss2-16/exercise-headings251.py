@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Post and dismiss every installed main menu before a normal ODF round trip."""
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path
 import runpy
@@ -60,6 +61,38 @@ def pane(frame,span):
 
 
 class Headings(docs['Documents']):
+    def fixture_command(self):
+        if not self.private_fixture():
+            raise ValueError('menu survey requires private session media')
+        launch=super().fixture_command()
+        def command(name,initial=False):
+            value=launch(name,initial=initial)
+            if initial:
+                if not value.startswith('/bin/ksh /mnt/session251.sh new '):
+                    raise ValueError('unexpected survey launch command')
+                self.nonce=value.split()[-1]
+                return value.replace(' new ',' catalog ',1)
+            return value
+        return command
+
+    def close_file(self,name,*,timeout=70):
+        data=super().close_file(name,timeout=timeout)
+        if name=='saved':
+            with (self.vm/'serial.log').open('rb') as stream:
+                stream.seek(self.offset)
+                self.capture=stream.read()
+        return data
+
+    def run_document(self):
+        super().run_document()
+        probe=runpy.run_path(str(Path(__file__).with_name('menu-observations251.py')))
+        trace=probe['trace_block'](self.capture,self.nonce)
+        survey=probe['survey'](self.evidence.entries,self.app,trace,commands(self.app))
+        (self.folder/'menus.trace').write_bytes(trace)
+        (self.folder/'menus.json').write_text(json.dumps(survey,sort_keys=True)+'\n')
+        if survey['missing']:
+            raise ValueError(('unconfirmed menu populations',survey['missing']))
+
     def edit(self):
         source=f'modules/s{self.app}/menubar/menubar.xml'
         entries=[r for r in self.evidence.entries if r['control'].rsplit('#',1)[0]==source
