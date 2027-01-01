@@ -7,7 +7,7 @@ import runpy
 import sys
 
 here=Path(__file__).resolve().parent
-n,icons=map(Path,sys.argv[1:])
+n,icons=map(Path,sys.argv[1:3])
 choices=runpy.run_path(str(here/'exercise-toolbar-choice251.py'))
 palette=runpy.run_path(str(here/'exercise-palette251.py'))
 tools=choices['tools']
@@ -47,6 +47,7 @@ for app,ext in [('writer','odt'),('calc','ods')]:
 with Image.open(n/'writer/character/outlinecb-302-open-result.png') as frame:
     bounds=tools['character_page_bounds'](frame)
     assert bounds and bounds[3]-bounds[1]==158
+    reject(tools['effects_tab'],frame,bounds)
     assert not tools['character_cancel'](frame)
 for case in ('popup','save'):
     with Image.open(n/'draw'/case/'initial-opening.png') as frame:
@@ -60,3 +61,16 @@ for case in ('popup','save'):
             broken.paste((174,178,195),(x-8,y-8,x+8,y+8))
             assert any(not r['centers'] for r in tools['locate'](broken,icons,'draw'))
 print('748 archives, history buttons, Save As panes, collapsed notebook and Draw toolbar contexts verified offline')
+
+if len(sys.argv)>3:
+    with Image.open(Path(sys.argv[3])/'writer/character/outlinecb-302-open-result.png') as frame:
+        bounds=tools['character_page_bounds'](frame)
+        assert bounds and tools['effects_tab'](frame,bounds)==(235,209)
+        assert not tools['character_preview'](frame)
+        broken=frame.copy()
+        broken.paste((174,178,195),(194,201,282,217))
+        reject(tools['effects_tab'],broken,bounds)
+        duplicate=frame.copy()
+        duplicate.paste(frame.crop((166,197,282,222)),(450,197))
+        reject(tools['effects_tab'],duplicate,bounds)
+    print('749 Font Effects tab identified and damaged or ambiguous labels rejected')

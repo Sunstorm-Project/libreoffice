@@ -440,7 +440,7 @@ static int widget_op251(void *handle,int operation,int *args) {
         Dimension width=0;
         if(XmIsTextField(w)) XtVaGetValues(w,XmNuserData,&combo,NULL);
         if(!combo || !args) return 0;
-        XtVaGetValues(XmOptionButtonGadget(combo),XmNwidth,&width,NULL);
+        XtVaGetValues(XmIsTextField(w)?combo:XmOptionButtonGadget(combo),XmNwidth,&width,NULL);
         *args=width;return 1;
     }
     case DRAGBIND251: watch_drag251(b,b->state->dragOwner!=NULL);return 1;

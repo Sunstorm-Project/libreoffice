@@ -1509,7 +1509,14 @@ struct FormModel251 {
                         host.value=VIEW_CONTENT251;
                     else if(parentRow->layout.value==VIEW_FIXED251)
                         host.value=first && p->kind==CANVAS251?VIEW_FILL_CANVAS251:VIEW_AUTO251;
-                    else host.value=parentRow->layout.value;
+                    else if(first && p->kind==CANVAS251 &&
+                            parentRow->policies[0]==VclPolicyType::NEVER &&
+                            parentRow->policies[1]==VclPolicyType::NEVER) {
+                        // A named preview also owns Weld adjustment and
+                        // policy operations. Keep the native axes for those
+                        // calls and attach the canvas to the full viewport.
+                        host.value=VIEW_MANAGED_CANVAS251;
+                    } else host.value=parentRow->layout.value;
                 }
             }
             if(p->kind==VIEW251 && p->managedScroll) {

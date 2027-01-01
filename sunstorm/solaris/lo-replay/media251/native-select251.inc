@@ -1,5 +1,37 @@
 #include "native-combo-extra251.inc"
 /* Motif 1.2 on Solaris 2.5.1 lacks XmComboBox and XmNotebook. */
+/* XmOptionMenu always copies a selected label and negotiates space
+   for its longest item. Editable selectors have one value, held by
+   XmTextField. Post their native menu from an arrow instead. */
+static void post_choices251(Widget arrow,XtPointer data,XtPointer call) {
+    Widget pane=NULL,host=XtParent(arrow);
+    Position x,y;
+    Dimension height;
+    XButtonPressedEvent event={0};
+    if(!XtIsSensitive(arrow) || !XtIsRealized(host)) return;
+    XtVaGetValues(arrow,XmNuserData,&pane,NULL);
+    if(!pane || XtIsManaged(pane)) return;
+    XtVaGetValues(host,XmNheight,&height,NULL);
+    XtTranslateCoords(host,0,(Position)height,&x,&y);
+    event.type=ButtonPress;event.button=Button3;event.display=display;
+    event.window=XtWindow(host);event.root=RootWindowOfScreen(XtScreen(host));
+    event.x_root=x;event.y_root=y;event.time=XtLastTimestampProcessed(display);
+    XmMenuPosition(pane,&event);
+    XtManageChild(pane);
+}
+static void choice_key251(Widget field,XtPointer ptr,XEvent *ev,Boolean *dispatch) {
+    KeySym key;
+    unsigned int modifiers;
+    if(ev->type!=KeyPress) return;
+    key=XLookupKeysym(&ev->xkey,0);
+    modifiers=ev->xkey.state&(ShiftMask|ControlMask|Mod1Mask);
+    if((key==XK_F4 && !modifiers) ||
+       (key==XK_Down && modifiers==Mod1Mask)) {
+        if(!XtIsSensitive((Widget)ptr)) return;
+        *dispatch=False;
+        post_choices251((Widget)ptr,NULL,NULL);
+    }
+}
 static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *binding) {
     const struct combo251 *state=(const struct combo251 *)a->text;
     const char *text=state->rows;
@@ -8,7 +40,8 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
     Widget menu=NULL,selected=NULL;
     WidgetList children=NULL;
     if(XmIsTextField(combo)) XtVaGetValues(combo,XmNuserData,&combo,NULL);
-    XtVaGetValues(combo,XmNsubMenuId,&menu,NULL);
+    if(state->entry) XtVaGetValues(combo,XmNuserData,&menu,NULL);
+    else XtVaGetValues(combo,XmNsubMenuId,&menu,NULL);
     XtVaSetValues(menu,XmNpacking,XmPACK_COLUMN,XmNnumColumns,
         state->maxRows>0 && a->length>0?1+(a->length-1)/state->maxRows:1,NULL);
     XtVaGetValues(menu,XmNchildren,&children,XmNnumChildren,&count,NULL);
@@ -74,32 +107,46 @@ static void combo_rows251(Widget combo,struct item251 *a,struct binding251 *bind
             XtManageChildren(children+count,total-count);
         }
     }
-    if(state->entry) label251(XmOptionButtonGadget(combo)," ");
-    else if(selected) XtVaSetValues(combo,XmNmenuHistory,selected,NULL);
-    else label251(XmOptionButtonGadget(combo)," ");
-    XtSetSensitive(combo,a->enabled && a->length>0);
+    if(!state->entry) {
+        if(selected) XtVaSetValues(combo,XmNmenuHistory,selected,NULL);
+        else label251(XmOptionButtonGadget(combo)," ");
+    }
+    /* The edit host owns sensitivity. On re-enable the arrow must
+       reflect row availability even if no list rebuild was requested. */
+    XtSetSensitive(combo,(state->entry || a->enabled) && a->length>0);
 }
 static Widget create_combo251(Widget parent,struct item251 *a,struct binding251 *binding) {
     Arg args[1];
     const struct combo251 *state=(const struct combo251 *)a->text;
     Widget menu,combo,entry=NULL;
     if(state->entry) {
-        parent=XtVaCreateManagedWidget("editableCombo",xmRowColumnWidgetClass,parent,
-            XmNorientation,XmHORIZONTAL,XmNspacing,0,NULL);
+        parent=XtVaCreateManagedWidget("editableCombo",xmFormWidgetClass,parent,NULL);
+        XtSetArg(args[0],XmNpopupEnabled,False);
+        menu=XmCreatePopupMenu(parent,"choices",args,1);
+        combo=XtVaCreateManagedWidget("choicesArrow",xmArrowButtonGadgetClass,parent,
+            XmNuserData,menu,XmNarrowDirection,XmARROW_DOWN,XmNwidth,21,
+            XmNrightAttachment,XmATTACH_FORM,XmNtopAttachment,XmATTACH_FORM,
+            XmNbottomAttachment,XmATTACH_FORM,NULL);
+        XtAddCallback(combo,XmNactivateCallback,post_choices251,NULL);
         entry=XtVaCreateManagedWidget("entry",xmTextFieldWidgetClass,parent,
-            XmNvalue,state->entry,XmNcolumns,20,NULL);
+            XmNvalue,state->entry,XmNcolumns,20,XmNuserData,combo,
+            XmNleftAttachment,XmATTACH_FORM,XmNtopAttachment,XmATTACH_FORM,
+            XmNrightAttachment,XmATTACH_WIDGET,XmNrightWidget,combo,NULL);
+        XtInsertEventHandler(entry,KeyPressMask,False,choice_key251,(XtPointer)combo,XtListHead);
+        XtSetSensitive(parent,a->enabled);
         XtSetSensitive(entry,a->enabled);
         XtAddCallback(entry,XmNvalueChangedCallback,form_change251,(XtPointer)binding);
+    } else {
+        menu=XmCreatePulldownMenu(parent,"choices",NULL,0);
+        XtSetArg(args[0],XmNsubMenuId,menu);
+        combo=XmCreateOptionMenu(parent,"selection",args,1);
+        XtUnmanageChild(XmOptionLabelGadget(combo));
     }
-    menu=XmCreatePulldownMenu(parent,"choices",NULL,0);
     XtAddCallback(menu,XmNmapCallback,combo_popup251,(XtPointer)binding);
     XtAddCallback(menu,XmNunmapCallback,combo_popup251,(XtPointer)binding);
-    XtSetArg(args[0],XmNsubMenuId,menu);
-    combo=XmCreateOptionMenu(parent,"selection",args,1);
-    XtUnmanageChild(XmOptionLabelGadget(combo));
     combo_rows251(combo,a,binding);
+    if(entry) return entry;
     XtManageChild(combo);
-    if(entry) {XtVaSetValues(entry,XmNuserData,combo,NULL);return entry;}
     return combo;
 }
 static void show_page251(struct form251 *f,int index) {

@@ -16,7 +16,10 @@ with TemporaryDirectory() as d:
     token = '0123abcd'
     def send(vm,line):
         assert vm==guest
-        i = len(sent)
+        if line=='\n':
+            assert not sent or stop=='stale'
+            return
+        i = 0 if stop=="stale" else len(sent)
         sent.append(line)
         if line=='halt\n':
             assert i==len(steps) and stop in (None,'panel')
@@ -25,7 +28,9 @@ with TemporaryDirectory() as d:
         expected = steps[i][1]
         if stop=='panel' and steps[i][0]=='applications':
             expected='/bin/ksh /mnt/cde251/open.sh --install-panel'
-        if steps is setup['editor_steps']:
+        if i==0:
+            assert line==f'echo {marker}ok >/dev/cua/a\n'
+        elif steps is setup['editor_steps']:
             assert line==f'/bin/ksh /export/home/lo37/session251.sh {steps[i][0]} {marker}\n'
         else:
             assert line == setup['command'](expected,marker)
@@ -44,7 +49,7 @@ with TemporaryDirectory() as d:
             try:
                 setup['install'](guest,send,panel=stop=='panel')
             except TimeoutError:
-                assert stop=='stale' and len(sent)==1
+                assert stop=='stale' and len(sent)==2
             except RuntimeError as exc:
                 assert type(stop) is int and steps[stop][0] in str(exc) and len(sent)==stop+1
             else:
@@ -65,12 +70,39 @@ with TemporaryDirectory() as d:
             try:
                 setup['editor'](guest,send)
             except TimeoutError:
-                assert stop=='stale' and len(sent)==1
+                assert stop=='stale' and len(sent)==2
             except RuntimeError as exc:
                 assert type(stop) is int and steps[stop][0] in str(exc) and len(sent)==stop+1
             else:
                 assert stop is None and len(sent)==len(steps)
         mode.write_text('ram_MiB=64\nrole=ui-development\n')
+    # The initial shell probe can arrive in pieces after startup output.
+    with patch('secrets.token_hex',return_value=token):
+        serial.write_bytes(b'partial')
+        def delayed(vm, line):
+            if line=='\n':
+                return
+            assert line==f'echo lo{token}0ok >/dev/cua/a\n'
+            with serial.open('ab') as out:
+                out.write(b'\r\nlo0123ab')
+        def complete(seconds):
+            with serial.open('ab') as out:
+                out.write(b'cd0ok\r\n')
+        with patch('time.sleep',side_effect=complete):
+            setup['acknowledged'](guest,delayed,steps[:1])
+
+    with patch('secrets.token_hex',side_effect=['12345678','abcdef12']), \
+            patch('time.monotonic',side_effect=range(0,100000,1000)):
+        probes=[]
+        def dropped(vm,line):
+            if line=='\n':
+                return
+            probes.append(line)
+            with serial.open('ab') as out:
+                out.write(b'lo12345670ok\r\n' if len(probes)==1 else
+                          b'lo123456780ok\r\nloabcdef120ok\r\n')
+        setup['acknowledged'](guest,dropped,steps[:1])
+        assert probes==['echo lo123456780ok >/dev/cua/a\n','echo loabcdef120ok >/dev/cua/a\n']
     for invalid in ('phase52','text-profile251.json','reads.trace','qualification'):
         sent = []
         flag = guest/invalid

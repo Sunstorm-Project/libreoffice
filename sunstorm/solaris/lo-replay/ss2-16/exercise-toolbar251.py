@@ -79,6 +79,27 @@ def character_page_bounds(frame):
     return left,top,right,bottom
 
 
+def effects_tab(frame,bounds):
+    # The two words can be merged with neighbouring tabs by OCR. The
+    # fixed test palette provides an anchor in the Colibre underline.
+    # Match the entire enabled label and its icon wherever the row wraps.
+    left,top,right,bottom=bounds
+    if bottom-top<300:
+        raise ValueError('collapsed Character notebook')
+    hits=[]
+    data=frame.load()
+    for y in range(top+43,min(top+122,bottom-4)):
+        for x in range(left+4,right-116):
+            if data[x,y]!=(255,73,85) or data[x-1,y]==data[x,y]:
+                continue
+            tile=frame.crop((x,y-20,x+116,y+5))
+            if sha256(tile.tobytes()).hexdigest()=='e35889cfdeca97bff7e4df2eef4a4322e8f34b311bb3323441fac14837642867':
+                hits.append((x+69,y-8))
+    if len(hits)!=1:
+        raise ValueError(('missing or ambiguous Font Effects tab',hits))
+    return hits[0]
+
+
 def character_cancel(frame):
     # The modal CDE frame, not the inactive Writer behind it, must have
     # focus. OCR the two separate regions to avoid merging preview text
@@ -210,8 +231,7 @@ class Toolbar(desktop['Desktop']):
                     raise ValueError('focused Writer Character dialog missing')
                 time.sleep(.5)
             evidence.append(case+'-character.png')
-            left,top,right,bottom=bounds
-            x,y=caption_point(frame,(left+4,top+23,right-4,top+122),'Font Effects')
+            x,y=effects_tab(frame,bounds)
             self.position(x,y)
             self.send('mouse_button 1')
             self.send('mouse_button 0',1)

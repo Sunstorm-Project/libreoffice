@@ -796,8 +796,12 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
                 if(l->value==VIEW_MANAGED_CANVAS251) {
                     struct managed_view251 *v=managed_view251(column);
                     const struct canvas251 *c=(const struct canvas251 *)a->text;
-                    XtVaSetValues(v->outer,XmNwidth,l->width>0?l->width:c->width+4,
-                        XmNheight,l->height>0?l->height:c->height+4,NULL);
+                    /* Preserve the viewport minimum for fixed previews.
+                       Their initial drawing allocation is only a hint. */
+                    int fixed=l->count==(AXIS_HIDE251|(AXIS_HIDE251<<2));
+                    XtVaSetValues(v->outer,
+                        XmNwidth,l->width>0?l->width:fixed && c->width<316?320:c->width+4,
+                        XmNheight,l->height>0?l->height:fixed && c->height<124?128:c->height+4,NULL);
                     XtInsertEventHandler(w,ButtonPressMask,False,view_wheel251,(XtPointer)v,XtListHead);
                 }
                 XtVaSetValues(w,XmNtopAttachment,XmATTACH_FORM,XmNbottomAttachment,XmATTACH_FORM,
