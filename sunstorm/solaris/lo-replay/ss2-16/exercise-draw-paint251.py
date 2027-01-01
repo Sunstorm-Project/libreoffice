@@ -61,6 +61,7 @@ class Paint(choices['Selectors']):
                  ('toolbar','FillColor','Fill Color','ff8000','ffff00')]
         launch=self.fixture_command()
         self.open_file('initial',launch('saved',initial=True))
+        self.line_and_filling()
         self.blank_paper()
         self.edit()
         plain=self.paper('plain')

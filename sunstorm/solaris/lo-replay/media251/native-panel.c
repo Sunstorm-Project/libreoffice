@@ -129,10 +129,31 @@ int native_pending(int fd,void *unused) {
 static void drain_form251(void);
 static void close_metrics251(void);
 #endif
+static int opening_release251(void) {
+    XEvent event;
+    /* Inspect only the queue head. Never search past other input or
+       wait for the keyboard when Xt is servicing a timer. */
+    if(!opening_pane251 || !XEventsQueued(display,QueuedAlready)) return 0;
+    XNextEvent(display,&event);
+    if(event.type==KeyRelease) {
+        int opener=opening_key251 && event.xkey.keycode==opening_key251;
+        KeySym sym=opening_alt251 && !opener?XLookupKeysym(&event.xkey,0):NoSymbol;
+        if(opener || sym==XK_Alt_L || sym==XK_Alt_R || sym==XK_Meta_L || sym==XK_Meta_R) {
+            if(opener) opening_key251=0;
+            else opening_alt251=0;
+            if(!opening_key251 && !opening_alt251) opening_pane251=NULL;
+            native_menu_stage251(opener?'I':'J');
+            return 1;
+        }
+    }
+    if(event.type==KeyPress || event.type==ButtonPress) opening_pane251=NULL;
+    XPutBackEvent(display,&event);
+    return 0;
+}
 int native_dispatch(int fd,void *unused) {
     if(!native_pending(fd,NULL)) return 0;
     busy=1;
-    XtAppProcessEvent(ctx,PANEL_EVENTS251);
+    if(!opening_release251()) XtAppProcessEvent(ctx,PANEL_EVENTS251);
     drain_menus251();
     busy=0;
 #ifdef DIALOG_PLUGIN251
@@ -794,6 +815,10 @@ int native_focus(Widget menu, XKeyEvent *key) {
             event.xbutton.button=Button1;
             event.xbutton.state=0;
             event.xbutton.same_screen=True;
+            /* Record before posting so a synchronous unmap cancels it. */
+            XtVaGetValues(child,XmNsubMenuId,&opening_pane251,NULL);
+            opening_key251=key->keycode;
+            opening_alt251=(key->state & Mod1Mask)!=0;
             native_menu_stage251('S');
             XtCallActionProc(child,"MenuBarSelect",&event,NULL,0);
             event.xbutton.type=ButtonRelease;

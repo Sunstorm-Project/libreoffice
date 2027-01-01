@@ -154,8 +154,14 @@ class Selectors(fmt['Formatting']):
         control=self.evidence.resolve(source,'.uno:'+cmd,'native')
         button=self.evidence.resolve(f'native/s{self.app}/{bar}/{cmd}','',response)
         _,rows=self.scan(case+'-before')
-        row,=[r for r in rows if r['source']==source and r['command']=='.uno:'+cmd]
-        center,=row['centers']
+        matches=[r for r in rows if r['source']==source and r['command']=='.uno:'+cmd]
+        if len(matches)!=1 or len(matches[0]['centers'])!=1:
+            observed='missing toolbar occurrence' if not matches else 'unresolved toolbar icon'
+            self.shot(case+'-blocked')
+            self.evidence.record(control,case,title,observed,case+'-before.png',
+                                 case+'-blocked.png','blocked',artifacts=(case+'-before.json',))
+            raise ValueError((observed,source,cmd))
+        center,=matches[0]['centers']
         events.append((case,control,button,i,response,value))
         self.click(*center,trace=case)
         deadline=time.monotonic()+45

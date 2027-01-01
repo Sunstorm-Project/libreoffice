@@ -91,3 +91,29 @@ if len(sys.argv)>3:
                 damaged.paste((255,255,255),(287,222,295,237))
                 assert history(damaged) is None
     print('749 Writer history states and changed glyph rejection verified')
+
+if len(sys.argv)>3:
+    draw=Path(sys.argv[3])/'draw'
+    order=runpy.run_path(str(here/'exercise-draw-order251.py'))
+    shapes=order['docs']['shapes']
+    with Image.open(draw/'effects/drawingobjectbar-grid-before.png') as frame:
+        rows=list(tools['locate'](frame,icons,'draw'))
+        assert shapes['object_bar_state'](rows)=='hidden'
+        assert tools['words'](frame,(5,29,700,52)).split()[:4]==['File','Edit','View','Insert']
+        assert shapes['object_bar_state'](rows[:-1])=='unexpected'
+        assert shapes['object_bar_state'](rows+[rows[0]])=='ambiguous'
+        rows[0]['centers']=[]
+        assert shapes['object_bar_state'](rows)=='incomplete'
+    with Image.open(draw/'layers/one-line.png') as first, Image.open(draw/'layers/second-page.png') as second:
+        first=first.crop(order['page'])
+        second=second.crop(order['page'])
+        assert order['two_segments'](first,second)
+        assert not order['two_segments'](first,first)
+        for color in ((255,255,255),(255,0,0)):
+            damaged=second.copy()
+            damaged.putpixel((272,307),color)
+            assert not order['two_segments'](first,damaged)
+        damaged=second.copy()
+        damaged.paste((255,255,255),(134,224,250,340))
+        assert not order['two_segments'](first,damaged)
+    print('749 Draw visibility, recoloured endpoint and missing stroke rejection verified')

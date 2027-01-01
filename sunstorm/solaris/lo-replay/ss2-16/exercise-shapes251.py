@@ -62,7 +62,91 @@ def disabled(frame,cmd):
                for d in (0,-1))==1
 
 
+def object_bar_state(rows):
+    # Do not choose one of several identical images on a partial frame.
+    if any(len(r['centers'])!=1 for r in rows):
+        return 'incomplete'
+    points={tuple(r['centers'][0]) for r in rows}
+    if len(points)!=len(rows):
+        return 'ambiguous'
+    count=sum(r['source']=='modules/sdraw/toolbar/drawingobjectbar.xml' for r in rows)
+    if (len(rows),count)==(46,0):
+        return 'hidden'
+    if (len(rows),count)==(68,22):
+        return 'visible'
+    return 'unexpected'
+
+
 class CanvasToolbar(tools['Toolbar']):
+    def line_and_filling(self):
+        # DrawWindowState ships Line and Filling with Visible=false.
+        # Use the supported View command on the private test desktop.
+        # Never substitute a similarly named tool on another bar.
+        initial,rows=self.scan('bars-initial')
+        state=object_bar_state(rows)
+        if state=='visible':
+            return
+        if state!='hidden' or self.app!='draw':
+            raise ValueError(('unverified Draw toolbar layout',state))
+        source='modules/sdraw/menubar/menubar.xml'
+        entry=self.evidence.resolve(source,'.uno:AvailableToolbars')
+        if entry['parents']!=['.uno:ViewMenu']:
+            raise ValueError('unexpected Toolbars parent')
+        def pane(name,rect,caption):
+            deadline=time.monotonic()+18
+            while True:
+                frame=self.shot(name)
+                try:
+                    return tools['caption_point'](frame,rect,caption)
+                except ValueError:
+                    if time.monotonic()>deadline:
+                        raise
+                    time.sleep(.35)
+        def move(dx,dy):
+            while dx or dy:
+                x,y=(max(-55,min(55,v)) for v in (dx,dy))
+                self.send(f'mouse_move {x} {y}')
+                dx-=x
+                dy-=y
+        result='blocked'
+        actual='View not opened'
+        artifacts=[]
+        try:
+            if tools['words'](initial,(5,29,700,52)).split()[:4]!=['File','Edit','View','Insert']:
+                raise ValueError('Draw View heading missing')
+            self.position(117,41)
+            self.send('mouse_button 1')
+            try:
+                x,y=pane('bars-view',(91,55,270,320),'Toolbars')
+                artifacts.append('bars-view.png')
+                move(x-117,y-41)
+                tx,ty=pane('bars-menu',(x+75,55,750,862),'Line and Filling')
+                artifacts.append('bars-menu.png')
+                result='failed'
+                move(tx-x,0)
+                move(0,ty-y)
+                self.shot('bars-target')
+                artifacts.append('bars-target.png')
+            finally:
+                self.send('mouse_button 0',1)
+            deadline=time.monotonic()+20
+            while True:
+                _,rows=self.scan('bars-returned')
+                actual=object_bar_state(rows)
+                if actual=='visible':
+                    result='effect'
+                    break
+                if time.monotonic()>deadline:
+                    raise ValueError(('Line and Filling not shown',actual))
+                time.sleep(.5)
+        except Exception as exc:
+            actual=str(exc)
+            raise
+        finally:
+            self.shot('bars-final')
+            self.evidence.record(entry,'show-line-and-filling','visible',actual,
+                                 'bars-initial.png','bars-final.png',result,artifacts=artifacts)
+
     def blank_paper(self):
         # The initial CDE pointer can still cover the center of the page
         # after parking in the workspace. Verify arrival over the first

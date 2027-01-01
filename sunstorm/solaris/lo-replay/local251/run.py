@@ -62,7 +62,8 @@ def inputs():
         p = here.parent/name
         if name.startswith(('local251/', 'ss2-16/')) or name in (
                 'media251/provider-stage251.py','media251/check-suite-stage251.py',
-                'media251/check-icon-upload251.py','replay.sh','replay-source.sha256'):
+                'media251/check-icon-upload251.py','media251/check-panel-events251.py',
+                'replay.sh','replay-source.sha256'):
             continue
         if not (p.parent == media and p.is_file() and not p.is_symlink() and
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
@@ -71,7 +72,8 @@ def inputs():
                 (kit/'current'/name).is_file()):
             raise ValueError(f'full suite build required for {name}')
         changed[name] = digest(p)
-    files = [media/'provider-stage251.py',media/'check-suite-stage251.py', *[here/n for n in
+    files = [media/'provider-stage251.py',media/'check-suite-stage251.py',
+             media/'check-panel-events251.py', *[here/n for n in
              ('run.py','worker.sh','build.sh','compiler.py','stage.sh','full.sh','replay-core.sh','members','core.py')]]
     return dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,
                 tools={p.name:digest(p) for p in files})

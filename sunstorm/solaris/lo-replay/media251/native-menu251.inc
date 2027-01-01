@@ -1,9 +1,19 @@
 /* Motif unposts before delivering the selected command. Release the
    transient rows only after Xt has returned from that dispatch. */
+/* A menu opened by the editor receives a keyboard grab on a different
+   X connection. The matching release can arrive on either connection.
+   Only suppress the orphan half of that opening gesture. */
+static Widget opening_pane251;
+static unsigned int opening_key251;
+static int opening_alt251;
+static void forget_opening251(Widget pane) {
+    if(opening_pane251==pane) opening_pane251=NULL;
+}
 struct closed_menu251 { Widget pane; struct closed_menu251 *next; };
 static struct closed_menu251 *closed_menus251;
 static void forget_closed251(Widget pane,XtPointer data,XtPointer call) {
     struct closed_menu251 **pos=&closed_menus251;
+    forget_opening251(pane);
     while(*pos) {
         struct closed_menu251 *item=*pos;
         if(item->pane==pane) {
@@ -16,6 +26,7 @@ static void forget_closed251(Widget pane,XtPointer data,XtPointer call) {
 }
 static void queue_closed251(Widget pane,XtPointer data,XtPointer call) {
     struct closed_menu251 *item;
+    forget_opening251(pane);
     /* Distinguish a keyboard cancellation, pointer crossing and teardown.
        No key values, labels or typed data leave the private test desktop. */
     if(menuProbe251) {

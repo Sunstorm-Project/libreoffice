@@ -32595,3 +32595,36 @@ disabled to the managed viewport. The sealed kit156 cross-build,
 placement, independent review, four 3,261-file layouts and 34 host
 checks passed in isolated storage while 749 retained the guest lock.
 This is not a live pass for the new controls.
+
+## 749 completed campaign and 751 native overlay
+
+The private SS2 campaign completed all 40 groups and returned 75 for
+the failed cases. Writer passed 13/16, Calc 13/13 and Draw 7/11. All
+three passed CDE launch, restore, minimization and chooser checks. The
+coverage join retained observations for 148 of 24,396 control occurrences
+and excluded 24 duplicates. Of those 148, 120 have only effect outcomes,
+9 effect and cancellation, 11 cancellation alone, 2 disabled and effect,
+2 blocked and effect, 1 failed and effect, 2 failed and 1 blocked.
+These observations are not a claim of full menu or button coverage.
+All 11 temporary guest directories were absent after cleanup.
+
+The Draw layout in the captured blank and selected states has 46 visible
+controls. DrawWindowState.xcu defaults drawingobjectbar to Visible=false.
+Effects and both paint groups stopped before their object bar actions.
+The new fixture explicitly requests Line and Filling from View / Toolbars,
+requiring all 68 controls to resolve individually. It records missing
+selector targets as blocked. The layers case had two full diagonals and
+one changed palette step on the first stroke. The revised assertion
+checks both geometries and preserves the first footprint. Replaying the
+originals accepts the pair and rejects missing ink and unrelated colors.
+
+The 751 overlay on kit156 tracks the release of the menu-opening gesture
+across the editor and Xt connections. It clears on subsequent input or
+pane teardown. The simulated dispatch fixture covers modifier order,
+new presses, cancellation and unrelated events. Neither the trace nor
+the fixture proves the live mnemonic issue is resolved.
+
+The isolated panel build and local251/run.py build both produced
+b6f8296b51888cfc48a071877525a5dd33a1fe1e2f01661e0f2089421cf080c4.
+All four layout manifests, staged ABI, 34 host checks, simulated scheduler
+and offline 748/749 capture checks passed. The guest run is pending.

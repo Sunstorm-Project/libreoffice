@@ -88,6 +88,7 @@ class Drawing(docs['Documents']):
             time.sleep(.5)
 
     def edit(self):
+        self.line_and_filling()
         self.blank_paper()
         for state in ('grid','clear'):
             case='standardbar-'+state
@@ -95,7 +96,7 @@ class Drawing(docs['Documents']):
                           lambda before:self.observe(case,state,grid_state))
         result=super().edit()
         plain=self.editor('rectangle-plain').crop(page)
-        # Draw requests the object bar only while an object is selected.
+        # Verify the separate occurrence on the explicitly enabled bar.
         # Inspect the unobstructed full-width paper below the rectangle
         # after Esc. Clearing the grid must also restore the entire image.
         frame_bottom=525-page[1]

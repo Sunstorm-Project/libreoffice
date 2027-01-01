@@ -15,6 +15,14 @@ evidence.entries=list(map(json.loads,Path(sys.argv[1]).read_text().splitlines())
 controls={evidence.resolve('modules/sdraw/toolbar/'+bar+'.xml','.uno:'+cmd,'native')['control']
           for bar in m['bars'] for cmd in ('GridVisible','FillShadow')}
 assert len(controls)==4
+assert evidence.resolve('modules/sdraw/menubar/menubar.xml','.uno:AvailableToolbars')['parents']==['.uno:ViewMenu']
+bars=m['docs']['shapes']['object_bar_state']
+rows=[dict(centers=[(i,68)],source='modules/sdraw/toolbar/' +
+           ('drawingobjectbar.xml' if i>=46 else 'standardbar.xml')) for i in range(68)]
+assert bars(rows)=='visible' and bars(rows[:46])=='hidden'
+assert bars(rows[:-1])=='unexpected'
+rows[-1]['centers']=rows[0]['centers']
+assert bars(rows)=='ambiguous'
 paper=Image.new('RGB',(460,612),'white')
 assert grid(paper)=='clear'
 dots=paper.copy()

@@ -35,6 +35,28 @@ def segment(area,index):
         for x in range(6,w-6))>=(w-12)*.95
 
 
+def two_segments(first,area):
+    # 749 draw/layers: one pixel on the first stroke changed from
+    # (0,102,0) to (51,102,0) at redraw. Require the original footprint
+    # and reject loss of ink, moved pixels and any other recolouring.
+    if first.size!=area.size or not segment(first,0):
+        return False
+    changes=0
+    for a,b in zip(first.getdata(),area.getdata()):
+        if a==white or a==b:
+            continue
+        changes+=1
+        if changes>1 or {a,b}!={(0,102,0),(51,102,0)}:
+            return False
+    ink=ImageChops.invert(ImageChops.difference(first,area))
+    if changes:
+        # Exclude the existing stroke from the second line measurement.
+        background=Image.new('RGB',first.size,white)
+        mask=ImageChops.difference(first,background).convert('L').point(lambda v:255 if v else 0)
+        ink.paste(white,(0,0,*first.size),mask)
+    return segment(ink,1)
+
+
 def stroke(area,box):
     return {i for i,pixel in enumerate(area.crop(box).getdata()) if pixel!=white}
 
@@ -92,14 +114,13 @@ class Order(drawing['Drawing']):
     def run(self):
         launch=self.fixture_command()
         self.open_file('initial',launch('saved',initial=True))
+        self.line_and_filling()
         self.blank_paper()
         self.insert('first','Line',540,350,'diagonal',
                     lambda area:'diagonal' if segment(area,0) else 'missing')
         first=self.editor('one-line').crop(page)
         def pair(area):
-            diff=ImageChops.difference(first,area)
-            new=ImageChops.invert(diff)
-            if all(a==b for a,b in zip(first.getdata(),area.getdata()) if a!=white) and segment(new,1):
+            if two_segments(first,area):
                 return 'two diagonals'
             return 'missing or changed line'
         self.insert('second','Line',540,395,'two diagonals',pair)
