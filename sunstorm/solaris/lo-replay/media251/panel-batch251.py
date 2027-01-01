@@ -128,7 +128,7 @@ def build(listing, assets, runtime, fonts, root):
         syms[name+version,'OBJECT' if obj else 'FUNC','GLOBAL','DEFAULT',True,'0' if obj else ''] += 1
     for name in stage['line_slots']:
         syms[name,'OBJECT','WEAK','DEFAULT',False,'4'] += 1
-    syms['sst251_ui_v3','FUNC','GLOBAL','DEFAULT',False,''] += 1
+    syms['sst251_ui_v4','FUNC','GLOBAL','DEFAULT',False,''] += 1
     actual_deps,actual = contract(root/'trial'/plugin)
     if (actual_deps,actual)!=(deps,syms):
         for what,delta in [('added',actual-syms),('removed',syms-actual)]:

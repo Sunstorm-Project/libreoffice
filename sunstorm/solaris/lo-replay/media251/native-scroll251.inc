@@ -59,12 +59,14 @@ static void drop_scroll(struct NativeScroll **link) {
 }
 int sst251_embedded_scroll_v1(void *key,const struct Scroll251 *s,int reverse,void (*notify)(void*,int,int)) {
     struct NativeScroll **link=&scrolls,*item;
+    int created,resized,moved,changed;
     while(*link && (*link)->key!=key) link=&(*link)->next;
     if(*link && (!s || (*link)->state.parent!=s->parent ||
-        (*link)->state.horizontal!=s->horizontal)) drop_scroll(link);
+        (*link)->state.horizontal!=s->horizontal || (*link)->notify!=notify)) drop_scroll(link);
     if(!s || (!notify && !scroll_valid251(s)) || !native_register() || !display) return 0;
     item=*link;
-    if(!item || item->key!=key) {
+    created=!item || item->key!=key;
+    if(created) {
         item=(struct NativeScroll*)XtCalloc(1,sizeof(*item));
         item->next=*link; *link=item; item->key=key;
         item->shell=embedded_shell251("scroll",s->w,s->h,False);
@@ -82,25 +84,35 @@ int sst251_embedded_scroll_v1(void *key,const struct Scroll251 *s,int reverse,vo
         XtRealizeWidget(item->shell);
         if(!pass_editor_keys251(item->bar) || !pass_editor_keys251(item->shell)) {
             fprintf(stderr,"Motif scrollbar keyboard routing failed\n");
-            drop_scroll(&scrolls);
+            /* link can point into the middle of the list after reparenting.
+               Retire only the widget whose setup failed. */
+            drop_scroll(link);
             return 0;
         }
         XReparentWindow(display,XtWindow(item->shell),s->parent,s->x,s->y);
-    } else if(item->reverse==reverse && !memcmp(&item->state,s,sizeof(*s))) return 1;
-    item->reverse=reverse;
-    XtVaSetValues(item->bar,XmNprocessingDirection,s->horizontal?
-        (reverse?XmMAX_ON_LEFT:XmMAX_ON_RIGHT):(reverse?XmMAX_ON_TOP:XmMAX_ON_BOTTOM),
-        XmNminimum,s->min,XmNmaximum,s->max,
-        XmNvalue,s->value,XmNsliderSize,s->visible,XmNincrement,s->line,
-        XmNpageIncrement,s->page,XmNsensitive,s->enabled,NULL);
-    if(item->state.x!=s->x || item->state.y!=s->y ||
-       item->state.w!=s->w || item->state.h!=s->h) {
-        XtVaSetValues(item->shell,XtNwidth,s->w,XtNheight,s->h,NULL);
-        XMoveResizeWindow(display,XtWindow(item->shell),s->x,s->y,s->w,s->h);
-        XtMapWidget(item->shell);
     }
+    /* Reassert the requested geometry after Xt negotiates the child
+       size at realization. Moving the shell needs no Xt resource update. */
+    resized=created || item->state.w!=s->w || item->state.h!=s->h;
+    moved=item->state.x!=s->x || item->state.y!=s->y;
+    changed=created || item->reverse!=reverse || item->state.min!=s->min ||
+        item->state.max!=s->max || item->state.value!=s->value ||
+        item->state.visible!=s->visible || item->state.line!=s->line ||
+        item->state.page!=s->page || item->state.enabled!=s->enabled;
+    if(changed)
+        XtVaSetValues(item->bar,XmNprocessingDirection,s->horizontal?
+            (reverse?XmMAX_ON_LEFT:XmMAX_ON_RIGHT):(reverse?XmMAX_ON_TOP:XmMAX_ON_BOTTOM),
+            XmNminimum,s->min,XmNmaximum,s->max,
+            XmNvalue,s->value,XmNsliderSize,s->visible,XmNincrement,s->line,
+            XmNpageIncrement,s->page,XmNsensitive,s->enabled,NULL);
+    if(resized)
+        XtVaSetValues(item->shell,XtNwidth,s->w,XtNheight,s->h,NULL);
+    if(moved || resized)
+        XMoveResizeWindow(display,XtWindow(item->shell),s->x,s->y,s->w,s->h);
+    if(created) XtMapWidget(item->shell);
+    item->reverse=reverse;
     item->state=*s;
-    XFlush(display);
+    if(changed || moved || resized) XFlush(display);
     return 1;
 }
 int sst251_scroll(void *key,const struct Scroll251 *s) {

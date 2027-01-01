@@ -142,25 +142,28 @@ static int start_icons251(Screen *screen) {
     toolScreen251=screen;
     return 1;
 }
-static Pixmap icon251(struct tool_palette251 *p,int id) {
+static Pixmap upload_icon251(struct tool_palette251 *p,const unsigned char *packed) {
     Screen *screen=p->screen;
     unsigned long *pixels=p->pixels;
-    Pixmap *icons=p->icons;
+    Pixmap pix;
     int i;
-    if(id<0 || (unsigned)id>=sizeof(bits251)/sizeof(bits251[0])) return None;
-    if(icons[id]) return icons[id];
     if(!start_icons251(screen)) return None;
     for(i=0;i<16;i++) {
         int j;
         unsigned char *row=(unsigned char *)toolImage251->data+i*toolImage251->bytes_per_line;
         for(j=0;j<8;j++) {
-            unsigned int pair=bits251[id][8*i+j];
+            unsigned int pair=packed[8*i+j];
             row[2*j]=pixels[pair>>4];
             row[2*j+1]=pixels[pair&15];
         }
     }
-    icons[id]=XCreatePixmap(display,RootWindowOfScreen(screen),16,16,DefaultDepthOfScreen(screen));
-    if(!icons[id]) return None;
-    XPutImage(display,icons[id],toolGC251,toolImage251,0,0,0,0,16,16);
-    return icons[id];
+    pix=XCreatePixmap(display,RootWindowOfScreen(screen),16,16,DefaultDepthOfScreen(screen));
+    if(!pix) return None;
+    XPutImage(display,pix,toolGC251,toolImage251,0,0,0,0,16,16);
+    return pix;
+}
+static Pixmap icon251(struct tool_palette251 *p,int id) {
+    if(id<0 || (unsigned)id>=sizeof(bits251)/sizeof(bits251[0])) return None;
+    if(!p->icons[id]) p->icons[id]=upload_icon251(p,bits251[id]);
+    return p->icons[id];
 }

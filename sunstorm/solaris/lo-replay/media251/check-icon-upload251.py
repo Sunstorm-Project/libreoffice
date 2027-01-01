@@ -7,7 +7,7 @@ import tempfile
 header = Path(__file__).with_name('icon-pixmap251.h').read_text()
 panel = Path(__file__).with_name('native-panel.c').read_text()
 callbacks = (panel[panel.index('void native_tool_state251('):panel.index('struct toolbar_layout251 {')] +
-             panel[panel.index('extern void native_command251'):panel.index('int native_place(')])
+             panel[panel.index('extern void native_command251'):panel.index('int native_entry251(')-len('extern __attribute__((visibility("hidden")))\n')])
 code = r'''
 #include <assert.h>
 #include <stdio.h>
@@ -83,7 +83,7 @@ static int query_colors(Colormap map,XColor *c,int n) {
 #define XCreateGC(d,r,v,p) (fail==2 ? NULL : (++contexts,(GC)&display))
 #define XFreeGC(d,g) (--contexts)
 #define XDestroyImage(i) do { free((i)->data);free(i);--images; } while(0)
-#define XPutImage(d,p,g,i,x,y,a,b,w,h) check_image(i,id)
+#define XPutImage(d,p,g,i,x,y,a,b,w,h) check_image(i,packed)
 static XImage *make_image(void) {
     XImage *i;
     if(fail==1)return NULL;
@@ -91,13 +91,13 @@ static XImage *make_image(void) {
     i->bytes_per_line=20; i->bits_per_pixel=fail==3?16:8;
     return i;
 }
-static void check_image(XImage *image,int id);
+static void check_image(XImage *image,const unsigned char *bits);
 ''' + header[header.index('struct tool_palette251 {'):] + r'''
-static void check_image(XImage *image,int id) {
+static void check_image(XImage *image,const unsigned char *bits) {
     int i;
     assert(images==1 && contexts==1);
     for(i=0;i<256;++i) {
-        unsigned packed=bits251[id][i/2];
+        unsigned packed=bits[i/2];
         unsigned index=(i%2)?packed%16:packed/16;
         assert((unsigned char)image->data[i/16*20+i%16]==(index?index*11:background));
     }
@@ -141,6 +141,8 @@ void native_command251(void *ptr,const char *cmd,void *anchor) {
     ++called;
     parent->callback(parent,parent->closure,NULL);
 }
+struct toolbar251;
+static int search_tool251(struct toolbar251 *t,const char *command,XtPointer data) { return 0; }
 ''' + callbacks + r'''
 static void check_toolbar(void) {
     struct node parent={0};
@@ -162,6 +164,29 @@ static void check_toolbar(void) {
     finish_icons251();
     gadget.callback(&gadget,gadget.closure,NULL);
     assert(called==1 && released==2 && !palettes251);
+    {
+        int before=uploads,prior=freed;
+        void *mainbar=native_tools251(&parent,&called);
+        struct node extra={0};
+        void *bar=native_tools251(&extra,&called);
+        assert(mainbar && bar && palettes251->owners==2);
+        assert(!native_extra_tool251(bar,"Invalid",0,NULL,".uno:Invalid",0));
+        assert(native_extra_tool251(bar,"A",2,bits251[1],".uno:A",0));
+        assert(native_extra_tool251(bar,"A",0,bits251[1],".uno:A",0));
+        assert(native_extra_tool251(bar,"B",1,bits251[2],".uno:B",0));
+        finish_icons251();
+        assert(uploads==before+2);
+        extra.callback(&extra,extra.closure,NULL);
+        assert(freed==prior+2 && palettes251->owners==1 && live==15);
+        assert(native_extra_tool251(mainbar,"C",1,bits251[3],".uno:C",0));
+        finish_icons251();
+        detach_palettes251();
+        parent.callback(&parent,parent.closure,NULL);
+        assert(freed==prior+2 && !palettes251);
+        /* Simulate the server reclaiming pins on disconnect. */
+        memset(pins,0,sizeof(pins));
+        live=0;
+    }
 }
 #ifdef FULL_TOOLBARS
 #define nullptr NULL

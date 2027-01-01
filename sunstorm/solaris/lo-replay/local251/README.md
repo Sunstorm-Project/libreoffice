@@ -25,6 +25,10 @@ success and an editor failure with dummy monitors and disposable test files.
 The private lab needs its original owner-only `private/ss2-root` input
 beside `desklogin.py`. Keep both outside the source tree and package.
 The runner checks the login input before creating any test media.
+Before the first boot the runner copies the editor drivers and their
+shared checks into the session's drivers directory. It records SHA-256
+hashes and verifies them before each editor boot and the final coverage
+join. Changes in the checkout during the run apply to the next session.
 A failed case retires its guest. If cases remain, status 75 requests a
 fresh overlay for the next unattempted case. The original failure stays in
 session.jsonl and the editor status remains nonzero. Each replacement
@@ -90,6 +94,27 @@ the archived 743 outputs using `python3 -IB local251/review-motif.py "$kit" "$de
 The review requires exactly one additional menu-bar object and one updated
 Weld object, unchanged editor engines, verified link placement and matching
 native and executable entry points. Keep the prior sealed files intact.
+
+The v4 toolbar changes require a full kit and placement review. Compare the
+transfer to the pinned 746 archive with the same review command. The allowed
+object changes are the new layout manager overlay, its menu window caller
+and the Writer mail merge handler. The review checks the previous object
+hashes, both Writer links, the executable and plugin pairing, and unchanged
+provider helpers. A v3 executable cannot drive a v4 plugin.
+
+Regenerate the catalog from the matching installed package and fixed icons
+when changing toolbar definitions or palette data.
+
+```sh
+python3 -IB ss2-16/toolbar-catalog251.py "$package" "$kit/icons" > media251/extra-tools251.hxx
+```
+
+The inventory separates hidden XML entries, fixed bars, popup links and
+additional toolbar occurrences by installed visibility and context policy.
+The host catalog check compares each compiled command in order including
+duplicates. Neither an icon mapping nor a menu alias counts as a successful
+toolbar interaction. Test View visibility changes, selection-driven changes,
+multiple frames, close and reopen, and the actual command effects separately.
 
 Every independent fixture runs even after an earlier failure. The command
 exits nonzero for a failure or an unmet prerequisite. Its temporary directory

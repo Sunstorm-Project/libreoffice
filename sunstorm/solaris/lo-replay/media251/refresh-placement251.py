@@ -105,10 +105,16 @@ def finish(kit, work, root, out):
         # Authenticate the previous permutation before regenerating links.
         if plan['selected']!='f8f75610330e34819ece0b7b7089d52e4134a1d5fcbaf812f19d15e0377377eb':
             raise ValueError('unreviewed prior string order')
-        prior = seed.replace(b'form_v33',b'form_v32').replace(b'sst251_ui_v3',b'sst251_ui_v2')
+        prior = seed.replace(b'form_v33',b'form_v32').replace(b'sst251_ui_v4',b'sst251_ui_v2')
         pool['rebuild'](prior,plan)
-        plan['seed']=recipe('command-pool')['current']
+        plan['seed']='63e2bb31f8779290396a5513c6a0f8bcecc16186bf403725a5a75a1f0f032e83'
         plan['selected']='cfaeb64638ec1ddc54dbc3b275d78b5656561cbea4409f204a87331f49f67750'
+    if plan['seed']=='63e2bb31f8779290396a5513c6a0f8bcecc16186bf403725a5a75a1f0f032e83':
+        if plan['selected']!='cfaeb64638ec1ddc54dbc3b275d78b5656561cbea4409f204a87331f49f67750':
+            raise ValueError('unreviewed v3 string order')
+        pool['rebuild'](seed.replace(b'sst251_ui_v4',b'sst251_ui_v3'),plan)
+        plan['seed']=recipe('command-pool')['current']
+        plan['selected']='f77b583a16bac437ccc23945a2e78addbe9574b1a8eefc6bb2d90975f97987f7'
     selected = pool['rebuild'](seed,plan)
     (proof/'pool.bin').write_bytes(seed)
     (proof/'selected.bin').write_bytes(selected)

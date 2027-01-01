@@ -266,11 +266,11 @@ live_providers = {
 live_strings = {'rtl_ustr_shortenedCompare_WithLength','rtl_ustr_toInt32','rtl_ustr_valueOfInt32'}
 live_imports = set().union(*live_providers.values(),live_strings,{frame_dispatch,'strftime'})
 live_removed = {'XmCreateMenuBar',global_dispatch}
-live_exports = line_slots | {'sst251_ui_v3'}
+live_exports = line_slots | {'sst251_ui_v4'}
 
 
 def motif_contract(old, new, sdk):
-    live = 'sst251_ui_v3' in new.defs
+    live = 'sst251_ui_v4' in new.defs
     if live:
         require('sst251_ui_v2' in old.defs and 'sst251_ui_v2' not in new.defs and
                 live_exports | current_forms <= new.defs and live_imports <= new.refs and
@@ -334,7 +334,7 @@ def check_canvas_pair(root, current):
                     'missing toolbar choice binding '+symbol)
     desktop = (root/'soffice.bin').read_bytes()
     verify_toolbar_pair(exports,desktop)
-    if 'sst251_ui_v3' in exports:
+    if 'sst251_ui_v4' in exports:
         require(frame_dispatch in audit['Image'](root/'soffice.bin').defs and
                 live_strings <= audit['Image'](root/'libuno_sal.so.3').defs,
                 'missing frame or string bindings')
@@ -342,9 +342,9 @@ def check_canvas_pair(root, current):
 
 
 def verify_toolbar_pair(exports,desktop):
-    interfaces = {'sst251_ui_v2','sst251_ui_v3'}
+    interfaces = {'sst251_ui_v2','sst251_ui_v3','sst251_ui_v4'}
     requested = {key for key in interfaces if key.encode('ascii') + b'\0' in desktop}
-    expected = 'sst251_ui_v3' if current_forms & exports else 'sst251_ui_v2'
+    expected = 'sst251_ui_v4' if current_forms & exports else 'sst251_ui_v2'
     require(requested == exports & interfaces == {expected}, 'mixed Motif toolbar interfaces')
 
 

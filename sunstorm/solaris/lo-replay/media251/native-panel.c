@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <Xm/Xm.h>
 #include <Xm/TextF.h>
+#include <Xm/Label.h>
 #include <Xm/RowColumn.h>
 #include <Xm/CascadeB.h>
 #include <Xm/PushBG.h>
@@ -235,17 +236,37 @@ static void position_tools251(struct toolbar_layout251 *layout) {
 }
 extern void native_command251(void *,const char *,void *);
 extern void native_release_tools251(void *);
+/* Keep optional icon storage proportional to the open bar. The source
+   bytes and dispatch URL in the generated catalog have static lifetime. */
+struct extra_icon251 {
+    struct extra_icon251 *next;
+    const unsigned char *packed;
+    Pixmap pix;
+};
 struct toolbar251 {
+    struct extra_icon251 *extra;
+    Widget search,matchCase,matchDiacritics,formatted;
     Widget parent;
     void *owner;
     struct tool_palette251 *palette;
 };
 static void drop_tools251(Widget w,XtPointer data,XtPointer unused) {
     struct toolbar251 *t=(struct toolbar251*)data;
+    if(t->extra) {
+        struct tool_palette251 *p=palettes251;
+        while(p && p!=t->palette) p=p->next;
+        while(t->extra) {
+            struct extra_icon251 *entry=t->extra;
+            t->extra=entry->next;
+            if(p) XFreePixmap(display,entry->pix);
+            XtFree((char*)entry);
+        }
+    }
     release_palette251(t->palette);
     native_release_tools251(t->owner);
     XtFree((char*)t);
 }
+static int search_tool251(struct toolbar251*,const char*,XtPointer);
 static void run_tool251(Widget w,XtPointer data,XtPointer unused) {
     struct toolbar251 *t=NULL;
     XtVaGetValues(XtParent(w),XmNuserData,&t,NULL);
@@ -253,7 +274,8 @@ static void run_tool251(Widget w,XtPointer data,XtPointer unused) {
        radio commands and operations rejected by a protected document. */
     if(XmIsToggleButtonGadget(w))
         XmToggleButtonGadgetSetState(w,!XmToggleButtonGadgetGetState(w),False);
-    if(t) native_command251(t->owner,(const char*)data,w);
+    if(t && !search_tool251(t,(const char*)data,unused))
+        native_command251(t->owner,(const char*)data,w);
 }
 __attribute__((visibility("hidden")))
 void *native_tools251(Widget parent,void *owner) {
@@ -265,9 +287,8 @@ void *native_tools251(Widget parent,void *owner) {
     t->palette=acquire_palette251(parent);
     return t->palette ? t : NULL;
 }
-void *native_tool(void *handle,const char *label,int boundary,int id,const char *command,int toggle) {
-    struct toolbar251 *t=(struct toolbar251*)handle;
-    Pixmap pix=icon251(t->palette,id);
+static void *tool_widget251(struct toolbar251 *t,const char *label,int boundary,Pixmap pix,
+                           const char *command,int toggle) {
     XmString text;
     Widget w;
     if(!pix) return 0;
@@ -283,6 +304,143 @@ void *native_tool(void *handle,const char *label,int boundary,int id,const char 
                              XmNmarginLeft,0,XmNmarginRight,0,XmNspacing,0,NULL);
     XtAddCallback(w,toggle?XmNvalueChangedCallback:XmNactivateCallback,run_tool251,(XtPointer)command);
     return w;
+}
+void *native_tool(void *handle,const char *label,int boundary,int id,const char *command,int toggle) {
+    struct toolbar251 *t=(struct toolbar251*)handle;
+    return tool_widget251(t,label,boundary,icon251(t->palette,id),command,toggle);
+}
+__attribute__((visibility("hidden")))
+void *native_extra_tool251(void *handle,const char *label,int boundary,const unsigned char *packed,
+                           const char *command,int toggle) {
+    struct toolbar251 *t=(struct toolbar251*)handle;
+    struct extra_icon251 *entry;
+    if(!t || !packed || !t->palette) return NULL;
+    for(entry=t->extra;entry && entry->packed!=packed;entry=entry->next) {}
+    if(!entry) {
+        Pixmap pix=upload_icon251(t->palette,packed);
+        if(!pix) return NULL;
+        entry=(struct extra_icon251*)XtCalloc(1,sizeof(*entry));
+        entry->packed=packed;
+        entry->pix=pix;
+        entry->next=t->extra;
+        t->extra=entry;
+    }
+    return tool_widget251(t,label,boundary,entry->pix,command,toggle);
+}
+extern __attribute__((visibility("hidden")))
+int native_entry251(void*,const char*,const char*,unsigned);
+static void entry_submit251(struct toolbar251 *t,Widget field,const char *command,unsigned options) {
+    char *text=XmTextFieldGetString(field);
+    if(text && *text && !native_entry251(t->owner,command,text,options))
+        fprintf(stderr,"Motif: rejected field command %s\n",command);
+    if(text) XtFree(text);
+}
+static int search_tool251(struct toolbar251 *t,const char *command,XtPointer data) {
+    XmAnyCallbackStruct *call=(XmAnyCallbackStruct*)data;
+    unsigned options=0;
+    if(!t->search || (strcmp(command,".uno:FindText") && strcmp(command,".uno:UpSearch")
+        && strcmp(command,".uno:DownSearch") && strcmp(command,".uno:FindAll"))) return 0;
+    if(t->matchCase && XmToggleButtonGadgetGetState(t->matchCase)) options|=1;
+    if(t->matchDiacritics && XmToggleButtonGadgetGetState(t->matchDiacritics)) options|=2;
+    if(t->formatted && XmToggleButtonGadgetGetState(t->formatted)) options|=4;
+    if(call && call->event && call->event->type==KeyPress &&
+       (call->event->xkey.state&ShiftMask) && !strcmp(command,".uno:FindText")) options|=8;
+    entry_submit251(t,t->search,command,options);
+    return 1;
+}
+static void submit_tool251(Widget w,XtPointer command,XtPointer data) {
+    struct toolbar251 *t=NULL;
+    XtVaGetValues(XtParent(w),XmNuserData,&t,NULL);
+    if(t && !search_tool251(t,(const char*)command,data))
+        entry_submit251(t,w,(const char*)command,0);
+}
+static void focus_tool251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
+    if(event->type==ButtonPress && XtIsRealized(w))
+        XSetInputFocus(display,XtWindow(w),RevertToParent,event->xbutton.time);
+}
+/* Text-labelled commands in the packaged toolbars. Entry fields and
+   media controls must be constructed by their own controllers. */
+__attribute__((visibility("hidden")))
+void *native_named_tool251(void *handle,const char *label,int boundary,const char *command,int toggle) {
+    struct toolbar251 *t=(struct toolbar251*)handle;
+    Widget w;
+    XmString text;
+    Widget *local=NULL;
+    int search=!strcmp(command,".uno:FindText");
+    int record=!strcmp(command,".uno:MailMergeCurrentEntry");
+    if(search || record || !strcmp(command,".uno:JumpToSpecificPage") || !strcmp(command,".uno:ScalingFactor")) {
+        w=XtVaCreateWidget(search?"findText":"numeric",xmTextFieldWidgetClass,t->parent,
+            XmNuserData,(XtPointer)(long)boundary,XmNcolumns,search?20:record?10:5,
+            XmNmaxLength,search?65535:record?10:5,XmNmarginHeight,1,XmNhighlightThickness,1,NULL);
+        if(search) t->search=w;
+        XtAddCallback(w,XmNactivateCallback,submit_tool251,(XtPointer)command);
+        XtAddEventHandler(w,ButtonPressMask,False,focus_tool251,NULL);
+        return w;
+    }
+    if(!strcmp(command,".uno:SearchLabel") || !strcmp(command,".uno:RecText")
+       || !strcmp(command,".uno:RecFromText") || !strcmp(command,".uno:RecTotal")
+       || !strcmp(command,".uno:BorderDialog-label") || !strcmp(command,".uno:FormatArea-label")
+       || !strcmp(command,".uno:FormatLine-label")) {
+        text=XmStringCreateLocalized((char*)label);
+        w=XtVaCreateWidget("toolLabel",xmLabelWidgetClass,t->parent,
+            XmNuserData,(XtPointer)(long)boundary,XmNlabelString,text,XmNmarginHeight,1,NULL);
+        XmStringFree(text);
+        return w;
+    }
+    if(!strcmp(command,".uno:MatchCase")) local=&t->matchCase;
+    else if(!strcmp(command,".uno:MatchDiacritics")) local=&t->matchDiacritics;
+    else if(!strcmp(command,".uno:SearchFormattedDisplayString")) local=&t->formatted;
+    if(local || !strcmp(command,".uno:AlignOnPage"))
+        toggle=1;
+    else if(strcmp(command,".uno:AVMediaToolBox") && strcmp(command,".uno:FindAll") && strcmp(command,".uno:ClassificationApply")
+            && strcmp(command,".uno:ClassificationDialog")
+            && strcmp(command,".uno:ParagraphClassificationDialog") && strcmp(command,".uno:FormFilterExit")) {
+        fprintf(stderr,"Motif: missing toolbar controller %s\n",command);
+        return NULL;
+    }
+    text=XmStringCreateLocalized((char*)label);
+    w=XtVaCreateWidget("namedTool",toggle?xmToggleButtonGadgetClass:xmPushButtonGadgetClass,t->parent,
+        XmNuserData,(XtPointer)(long)boundary,XmNlabelString,text,
+        XmNmarginWidth,3,XmNmarginHeight,1,XmNhighlightThickness,1,XmNshadowThickness,1,NULL);
+    XmStringFree(text);
+    if(local) *local=w;
+    else XtAddCallback(w,toggle?XmNvalueChangedCallback:XmNactivateCallback,run_tool251,(XtPointer)command);
+    return w;
+}
+/* Preserve Find state only across a rebuild of the same frame's panel.
+   An editor click must retain focus when an unrelated toolbar changes. */
+__attribute__((visibility("hidden")))
+void native_rebind_find251(Widget oldBoard,Widget newBoard,Window parent) {
+    struct toolbar251 *old=NULL,*now=NULL;
+    Window focus;
+    int revert;
+    XtVaGetValues(newBoard,XmNuserData,&now,NULL);
+    if(oldBoard) XtVaGetValues(oldBoard,XmNuserData,&old,NULL);
+    if(!now || (!now->search && (!old || !old->search))) return;
+    if(old && old->search) {
+        if(now->search) {
+            char *value=XmTextFieldGetString(old->search);
+            Widget from[3]={old->matchCase,old->matchDiacritics,old->formatted};
+            Widget to[3]={now->matchCase,now->matchDiacritics,now->formatted};
+            int i;
+            if(value) {
+                XmTextFieldSetString(now->search,value);
+                XmTextFieldSetInsertionPosition(now->search,XmTextFieldGetInsertionPosition(old->search));
+                XtFree(value);
+            }
+            for(i=0;i<3;i++)
+                if(from[i] && to[i])
+                    XmToggleButtonGadgetSetState(to[i],XmToggleButtonGadgetGetState(from[i]),False);
+        }
+        XGetInputFocus(display,&focus,&revert);
+        if(focus!=XtWindow(old->search)) return;
+        if(!now->search) {
+            XSetInputFocus(display,parent,RevertToParent,CurrentTime);
+            return;
+        }
+    }
+    if(oldBoard && now->search && XtIsRealized(now->search))
+        XSetInputFocus(display,XtWindow(now->search),RevertToParent,CurrentTime);
 }
 int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
     struct toolbar_layout251 layout;
@@ -304,7 +462,7 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
         if(count) XtManageChildren(headings,count);
     }
     measure_tools251(tools,&layout);
-    height=wrap251(layout.slots,layout.count,width>4 ? width-4:1)+4;
+    height=layout.count ? wrap251(layout.slots,layout.count,width>4 ? width-4:1)+4 : 0;
     /* The menu's geometry changes when the shell is realized. Measure
        the toolbar origin after Motif lays out the parent and the menu. */
     XtVaSetValues(shell,XtNwidth,width,NULL);
@@ -315,6 +473,13 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     XtVaGetValues(menu,XmNheight,&menuHeight,NULL);
     XtVaSetValues(shell,XtNheight,menuHeight,NULL);
     XMoveResizeWindow(display,XtWindow(shell),x,y,width,menuHeight);
+    if(!height) {
+        free_layout251(&layout);
+        if(XtIsRealized(toolbar)) XtUnmapWidget(toolbar);
+        XtMapWidget(shell);
+        XFlush(display);
+        return menuHeight;
+    }
     XtVaSetValues(toolbar,XtNwidth,width,XtNheight,height,NULL);
     if(!XtIsRealized(toolbar)) {
         toolbar_keys251(tools,toolbar,parent);

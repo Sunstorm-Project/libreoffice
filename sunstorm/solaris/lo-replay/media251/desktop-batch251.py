@@ -52,7 +52,7 @@ dib = runpy.run_path(str(here/'dib-palette251.py'))
 original_sources.add(dib['unit'])
 original_units = {Path(f).stem for f in original_sources}
 menu_unit = 'menubarwindow'
-changed = original_units | {menu_unit, 'xmlimp', 'impedit2', 'objmisc', 'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
+changed = original_units | {'layoutmanager',menu_unit, 'xmlimp', 'impedit2', 'objmisc', 'uiconfigurationmanager', 'lngsvcmgr', command_unit, 'loadenv', 'itemset', 'menudocumenthandler', 'appuno', 'sfxbasemodel', 'modulemanager', 'autorecovery', 'substitutepathvars', 'SfxDocumentMetaData', form_unit, icon_unit, 'impglyphitem', 'CommonSalLayout', 'TextLayoutCache', 'fontconfig', 'svxacorr', 'pathsettings'}
 unchanged = {'fontcache', 'pathoptions'}
 
 
@@ -224,6 +224,9 @@ def sources(src, prior, out, archive, command_table):
         dib['apply'](src,root/'changed',mode=='control')
         form_headers = forms(src,recipes,generated)
         menu_window(src,recipes,generated)
+        layout = src/'framework/source/layoutmanager/layoutmanager.cxx'
+        layout_edit = runpy.run_path(str(recipes/'motif-layout251.py'))['edit']
+        (generated/'layoutmanager.cxx').write_text(layout_edit(layout.read_text()))
         if mode=='trial':
             for item in ('toolbar-source251.hxx','toolbar-source251.inc'):
                 shutil.copyfile(recipes/item,generated/item)
@@ -261,7 +264,11 @@ def check_controls(rows):
     if [value for name,value in rows if name==menu] != [
             '9a28816e8d9b821eb05803915c1ed9c8b4c04a80b31d352975ee010ec2fa6f66']:
         raise ValueError('unexpected 508 menu bar control')
-    rows = [(name,value) for name,value in rows if name!=menu]
+    layout = 'objects/overlay/2093/layoutmanager.o'
+    if [value for name,value in rows if name==layout] != [
+            '57c5e0e55ed48f1c4706d559c6bc94b51b99dc189513fa57035e82efa83a4a90']:
+        raise ValueError('unexpected 508 layout manager control')
+    rows = [(name,value) for name,value in rows if name not in (layout,menu)]
     # Sorted sha256sum records for the selected objects in the 508 profile.
     manifest = ''.join(f'{value}  {name}\n' for name,value in rows)
     if sha256(manifest.encode()).hexdigest()!='72774800ca2a7090d83e48be95e156e7386576be6d0211d188df021558a2e998':

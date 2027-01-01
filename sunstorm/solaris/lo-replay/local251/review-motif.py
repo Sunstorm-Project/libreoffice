@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Compare the integrated Weld and toolbar transfer to the sealed 743 build."""
+"""Compare the integrated toolbar interface against its sealed predecessor."""
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -45,22 +45,37 @@ def objects(root):
 
 def review(kit, result, tmp):
     inputs = kit.parent
-    baseline = result.parent/'motif743'
-    archive = baseline/'transfer.tar'
-    require(digest(archive)=='3784979d657e45d0d9ba33e5fde3e368478306aadeb34cf4eebfc874d9d710eb',
-            'wrong archived transfer')
-    # Four SPARC ADD instructions in main exchange source registers.
-    # Reconstruct the entire new probe from the pinned original, including
-    # the destination, opcode and every other byte of the ELF file.
-    original = baseline/'font-check'
-    require(digest(original)=='635fbe60cbaa1aac23b588087cc732b2809b76c0a131a8d1248151e920ea8bd4','changed reference font probe')
-    probe = bytearray(original.read_bytes())
-    for offset in (7420,7432,7496,7520):
-        word = int.from_bytes(probe[offset:offset+4],'big')
-        require(word & 0xc1f82000 == 0x80000000,'expected register ADD')
-        swap = ((word >> 14) ^ word) & 31
-        probe[offset:offset+4] = (word ^ (swap<<14) ^ swap).to_bytes(4,'big')
-    require((result/'font-check').read_bytes()==probe,'changed Motif font probe')
+    # Keep the original 743 -> 746 audit available for the pinned 746 kit.
+    v4 = digest(kit/'SHA256SUMS')!='940dc4fccc378451d2f47a01d09ba9e0989cecbdf381a3c36cdb00d823ed253b'
+    if not v4:
+        require(core['suite']['manifest'](kit)==(kit/'SHA256SUMS').read_text(),'changed kit145')
+    api = media if v4 else kit/'current/media251'
+    contract = runpy.run_path(str(api/'stage-integrated251.py'))
+    if v4:
+        baseline = result.parent/'motif746'
+        archive = baseline/'work/transfer.tar'
+        require(digest(archive)=='9e8820a7d03d7e6a391b84db9cbaa844327414f88da98b64de52cf89d519ec29',
+                'wrong 746 transfer')
+        require(digest(result/'font-check')==digest(baseline/'font-check')==
+                '60b9f1ba64f8d52e5050d8e089938595c14bed51de03597ca568d1e5ef79d631',
+                'changed 746 font probe')
+    else:
+        baseline = result.parent/'motif743'
+        archive = baseline/'transfer.tar'
+        require(digest(archive)=='3784979d657e45d0d9ba33e5fde3e368478306aadeb34cf4eebfc874d9d710eb',
+                'wrong archived transfer')
+        # Four SPARC ADD instructions in main exchange source registers.
+        # Reconstruct the entire new probe from the pinned original, including
+        # the destination, opcode and every other byte of the ELF file.
+        original = baseline/'font-check'
+        require(digest(original)=='635fbe60cbaa1aac23b588087cc732b2809b76c0a131a8d1248151e920ea8bd4','changed reference font probe')
+        probe = bytearray(original.read_bytes())
+        for offset in (7420,7432,7496,7520):
+            word = int.from_bytes(probe[offset:offset+4],'big')
+            require(word & 0xc1f82000 == 0x80000000,'expected register ADD')
+            swap = ((word >> 14) ^ word) & 31
+            probe[offset:offset+4] = (word ^ (swap<<14) ^ swap).to_bytes(4,'big')
+        require((result/'font-check').read_bytes()==probe,'changed Motif font probe')
     core['suite']['validate'](kit)
     pin = digest(kit/'SHA256SUMS')
     transfer = result/'work/transfer.tar'
@@ -78,14 +93,33 @@ def review(kit, result, tmp):
         expected[index] = digest(kit/src)+'\t'+location
     require(first==pin+'\t'+prefix and other==expected,'different cross-build inputs')
     owners = {'owners/'+item for item in ('class.link','constants.gz','SHA256SUMS')}
-    compare(old,new,owners | {'REVISION','inputs.tsv','desktop/objects.tsv','editors/SHA256SUMS',
+    writer = {'editors/engine/'+mode+'/libswlo.so' for mode in ('raw','visible')}
+    changes = writer | {'odf/objects.tsv'} if v4 else set()
+    compare(old,new,owners | changes | {'REVISION','inputs.tsv','desktop/objects.tsv','editors/SHA256SUMS',
             'panel/SHA256SUMS','panel/trial/'+plugin,
             'editors/desktop/control/soffice.bin','editors/desktop/trial/soffice.bin'})
     receipt = new/'desktop/objects.tsv'
-    runpy.run_path(str(media/'desktop-batch251.py'))['verify_receipt'](receipt)
+    runpy.run_path(str(api/'desktop-batch251.py'))['verify_receipt'](receipt)
     a,b = objects(old),objects(new)
-    require(b.keys()==a.keys()|{menu} and {k for k in a if a[k]!=b[k]}=={builder}
-            and a[builder][0]==b[builder][0],'unexpected desktop object delta')
+    extra,changed = ('objects/overlay/2093/layoutmanager.o',menu) if v4 else (menu,builder)
+    require(b.keys()==a.keys()|{extra} and {k for k in a if a[k]!=b[k]}=={changed}
+            and a[changed][0]==b[changed][0],'unexpected desktop object delta')
+    if v4:
+        def editor_rows(folder):
+            return (folder/'odf/objects.tsv').read_text().splitlines()
+        unit = 'sw/source/uibase/app/apphdl'
+        rows = editor_rows(new)
+        row, = [s for s in rows if s.startswith(unit+'\t')]
+        _,original,control,trial = row.split('\t')
+        require(original==control=='85166665e539ded2768a167877013c4148dce296e30a5436eed666d92adeb55c'
+                and len(trial)==64 and trial!=control and int(trial,16)>0,'invalid Writer object receipt')
+        rows.remove(row)
+        require(rows==editor_rows(old),'unrelated editor object changes')
+        for key in writer:
+            require(digest(old/key)!=digest(new/key),('unchanged Writer link',key))
+            before,after = image(old/key),image(new/key)
+            for attr in ('needed','defs','refs','weak_refs','soname'):
+                require(getattr(before,attr)==getattr(after,attr),('changed Writer ABI',key,attr))
     plan = json.loads((kit/'placement/pool.json').read_text())
     for mode in ('control','trial'):
         key = Path('editors/desktop')/mode/'soffice.bin'
@@ -97,18 +131,20 @@ def review(kit, result, tmp):
     app = new/'editors/desktop/trial/soffice.bin'
     native = new/'panel/trial'/plugin
     sdk = [inputs/'toolchain'/n for n in ('dt/lib','openwin/lib','lib')]
-    stage['motif_contract'](image(inputs/'inputs508/native'/plugin),image(native),sdk)
+    contract['motif_contract'](image(inputs/'inputs508/native'/plugin),image(native),sdk)
     require('strftime' in image(inputs/'toolchain/lib/libc.so.1').defs,'missing calendar format')
     for check in ('verify_toolbar_pair','verify_motif_pair'):
         args = (True,) if check=='verify_motif_pair' else ()
-        stage[check](image(native).defs,app.read_bytes(),*args)
+        contract[check](image(native).defs,app.read_bytes(),*args)
     bundle = result/'providers/bundle'
     def fingerprint(folder):
         return sha256(core['suite']['manifest'](folder).encode()).hexdigest()
-    require(fingerprint(baseline/'bundle')==
-            'adff1c650c01b0dc3488ed9cf1776bf75206d35c9a22476c73af4209ada54abd',
+    reference = baseline/'providers/bundle' if v4 else baseline/'bundle'
+    require(fingerprint(reference)==
+            ('994791c4b270a076ea348bc7767b28e4690723288af682b8d191e42c5ada761d' if v4 else
+             'adff1c650c01b0dc3488ed9cf1776bf75206d35c9a22476c73af4209ada54abd'),
             'changed reference providers')
-    compare(baseline/'bundle',bundle,owners | {'program/soffice.bin'})
+    compare(reference,bundle,owners | {'program/soffice.bin'})
     verify = runpy.run_path(str(media/'constant-owners251.py'))['verify']
     verify(app,new/'owners')
     verify(bundle/'program/soffice.bin',bundle/'owners')

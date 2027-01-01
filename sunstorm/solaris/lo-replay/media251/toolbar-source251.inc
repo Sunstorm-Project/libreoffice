@@ -1,9 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "toolbar-source251.hxx"
+#include <algorithm>
 #include <sfx2/frame.hxx>
 #include <sfx2/viewfrm.hxx>
 #include <sfx2/objsh.hxx>
+#include <sfx2/classificationhelper.hxx>
+#include <com/sun/star/document/XDocumentProperties.hpp>
+#include <com/sun/star/beans/XPropertyContainer.hpp>
 #include <svx/svxids.hrc>
+#include <svx/zoomslideritem.hxx>
+#include <avmedia/mediaitem.hxx>
+#include <sfx2/dispatch.hxx>
+#include <svl/ctloptions.hxx>
+#include <svl/intitem.hxx>
+#include <svl/srchitem.hxx>
+#include <i18nutil/transliteration.hxx>
+#include <comphelper/propertysequence.hxx>
+#include <comphelper/dispatchcommand.hxx>
+#include <com/sun/star/util/SearchAlgorithms.hpp>
+#include <com/sun/star/util/SearchAlgorithms2.hpp>
+#include <osl/thread.h>
 #include <svx/drawitem.hxx>
 #include <svx/xlncapit.hxx>
 #include <svx/xlndsit.hxx>
@@ -46,6 +62,66 @@ static ToolbarFrame251 toolbarSource251(void* key,LineCatalog251* request) {
     // Fetch only names on open. Resolve geometry again by name on Apply.
     using Kind=LineCatalog251::Kind;
     auto& query=*request;
+    if(query.kind==Kind::Media) {
+        // Fetch the selected object's values only during activation. Preserve
+        // the provider's Any types and change only the requested mask bits.
+        auto* slot=SfxSlotPool::GetSlotPool(owner).GetUnoSlot(u".uno:AVMediaToolBox"_ustr);
+        if(!slot) return {};
+        std::unique_ptr<SfxPoolItem> state;
+        if(owner->GetBindings().QueryState(slot->GetSlotId(),state)<SfxItemState::DEFAULT ||
+           !state || !state->QueryValue(query.value)) return {};
+        css::uno::Sequence<css::uno::Any> fields;
+        if(!(query.value>>=fields) || fields.getLength()!=10) return {};
+        auto* values=fields.getArray();
+        OUString url;
+        if(!(values[0]>>=url) || url.isEmpty()) return {};
+        if(query.selected.isEmpty()) {
+            query.cap<<=url;
+            return frame;
+        }
+        OUString previous;
+        if(!(query.cap>>=previous) || previous!=url) return {};
+        auto mask=AVMediaSetMask::NONE;
+        const auto& action=query.selected;
+        if(action==u"play" || action==u"pause" || action==u"stop") {
+            mask=AVMediaSetMask::STATE;
+            values[2]<<=sal_Int32(action==u"play" ? avmedia::MediaState::Play :
+                                   action==u"pause" ? avmedia::MediaState::Pause : avmedia::MediaState::Stop);
+            if(action==u"stop") {mask|=AVMediaSetMask::TIME;values[3]<<=0.0;}
+        } else if(action==u"loop" || action==u"mute") {
+            const int index=action==u"loop"?6:7;
+            bool flag=false;
+            if(!(values[index]>>=flag)) return {};
+            values[index]<<=!flag;
+            mask=index==6?AVMediaSetMask::LOOP:AVMediaSetMask::MUTE;
+        } else if(action==u"back" || action==u"forward") {
+            double time=0,duration=0;
+            if(!(values[3]>>=time) || !(values[4]>>=duration) || !(duration>0)) return {};
+            values[3]<<=std::clamp(time+(action==u"back"?-5.0:5.0),0.0,duration);
+            mask=AVMediaSetMask::TIME|AVMediaSetMask::STATE;
+        } else return {};
+        values[1]<<=static_cast<sal_uInt32>(mask);
+        query.value<<=fields;
+        return frame;
+    }
+    if(query.kind==Kind::Classification) {
+        const auto type=SfxClassificationHelper::getPolicyType();
+        auto props=doc->getDocProperties();
+        if(!props.is()) return {};
+        sfx::ClassificationKeyCreator keys(type);
+        if(sfx::getCreationOriginProperty(props->getUserDefinedProperties(),keys)
+           ==sfx::ClassificationCreationOrigin::MANUAL) return {};
+        SfxClassificationHelper policy(props);
+        auto names=policy.GetBACNames();
+        if(query.selected.isEmpty()) {
+            if(names.empty()) return {};
+            query.names=std::move(names);
+        } else {
+            if(std::find(names.begin(),names.end(),query.selected)==names.end()) return {};
+        }
+        query.value<<=SfxClassificationHelper::policyTypeToString(type);
+        return frame;
+    }
     if(query.kind==Kind::Dash) {
         const auto* item=doc->GetItem(SID_DASH_LIST);
         if(!item || !item->GetDashList().is()) return {};
@@ -87,6 +163,70 @@ static ToolbarFrame251 toolbarSource251(void* key,LineCatalog251* request) {
     }
     if(!query.selected.isEmpty() || query.names.empty()) return {};
     return frame;
+}
+
+// Preserve the typed search arguments from tbunosearchcontrollers.cxx.
+// The owning view is resolved at activation, including in multi-frame sessions.
+static bool entryAction251(void* key,const char* command,const char* bytes,unsigned options) {
+    using namespace css;
+    auto* view=toolbarView251(key);
+    if(!view || !bytes || !*bytes) return false;
+    auto url=OUString::createFromAscii(command);
+    OUString text=OStringToOUString(OString(bytes),osl_getThreadTextEncoding());
+    if(url==u".uno:FindText" || url==u".uno:UpSearch" ||
+       url==u".uno:DownSearch" || url==u".uno:FindAll") {
+        auto frame=view->GetFrame().GetFrameInterface();
+        if(!frame.is()) return false;
+        auto flags=TransliterationFlags::NONE;
+        if(!(options&1)) flags|=TransliterationFlags::IGNORE_CASE;
+        if(!(options&2)) flags|=TransliterationFlags::IGNORE_DIACRITICS_CTL;
+        if(SvtCTLOptions::IsCTLFontEnabled()) flags|=TransliterationFlags::IGNORE_KASHIDA_CTL;
+        auto mode=url==u".uno:FindAll" ? SvxSearchCmd::FIND_ALL : SvxSearchCmd::FIND;
+        auto args=comphelper::InitPropertySequence({
+            {"SearchItem.SearchString",uno::Any(text)},
+            {"SearchItem.CellType",uno::Any(sal_Int16(SvxSearchCellType::VALUE))},
+            {"SearchItem.Backward",uno::Any(url==u".uno:UpSearch" || bool(options&8))},
+            {"SearchItem.SearchFlags",uno::Any(sal_Int32(0))},
+            {"SearchItem.TransliterateFlags",uno::Any(static_cast<sal_Int32>(flags))},
+            {"SearchItem.Command",uno::Any(static_cast<sal_Int16>(mode))},
+            {"SearchItem.AlgorithmType",uno::Any(sal_Int16(util::SearchAlgorithms_ABSOLUTE))},
+            {"SearchItem.AlgorithmType2",uno::Any(sal_Int16(util::SearchAlgorithms2::ABSOLUTE))},
+            {"SearchItem.SearchFormatted",uno::Any(bool(options&4))},
+            {"UseAttrItemList",uno::Any(false)}
+        });
+        return comphelper::dispatchCommand(u".uno:ExecuteSearch"_ustr,frame,args);
+    }
+    sal_Int32 value=0;
+    for(sal_Int32 i=0;i<text.getLength();++i) {
+        if(text[i]<'0' || text[i]>'9') return false;
+        const auto digit=text[i]-'0';
+        if(value>(SAL_MAX_INT32-digit)/10) return false;
+        value=value*10+digit;
+    }
+    if(!value) return false;
+    auto* dispatcher=view->GetDispatcher();
+    const auto* slot=SfxSlotPool::GetSlotPool(view).GetUnoSlot(url);
+    if(!slot || !dispatcher) return false;
+    auto id=slot->GetSlotId();
+    if(url==u".uno:MailMergeCurrentEntry") {
+        // SwModule::ExecOther uses the active view. Do not queue a record
+        // move that might run after a different document becomes active.
+        if(view!=SfxViewFrame::Current()) return false;
+        SfxInt32Item row(id,value);
+        dispatcher->ExecuteList(id,SfxCallMode::SYNCHRON,{&row});
+        return true;
+    }
+    if(url==u".uno:JumpToSpecificPage" && value<=65535) {
+        SfxUInt16Item page(id,sal_uInt16(value));
+        dispatcher->ExecuteList(id,SfxCallMode::ASYNCHRON,{&page});
+        return true;
+    }
+    if(url==u".uno:ScalingFactor" && value>=10 && value<=400) {
+        SvxZoomSliderItem scale(sal_uInt16(value),10,400,TypedWhichId<SvxZoomSliderItem>(id));
+        dispatcher->ExecuteList(id,SfxCallMode::ASYNCHRON,{&scale});
+        return true;
+    }
+    return false;
 }
 
 namespace {

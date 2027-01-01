@@ -53,7 +53,53 @@ def methods(source):
         raise ValueError('unparsed override in generated source')
 
 
-def toolbar_review(rows):
+def toolbar_controllers(cfg):
+    # Use the actual staged dispatch table. A specialised controller may
+    # consume arguments or open another toolbar rather than dispatch a URL.
+    registry = cfg.parents[1]/'registry'
+    codec = runpy.run_path(str(HERE/'controller-records251.py'))
+    codec['verify_packed'](registry)
+    result = {}
+    path = registry/(codec['prefix']+'ToolBar.set251')
+    for node in ET.parse(path).findall('node/node/node'):
+        record = dict(zip(codec['fields'], (s[1:] for s in node.text.split('|')[2:-1])))
+        key = record['Command'],record['Module']
+        if key in result:
+            raise ValueError(('duplicate controller',key))
+        result[key] = record
+    return result
+
+
+def toolbar_review(rows, cfg):
+    # WindowState describes shipped defaults, never a user's live visibility.
+    key = '{http://openoffice.org/2001/registry}name'
+    prefix = 'private:resource/toolbar/'
+    controllers = toolbar_controllers(cfg)
+    modules = dict(writer='com.sun.star.text.TextDocument',
+                   calc='com.sun.star.sheet.SpreadsheetDocument',
+                   draw='com.sun.star.drawing.DrawingDocument')
+    specialised = {a:Counter() for a in modules}
+    states = {}
+    summary = {}
+    for app in ('writer','calc','draw'):
+        path = cfg.parents[1]/'registry'/(app.title()+'WindowState.panels251')
+        entries = states[app] = {}
+        for node in ET.parse(path).findall('node/node/node'):
+            url = node.get(key,'')
+            if not url.startswith(prefix):
+                continue
+            name = url[len(prefix):]
+            if not name or name in entries:
+                raise ValueError(f'{path}: ambiguous toolbar {url}')
+            props = {prop.get(key):prop.findtext('value') for prop in node}
+            flags = {k:props.get(k) for k in ('Visible','ContextSensitive','HideFromMenu')}
+            if any(v not in (None,'true','false') for v in flags.values()):
+                raise ValueError(f'{path}: invalid toolbar flags for {url}')
+            entries[name] = dict(flags, UIName=props.get('UIName'))
+        if not entries:
+            raise ValueError(f'no toolbar states in {path}')
+        summary[app] = Counter()
+
     # Same command elsewhere does not prove the contextual control works.
     surfaces = {}
     for row in rows:
@@ -64,8 +110,34 @@ def toolbar_review(rows):
             continue
         surfaces.setdefault((row['app'],row['command']),set()).add(area)
     for row in rows:
-        if row['area'] == 'toolbar' and row['detail'] == 'other':
+        if row['area'] != 'toolbar':
+            continue
+        app = row['app']
+        name = Path(row['control'].split('#')[0]).stem
+        state = states[app].get(name)
+        detail = row['detail']
+        if detail in ('native','hidden'):
+            route = 'compiled' if detail == 'native' else 'xml-hidden'
+        elif detail != 'other':
+            raise ValueError('unknown toolbar detail '+detail)
+        elif row.get('popup_buttons'):
+            route = 'popup'
+        elif state is None:
+            route = 'review-unregistered'
+        elif state['ContextSensitive'] == 'true':
+            route = 'review-context'
+        else:
+            route = 'review-visible-' + (state['Visible'] or 'unspecified')
+        command = row['command']
+        controller = controllers.get((command,modules[app]),controllers.get((command,'')))
+        if controller:
+            row['controller'] = controller
+            specialised[app][route] += 1
+        row['toolbar_route'] = route
+        summary[app][route] += 1
+        if detail == 'other':
             row['also_listed'] = sorted(surfaces.get((row['app'],row['command']),()))
+    return dict(counts=summary, defaults=states, specialised=specialised)
 
 
 def inventory(cfg, generated, bars, source):
@@ -88,7 +160,7 @@ def inventory(cfg, generated, bars, source):
         raise ValueError('palette definitions out of date')
     palettes['link_controls'](report['controls'],data,
         (cfg.parents[2]/'program/libvclplug_genlo.so').read_bytes())
-    toolbar_review(report['controls'])
+    report['toolbars'] = toolbar_review(report['controls'], cfg)
     report['resources'] = {}
     files = ('owned251.hxx','commands-owned251.hxx','motif-builder251.hxx')
     literals = set(re.findall(r'u"([\w-]+)"','\n'.join((HERE/f).read_text() for f in files)))

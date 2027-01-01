@@ -30,9 +30,11 @@ for exports in variants:
             if exports!=current or requests!=current:
                 raise AssertionError(('unmatched form interfaces accepted',exports,requests))
 
-for forms,version in ((current,'sst251_ui_v3'),(prior,'sst251_ui_v2')):
-    for exported in (set(),{'sst251_ui_v3'},{'sst251_ui_v2'},{'sst251_ui_v2','sst251_ui_v3'}):
-        for requested in (set(),{'sst251_ui_v3'},{'sst251_ui_v2'},{'sst251_ui_v2','sst251_ui_v3'}):
+interfaces = ('sst251_ui_v2','sst251_ui_v3','sst251_ui_v4')
+sets = [{name for bit,name in enumerate(interfaces) if mask & (1<<bit)} for mask in range(8)]
+for forms,version in ((current,'sst251_ui_v4'),(prior,'sst251_ui_v2')):
+    for exported in sets:
+        for requested in sets:
             payload = b''.join(n.encode('ascii')+bytes(1) for n in requested)
             try:
                 stage['verify_toolbar_pair'](forms|exported,payload)

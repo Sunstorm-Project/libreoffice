@@ -21,7 +21,8 @@ units = {module: (module+'/source/filter/xml/'+stem,)
 units['sc'] += (reader,writer,grid['stem'])
 units['sw'] += tuple(tables['units'])
 typing = runpy.run_path(str(here/'writer-input251.py'))
-units['sw'] += tuple(typing['controls'])
+mail_entry = 'sw/source/uibase/app/apphdl'
+units['sw'] += (*typing['controls'],mail_entry)
 properties = runpy.run_path(str(here/'export-properties251.py'))
 for stem in properties['controls']:
     units[stem.split('/')[0]] += (stem,)
@@ -37,7 +38,7 @@ fixed = Path('/tmp/import249.RoippDLr/fixed')
 def original(private, stem):
     if stem == grid['stem']:
         return models['lengths']/'trial'/(stem+'.o')
-    if stem == typing['keyboard']:
+    if stem in (typing['keyboard'],mail_entry):
         return models['settings']/'candidate4/objects'/(stem+'.o')
     if stem in typing['glossaries']:
         return Path('/tmp/check/workdir/CxxObject')/(stem+'.o')
@@ -113,6 +114,25 @@ def compile_editors(output, private):
         with (output/'changed'/(stem+'.cxx')).open('x') as stream:
             stream.write(adapt(source.read_text()))
 
+    # The upstream control moves the cursor before invoking the slot.
+    # Keep result set access in Writer, independent of desktop startup.
+    path = Path(mail_entry+'.cxx')
+    text = (src/path).read_text()
+    old = "case FN_MAILMERGE_CURRENT_ENTRY: /* don't move the result set, just update the document */ break;"
+    if text.count(old)!=1:
+        raise ValueError('review current mail merge record dispatch')
+    target = output/'changed'/path
+    target.parent.mkdir(parents=True,exist_ok=True)
+    target.write_text('#include <svl/intitem.hxx>\n'+text.replace(old,"""case FN_MAILMERGE_CURRENT_ENTRY:
+                    if (const auto* record = rReq.GetArg<SfxInt32Item>(nWhich))
+                    {
+                        if (record->GetValue()<=0 || record->GetValue()==nPos)
+                            return;
+                        if (xConfigItem->MoveResultSet(record->GetValue())<=0)
+                            return;
+                    }
+                    break;"""))
+
     for recipe in (typing, properties):
         for stem in recipe['controls']:
             path = Path(stem+'.cxx')
@@ -132,10 +152,12 @@ def compile_editors(output, private):
     def compile_pair(stem):
         module = stem.split('/')[0]
         split = stem in properties['split'] or stem in models['inputs'] or module=='sd' or stem in (
-            reader,writer,grid['stem'],'sw/source/filter/xml/xmlimp',typing['keyboard'])
+            reader,writer,grid['stem'],'sw/source/filter/xml/xmlimp',typing['keyboard'],mail_entry)
         unit = (stem, None, 'stock+split' if split else 'stock')
         prior = original(private,stem)
         hashes = [sha256(prior.read_bytes()).hexdigest()]
+        if stem==mail_entry and hashes[0]!='85166665e539ded2768a167877013c4148dce296e30a5436eed666d92adeb55c':
+            raise ValueError('review active Writer mail merge object')
         if stem==grid['stem'] and hashes[0]!=grid['control']:
             raise ValueError('review split Calc grid input')
         if stem in properties['controls'] and hashes[0]!=properties['controls'][stem]:
@@ -149,10 +171,10 @@ def compile_editors(output, private):
         for mode in ['control','trial']:
             new = output/mode/(stem+'.o')
             new.parent.mkdir(parents=True,exist_ok=True)
-            stock = stem in typing['controls'] or stem in (reader,item_reader,proofing['stem'],models['writer'],grid['stem'])
+            stock = stem in typing['controls'] or stem in (mail_entry,reader,item_reader,proofing['stem'],models['writer'],grid['stem'])
             overlay = None if stock else private/'normal'
             flags = types['command'](table,src,build,None,unit,new,overlay)
-            if stem == typing['keyboard']:
+            if stem in (typing['keyboard'],mail_entry):
                 flags[1:1] = ['-I'+str(models['settings']/'candidate/sw/inc'),
                               '-I'+str((src/stem).parent)]
             if stem in models['inputs'] or stem==grid['stem']:
@@ -170,7 +192,7 @@ def compile_editors(output, private):
                 # Only the XML units use the inline cached-table visitors.
                 # Model sources also include the original header indirectly
                 # via sibling headers such as sc/inc/optuno.hxx.
-                if stem!=grid['stem'] and stem not in models['inputs'] and stem not in typing['controls'] and stem not in properties['controls']:
+                if stem not in (grid['stem'],mail_entry) and stem not in models['inputs'] and stem not in typing['controls'] and stem not in properties['controls']:
                     flags.insert(1,'-I'+str(changed/module/'inc'))
             subprocess.run(flags,check=True,cwd=src)
             hashes.append(sha256(new.read_bytes()).hexdigest())

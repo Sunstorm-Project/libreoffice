@@ -672,12 +672,20 @@ static bool toolbarChoice251(const ToolbarTarget251& target,const OUString& comm
     const auto& controller=target.controller;
     if(!target.current()) return false;
     const bool size=command==u".uno:FontHeight";
+    const bool classification=command==u".uno:ClassificationApply";
     const bool style=command==u".uno:StyleApply";
     const bool width=command==u".uno:LineWidth";
     std::vector<OUString> names;
     ToolbarChoice251 choice;
     const char* title="Font Name";
-    if(colorTitle) {
+    OUString openedPolicy;
+    if(classification) {
+        LineCatalog251 query{};
+        query.kind=LineCatalog251::Kind::Classification;
+        if(!target.current(&query) || !(query.value>>=openedPolicy)) return false;
+        names=std::move(query.names);
+        title="Classification";
+    } else if(colorTitle) {
         choice.kind=ToolbarChoice251::Kind::RGB;
         title=colorTitle;
         names={u"#000000 Black"_ustr,u"#808080 Gray"_ustr,u"#FFFFFF White"_ustr,
@@ -717,6 +725,24 @@ static bool toolbarChoice251(const ToolbarTarget251& target,const OUString& comm
     int result=choice.run(parent,title,names);
     if(result==choice.apply+1) return true;
     if(result!=choice.apply || !choice.rows[choice.apply].enabled || !target.current()) return false;
+    if(classification) {
+        // A policy change or manual classification while the dialog was
+        // open invalidates the choice, even if the label is still present.
+        int index=choice.rows[2].checked;
+        if(index<0 || size_t(index)>=names.size()) return false;
+        LineCatalog251 query{};
+        query.kind=LineCatalog251::Kind::Classification;
+        query.selected=names[index];
+        OUString active;
+        if(!target.current(&query) || !(query.value>>=active) || active!=openedPolicy) return false;
+        uno::Sequence<beans::PropertyValue> fields(2);
+        auto* args=fields.getArray();
+        args[0].Name=u"Name"_ustr;
+        args[0].Value<<=query.selected;
+        args[1].Name=u"Type"_ustr;
+        args[1].Value<<=active;
+        return target.dispatch(command,fields);
+    }
     uno::Sequence<beans::PropertyValue> args(style?2:1);
     auto* values=args.getArray();
     if(width || colorTitle) {

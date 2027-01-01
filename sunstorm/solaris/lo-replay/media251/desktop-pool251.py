@@ -62,7 +62,7 @@ def protect(ref, seed, rows):
     previous = data['records'](blob[pos:pos+len(seed)])
     expected = {v for _,v in previous}
     current = {v for _,v in rows}
-    revisions = ((b'form_v30',b'form_v33'),(b'sst251_ui_v2',b'sst251_ui_v3'),(b'popup_v4',b'popup_v6'),
+    revisions = ((b'form_v30',b'form_v33'),(b'sst251_ui_v2',b'sst251_ui_v4'),(b'popup_v4',b'popup_v6'),
                  (b'embedded_canvas_v2',b'embedded_canvas_v3'))
     changed = expected-current
     for a,b in revisions:

@@ -10,11 +10,12 @@
 // pointers or command listeners survive a toolbar activation.
 using ToolbarFrame251=css::uno::Reference<css::frame::XFrame>;
 struct LineCatalog251 {
-    enum class Kind { Dash, Start, End } kind;
+    enum class Kind { Dash, Start, End, Classification, Media } kind;
     std::vector<OUString> names;
     OUString selected;
     css::uno::Any value,cap;
 };
+using EntryAction251=bool(*)(void*,const char*,const char*,unsigned);
 using ToolbarSource251=ToolbarFrame251(*)(void*,LineCatalog251*);
 
 // One native gadget per visible occurrence. The core owns the listeners

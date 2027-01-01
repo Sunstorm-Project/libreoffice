@@ -46,6 +46,7 @@ static void show_help251(XtPointer ptr,XtIntervalId *id) {
         if(!XtIsManaged(w)) continue;
         XtVaGetValues(w,XmNx,&left,XmNy,&top,XmNwidth,&width,XmNheight,&height,NULL);
         if(x<left || x>=left+width || y<top || y>=top+height) continue;
+        if(XmIsTextField(w)) return;
         XtVaGetValues(w,XmNlabelString,&text,NULL);
         if(!text) return;
         helpPopup251=XtVaCreatePopupShell("toolbarHelp",overrideShellWidgetClass,board,

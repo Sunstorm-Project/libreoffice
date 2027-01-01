@@ -27,7 +27,7 @@ def run(source, package, icons, scratch):
     env = dict(os.environ, SST251_UI_SOURCE=str(source), SST251_ADAPTERS_ONLY='1',
                TMPDIR=str(scratch))
     results = {}
-    def case(name, script, *args, output=None, requires=()):
+    def case(name, script, *args, output=None, requires=(), cwd=media):
         missing = [dep for dep in requires if results[dep]['state'] != 'pass']
         if missing:
             results[name] = dict(state='untested', dependencies=missing)
@@ -38,9 +38,9 @@ def run(source, package, icons, scratch):
         # for a single machine-readable report, even when fixtures fail.
         if output:
             with output.open('xb') as stream:
-                status = subprocess.run(command, cwd=media, env=env, stdout=stream).returncode
+                status = subprocess.run(command, cwd=cwd, env=env, stdout=stream).returncode
         else:
-            status = subprocess.run(command, cwd=media, env=env, stdout=sys.stderr).returncode
+            status = subprocess.run(command, cwd=cwd, env=env, stdout=sys.stderr).returncode
         results[name] = dict(state='fail' if status else 'pass', exit=status)
 
     adapters = scratch/'owned-adapters251.inc'
@@ -50,6 +50,16 @@ def run(source, package, icons, scratch):
     case('adapters', media/'owned251.py', scratch)
     case('controls', ss2/'control_inventory251.py', package, icons/'toolbar251.json', output=controls)
     case('resources', media/'motif-coverage251.py', ui, adapters, output=coverage, requires=('adapters',))
+    sweep = scratch/'sweep.json'
+    catalog = scratch/'extra-tools251.hxx'
+    case('toolbar-catalog', ss2/'toolbar-catalog251.py', package, icons, output=catalog)
+    if results['toolbar-catalog']['state']=='pass' and catalog.read_bytes()!=(media/'extra-tools251.hxx').read_bytes():
+        results['toolbar-catalog'] = dict(state='fail',reason='installed toolbar catalog mismatch')
+    case('toolbar-occurrences', here/'check-toolbar-catalog.py', catalog, controls,
+         requires=('toolbar-catalog','controls'))
+    case('factories', media/'weld-inventory251.py', cwd=scratch, requires=('adapters',))
+    case('routing', ss2/'motif-sweep251.py', ui, scratch, icons/'toolbar251.json',
+         source, output=sweep, requires=('factories','controls','resources'))
     case('tab-buttons', media/'check-tab-buttons251.py', adapters, ui, requires=('adapters',))
     case('form-index', media/'check-form-index251.py', scratch, ui, requires=('adapters',))
     case('menu-bindings', media/'check-menu-bindings251.py', source, controls, requires=('controls',))
@@ -60,6 +70,7 @@ def run(source, package, icons, scratch):
             ('window-origin', ()), ('native-paint', ()), ('panel-layout', ()), ('panel-events', ()),
             ('icon-upload', (icons, '--all-tools'))):
         case(name, media/f'check-{name}251.py', *args)
+    case('scroll-lifetime', here/'check-scroll.py')
     report = dict(scope='host only', source=str(source), package=str(package),
                   icons=str(icons), checks=results, live_controls_verified=0)
     if results['controls']['state']=='pass':
@@ -70,6 +81,12 @@ def run(source, package, icons, scratch):
                 occurrences[row['app']+'/'+row['area']] += 1
         report['inventory'] = dict(occurrences)
         report['inventory_sha256'] = hashlib.sha256(controls.read_bytes()).hexdigest()
+    if results['routing']['state']=='pass':
+        review = json.loads(sweep.read_text())
+        report['toolbar_routes'] = review['toolbars']['counts']
+        report['toolbar_specialised'] = review['toolbars']['specialised']
+        report['factory_count'] = len(review['factories'])
+        report['override_count'] = len(review['overrides'])
     if results['resources']['state']=='pass':
         report['static_review'] = json.loads(coverage.read_text())
     if results['adapters']['state']=='pass':

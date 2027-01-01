@@ -92,12 +92,17 @@ from pathlib import Path
 if '--iso' in sys.argv:
     Path(sys.argv[-1]).touch()
 """)
-    for name in ('control_inventory251.py','ufs-map251.py'):
+    for name in ('control_inventory251.py','ufs-map251.py','check-cells251.py','live-toolbar251.py','visual-nav251.py'):
         (ss2/name).touch()
     shutil.copyfile(here.parent/'ss2-16/control-results251.py',ss2/'control-results251.py')
     (ss2/'exercise-session251.py').write_text("""import os,sys
 from pathlib import Path
 assert sys.argv[-2]=='--fixture' and Path(sys.argv[-1]).is_file()
+drivers=Path(sys.argv[3]).parent/'drivers'
+assert Path(__file__).parent==drivers and (drivers/'SHA256SUMS').is_file()
+if sys.argv[2]=='writer':
+    (Path(os.environ['SIM'])/'ss2-16/live-toolbar251.py').write_text('changed during run')
+assert not (drivers/'live-toolbar251.py').read_text()
 with (Path(os.environ['SIM'])/'apps').open('a') as log:
     print(sys.argv[2], file=log)
 if os.environ['FAIL_AT']=='continue' and sys.argv[2]=='writer':
@@ -119,6 +124,7 @@ if sys.argv[2] == os.environ['FAIL_AT']:
     for fail, status, expected in [
             ('continue',75,['writer','writer','calc','draw']),
             ('',0,['writer','calc','draw']),('calc',17,['writer','calc','draw'])]:
+        (ss2/'live-toolbar251.py').write_text('')
         env = dict(os.environ, PATH=str(tools)+':'+os.environ['PATH'], SIM=str(root), FAIL_AT=fail)
         result = subprocess.run(['bash',harness/'test.sh',root,cache,'test'],env=env)
         assert result.returncode == status, result.returncode
@@ -133,6 +139,8 @@ if sys.argv[2] == os.environ['FAIL_AT']:
         assert not any(Path(path).exists() for path in paths)
         assert not list(cache.glob('session.*'))
         assert (cache/'latest-test/coverage.jsonl').is_file()
+        assert not (cache/'latest-test/drivers/live-toolbar251.py').read_text()
+        assert (ss2/'live-toolbar251.py').read_text()=='changed during run'
         assert not (cache/'latest-test/coverage.partial').exists()
         assert not (cache/'latest-test/suite.iso').exists()
         assert not (cache/'latest-test/package').exists()

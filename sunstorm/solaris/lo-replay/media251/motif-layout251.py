@@ -80,8 +80,8 @@ def edit(s):
             xToolbarManager->element""" + event + """( Event );
             bRefreshLayout = xToolbarManager->isLayoutDirty();
         }""", "        return;")
-    # Avoid a preview-model lookup for a toolbar we never create. Move
-    # the existing resource parser ahead of the frame and model queries.
+    # Motif creates bars on show/request. The separate createElement
+    # phase must not instantiate a UNO wrapper or query a preview model.
     start = s.index('void SAL_CALL LayoutManager::createElement(')
     end = s.index('void SAL_CALL LayoutManager::destroyElement(', start)
     body = s[start:end]
@@ -99,6 +99,45 @@ def edit(s):
 
 """ + enter)
     s = s[:start] + body + s[end:]
+    return route_bars(s)
+
+
+def route_bars(s):
+    helper = Path(__file__).with_name('toolbar-visibility251.inc').read_text()
+    anchor = 'IMPLEMENT_FORWARD_XTYPEPROVIDER2( LayoutManager,'
+    s = change(s,anchor,helper+'\n'+anchor)
+    s = '#include <vector>\n#include <vcl/menu.hxx>\n#include <vcl/syswin.hxx>\n'+s
+    for anchor in ('LayoutManager::~LayoutManager()\n{',
+                   'void LayoutManager::implts_destroyElements()\n{'):
+        s = change(s,anchor,anchor+'\n    forgetBars251(this);')
+    s = change(s,'    m_xFrame = xFrame;',
+               '    if(m_xFrame!=xFrame) forgetBars251(this);\n    m_xFrame = xFrame;')
+    # The old manager and its UNO toolbar wrappers stay unlinked.
+    for fn,op,action in (
+        ('destroyElement','Destroy','bNotify = changed;'),
+        ('requestElement','Request','bResult = bNotify = changed;'),
+        ('showElement','Show','bResult = bNotify = changed;'),
+        ('hideElement','Hide','bNotify = changed;'),
+        ('isElementVisible','Query','return changed;')):
+        start = s.index('SAL_CALL LayoutManager::'+fn+'(')
+        end = s.index('\n}',start)
+        body = s[start:end]
+        match, = re.finditer(r'else if \( *aElementType.equalsIgnoreAsciiCase\( *UIRESOURCETYPE_TOOLBAR *\)',body)
+        i = match.start()
+        indent = body[body.rfind('\n',0,i)+1:i]
+        stop = '\n'+indent+'}'
+        j = body.index(stop,i)+len(stop)
+        guard = ' && m_bVisible' if op=='Request' else ''
+        replacement = ('else if (aElementType.equalsIgnoreAsciiCase(UIRESOURCETYPE_TOOLBAR)'+guard+')\n'
+                       +indent+'{\n'+indent+'    SolarMutexGuard barLock;\n'
+                       +indent+'    bool changed = changeBar251(this,m_xFrame,m_xContainerWindow,\n'
+                       +indent+'        m_xPersistentWindowState,m_aModuleIdentifier,aElementName,BarOp251::'+op+');\n'
+                       +indent+'    '+action+stop)
+        body = body[:i]+replacement+body[j:]
+        if op=='Hide':
+            k = body.rindex('    return false;')
+            body = body[:k]+'    return bNotify && aElementType.equalsIgnoreAsciiCase(UIRESOURCETYPE_TOOLBAR);'+body[k+len('    return false;'):]
+        s = s[:start]+body+s[end:]
     return s
 
 

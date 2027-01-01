@@ -74,6 +74,19 @@ LC_ALL=C sort -k2 -o "$n/package/SHA256SUMS" "$n/package/SHA256SUMS"
 python3 -IB control_inventory251.py "$n/package/tree/libreoffice" "$icons/toolbar251.json" >"$n/controls.jsonl"
 python3 -IB package-ufs251.py "$n/package" --iso "$n/suite.iso"
 if [[ "$mode" == media ]]; then exit 0; fi
+# A run can span several hours. Keep each driver's Python imports and the
+# final coverage join on the same revision while source work continues.
+drivers="$n/drivers"
+mkdir "$drivers"
+for file in exercise-*251.py check-cells251.py control-results251.py live-toolbar251.py visual-nav251.py; do
+    [[ -f "$file" && ! -L "$file" ]]
+    cp "$file" "$drivers/"
+done
+(cd "$drivers"; shasum -a256 *.py >SHA256SUMS)
+verify_drivers() {
+    (cd "$drivers"; shasum -a256 -c SHA256SUMS >/dev/null)
+}
+
 [[ -r "$lab/desklogin.py" && -x "$lab/qemu-system-sparc-ss2" ]]
 unset SS2_TEST_RAM SS2_UFS_BASE SS2_ISO SS2_DISK_CAP BASE
 wait_screen() {
@@ -144,6 +157,7 @@ for app in writer calc draw; do
     part=1
     while true; do
         shasum -a256 -c "$n/provenance305.txt"
+        verify_drivers
         boot "$name" SS2_DISK_CAP=4 "SS2_UFS_BASE=$base/root.qcow2"
         marker=mounted$(python3 -c 'import secrets;print(secrets.token_hex(4))')
         python3 keys.py "$vm" "/usr/openwin/bin/xset m 1 1 && mount -F lofs -o ro /export/home/lo37 /mnt && echo $marker >/dev/cua/a"$'\n' 0
@@ -152,7 +166,7 @@ for app in writer calc draw; do
             sleep 1
         done
         grep -q "$marker" "$vm/serial.log"
-        if SST251_SESSION_INPUT="$vm" python3 -IBu exercise-session251.py "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" --fixture "$fixture" >"$n/$name-session.log" 2>&1; then
+        if SST251_SESSION_INPUT="$vm" python3 -IBu "$drivers/exercise-session251.py" "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" --fixture "$fixture" >"$n/$name-session.log" 2>&1; then
             rc=0
         else
             rc=$?
@@ -174,7 +188,8 @@ for app in writer calc draw; do
 done
 # Include evidence recorded before a failed case.
 shopt -s nullglob
-if python3 -IB control-results251.py "$n/controls.jsonl" "$n/package/SHA256SUMS" \
+verify_drivers
+if python3 -IB "$drivers/control-results251.py" "$n/controls.jsonl" "$n/package/SHA256SUMS" \
         "$n"/{writer,calc,draw}/*/observations.jsonl --exclusions "$n/exclusions.jsonl" \
         >"$n/coverage.partial" 2>"$n/coverage.log"; then
     mv "$n/coverage.partial" "$n/coverage.jsonl"

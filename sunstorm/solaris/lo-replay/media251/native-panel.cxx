@@ -18,6 +18,8 @@
 #include <com/sun/star/frame/XDispatchResultListener.hpp>
 #include <com/sun/star/uno/Exception.hpp>
 #include "toolbar251.hxx"
+#include "extra-tools251.hxx"
+using BarChanges251=std::vector<std::pair<OUString,bool>>;
 #include "toolbar-source251.hxx"
 extern "C" {
 __attribute__((visibility("hidden")))
@@ -29,6 +31,12 @@ void* native_tools251(void*,void*);
 __attribute__((visibility("hidden")))
 int native_palette251(void*,const char*,const char**);
 void* native_tool(void*,const char*,int,int,const char*,int);
+__attribute__((visibility("hidden")))
+void* native_extra_tool251(void*,const char*,int,const unsigned char*,const char*,int);
+__attribute__((visibility("hidden")))
+void* native_named_tool251(void*,const char*,int,const char*,int);
+__attribute__((visibility("hidden")))
+void native_rebind_find251(void*,void*,unsigned long);
 void native_tool_state251(void*,int,int);
 void native_destroy(void*);
 void *native_strip(void**);
@@ -100,6 +108,8 @@ struct MenuRows251 {
     }
 };
 struct Panel { void* key; void* shell; MenuBar* root; unsigned long parent; void *menu,*tools; int width,height; void *strip,*box; int sx,sy,sw,sh,dockWidth; const Tool251* buttons; ToolbarSource251 source;
+    EntryAction251 entry;
+    BarChanges251 bars;
     std::vector<ToolState251> observed;
     std::unique_ptr<ToolbarSubscription251> listeners;
     void attach(ListenTools251 listen) {
@@ -261,6 +271,20 @@ extern "C" void native_activate(void *ptr) {
 }
 extern "C" void native_release_tools251(void *ptr) { delete static_cast<VclPtr<Menu>*>(ptr); }
 #include "toolbar-choice251.inc"
+extern "C" __attribute__((visibility("hidden")))
+int native_entry251(void *ptr,const char* command,const char* text,unsigned flags) {
+    auto root=*static_cast<VclPtr<Menu>*>(ptr);
+    if(root->isDisposed()) return 0;
+    try {
+        for(const auto& panel:panels) {
+            if(panel.root!=root.get()) continue;
+            return panel.entry(panel.key,command,text,flags);
+        }
+    } catch(const css::uno::Exception&) {
+        fprintf(stderr,"Motif entry dispatch failed for %s\n",command);
+    }
+    return 0;
+}
 extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
     // Dispatch may destroy the shell and release the toolbar's owner.
     // Trace the attempt separately from any observed document change.
@@ -277,6 +301,32 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
         ToolbarTarget251 target(root.get());
         if(!target.current()) {
             fprintf(stderr,"No owning document for toolbar %s\n",command);
+            return;
+        }
+        if(url==u".uno:AVMediaToolBox") {
+            LineCatalog251 query{};
+            query.kind=LineCatalog251::Kind::Media;
+            if(!target.current(&query)) {
+                fprintf(stderr,"Motif: no active media object for playback\n");
+                return;
+            }
+            static const char controls[]="play\0Play\0pause\0Pause\0stop\0Stop\0"
+                "|back\0Back 5 seconds\0forward\0Forward 5 seconds\0|loop\0Toggle Loop\0mute\0Toggle Mute\0";
+            const char* action=nullptr;
+            if(native_palette251(anchor,controls,&action)<0) {
+                fprintf(stderr,"Motif: cannot post media controls\n");
+                return;
+            }
+            if(!action) return;
+            query.selected=OUString::createFromAscii(action);
+            if(!target.current(&query)) {
+                fprintf(stderr,"Motif: media selection changed\n");
+                return;
+            }
+            css::uno::Sequence<css::beans::PropertyValue> args(1);
+            args.getArray()[0].Name=u"AVMediaToolBox"_ustr;
+            args.getArray()[0].Value=query.value;
+            if(!target.dispatch(url,args)) fprintf(stderr,"Motif: media action failed\n");
             return;
         }
         // Only the conditional-format controller has a second resource
@@ -311,7 +361,7 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
             if(url!=u".uno:ConditionalFormatConditionMenu") break;
         }
         const char* colorTitle=documentColor251(url);
-        const bool parameterized=colorTitle || url==u".uno:LineWidth" ||
+        const bool parameterized=colorTitle || url==u".uno:ClassificationApply" || url==u".uno:LineWidth" ||
                                  url==u".uno:StyleApply" || url==u".uno:CharFontName" ||
                                  url==u".uno:FontHeight";
         if(!(parameterized ? toolbarChoice251(target,url,colorTitle)
@@ -332,12 +382,21 @@ extern "C" void native_fill(void *ptr,void *pane) {
     item.root->HandleMenuDeActivateEvent(sub);
 }
 extern "C" __attribute__((visibility("default")))
-int sst251_ui_v3(void *key,MenuBar *bar,unsigned long parent,int x,int y,int width,Visible251 check,ToolbarSource251 source,ListenTools251 listen) {
-    if(!source || !listen) return 0;
+int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int width,Visible251 check,ToolbarSource251 source,ListenTools251 listen,const BarChanges251& bars,EntryAction251 entry) {
+    if(!source || !listen || !entry) return 0;
     if(bar) { if(!check) return 0; visible251=check; }
+    auto retire=[](auto it) {
+        void *old=it->shell;
+        void *strip=it->strip;
+        it->listeners.reset();
+        panels.erase(it);
+        if(strip) native_destroy(strip);
+        native_destroy(old);
+    };
+    bool replacing=false;
     for(auto it=panels.begin();it!=panels.end();++it) {
         if(it->key!=key) continue;
-        if(bar && bar==it->root && parent==it->parent && width>0) {
+        if(bar && bar==it->root && parent==it->parent && width>0 && it->bars==bars) {
             it->attach(listen);
             if(width!=it->width) {
                 it->width=width;
@@ -345,12 +404,9 @@ int sst251_ui_v3(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
             }
             return it->height;
         }
-        void *old=it->shell;
-        void *strip=it->strip;
-        it->listeners.reset();
-        panels.erase(it);
-        if(strip) native_destroy(strip);
-        native_destroy(old);
+        // Keep a live document's original panel until its replacement is ready.
+        replacing=bar && bar==it->root && parent==it->parent && width>0;
+        if(!replacing) retire(it);
         break;
     }
     if(!bar || !parent || width<1 || !bar->GetItemCount() || !native_register()) return 0;
@@ -361,7 +417,16 @@ int sst251_ui_v3(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
     if(!native_cde_icon251(parent,buttons==swriterTools ? 0 : buttons==scalcTools ? 1 : 2))
         fprintf(stderr,"CDE window icon installation failed for %lu\n",static_cast<unsigned long>(parent));
     void *strip=nullptr,*box=nullptr;
-    if(buttons==sdrawTools) strip=native_strip(&box);
+    const unsigned module=buttons==swriterTools ? 0 : buttons==scalcTools ? 1 : 2;
+    auto visible=[&](std::u16string_view name) {
+        for(const auto& change:bars)
+            if(change.first==name) return change.second;
+        return true;
+    };
+    bool standard=visible(u"standardbar");
+    bool format=visible(module==0 ? u"textobjectbar" : module==1 ? u"formatobjectbar" : u"drawingobjectbar");
+    bool drawing=module==2 && visible(u"toolbar");
+    if(drawing) strip=native_strip(&box);
     auto *mainTools=native_tools251(tools,new VclPtr<Menu>(bar));
     auto *sideTools=box ? native_tools251(box,new VclPtr<Menu>(bar)) : nullptr;
     std::vector<ToolState251> observed;
@@ -370,6 +435,7 @@ int sst251_ui_v3(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
     for(;ready && buttons[n].command;++n) {
         const auto &b=buttons[n];
         if(b.boundary==2) ++section;
+        if(!(section==1 ? standard : module==2 && section==2 ? drawing : format)) continue;
         auto watch=watchTool251(b.command);
         const char* help=b.label;
         if(!std::strcmp(b.command,".uno:Bold")) help="Bold";
@@ -381,6 +447,41 @@ int sst251_ui_v3(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
                                  help,b.boundary,b.icon,b.command,watch==Watch251::Toggle);
         ready=button!=nullptr;
         if(ready && watch!=Watch251::None) observed.push_back({b.command,button});
+    }
+    // Only resolve text and allocate pixmaps for additional bars requested
+    // by the owning frame. The common path never touches the extra catalog.
+    for(const auto& change:bars) {
+        if(!ready || !change.second) continue;
+        const ExtraBar251* group=nullptr;
+        for(const auto& candidate:extraBars251) {
+            if(candidate.module==module && change.first.equalsAscii(extraText251+candidate.name)) {
+                group=&candidate;
+                break;
+            }
+        }
+        if(!group) {
+            fprintf(stderr,"Motif: unknown toolbar %s\n",menuText251(change.first).getStr());
+            ready=false;
+            break;
+        }
+        for(unsigned i=0;ready && i<group->count;++i) {
+            const auto& item=extraItems251[group->first+i];
+            const char* command=extraText251+item.command;
+            auto text=menuText251(OUString::fromUtf8(extraText251+item.label));
+            auto watch=watchTool251(command);
+            bool toggle=watch==Watch251::Toggle;
+            void* button;
+            if(item.icon>=0)
+                button=native_extra_tool251(mainTools,text.getStr(),item.boundary,
+                                            extraBits251[item.icon],command,toggle);
+            else if(item.icon<=-2)
+                button=native_tool(mainTools,text.getStr(),item.boundary,-2-item.icon,command,toggle);
+            else
+                button=native_named_tool251(mainTools,text.getStr(),item.boundary,command,toggle);
+            ready=button!=nullptr;
+            if(!ready) fprintf(stderr,"Motif: failed creating %s on %s\n",command,extraText251+group->name);
+            if(ready && watch!=Watch251::None) observed.push_back({command,button});
+        }
     }
     if(!ready) {
         fprintf(stderr,"Motif toolbar palette or icon upload failed at item %u\n",n);
@@ -394,7 +495,15 @@ int sst251_ui_v3(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
         native_destroy(shell);
         return 0;
     }
-    panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0,buttons,source,std::move(observed),{}});
+    if(replacing) {
+        for(auto it=panels.begin();it!=panels.end();++it) {
+            if(it->key!=key) continue;
+            native_rebind_find251(it->tools,tools,parent);
+            retire(it);
+            break;
+        }
+    }
+    panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0,buttons,source,entry,bars,std::move(observed),{}});
     panels.back().attach(listen);
     fprintf(stderr,"Motif panel width=%d height=%d menus=%u tools=%u\n",width,height,bar->GetItemCount(),n);
     return height;
