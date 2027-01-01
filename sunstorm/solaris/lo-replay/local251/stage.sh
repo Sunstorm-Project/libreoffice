@@ -101,7 +101,14 @@ approved[kit757] = dict(approved[kit756])
 kit760 = '1aa840767c1fee72f6dc3e62c99b8a353be74646292d4acd233336bfb0624328'
 # Only the separately verified native plugin may differ from 757.
 approved[kit760] = dict(approved[kit757])
-writer_kits = {kit760, kit757, kit756, kit754, kit752, kit750, kit749,
+kit767 = '72325ba7ed4e16fb7be4f3f4e56ae6e265f949909d630f4cf10128ab423baea5'
+approved[kit767] = {
+    'plain': '6f2de10b004d9cebbacd70ebf76ad87aab8c6d21213fefb69115bd9bebc10225',
+    'preclass': '585b651426e6c1bde8ab046a07d25594853d6f291a1257a6a86711769dd23b12',
+    'shared': '50f08ade97d8155227c2aee5d69105ecff0632d0e114d787dfa26f4fbe010de8',
+    'final': '33b8d5c6e5e3588e07614c8795c5d3d4c161ed02abbd74855f1b9f2d9dbb8b19',
+}
+writer_kits = {kit767, kit760, kit757, kit756, kit754, kit752, kit750, kit749,
                '2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2',
                'e1bf0ead6af3a5630c6e23d88a219806ee8a5931540888959e3253a971bfcaec'}
 writer = 'libreoffice/program/libswlo.so'

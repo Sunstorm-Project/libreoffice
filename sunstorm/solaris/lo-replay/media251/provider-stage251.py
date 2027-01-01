@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 767. Shared menu and popover anchors and lifetime-checked close.
+    ('72325ba7ed4e16fb7be4f3f4e56ae6e265f949909d630f4cf10128ab423baea5',
+     '741c55c0b8c247b13e0a589d9bc22e3b84d762f3484dd5d515f2edcc8a55ddc5',
+     'd790ac3ccf1783d34761039aa916d312b24cb6bc6da1696f8f92e516d7ce14e2'):
+        '180b842c3a0e2558f83ad943d8148f396d5e19cbe766266429b6280ab7e34e62',
     # 760. Same desktop and providers, dropdown focus across remounts.
     ('1aa840767c1fee72f6dc3e62c99b8a353be74646292d4acd233336bfb0624328',
      '57ee8acba923db07d4e749e02d8e46300e9293e64f7a71eca0e69aac44e67fb4',

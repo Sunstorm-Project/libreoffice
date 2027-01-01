@@ -22,7 +22,8 @@ def font_probe(kit_hash):
     if kit_hash in (
             '7099521e6529d5ee63b6881c4c2c50427965ab2ba2813245f3dda760c95bbd57',
             '038ee65da55bf3ade65c13860067363f3efd58d78ba156c9d69934ae47b86904',
-            '1aa840767c1fee72f6dc3e62c99b8a353be74646292d4acd233336bfb0624328'):
+            '1aa840767c1fee72f6dc3e62c99b8a353be74646292d4acd233336bfb0624328',
+            '72325ba7ed4e16fb7be4f3f4e56ae6e265f949909d630f4cf10128ab423baea5'):
         return 'febba6f2b63cb07cf9269ed28de422fd741ea444352d7f5e00fe66ad30f14c17'
     return font
 

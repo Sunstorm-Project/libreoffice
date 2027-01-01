@@ -32997,3 +32997,36 @@ cb65f9f473bb2e8f9d5649e595079aee9f887a6f6ffef5d78c0068e2b427dc8e.
 The wrapper fixture forwarded 1,002 calls, produced only three state
 changes and emitted nothing when disabled. All 36 host gates passed.
 The compact version still needs package staging and live comparison.
+
+### Native popover placement and dismissal, 766–768
+
+Menu and popover placement share one anchor lookup. An unrealized
+Motif peer stops posting. The document path now uses the same weak
+lifetime check at dismissal as the widget path. The popup shell
+repositions on one-axis size requests and rejects failed coordinate
+translation instead of posting at the pointer. The mock covered a
+destroyed wrapper, destruction by the close handler, missing anchors,
+width and height changes, and bottom and right screen edges under
+ASan and UBSan. All 37 host gates and the separate capture replay and
+lifecycle simulation passed. Live placement remains unverified.
+
+The desktop link changed. Kit 164 rejected the prior placement records.
+The placement worker regenerated all four records from 48dc3b036.
+Kit 165 at the same revision passed the cross-build and independent
+review. The font probe matched 760 in source and binary. The private
+clip build passed all four 3,261-file manifest and ABI gates after
+reviewing the changed layout hashes. Of the 66 changed files between
+the 758 and private 767 final trees, only soffice.bin and the native
+plugin changed executable text. Diagnostic mode is now part of both
+receipt checks and also works on a sealed kit without a source overlay.
+
+The 64 MiB SS2 Solaris 2.5.1 guest running 758 finished Writer with
+14 of 19 groups passed, including both clipboard routes, formatting,
+reversal, drag and mnemonic menu posting, font choices, CDE launch,
+minimize, restore and repeated chooser cancellations. It retained
+failures in popup, character, selectors, history and headings.
+The Edit menu in the headings capture was open. Undo and Redo were
+insensitive, with 68 and 70 diagonal shadow pairs. The reader now
+recognizes the Motif shadow pattern and rejects removal of either shade
+and posting under another heading. This offline correction earns no
+additional guest coverage. No physical machine was involved.

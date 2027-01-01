@@ -285,6 +285,25 @@ if len(sys.argv)>3:
                 empty=posted.copy()
                 empty.paste((174,178,195),(left+2,55,left+105,94))
                 reject(menus['pane'],empty,bands[index])
+    if len(sys.argv)>5:
+        folder=Path(sys.argv[5])/'writer/headings'
+        with Image.open(folder/'headings.png') as frame:
+            spans=menus['headings']('writer',frame)
+        for index,heading in enumerate(('PickList','EditMenu')):
+            with Image.open(folder/f'post-{heading}-posted.png') as frame:
+                left=menus['pane'](frame,spans[index])
+                for i,other in enumerate(spans):
+                    if i!=index:
+                        reject(menus['pane'],frame,other)
+                if index==1:
+                    assert left==50
+                    for shade in ((93,96,105),(220,222,229)):
+                        broken=frame.copy()
+                        for y in range(55,94):
+                            for x in range(left+13,left+102):
+                                if broken.getpixel((x,y))==shade:
+                                    broken.putpixel((x,y),(174,178,195))
+                        reject(menus['pane'],broken,spans[index])
     print('Checked all three main bars, captured Edit and Format panes and damaged or wrong targets')
 
 # A correct archive or a later repaint must never turn stale text into

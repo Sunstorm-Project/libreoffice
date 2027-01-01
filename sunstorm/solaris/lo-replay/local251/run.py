@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Offline suite replay, incremental plugin build and SS2 suite runner for the 760 baseline."""
+"""Offline suite replay, incremental plugin build and SS2 suite runner for the 767 baseline."""
 import argparse
 import fcntl
 import hashlib
@@ -20,13 +20,13 @@ ss2 = here.parent/'ss2-16'
 root = Path.home()/'development/sunstorm'
 runs = root/'work/lo-runs'
 cache = runs/'local251'
-kit = root/'work/lo-assembly/kit163'
-archive = runs/'motif760/work/transfer.tar'
+kit = root/'work/lo-assembly/kit165'
+archive = runs/'motif767/work/transfer.tar'
 plugin = 'libvclplug_genlo.so'
-revision = '73b16f7fac87b93eab27c886bf9f4ca446f7c1f0'
-original = '5d63bb9a0428cb763f523f27effe75680ed879d6acade3407f9ff0044e673f39'
-kit_hash = '1aa840767c1fee72f6dc3e62c99b8a353be74646292d4acd233336bfb0624328'
-transfer_hash = '3427f6a61040d7b55dfb46938b0caa03e9e7d0420bb8c890826d313f0d4985ab'
+revision = '48dc3b0369b914c557d2d93b478699c525ae1a5d'
+original = '3c73a207522bf1fa49628e25b19ff847f1d88e5c16f3ea8f5b35ad131b2b9d96'
+kit_hash = '72325ba7ed4e16fb7be4f3f4e56ae6e265f949909d630f4cf10128ab423baea5'
+transfer_hash = '4e16dd7272a9b0a1dace3e4a2d95836a72ff7369c416b1001e87e86fca971216'
 
 
 def digest(path):
@@ -46,7 +46,7 @@ def run(*args, **kwargs):
     subprocess.run(args, check=True, **kwargs)
 
 
-def inputs():
+def inputs(trace_clip=False):
     check(kit/'SHA256SUMS', kit_hash)
     check(archive, transfer_hash)
     runpy.run_path(str(media/'suite-batch251.py'))['validate'](kit)
@@ -69,15 +69,18 @@ def inputs():
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
                            'toolbar-choice251.inc','native-menu251.inc','native-scroll251.inc',
                            'native-warning251.inc','native-cde-icon251.inc',
-                           'native-form251.inc','native-window251.inc','panel-batch251.py') and
+                           'native-form251.inc','native-window251.inc') and
                 (kit/'current'/name).is_file()):
             raise ValueError(f'full suite build required for {name}')
         changed[name] = digest(p)
     files = [media/'provider-stage251.py',media/'check-suite-stage251.py',
              media/'check-panel-events251.py',media/'check-form251.py', *[here/n for n in
              ('run.py','worker.sh','build.sh','compiler.py','stage.sh','full.sh','replay-core.sh','members','core.py')]]
-    return dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,
-                tools={p.name:digest(p) for p in files})
+    key = dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,
+               tools={p.name:digest(p) for p in files})
+    if trace_clip:
+        key['clip_probe']=digest(here/'clip-probe.cxx')
+    return key
 
 
 def inventory(pkg):
@@ -124,7 +127,7 @@ def panel_build(tmp, key):
 
 
 def build(tmp, key, full=False):
-    bundle = runs/'motif760/providers/bundle'
+    bundle = runs/'motif767/providers/bundle'
     if full:
         if key['overlay']:
             raise ValueError('seal edited native sources in a new kit before a full replay')
@@ -134,14 +137,15 @@ def build(tmp, key, full=False):
         panel = tmp/'received/panel'
     else:
         panel = panel_build(tmp,key)
-    if key['overlay'] and digest(panel/'trial'/plugin) == original:
+    modified = bool(key['overlay']) or 'clip_probe' in key
+    if modified and digest(panel/'trial'/plugin) == original:
         raise ValueError('overlay produced no change to the native plugin')
-    if not key['overlay']:
+    if not modified:
         check(panel/'trial'/plugin,original)
     print('staging',digest(panel/'trial'/plugin),flush=True)
     with (cache/'stage.log').open('w') as log:
         run('bash',here/'stage.sh',root,tmp,bundle,kit,stdout=log,stderr=subprocess.STDOUT)
-    if inputs() != key:
+    if inputs('clip_probe' in key) != key:
         raise ValueError('inputs changed during build')
     new = tmp/'suite/final'
     receipt = dict(inputs=key, manifest=digest(new/'SHA256SUMS'),
@@ -179,9 +183,7 @@ def main():
     with (cache/'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
         start = time.monotonic()
-        key = inputs()
-        if args.trace_clip:
-            key['clip_probe']=digest(here/'clip-probe.cxx')
+        key = inputs(args.trace_clip)
         stamp = cache/'receipt.json'
         old = json.loads(stamp.read_text()) if stamp.exists() else {}
         if args.mode == 'full' or args.rebuild or key != old.get('inputs'):

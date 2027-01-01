@@ -54,9 +54,15 @@ def pane(frame,span):
     left=edges[0]
     if not all(pixels[x,y]==light for y in (50,51) for x in range(end+12,end+54)):
         raise ValueError('missing menu top edge')
-    text=frame.crop((left+13,55,left+102,94)).convert('L')
-    if text.histogram()[0]<16:
-        raise ValueError('no readable menu rows')
+    # Motif draws insensitive captions with a raised shadow one pixel
+    # down and right. Blank documents can have no enabled top rows.
+    text=frame.crop((left+13,55,left+102,94))
+    if text.convert('L').histogram()[0]<16:
+        ink=text.load()
+        paired=[(x,y) for y in range(text.height-1) for x in range(text.width-1)
+                if ink[x,y]==(93,96,105) and ink[x+1,y+1]==light]
+        if len(paired)<16 or len({y for x,y in paired})<5 or len({x for x,y in paired})<5:
+            raise ValueError('no readable menu rows')
     return left
 
 

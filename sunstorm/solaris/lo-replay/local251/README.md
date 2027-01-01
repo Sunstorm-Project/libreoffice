@@ -157,20 +157,28 @@ report includes the static review and control counts. A passing host run
 earns no live control coverage. Retain the separate cross-build, package
 audits and 64 MiB SS2 regression session.
 
+## Writer clip diagnostics
+
+Use `python3 -IB local251/run.py test --trace-clip` for a private campaign
+that compares the ordinary Writer fixture with the Undo and Redo fixture.
+The diagnostic flag changes the package receipt. Leave it off to return to
+the ordinary plugin. The trace is a sequence of changes, so use the screen
+captures for timing. See the private caret comparison in TESTING.md.
+
 ## Suite replay and new source revisions
 
-This is the diagnostic 760 build, based on the sealed kit163 and its reviewed
+This is the diagnostic 767 build, based on the sealed kit165 and its reviewed
 transfer and provider bundle. The compiler uses the original cross toolchain
 and historical absolute names inside a read-only volume. The full replay uses
 private writable copies for generated makefiles, library staging, links and
 scratch files. Its object lists still depend on the archived build products.
-The reviewed 760 transfer is the replay reference. The 746 transfer remains
+The reviewed 767 transfer is the replay reference. The 746 transfer remains
 the reference for the independent UI change review. The newly returned files
 and provider bundle supply the full package assembly. Comparison covers paths,
 contents and owner execute bits of suite outputs except top-level diagnostic
 logs, plus the provider manifest and the native font probe. All four package layouts must match the reviewed checksums outside
 the separately verified native plugin. The comparison with 742 also checks
-that the file inventory and library interfaces remain unchanged. For 747 through 760
+that the file inventory and library interfaces remain unchanged. For 747 through 767
 the Writer engine must match the reviewed raw link's code in all four
 layouts. All other library code outside the plugin must remain identical.
 
@@ -206,7 +214,7 @@ archive remain immutable. The package receipt records the overlay separately.
 The incremental worker receives the sealed media recipes, icons and selected overlay through
 stdin. The compiler cache keys each of six objects on the baseline, command,
 working directory and preprocessed source. The worker returns only the plugin
-and checksum. All four package variants must match their approved 760 manifests outside
+and checksum. All four package variants must match their approved 767 manifests outside
 the native plugin. A repeat invocation validates the package contents before reuse.
 A mismatch stops the run. Use `--rebuild` to regenerate damaged local output
 after diagnosing the cause.
@@ -221,9 +229,9 @@ after diagnosing the cause.
   its `overlay.tar` as the second argument to `lo-replay/replay.sh`.
   All these inputs remain local and outside Git.
 * Keep `work/lo-runs/assembly/{build508,plain508}`, `work/lo-runs/prngd-trial`,
-  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746, 747, 748, 749, 750, 752, 754, 756, 757 and 760
-  transfers, provider bundles and font probes, the 747, 748 and 750 placement inputs
-  and kits 151, 153, 154, 156, 157, 159, 161, 162 and 163 under `work/lo-assembly`, the full UI source in
+  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746, 747, 748, 749, 750, 752, 754, 756, 757, 760 and 767
+  transfers, provider bundles and font probes, the 747, 748, 750 and 766 placement inputs
+  and kits 151, 153, 154, 156, 157, 159, 161, 162, 163 and 165 under `work/lo-assembly`, the full UI source in
   `repos/libreoffice` and the private QEMU lab in `work/ss2-lab`.
   The login helper and firmware stay outside Git.
 * Docker keeps the baseline, SDK, one object cache and a staging volume.
