@@ -32408,3 +32408,43 @@ with `python3 -IB ss2-16/check-palette-effects251.py "$session/controls.jsonl" "
 It checks all three labels and rejects wrong labels and closed menus.
 This does not replace guest verification of Writer and Calc selection,
 field identity, changed references, save or reopening.
+
+### Motif toolbar and Writer record controls
+
+The 64 MiB SS2 QEMU session on Solaris 2.5.1 used the 8-bit CDE desktop.
+The 746 test package manifest was
+`8651b6db2678b3ff2092d37e9a173add749719ef41f514459895bbf7fa70856a`.
+Writer passed 12 of 15 groups, Calc 11 of 12 and Draw 9 of 9. The
+overall exit status was 75. Writer's return-scroll, character and
+selector groups failed. The scroll gesture stopped before Return.
+Calc's mnemonic route failed at Underline. All three editors passed
+the Front Panel launch, minimize, restore and Open/Save cancellation
+group. Writer saved and reopened the 1,106-paragraph edited fixture.
+These are group results, not a count of verified buttons.
+
+The 747 cross-build uses source `daf7182c937e545918a6dc7b4821e12f626ad291`.
+The placement and full kits used the same revision. The independent
+`local251/review-motif.py` comparison against 746 passed for transfer
+`3af518bdc71bdf1e611a0cb6e3915587fbb4f2fcc2b52f5eba47578279637ffe`.
+The allowed object changes cover the layout manager, menu window,
+Weld builder and Writer record handler. The native panel uses eight
+additional SAL string functions in existing libraries. The paired
+panel link retained the same library dependencies. No runtime or
+resource savings are attributed to these build checks.
+
+All four 747 package manifests reproduced after the code and ABI
+audit. The 3,261-file package manifest was
+`6ab2e3fde0287b5ccdd7d120496b63b2076a6abe934d07f5b35eb49e9f9789cd`.
+The private test copy added only tdf120731.odt. Its manifest was
+`0d4cd186d925d249254618415482fc2e7301c133d7cb26343dd491b4fedfbdf5`.
+The first host run exposed a local variable hiding the XML menu
+iterator and a simulated Xt column counter hidden by the production
+callback. After correcting both fixtures, all 28 checks in
+`local251/motif.py` passed. The session simulator also passed.
+The compiled mapping check covered 54 split controls in 21 bars.
+The popup callback fixture matched 1,160 rows. The host and guest
+driver inventories matched at 24,396 occurrences including hidden,
+shared and optional controls. The inventory digest was
+`0693b1d901a8ec8bbded1cde08221fbef85e70d22a58f7c9a02cef160ee1333d`.
+These checks establish no live control passes. The 747 integrated
+QEMU session and physical hardware qualification are separate.

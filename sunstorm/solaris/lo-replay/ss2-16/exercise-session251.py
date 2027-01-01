@@ -63,8 +63,13 @@ def verify(folder, app, case):
                 raise ValueError('missing CDE evidence: '+name)
         log=folder.parent/'choosers/observations.jsonl'
         events=[json.loads(line) for line in log.read_text().splitlines()]
-        expected=[(verb+str(i)+suffix,result) for i in (1,2) for verb in ('open','save')
-                  for suffix,result in (('','effect'),('-cancel','cancelled'))]
+        expected=[]
+        for i in ('1','2'):
+            for verb in ('open','save','save-as'):
+                name=verb+i
+                if verb=='save-as':
+                    expected.append((name+'-open','effect'))
+                expected.extend(((name,'effect'),(name+'-cancel','cancelled')))
         if ([(e['case'],e['outcome']) for e in events]!=expected or
             any(e['app']!=app or e['package']!=restored['package'] for e in events)):
             raise ValueError('missing or inconsistent Open/Save chooser evidence')

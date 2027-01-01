@@ -34,6 +34,12 @@ def files(pkg):
 # separate reviewed manifest per layout, omitting only the plugin already
 # checked against the sealed receipt and versioned native ABI.
 approved = {
+    '2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2': {
+        'plain': '7ffc9585fa1add481e72fd4c3e2ab6f172a11281ae0b44b49a6ed7482dfda74a',
+        'preclass': 'bfad764cb68b2efbcafa9bf8594dcc593d209065851635cbe5b38a1e340a9069',
+        'shared': 'e965cb1794ba8027b44d29c49acf338a25cd5a0339f779ffe55da1911fc9200e',
+        'final': '247f775f61cba997994a546fdbbcc3e328b4e8b71ec6135d00a1aeba4a711781',
+    },
     '940dc4fccc378451d2f47a01d09ba9e0989cecbdf381a3c36cdb00d823ed253b': {
         'plain': 'e20b423d35bd63a8a9fc168f7d95ad79cea299f4ce5d6166b4854e980f54bdb4',
         'preclass': 'ba5f48ca7f18d98a1d568adb1005891d921c49097311c54279aee068c91f2706',
@@ -43,6 +49,11 @@ approved = {
 }
 elf = runpy.run_path('resident-stage251.py')['Elf']
 kit = sha256((Path(sys.argv[3])/'SHA256SUMS').read_bytes()).hexdigest()
+# Match the reviewed Writer mail merge handler in every package layout.
+writer_kit = '2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2'
+writer = 'libreoffice/program/libswlo.so'
+writer_code = ('d847f2eba857e57dd1f1666eaea107db2742df67745f8ec6c6a73ced70f1c391',
+               'a3df2636114c79ff67ad762a7945142d2a78de2541bd5fd05bfcfcb9de258339')
 comparison = {}
 for tag in ('plain','preclass','shared','final'):
     old, new = [files(Path(p)/tag) for p in sys.argv[1:3]]
@@ -55,6 +66,8 @@ for tag in ('plain','preclass','shared','final'):
         continue
     if old.keys()!=new.keys() or not {plugin,'libreoffice/program/soffice.bin'} <= changed:
         raise ValueError(('unexpected desktop inventory',tag,sorted(changed)))
+    if kit==writer_kit and writer not in changed:
+        raise ValueError(('missing Writer update',tag))
     rows = []
     for key in sorted(new):
         if key!=plugin:
@@ -66,7 +79,10 @@ for tag in ('plain','preclass','shared','final'):
         pair = [Path(p)/tag/'tree'/key for p in sys.argv[1:3]]
         if Path(key).name!='soffice.bin':
             before,after = (elf(file.read_bytes()) for file in pair)
-            if before.bytes('.text')!=after.bytes('.text'):
+            if kit==writer_kit and key==writer:
+                if tuple(sha256(e.bytes('.text')).hexdigest() for e in (before,after))!=writer_code:
+                    raise ValueError(('unexpected Writer code',tag))
+            elif before.bytes('.text')!=after.bytes('.text'):
                 raise ValueError(('changed code outside the UI build',tag,key))
         prior,current = [audit['Image'](file) for file in pair]
         for field in ('needed','defs','refs','weak_refs','soname'):

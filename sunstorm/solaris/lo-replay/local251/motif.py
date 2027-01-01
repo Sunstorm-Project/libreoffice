@@ -71,6 +71,7 @@ def run(source, package, icons, scratch):
             ('window-origin', ()), ('native-paint', ()), ('panel-layout', ()), ('panel-events', ()),
             ('icon-upload', (icons, '--all-tools'))):
         case(name, media/f'check-{name}251.py', *args)
+    case('text-color-effects', ss2/'check-text-color251.py')
     case('scroll-lifetime', here/'check-scroll.py')
     report = dict(scope='host only', source=str(source), package=str(package),
                   icons=str(icons), checks=results, live_controls_verified=0)

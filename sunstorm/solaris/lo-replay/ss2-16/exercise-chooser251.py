@@ -117,6 +117,34 @@ class Chooser(docs['Documents']):
             self.evidence.record(entry,case+'-cancel',expected,observed,
                                  case+'-dialog.png',case+'-returned.png',outcome)
 
+    def save_as(self,case,content):
+        palette=runpy.run_path(str(Path(__file__).with_name('exercise-palette251.py')))
+        entry=self.evidence.resolve(f'native/s{self.app}/SaveAsMenu','.uno:SaveAs','Save As...')
+        _,_,point=self.split_button('.uno:Save','.uno:SaveAsMenu',case,'Save As...',
+            lambda frame,center:palette['first_row'](frame,center,'Save As...'))
+        outcome,actual='blocked','no selection'
+        expected='Save chooser with Cancel'
+        try:
+            self.position(*point)
+            self.shot(case+'-choice')
+            outcome='failed'
+            try:
+                self.send('mouse_button 1')
+            finally:
+                self.send('mouse_button 0',2)
+            actual=self.dialog(case,'Save')
+            if actual!=expected:
+                raise ValueError((expected,actual))
+            outcome='effect'
+        except Exception as error:
+            actual=str(error)
+            raise
+        finally:
+            self.shot(case+'-after')
+            self.evidence.record(entry,case,expected,actual,case+'-posted.png',
+                                 case+'-after.png',outcome)
+        self.dismiss(case,'Save',content)
+
     def run(self,restored=None):
         if restored is None:
             self.untitled(self.editor('blank'))
@@ -157,6 +185,7 @@ class Chooser(docs['Documents']):
                 self.exercise('standardbar',command,case,verb+' chooser with Cancel',
                               lambda before: self.dialog(case,verb))
                 self.dismiss(case,verb,content)
+            self.save_as("save-as"+str(trial),content)
 
 
 if __name__ == '__main__':

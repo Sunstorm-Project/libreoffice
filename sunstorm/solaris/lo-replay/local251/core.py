@@ -13,7 +13,7 @@ here = Path(__file__).resolve().parent
 suite = runpy.run_path(str(here.parent/'media251/suite-batch251.py'))
 digest = suite['digest']
 font = '60b9f1ba64f8d52e5050d8e089938595c14bed51de03597ca568d1e5ef79d631'
-providers = '994791c4b270a076ea348bc7767b28e4690723288af682b8d191e42c5ada761d'
+providers = '537fea17248cbd792e538c03dd8143088d14d5c310c04016a9cbb207e65895c6'
 
 
 def unpack(archive, target):

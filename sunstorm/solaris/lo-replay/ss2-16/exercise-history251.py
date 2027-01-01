@@ -10,47 +10,21 @@ docs=runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
 
 class History(docs['Documents'],docs['shapes']['Shapes']):
     def history_list(self,cmd,response,want,observe):
-        # The 26px main gadget, 2px gap and 15px adjacent arrow are an
-        # indivisible group. Resolve its current location from actual icons.
         selectors=runpy.run_path(str(Path(__file__).with_name('exercise-toolbar-choice251.py')))
-        source=f'modules/s{self.app}/toolbar/standardbar.xml'
-        native=f'native/s{self.app}/standardbar'
         menu='Get'+cmd+'Strings'
-        arrow=self.evidence.resolve(native+'/arrows','.uno:'+menu,'split')
-        button=self.evidence.resolve(native+'/'+menu,'',response)
+        button=self.evidence.resolve(f'native/s{self.app}/standardbar/'+menu,'',response)
         case='history-list-'+cmd+'-'+response
-        before,rows=self.scan(case+'-start')
-        row,=[r for r in rows if r['source']==source and r['command']=='.uno:'+cmd]
-        (x,y),=row['centers']
-        result='blocked'
-        actual='no click'
         target=cmd+' Actions'
-        try:
-            self.click(x+22,y,trace=case)
-            result='failed'
-            until=time.monotonic()+45
-            while True:
-                frame=self.shot(case+'-form')
-                try:
-                    actual=selectors['selector_title'](frame)
-                except ValueError as e:
-                    actual=str(e)
-                if actual==target:
-                    break
-                if time.monotonic()>=until:
-                    raise ValueError(('history window unavailable',target,actual))
-                time.sleep(.5)
-            result='effect'
-        except Exception as e:
-            actual=str(e)
-            raise
-        finally:
-            self.shot(case+'-posted')
-            self.evidence.record(arrow,case+'-open',target,actual,case+'-start.png',case+'-posted.png',result)
+        def identify(frame,center):
+            title=selectors['selector_title'](frame)
+            if title!=target:
+                raise ValueError(('wrong history window',target,title))
+            return selectors['selector_bounds'](frame)
+        before,frame,bounds=self.split_button('.uno:'+cmd,'.uno:'+menu,case,target,identify)
         result='blocked'
         actual='response not clicked'
         try:
-            left,_,right,bottom=selectors['selector_bounds'](frame)
+            left,_,right,bottom=bounds
             x,y=docs['tools']['caption_point'](frame,(left+3,bottom-34,right-3,bottom-5),response)
             self.position(x,y)
             try:

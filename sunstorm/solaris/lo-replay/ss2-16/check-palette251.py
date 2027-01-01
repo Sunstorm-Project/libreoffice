@@ -44,7 +44,7 @@ struct Node {
     void *closure;
 };
 static std::vector<Node> nodes;
-static int columns, choice, count;
+static int postedColumns, choice, count;
 static Node anchor;
 #define XtParent(w) (w)
 #define XtWindow(w) (w)
@@ -53,7 +53,7 @@ static Node anchor;
 #define XtCreateWidget(...) nodes.push_back({"",nullptr,nullptr,nullptr})
 #define XtVaCreateWidget(n,c,p,a,t,b,v,end) (nodes.push_back({t,(const char*)v,nullptr,nullptr}),&nodes.back())
 #define XtAddCallback(w,k,fn,ptr) do { (w)->callback=fn; (w)->closure=ptr; } while(0)
-#define XtVaSetValues(w,k,p,k2,num,end) (columns=(num))
+#define XtVaSetValues(w,k,p,k2,num,end) (postedColumns=(num))
 #define XtVaGetValues(w,key,...) get(w,__VA_ARGS__)
 static void get(Widget,WidgetList* children,int,Cardinal* n,...) {
     static std::vector<Widget> widgets;
@@ -72,9 +72,10 @@ static void get(Widget w,Position* x,int,Position* y,int,Dimension* h,...) {
 #define XmNheight 0
 static int native_context251(Widget w,int x,int y,void *pick,void (*fill)(void*,void*)) {
     assert(w==&anchor && x==42 && y==67);
-    nodes.clear(); columns=1;
+    nodes.clear(); postedColumns=1;
     fill(pick,w);
-    assert(!nodes.empty() && int(nodes.size())<=columns*18);
+    // Each mock row is 21 pixels. The 32-pixel CDE margin leaves 378.
+    assert(!nodes.empty() && postedColumns==(int(nodes.size())+17)/18);
     if(choice<0) return choice==-1 ? 0 : -1;
     Node& n=nodes.at(choice);
     assert(n.callback && n.value && !n.caption.empty());

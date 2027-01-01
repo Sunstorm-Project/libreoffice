@@ -200,6 +200,40 @@ class Toolbar(desktop['Desktop']):
             self.evidence.record(entry,case,expected,actual,case+'-start.png',
                                  case+'-result.png',result,artifacts=evidence)
 
+    def split_button(self, command, menu, case, expected, identify):
+        # Locate the main icon in the current row, including after wrapping.
+        # The 26px action, 2px gap and 15px arrow stay together.
+        source=f'modules/s{self.app}/toolbar/standardbar.xml'
+        entry=self.evidence.resolve(f'native/s{self.app}/standardbar/arrows',menu,'split')
+        before,rows=self.scan(case+'-start')
+        result,actual='blocked','arrow not activated'
+        try:
+            row,=[r for r in rows if r['source']==source and r['command']==command]
+            (x,y),=row['centers']
+            center=(x+22,y)
+            self.click(*center,trace=case)
+            result='failed'
+            until=time.monotonic()+45
+            while True:
+                frame=self.shot(case+'-posted')
+                try:
+                    choice=identify(frame,center)
+                    break
+                except ValueError:
+                    if time.monotonic()>=until:
+                        raise
+                    time.sleep(.5)
+            result,actual='effect',expected
+            return before,frame,choice
+        except Exception as error:
+            actual=str(error)
+            raise
+        finally:
+            if result!='effect':
+                self.shot(case+'-posted')
+            self.evidence.record(entry,case+'-open',expected,actual,case+'-start.png',
+                                 case+'-posted.png',result)
+
     def exercise(self, bar, command, case, expected, observe):
         source = f'modules/s{self.app}/toolbar/{bar}.xml'
         entry = self.evidence.resolve(source, command, 'native')

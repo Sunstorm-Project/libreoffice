@@ -131,14 +131,14 @@ def controls(cfg, bars):
             for file in sorted((cfg/'modules'/module/'toolbar').glob('*.xml')):
                 arrows=[]
                 for _,cmd,_,detail in toolbar(ET.parse(file).getroot(),None):
-                    menu=split.get(cmd.removeprefix('.uno:'))
-                    if detail=='hidden' or not menu:
+                    split_command=split.get(cmd.removeprefix('.uno:'))
+                    if detail=='hidden' or not split_command:
                         continue
                     source=cfg/'native'/module/file.stem
-                    arrows.append(('XmArrowButton','.uno:'+menu,(cmd,),'split'))
-                    if menu in ('GetUndoStrings','GetRedoStrings'):
+                    arrows.append(('XmArrowButton','.uno:'+split_command,(cmd,),'split'))
+                    if split_command in ('GetUndoStrings','GetRedoStrings'):
                         action=cmd.removeprefix('.uno:')
-                        yield from occurrences(cfg,app,'form',source/menu,
+                        yield from occurrences(cfg,app,'form',source/split_command,
                             [('XmPushButton','',(cmd,),label) for label in (action,'Cancel')])
                 if arrows:
                     yield from occurrences(cfg,app,'form',cfg/'native'/module/file.stem/'arrows',arrows)

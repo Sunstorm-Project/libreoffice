@@ -11,6 +11,9 @@ catalog, controls = map(Path,sys.argv[1:])
 media = Path(__file__).resolve().parents[1]/'media251'
 source = (media/'toolbar-source251.inc').read_text()
 interface = (media/'toolbar-source251.hxx').read_text()
+panel=(media/'native-panel.cxx').read_text()
+start=panel.index('std::string_view url(action);',panel.index('auto split=[&]'))
+mapping=panel[start:panel.index('if(!menu) return true;',start)]
 code = r"""
 #include <cassert>
 #include <cstdio>
@@ -18,6 +21,9 @@ code = r"""
 #include <iterator>
 #include <initializer_list>
 #include <string>
+#include <string_view>
+#include <iostream>
+#include <vector>
 #include "toolbar251.hxx"
 #include "extra-tools251.hxx"
 
@@ -62,7 +68,23 @@ static const char *text(unsigned offset) {
     assert(std::memchr(extraText251+offset,0,sizeof(extraText251)-offset-1));
     return extraText251+offset;
 }
+// Run the real command selection for every installed occurrence. This
+// checks the association, not whether the guest can post or use a menu.
+static const char* arrowFor(const auto* buttons,const char* action) {
+""" + mapping + r"""
+    return menu;
+}
 int main() {
+    std::string request;
+    while(std::getline(std::cin,request)) {
+        auto tab=request.find('\t');
+        assert(tab!=std::string::npos);
+        auto module=request.substr(0,tab);
+        assert(module=="swriter" || module=="scalc" || module=="sdraw");
+        auto buttons=module=="swriter"?swriterTools:module=="scalc"?scalcTools:sdrawTools;
+        auto menu=arrowFor(buttons,request.c_str()+tab+1);
+        std::printf("%s\n",menu?menu:"");
+    }
     checkFields();
     unsigned next=0;
     const char *modules[]={"swriter","scalc","sdraw"};
@@ -95,8 +117,16 @@ int main() {
 }
 """
 expected = defaultdict(list)
+requests=[]
+arrows=defaultdict(list)
 for line in controls.read_text().splitlines():
     row = json.loads(line)
+    path = row['control'].rsplit('#',1)[0]
+    if row['area']=='toolbar' and row['detail'] in ('native','other'):
+        module=path.split('/')[1]
+        requests.append((module,Path(path).stem,row['command']))
+    if row['kind']=='XmArrowButton' and row['detail']=='split':
+        arrows[path].append((row['parents'],row['command']))
     if row['area']=='toolbar' and row['detail']=='other':
         expected[row['control'].split('#')[0]].append(row['command'])
 with tempfile.TemporaryDirectory() as folder:
@@ -107,7 +137,20 @@ with tempfile.TemporaryDirectory() as folder:
     actual = defaultdict(list)
     native = (media/'native-panel.c').read_text()
     handlers = native[native.index('void *native_named_tool251'):native.index('void native_rebind_find251')]
-    for line in subprocess.check_output([exe],text=True).splitlines():
+    inputs=''.join(f'{module}\t{cmd}\n' for module,_,cmd in requests)
+    output=subprocess.check_output([exe],text=True,input=inputs).splitlines()
+    routes=defaultdict(list)
+    for (module,bar,command),menu in zip(requests,output[:len(requests)],strict=True):
+        if not menu:
+            continue
+        if menu.startswith('@')!=(command in ('.uno:Underline','.uno:DefaultBullet','.uno:DefaultNumbering')):
+            raise ValueError(('incorrect split command mode',module,bar,command,menu))
+        routes[f'native/{module}/{bar}/arrows'].append(([command],menu.removeprefix('@')))
+    if not routes or routes!=arrows:
+        raise ValueError(('split arrow inventory mismatch',
+            sorted(k for k in routes.keys()|arrows.keys() if routes.get(k)!=arrows.get(k))))
+    print(sum(map(len,routes.values())),'native split routes in',len(routes),'bars. Host only.')
+    for line in output[len(requests):]:
         path,command,icon = line.split('\t')
         if command in ('.uno:AbsoluteRecord','.uno:ScalingFactor','.uno:RecTotal',
                         '.uno:JumpToSpecificPage','.uno:MailMergeCurrentEntry','.uno:MailMergeExcludeEntry') and int(icon)!=-1:

@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 747. Frame-owned Motif v4 toolbar and Writer record controls.
+    ('2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2',
+     'f61ba650a74c10b0862f09431bd73e66706eefcda22eb70a1f8d4e080f5f96b8',
+     '114ba012c47fb04532ba2d4cc34e97999259769b587e9e008e3e17b3c7aa1a45'):
+        '537fea17248cbd792e538c03dd8143088d14d5c310c04016a9cbb207e65895c6',
     # 746. Motif v33 forms and v3 live toolbar. Identical provider libraries.
     ('940dc4fccc378451d2f47a01d09ba9e0989cecbdf381a3c36cdb00d823ed253b',
      '9aa170c38a1802f0d226c958dfd742cae8d26d116dc66543aa5b6b56950b8f1f',

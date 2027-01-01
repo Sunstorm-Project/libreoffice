@@ -50,8 +50,17 @@ Writer and Calc exercise clipboard actions independently through toolbar and
 Edit menu. Draw checks grid and shadow changes and restores the drawing before
 saving. Each editor finishes on CDE workspace Three with a launch from the
 Front Panel drawer, an unsaved edit, minimize and restore, then two rounds
-of Open and Save with Cancel. This case runs last because the edit stays open
+of Open, Save and Save As with Cancel. The Save As split arrow and
+the menu row have separate control IDs. The row must open a verified
+chooser and cancelling must restore the same untitled content. This case
+runs last because the edit stays open
 in the disposable guest. Its launch evidence is separate from control results.
+
+The 40 groups include first-use and repeat Undo and Redo on each editor,
+history lists, and Draw clipboard actions through both menu and toolbar.
+The history cases verify the edited document again after saving and
+reopening it. Preserve failures for inaccessible controls and missing
+input events even when another route to the action succeeds.
 
 After the three sessions, `coverage.jsonl` joins every installed occurrence
 to verified observations from that run. `coverage.log` groups the results
@@ -128,19 +137,20 @@ audits and 64 MiB SS2 regression session.
 
 ## Suite replay and new source revisions
 
-This is the diagnostic 746 build, based on the sealed kit145 and its reviewed
+This is the diagnostic 747 build, based on the sealed kit151 and its reviewed
 transfer and provider bundle. The compiler uses the original cross toolchain
 and historical absolute names inside a read-only volume. The full replay uses
 private writable copies for generated makefiles, library staging, links and
 scratch files. Its object lists still depend on the archived build products.
-The reviewed 746 transfer is the replay reference. The 743 transfer remains
+The reviewed 747 transfer is the replay reference. The 746 transfer remains
 the reference for the independent UI change review. The newly returned files
 and provider bundle supply the full package assembly. Comparison covers paths,
 contents and owner execute bits of suite outputs except top-level diagnostic
 logs, plus the provider manifest and the native font probe. All four package layouts must match the reviewed checksums outside
 the separately verified native plugin. The comparison with 742 also checks
-that the files and library interfaces are unchanged and that library code
-outside the plugin remains identical.
+that the file inventory and library interfaces remain unchanged. For 747
+the Writer engine must match the reviewed raw link's code in all four
+layouts. All other library code outside the plugin must remain identical.
 
 The explicit `--sealed-types` option verifies the kit138 manifest and the
 reviewed shared interface list. Omit it to regenerate that same list from
@@ -174,7 +184,7 @@ archive remain immutable. The package receipt records the overlay separately.
 The incremental worker receives the sealed media recipes, icons and selected overlay through
 stdin. The compiler cache keys each of six objects on the baseline, command,
 working directory and preprocessed source. The worker returns only the plugin
-and checksum. All four package variants must match their approved 746 manifests outside
+and checksum. All four package variants must match their approved 747 manifests outside
 the native plugin. A repeat invocation validates the package contents before reuse.
 A mismatch stops the run. Use `--rebuild` to regenerate damaged local output
 after diagnosing the cause.
