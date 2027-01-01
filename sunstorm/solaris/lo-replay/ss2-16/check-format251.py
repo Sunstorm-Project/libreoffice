@@ -110,6 +110,8 @@ def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False,
         style=ET.SubElement(styles,key('style:style'),{
             key('style:family'):family,key('style:name'):'s'+value})
         if want=='general':
+            if change.startswith('shared '):
+                style.set(key('style:data-style-name'),'GeneralFixture')
             if change=='general stuck':
                 style.set(key('style:data-style-name'),'missing')
             continue
@@ -125,10 +127,13 @@ def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False,
                         key('number:min-exponent-digits'):'0' if change=='no exponent' else '2'})
                 else:
                     number=ET.SubElement(fmt,key('number:number'))
-                    if want=='decimal':
-                        number.set(key('number:decimal-places'),'1' if change=='wrong decimals' else '2')
-                    elif change!='ungrouped':
+                    if change!='ungrouped' or want=='decimal':
                         number.set(key('number:grouping'),'true')
+                    digits='2' if want=='decimal' else '0'
+                    number.set(key('number:decimal-places'),'1' if change=='wrong decimals' else digits)
+                    number.set(key('number:min-decimal-places'),'1' if change=='optional decimals' else digits)
+                    text=value+'.00' if want=='decimal' else f'{int(value):,}'
+                    ET.SubElement(item,key('text:p')).text=value if change=='wrong display' else text
             elif want=='time':
                 del item.attrib[key('office:value')]
                 hours=24*int(value)+(change=='time shift')
@@ -160,6 +165,19 @@ def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False,
                     props.set(key(prop),'single')
     buf=BytesIO()
     with ZipFile(buf,'w') as out:
+        if change.startswith('shared '):
+            shared=ET.Element(key('office:document-styles'))
+            group='automatic-styles' if change=='shared wrong scope' else 'styles'
+            common=ET.SubElement(shared,key('office:'+group))
+            fmt=ET.SubElement(common,key('number:number-style'),{key('style:name'):'GeneralFixture'})
+            normal=ET.SubElement(fmt,key('number:number'),{key('number:min-integer-digits'):'1'})
+            if change=='shared fixed':
+                normal.set(key('number:decimal-places'),'0')
+            if change=='shared suffix':
+                ET.SubElement(fmt,key('number:text')).text='kg'
+            if change=='shared collision':
+                styles.append(fmt)
+            out.writestr('styles.xml',ET.tostring(shared))
         out.writestr('content.xml',ET.tostring(root))
         out.writestr('mimetype','application/vnd.oasis.opendocument.'+mime)
     return buf.getvalue()
@@ -233,6 +251,9 @@ for app in test['cases']:
         items=[r['command'] for r in entries if r['app']=='calc' and r['area']=='menubar'
                and r['parents']==['.uno:FormatMenu','.uno:NumberFormatMenu'] and r['kind']=='item']
         assert sorted(items)==sorted('.uno:'+cmd for cmd in menu['extended'][app]['NumberFormatMenu'])
+        assert extended_effects('shared general')==extended_effects('')
+        for change in ('shared wrong scope','shared collision','shared fixed','shared suffix','optional decimals','wrong display'):
+            rejected(extended_effects,change)
         for change in ('wrong decimals','no exponent','ungrouped','time shift','general stuck'):
             rejected(extended_effects,change)
     print(app,len(extended)-3,'extended menu targets and double underline distinction')

@@ -54,9 +54,16 @@ def plan(app):
     return [None,*cases[app],None,*cases[app],None]
 
 
-def number_formats(root):
+def number_formats(root,shared=None):
+    # Cell references may name an automatic format in content.xml or
+    # a common format in styles.xml. Page-layout automatic styles from
+    # styles.xml do not belong to this lookup.
     formats={}
-    for style in root.find('office:automatic-styles',ns):
+    automatic=root.find('office:automatic-styles',ns)
+    if automatic is None:
+        raise ValueError('missing automatic styles')
+    common=shared.findall('office:styles/*',ns) if shared is not None else []
+    for style in [*automatic,*common]:
         if not style.tag.startswith('{'+ns['number']+'}'):
             continue
         name=style.attrib[key('style:name')]
@@ -105,10 +112,22 @@ def verify_number(cell,i,style,command=None):
         if scientific is not None and normal is None and int(scientific.get(key('number:min-exponent-digits'),'0'))>0:
             return {tag:'scientific'}
         if normal is not None and scientific is None:
-            if normal.get(key('number:grouping'))=='true':
-                return {tag:'grouped'}
-            if normal.get(key('number:decimal-places'))=='2':
+            # Calc can explicitly restore General. Check the complete
+            # definition, never infer it from a particular style name.
+            if (command=='NumberFormatStandard' and len(style)==1 and
+                    set(style.attrib)=={key('style:name')} and not len(normal) and
+                    normal.attrib=={key('number:min-integer-digits'):'1'} and
+                    not ''.join(style.itertext()).strip()):
+                return {tag:'general'}
+            # Calc enables grouping in both N3 and N4.
+            places=normal.get(key('number:decimal-places'))
+            minimum=normal.get(key('number:min-decimal-places'),places)
+            rendered=cell.findtext('text:p',namespaces=ns)
+            if places==minimum=='2' and rendered==f'{value}.00':
                 return {tag:'decimal'}
+            if (places==minimum=='0' and normal.get(key('number:grouping'))=='true'
+                    and rendered==f'{value:,}'):
+                return {tag:'grouped'}
         raise ValueError(('unrecognized numeric style',i))
     required={'time':('hours','minutes'),'currency':('currency-symbol','number'),'percentage':('number',),
               'date':('day','month','year')}[kind]
@@ -130,8 +149,13 @@ def read_styles(app,data,*,row_count=None,commands=None):
                 or archive.read('mimetype')!=('application/vnd.oasis.opendocument.'+mime).encode()):
             raise ValueError('invalid format fixture')
         root=ET.fromstring(archive.read('content.xml'))
+        shared=None
+        if app=='calc' and 'styles.xml' in archive.namelist():
+            shared=ET.fromstring(archive.read('styles.xml'))
+            if shared.tag!=key('office:document-styles'):
+                raise ValueError('invalid shared styles')
     styles={}
-    formats=number_formats(root)
+    formats=number_formats(root,shared)
     links={}
     for style in root.findall('office:automatic-styles/style:style',ns):
         name=(style.get(key('style:family')),style.get(key('style:name')))

@@ -71,6 +71,9 @@ def verify_format(folder,app,case):
             detail['effects']!={str(i):effects for i,effects in rows.items()}):
         raise ValueError('different saved formatting evidence')
     events=[json.loads(line) for line in (folder/'observations.jsonl').read_text().splitlines()]
+    if app=='calc' and case=='drag':
+        menu['verify_numbers'](folder,{i:(None,'drag-'+commands[i]+'-'+str(301+i))
+                                       for i in rows},commands)
     source=f'modules/s{app}/'+('toolbar/'+fmt['bars'][app]+'.xml' if toolbar else 'menubar/menubar.xml')
     if len(events)!=len(rows):
         raise ValueError('incomplete formatting sequence')

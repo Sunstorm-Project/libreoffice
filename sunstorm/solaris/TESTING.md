@@ -33244,3 +33244,19 @@ children. The stricter checks recognized 20 Writer and 12 Calc child
 frames sampled during 779. All 40 host checks, lifecycle checks and
 archived capture replay passed. Live left-opening menus and the new
 binding code still need guest coverage. No timing or RAM claim.
+
+### Calc number-format reconciliation, 788
+
+The 779 drag group stopped on row index 17 after reopening. Both ODS
+archives had digest f6c784a0a1954af63bfadb69fe78a959948bac29168fb454da73bdf6245861ee.
+The automatic cell style referenced a common General format in styles.xml.
+Read common definitions as well as content.xml automatic definitions.
+Reject duplicate names, unrelated page styles and changed General formats.
+Both N3 and N4 had grouping enabled. Check fixed fractional digits and
+the actual displayed strings (1,317 and 314.00 in the first pass).
+The session verifier now also replays the numeric pixel comparisons.
+
+Offline replay found all 34 expected effects and the saved and restored
+number pixels agreed. Leave the original failed session and blocked
+observations intact. A new live group is required for coverage. All 40
+host checks, lifecycle and archived replay passed.
