@@ -183,6 +183,14 @@ for save_error in (None,ValueError('incorrect archive')):
             raise AssertionError('late paint failure suppressed')
 
 if len(sys.argv)>4:
+    captures=Path(sys.argv[4])/'writer'
+    with Image.open(captures/'history/history-result-blink2.png') as failed:
+        ink=driver['writer_ink'](failed)
+        assert ink['first']>60 and ink['second']==0 and ink['end_column']==2,ink
+    for name in ('return-scroll/delay0.png','document/edited.png'):
+        with Image.open(captures/name) as success:
+            ink=driver['writer_ink'](success)
+            assert ink['first']>60 and ink['second']>60,ink
     choices=runpy.run_path(str(here/'exercise-font-choices251.py'))
     with Image.open(Path(sys.argv[4])/'writer/character/outlinecb-302-open-result.png') as frame:
         for name in choices['controls']:
@@ -191,6 +199,13 @@ if len(sys.argv)>4:
             broken=frame.copy()
             broken.paste((255,255,255),(x-6,y-6,x+6,y+6))
             reject(choices['locate'],broken,name)
+            if name=='cbWestLanguage':
+                shifted=broken.copy()
+                arrow=frame.crop((x-8,y-9,x+8,y+9))
+                shifted.paste(arrow,(x+204,y-9))
+                assert choices['locate'](shifted,name)==(x+212,y,left)
+                shifted.paste(arrow,(x-8,y-9))
+                reject(choices['locate'],shifted,name)
     with Image.open(Path(sys.argv[3])/'writer/history/menuUndo1-menu.png') as pane:
         with Image.open(Path(sys.argv[3])/'writer/document/initial-ready.png') as before:
             assert choices['popup'](before,pane,50,41)[0]==50

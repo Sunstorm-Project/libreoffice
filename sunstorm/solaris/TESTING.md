@@ -32782,3 +32782,23 @@ checks and all 35 Motif host checks passed. All four layouts match their
 754 counterparts outside the separately reviewed plugin, with 3,261
 files per layout. The 751 guest campaign uses its own captured drivers.
 This build still requires a live chooser and editor run.
+
+## Flexible Motif grid tracks and Writer paint evidence
+
+The 751 Font capture shows unallocated space between Language and
+Features while the Asian language field starts in the middle of a word.
+The installed gdWestern, gdCJK and gdCTL grids place a growing combo
+beside a fixed button under a wider spanning label. Previously every
+span deficit went to its last track. The extended test-grid251.c fails on
+45cfc1466 at the fixed button boundary and passes with the revised grid
+under ASan and UBSan. Both axes, shared growth with odd remainders,
+fixed sparse grids and homogeneous layouts are covered. The live test
+now requires a wider Language entry and a unique matching arrow.
+
+The 751 Writer history capture has zero dark pixels in the interior
+of the second line and a two-pixel mark in the caret column. The
+successful Return capture has 109 dark pixels there and a 17-pixel
+caret. The new driver samples Ctrl+End and Return during their existing
+delays and records both line interiors, the caret column, save and
+reopen frames. These are diagnostics independent of the OCR and ODF
+requirements. Offline replay and the simulated scheduler passed.

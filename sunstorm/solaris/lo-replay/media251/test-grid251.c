@@ -130,6 +130,42 @@ int main(void) {
         rows[2].parent=3;
         CHECK(!pack_boxes251(rows,items,4));
     }
+    /* Character / Font has a language entry beside a fixed Features
+       button, under a wider label. Check both axes and an odd remainder. */
+    for(int axis=0;axis<2;axis++) {
+        int size=axis?XmNheight:XmNwidth;
+        int low=axis?XmNtopOffset:XmNleftOffset;
+        int high=axis?XmNbottomOffset:XmNrightOffset;
+        int pos=axis?XmNtopPosition:XmNleftPosition;
+        memset(layout,0,sizeof(layout));
+        f.count=5;
+        layout[0].value=layout[0].count=1;
+        for(int i=1;i<=4;i++) {
+            memset(boxes[i].props,0,sizeof(boxes[i].props));
+            boxes[i].props[XmNwidth]=boxes[i].props[XmNheight]=10;
+            layout[i].span[0]=layout[i].span[1]=1;
+            layout[i].cell[axis]=i-1;
+        }
+        layout[4].cell[axis]=0;
+        layout[4].cell[1-axis]=1;
+        layout[4].span[axis]=3;
+        boxes[4].props[size]=101;
+        layout[2].grow=1<<axis;
+        CHECK(arrange_grid251(&f,0));
+        CHECK(boxes[0].props[size]==101 && boxes[2].props[low]==10);
+        CHECK(boxes[2].props[high]==10 && boxes[3].props[low]==-10);
+        CHECK(boxes[3].props[pos]==GRID_BASE251);
+        layout[1].grow=1<<axis;
+        CHECK(arrange_grid251(&f,0));
+        CHECK(boxes[2].props[pos]==GRID_BASE251/2);
+        CHECK(boxes[2].props[low]+grid_pixel251(GRID_BASE251/2,101)==45);
+        CHECK(boxes[2].props[high]==10 && boxes[3].props[low]==-10);
+        /* A later spanning child declares expansion before allocation. */
+        layout[1].grow=layout[2].grow=0;
+        layout[4].grow=1<<axis;
+        CHECK(arrange_grid251(&f,0));
+        CHECK(boxes[3].props[low]+grid_pixel251(boxes[3].props[pos],101)==67);
+    }
     puts("Sparse, spanning, homogeneous and expanding grids, size groups and bounds passed");
     return 0;
 }

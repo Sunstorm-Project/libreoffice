@@ -10,6 +10,19 @@ import time
 docs=runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
 
 
+def writer_ink(frame):
+    # Fixed 100% blank Writer ODF fixture. Measure the ink independently
+    # of OCR. The caret blinks at the end of the line, so count only the
+    # interior of the five digits, and report its column separately.
+    if frame.size!=(1152,900):
+        raise ValueError('unexpected history desktop size')
+    def count(rect):
+        # Writer glyph edges are antialiased on the 8-bit desktop.
+        return sum(frame.crop(rect).convert('L').histogram()[:128])
+    return dict(first=count((257,224,292,234)),second=count((257,241,292,251)),
+                end_column=count((294,237,295,254)))
+
+
 def writer_history_line(frame):
     # The private fixture contains one exact line. Writer selects the
     # restored run on Redo. Its blue outline touches the last digit and
@@ -98,7 +111,15 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
         if read(None)!='12345':
             raise ValueError('typed digits missing')
         self.history('empty','12345',read)
-        self.type_keys('ctrl-end ret 6 7 8 9 0')
+        # Capture the selection collapse and Return inside the same
+        # existing key delays. Keep all five subsequent keys together.
+        for key,delay in [('ctrl-end',.2),('ret',1.5)]:
+            self.send('sendkey '+key,0)
+            start=time.monotonic()
+            time.sleep(delay/2)
+            self.shot('history-'+key)
+            time.sleep(max(0,delay-(time.monotonic()-start)))
+        self.type_keys('6 7 8 9 0')
         end=time.monotonic()
         lines=self.writer_lines('history-result',('12345 67890',))
         if lines!='12345 67890':
@@ -120,12 +141,31 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
                         break
         return 'two paragraphs'
 
+    def record_ink(self):
+        # Preserve the full sequence even when save or reopen fails.
+        from PIL import Image
+        frames=['history-list-Redo-Redo-result','history-ctrl-end','history-ret',
+                'history-result','history-result-blink1','history-result-blink2',
+                'history-wait-5','history-wait-10','history-wait-20',
+                'save-before','saved-before-close','reopen-ready','reopen-paint',
+                'returned-before-close']
+        with (self.folder/'history-ink.jsonl').open('x') as out:
+            for name in frames:
+                path=self.folder/(name+'.png')
+                if path.is_file():
+                    with Image.open(path) as frame:
+                        print(json.dumps(dict(frame=name,**writer_ink(frame))),file=out)
+
     def run_document(self):
         # Complete the private save and reopen checks even after a stale
         # paint. They test the model independently and cannot erase it.
         self.history_failure=None
         try:
-            super().run_document()
+            try:
+                super().run_document()
+            finally:
+                if getattr(self,'app',None)=='writer':
+                    self.record_ink()
         except Exception as error:
             if self.history_failure is not None:
                 raise self.history_failure from error

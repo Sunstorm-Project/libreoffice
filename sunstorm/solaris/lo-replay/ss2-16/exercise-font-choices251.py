@@ -9,7 +9,7 @@ from PIL import ImageChops
 
 docs=runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
 tools=docs['tools']
-controls={'cbWestStyle':(559,446),'cbWestSize':(559,479),'cbWestLanguage':(248,512)}
+controls={'cbWestStyle':446,'cbWestSize':479,'cbWestLanguage':512}
 
 
 def locate(frame,name):
@@ -19,15 +19,22 @@ def locate(frame,name):
     if not bounds:
         raise ValueError('missing Character frame')
     dx,dy=bounds[0]-21,bounds[1]-177
-    x,y=controls[name]
+    y=controls[name]
     for rect,digest in (
             ((39,291,109,314),'910a0808a5774c812753fdd11a8981d2e29deaa67d85aa65201c935487fbaa67'),
-            ((39,432,114,526),'35fad7242ece2e0419dae07ccad9c84e00ce3b1624186fb96fba5aa973a91a2d'),
-            ((x-8,y-9,x+8,y+9),'ad74cebccf8aaf4e47d5a9cd343da3d300f887bc60a2362205d112bfb56cc4bd')):
+            ((39,432,114,526),'35fad7242ece2e0419dae07ccad9c84e00ce3b1624186fb96fba5aa973a91a2d')):
         a,b,c,d=rect
         if sha256(frame.crop((a+dx,b+dy,c+dx,d+dy)).tobytes()).hexdigest()!=digest:
             raise ValueError(('unverified Western selector',name))
-    return x+dx,y+dy,119+dx
+    # The arrow follows the expanding field. Search only the Western
+    # row, never across the notebook boundary into Asian or Complex.
+    y+=dy
+    hits=[x for x in range(140+dx,568+dx)
+          if sha256(frame.crop((x-8,y-9,x+8,y+9)).tobytes()).hexdigest()==
+          'ad74cebccf8aaf4e47d5a9cd343da3d300f887bc60a2362205d112bfb56cc4bd']
+    if len(hits)!=1:
+        raise ValueError(('expected one Western selector',name,hits))
+    return hits[0],y,119+dx
 
 
 def popup(before,posted,left,y):
@@ -71,6 +78,8 @@ class FontChoices(docs['Documents']):
         entry=self.evidence.resolve('cui/ui/charnamepage.ui','',name)
         before=self.shot(case+'-before')
         x,y,left=locate(before,name)
+        if name=='cbWestLanguage' and x-left<300:
+            raise ValueError('Western Language field failed to expand beside Features')
         result='failed'
         expected='opened populated menu and cancelled with original field intact'
         artifacts=[]

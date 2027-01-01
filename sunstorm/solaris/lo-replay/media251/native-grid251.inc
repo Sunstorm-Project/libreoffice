@@ -161,9 +161,29 @@ static int arrange_grid251(struct form251 *f,int index) {
                 int cells=end-start;
                 int track=need/cells+(need%cells!=0);
                 if(track>maxTrack) maxTrack=track;
-            } else {
-                for(j=start+1;j<=end && need>0;j++) need-=edges[j].offset;
-                if(need>0) edges[end].offset+=need;
+            } else if(!pass && need>edges[end].offset) {
+                edges[end].offset=need;
+            }
+        }
+        /* Now all expansion requests are known, including requests from
+           later siblings. A wide label above an entry and a fixed button
+           should enlarge the entry, not the empty area around the button.
+           Keep sparse grids without flexible tracks anchored as before. */
+        if(!equal) for(i=0;i<n;i++) {
+            int j,flex=0,need,start=cells[i].start,end=cells[i].end;
+            if(cells[i].layout->span[axis]==1) continue;
+            need=cells[i].minimum+gap;
+            for(j=start+1;j<=end && need>0;j++) {
+                need-=edges[j].offset;
+                flex+=edges[j].stretch;
+            }
+            if(need<=0) continue;
+            if(!flex) edges[end].offset+=need;
+            else for(j=start+1;j<=end && flex;j++) if(edges[j].stretch) {
+                int share=need/flex;
+                edges[j].offset+=share;
+                need-=share;
+                --flex;
             }
         }
         for(i=1;i<unique;i++) {
