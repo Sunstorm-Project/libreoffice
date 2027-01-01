@@ -25,7 +25,11 @@ case "$1" in
         exit 0 ;;
 esac
 [ "$#" = 5 ] || exit 2
-case "$1" in new|again|menu|chooser|catalog) ;; *) exit 2 ;; esac
+case "$1" in
+    large) [ "$3" = odt ] && [ "$4" = saved ] || exit 2 ;;
+    new|again|menu|chooser|catalog) ;;
+    *) exit 2 ;;
+esac
 case "$2" in ????????) ;; *) exit 2 ;; esac
 case "$2" in *[!0-9a-f]*) exit 2 ;; esac
 case "$3" in odt|ods|odg) ;; *) exit 2 ;; esac
@@ -52,9 +56,11 @@ run_document() {
         return $?
     fi
     if [ "$1" != again ]; then
-        mkdir "$dir" && cp "/mnt/blank.$3" "$p" && chmod 600 "$p" || return $?
+        fixture=/mnt/blank.$3
+        if [ "$1" = large ]; then fixture=/mnt/tdf120731.odt; fi
+        mkdir "$dir" && cp "$fixture" "$p" && chmod 600 "$p" || return $?
     fi
-    test -f "$p" || return 1
+    test -d "$dir" && test ! -L "$dir" && test -f "$p" && test -s "$p" && test ! -L "$p" || return 1
     echo "opening$5" >/dev/cua/a || return $?
     if [ "$1" = catalog ]; then
         # Fresh blank fixture only. Collect the launcher's own numeric

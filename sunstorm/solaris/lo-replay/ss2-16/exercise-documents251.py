@@ -323,14 +323,17 @@ class Documents(shapes['CanvasToolbar']):
         return ('SST251_PRIVATE_MEDIA' in os.environ and
                 os.environ['SST251_PRIVATE_MEDIA']==str(self.vm))
 
-    def fixture_command(self):
+    def fixture_command(self,*,large=False):
         ext=exts[self.app]
+        if large and self.app!='writer':
+            raise ValueError('tdf120731 requires Writer')
+        source='tdf120731.odt' if large else 'blank.'+ext
         if self.private_fixture():
             token=secrets.token_hex(4)
             def guest_command(name,initial=False):
                 if name not in ('saved','prepared','returned','discard','save'):
                     raise ValueError('unexpected returned archive name')
-                mode='new' if initial else 'again'
+                mode=('large' if large else 'new') if initial else 'again'
                 return f'/bin/ksh /mnt/session251.sh {mode} {token} {ext} {name} {secrets.token_hex(4)}'
             return guest_command
         base='/var/tmp/ss'+secrets.token_hex(4)
@@ -338,7 +341,7 @@ class Documents(shapes['CanvasToolbar']):
             # Avoid repeating the full pathname four times in a 256-byte tty.
             prefix='p='+base+'/sample.'+ext+' && '
             if initial:
-                prefix+='mkdir '+base+' && cp /mnt/blank.'+ext+' $p && chmod 600 $p && '
+                prefix+='mkdir '+base+' && cp /mnt/'+source+' $p && chmod 600 $p && '
             return (prefix+'/bin/ksh /mnt/office-run.sh reopen $p && uuencode $p '+
                     name+' >/dev/cua/a || echo document-failed $? >/dev/cua/a')
         return command

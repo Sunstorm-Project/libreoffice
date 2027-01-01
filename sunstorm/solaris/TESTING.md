@@ -32853,3 +32853,23 @@ copy returns 84. Offline checks reject duplicate values, the captured
 84 and an extra populated A3 in a modified ODS. The scheduler, all 35
 host checks, private media checks and 748/749/751 replay passed. No live
 activation result is claimed for these new cases.
+
+## Draw toolbar location and shared Writer fixture launch
+
+On the 64 MiB 751 SS2 run the Draw effects, layers and both paint
+groups reached the View > Toolbars pane. The original text reader
+could not uniquely locate Line and Filling. The enabled CDE caption
+and raised left border together identify (416,530) in all four saved
+panes. The host replay checks the parent and child, a displaced row,
+a missing border, ambiguous rows and damaged text. A location alone
+earns no activation credit. The guest must still show 22 distinct new
+drawing object buttons in a complete 68-button layout.
+
+The Return and 1,105-paragraph Writer trials now use the shared short
+private media request. Only the initial large Writer request may copy
+tdf120731.odt. Subsequent opens use the edited file. The separate
+sampler still instruments the initial launch only. check-private-media251
+verifies invalid app and archive combinations, modified contents,
+empty and linked targets and the original fixture. The 35 host checks,
+simulated scheduler and 748/749/751 capture replay passed. These checks
+do not establish live toolbar activation or Writer paint correctness.

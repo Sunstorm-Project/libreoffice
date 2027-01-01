@@ -47,6 +47,26 @@ with TemporaryDirectory() as folder:
         assert invoke(again,7)==['document-failed 7']
         os.environ['FAIL']='0'
         assert invoke(again.replace(again.split()[3],'../bogus'),2)==[]
+    writer=runpy.run_path(str(here/'exercise-large-writer251.py'))['LargeWriter']
+    desk=object.__new__(writer)
+    desk.app='writer'
+    desk.vm=root
+    launch=desk.fixture_command(large=True)
+    first=launch('saved',initial=True)
+    assert len(first)<80 and first.split()[2]=='large'
+    assert invoke(first.replace(' odt ',' ods '),2)==[]
+    assert invoke(first.replace(' saved ',' returned '),2)==[]
+    (root/'tdf120731.odt').write_text('large fixture\n')
+    assert invoke(first)==['saved','large fixture','']
+    file=root/('ss'+first.split()[3])/'sample.odt'
+    file.write_text('edited\n')
+    assert invoke(launch('returned'))==['returned','edited','']
+    file.write_bytes(b'')
+    assert invoke(launch('returned'),1)==['document-failed 1']
+    file.unlink()
+    file.symlink_to(root/'tdf120731.odt')
+    assert invoke(launch('returned'),1)==['document-failed 1']
+    assert (root/'tdf120731.odt').read_text()=='large fixture\n'
     # Trace only the fresh launcher with this PID. The regular file
     # stands in for a serial device, so the last redirect owns the bytes.
     heads=runpy.run_path(str(here/'exercise-headings251.py'))['Headings']

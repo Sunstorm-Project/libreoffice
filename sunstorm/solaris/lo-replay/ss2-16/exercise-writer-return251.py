@@ -4,7 +4,6 @@ import argparse
 import json
 from pathlib import Path
 import runpy
-import secrets
 import time
 from PIL import ImageChops
 
@@ -41,11 +40,8 @@ class ReturnTrial(docs['Documents']):
         raise ValueError('pointer arrival on Writer scrollbar not verified')
 
     def trial(self, scroll, park):
-        base = '/var/tmp/rt' + secrets.token_hex(4)
-        target = base + '/sample.odt'
-        self.open_file('initial', 'mkdir ' + base + ' && cp /mnt/blank.odt ' + target +
-                       ' && chmod 600 ' + target + ' && /bin/ksh /mnt/office-run.sh reopen ' +
-                       target + ' && uuencode ' + target + ' saved >/dev/cua/a')
+        launch = self.fixture_command()
+        self.open_file('initial', launch('saved', initial=True))
         for key in '12345':
             self.send('sendkey ' + key, .2)
         time.sleep(2)

@@ -363,3 +363,24 @@ if len(sys.argv)>4:
                 body=body.replace(b'</table:table>',b'<table:table-row><table:table-cell office:value-type="float" office:value="42"/></table:table-row></table:table>')
             out.writestr(member,body)
     reject(clip['Clipboard'].verify_saved,'calc',data.getvalue())
+
+    point=draw['toolbar_menu_point']
+    with Image.open(sample/'draw/effects/bars-view.png') as first:
+        with Image.open(sample/'draw/effects/bars-menu.png') as second:
+            for frame,rect,label,x,y in [
+                    (first,(91,55,270,320),'Toolbars',141,132),
+                    (second,(216,55,750,862),'Line and Filling',416,530)]:
+                assert point(frame,rect,label)==(x,y)
+                damaged=frame.copy()
+                damaged.paste((0,0,0),(x,y-4,x+7,y+2))
+                reject(point,damaged,rect,label)
+                moved=frame.copy()
+                moved.paste(frame.crop((x-70,y-10,x+92,y+10)),(x-70,y+36))
+                reject(point,moved,rect,label)
+                moved.paste((174,178,195),(x-20,y-10,x+30,y+10))
+                assert point(moved,rect,label)==(x,y+46)
+            reject(point,first,(216,55,750,862),'Line and Filling')
+            damaged=second.copy()
+            damaged.paste((174,178,195),(343,125,345,839))
+            reject(point,damaged,(216,55,750,862),'Line and Filling')
+    print('Verified Toolbars and Line and Filling on 751 and rejected missing, duplicate and damaged rows')

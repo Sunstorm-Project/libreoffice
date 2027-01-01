@@ -115,19 +115,21 @@ class LargeWriter(docs['Documents']):
         expected = paragraphs(original)
         if len(expected) != 1105 or not expected[0].startswith('Lorem'):
             raise ValueError('unexpected fixture contents')
-        base = '/var/tmp/lg' + secrets.token_hex(4)
-        target = base + '/sample.odt'
-        launch = '/bin/ksh /mnt/office-run.sh reopen ' + target + ' && uuencode ' + target + ' '
-        prepare = 'mkdir ' + base + ' && cp /mnt/tdf120731.odt ' + target + ' && chmod 600 ' + target + ' && '
+        launch = self.fixture_command(large=True)
         started = time.monotonic()
-        sampler = ('env SST251_SAMPLE_1S=1 SST251_PHASE_MARKS=1 SST251_PARENT_VMSTAT=1 '
-                   if os.environ.get('SST251_SAVE_SAMPLE')=='1' else '')
-        if sampler:
-            # The Solaris terminal truncates a combined command at 256 bytes.
-            # Keep the && chain so a failed copy cannot open another file.
-            self.shell(prepare.rstrip(), 'prepare')
-            prepare = ''
-        self.open_file('initial', prepare + sampler + launch + 'saved >/dev/cua/a', timeout=600)
+        if os.environ.get('SST251_SAVE_SAMPLE')=='1':
+            # Preserve the dedicated diagnostic launch and sample only
+            # the first open. Split commands at the Solaris tty limit.
+            base = '/var/tmp/lg' + secrets.token_hex(4)
+            target = base + '/sample.odt'
+            self.shell('mkdir ' + base + ' && cp /mnt/tdf120731.odt ' + target +
+                       ' && chmod 600 ' + target + ' &&', 'prepare')
+            def launch(name, initial=False):
+                sampler = ('env SST251_SAMPLE_1S=1 SST251_PHASE_MARKS=1 SST251_PARENT_VMSTAT=1 '
+                           if initial else '')
+                return (sampler + '/bin/ksh /mnt/office-run.sh reopen ' + target +
+                        ' && uuencode ' + target + ' ' + name + ' >/dev/cua/a')
+        self.open_file('initial', launch('saved', initial=True), timeout=600)
         ready = time.monotonic()
         print('Writer toolbar visible after submission including command entry', round(ready-started, 1), flush=True)
         self.send('sendkey ctrl-end')
@@ -156,7 +158,7 @@ class LargeWriter(docs['Documents']):
         saved = self.close_file('saved', timeout=240)
         if paragraphs(saved) != ['12345'] + expected:
             raise ValueError('new paragraph or original text changed')
-        self.open_file('reopen', launch + 'returned >/dev/cua/a', timeout=600)
+        self.open_file('reopen', launch('returned'), timeout=600)
         self.send('sendkey ctrl-home')
         self.wait_until('reopened-text', inserted, 120)
         second = self.close_file('returned', timeout=240)

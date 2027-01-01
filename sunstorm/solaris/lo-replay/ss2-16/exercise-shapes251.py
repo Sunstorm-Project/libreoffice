@@ -83,6 +83,43 @@ def disabled(frame,cmd):
                for d in (0,-1))==1
 
 
+def toolbar_menu_point(frame,rect,caption):
+    # Full enabled caption masks from 751. The two-pixel raised Motif
+    # edge anchors each search, without assuming a fixed row number.
+    masks={
+        'Toolbars':(18,31,'d7b20199eeca98168f0ad7c4c66440eab867029345ae226c7d6c3bbded4fb2a4'),
+        'Line and Filling':(19,54,'d2968d7d17ed38ffd105a1c3c6c9efdd81379e44d50383358e6691677e863126')}
+    offset,center,digest=masks[caption]
+    left,top,right,bottom=rect
+    if frame.size!=(1152,900) or not (0<left<right<=1152 and 0<=top<bottom<=900):
+        raise ValueError('invalid toolbar pane bounds')
+    hits=[]
+    pixels=frame.load()
+    edge=(220,222,229)
+    ink=frame.convert('L').point(lambda p:255 if p==0 else 0)
+    for x in range(left,right-offset-141):
+        # A real pane edge spans several rows. Exclude the light header
+        # and the borders of individual controls on the underlying page.
+        start=None
+        for y in range(top,bottom+1):
+            if y<bottom and pixels[x,y]==edge and pixels[x+1,y]==edge:
+                if start is None:
+                    start=y
+                continue
+            if start is None:
+                continue
+            first,start=start,None
+            if y-first<42:
+                continue
+            column=ink.crop((x+offset,first,x+offset+142,y)).tobytes()
+            for pos in range(y-first-19):
+                if sha256(column[pos*142:(pos+20)*142]).hexdigest()==digest:
+                    hits.append((x+offset+center,first+pos+10))
+    if len(hits)!=1:
+        raise ValueError(('missing or ambiguous Draw toolbar caption',caption,hits))
+    return hits[0]
+
+
 def object_bar_state(rows):
     # Do not choose one of several identical images on a partial frame.
     if any(len(r['centers'])!=1 for r in rows):
@@ -118,7 +155,7 @@ class CanvasToolbar(tools['Toolbar']):
             while True:
                 frame=self.shot(name)
                 try:
-                    return tools['caption_point'](frame,rect,caption)
+                    return toolbar_menu_point(frame,rect,caption)
                 except ValueError:
                     if time.monotonic()>deadline:
                         raise
