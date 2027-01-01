@@ -161,3 +161,23 @@ if len(sys.argv)>3:
                 empty.paste((174,178,195),(left+2,55,left+105,94))
                 reject(menus['pane'],empty,bands[index])
     print('Checked all three main bars, captured Edit and Format panes and damaged or wrong targets')
+
+# A correct archive or a later repaint must never turn stale text into
+# a successful Writer session. Exercise both secondary outcomes.
+from unittest.mock import patch
+driver=runpy.run_path(str(here/'exercise-history251.py'))
+history_class=driver['History']
+desk=object.__new__(history_class)
+for save_error in (None,ValueError('incorrect archive')):
+    failure=ValueError('missing second paragraph')
+    def round_trip(self):
+        self.history_failure=failure
+        if save_error:
+            raise save_error
+    with patch.object(driver['docs']['Documents'],'run_document',round_trip):
+        try:
+            desk.run_document()
+        except ValueError as error:
+            assert error is failure and error.__cause__ is save_error
+        else:
+            raise AssertionError('late paint failure suppressed')

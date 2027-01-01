@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise both history routes twice and verify the resulting private document."""
 import argparse
+import json
 from pathlib import Path
 from hashlib import sha256
 import runpy
@@ -98,9 +99,39 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
             raise ValueError('typed digits missing')
         self.history('empty','12345',read)
         self.type_keys('ctrl-end ret 6 7 8 9 0')
-        if self.writer_lines('history-result',('12345 67890',))!='12345 67890':
-            raise ValueError('history did not restore editable text')
+        end=time.monotonic()
+        lines=self.writer_lines('history-result',('12345 67890',))
+        if lines!='12345 67890':
+            # Keep the live failure. Without changing focus or forcing an
+            # expose, distinguish a late paint from persistent missing ink.
+            self.history_failure=ValueError(('history did not restore editable text',lines))
+            with (self.folder/'history-paint.jsonl').open('x') as log:
+                def sample(name,value):
+                    print(json.dumps(dict(frame=name,seconds=time.monotonic()-end,
+                                          lines=value)),file=log,flush=True)
+                sample('history-result-blink2',lines)
+                for delay in (5,10,20):
+                    time.sleep(max(0,end+delay-time.monotonic()))
+                    name='history-wait-'+str(delay)
+                    frame=self.editor(name)
+                    value=' '.join(docs['words'](frame,(252,219,490,301)).replace(' ','').split())
+                    sample(name,value)
+                    if value=='12345 67890':
+                        break
         return 'two paragraphs'
+
+    def run_document(self):
+        # Complete the private save and reopen checks even after a stale
+        # paint. They test the model independently and cannot erase it.
+        self.history_failure=None
+        try:
+            super().run_document()
+        except Exception as error:
+            if self.history_failure is not None:
+                raise self.history_failure from error
+            raise
+        if self.history_failure is not None:
+            raise self.history_failure
 
     def calc_history(self):
         self.type_keys('2 1 ret')

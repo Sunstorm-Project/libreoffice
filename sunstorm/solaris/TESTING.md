@@ -32683,3 +32683,21 @@ checks cover all three unposted bars, damaged captions and five posted
 Edit or Format captures from 749 including wrong anchors and blank rows.
 The simulated scheduler accepted the expanded 43-group plan. Guest
 verification of the expanded plan is pending.
+
+## 752 cross-build and 751 Writer history evidence
+
+The sealed 89186607d kit157 cross-build passed core.py and review-motif.py.
+The desktop, object set and providers match 750. With the new independently
+pinned plugin, all four 3,261-file layouts matched 750 outside the plugin.
+The staged package passed the ABI and provider checks and 34 host checks.
+No live 752 editor result is available yet.
+
+In the 751 Writer history group the restored selection now passed the
+reader. Following Redo, Ctrl+End, Return and 67890, the third capture
+showed a two-word ten-character status and only the first five digits.
+The page below the first line was blank in all three samples. This does
+not establish the saved content or the cause. Keep the case failed.
+The next driver records passive samples through 20 seconds after input
+and checks the private saved and reopened ODF even if the live check
+failed. Replay tests assert the original failure survives a correct
+archive and a separate archive failure.
