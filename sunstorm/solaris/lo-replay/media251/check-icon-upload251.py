@@ -226,10 +226,30 @@ static void check_commands(const struct Tool251 *tool) {
     }
 }
 #endif
+static void check_distances(void) {
+    int r,g,b,i;
+    XColor palette[256];
+    for(i=0;i<256;i++) {
+        palette[i].red=((i*31)&255)*257;
+        palette[i].green=((i*47)&255)*257;
+        palette[i].blue=((i*61)&255)*257;
+    }
+    palette[245]=palette[1];
+    for(r=0;r<=255;r+=15) for(g=0;g<=255;g+=15) for(b=0;b<=255;b+=15) {
+        int best=200000,winner=-1;
+        for(i=0;i<256;i++) {
+            int dr=r-(palette[i].red>>8),dg=g-(palette[i].green>>8),db=b-(palette[i].blue>>8);
+            int distance=dr*dr+dg*dg+db*db;
+            if(distance<best) {best=distance;winner=i;}
+        }
+        assert(nearest_color251(palette,256,r,g,b)==winner);
+    }
+}
 int main(void) {
     int n=sizeof(bits251)/sizeof(bits251[0]),i;
     struct tool_palette251 *p,*q,*r,*s,*t;
     XColor sample[3]={{0,0,0,0,0},{65535,65535,65535,0,1},{0,0,0,0,2}};
+    check_distances();
     assert(nearest_color251(sample,3,9,10,11)==0);
     assert(nearest_color251(sample,3,190,198,199)==1);
     assert(nearest_color251(sample,3,0,0,0)==0);

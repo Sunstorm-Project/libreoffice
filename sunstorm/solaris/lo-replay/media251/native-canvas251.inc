@@ -66,7 +66,7 @@ struct paint_cache251 {
     XColor colors[256];
     unsigned long keys[256];
     unsigned char pixels[256];
-    int ready;
+    int ready,blendedOn;
     Pixel background,foreground;
     GC gc;
     XImage *image;
@@ -127,13 +127,20 @@ static int paint_at251(Drawable dest,struct canvas251 *c,const struct paint_targ
     if(!cache->gc) return 0;
     if(c->symbol) return paint_symbol251(cache,dest,c,x,y,width,height,dx,dy);
     n=attr->visual->map_entries;
-    if(n<1 || n>256) return 0;
-    bg=background<(Pixel)n?(int)background:0;
+    if(n<1 || n>256 || background>=(Pixel)n) return 0;
+    bg=(int)background;
     if(!cache->ready) {
         for(i=0;i<n;i++) colors[i].pixel=i;
         if(!XQueryColors(display,attr->colormap,colors,n)) return 0;
+        cache->blendedOn=-1;
         memset(keys,0,sizeof(cache->keys));
         cache->ready=1;
+    } else if(cache->blendedOn>=0 && cache->blendedOn!=bg) {
+        /* Selected cells can invert the CDE colors within one expose.
+           Invalidate only if an entry depended on the previous paper.
+           Keep the X palette, strip and drawing context for this batch. */
+        cache->blendedOn=-1;
+        memset(keys,0,sizeof(cache->keys));
     }
     /* Reuse one eight-line strip across all cells of this expose.
        Validate the packed 8-bit format before writing individual bytes. */
@@ -160,12 +167,18 @@ static int paint_at251(Drawable dest,struct canvas251 *c,const struct paint_targ
             c->span(c->data,x+base,y+j,count,span);
             for(i=0;i<count;i++) {
                 unsigned long pixel=span[i];
-                int a=(pixel>>24)&255;
-                int r=(pixel>>16)&255,g=(pixel>>8)&255,b=pixel&255;
-                int slot=(r*17+g*7+b*3+a)&255;
+                int a,r,g,b,slot;
+                if(i && pixel==span[i-1]) {
+                    out[base+i]=out[base+i-1];
+                    continue;
+                }
+                a=(pixel>>24)&255;
                 if(!a) {out[base+i]=(unsigned char)background;continue;}
+                r=(pixel>>16)&255;g=(pixel>>8)&255;b=pixel&255;
+                slot=(r*17+g*7+b*3+a)&255;
                 if(keys[slot]!=pixel) {
                     if(a!=255) {
+                        cache->blendedOn=bg;
                         r=(r*a+(colors[bg].red>>8)*(255-a))/255;
                         g=(g*a+(colors[bg].green>>8)*(255-a))/255;
                         b=(b*a+(colors[bg].blue>>8)*(255-a))/255;

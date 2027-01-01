@@ -33260,3 +33260,31 @@ Offline replay found all 34 expected effects and the saved and restored
 number pixels agreed. Leave the original failed session and blocked
 observations intact. A new live group is required for coverage. All 40
 host checks, lifecycle and archived replay passed.
+
+### Indexed Motif paint, 790
+
+One expose can paint several icon tiles with opposite foreground and
+background colors. Previously the conversion cache keyed a partly
+transparent pixel only on its source color. A host replay of the old
+code returned 99 instead of 19 for the first antialiased pixel after
+selection. These numbers are the recorder's simulated palette results.
+
+Invalidate dependent conversions in the common uploader when the
+background changes. Keep the palette and strip local to that expose.
+Selected list images now follow the same color inversion as text and
+tree marks. An image read or upload failure reports the affected row
+and column and fails the form. Repeated pixels in a source span reuse
+the last output byte.
+
+The native paint harness checks normal, selected and restored cells over
+several strips, using one palette query and one image. The nearest-color
+search stops accumulating squared differences as soon as a candidate
+cannot improve the result. All 5,832 test RGB triples matched the
+scalar reference including lowest-index ties. Replaying the same loop
+in a host model reduced component evaluations from 4,478,211 to
+1,975,939. This does not measure SPARC performance.
+
+All four isolated package layouts passed with 3,261 files apiece.
+The trace-enabled final manifest was
+173a4647b6dbb658e40dafdea4024eb86ca0cd07cff4f44a4ff57704bef1cac5.
+Host checks and offline replay passed. Guest 779 predates these changes.

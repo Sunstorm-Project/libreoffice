@@ -52,8 +52,8 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
     int haveAttrs=0;
     b->artTimer=0;
     if(!w || !ops || !ops->art || !XtIsRealized(w) || !XtIsManaged(w)) return;
-    i=b->rowPlusOne-1;
-    if(!b->form || i<0 || i>=b->form->count || b->form->widgets[i]!=w) return;
+    i=bound_row251(b);
+    if(i<0) return;
     l=b->form->layout+i;
     XtVaGetValues(w,XmNtopItemPosition,&top,XmNitemCount,&count,XmNvisibleItemCount,&visible,
         XmNfontList,&fonts,XmNforeground,&paint.fg,XmNbackground,&paint.bg,
@@ -102,19 +102,28 @@ static void paint_rows251(XtPointer data,XtIntervalId *id) {
                 draw_cell_text251(&paint,w,fonts,text,align,x+dx,y,style.width,height,&style);
             if(!c) continue;
             if(!haveAttrs) {
-                if(depth!=8 || DefaultDepthOfScreen(XtScreen(w))!=8) goto done;
+                if(depth!=8 || DefaultDepthOfScreen(XtScreen(w))!=8) goto failed;
                 begin_paint251(&cache);
-                cache.foreground=paint.fg;
-                cache.background=paint.bg;
                 haveAttrs=1;
             }
-            if(!c->begin(c->data,c->width,c->height,0,0,c->width,c->height)) continue;
-            paint_at251(XtWindow(w),c,&attrs,0,0,c->width,c->height,x+dx,y+(height-c->height)/2,&cache);
+            /* Match the selected label and tree marks, including the
+               transparent parts of the row's image. */
+            cache.foreground=selected?paint.bg:paint.fg;
+            cache.background=selected?paint.fg:paint.bg;
+            if(!c->begin(c->data,c->width,c->height,0,0,c->width,c->height)) goto failed;
+            if(!paint_at251(XtWindow(w),c,&attrs,0,0,c->width,c->height,x+dx,y+(height-c->height)/2,&cache)) {
+                c->end(c->data);
+                goto failed;
+            }
             c->end(c->data);
         }
         if(hit && fonts && (hit->branch || hit->toggle))
             paint_marks251(&paint,w,l,fonts,hit,x,y,height,selected);
     }
+    goto done;
+failed:
+    fprintf(stderr,"Motif row image failed at row %d, column %d\n",i,j+1);
+    b->form->result=-1;
 done:
     if(paint.gc) XFreeGC(display,paint.gc);
     if(haveAttrs) end_paint251(&cache);

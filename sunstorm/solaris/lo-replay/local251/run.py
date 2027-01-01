@@ -62,6 +62,7 @@ def inputs(trace_clip=False):
         p = here.parent/name
         if name.startswith(('local251/', 'ss2-16/')) or name in (
                 'media251/provider-stage251.py','media251/check-suite-stage251.py',
+                'media251/check-native-paint251.py',
                 'media251/check-icon-upload251.py','media251/check-panel-events251.py','media251/check-form251.py','media251/check-canvas-capture251.py',
                 'replay.sh','replay-source.sha256'):
             continue
@@ -69,12 +70,14 @@ def inputs(trace_clip=False):
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
                            'toolbar-choice251.inc','native-menu251.inc','native-scroll251.inc',
                            'native-warning251.inc','native-cde-icon251.inc',
+                           'native-row-art251.inc','native-button-icon251.inc',
                            'native-widgetops251.inc','native-celledit251.inc',
                            'native-canvas251.inc','native-form251.inc','native-window251.inc') and
                 (kit/'current'/name).is_file()):
             raise ValueError(f'full suite build required for {name}')
         changed[name] = digest(p)
     files = [media/'provider-stage251.py',media/'check-suite-stage251.py',
+             media/'check-icon-upload251.py',media/'check-native-paint251.py',
              media/'check-panel-events251.py',media/'check-form251.py',media/'check-canvas-capture251.py', *[here/n for n in
              ('run.py','worker.sh','worker-id.py','worker-paths.py','build.sh','compiler.py','stage.sh','full.sh','replay-core.sh','members','core.py')]]
     key = dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,

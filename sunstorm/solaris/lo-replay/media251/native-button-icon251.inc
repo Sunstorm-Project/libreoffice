@@ -58,9 +58,6 @@ static int paint_batch251(Widget w,struct canvas251 *c,Pixmap *owned,int caption
             init_icons251(batch);
             batch->screen=XtScreen(w);
             batch->map=attr.colormap;
-        } else if(batch->paint.ready && batch->paint.background!=bg) {
-            /* Blended pixels depend on the widget background. */
-            memset(batch->paint.keys,0,sizeof(batch->paint.keys));
         }
         batch->paint.background=bg;
         batch->paint.foreground=fg;

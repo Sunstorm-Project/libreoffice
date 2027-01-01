@@ -16,8 +16,16 @@ static unsigned char nearest_color251(const XColor *colors,int n,int r,int g,int
     int k,best=200000;
     unsigned char index=0;
     for(k=0;k<n;k++) {
-        int dr=r-(colors[k].red>>8),dg=g-(colors[k].green>>8),db=b-(colors[k].blue>>8);
-        int score=dr*dr+dg*dg+db*db;
+        /* Squared distances only increase. Ties retain the first
+           pixel, so stop evaluating a candidate as soon as it loses. */
+        int d=r-(colors[k].red>>8);
+        int score=d*d;
+        if(score>=best) continue;
+        d=g-(colors[k].green>>8);
+        score+=d*d;
+        if(score>=best) continue;
+        d=b-(colors[k].blue>>8);
+        score+=d*d;
         if(score<best) {best=score;index=(unsigned char)k;if(!score) break;}
     }
     return index;

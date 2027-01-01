@@ -53,7 +53,8 @@ static void points_out(XPoint *p,int n) {
     while(n--) surface[p[n].y][p[n].x]=paint_fg;
 }
 #define XQueryColors(d,m,c,n) (++queries,fail!=4)
-#define nearest_color251(c,n,r,g,b) ((r)+(g)+(b))
+static int lookups;
+#define nearest_color251(c,n,r,g,b) (++lookups,(r)+(g)+(b))
 #define XCreateImage(d,v,b,f,o,p,w,h,a,z) make_image(w)
 static XImage *make_image(int width) {
     XImage *im=calloc(1,sizeof(*im));
@@ -87,6 +88,39 @@ static void end(void *p) {ends++;}
 static void span(void *p,int x,int y,int n,unsigned long *out) {
     int i;
     for(i=0;i<n;i++) out[i]=0xff000000UL+x+i+y;
+}
+/* Consecutive normal, selected and normal cells share one X palette.
+   Test transparent, opaque and antialiased runs across strip boundaries. */
+static void coverage_span(void *p,int x,int y,int n,unsigned long *out) {
+    int i;
+    for(i=0;i<n;i++) out[i]=i<8?0:i<16?0xff0b0000UL:0x80000000UL;
+}
+static void selection_colors(struct paint_target251 *target) {
+    struct canvas251 c={24,17,0,NULL,begin,end,coverage_span};
+    struct paint_cache251 cache={0};
+    int i,j,k,old=queries;
+    cache.colors[3].red=200<<8;
+    cache.colors[7].red=40<<8;
+    begin_paint251(&cache);
+    lookups=0;
+    for(k=0;k<6;k++) {
+        int selected=(k/2)==1;
+        int bg=selected?7:3;
+        cache.background=bg;
+        assert(paint_at251(1,&c,target,0,0,24,17,0,0,&cache));
+        for(j=0;j<17;j++) for(i=0;i<24;i++) {
+            int expected=i<8?bg:i<16?11:selected?19:99;
+            if(surface[j][i]!=expected) {
+                fprintf(stderr,"background %d x=%d y=%d got=%d expected=%d\n",
+                        bg,i,j,surface[j][i],expected);
+                exit(1);
+            }
+        }
+        assert(gcs==1 && images==1 && queries==old+1);
+    }
+    assert(lookups<=6);
+    end_paint251(&cache);
+    assert(!gcs && !images);
 }
 int main(void) {
 #include "symbol-masks251.inc"
@@ -144,6 +178,7 @@ int main(void) {
         end_paint251(&cache);
         assert(!strings && !pixmaps && !gcs && !images && begins==ends);
     }
+    selection_colors(&target);
     return 0;
 }
 """
