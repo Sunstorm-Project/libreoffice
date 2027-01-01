@@ -69,7 +69,7 @@ def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False,
         if change=='unequal twins':
             commands[2]='Italic'
     for i,cmd in enumerate(commands):
-        value=str(301+i)
+        value=str(test['fixture_number'](i,cmd))
         if i==1 and change=='wrong value':
             value='999'
         if writer:
@@ -109,12 +109,33 @@ def fixture(app,change='',*,paired=False,second=False,nested=False,dialog=False,
             item.set(key(('text' if writer else 'table')+':style-name'),'s'+value)
         style=ET.SubElement(styles,key('style:style'),{
             key('style:family'):family,key('style:name'):'s'+value})
+        if want=='general':
+            if change=='general stuck':
+                style.set(key('style:data-style-name'),'missing')
+            continue
         if prop.startswith('number:'):
             name='N'+value
             style.set(key('style:data-style-name'),name)
             fmt=ET.SubElement(styles,key(prop),{key('style:name'):name})
             item.set(key('office:value-type'),want)
-            if want=='date':
+            if want in ('decimal','grouped','scientific'):
+                item.set(key('office:value-type'),'float')
+                if want=='scientific':
+                    ET.SubElement(fmt,key('number:scientific-number'),{
+                        key('number:min-exponent-digits'):'0' if change=='no exponent' else '2'})
+                else:
+                    number=ET.SubElement(fmt,key('number:number'))
+                    if want=='decimal':
+                        number.set(key('number:decimal-places'),'1' if change=='wrong decimals' else '2')
+                    elif change!='ungrouped':
+                        number.set(key('number:grouping'),'true')
+            elif want=='time':
+                del item.attrib[key('office:value')]
+                hours=24*int(value)+(change=='time shift')
+                item.set(key('office:time-value'),f'PT{hours}H0M0S')
+                for part in ('hours','minutes','seconds'):
+                    ET.SubElement(fmt,key('number:'+part))
+            elif want=='date':
                 del item.attrib[key('office:value')]
                 serial=int(value)+(change=='wrong date')
                 item.set(key('office:date-value'),(date(1899,12,30)+timedelta(days=serial)).isoformat())
@@ -206,7 +227,14 @@ for app in test['cases']:
     rejected(extended_effects,'missing stroke')
     for cmd in set(extended)-set(commands):
         entry=obj.resolve('modules/s'+app+'/menubar/menubar.xml','.uno:'+cmd)
-        assert entry['kind']=='item' and entry['parents']==['.uno:FormatMenu','.uno:FormatTextMenu']
+        parent='NumberFormatMenu' if cmd.startswith('NumberFormat') else 'FormatTextMenu'
+        assert entry['kind']=='item' and entry['parents']==['.uno:FormatMenu','.uno:'+parent]
+    if app=='calc':
+        items=[r['command'] for r in entries if r['app']=='calc' and r['area']=='menubar'
+               and r['parents']==['.uno:FormatMenu','.uno:NumberFormatMenu'] and r['kind']=='item']
+        assert sorted(items)==sorted('.uno:'+cmd for cmd in menu['extended'][app]['NumberFormatMenu'])
+        for change in ('wrong decimals','no exponent','ungrouped','time shift','general stuck'):
+            rejected(extended_effects,change)
     print(app,len(extended)-3,'extended menu targets and double underline distinction')
     for cmd in test['cases'][app]:
         entry=obj.resolve('modules/s'+app+'/toolbar/'+test['bars'][app]+'.xml','.uno:'+cmd,'native')

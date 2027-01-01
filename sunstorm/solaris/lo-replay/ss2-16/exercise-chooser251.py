@@ -5,6 +5,7 @@ Require the maximized untitled editor on the private capped test guest.
 Opening a chooser counts only as that effect. Never credit file I/O here.
 """
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -16,6 +17,26 @@ docs = runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
 tools = docs['tools']
 words = tools['words']
 commands = {'writer': '.uno:OpenFromWriter', 'calc': '.uno:OpenFromCalc', 'draw': '.uno:Open'}
+
+
+# Complete enabled File captions, including the mnemonic and trailing
+# whitespace. The title of the Save dialog alone cannot distinguish Save
+# from Save As. Match the posted entry before pressing any button.
+file_labels={
+    'open':'1fcc240dfbc4dad6099d603d306d857d95d166aa13b9e1dbf6b97d3b8c8b8a6a',
+    'save':'fc2a485eefba7897d3b4f0dd5ff87bfcc4f97a3efa729dd41baa49d25debc946',
+    'save-as':'43013b456971bb9cf12f75f43575b6847eee4afd3625ab46a5d44185fc0cd992',
+}
+
+
+def file_row(frame,span,key,pane):
+    left=pane(frame,span)
+    ink=frame.crop((left+15,0,left+155,480)).convert('L').point(lambda p:255 if p==0 else 0)
+    matches=[y for y in range(61,470)
+             if sha256(ink.crop((0,y-9,140,y+10)).tobytes()).hexdigest()==file_labels[key]]
+    if len(matches)!=1:
+        raise ValueError(('missing or ambiguous File caption',key,matches))
+    return matches[0]
 
 
 def identify(frame, verb):
@@ -158,6 +179,21 @@ class Chooser(docs['Documents']):
                                  case+'-after.png',outcome)
         self.dismiss(case,'Save',content)
 
+    def file_menu(self,content):
+        bars=runpy.run_path(str(Path(__file__).with_name('exercise-headings251.py')))
+        for key,command in [('open',commands[self.app]),('save','.uno:Save'),('save-as','.uno:SaveAs')]:
+            case='file-'+key
+            verb='Open' if key=='open' else 'Save'
+            span=bars['headings'](self.app,self.editor(case+'-bar'))[0]
+            def heading(before):
+                if bars['headings'](self.app,before)[0]!=span:
+                    raise ValueError('File heading moved')
+                return sum(span)//2
+            self.choose_menu('.uno:PickList',command,case,verb+' chooser with Cancel',
+                             lambda before:self.dialog(case,verb),heading,
+                             lambda menu:file_row(menu,span,key,bars['pane']))
+            self.dismiss(case,verb,content)
+
     def run(self,restored=None):
         if restored is None:
             self.untitled(self.editor('blank'))
@@ -199,6 +235,7 @@ class Chooser(docs['Documents']):
                               lambda before: self.dialog(case,verb))
                 self.dismiss(case,verb,content)
             self.save_as("save-as"+str(trial),content)
+        self.file_menu(content)
 
 
 if __name__ == '__main__':

@@ -33030,3 +33030,28 @@ insensitive, with 68 and 70 diagonal shadow pairs. The reader now
 recognizes the Motif shadow pattern and rejects removal of either shade
 and posting under another heading. This offline correction earns no
 additional guest coverage. No physical machine was involved.
+
+### File menu, numeric formats and Calc selection, 769–770
+
+Extend the existing 64 MiB groups without new launches. Following the
+two CDE toolbar cycles, choose File > Open, Save and Save As on the same
+restored document. Verify each enabled caption, the exact inventory
+entry, the dialog and the Cancel button, and check the untitled content
+again. These nine menu occurrences test chooser opening and cancellation.
+Actual saving and opening remain separate archive checks.
+
+Calc's extended drag group now exercises each of the eight installed
+Format > Number Format entries twice. Four-digit values exercise grouping.
+General requires a setup change and recovery of the original cell pixels.
+Time must retain whole days even though only the time of day is visible.
+Check the saved serial, linked numeric style, repaint and reopened result.
+The session verifier compares every row in both passes to the recorded
+route and archives. A shortened formatting run cannot pass the group.
+
+On the frozen 758 Calc clipboard-menu run the first Select All selected
+A1:A2, exactly the data area. In sc/source/ui/view/cellsh3.cxx the
+SID_SELECTALL handler applies SelectRangeBeforeAll to an unmarked range.
+Verify the data block, then explicitly request Select All again and check
+the outer cells and headers. The 758 run failed before the second command.
+No live credit was added. All 38 host gates, capture replay and session
+simulation passed. The new paths need live verification.

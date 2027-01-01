@@ -384,18 +384,23 @@ class Toolbar(desktop['Desktop']):
                                  outcome,artifacts=attachments)
 
     def edit_menu(self, cmd, case, expected, observe):
+        return self.choose_menu('.uno:EditMenu','.uno:'+cmd,case,expected,observe,
+                                lambda frame:72,lambda frame:edit_row(frame,cmd))
+
+    def choose_menu(self,parent,command,case,expected,observe,heading,row):
         self.position(157,217)
-        entry=self.evidence.resolve(f'modules/s{self.app}/menubar/menubar.xml','.uno:'+cmd)
-        if entry['parents']!=['.uno:EditMenu']:
+        entry=self.evidence.resolve(f'modules/s{self.app}/menubar/menubar.xml',command)
+        if entry['parents']!=[parent]:
             raise ValueError('wrong menu parent')
         before=self.editor(case+'-before')
-        outcome,observed='blocked','Edit did not open'
+        outcome,observed='blocked','menu did not open'
         try:
-            self.click(72,41,trace=case)
+            self.click(heading(before),41,trace=case)
             time.sleep(1)
             menu=self.shot(case+'-menu')
-            # Only choose the labeled entry in the posted Edit submenu.
-            y=edit_row(menu,cmd)
+            y=row(menu)
+            if not 52<=y<898:
+                raise ValueError('menu row outside the active pane')
             remaining=y-41
             self.send(f'mouse_move 15 {min(60,remaining)}')
             while remaining>60:

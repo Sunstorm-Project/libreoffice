@@ -66,20 +66,51 @@ def number_formats(root):
     return formats
 
 
-def verify_number(cell,i,style):
+def fixture_number(i,command):
+    # Give the grouping command a visible thousands digit.
+    return (1301 if command=='NumberFormatThousands' else 301)+i
+
+
+def verify_number(cell,i,style,command=None):
+    value=fixture_number(i,command)
     kind=cell.get(key('office:value-type'))
-    if kind=='date':
+    if kind=='time':
+        # A time-only display still has to preserve every whole day.
+        duration=cell.get(key('office:time-value'),'')
+        match=re.fullmatch(r'P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.0+)?S)?',duration)
+        if not match or not any(match.groups()[1:]):
+            raise ValueError(('invalid time',i,duration))
+        days,hours,minutes,seconds=(int(v or 0) for v in match.groups())
+        if ((days*24+hours)*60+minutes)*60+seconds!=value*86400:
+            raise ValueError(('time changed the underlying serial',i,duration))
+    elif kind=='date':
         # The blank fixture uses Calc's standard null date.
-        expected=(date(1899,12,30)+timedelta(days=301+i)).isoformat()
+        expected=(date(1899,12,30)+timedelta(days=value)).isoformat()
         if cell.get(key('office:date-value'))!=expected:
             raise ValueError(('date changed the underlying serial',i))
-    elif kind not in ('float','percentage','currency') or cell.get(key('office:value'))!=str(301+i):
+    elif kind not in ('float','percentage','currency') or cell.get(key('office:value'))!=str(value):
         raise ValueError(('unexpected numeric value',i))
     if kind=='float':
         if style is not None and style.tag in {key(p) for p,_ in cases['calc'].values() if p.startswith('number:')}:
             raise ValueError(('format/type disagreement',i))
-        return {}
-    required={'currency':('currency-symbol','number'),'percentage':('number',),
+        tag=key('number:number-style')
+        if style is None:
+            # General also requires a demonstrated transition back to
+            # the original cell pixels from a different visible format.
+            return {tag:'general'} if command=='NumberFormatStandard' else {}
+        if style.tag!=tag:
+            raise ValueError(('unexpected numeric style',i,style.tag))
+        scientific=style.find('number:scientific-number',ns)
+        normal=style.find('number:number',ns)
+        if scientific is not None and normal is None and int(scientific.get(key('number:min-exponent-digits'),'0'))>0:
+            return {tag:'scientific'}
+        if normal is not None and scientific is None:
+            if normal.get(key('number:grouping'))=='true':
+                return {tag:'grouped'}
+            if normal.get(key('number:decimal-places'))=='2':
+                return {tag:'decimal'}
+        raise ValueError(('unrecognized numeric style',i))
+    required={'time':('hours','minutes'),'currency':('currency-symbol','number'),'percentage':('number',),
               'date':('day','month','year')}[kind]
     if (style is None or style.tag!=key('number:'+kind+'-style')
             or any(style.find('number:'+part,ns) is None for part in required)):
@@ -92,7 +123,7 @@ def verify_number(cell,i,style):
     return {style.tag:kind}
 
 
-def read_styles(app,data,*,row_count=None):
+def read_styles(app,data,*,row_count=None,commands=None):
     with ZipFile(io.BytesIO(data)) as archive:
         mime='text' if app=='writer' else 'spreadsheet'
         if (archive.testzip() or len(archive.namelist())!=len(set(archive.namelist()))
@@ -159,7 +190,11 @@ def read_styles(app,data,*,row_count=None):
                 raise ValueError(('unresolved cell style',i,name))
             props=styles.get(style_id,{}).copy()
             link=links.get(style_id)
-            props.update(verify_number(cell,i,formats.get(link)))
+            if link is not None and link not in formats:
+                raise ValueError(('unresolved number style',i,link))
+            if commands is not None and i>=len(commands):
+                raise ValueError(('unexpected extra row',i))
+            props.update(verify_number(cell,i,formats.get(link),commands[i] if commands else None))
             values.append(props)
     if len(values)!=(len(plan(app)) if row_count is None else row_count):
         raise ValueError(('wrong row count',len(values)))
@@ -169,7 +204,7 @@ def read_styles(app,data,*,row_count=None):
 def effects(app,data,*,commands=None,extra=None):
     if commands is None:
         commands=plan(app)
-    rows=read_styles(app,data,row_count=len(commands))
+    rows=read_styles(app,data,row_count=len(commands),commands=commands)
     properties={**cases[app],**(extra or {})}
     result={}
     for i,cmd in enumerate(commands):
@@ -229,7 +264,7 @@ class Formatting(docs['Documents']):
         for i in range(len(commands)):
             if i:
                 self.send('sendkey ret',.55)
-            for digit in str(301+i):
+            for digit in str(fixture_number(i,commands[i])):
                 self.send('sendkey '+digit,.18)
         if self.app=='calc':
             self.send('sendkey ret',1)

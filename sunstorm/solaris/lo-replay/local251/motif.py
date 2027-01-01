@@ -60,6 +60,7 @@ def run(source, package, icons, scratch):
     case('factories', media/'weld-inventory251.py', cwd=scratch, requires=('adapters',))
     case('routing', ss2/'motif-sweep251.py', ui, scratch, icons/'toolbar251.json',
          source, output=sweep, requires=('factories','controls','resources'))
+    case('format-effects', ss2/'check-format251.py', controls, requires=('controls',))
     case('popup-callbacks', ss2/'check-palette251.py', package, source, icons/'toolbar251.json')
     case('tab-buttons', media/'check-tab-buttons251.py', adapters, ui, requires=('adapters',))
     case('form-index', media/'check-form-index251.py', scratch, ui, requires=('adapters',))

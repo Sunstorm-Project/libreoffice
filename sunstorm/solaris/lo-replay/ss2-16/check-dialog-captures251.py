@@ -295,8 +295,28 @@ if len(sys.argv)>3:
                 for i,other in enumerate(spans):
                     if i!=index:
                         reject(menus['pane'],frame,other)
+                if index==0:
+                    chooser=runpy.run_path(str(here/'exercise-chooser251.py'))
+                    locate=chooser['file_row']
+                    for key,y in [('open',85),('save',303),('save-as',324)]:
+                        assert locate(frame,spans[0],key,menus['pane'])==y
+                        area=(25,y-9,165,y+10)
+                        caption=frame.crop(area)
+                        changed=frame.copy()
+                        changed.paste((174,178,195),area)
+                        reject(locate,changed,spans[0],key,menus['pane'])
+                        changed.paste(caption,(25,181))
+                        assert locate(changed,spans[0],key,menus['pane'])==190
+                        changed.paste(caption,area)
+                        reject(locate,changed,spans[0],key,menus['pane'])
+                        disabled=caption.point(lambda p:93 if p==0 else p)
+                        changed=frame.copy()
+                        changed.paste(disabled,area)
+                        reject(locate,changed,spans[0],key,menus['pane'])
                 if index==1:
                     assert left==50
+                    for key in chooser['file_labels']:
+                        reject(chooser['file_row'],frame,spans[0],key,menus['pane'])
                     for shade in ((93,96,105),(220,222,229)):
                         broken=frame.copy()
                         for y in range(55,94):
@@ -304,6 +324,44 @@ if len(sys.argv)>3:
                                 if broken.getpixel((x,y))==shade:
                                     broken.putpixel((x,y),(174,178,195))
                         reject(menus['pane'],broken,spans[index])
+    # Simulated command records exercise the join only. Keep them outside
+    # the guest ledger. A toolbar command with the same URL cannot count.
+    import tempfile
+    verify_session=runpy.run_path(str(here/'exercise-session251.py'))['verify']
+    chooser=runpy.run_path(str(here/'exercise-chooser251.py'))
+    with tempfile.TemporaryDirectory() as work:
+        tmp=Path(work)
+        (tmp/'controls.jsonl').symlink_to((root/'controls.jsonl').resolve())
+        for app in menus['titles']:
+            folder=tmp/app/'front-panel'
+            folder.parent.mkdir()
+            folder.symlink_to((root/app/'front-panel').resolve())
+            out=tmp/app/'choosers/observations.jsonl'
+            out.parent.mkdir()
+            captured=list(map(json.loads,(root/app/'choosers/observations.jsonl').read_text().splitlines()))
+            events=list(captured)
+            source=f'modules/s{app}/menubar/menubar.xml'
+            for key,cmd in [('open',chooser['commands'][app]),('save','.uno:Save'),('save-as','.uno:SaveAs')]:
+                name='file-'+key
+                item,=[r for r in controls if r['control'].rsplit('#',1)[0]==source and
+                       r['parents']==['.uno:PickList'] and r['command']==cmd]
+                for suffix in ('','-cancel'):
+                    event,=[e for e in captured if e['case']==key+'1'+suffix]
+                    row=dict(event,case=name+suffix)
+                    if not suffix:
+                        row.update(control=item['control'],artifacts={name+'-menu.png':'mock'})
+                    events.append(row)
+            def verify_rows(rows):
+                out.write_text(''.join(json.dumps(r)+'\n' for r in rows))
+                verify_session(folder,app,'front-panel')
+            verify_rows(events)
+            reject(verify_rows,captured)
+            for i,wrong in [(-6,dict(control=captured[0]['control'])),(-5,dict(observed='changed')),
+                            (-4,dict(artifacts={})),(-2,dict(command='.uno:Save'))]:
+                bad=events.copy()
+                bad[i]=dict(events[i],**wrong)
+                reject(verify_rows,bad)
+    print('Verified File menu routes with simulated evidence, rejected toolbar substitutions')
     print('Checked all three main bars, captured Edit and Format panes and damaged or wrong targets')
 
 # A correct archive or a later repaint must never turn stale text into
@@ -450,6 +508,11 @@ if len(sys.argv)>3:
 
 if len(sys.argv)>4:
     sample=Path(sys.argv[4])
+    verify_format=runpy.run_path(str(here/'exercise-session251.py'))['verify_format']
+    for app,case in [('writer','format'),('writer','drag'),('writer','mnemonic'),('calc','format')]:
+        verify_format(sample/app/case,app,case)
+    # Build 751 predates the additional five Number Format commands.
+    reject(verify_format,sample/'calc/drag','calc','drag')
     clip=runpy.run_path(str(here/'exercise-clipboard251.py'))
     draw=runpy.run_path(str(here/'exercise-shapes251.py'))
     for rel in ('writer/clipboard-menu/copy1-menu','calc/clipboard-menu/copy1-menu',
@@ -463,6 +526,22 @@ if len(sys.argv)>4:
             assert tools['edit_row'](broken,'SelectAll')==248
             broken.paste(frame.crop((65,204,172,224)),(65,204))
             reject(tools['edit_row'],broken,'SelectAll')
+    if len(sys.argv)>5:
+        live=Path(sys.argv[5])/'calc/clipboard-menu'
+        with Image.open(live/'all-before.png') as empty, Image.open(live/'all-visible.png') as marked:
+            assert not clip['calc_data_selected'](empty)
+            assert clip['calc_data_selected'](marked) and not clip['selection_state']('calc',marked)
+            for pt in ((50,173),(10,174),(130,140),(50,186)):
+                broken=marked.copy()
+                broken.putpixel(pt,(255,255,255) if pt[1]!=186 else (204,204,204))
+                assert not clip['calc_data_selected'](broken)
+        with Image.open(sample/'calc/drag/drag-NumberFormatCurrency-312-cascade.png') as frame:
+            formats=runpy.run_path(str(here/'exercise-format-menu251.py'))
+            for cmd in formats['extended']['calc']['NumberFormatMenu']:
+                x,y=formats['leaf_point']('calc','NumberFormatMenu',cmd,frame)
+                broken=frame.copy()
+                broken.paste((174,178,195),(468,y-9,626,y+9))
+                reject(formats['leaf_point'],'calc','NumberFormatMenu',cmd,broken)
     for rel in ('cut1-selection','copy1-selection','restored2'):
         with Image.open(sample/'writer/clipboard-menu'/(rel+'.png')) as frame:
             assert not clip['selection_state']('writer',frame)

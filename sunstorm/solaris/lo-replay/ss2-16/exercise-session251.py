@@ -53,6 +53,43 @@ def plan(app):
     yield 'front-panel', 'front-panel', [app,'--workspace-three','--choosers']
 
 
+def verify_format(folder,app,case):
+    # Do not grant a whole group on the strength of the actions reached
+    # before an inadvertently shortened loop. Reconcile both passes.
+    menu=runpy.run_path(str(here/'exercise-format-menu251.py'))
+    fmt=menu['fmt']
+    toolbar=case=='format'
+    commands=fmt['plan'](app) if toolbar else menu['plan'](app,case=='drag')
+    extension='.'+extensions[app]
+    data=(folder/('saved'+extension)).read_bytes()
+    digest=sha256(data).hexdigest()
+    rows=fmt['effects'](app,data,commands=commands,
+                        extra=None if toolbar else menu['MenuFormatting'].extra_properties)
+    detail=json.loads((folder/'format.json').read_text())
+    if (detail['app']!=app or detail['sha256']!=digest or
+            detail['effects']!={str(i):effects for i,effects in rows.items()}):
+        raise ValueError('different saved formatting evidence')
+    events=[json.loads(line) for line in (folder/'observations.jsonl').read_text().splitlines()]
+    source=f'modules/s{app}/'+('toolbar/'+fmt['bars'][app]+'.xml' if toolbar else 'menubar/menubar.xml')
+    if len(events)!=len(rows):
+        raise ValueError('incomplete formatting sequence')
+    for event,(i,seen) in zip(events,rows.items()):
+        cmd=commands[i]
+        target=cmd if toolbar else menu['alias'].get(cmd,cmd)
+        name=('' if toolbar else case+'-')+cmd+'-'+str(301+i)
+        if (seen!=[cmd] or event['case']!=name or event['command']!='.uno:'+target or
+                event['app']!=app or event['package']!=detail['package'] or
+                event['control'].rsplit('#',1)[0]!=source or event['outcome']!='effect' or
+                event['observed']!=cmd or event['expected']!=cmd or
+                any(event['artifacts'].get(stage+extension)!=digest for stage in ('saved','returned'))):
+            raise ValueError(('unverified formatting event',name))
+        if not toolbar and any(name+suffix+'.png' not in event['artifacts']
+                               for suffix in ('-parent','-cascade')):
+            raise ValueError(('missing submenu frames',name))
+        if cmd=='NumberFormatStandard' and name+'-general.png' not in event['artifacts']:
+            raise ValueError('unverified General setup')
+
+
 def verify(folder, app, case):
     # Child exit status covers the semantic assertions. Require the
     # corresponding artifacts too. Individual credit stays in the ledger.
@@ -74,6 +111,25 @@ def verify(folder, app, case):
                 if verb=='save-as':
                     expected.append((name+'-open','effect'))
                 expected.extend(((name,'effect'),(name+'-cancel','cancelled')))
+        inventory=folder.parent.parent/'controls.jsonl'
+        entries=[json.loads(line) for line in inventory.read_text().splitlines()]
+        source=f'modules/s{app}/menubar/menubar.xml'
+        button,=[r['control'] for r in entries if r['control'].rsplit('#',1)[0]==
+                 'fps/ui/explorerfiledialog.ui' and r['kind']=='GtkButton' and r['detail']=='cancel']
+        command=runpy.run_path(str(here/'exercise-chooser251.py'))['commands'][app]
+        for key,cmd in [('open',command),('save','.uno:Save'),('save-as','.uno:SaveAs')]:
+            name='file-'+key
+            expected.extend(((name,'effect'),(name+'-cancel','cancelled')))
+            item,=[r for r in entries if r['control'].rsplit('#',1)[0]==source and
+                   r['parents']==['.uno:PickList'] and r['command']==cmd]
+            action,cancel=events[len(expected)-2:len(expected)]
+            verb='Open' if key=='open' else 'Save'
+            if (action['control']!=item['control'] or action['command']!=cmd or
+                    action['observed']!=verb+' chooser with Cancel' or action['expected']!=action['observed'] or
+                    name+'-menu.png' not in action['artifacts'] or
+                    cancel['control']!=button or
+                    cancel['expected']!=cancel['observed'] or cancel['observed']!='untitled '+restored['restored']):
+                raise ValueError('unverified File menu command or cancellation')
         if ([(e['case'],e['outcome']) for e in events]!=expected or
             any(e['app']!=app or e['package']!=restored['package'] for e in events)):
             raise ValueError('missing or inconsistent Open/Save chooser evidence')
@@ -108,6 +164,8 @@ def verify(folder, app, case):
             for i in (1,2):
                 need('rectangle'+str(i)+'-all','SelectAll','eight selection handles')
         elif case=='clipboard-menu':
+            if app=='calc':
+                need('data-area','SelectAll','selected A1:A2')
             need('all','SelectAll','selected entire fixture')
         if app=='calc':
             for start,end in ((2,3),(3,2)):
@@ -115,6 +173,8 @@ def verify(folder, app, case):
                     need(f'move-A{start}-'+cmd.lower(),cmd,'42 in A'+str(end))
             runpy.run_path(str(here/'exercise-clipboard251.py'))['Clipboard'].verify_saved(
                 app,(folder/'saved.ods').read_bytes())
+    if case in ('format','drag','mnemonic'):
+        verify_format(folder,app,case)
     if case=='files':
         result=json.loads((folder/'files.json').read_text())
         events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]

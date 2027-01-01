@@ -45,6 +45,17 @@ def duplicate_matches(before,after):
     return actual==expected.tobytes()
 
 
+def calc_data_selected(frame):
+    # SID_SELECTALL selects the current data area first when
+    # SelectRangeBeforeAll is enabled. The only used block is A1:A2.
+    if frame.size!=(1152,900):
+        raise ValueError('wrong Calc selection geometry')
+    return (all(frame.getpixel(p)==(0,0,0) for p in ((55,140),(10,158),(10,174))) and
+            all(frame.getpixel(p)==(174,178,195) for p in ((130,140),(10,190))) and
+            all(frame.getpixel((x,y))==(204,204,204) for x in (50,75) for y in (155,173)) and
+            all(frame.getpixel(p)==(255,255,255) for p in ((50,186),(150,155),(150,173))))
+
+
 def selection_state(app,frame):
     if frame.size!=(1152,900):
         raise ValueError('wrong selection geometry')
@@ -106,7 +117,22 @@ class Clipboard(docs['Documents']):
         return expected
 
     def all_content(self):
+        if self.app=='calc':
+            def data_area(before):
+                if calc_data_selected(before) or selection_state('calc',before):
+                    raise ValueError('data block already marked')
+                self.position(157,217)
+                deadline=time.monotonic()+10
+                while True:
+                    if calc_data_selected(self.editor('data-area-visible')):
+                        return 'selected A1:A2'
+                    if time.monotonic()>=deadline:
+                        raise ValueError('first selection did not mark A1:A2')
+                    time.sleep(.5)
+            self.edit_menu('SelectAll','data-area','selected A1:A2',data_area)
         def selected(before):
+            if self.app=='calc' and not calc_data_selected(before):
+                raise ValueError('lost A1:A2 before full sheet selection')
             if selection_state(self.app,before):
                 raise ValueError('selection already active')
             self.position(157,217)
@@ -120,7 +146,8 @@ class Clipboard(docs['Documents']):
                 time.sleep(.5)
         self.edit_menu('SelectAll','all','selected entire fixture',selected)
         self.keys('ctrl-end' if self.app=='writer' else 'ctrl-home')
-        if selection_state(self.app,self.editor('all-cleared')):
+        cleared=self.editor('all-cleared')
+        if selection_state(self.app,cleared) or (self.app=='calc' and calc_data_selected(cleared)):
             raise ValueError('selection did not collapse')
 
     def move_formula(self):

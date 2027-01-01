@@ -40,6 +40,10 @@ extended={app:dict(routes,FormatTextMenu=routes['FormatTextMenu']+tuple(extra)+
                    (('Strikeout',) if app=='calc' else ())) for app,routes in groups.items()}
 
 
+extended['calc']['NumberFormatMenu']+=('NumberFormatDecimal','NumberFormatTime',
+    'NumberFormatScientific','NumberFormatThousands','NumberFormatStandard')
+
+
 def plan(app,include_effects=False):
     routes=extended if include_effects else groups
     sequence=[cmd for group in routes[app].values() for cmd in group]
@@ -77,6 +81,11 @@ leaves={
     'SuperScript':(211,'7187f00ed106da594a060d775b315e1a9efb3fec713b7afe0ce7baf967fc74e8'),
     'SubScript':(234,'bb4b7ba904520b14308ea175cb0ec2fe60129cf8a96f4445ef3fae0bbd51e3ee'),
     'WrapText':(302,'67323537cfbbaf52bbbbbfe2b5315280193f65e90d63e9918997a77e15c1314a'),
+    'NumberFormatStandard':(112,'897bcc18501bae5141d0172ff56b4cae4d4f1889c2d66f72188ae4dddc433df4'),
+    'NumberFormatDecimal':(135,'87eb0616686970a62210c146c682fb3454f5e0b93b9d45cb79b87577390823dd'),
+    'NumberFormatTime':(227,'6b69ef99033176ad5cf074c903c4e4e6dc792368ffb93acc4abe375505d6b402'),
+    'NumberFormatScientific':(250,'701aa5462fafbf107e51a1601d56654c9a6e0512643d7a3b5d88eae7ff6f1f87'),
+    'NumberFormatThousands':(275,'6a7104289ff8d1d8a9e1ac1bc0b263732313f6092cea0fb1f4e8a9357820ae80'),
     'NumberFormatPercent':(158,'899f943d5cfe594366b69921d25fab0f5f5f36254075476b3ed5c60a95992bbb'),
     'NumberFormatCurrency':(181,'bf633f968969fbad4b9f060e0ffc066d0c2341e4aeb11c14f8fc52d4787d7e77'),
     'NumberFormatDate':(204,'0f1aa427cca40d654fae3289b3b7cc8680ea6e166cd1e8713f81a5189a291a74'),
@@ -114,6 +123,8 @@ def verify_numbers(folder,attempts,commands):
             with Image.open(folder/(name+'.png')) as image:
                 return number_ink(image,i)
         changed=ink(case+'-after')
+        if commands[i]=='NumberFormatStandard' and changed!=ink(case+'-general'):
+            raise ValueError(('General did not restore original digits',case))
         if (changed==ink(case+'-before') or changed!=ink('formatted')
                 or changed!=ink('restored')):
             raise ValueError(('inconsistent formatted cell before save or after reopen',case))
@@ -122,7 +133,12 @@ def verify_numbers(folder,attempts,commands):
 class MenuFormatting(fmt['Formatting']):
     gesture='click'
     include_effects=False
-    extra_properties=dict(extra,Strikeout=('style:text-line-through-style','solid'))
+    extra_properties=dict(extra,Strikeout=('style:text-line-through-style','solid'),
+        NumberFormatTime=('number:time-style','time'),
+        NumberFormatDecimal=('number:number-style','decimal'),
+        NumberFormatScientific=('number:number-style','scientific'),
+        NumberFormatThousands=('number:number-style','grouped'),
+        NumberFormatStandard=('number:number-style','general'))
 
     def probe_enabled(self):
         return self.gesture=='mnemonic' and os.environ.get('SST251_SESSION_INPUT')==str(self.vm)
@@ -179,7 +195,7 @@ class MenuFormatting(fmt['Formatting']):
 
     def routing_evidence(self,case):
         return tuple(case+suffix+'.png' for suffix in
-                     ('-target','-pressed','-parent-first','-parent','-cascade-first','-cascade','-armed','-initial')
+                     ('-general','-target','-pressed','-parent-first','-parent','-cascade-first','-cascade','-armed','-initial')
                      if (self.folder/(case+suffix+'.png')).is_file())
 
     def wait_for_pane(self,name,locate):
@@ -219,7 +235,13 @@ class MenuFormatting(fmt['Formatting']):
         if entry['parents']!=['.uno:FormatMenu','.uno:'+parent] or entry['kind']!='item':
             raise ValueError(('wrong Format route',entry))
         self.position(157,217)
+        if cmd=='NumberFormatStandard':
+            # Setup only. General itself must be chosen through the menu.
+            original=number_ink(self.editor(case+'-general'),i)
+            self.send('sendkey ctrl-shift-5',1)
         before=self.editor(case+'-before')
+        if cmd=='NumberFormatStandard' and number_ink(before,i)==original:
+            raise ValueError('General setup did not change the cell')
         attempts[i]=entry,case
         if tools['words'](before,(5,29,700,52)).split()[:5]!=['File','Edit','View','Insert','Format']:
             raise ValueError('unexpected menu headings')
