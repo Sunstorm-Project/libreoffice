@@ -14,6 +14,7 @@
 #include <sfx2/dispatch.hxx>
 #include <svl/ctloptions.hxx>
 #include <svl/intitem.hxx>
+#include <svl/itemset.hxx>
 #include <svl/stritem.hxx>
 #include <sfx2/sfxsids.hrc>
 #include <svl/srchitem.hxx>

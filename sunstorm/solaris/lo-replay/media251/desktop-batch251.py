@@ -403,8 +403,15 @@ def rebuild(src, build, commands, profile, out, units, jobs, private):
                     args.insert(1,f"-fmacro-prefix-map={root/'changed'}={src}")
                 if mode=='trial' and inventory[name][0] in xml['stems']:
                     args.insert(1,'-I'+str(root/'reader'))
-            with obj.with_suffix('.log').open('xb') as log:
-                subprocess.run(args,cwd=cwd,stdout=log,stderr=subprocess.STDOUT,check=True)
+            diagnostic=obj.with_suffix('.log')
+            try:
+                with diagnostic.open('xb') as log:
+                    subprocess.run(args,cwd=cwd,stdout=log,stderr=subprocess.STDOUT,check=True)
+            except subprocess.CalledProcessError:
+                # The disposable worker removes its logs when the batch exits.
+                lines=diagnostic.read_text(errors='replace').splitlines()[-60:]
+                print(mode,name,'\n'+'\n'.join(line[:450] for line in lines),file=sys.stderr,flush=True)
+                raise
             if mode=='trial' and inventory[name][0]+'.cxx'==dib['unit']:
                 dib['retain_placement'](obj)
             if (digest(obj)==digest(profile/name)) != (mode=='control'):
