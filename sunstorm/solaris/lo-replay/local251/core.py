@@ -19,7 +19,9 @@ providers = 'dbc74fc790125facefd1d3fbb4bae5ba74582212f0fdd98f36f227be76c3c212'
 def font_probe(kit_hash):
     # The standalone probe compiles native-columns251.inc directly.
     # Reproduced independently with the original compiler and source paths.
-    if kit_hash == '7099521e6529d5ee63b6881c4c2c50427965ab2ba2813245f3dda760c95bbd57':
+    if kit_hash in (
+            '7099521e6529d5ee63b6881c4c2c50427965ab2ba2813245f3dda760c95bbd57',
+            '038ee65da55bf3ade65c13860067363f3efd58d78ba156c9d69934ae47b86904'):
         return 'febba6f2b63cb07cf9269ed28de422fd741ea444352d7f5e00fe66ad30f14c17'
     return font
 

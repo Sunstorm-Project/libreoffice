@@ -11,9 +11,10 @@ static void forget_opening251(Widget pane) {
 }
 struct closed_menu251 { Widget pane; struct closed_menu251 *next; };
 static struct closed_menu251 *closed_menus251;
-static void forget_closed251(Widget pane,XtPointer data,XtPointer call) {
+/* Posting a previously closed pane cancels deferred row destruction.
+   It must retain the current opener until its release reaches Xt. */
+static void reuse_pane251(Widget pane) {
     struct closed_menu251 **pos=&closed_menus251;
-    forget_opening251(pane);
     while(*pos) {
         struct closed_menu251 *item=*pos;
         if(item->pane==pane) {
@@ -23,6 +24,10 @@ static void forget_closed251(Widget pane,XtPointer data,XtPointer call) {
         }
         pos=&item->next;
     }
+}
+static void forget_closed251(Widget pane,XtPointer data,XtPointer call) {
+    forget_opening251(pane);
+    reuse_pane251(pane);
 }
 static void queue_closed251(Widget pane,XtPointer data,XtPointer call) {
     struct closed_menu251 *item;

@@ -32802,3 +32802,28 @@ caret. The new driver samples Ctrl+End and Return during their existing
 delays and records both line interiors, the caret column, save and
 reopen frames. These are diagnostics independent of the OCR and ODF
 requirements. Offline replay and the simulated scheduler passed.
+
+## 757 grid build and 758 keyboard menu overlay
+
+The 751 Calc run passed eleven groups. The fourth Format keyboard
+sequence (Wrap Text) reached map, selection-returned, key-release and
+unmap before the parent pane could be verified. No activation followed.
+The 751 front-panel case then failed at Open recognition. The revised
+chooser locator reads both 751 Writer and Calc Open captures at (285,682).
+
+The actual XmNcascadingCallback invoked forget_closed251 during fill.
+That cleared opening_pane251 synchronously before the release handler
+could inspect it. The expanded check-panel-events251.py includes fill,
+retirement and reopening. It failed against f0af43a68 on the first
+post and passed under ASan and UBSan with the new callback. Reuse now
+cancels pending disposal only. Unmap and destruction still clear the
+opening gesture. The guest trace cannot establish which key was released
+or that this fix clears the intermittent guest failure.
+
+Kit 162 passed full SPARC build and review. All six native font probe
+inputs matched kit 161 and the same binary digest was required.
+The 758 incremental overlay comprises native-menu251.inc and native-panel.c.
+The rebuilt plugin SHA256 is
+00465d79b79d19e59be6e34e57be416a4a3696b17f7ccf800b0a02fa39aafc05.
+The four 3,261-file layouts matched 756 outside the plugin. Provider,
+ABI and all 35 host checks passed. Live 758 verification remains pending.

@@ -9,12 +9,18 @@ c=(here/'native-panel.c').read_text()
 cpp=(here/'native-panel.cxx').read_text()
 wake=cpp[cpp.index('static Timer *helpWake251;'):cpp.index('namespace {')]
 menu=(here/'native-menu251.inc').read_text()
-opening=menu[menu.index('static Widget opening_pane251;'):menu.index('struct closed_menu251 {')]
+opening=menu[menu.index('static Widget opening_pane251;'):menu.index('static void clear_entries251(')]
+populate=c[c.index('static void fill(Widget'):c.index('extern void native_cascade_wake251')]
 events=c[c.index('static void cascade_enter251('):c.index('int native_start(')]
 assert 'native_cascade_wake251(0);' in c[c.index('void native_stop('):]
 code=r'''
 #include <cassert>
 #include <cstddef>
+#include <cstdlib>
+#include <cstdio>
+using Cardinal=unsigned;
+#define XtFree free
+#define XtMalloc malloc
 using Widget=int*;
 using XtPointer=void*;
 using Boolean=int;
@@ -23,6 +29,9 @@ enum { QueuedAlready,KeyPress=2,KeyRelease,ButtonPress,NoSymbol=0,
        XK_Alt_L=50,XK_Alt_R,XK_Meta_L,XK_Meta_R };
 struct Key { unsigned keycode; KeySym symbol; };
 struct XEvent { int type; Key xkey; };
+using XmAnyCallbackStruct=struct Reason {XEvent *event;};
+static int menuProbe251=1;
+enum { ButtonRelease=5,LeaveNotify=8,FocusOut=10,XmNsubMenuId=5,XmNnumChildren=6 };
 static int queued;
 static XEvent head;
 static char stage;
@@ -39,7 +48,9 @@ static bool XtIsSensitive(Widget) {return sensitive;}
 static Widget XtParent(Widget w) {return w+1;}
 static int nodes[13];
 static void XtVaGetValues(Widget w,int resource,void *out,void*) {
-    if(resource==XmNrowColumnType) {assert(w==nodes+2);*(unsigned char*)out=type;}
+    if(resource==XmNsubMenuId) {assert(w==nodes+11);*(Widget*)out=nodes+12;}
+    else if(resource==XmNnumChildren) {assert(w==nodes+12);*(Cardinal*)out=0;}
+    else if(resource==XmNrowColumnType) {assert(w==nodes+2);*(unsigned char*)out=type;}
     else {assert(w==nodes+1 && resource==XmNmappingDelay);*(int*)out=delay;}
 }
 struct Timer {
@@ -56,7 +67,11 @@ static void XtAppProcessEvent(int,int mask) {
     pending&=~mask;
 }
 static void drain_menus251(){assert(busy);++drains;}
-''' +wake+opening+events+r'''
+static int populated;
+static void clear_entries251(Widget pane){assert(pane==nodes+12);}
+static void native_fill(void*,void* pane){assert(pane==nodes+12);++populated;}
+static void manage_entries251(Widget pane,Cardinal n){assert(pane==nodes+12 && n==0);}
+''' +wake+opening+populate+events+r'''
 static int native_pending_probe(){return native_pending(0,nullptr);}
 int main() {
     XEvent e{EnterNotify};
@@ -86,6 +101,9 @@ int main() {
     // Simulate both possible connections accepting the opening
     // gesture. No later mnemonic, click or timer may be lost.
     opening_pane251=nodes+12;opening_key251=21;opening_alt251=1;
+    // MenuBarSelect invokes fill synchronously before either release.
+    fill(nodes+11,nullptr,nullptr);
+    assert(populated==1 && opening_pane251==nodes+12);
     assert(!opening_release251());
     head={EnterNotify,{0,0}};queued=1;
     assert(!opening_release251() && queued==1 && head.type==EnterNotify);
@@ -103,7 +121,15 @@ int main() {
     head={KeyRelease,{21,0}};
     assert(!opening_release251() && queued);
     opening_pane251=nodes+12;opening_key251=21;
-    forget_opening251(nodes+10);assert(opening_pane251==nodes+12);
+    forget_closed251(nodes+10,nullptr,nullptr);assert(opening_pane251==nodes+12);
+    queue_closed251(nodes+12,nullptr,nullptr);
+    assert(!opening_pane251 && closed_menus251);
+    opening_pane251=nodes+12;
+    fill(nodes+11,nullptr,nullptr);
+    assert(populated==2 && !closed_menus251 && opening_pane251==nodes+12);
+    forget_closed251(nodes+12,nullptr,nullptr);
+    assert(!opening_pane251);
+    opening_pane251=nodes+12;
     forget_opening251(nodes+12);assert(!opening_release251() && queued);
     opening_pane251=nodes+12;head={ButtonPress,{0,0}};
     assert(!opening_release251() && queued && !opening_pane251);

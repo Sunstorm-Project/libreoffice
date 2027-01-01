@@ -92,7 +92,7 @@ static void fill(Widget w,XtPointer data,XtPointer unused) {
     Widget pane;
     Cardinal count;
     XtVaGetValues(w,XmNsubMenuId,&pane,NULL);
-    forget_closed251(pane,NULL,NULL);
+    reuse_pane251(pane);
     clear_entries251(pane);
     XtVaGetValues(pane,XmNnumChildren,&count,NULL);
     native_menu_stage251('F');
