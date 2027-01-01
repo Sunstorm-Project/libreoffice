@@ -22,7 +22,8 @@ units['sc'] += (reader,writer,grid['stem'])
 units['sw'] += tuple(tables['units'])
 typing = runpy.run_path(str(here/'writer-input251.py'))
 mail_entry = 'sw/source/uibase/app/apphdl'
-units['sw'] += (*typing['controls'],mail_entry)
+paint = runpy.run_path(str(here/'writer-paint251.py'))
+units['sw'] += (*typing['controls'],mail_entry,paint['stem'])
 properties = runpy.run_path(str(here/'export-properties251.py'))
 for stem in properties['controls']:
     units[stem.split('/')[0]] += (stem,)
@@ -38,7 +39,7 @@ fixed = Path('/tmp/import249.RoippDLr/fixed')
 def original(private, stem):
     if stem == grid['stem']:
         return models['lengths']/'trial'/(stem+'.o')
-    if stem in (typing['keyboard'],mail_entry):
+    if stem in (typing['keyboard'],mail_entry,paint['stem']):
         return models['settings']/'candidate4/objects'/(stem+'.o')
     if stem in typing['glossaries']:
         return Path('/tmp/check/workdir/CxxObject')/(stem+'.o')
@@ -93,7 +94,7 @@ def compile_editors(output, private):
             with target.open('x') as stream:
                 stream.write(text)
 
-    for adapter in (proofing,grid):
+    for adapter in (proofing,grid,paint):
         path = Path(adapter['stem']+'.cxx')
         (output/'changed'/path).parent.mkdir(parents=True,exist_ok=True)
         with (output/'changed'/path).open('x') as stream:
@@ -184,6 +185,8 @@ def compile_editors(output, private):
         hashes = [sha256(prior.read_bytes()).hexdigest()]
         if stem==mail_entry and hashes[0]!='85166665e539ded2768a167877013c4148dce296e30a5436eed666d92adeb55c':
             raise ValueError('review active Writer mail merge object')
+        if stem==paint['stem'] and hashes[0]!=paint['control']:
+            raise ValueError('review Writer edit window input')
         if stem==grid['stem'] and hashes[0]!=grid['control']:
             raise ValueError('review split Calc grid input')
         if stem in properties['controls'] and hashes[0]!=properties['controls'][stem]:
@@ -197,10 +200,10 @@ def compile_editors(output, private):
         for mode in ['control','trial']:
             new = output/mode/(stem+'.o')
             new.parent.mkdir(parents=True,exist_ok=True)
-            stock = stem in typing['controls'] or stem in (mail_entry,reader,item_reader,proofing['stem'],models['writer'],grid['stem'])
+            stock = stem in typing['controls'] or stem in (mail_entry,paint['stem'],reader,item_reader,proofing['stem'],models['writer'],grid['stem'])
             overlay = None if stock else private/'normal'
             flags = types['command'](table,src,build,None,unit,new,overlay)
-            if stem in (typing['keyboard'],mail_entry):
+            if stem in (typing['keyboard'],mail_entry,paint['stem']):
                 flags[1:1] = ['-I'+str(models['settings']/'candidate/sw/inc'),
                               '-I'+str((src/stem).parent)]
             if stem in models['inputs'] or stem==grid['stem']:
@@ -218,7 +221,7 @@ def compile_editors(output, private):
                 # Only the XML units use the inline cached-table visitors.
                 # Model sources also include the original header indirectly
                 # via sibling headers such as sc/inc/optuno.hxx.
-                if stem not in (grid['stem'],mail_entry) and stem not in models['inputs'] and stem not in typing['controls'] and stem not in properties['controls']:
+                if stem not in (grid['stem'],mail_entry,paint['stem']) and stem not in models['inputs'] and stem not in typing['controls'] and stem not in properties['controls']:
                     flags.insert(1,'-I'+str(changed/module/'inc'))
             subprocess.run(flags,check=True,cwd=src)
             hashes.append(sha256(new.read_bytes()).hexdigest())
