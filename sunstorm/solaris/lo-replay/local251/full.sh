@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MPL-2.0
 # Paths form part of the object and link receipts. Everything writable here
-# belongs to this invocation and is removed with the worker.
+# belongs to this invocation. The persistent worker clears its scratch volumes on exit.
 set -euo pipefail
 export PATH="/opt/cross/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
 exec 3>&1 >&2

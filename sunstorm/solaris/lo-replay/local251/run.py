@@ -75,7 +75,7 @@ def inputs(trace_clip=False):
         changed[name] = digest(p)
     files = [media/'provider-stage251.py',media/'check-suite-stage251.py',
              media/'check-panel-events251.py',media/'check-form251.py', *[here/n for n in
-             ('run.py','worker.sh','build.sh','compiler.py','stage.sh','full.sh','replay-core.sh','members','core.py')]]
+             ('run.py','worker.sh','worker-id.py','worker-paths.py','build.sh','compiler.py','stage.sh','full.sh','replay-core.sh','members','core.py')]]
     key = dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,
                tools={p.name:digest(p) for p in files})
     if trace_clip:

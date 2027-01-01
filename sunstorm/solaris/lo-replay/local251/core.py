@@ -13,7 +13,6 @@ here = Path(__file__).resolve().parent
 suite = runpy.run_path(str(here.parent/'media251/suite-batch251.py'))
 digest = suite['digest']
 font = '60b9f1ba64f8d52e5050d8e089938595c14bed51de03597ca568d1e5ef79d631'
-providers = 'dbc74fc790125facefd1d3fbb4bae5ba74582212f0fdd98f36f227be76c3c212'
 
 
 def font_probe(kit_hash):
@@ -88,8 +87,12 @@ def compare(tmp, reference, kit_hash):
         raise ValueError('different native font check')
     bundle = result/'providers/bundle'
     files = suite['manifest'](bundle)
-    if sha256(files.encode()).hexdigest() != providers:
-        raise ValueError('different providers')
+    # The provider addresses belong to one specific desktop. Use the
+    # same reviewed tuple as installation, including the object receipt.
+    providers = runpy.run_path(str(here.parent/'media251/provider-stage251.py'))
+    desktop = (kit_hash, digest(tmp/'received/desktop/objects.tsv'),
+               digest(tmp/'received/editors/desktop/trial/soffice.bin'))
+    providers['check_pair'](desktop,sha256(files.encode()).hexdigest())
     print(len(new), 'suite files and',len(files.splitlines()),'provider files match the archived build',flush=True)
     return bundle
 

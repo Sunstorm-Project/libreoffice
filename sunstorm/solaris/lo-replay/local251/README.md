@@ -1,9 +1,31 @@
 # Local SS2 development runner
 
 Run from the local port checkout on the Mac. Keep Codex, the repository, APFS
-package clones and native QEMU there. OrbStack runs a short-lived Linux worker.
-No Mac directory is mounted in either worker. Both use the pinned Linux image
-and SDK without networking.
+package clones and native QEMU there. OrbStack keeps one Linux compiler worker, `sst-lo-worker251`. Builds
+upload requests to that running container using `docker exec -i`. The Mac
+checkout stays outside the container. No network or Mac directory mounts
+are needed. The runner verifies the image, volume layout and running state
+before sending the archive. It never creates or starts a container.
+After a deliberate shutdown, start the same worker with
+`docker start sst-lo-worker251` before requesting a build.
+
+The container serializes full, placement, verification and incremental
+requests with one nonblocking lock on the build cache. The lock covers
+upload extraction through cleanup. A busy worker returns 75. A missing
+or incompatible worker is an error. The two anonymous volumes at `/tmp`
+and `/out` are dedicated to this worker. Their contents are cleared before
+and after each build, including after a failed request. Never store user
+data there. The immutable inputs, compiler cache and stage library survive.
+
+For workstation recovery, preserve this container and its named volumes.
+The worker uses the image and baseline digests checked in `worker-id.py`,
+the label `sunstorm.lo=worker251-v1`, a read-only root, no network,
+an init process and `sleep infinity`. The seed volume is mounted read-only
+at `/seed` and its src and opt subdirectories at `/src` and `/opt`.
+The SDK and supplemental inputs are read-only at `/sdk` and `/inputs`.
+Mount the cache and stage volumes at `/build` and `/stage` respectively.
+Use dedicated anonymous volumes with volume-nocopy for both scratch paths.
+Reprovisioning is a separate operator decision outside the build commands.
 
 ```sh
 cd ~/development/sunstorm/work/lo-solaris-dev/sunstorm/solaris/lo-replay
@@ -214,7 +236,7 @@ archive remain immutable. The package receipt records the overlay separately.
 The incremental worker receives the sealed media recipes, icons and selected overlay through
 stdin. The compiler cache keys each of six objects on the baseline, command,
 working directory and preprocessed source. The worker returns only the plugin
-and checksum. All four package variants must match their approved 767 manifests outside
+and checksum. All four package variants must match their approved 771 manifests outside
 the native plugin. A repeat invocation validates the package contents before reuse.
 A mismatch stops the run. Use `--rebuild` to regenerate damaged local output
 after diagnosing the cause.
@@ -229,18 +251,19 @@ after diagnosing the cause.
   its `overlay.tar` as the second argument to `lo-replay/replay.sh`.
   All these inputs remain local and outside Git.
 * Keep `work/lo-runs/assembly/{build508,plain508}`, `work/lo-runs/prngd-trial`,
-  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746, 747, 748, 749, 750, 752, 754, 756, 757, 760 and 767
+  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746, 747, 748, 749, 750, 752, 754, 756, 757, 760, 767 and 771
   transfers, provider bundles and font probes, the 747, 748, 750 and 766 placement inputs
-  and kits 151, 153, 154, 156, 157, 159, 161, 162, 163 and 165 under `work/lo-assembly`, the full UI source in
+  and kits 151, 153, 154, 156, 157, 159, 161, 162, 163, 165 and 166 under `work/lo-assembly`, the full UI source in
   `repos/libreoffice` and the private QEMU lab in `work/ss2-lab`.
   The login helper and firmware stay outside Git.
 * Docker keeps the baseline, SDK, one object cache and a staging volume.
-  The incremental worker writes to the object and staging caches. The full
-  worker uses disposable volumes and checks for 24 GiB of free space.
+  Incremental uploads reuse the object and staging caches. Full builds
+  use private scratch space in the same container. The full replay
+  command checks for 24 GiB of free space.
   Protect `sst-lo-baseline-743`, `sst-lo-inputs-743` and
   `sst-lo-1215-sdk-bccdc4` from pruning. The supplemental volume holds 1,462
   inputs including dereferenced UNO controls and the preview hint. Each
-  full worker checks its manifest before use. The old `seed.sh` describes
+  full build checks its manifest before use. The old `seed.sh` describes
   the original baseline migration only and needs the retired compiler.
   Copy the three named volumes and the pinned image when moving hosts.
 * `work/lo-runs/local251` holds the lock, current package, receipt, stage log

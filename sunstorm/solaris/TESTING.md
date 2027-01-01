@@ -33107,3 +33107,23 @@ also requires a complete 17-pixel second-line caret before Save.
 The archived control passes and deleting any one row fails. Capture
 replay, lifecycle simulation and 38 host checks passed. These changes
 require a new emulated run.
+
+### Permanent compiler worker, 773–778
+
+The host now uploads the incremental and full requests to one running
+sst-lo-worker251 container. No build path creates, starts or removes it.
+The baseline verification, private plugin link and full suite replay ran
+on the same container ID and start time. The diagnostic plugin matched
+771. Full replay matched all 75 archived suite files, the native font
+probe and 32 provider files. Scratch volumes were empty after success
+and after a failed link. Concurrent verification returned 75 under lock.
+The validator rejected stopped, writable-root, privileged, networked,
+auto-remove, unlabelled and incomplete mount configurations.
+
+Preserve the archived configuration and editor input names. Resolving a
+directory link through /seed previously changed object identities, including
+the linker script's initializer and Calc hint. The trusted profile stays
+an intact read-only subtree. Reuse the installation provider check in
+core replay. The older single provider hash rejected the reviewed 771
+link. Changing the kit, desktop object receipt, executable or provider
+manifest independently fails the paired check.
