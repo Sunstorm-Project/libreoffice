@@ -166,23 +166,24 @@ struct MenuVisibility251 : Menu {
 using BarChanges251=std::vector<std::pair<OUString,bool>>;
 namespace framework {
     SAL_DLLPRIVATE bool hasBarChanges251();
-    SAL_DLLPRIVATE void snapshotBars251(css::frame::XFrame*,BarChanges251&);
+    SAL_DLLPRIVATE bool snapshotBars251(css::frame::XFrame*,BarChanges251&);
 }
 static void native251(MenuBarWindow *w, MenuBar *bar) {
-    using Hook=int(*)(void*,MenuBar*,unsigned long,int,int,int,bool(*)(const Menu*,sal_uInt16),ToolbarSource251,ListenTools251,const BarChanges251&,EntryAction251);
+    using Hook=int(*)(void*,MenuBar*,unsigned long,int,int,int,bool(*)(const Menu*,sal_uInt16),ToolbarSource251,ListenTools251,const BarChanges251&,EntryAction251,bool);
     static void *module=dlopen("libvclplug_genlo.so",RTLD_LAZY);
     static Hook fn=module ? reinterpret_cast<Hook>(dlsym(module,"sst251_ui_v4")) : nullptr;
     if (!fn) { fprintf(stderr,"missing sst251_ui_v4\\n"); return; }
-    if (!bar) { fn(w,nullptr,0,0,0,0,nullptr,toolbarSource251,listenTools251,{},entryAction251); return; }
+    if (!bar) { fn(w,nullptr,0,0,0,0,nullptr,toolbarSource251,listenTools251,{},entryAction251,false); return; }
     auto *sys=w->GetSystemData();
     if (!sys) { fprintf(stderr,"Motif: missing menu bar X11 system data\\n"); return; }
     auto p=w->OutputToScreenPixel(Point(0,0));
     BarChanges251 bars;
+    bool focusFind=false;
     if(framework::hasBarChanges251()) {
         auto frame=toolbarSource251(w,nullptr);
-        if(frame.is()) framework::snapshotBars251(frame.get(),bars);
+        if(frame.is()) focusFind=framework::snapshotBars251(frame.get(),bars);
     }
-    int height=fn(w,bar,sys->GetWindowHandle(w->ImplGetFrame()),p.X(),p.Y(),w->GetOutputSizePixel().Width(),MenuVisibility251::visible,toolbarSource251,listenTools251,bars,entryAction251);
+    int height=fn(w,bar,sys->GetWindowHandle(w->ImplGetFrame()),p.X(),p.Y(),w->GetOutputSizePixel().Width(),MenuVisibility251::visible,toolbarSource251,listenTools251,bars,entryAction251,focusFind);
     if (height<=0 && w->GetOutputSizePixel().Width()>0 && bar->GetItemCount())
         fprintf(stderr,"Motif: cannot create menu bar and toolbars\\n");
     if (height>0 && height!=w->GetOutputSizePixel().Height()) {

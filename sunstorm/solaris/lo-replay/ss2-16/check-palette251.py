@@ -66,6 +66,8 @@ static void get(Widget w,const char** out,...) { *out=w->value; }
 static void get(Widget w,Position* x,int,Position* y,int,Dimension* h,...) {
     assert(w==&anchor); *x=42; *y=53; *h=14;
 }
+#define False 0
+#define XtSetSensitive(w,b) assert(!(b))
 #define XmNy 0
 #define XmNheight 0
 static int native_context251(Widget w,int x,int y,void *pick,void (*fill)(void*,void*)) {
@@ -98,6 +100,11 @@ static void exercise(const Tool251 *tools,const OUString& command) {
     assert(!*rows);
 }
 int main() {
+    // A disabled action keeps its title but must never get an activation callback.
+    const char* inactive=nullptr;
+    choice=-1;
+    assert(native_palette251(&anchor,"!save\000Save\000|copy\000Copy\000",&inactive)==0);
+    assert(!inactive && nodes.size()==3 && !nodes[0].callback && !nodes[1].callback && nodes[2].callback);
     assert(!palette251(swriterTools,u".uno:RowOperations"));
     assert(!palette251(scalcTools,u".uno:OptimizeTable"));
     assert(!palette251(sdrawTools,u".uno:BasicShapes.rectangle"));

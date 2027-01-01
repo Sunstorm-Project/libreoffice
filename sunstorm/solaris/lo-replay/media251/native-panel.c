@@ -14,6 +14,7 @@
 #include <Xm/BulletinB.h>
 #include "wrap251.h"
 #include <X11/Shell.h>
+#include <X11/keysym.h>
 #include <stdio.h>
 static Display *display;
 #include "icon-pixmap251.h"
@@ -408,6 +409,12 @@ static void submit_tool251(Widget w,XtPointer command,XtPointer data) {
     if(t && !search_tool251(t,(const char*)command,data))
         entry_submit251(t,w,(const char*)command,0);
 }
+static void find_key251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
+    struct toolbar251 *t=(struct toolbar251*)data;
+    if(event->type!=KeyPress || XLookupKeysym(&event->xkey,0)!=XK_Escape) return;
+    *dispatch=False;
+    native_command251(t->owner,".uno:ExitSearch",w);
+}
 static void focus_tool251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch) {
     if(event->type==ButtonPress && XtIsRealized(w))
         XSetInputFocus(display,XtWindow(w),RevertToParent,event->xbutton.time);
@@ -426,7 +433,10 @@ void *native_named_tool251(void *handle,const char *label,int boundary,const cha
         w=XtVaCreateWidget(search?"findText":"numeric",xmTextFieldWidgetClass,t->parent,
             XmNuserData,(XtPointer)(long)boundary,XmNcolumns,search?20:record?10:5,
             XmNmaxLength,search?65535:record?10:5,XmNmarginHeight,1,XmNhighlightThickness,1,NULL);
-        if(search) t->search=w;
+        if(search) {
+            t->search=w;
+            XtInsertEventHandler(w,KeyPressMask,False,find_key251,t,XtListHead);
+        }
         XtAddCallback(w,XmNactivateCallback,submit_tool251,(XtPointer)command);
         XtAddEventHandler(w,ButtonPressMask,False,focus_tool251,NULL);
         return w;
@@ -507,8 +517,21 @@ void native_rebind_find251(Widget oldBoard,Widget newBoard,Window parent) {
             return;
         }
     }
-    if(oldBoard && now->search && XtIsRealized(now->search))
+    if(old && old->search && now->search && XtIsRealized(now->search))
         XSetInputFocus(display,XtWindow(now->search),RevertToParent,CurrentTime);
+}
+__attribute__((visibility("hidden")))
+int native_focus_find251(Widget board,const char *selection) {
+    struct toolbar251 *t=NULL;
+    XWindowAttributes attrs;
+    XtVaGetValues(board,XmNuserData,&t,NULL);
+    if(!t || !t->search || !XtIsRealized(t->search) ||
+       !XGetWindowAttributes(display,XtWindow(t->search),&attrs) || attrs.map_state!=IsViewable)
+        return 0;
+    if(selection && *selection) XmTextFieldSetString(t->search,(char*)selection);
+    XSetInputFocus(display,XtWindow(t->search),RevertToParent,CurrentTime);
+    XmTextFieldSetSelection(t->search,0,XmTextFieldGetLastPosition(t->search),XtLastTimestampProcessed(display));
+    return 1;
 }
 int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget menu,Widget tools) {
     struct toolbar_layout251 layout;
@@ -638,6 +661,19 @@ int native_context251(Window parent,int x,int y,void *menu,void (*populate)(void
     XtDestroyWidget(shell);
     return closed?0:-1;
 }
+/* Snapshot the location before activating the File menu. Opening a
+   controller can change the toolbar, retiring the original Xt widget. */
+__attribute__((visibility("hidden")))
+unsigned long native_tool_anchor251(void *anchor,int *x,int *y) {
+    Widget w=(Widget)anchor;
+    Position left=0,top=0;
+    Dimension height=0;
+    if(!w || !XtIsRealized(XtParent(w))) return 0;
+    XtVaGetValues(w,XmNx,&left,XmNy,&top,XmNheight,&height,NULL);
+    *x=left;
+    *y=top+height;
+    return XtWindow(XtParent(w));
+}
 /* Toolbar controllers use the same posting and cancellation lifecycle
    as context menus. A selection is a pointer into immutable panel data.
    Do not dispatch inside Xt or keep a pointer to a toolbar after unmap. */
@@ -667,7 +703,8 @@ static void populate_tools251(void *data,void *target) {
         button=XtVaCreateWidget("toolChoice",xmPushButtonGadgetClass,pane,
             XmNlabelString,text,XmNuserData,(XtPointer)row,NULL);
         XmStringFree(text);
-        XtAddCallback(button,XmNactivateCallback,pick_tool251,(XtPointer)pick);
+        if(*row=='!') XtSetSensitive(button,False);
+        else XtAddCallback(button,XmNactivateCallback,pick_tool251,(XtPointer)pick);
         ++count;
         row=label+strlen(label)+1;
     }

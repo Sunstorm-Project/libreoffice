@@ -79,6 +79,36 @@ for menus in PRESETS.values():
             ['0','10 mm','25 mm','50 mm','100 mm','0.5 in','1 in','2 in','4 in','Infinity','Custom...'])],
     })
 
+# Preserve one-click toggles and use a separate arrow for style choices.
+STYLE_SPLIT = {'Underline','DefaultBullet','DefaultNumbering'}
+for module,menus in PRESETS.items():
+    menus['SaveAsMenu'] = [('SaveAs','Save As...'),('ExportTo','Export...'),
+                           ('SaveACopy','Save a Copy...'),('SaveAsTemplate','Save as Template...'),
+                           ('SaveAsRemote','Save Remote...')]
+    menus['Underline'] = [('@underline'+str(i),name) for i,name in enumerate((
+        'None','Single','Double','Bold','Dotted','Bold Dotted','Dash','Long Dash',
+        'Dash Dot','Dash Dot Dot','Wave'))]+[('FontEffectsDialog','More Options...')]
+    if module!='scalc':
+        for action in ('DefaultBullet','DefaultNumbering'):
+            menus[action]=[('@list'+str(i),'Preset '+str(i)) for i in range(1,9)]
+            if action=='DefaultBullet' and module=='swriter':
+                # The menu can skip this leading row without copying the
+                # rest when Writer has no document-specific symbols.
+                menus[action].insert(0,('@documentBullets','Document Bullets...'))
+            menus[action].append(('@customList','Customize...'))
+PRESETS['sdraw']['InsertTable']=PRESETS['swriter']['InsertTable']
+PRESETS['swriter']['ShowMultiplePages']=[
+    ('@table'+str(c)+'x'+str(r),f'{c} columns by {r} rows')
+    for c,r in ((1,1),(2,1),(3,1),(2,2),(3,2),(3,3),(4,4))]+[
+    ('ShowMultiplePages','More Pages...')]
+for action in ('InsertSection','InsertFrameInteract'):
+    PRESETS['swriter'][action]=[('@columns'+str(n),str(n)+(' column' if n==1 else ' columns'))
+                                for n in range(1,7)]
+    if action=='InsertSection':
+        PRESETS['swriter'][action].append(('InsertSection','Insert Section...'))
+    else:
+        PRESETS['swriter'][action].append(('InsertFrame','Frame Properties...'))
+
 SHARED_SHAPES = ('SymbolShapes ArrowShapes FlowChartShapes CalloutShapes StarShapes '
                  'ArrowsToolbox LineToolbox ConnectorToolbox ObjectAlign ')
 SHARED_ART = 'FontworkShapeType GraphicFilterToolbox'
@@ -120,12 +150,18 @@ def records(path, labels):
 
 
 def preset_records(module,button):
-    return [(cmd if cmd.startswith('@') else '.uno:'+cmd)+'\0'+label+'\0'
+    return [('|' if button=='SaveAsMenu' and cmd=='SaveAsRemote' else '')+
+            (cmd if cmd.startswith('@') else '.uno:'+cmd)+'\0'+label+'\0'
             for cmd,label in PRESETS[module][button]]
 
 
 def generate(cfg, source, bars):
     ui = source/'officecfg/registry/data/org/openoffice/Office/UI'
+    save=(source/'framework/source/uielement/resourcemenucontroller.cxx').read_text()
+    save=save.split('void SaveAsMenuController::impl_setPopupMenu(',1)[1].split('\n}',1)[0]
+    if re.findall(r'InsertItem\(m_xPopupMenu, u"\.uno:(\w+)"',save)!=[
+            command for command,_ in PRESETS['swriter']['SaveAsMenu']]:
+        raise ValueError('review Save As menu commands')
     controllers = [properties(node) for node in ET.parse(ui/'Controller.xcu').iter('node')]
     lines = ['// Begin generated palette records (palette251.py)',
              'static const char* palette251(const Tool251* tools,const OUString& url) {']
@@ -143,6 +179,8 @@ def generate(cfg, source, bars):
             if bar.stem not in bars[module]:
                 visible.update(item.attrib[HREF] for item in ET.parse(bar).getroot()
                                if item.tag==TOOL+'toolbaritem' and item.get(TOOL+'visible')!='false')
+        if '.uno:Save' in visible:
+            visible.add('.uno:SaveAsMenu')
         if module=='swriter':
             for action,menu in SPLIT.items():
                 if '.uno:'+action not in visible or not any(
@@ -207,7 +245,8 @@ def link_controls(rows, data, binary):
         path = row['control'].split('#')[0]
         if row['kind']=='XmArrowButton' and row['detail']=='split':
             owners.setdefault((path.split('/')[1],row['command']),[]).append(row['control'])
-        if row['area']=='toolbar' and row['detail'] in ('native','other'):
+        if (row['area']=='toolbar' and row['detail'] in ('native','other') and
+                row['command'].removeprefix('.uno:') not in STYLE_SPLIT):
             owners.setdefault((path.split('/')[1],row['command']),[]).append(row['control'])
         if row['kind']=='XmPushButtonGadget' or (row['area']=='toolbar' and row['detail']=='other') or (
                 row['area']=='popupmenu' and row['kind']=='item'):

@@ -16,6 +16,10 @@
 #include <comphelper/dispatchcommand.hxx>
 #include <com/sun/star/beans/PropertyValue.hpp>
 #include <com/sun/star/frame/XDispatchResultListener.hpp>
+#include <com/sun/star/frame/XLayoutManager.hpp>
+#include <com/sun/star/text/XTextViewCursorSupplier.hpp>
+#include <com/sun/star/text/XTextRange.hpp>
+#include <com/sun/star/container/XIndexAccess.hpp>
 #include <com/sun/star/uno/Exception.hpp>
 #include "toolbar251.hxx"
 #include "extra-tools251.hxx"
@@ -30,6 +34,8 @@ __attribute__((visibility("hidden")))
 void* native_tools251(void*,void*);
 __attribute__((visibility("hidden")))
 int native_palette251(void*,const char*,const char**);
+__attribute__((visibility("hidden")))
+unsigned long native_tool_anchor251(void*,int*,int*);
 void* native_tool(void*,const char*,int,int,const char*,int);
 __attribute__((visibility("hidden")))
 void* native_extra_tool251(void*,const char*,int,const unsigned char*,const char*,int);
@@ -37,6 +43,8 @@ __attribute__((visibility("hidden")))
 void* native_named_tool251(void*,const char*,int,const char*,int);
 __attribute__((visibility("hidden")))
 void native_rebind_find251(void*,void*,unsigned long);
+__attribute__((visibility("hidden")))
+int native_focus_find251(void*,const char*);
 void native_tool_state251(void*,int,int);
 __attribute__((visibility("hidden")))
 void native_field_state251(void*,int,const char*);
@@ -136,7 +144,7 @@ static Watch251 watchTool251(const char* command) {
         "MirrorHorz","MirrorVert","SplitCell","MergeCells","TransformDialog"
     };
     static constexpr std::string_view toggles[]={
-        "TrackChanges","ShowTrackedChanges","MailMergeExcludeEntry",
+        "TrackChanges","ShowTrackedChanges","MailMergeExcludeEntry","DefaultBullet","DefaultNumbering",
         "Bold","Italic","Underline","Strikeout","SuperScript","SubScript",
         "ControlCodes","WrapText","ToggleMergeCells","FreezePanes","SplitWindow",
         "StartPara","EndPara","CenterPara","JustifyPara","AlignLeft","AlignRight",
@@ -153,6 +161,19 @@ using Visible251=bool(*)(const Menu*,sal_uInt16);
 Visible251 visible251=nullptr;
 struct Context251 {Menu* root;VclPtr<Menu>* selected;sal_uInt16 id;};
 Context251 *context251=nullptr;
+// Xt may call back into UNO while posting or populating a submenu. Never
+// leave the address of a stack selection behind on an exceptional exit.
+struct MenuContextScope251 {
+    Visible251 saved=visible251;
+    MenuContextScope251(Context251& state,Visible251 check) {
+        visible251=check;
+        context251=&state;
+    }
+    ~MenuContextScope251() {
+        context251=nullptr;
+        visible251=saved;
+    }
+};
 // XmStringCreateLocalized consumes locale bytes. Transliterate display
 // punctuation only when the active desktop encoding cannot represent it.
 static OString menuText251(const OUString& text) {
@@ -239,15 +260,11 @@ extern "C" __attribute__((visibility("default")))
 int sst251_context_v1(PopupMenu *root,unsigned long parent,int x,int y,Visible251 check,VclPtr<Menu>* selected) {
     if(!root || !parent || !check || !selected || context251 || !native_register()) return -1;
     Context251 state{root,selected,0};
-    auto old=visible251;
-    visible251=check;
-    context251=&state;
+    MenuContextScope251 scope(state,check);
     int rc=native_context251(parent,x,y,root,[](void* ptr,void* pane){
         auto* menu=static_cast<PopupMenu*>(ptr);
         populate(menu,menu,pane);
     });
-    context251=nullptr;
-    visible251=old;
     return rc<0?-1:state.id;
 }
 extern "C" void native_free(void *ptr) {static_cast<Binding*>(ptr)->block->release();}
@@ -290,6 +307,56 @@ int native_entry251(void *ptr,const char* command,const char* text,unsigned flag
     }
     return 0;
 }
+namespace {
+VclPtr<PopupMenu> toolbarMenu251(Menu* owner,const OUString& command) {
+    if(!owner || owner->isDisposed()) return {};
+    for(sal_uInt16 i=0;i<owner->GetItemCount();++i) {
+        const auto* item=owner->GetItemList()->GetDataFromPos(i);
+        if(item && item->aCommandStr==command && item->bEnabled && visible251(owner,i))
+            return owner->GetPopupMenu(item->nId);
+    }
+    return {};
+}
+struct ToolbarMenuScope251 {
+    VclPtr<Menu> root;
+    VclPtr<PopupMenu> menu;
+    ToolbarMenuScope251(Menu* bar,Menu* parent,const OUString& command)
+        : root(bar),menu(toolbarMenu251(parent,command)) {
+        if(menu && !menu->isDisposed()) root->HandleMenuActivateEvent(menu);
+    }
+    ~ToolbarMenuScope251() {
+        if(menu && !menu->isDisposed() && !root->isDisposed()) root->HandleMenuDeActivateEvent(menu);
+    }
+};
+bool recentDocuments251(const ToolbarTarget251& target,void* anchor) {
+    if(context251 || !visible251) return false;
+    int x=0,y=0;
+    auto parent=native_tool_anchor251(anchor,&x,&y);
+    if(!parent) return false;
+    // Borrow the actual menu controller, including its disabled rows,
+    // clear-list command, per-document trust checks and recent-file URLs.
+    ToolbarMenuScope251 file(target.root,target.root,u".uno:PickList"_ustr);
+    if(!target.current() || !file.menu || file.menu->isDisposed()) return false;
+    ToolbarMenuScope251 recent(target.root,file.menu,u".uno:RecentFileList"_ustr);
+    if(!target.current() || !recent.menu || recent.menu->isDisposed()) return false;
+    VclPtr<Menu> selected;
+    Context251 state{target.root,&selected,0};
+    int result;
+    {
+        MenuContextScope251 scope(state,visible251);
+        result=native_context251(parent,x,y,&recent,[](void* data,void* pane) {
+            auto& current=*static_cast<ToolbarMenuScope251*>(data);
+            populate(current.root,current.menu,pane);
+        });
+    }
+    if(result<0) return false;
+    if(!state.id) return true;
+    if(!target.current() || !selected || selected->isDisposed() || !selected->IsItemEnabled(state.id))
+        return false;
+    target.root->HandleMenuCommandEvent(selected,state.id);
+    return true;
+}
+}
 extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
     // Dispatch may destroy the shell and release the toolbar's owner.
     // Trace the attempt separately from any observed document change.
@@ -298,6 +365,8 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
     auto root=*static_cast<VclPtr<Menu>*>(ptr);
     if(root->isDisposed() || (context251 && root.get()==context251->root)) return;
     try {
+        bool secondary=*command=='@';
+        if(secondary) ++command;
         auto url=OUString::createFromAscii(command);
         const Tool251* tools=nullptr;
         for(const auto& panel:panels)
@@ -306,6 +375,38 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
         ToolbarTarget251 target(root.get());
         if(!target.current()) {
             fprintf(stderr,"No owning document for toolbar %s\n",command);
+            return;
+        }
+        if(url==u".uno:ExitSearch") {
+            css::uno::Reference<css::beans::XPropertySet> properties(target.frame,css::uno::UNO_QUERY_THROW);
+            css::uno::Reference<css::frame::XLayoutManager> manager;
+            if(!(properties->getPropertyValue(u"LayoutManager"_ustr)>>=manager) || !manager.is() ||
+               !target.current()) {
+                fprintf(stderr,"Motif: cannot resolve Find toolbar owner\n");
+                return;
+            }
+            auto component=target.frame->getComponentWindow();
+            auto resource=u"private:resource/toolbar/findbar"_ustr;
+            manager->hideElement(resource);
+            manager->destroyElement(resource);
+            if(component.is() && !target.root->isDisposed() && target.frame->getController()==target.controller)
+                component->setFocus();
+            return;
+        }
+        if(url==u".uno:CharmapControl") {
+            if(!symbolChoice251(target,anchor))
+                fprintf(stderr,"Motif: cannot insert special character\n");
+            return;
+        }
+        if(url==u".uno:RecentFileList") {
+            if(!recentDocuments251(target,anchor))
+                fprintf(stderr,"Motif: cannot open recent documents for the current frame\n");
+            return;
+        }
+        if(url==u".uno:GetUndoStrings" || url==u".uno:GetRedoStrings") {
+            HistoryChoice251 list;
+            if(!list.run(target,url==u".uno:GetUndoStrings"))
+                fprintf(stderr,"Motif: history changed or unavailable for %s\n",command);
             return;
         }
         if(url==u".uno:AVMediaToolBox") {
@@ -337,8 +438,11 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
         // The Insert toolbar can open both the field menu and the table
         // picker. A leaf with the same URL as its parent executes directly.
         // Detect nontrivial cycles before posting another native menu.
+        std::vector<char> saveOptions;
         const char* visited[8]={};
         for(unsigned depth=0;;++depth) {
+            if(!depth && !secondary && (url==u".uno:Underline" || url==u".uno:DefaultBullet" ||
+                                       url==u".uno:DefaultNumbering")) break;
             const char* records=palette251(tools,url);
             if(!records) break;
             if(depth==std::size(visited) ||
@@ -347,6 +451,36 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
                 return;
             }
             visited[depth]=records;
+            if(url==u".uno:SaveAsMenu") {
+                for(auto* row=records;*row;) {
+                    if(*row=='|') {saveOptions.push_back('|');++row;}
+                    LineCatalog251 query{};
+                    query.kind=LineCatalog251::Kind::Enabled;
+                    query.selected=OUString::createFromAscii(row);
+                    bool enabled=false;
+                    if(!target.current(&query) || !(query.value>>=enabled)) {
+                        fprintf(stderr,"Motif: missing Save As state for %s\n",row);
+                        return;
+                    }
+                    if(!enabled) saveOptions.push_back('!');
+                    const char* label=row+std::strlen(row)+1;
+                    const char* end=label+std::strlen(label)+1;
+                    saveOptions.insert(saveOptions.end(),row,end);
+                    row=end;
+                }
+                saveOptions.push_back(0);
+                records=saveOptions.data();
+            }
+            css::uno::Sequence<OUString> bullets;
+            if(!std::strcmp(records,"@documentBullets")) {
+                LineCatalog251 query{};
+                query.kind=LineCatalog251::Kind::Bullets;
+                if(!target.current(&query) || !(query.value>>=bullets) || !bullets.hasElements()) {
+                    if(!target.current()) return;
+                    records+=std::strlen(records)+1;
+                    records+=std::strlen(records)+1;
+                }
+            }
             const char* selected=nullptr;
             if(native_palette251(anchor,records,&selected)<0) {
                 fprintf(stderr,"Motif popup failed for toolbar %s\n",command);
@@ -361,6 +495,11 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
                 fprintf(stderr,"toolbar selection parent=%s command=%s\n",command,selected);
             if(*selected=='@') {
                 auto token=OUString::createFromAscii(selected);
+                if(token==u"@documentBullets") {
+                    if(!documentBullets251(target,bullets))
+                        fprintf(stderr,"Motif: document bullet no longer available\n");
+                    return;
+                }
                 bool list=token==u"@dashList" || token==u"@startList" || token==u"@endList";
                 if(!(list?lineChoice251(target,token):preset251(target,url,token)))
                     fprintf(stderr,"Unavailable toolbar selection %s %s\n",command,selected);
@@ -392,7 +531,7 @@ extern "C" void native_fill(void *ptr,void *pane) {
     item.root->HandleMenuDeActivateEvent(sub);
 }
 extern "C" __attribute__((visibility("default")))
-int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int width,Visible251 check,ToolbarSource251 source,ListenTools251 listen,const BarChanges251& bars,EntryAction251 entry) {
+int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int width,Visible251 check,ToolbarSource251 source,ListenTools251 listen,const BarChanges251& bars,EntryAction251 entry,bool focusFind) {
     if(!source || !listen || !entry) return 0;
     if(bar) { if(!check) return 0; visible251=check; }
     auto retire=[](auto it) {
@@ -403,6 +542,44 @@ int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
         if(strip) native_destroy(strip);
         native_destroy(old);
     };
+    auto focusSearch=[&]() {
+        if(!focusFind) return;
+        VclPtr<Menu> keep(bar);
+        ToolbarTarget251 target(keep);
+        if(!target.current()) return;
+        OUString selection;
+        try {
+            css::uno::Reference<css::text::XTextViewCursorSupplier> writer(target.controller,css::uno::UNO_QUERY);
+            if(writer.is()) {
+                auto cursor=writer->getViewCursor();
+                if(cursor.is()) selection=cursor->getString();
+            } else {
+                auto model=target.controller->getModel();
+                if(model.is()) {
+                    css::uno::Reference<css::container::XIndexAccess> ranges(
+                        model->getCurrentSelection(),css::uno::UNO_QUERY);
+                    if(ranges.is() && ranges->getCount()>0) {
+                        css::uno::Reference<css::text::XTextRange> range(ranges->getByIndex(0),css::uno::UNO_QUERY);
+                        if(range.is()) selection=range->getString();
+                    }
+                }
+            }
+        } catch(const css::uno::Exception&) {
+            fprintf(stderr,"Motif: cannot read Find selection\n");
+        }
+        if(!target.current()) return;
+        auto bytes=OUStringToOString(selection,osl_getThreadTextEncoding());
+        if(bytes.getLength()>65535 || bytes.indexOf('\0')>=0 ||
+           OStringToOUString(bytes,osl_getThreadTextEncoding())!=selection) {
+            fprintf(stderr,"Motif: selection cannot be represented in Find field\n");
+            bytes.clear();
+        }
+        for(auto& panel:panels) if(panel.key==key && panel.shell==target.shell) {
+            if(!native_focus_find251(panel.tools,bytes.getStr()))
+                fprintf(stderr,"Motif: Find field is not available\n");
+            break;
+        }
+    };
     bool replacing=false;
     for(auto it=panels.begin();it!=panels.end();++it) {
         if(it->key!=key) continue;
@@ -412,7 +589,9 @@ int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
                 it->width=width;
                 it->height=native_place(it->shell,parent,x,y,width,it->menu,it->tools);
             }
-            return it->height;
+            int height=it->height;
+            focusSearch();
+            return height;
         }
         // Keep a live document's original panel until its replacement is ready.
         replacing=bar && bar==it->root && parent==it->parent && width>0;
@@ -440,6 +619,26 @@ int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
     auto *mainTools=native_tools251(tools,new VclPtr<Menu>(bar));
     auto *sideTools=box ? native_tools251(box,new VclPtr<Menu>(bar)) : nullptr;
     std::vector<ToolState251> observed;
+    auto split=[&](void* host,const char* action) {
+        std::string_view url(action);
+        const char* menu=nullptr;
+        if(url==".uno:Underline") menu="@.uno:Underline";
+        else if(url==".uno:DefaultBullet") menu="@.uno:DefaultBullet";
+        else if(url==".uno:DefaultNumbering") menu="@.uno:DefaultNumbering";
+        else if(url==".uno:Save") menu=".uno:SaveAsMenu";
+        else if(url==".uno:Undo") menu=".uno:GetUndoStrings";
+        else if(url==".uno:Redo") menu=".uno:GetRedoStrings";
+        else if(url==".uno:Open" || url==".uno:OpenFromWriter" || url==".uno:OpenFromCalc")
+            menu=".uno:RecentFileList";
+        else if(buttons==swriterTools && url==".uno:TrackChanges") menu=".uno:RecordTrackedChangesMenu";
+        else if(buttons==swriterTools && url==".uno:ShowTrackedChanges") menu=".uno:ShowTrackedChangesMenu";
+        if(!menu) return true;
+        auto* arrow=native_split251(host,menu);
+        if(!arrow) {fprintf(stderr,"Motif: cannot attach %s\n",menu);return false;}
+        if(url==".uno:Save") observed.push_back({".uno:SaveAs",arrow});
+        else if(watchTool251(action)!=Watch251::None) observed.push_back({action,arrow});
+        return true;
+    };
     unsigned n=0,section=0;
     bool ready=mainTools && (!box || sideTools);
     for(;ready && buttons[n].command;++n) {
@@ -453,9 +652,9 @@ int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
         else if(!std::strcmp(b.command,".uno:Underline")) help="Underline";
         else if(!std::strcmp(b.command,".uno:Color")) help="Text Color";
         else if(!std::strcmp(b.command,".uno:ControlCodes")) help="Formatting Marks";
-        auto* button=native_tool(box && section==2 ? sideTools : mainTools,
-                                 help,b.boundary,b.icon,b.command,watch==Watch251::Toggle);
-        ready=button!=nullptr;
+        auto* host=box && section==2 ? sideTools : mainTools;
+        auto* button=native_tool(host,help,b.boundary,b.icon,b.command,watch==Watch251::Toggle);
+        ready=button && split(host,b.command);
         if(ready && watch!=Watch251::None) observed.push_back({b.command,button});
     }
     // Only resolve text and allocate pixmaps for additional bars requested
@@ -491,12 +690,7 @@ int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
             ready=button!=nullptr;
             if(!ready) fprintf(stderr,"Motif: failed creating %s on %s\n",command,extraText251+group->name);
             std::string_view url(command);
-            if(ready && buttons==swriterTools && (url==".uno:TrackChanges" || url==".uno:ShowTrackedChanges")) {
-                const char* menu=url==".uno:TrackChanges"?".uno:RecordTrackedChangesMenu":".uno:ShowTrackedChangesMenu";
-                auto* arrow=native_split251(mainTools,menu);
-                if(!arrow) {fprintf(stderr,"Motif: cannot attach %s\n",menu);ready=false;break;}
-                observed.push_back({command,arrow});
-            }
+            if(ready) ready=split(mainTools,command);
             if(ready && (url==".uno:AbsoluteRecord" || url==".uno:RecTotal" || url==".uno:MailMergeCurrentEntry" || url==".uno:ScalingFactor"))
                 observed.push_back({command,button,native_field_state251});
             else if(ready && watch!=Watch251::None) observed.push_back({command,button});
@@ -525,6 +719,7 @@ int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
     panels.push_back({key,shell,bar,parent,menu,tools,width,height,strip,box,-1,-1,-1,-1,0,buttons,source,entry,bars,std::move(observed),{}});
     panels.back().attach(listen);
     fprintf(stderr,"Motif panel width=%d height=%d menus=%u tools=%u\n",width,height,bar->GetItemCount(),n);
+    focusSearch();
     return height;
 }
 extern "C" int native_focus(void *,void *);

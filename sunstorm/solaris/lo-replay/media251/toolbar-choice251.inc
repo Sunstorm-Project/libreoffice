@@ -15,6 +15,7 @@
 #include <com/sun/star/frame/XModel.hpp>
 #include <com/sun/star/style/XStyleFamiliesSupplier.hpp>
 #include <svl/style.hxx>
+#include <tools/fontenum.hxx>
 #include <com/sun/star/table/BorderLine2.hpp>
 #include <com/sun/star/table/BorderLineStyle.hpp>
 #include <com/sun/star/drawing/LineStyle.hpp>
@@ -398,6 +399,71 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             "@depth8\0004 in\000"
             "@depth9\000Infinity\000"
             "@depth10\000Custom...\000";
+        if(url==u".uno:SaveAsMenu") return // native/swriter/SaveAsMenu
+            ".uno:SaveAs\000Save As...\000"
+            ".uno:ExportTo\000Export...\000"
+            ".uno:SaveACopy\000Save a Copy...\000"
+            ".uno:SaveAsTemplate\000Save as Template...\000"
+            "|.uno:SaveAsRemote\000Save Remote...\000";
+        if(url==u".uno:Underline") return // native/swriter/Underline
+            "@underline0\000None\000"
+            "@underline1\000Single\000"
+            "@underline2\000Double\000"
+            "@underline3\000Bold\000"
+            "@underline4\000Dotted\000"
+            "@underline5\000Bold Dotted\000"
+            "@underline6\000Dash\000"
+            "@underline7\000Long Dash\000"
+            "@underline8\000Dash Dot\000"
+            "@underline9\000Dash Dot Dot\000"
+            "@underline10\000Wave\000"
+            ".uno:FontEffectsDialog\000More Options...\000";
+        if(url==u".uno:DefaultBullet") return // native/swriter/DefaultBullet
+            "@documentBullets\000Document Bullets...\000"
+            "@list1\000Preset 1\000"
+            "@list2\000Preset 2\000"
+            "@list3\000Preset 3\000"
+            "@list4\000Preset 4\000"
+            "@list5\000Preset 5\000"
+            "@list6\000Preset 6\000"
+            "@list7\000Preset 7\000"
+            "@list8\000Preset 8\000"
+            "@customList\000Customize...\000";
+        if(url==u".uno:DefaultNumbering") return // native/swriter/DefaultNumbering
+            "@list1\000Preset 1\000"
+            "@list2\000Preset 2\000"
+            "@list3\000Preset 3\000"
+            "@list4\000Preset 4\000"
+            "@list5\000Preset 5\000"
+            "@list6\000Preset 6\000"
+            "@list7\000Preset 7\000"
+            "@list8\000Preset 8\000"
+            "@customList\000Customize...\000";
+        if(url==u".uno:ShowMultiplePages") return // native/swriter/ShowMultiplePages
+            "@table1x1\0001 columns by 1 rows\000"
+            "@table2x1\0002 columns by 1 rows\000"
+            "@table3x1\0003 columns by 1 rows\000"
+            "@table2x2\0002 columns by 2 rows\000"
+            "@table3x2\0003 columns by 2 rows\000"
+            "@table3x3\0003 columns by 3 rows\000"
+            "@table4x4\0004 columns by 4 rows\000"
+            ".uno:ShowMultiplePages\000More Pages...\000";
+        if(url==u".uno:InsertSection") return // native/swriter/InsertSection
+            "@columns1\0001 column\000"
+            "@columns2\0002 columns\000"
+            "@columns3\0003 columns\000"
+            "@columns4\0004 columns\000"
+            "@columns5\0005 columns\000"
+            "@columns6\0006 columns\000"
+            ".uno:InsertSection\000Insert Section...\000";
+        if(url==u".uno:InsertFrameInteract") return // native/swriter/InsertFrameInteract
+            "@columns1\0001 column\000"
+            "@columns2\0002 columns\000"
+            "@columns3\0003 columns\000"
+            "@columns4\0004 columns\000"
+            "@columns5\0005 columns\000"
+            "@columns6\0006 columns\000"
+            ".uno:InsertFrame\000Frame Properties...\000";
     }
     if(tools==scalcTools) {
         if(url==u".uno:RowOperations") return // modules/scalc/popupmenu/row_operations.xml
@@ -805,6 +871,25 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             "@depth8\0004 in\000"
             "@depth9\000Infinity\000"
             "@depth10\000Custom...\000";
+        if(url==u".uno:SaveAsMenu") return // native/scalc/SaveAsMenu
+            ".uno:SaveAs\000Save As...\000"
+            ".uno:ExportTo\000Export...\000"
+            ".uno:SaveACopy\000Save a Copy...\000"
+            ".uno:SaveAsTemplate\000Save as Template...\000"
+            "|.uno:SaveAsRemote\000Save Remote...\000";
+        if(url==u".uno:Underline") return // native/scalc/Underline
+            "@underline0\000None\000"
+            "@underline1\000Single\000"
+            "@underline2\000Double\000"
+            "@underline3\000Bold\000"
+            "@underline4\000Dotted\000"
+            "@underline5\000Bold Dotted\000"
+            "@underline6\000Dash\000"
+            "@underline7\000Long Dash\000"
+            "@underline8\000Dash Dot\000"
+            "@underline9\000Dash Dot Dot\000"
+            "@underline10\000Wave\000"
+            ".uno:FontEffectsDialog\000More Options...\000";
     }
     if(tools==sdrawTools) {
         if(url==u".uno:BasicShapes") return // modules/sdraw/toolbar/basicshapes.xml
@@ -1167,6 +1252,54 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             "@depth8\0004 in\000"
             "@depth9\000Infinity\000"
             "@depth10\000Custom...\000";
+        if(url==u".uno:SaveAsMenu") return // native/sdraw/SaveAsMenu
+            ".uno:SaveAs\000Save As...\000"
+            ".uno:ExportTo\000Export...\000"
+            ".uno:SaveACopy\000Save a Copy...\000"
+            ".uno:SaveAsTemplate\000Save as Template...\000"
+            "|.uno:SaveAsRemote\000Save Remote...\000";
+        if(url==u".uno:Underline") return // native/sdraw/Underline
+            "@underline0\000None\000"
+            "@underline1\000Single\000"
+            "@underline2\000Double\000"
+            "@underline3\000Bold\000"
+            "@underline4\000Dotted\000"
+            "@underline5\000Bold Dotted\000"
+            "@underline6\000Dash\000"
+            "@underline7\000Long Dash\000"
+            "@underline8\000Dash Dot\000"
+            "@underline9\000Dash Dot Dot\000"
+            "@underline10\000Wave\000"
+            ".uno:FontEffectsDialog\000More Options...\000";
+        if(url==u".uno:DefaultBullet") return // native/sdraw/DefaultBullet
+            "@list1\000Preset 1\000"
+            "@list2\000Preset 2\000"
+            "@list3\000Preset 3\000"
+            "@list4\000Preset 4\000"
+            "@list5\000Preset 5\000"
+            "@list6\000Preset 6\000"
+            "@list7\000Preset 7\000"
+            "@list8\000Preset 8\000"
+            "@customList\000Customize...\000";
+        if(url==u".uno:DefaultNumbering") return // native/sdraw/DefaultNumbering
+            "@list1\000Preset 1\000"
+            "@list2\000Preset 2\000"
+            "@list3\000Preset 3\000"
+            "@list4\000Preset 4\000"
+            "@list5\000Preset 5\000"
+            "@list6\000Preset 6\000"
+            "@list7\000Preset 7\000"
+            "@list8\000Preset 8\000"
+            "@customList\000Customize...\000";
+        if(url==u".uno:InsertTable") return // native/sdraw/InsertTable
+            "@table2x2\0002 columns by 2 rows\000"
+            "@table2x3\0002 columns by 3 rows\000"
+            "@table3x2\0003 columns by 2 rows\000"
+            "@table3x3\0003 columns by 3 rows\000"
+            "@table4x3\0004 columns by 3 rows\000"
+            "@table4x4\0004 columns by 4 rows\000"
+            "@table5x5\0005 columns by 5 rows\000"
+            ".uno:InsertTable\000Insert Table...\000";
     }
     return nullptr;
 }
@@ -1268,7 +1401,40 @@ static bool preset251(const ToolbarTarget251& target,const OUString& url,const O
         constexpr double depth[]={0,1000,2500,5000,10000,1270,2540,5080,10160,338666.6};
         return send(u".uno:ExtrusionDepth"_ustr,u"ExtrusionDepth"_ustr,depth[i]);
     }
-    if(url==u".uno:InsertTable") {
+    if(url==u".uno:Underline") {
+        constexpr FontLineStyle styles[]={LINESTYLE_NONE,LINESTYLE_SINGLE,LINESTYLE_DOUBLE,
+            LINESTYLE_BOLD,LINESTYLE_DOTTED,LINESTYLE_BOLDDOTTED,LINESTYLE_DASH,
+            LINESTYLE_LONGDASH,LINESTYLE_DASHDOT,LINESTYLE_DASHDOTDOT,LINESTYLE_WAVE};
+        int i=index(u"@underline"_ustr,std::size(styles));
+        LineCatalog251 current{};
+        current.kind=LineCatalog251::Kind::Underline;
+        if(i<0 || !target.current(&current)) return false;
+        uno::Sequence<beans::PropertyValue> args(3);
+        auto* p=args.getArray();
+        p[0].Name=u"Underline.LineStyle"_ustr;p[0].Value<<=sal_Int32(styles[i]);
+        p[1].Name=u"Underline.HasColor"_ustr;p[1].Value=current.cap;
+        p[2].Name=u"Underline.Color"_ustr;p[2].Value=current.value;
+        return target.dispatch(url,args);
+    }
+    if(url==u".uno:DefaultBullet" || url==u".uno:DefaultNumbering") {
+        if(token==u"@customList") return send(u".uno:OutlineBullet"_ustr,u"Page"_ustr,u"customize"_ustr);
+        int i=index(u"@list"_ustr,9);
+        if(i<1) return false;
+        return url==u".uno:DefaultBullet"?
+            send(u".uno:SetBullet"_ustr,u"BulletIndex"_ustr,sal_uInt16(i)):
+            send(u".uno:SetNumber"_ustr,u"SetNumber"_ustr,sal_uInt16(i));
+    }
+    if(url==u".uno:InsertSection" || url==u".uno:InsertFrameInteract") {
+        int count=index(u"@columns"_ustr,7);
+        if(count<=0) return false;
+        if(url==u".uno:InsertSection") return send(url,u"Columns"_ustr,sal_Int16(count));
+        uno::Sequence<beans::PropertyValue> args(2);
+        auto* p=args.getArray();
+        p[0].Name=u"Columns"_ustr;p[0].Value<<=sal_Int16(count);
+        p[1].Name=u"Modifier"_ustr;p[1].Value<<=sal_Int16(0);
+        return target.dispatch(url,args);
+    }
+    if(url==u".uno:InsertTable" || url==u".uno:ShowMultiplePages") {
         if(!token.startsWith(u"@table") || token.getLength()!=9 || token[7]!='x' ||
            token[6]<'1' || token[6]>'9' || token[8]<'1' || token[8]>'9') return false;
         uno::Sequence<beans::PropertyValue> args(2);
@@ -1336,6 +1502,54 @@ static bool preset251(const ToolbarTarget251& target,const OUString& url,const O
     values[1].Name=u"InnerBorder"_ustr;values[1].Value<<=inner;
     return target.dispatch(url,args);
 }
+
+// A row chooses the entire prefix ending at that action. Retain order and
+// duplicate labels. No document strings survive the synchronous dialog.
+struct HistoryChoice251 {
+    item251 rows[4]{};
+    static int changed(void* data,int row,const char*,int index) {
+        if(row!=1) return 0;
+        auto& self=*static_cast<HistoryChoice251*>(data);
+        self.rows[1].checked=index;
+        self.rows[2].enabled=index>=0 && index<self.rows[1].length;
+        return 1;
+    }
+    bool run(const ToolbarTarget251& target,bool undo) {
+        LineCatalog251 opened{};
+        opened.kind=undo?LineCatalog251::Kind::Undo:LineCatalog251::Kind::Redo;
+        if(!target.current(&opened) || opened.names.empty() || opened.names.size()>32767) return false;
+        layout251 layout[4]{};
+        for(auto& row:layout) row.parent=-1;
+        std::vector<char> labels;
+        for(size_t i=0;i<opened.names.size();++i) {
+            auto text=menuText251(OUString::number(sal_Int32(i+1))+u". "_ustr+opened.names[i]);
+            if(text.indexOf('\0')>=0) return false;
+            labels.insert(labels.end(),text.getStr(),text.getStr()+text.getLength()+1);
+        }
+        rows[0]={LABEL251,1,0,0,undo?"Undo through this action":"Redo through this action",0};
+        rows[1]={LIST251,1,0,int(opened.names.size()),labels.data(),0};
+        rows[2]={ACTION251,1,0,0,undo?"Undo":"Redo",0};
+        rows[3]={ACTION251,1,0,0,"Cancel",0};
+        widgetops251 action{};
+        action.canFocus=action.width=action.height=-1;
+        action.background=DEFAULT_BG251;
+        layout[2].ops=&action;
+        int result=sst251_form_v33(target.parent,undo?"Undo Actions":"Redo Actions",
+                                  rows,2,4,2,3,changed,this,layout);
+        if(result==3) return true;
+        if(result!=2 || !rows[2].enabled || rows[1].checked<0 || rows[1].checked>=rows[1].length)
+            return false;
+        // The modal loop may have delivered edits or switched the frame.
+        LineCatalog251 now{};
+        now.kind=opened.kind;
+        if(!target.current(&now) || now.names!=opened.names) return false;
+        css::uno::Sequence<css::beans::PropertyValue> args(1);
+        auto& count=args.getArray()[0];
+        count.Name=undo?u"Undo"_ustr:u"Redo"_ustr;
+        count.Value<<=sal_Int16(rows[1].checked+1);
+        return target.dispatch(undo?u".uno:Undo"_ustr:u".uno:Redo"_ustr,args);
+    }
+};
 
 struct ToolbarChoice251 {
     item251 rows[5]{};
@@ -1460,6 +1674,92 @@ static const char* documentColor251(const OUString& command) {
     if(command==u".uno:XLineColor") return "Line Color";
     if(command==u".uno:FillColor") return "Fill Color";
     return nullptr;
+}
+
+static bool symbolChoice251(const ToolbarTarget251& target,void* anchor) {
+    LineCatalog251 query{};
+    query.kind=LineCatalog251::Kind::Characters;
+    sal_Int32 recent=0;
+    if(!target.current(&query) || !(query.value>>=recent) || recent<0 ||
+       query.names.size()%2 || size_t(recent)>query.names.size()/2) return false;
+    std::vector<char> packed;
+    auto append=[&](const OString& value) {
+        packed.insert(packed.end(),value.getStr(),value.getStr()+value.getLength()+1);
+    };
+    for(size_t i=0;i<query.names.size();i+=2) {
+        const auto& symbol=query.names[i];
+        const auto& font=query.names[i+1];
+        if(symbol.isEmpty() || font.indexOf('\0')>=0) return false;
+        bool favorite=i/2>=size_t(recent);
+        if(i && i/2==size_t(recent)) packed.push_back('|');
+        append(OString::number(sal_Int32(i/2)));
+        OUStringBuffer label;
+        label.append(favorite?u"Favorite: "_ustr:u"Recent: "_ustr);
+        auto bytes=OUStringToOString(symbol,osl_getThreadTextEncoding());
+        if(symbol[0]>=32 && symbol.indexOf('\0')<0 &&
+           OStringToOUString(bytes,osl_getThreadTextEncoding())==symbol)
+            label.append(symbol).append(u"  "_ustr);
+        for(sal_Int32 j=0;j<symbol.getLength();) {
+            auto code=symbol.iterateCodePoints(&j);
+            auto hex=OUString::number(sal_Int32(code),16).toAsciiUpperCase();
+            label.append(u"U+"_ustr);
+            for(sal_Int32 k=hex.getLength();k<4;++k) label.append(u'0');
+            label.append(hex).append(u' ');
+        }
+        label.append(font);
+        append(menuText251(label.makeStringAndClear()));
+    }
+    if(!packed.empty()) packed.push_back('|');
+    append("more"_ostr);
+    append("More Characters..."_ostr);
+    packed.push_back(0);
+    const char* selected=nullptr;
+    if(native_palette251(anchor,packed.data(),&selected)<0) return false;
+    if(!selected) return true;
+    if(!std::strcmp(selected,"more"))
+        return target.dispatch(u".uno:InsertSymbol"_ustr,{});
+    OString key(selected);
+    sal_Int32 index=key.toInt32();
+    if(index<0 || key!=OString::number(index) || size_t(index)>=query.names.size()/2) return false;
+    css::uno::Sequence<css::beans::PropertyValue> args(2);
+    auto* p=args.getArray();
+    p[0].Name=u"Symbols"_ustr;p[0].Value<<=query.names[2*index];
+    p[1].Name=u"FontName"_ustr;p[1].Value<<=query.names[2*index+1];
+    return target.dispatch(u".uno:InsertSymbol"_ustr,args);
+}
+
+static bool documentBullets251(const ToolbarTarget251& target,
+                               const css::uno::Sequence<OUString>& symbols) {
+    // The first UTF-16 unit is the symbol and the remainder the font, as
+    // supplied by Writer. A locale conversion must never change either.
+    std::vector<std::pair<OUString,sal_Int32>> order;
+    for(sal_Int32 i=0;i<symbols.getLength();++i) {
+        auto& item=symbols[i];
+        if(item.isEmpty()) return false;
+        auto hex=u"0000"_ustr+OUString::number(sal_Int32(item[0]),16);
+        auto title=u"U+"_ustr+hex.copy(hex.getLength()-4).toAsciiUpperCase()+u"  "_ustr+item.copy(1);
+        order.emplace_back(title,i);
+    }
+    std::sort(order.begin(),order.end());
+    std::vector<OUString> names;
+    for(auto& item:order) names.push_back(item.first);
+    ToolbarChoice251 choice;
+    int result=choice.run(target.parent,"Document Bullets",names);
+    if(result==choice.apply+1) return true;
+    int index=choice.rows[2].checked;
+    if(result!=choice.apply || !choice.rows[choice.apply].enabled ||
+       index<0 || size_t(index)>=order.size()) return false;
+    const auto& item=symbols[order[index].second];
+    LineCatalog251 query{};
+    query.kind=LineCatalog251::Kind::Bullets;
+    css::uno::Sequence<OUString> active;
+    if(!target.current(&query) || !(query.value>>=active) ||
+       std::find(active.begin(),active.end(),item)==active.end()) return false;
+    css::uno::Sequence<css::beans::PropertyValue> args(2);
+    auto* p=args.getArray();
+    p[0].Name=u"BulletChar"_ustr;p[0].Value<<=item.copy(0,1);
+    p[1].Name=u"BulletFont"_ustr;p[1].Value<<=item.copy(1);
+    return target.dispatch(u".uno:SetBullet"_ustr,args);
 }
 
 static bool lineChoice251(const ToolbarTarget251& target,const OUString& token) {

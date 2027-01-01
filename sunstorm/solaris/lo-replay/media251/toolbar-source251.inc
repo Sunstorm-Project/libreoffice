@@ -34,6 +34,7 @@
 #include <sfx2/msg.hxx>
 #include <sfx2/msgpool.hxx>
 #include <svl/eitem.hxx>
+#include <officecfg/Office/Common.hxx>
 #include <editeng/wghtitem.hxx>
 #include <editeng/postitem.hxx>
 #include <editeng/crossedoutitem.hxx>
@@ -65,6 +66,62 @@ static ToolbarFrame251 toolbarSource251(void* key,LineCatalog251* request) {
     // Fetch only names on open. Resolve geometry again by name on Apply.
     using Kind=LineCatalog251::Kind;
     auto& query=*request;
+    if(query.kind==Kind::Enabled) {
+        auto* slot=SfxSlotPool::GetSlotPool(owner).GetUnoSlot(query.selected);
+        if(!slot) return {};
+        std::unique_ptr<SfxPoolItem> state;
+        auto status=owner->GetBindings().QueryState(slot->GetSlotId(),state);
+        query.value<<=(status!=SfxItemState::DISABLED && status!=SfxItemState::UNKNOWN);
+        return frame;
+    }
+    if(query.kind==Kind::Characters) {
+        // Preserve the character/font pairs, including non-BMP symbols.
+        using namespace officecfg::Office::Common;
+        auto add=[&](const auto& chars,const auto& fonts) {
+            for(sal_Int32 i=0;i<std::min(chars.getLength(),fonts.getLength());++i) {
+                if(chars[i].isEmpty()) continue;
+                query.names.push_back(chars[i]);
+                query.names.push_back(fonts[i]);
+            }
+        };
+        add(RecentCharacters::RecentCharacterList::get(),RecentCharacters::RecentCharacterFontList::get());
+        query.value<<=sal_Int32(query.names.size()/2);
+        add(FavoriteCharacters::FavoriteCharacterList::get(),FavoriteCharacters::FavoriteCharacterFontList::get());
+        return frame;
+    }
+    if(query.kind==Kind::Underline || query.kind==Kind::Bullets) {
+        bool underline=query.kind==Kind::Underline;
+        auto url=underline?u".uno:Underline"_ustr:u".uno:DocumentBulletList"_ustr;
+        auto* slot=SfxSlotPool::GetSlotPool(owner).GetUnoSlot(url);
+        if(!slot) return {};
+        std::unique_ptr<SfxPoolItem> state;
+        auto status=owner->GetBindings().QueryState(slot->GetSlotId(),state);
+        if(status==SfxItemState::DISABLED) return {};
+        if(underline) {
+            auto* line=dynamic_cast<const SvxUnderlineItem*>(state.get());
+            Color color=line?line->GetColor():COL_AUTO;
+            query.value<<=color;
+            query.cap<<=(color.GetAlpha()==255);
+        } else if(!state || !state->QueryValue(query.value)) return {};
+        return frame;
+    }
+    if(query.kind==Kind::Undo || query.kind==Kind::Redo) {
+        // Requests for action descriptions can walk the whole undo stack.
+        // Only the secondary button asks, never the normal Undo binding.
+        auto command=query.kind==Kind::Undo?u".uno:GetUndoStrings"_ustr:u".uno:GetRedoStrings"_ustr;
+        auto* slot=SfxSlotPool::GetSlotPool(owner).GetUnoSlot(command);
+        if(!slot) return {};
+        std::unique_ptr<SfxPoolItem> state;
+        css::uno::Any value;
+        css::uno::Sequence<OUString> actions;
+        if(owner->GetBindings().QueryState(slot->GetSlotId(),state)<SfxItemState::DEFAULT ||
+           !state || !state->QueryValue(value) || !(value>>=actions) || !actions.hasElements())
+            return {};
+        // The upstream controller passes a signed 16-bit count.
+        auto n=std::min<sal_Int32>(actions.getLength(),32767);
+        query.names.assign(actions.getConstArray(),actions.getConstArray()+n);
+        return frame;
+    }
     if(query.kind==Kind::Depth || query.kind==Kind::Spacing) {
         auto fetch=[&](const OUString& command,css::uno::Any& result) {
             auto* slot=SfxSlotPool::GetSlotPool(owner).GetUnoSlot(command);

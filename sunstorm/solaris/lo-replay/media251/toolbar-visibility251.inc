@@ -9,6 +9,7 @@ struct BarOwner251 {
     XFrame* frame;
     BarChanges251 changes;
     BarOwner251* next;
+    bool focusFind=false;
 };
 BarOwner251* barOwners251 = nullptr;
 
@@ -84,16 +85,21 @@ bool changeBar251(const LayoutManager* owner, const Reference<XFrame>& frame,
         }
     }
     if(op==BarOp251::Query) return current;
-    if(current==show) return false;
+    // The upstream Find dispatcher calls showElement even if a previous
+    // invocation already displayed the bar. Consume that focus request
+    // once. A saved visibility preference must not steal document input.
+    bool focus=op==BarOp251::Show && name==u"findbar";
+    if(current==show && !focus) return false;
     if(!row) {
         row=new BarOwner251{owner,original,{},barOwners251};
         barOwners251=row;
     }
-    if(show==initial) {
+    if(name==u"findbar") row->focusFind=focus;
+    if(current!=show && show==initial) {
         row->changes.erase(row->changes.begin()+index);
         if(row->changes.empty()) forgetBars251(owner);
     }
-    else row->changes.emplace_back(name,show);
+    else if(current!=show) row->changes.emplace_back(name,show);
     if(container.is()) {
         auto* win=getTopSystemWindow(container);
         auto* menu=win ? win->GetMenuBar() : nullptr;
@@ -106,10 +112,13 @@ bool changeBar251(const LayoutManager* owner, const Reference<XFrame>& frame,
 SAL_DLLPRIVATE bool hasBarChanges251() {
     return barOwners251!=nullptr;
 }
-SAL_DLLPRIVATE void snapshotBars251(XFrame* frame,std::vector<std::pair<OUString,bool>>& out) {
+SAL_DLLPRIVATE bool snapshotBars251(XFrame* frame,std::vector<std::pair<OUString,bool>>& out) {
     for(auto* row=barOwners251;row;row=row->next) {
         if(row->frame!=frame) continue;
         out=row->changes;
-        return;
+        bool focus=row->focusFind;
+        row->focusFind=false;
+        return focus;
     }
+    return false;
 }

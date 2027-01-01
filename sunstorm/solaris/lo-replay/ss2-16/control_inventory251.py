@@ -123,15 +123,25 @@ def controls(cfg, bars):
     # distinct from the public command, and count only installed panels.
     palettes=runpy.run_path(str(Path(__file__).with_name('palette251.py')))
     if b'sst251_ui_v4\0' in binary:
-        for file in sorted((cfg/'modules/swriter/toolbar').glob('*.xml')):
-            arrows=[]
-            for _,cmd,_,detail in toolbar(ET.parse(file).getroot(),None):
-                menu=palettes['SPLIT'].get(cmd.removeprefix('.uno:'))
-                if detail!='hidden' and menu:
+        shared={'Save':'SaveAsMenu','Open':'RecentFileList','OpenFromWriter':'RecentFileList',
+                'OpenFromCalc':'RecentFileList','Undo':'GetUndoStrings','Redo':'GetRedoStrings'}
+        shared.update({name:name for name in palettes['STYLE_SPLIT']})
+        for module,app in EDITORS.items():
+            split={**shared,**(palettes['SPLIT'] if module=='swriter' else {})}
+            for file in sorted((cfg/'modules'/module/'toolbar').glob('*.xml')):
+                arrows=[]
+                for _,cmd,_,detail in toolbar(ET.parse(file).getroot(),None):
+                    menu=split.get(cmd.removeprefix('.uno:'))
+                    if detail=='hidden' or not menu:
+                        continue
+                    source=cfg/'native'/module/file.stem
                     arrows.append(('XmArrowButton','.uno:'+menu,(cmd,),'split'))
-            if arrows:
-                yield from occurrences(cfg,EDITORS['swriter'],'form',
-                    cfg/'native/swriter'/file.stem/'arrows',arrows)
+                    if menu in ('GetUndoStrings','GetRedoStrings'):
+                        action=cmd.removeprefix('.uno:')
+                        yield from occurrences(cfg,app,'form',source/menu,
+                            [('XmPushButton','',(cmd,),label) for label in (action,'Cancel')])
+                if arrows:
+                    yield from occurrences(cfg,app,'form',cfg/'native'/module/file.stem/'arrows',arrows)
     for module,menus in palettes['PRESETS'].items():
         for parent in menus:
             entries=palettes['preset_records'](module,parent)
@@ -140,9 +150,9 @@ def controls(cfg, bars):
             source=cfg/'native'/module/parent
             rows=[]
             for entry in entries:
-                token,label,_=entry.split('\0')
+                token,label,_=entry.removeprefix('|').split('\0')
                 rows.append(('XmPushButtonGadget',token,('.uno:'+parent,),label))
-                if token in ('@startList','@endList','@dashList'):
+                if token in ('@startList','@endList','@dashList','@documentBullets'):
                     yield from occurrences(cfg,EDITORS[module],'form',source/token[1:],
                         [('XmPushButton','',('.uno:'+parent,token),name) for name in ('Apply','Cancel')])
             yield from occurrences(cfg,EDITORS[module],'popupmenu',source,rows)

@@ -10,7 +10,7 @@
 // pointers or command listeners survive a toolbar activation.
 using ToolbarFrame251=css::uno::Reference<css::frame::XFrame>;
 struct LineCatalog251 {
-    enum class Kind { Dash, Start, End, Classification, Media, Depth, Spacing } kind;
+    enum class Kind { Dash, Start, End, Classification, Media, Depth, Spacing, Undo, Redo, Underline, Bullets, Characters, Enabled } kind;
     std::vector<OUString> names;
     OUString selected;
     css::uno::Any value,cap;
