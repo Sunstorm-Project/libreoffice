@@ -69,6 +69,221 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             ".uno:BasicShapes.frame\000Frame\000"
             ".uno:BasicShapes.ring\000Ring\000"
             "|.uno:BasicShapes.sinusoid\000Sinusoid\000";
+        if(url==u".uno:AnchorMenu") return // modules/swriter/popupmenu/anchor.xml
+            ".uno:SetAnchorToPara\000Anchor To Paragraph\000"
+            ".uno:SetAnchorAtChar\000Anchor to Character\000"
+            ".uno:SetAnchorToChar\000Anchor as Character\000"
+            ".uno:SetAnchorToFrame\000Anchor To Frame\000";
+        if(url==u".uno:InsertCtrl") return // modules/swriter/toolbar/insertbar.xml
+            ".uno:InsertTable\000Table\000"
+            ".uno:InsertSection\000Columns\000"
+            ".uno:InsertFrameInteract\000Insert Frame Interactively\000"
+            "|.uno:InsertFootnote\000Footnote\000"
+            ".uno:InsertEndnote\000Endnote\000"
+            ".uno:InsertAnnotation\000Comment\000"
+            ".uno:InsertBookmark\000Bookmark...\000"
+            "|.uno:EditGlossary\000AutoText...\000"
+            ".uno:InsertSymbol\000Symbol\000"
+            ".uno:InsertFieldCtrl\000Field\000"
+            "|.uno:InsertGraphic\000Image...\000"
+            ".uno:InsertAVMedia\000Media\000"
+            ".uno:InsertObjectStarMath\000Formula Object...\000"
+            ".uno:InsertObjectChart\000Chart...\000"
+            "|.uno:InsertMultiIndex\000Table of Contents\000"
+            ".uno:InsertIndexesEntry\000Insert Index Entry\000";
+        if(url==u".uno:OptimizeTable") return // modules/swriter/toolbar/optimizetablebar.xml
+            ".uno:SetMinimalRowHeight\000Minimal Row Height\000"
+            ".uno:SetMinimalColumnWidth\000Minimal Column Width\000"
+            ".uno:SetOptimalRowHeight\000Optimal Row Height\000"
+            ".uno:SetOptimalColumnWidth\000Optimal Column Width\000"
+            ".uno:DistributeRows\000Distribute Rows Evenly\000"
+            ".uno:DistributeColumns\000Distribute Columns Evenly\000";
+        if(url==u".uno:RecordTrackedChangesMenu") return // modules/swriter/popupmenu/recordtrackedchanges.xml
+            ".uno:TrackChangesInAllViews\000Record changes in all views\000"
+            ".uno:TrackChangesInThisView\000Record changes in this view\000";
+        if(url==u".uno:ShowTrackedChangesMenu") return // modules/swriter/popupmenu/showtrackedchanges.xml
+            ".uno:SetTrackedChangesInText\000Show All Changes Inline\000"
+            ".uno:SetTrackedDeletionsInMargin\000Show Deletions In Margin\000"
+            ".uno:SetTrackedInsertionsInMargin\000Show Insertions In Margin\000";
+        if(url==u".uno:SymbolShapes") return // modules/swriter/toolbar/symbolshapes.xml
+            ".uno:SymbolShapes.smiley\000Smiley Face\000"
+            ".uno:SymbolShapes.heart\000Heart\000"
+            ".uno:SymbolShapes.sun\000Sun\000"
+            ".uno:SymbolShapes.moon\000Moon\000"
+            ".uno:SymbolShapes.cloud\000Cloud\000"
+            ".uno:SymbolShapes.lightning\000Lightning Bolt\000"
+            "|.uno:SymbolShapes.flower\000Flower\000"
+            ".uno:SymbolShapes.forbidden\000Prohibited\000"
+            ".uno:SymbolShapes.puzzle\000Puzzle\000"
+            ".uno:SymbolShapes.quad-bevel\000Square Bevel\000"
+            ".uno:SymbolShapes.octagon-bevel\000Octagon Bevel\000"
+            ".uno:SymbolShapes.diamond-bevel\000Diamond Bevel\000"
+            "|.uno:SymbolShapes.bracket-pair\000Double Bracket\000"
+            ".uno:SymbolShapes.left-bracket\000Left Bracket\000"
+            ".uno:SymbolShapes.right-bracket\000Right Bracket\000"
+            ".uno:SymbolShapes.brace-pair\000Double Brace\000"
+            ".uno:SymbolShapes.left-brace\000Left Brace\000"
+            ".uno:SymbolShapes.right-brace\000Right Brace\000";
+        if(url==u".uno:ArrowShapes") return // modules/swriter/toolbar/arrowshapes.xml
+            ".uno:ArrowShapes.right-arrow\000Right Arrow\000"
+            ".uno:ArrowShapes.left-arrow\000Left Arrow\000"
+            ".uno:ArrowShapes.down-arrow\000Down Arrow\000"
+            ".uno:ArrowShapes.up-arrow\000Up Arrow\000"
+            ".uno:ArrowShapes.left-right-arrow\000Left and Right Arrow\000"
+            ".uno:ArrowShapes.up-down-arrow\000Up and Down Arrow\000"
+            "|.uno:ArrowShapes.circular-arrow\000Circular Arrow\000"
+            ".uno:ArrowShapes.s-sharped-arrow\000S-shaped Arrow\000"
+            ".uno:ArrowShapes.split-arrow\000Split Arrow\000"
+            ".uno:ArrowShapes.split-round-arrow\000Right or Left Arrow\000"
+            ".uno:ArrowShapes.quad-arrow\0004-way Arrow\000"
+            ".uno:ArrowShapes.corner-right-arrow\000Corner Right Arrow\000"
+            "|.uno:ArrowShapes.chevron\000Chevron\000"
+            ".uno:ArrowShapes.pentagon-right\000Pentagon\000"
+            ".uno:ArrowShapes.striped-right-arrow\000Striped Right Arrow\000"
+            ".uno:ArrowShapes.up-right-down-arrow\000Up, Right and Down Arrow\000"
+            ".uno:ArrowShapes.notched-right-arrow\000Notched Right Arrow\000"
+            ".uno:ArrowShapes.up-right-arrow\000Up and Right Arrow\000"
+            "|.uno:ArrowShapes.right-arrow-callout\000Right Arrow Callout\000"
+            ".uno:ArrowShapes.left-arrow-callout\000Left Arrow Callout\000"
+            ".uno:ArrowShapes.down-arrow-callout\000Down Arrow Callout\000"
+            ".uno:ArrowShapes.up-arrow-callout\000Up Arrow Callout\000"
+            ".uno:ArrowShapes.left-right-arrow-callout\000Left and Right Arrow Callout\000"
+            ".uno:ArrowShapes.up-down-arrow-callout\000Up and Down Arrow Callout\000"
+            "|.uno:ArrowShapes.quad-arrow-callout\0004-way Arrow Callout\000"
+            ".uno:ArrowShapes.up-right-arrow-callout\000Up and Right Arrow Callout\000";
+        if(url==u".uno:FlowChartShapes") return // modules/swriter/toolbar/flowchartshapes.xml
+            ".uno:FlowChartShapes.flowchart-process\000Flowchart: Process\000"
+            ".uno:FlowChartShapes.flowchart-alternate-process\000Flowchart: Alternate Process\000"
+            ".uno:FlowChartShapes.flowchart-decision\000Flowchart: Decision\000"
+            ".uno:FlowChartShapes.flowchart-data\000Flowchart: Data\000"
+            ".uno:FlowChartShapes.flowchart-predefined-process\000Flowchart: Predefined Process\000"
+            ".uno:FlowChartShapes.flowchart-internal-storage\000Flowchart: Internal Storage\000"
+            "|.uno:FlowChartShapes.flowchart-document\000Flowchart: Document\000"
+            ".uno:FlowChartShapes.flowchart-multidocument\000Flowchart: Multidocument\000"
+            ".uno:FlowChartShapes.flowchart-terminator\000Flowchart: Terminator\000"
+            ".uno:FlowChartShapes.flowchart-preparation\000Flowchart: Preparation\000"
+            ".uno:FlowChartShapes.flowchart-manual-input\000Flowchart: Manual Input\000"
+            ".uno:FlowChartShapes.flowchart-manual-operation\000Flowchart: Manual Operation\000"
+            "|.uno:FlowChartShapes.flowchart-connector\000Flowchart: Connector\000"
+            ".uno:FlowChartShapes.flowchart-off-page-connector\000Flowchart: Off-page Connector\000"
+            ".uno:FlowChartShapes.flowchart-card\000Flowchart: Card\000"
+            ".uno:FlowChartShapes.flowchart-punched-tape\000Flowchart: Punched Tape\000"
+            ".uno:FlowChartShapes.flowchart-summing-junction\000Flowchart: Summing Junction\000"
+            ".uno:FlowChartShapes.flowchart-or\000Flowchart: Or\000"
+            "|.uno:FlowChartShapes.flowchart-collate\000Flowchart: Collate\000"
+            ".uno:FlowChartShapes.flowchart-sort\000Flowchart: Sort\000"
+            ".uno:FlowChartShapes.flowchart-extract\000Flowchart: Extract\000"
+            ".uno:FlowChartShapes.flowchart-merge\000Flowchart: Merge\000"
+            ".uno:FlowChartShapes.flowchart-stored-data\000Flowchart: Stored Data\000"
+            ".uno:FlowChartShapes.flowchart-delay\000Flowchart: Delay\000"
+            "|.uno:FlowChartShapes.flowchart-sequential-access\000Flowchart: Sequential Access\000"
+            ".uno:FlowChartShapes.flowchart-magnetic-disk\000Flowchart: Magnetic Disc\000"
+            ".uno:FlowChartShapes.flowchart-direct-access-storage\000Flowchart: Direct Access Storage\000"
+            ".uno:FlowChartShapes.flowchart-display\000Flowchart: Display\000";
+        if(url==u".uno:CalloutShapes") return // modules/swriter/toolbar/calloutshapes.xml
+            ".uno:CalloutShapes.rectangular-callout\000Rectangular Callout\000"
+            ".uno:CalloutShapes.round-rectangular-callout\000Rounded Rectangular Callout\000"
+            ".uno:CalloutShapes.round-callout\000Round Callout\000"
+            ".uno:CalloutShapes.cloud-callout\000Cloud\000"
+            "|.uno:CalloutShapes.line-callout-1\000Line Callout 1\000"
+            ".uno:CalloutShapes.line-callout-2\000Line Callout 2\000"
+            ".uno:CalloutShapes.line-callout-3\000Line Callout 3\000";
+        if(url==u".uno:StarShapes") return // modules/swriter/toolbar/starshapes.xml
+            ".uno:StarShapes.star4\0004-Point Star\000"
+            ".uno:StarShapes.star5\0005-Point Star\000"
+            ".uno:StarShapes.star6\0006-Point Star\000"
+            ".uno:StarShapes.star8\0008-Point Star\000"
+            ".uno:StarShapes.star12\00012-Point Star\000"
+            ".uno:StarShapes.star24\00024-Point Star\000"
+            "|.uno:StarShapes.bang\000Explosion\000"
+            ".uno:StarShapes.vertical-scroll\000Vertical Scroll\000"
+            ".uno:StarShapes.horizontal-scroll\000Horizontal Scroll\000"
+            ".uno:StarShapes.signet\000Signet\000"
+            ".uno:StarShapes.doorplate\000Doorplate\000"
+            ".uno:StarShapes.concave-star6\0006-Point Star, Concave\000";
+        if(url==u".uno:ArrowsToolbox") return // modules/swriter/toolbar/arrowsbar.xml
+            ".uno:LineArrowEnd\000Line Ends with Arrow\000"
+            ".uno:LineCircleArrow\000Line with Circle/Arrow\000"
+            ".uno:LineSquareArrow\000Line with Square/Arrow\000"
+            ".uno:LineArrows\000Line with Arrows\000"
+            "|.uno:LineArrowStart\000Line Starts with Arrow\000"
+            ".uno:LineArrowCircle\000Line with Arrow/Circle\000"
+            ".uno:LineArrowSquare\000Line with Arrow/Square\000"
+            ".uno:Line\000Line\000"
+            "|.uno:MeasureLine\000Dimension Line\000"
+            ".uno:Line_Diagonal\000Line (45 degrees)\000";
+        if(url==u".uno:LineToolbox") return // modules/swriter/toolbar/linesbar.xml
+            ".uno:BezierFill\000Curve, Filled\000"
+            ".uno:Polygon\000Polygon, Filled\000"
+            ".uno:Polygon_Diagonal\000Polygon (45 degrees), Filled\000"
+            ".uno:Freeline\000Freeform Line, Filled\000"
+            "|.uno:Bezier_Unfilled\000Curve\000"
+            ".uno:Polygon_Unfilled\000Polygon\000"
+            ".uno:Polygon_Diagonal_Unfilled\000Polygon (45 degrees)\000"
+            ".uno:Freeline_Unfilled\000Freeform Line\000";
+        if(url==u".uno:ConnectorToolbox") return // modules/swriter/toolbar/connectorsbar.xml
+            ".uno:ConnectorArrowEnd\000Connector Ends with Arrow\000"
+            ".uno:ConnectorLineArrowEnd\000Straight Connector ends with Arrow\000"
+            ".uno:ConnectorCurveArrowEnd\000Curved Connector Ends with Arrow\000"
+            ".uno:ConnectorLinesArrowEnd\000Line Connector Ends with Arrow\000"
+            "|.uno:Connector\000Connector\000"
+            ".uno:ConnectorLine\000Straight Connector\000"
+            ".uno:ConnectorCurve\000Curved Connector\000"
+            ".uno:ConnectorLines\000Line Connector\000"
+            "|.uno:ConnectorArrows\000Connector with Arrows\000"
+            ".uno:ConnectorLineArrows\000Straight Connector with Arrows\000"
+            ".uno:ConnectorCurveArrows\000Curved Connector with Arrows\000"
+            ".uno:ConnectorLinesArrows\000Line Connector with Arrows\000";
+        if(url==u".uno:ObjectAlign") return // modules/swriter/toolbar/alignmentbar.xml
+            ".uno:ObjectAlignLeft\000Left\000"
+            ".uno:AlignCenter\000Centered\000"
+            ".uno:ObjectAlignRight\000Right\000"
+            "|.uno:AlignUp\000Top\000"
+            ".uno:AlignMiddle\000Middle\000"
+            ".uno:AlignDown\000Bottom\000";
+        if(url==u".uno:FontworkShapeType") return // modules/swriter/toolbar/fontworkshapetype.xml
+            ".uno:FontworkShapeType.fontwork-plain-text\000Plain Text\000"
+            ".uno:FontworkShapeType.fontwork-wave\000Wave\000"
+            ".uno:FontworkShapeType.fontwork-inflate\000Inflate\000"
+            ".uno:FontworkShapeType.fontwork-stop\000Stop\000"
+            ".uno:FontworkShapeType.fontwork-curve-up\000Curve Up\000"
+            ".uno:FontworkShapeType.fontwork-curve-down\000Curve Down\000"
+            "|.uno:FontworkShapeType.fontwork-triangle-up\000Triangle Up\000"
+            ".uno:FontworkShapeType.fontwork-triangle-down\000Triangle Down\000"
+            ".uno:FontworkShapeType.fontwork-fade-right\000Fade Right\000"
+            ".uno:FontworkShapeType.fontwork-fade-left\000Fade Left\000"
+            ".uno:FontworkShapeType.fontwork-fade-up\000Fade Up\000"
+            ".uno:FontworkShapeType.fontwork-fade-down\000Fade Down\000"
+            "|.uno:FontworkShapeType.fontwork-slant-up\000Slant Up\000"
+            ".uno:FontworkShapeType.fontwork-slant-down\000Slant Down\000"
+            ".uno:FontworkShapeType.fontwork-fade-up-and-right\000Fade Up and Right\000"
+            ".uno:FontworkShapeType.fontwork-fade-up-and-left\000Fade Up and Left\000"
+            ".uno:FontworkShapeType.fontwork-chevron-up\000Chevron Up\000"
+            ".uno:FontworkShapeType.fontwork-chevron-down\000Chevron Down\000"
+            "|.uno:FontworkShapeType.fontwork-arch-up-curve\000Arch Up (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-down-curve\000Arch Down (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-left-curve\000Arch Left (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-right-curve\000Arch Right (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-circle-curve\000Circle (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-open-circle-curve\000Open Circle (Curve)\000"
+            "|.uno:FontworkShapeType.fontwork-arch-up-pour\000Arch Up (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-down-pour\000Arch Down (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-left-pour\000Arch Left (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-right-pour\000Arch Right (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-circle-pour\000Circle (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-open-circle-pour\000Open Circle (Pour)\000";
+        if(url==u".uno:GraphicFilterToolbox") return // modules/swriter/toolbar/graffilterbar.xml
+            ".uno:GraphicFilterInvert\000Invert\000"
+            ".uno:GraphicFilterSmooth\000Smooth\000"
+            ".uno:GraphicFilterSharpen\000Sharpen\000"
+            ".uno:GraphicFilterRemoveNoise\000Remove Noise\000"
+            "|.uno:GraphicFilterSolarize\000Solarization\000"
+            ".uno:GraphicFilterSepia\000Aging\000"
+            ".uno:GraphicFilterPoster\000Posterize\000"
+            ".uno:GraphicFilterPopart\000Pop Art\000"
+            "|.uno:GraphicFilterSobel\000Charcoal Sketch\000"
+            ".uno:GraphicFilterRelief\000Relief\000"
+            ".uno:GraphicFilterMosaic\000Mosaic\000";
         if(url==u".uno:LineSpacing") return // native/swriter/LineSpacing
             ".uno:SpacePara1\000Single\000"
             ".uno:SpacePara115\0001.15 lines\000"
@@ -84,6 +299,105 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             "@table4x4\0004 columns by 4 rows\000"
             "@table5x5\0005 columns by 5 rows\000"
             ".uno:InsertTable\000Insert Table...\000";
+        if(url==u".uno:XLineStyle") return // native/swriter/XLineStyle
+            "@line0\000No Line\000"
+            "@line1\000Solid\000"
+            "@line2\000Dashed\000"
+            "@dashList\000Dash Pattern...\000"
+            ".uno:FormatLine\000Line Properties...\000";
+        if(url==u".uno:LineEndStyle") return // native/swriter/LineEndStyle
+            "@startList\000Start Marker...\000"
+            "@endList\000End Marker...\000"
+            "@removeStart\000Remove Start Marker\000"
+            "@removeEnd\000Remove End Marker\000"
+            ".uno:FormatLine\000Line and Arrow Styles...\000";
+        if(url==u".uno:LineStyle") return // native/swriter/LineStyle
+            "@stroke0\000None\000"
+            "@stroke1\000Solid\000"
+            "@stroke2\000Dotted\000"
+            "@stroke3\000Dashed\000"
+            "@stroke4\000Double\000"
+            "@stroke5\000Thin Thick Small Gap\000"
+            "@stroke6\000Thin Thick Medium Gap\000"
+            "@stroke7\000Thin Thick Large Gap\000"
+            "@stroke8\000Thick Thin Small Gap\000"
+            "@stroke9\000Thick Thin Medium Gap\000"
+            "@stroke10\000Thick Thin Large Gap\000"
+            "@stroke11\000Embossed\000"
+            "@stroke12\000Engraved\000"
+            "@stroke13\000Outset\000"
+            "@stroke14\000Inset\000"
+            "@stroke15\000Fine Dashed\000"
+            "@stroke16\000Double Thin\000"
+            "@stroke17\000Dash Dot\000"
+            "@stroke18\000Dash Dot Dot\000";
+        if(url==u".uno:SetBorderStyle") return // native/swriter/SetBorderStyle
+            "@tableClear\000No Borders\000"
+            "@border1\000Outer Borders\000"
+            "@border2\000All Borders\000"
+            "@border4\000Left Border\000"
+            "@border5\000Right Border\000"
+            "@border6\000Top Border\000"
+            "@border7\000Bottom Border\000"
+            "@border10\000Top and Bottom\000"
+            "@border11\000Left and Right\000";
+        if(url==u".uno:FontworkAlignmentFloater") return // native/swriter/FontworkAlignmentFloater
+            "@align0\000Left\000"
+            "@align1\000Center\000"
+            "@align2\000Right\000"
+            "@align4\000Stretch Justify\000";
+        if(url==u".uno:FontworkCharacterSpacingFloater") return // native/swriter/FontworkCharacterSpacingFloater
+            "@space0\000Very Tight\000"
+            "@space1\000Tight\000"
+            "@space2\000Normal\000"
+            "@space3\000Loose\000"
+            "@space4\000Very Loose\000"
+            "@space5\000Custom...\000"
+            "@space6\000Enable Pair Kerning\000"
+            "@space7\000Disable Pair Kerning\000";
+        if(url==u".uno:ExtrusionDirectionFloater") return // native/swriter/ExtrusionDirectionFloater
+            "@direction0\000Top left\000"
+            "@direction1\000Top\000"
+            "@direction2\000Top right\000"
+            "@direction3\000Left\000"
+            "@direction4\000None\000"
+            "@direction5\000Right\000"
+            "@direction6\000Bottom left\000"
+            "@direction7\000Bottom\000"
+            "@direction8\000Bottom right\000"
+            "@direction9\000Perspective\000"
+            "@direction10\000Parallel\000";
+        if(url==u".uno:ExtrusionLightingFloater") return // native/swriter/ExtrusionLightingFloater
+            "@lighting0\000Top left\000"
+            "@lighting1\000Top\000"
+            "@lighting2\000Top right\000"
+            "@lighting3\000Left\000"
+            "@lighting4\000Center\000"
+            "@lighting5\000Right\000"
+            "@lighting6\000Bottom left\000"
+            "@lighting7\000Bottom\000"
+            "@lighting8\000Bottom right\000"
+            "@lighting9\000Bright\000"
+            "@lighting10\000Normal\000"
+            "@lighting11\000Dim\000";
+        if(url==u".uno:ExtrusionSurfaceFloater") return // native/swriter/ExtrusionSurfaceFloater
+            "@surface0\000Wire Frame\000"
+            "@surface1\000Matte\000"
+            "@surface2\000Plastic\000"
+            "@surface3\000Metal\000"
+            "@surface4\000Metal (MS compatible)\000";
+        if(url==u".uno:ExtrusionDepthFloater") return // native/swriter/ExtrusionDepthFloater
+            "@depth0\0000\000"
+            "@depth1\00010 mm\000"
+            "@depth2\00025 mm\000"
+            "@depth3\00050 mm\000"
+            "@depth4\000100 mm\000"
+            "@depth5\0000.5 in\000"
+            "@depth6\0001 in\000"
+            "@depth7\0002 in\000"
+            "@depth8\0004 in\000"
+            "@depth9\000Infinity\000"
+            "@depth10\000Custom...\000";
     }
     if(tools==scalcTools) {
         if(url==u".uno:RowOperations") return // modules/scalc/popupmenu/row_operations.xml
@@ -134,6 +448,255 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             ".uno:ConditionalFormatEasy?FormatRule:short=6\000Between...\000"
             ".uno:ConditionalFormatEasy?FormatRule:short=23\000Containing text...\000"
             "|.uno:ConditionalFormatDialog\000Conditional Formatting: More Rules\000";
+        if(url==u".uno:AnchorMenu") return // modules/scalc/popupmenu/anchor.xml
+            ".uno:SetAnchorToCell\000Anchor: To Cell\000"
+            ".uno:SetAnchorToCellResize\000Anchor: To Cell (resize with cell)\000"
+            ".uno:SetAnchorToPage\000Anchor: To Page\000";
+        if(url==u".uno:InsertCtrl") return // modules/scalc/toolbar/insertbar.xml
+            ".uno:InsertSymbol\000Symbol\000"
+            "|.uno:InsertGraphic\000Image...\000"
+            ".uno:InsertAVMedia\000Media\000"
+            ".uno:InsertObjectStarMath\000Formula Object...\000"
+            ".uno:DrawChart\000Insert Chart\000"
+            ".uno:InsertObject\000Insert OLE Object\000";
+        if(url==u".uno:InsCellsCtrl") return // modules/scalc/toolbar/insertcellsbar.xml
+            ".uno:InsertCellsDown\000Insert Cells Down\000"
+            ".uno:InsertCellsRight\000Insert Cells Right\000"
+            ".uno:InsertRowsBefore\000Insert Rows Above\000"
+            ".uno:InsertRowsAfter\000Insert Rows Below\000"
+            ".uno:InsertColumnsBefore\000Insert Columns Before\000"
+            ".uno:InsertColumnsAfter\000Insert Columns After\000";
+        if(url==u".uno:Config") return // modules/scalc/toolbar/formcontrols.xml
+            ".uno:SelectObject\000Select\000"
+            ".uno:SwitchControlDesignMode\000Toggle Design Mode\000"
+            ".uno:UseWizards\000Form Control Wizards\000"
+            ".uno:FormDesignTools\000Form Design\000"
+            "|.uno:Label\000Label\000"
+            ".uno:Edit\000Text Box\000"
+            "|.uno:CheckBox\000Check Box\000"
+            ".uno:RadioButton\000Option Button\000"
+            "|.uno:ListBox\000List Box\000"
+            ".uno:ComboBox\000Combo Box\000"
+            "|.uno:Pushbutton\000Push Button\000"
+            ".uno:Imagebutton\000Image Button\000"
+            "|.uno:FormattedField\000Formatted Field\000"
+            ".uno:DateField\000Date Field\000"
+            "|.uno:NumericField\000Numerical Field\000"
+            ".uno:GroupBox\000Group Box\000"
+            "|.uno:TimeField\000Time Field\000"
+            ".uno:CurrencyField\000Currency Field\000"
+            "|.uno:PatternField\000Pattern Field\000"
+            ".uno:Grid\000Table Control\000"
+            ".uno:NavigationBar\000Navigation Bar\000"
+            "|.uno:ImageControl\000Image Control\000"
+            ".uno:FileControl\000File Selection\000"
+            "|.uno:SpinButton\000Spin Button\000"
+            ".uno:ScrollBar\000Scrollbar\000";
+        if(url==u".uno:BasicShapes") return // modules/scalc/toolbar/basicshapes.xml
+            ".uno:BasicShapes.rectangle\000Rectangle\000"
+            ".uno:BasicShapes.round-rectangle\000Rectangle, Rounded\000"
+            ".uno:BasicShapes.quadrat\000Square\000"
+            ".uno:BasicShapes.round-quadrat\000Square, Rounded\000"
+            ".uno:BasicShapes.parallelogram\000Parallelogram\000"
+            ".uno:BasicShapes.trapezoid\000Trapezoid\000"
+            "|.uno:BasicShapes.ellipse\000Ellipse\000"
+            ".uno:BasicShapes.circle\000Circle\000"
+            ".uno:BasicShapes.circle-pie\000Circle Pie\000"
+            ".uno:CircleCut\000Circle Segment\000"
+            ".uno:Arc\000Arc\000"
+            ".uno:BasicShapes.block-arc\000Block Arc\000"
+            "|.uno:BasicShapes.isosceles-triangle\000Isosceles Triangle\000"
+            ".uno:BasicShapes.right-triangle\000Right Triangle\000"
+            ".uno:BasicShapes.diamond\000Diamond\000"
+            ".uno:BasicShapes.pentagon\000Pentagon\000"
+            ".uno:BasicShapes.hexagon\000Hexagon\000"
+            ".uno:BasicShapes.octagon\000Octagon\000"
+            "|.uno:BasicShapes.can\000Cylinder\000"
+            ".uno:BasicShapes.cube\000Cuboid\000"
+            ".uno:BasicShapes.paper\000Folded Corner\000"
+            ".uno:BasicShapes.cross\000Cross\000"
+            ".uno:BasicShapes.frame\000Frame\000"
+            ".uno:BasicShapes.ring\000Ring\000"
+            "|.uno:BasicShapes.sinusoid\000Sinusoid\000";
+        if(url==u".uno:SymbolShapes") return // modules/scalc/toolbar/symbolshapes.xml
+            ".uno:SymbolShapes.smiley\000Smiley Face\000"
+            ".uno:SymbolShapes.heart\000Heart\000"
+            ".uno:SymbolShapes.sun\000Sun\000"
+            ".uno:SymbolShapes.moon\000Moon\000"
+            ".uno:SymbolShapes.cloud\000Cloud\000"
+            ".uno:SymbolShapes.lightning\000Lightning Bolt\000"
+            "|.uno:SymbolShapes.flower\000Flower\000"
+            ".uno:SymbolShapes.forbidden\000Prohibited\000"
+            ".uno:SymbolShapes.puzzle\000Puzzle\000"
+            ".uno:SymbolShapes.quad-bevel\000Square Bevel\000"
+            ".uno:SymbolShapes.octagon-bevel\000Octagon Bevel\000"
+            ".uno:SymbolShapes.diamond-bevel\000Diamond Bevel\000"
+            "|.uno:SymbolShapes.bracket-pair\000Double Bracket\000"
+            ".uno:SymbolShapes.left-bracket\000Left Bracket\000"
+            ".uno:SymbolShapes.right-bracket\000Right Bracket\000"
+            ".uno:SymbolShapes.brace-pair\000Double Brace\000"
+            ".uno:SymbolShapes.left-brace\000Left Brace\000"
+            ".uno:SymbolShapes.right-brace\000Right Brace\000";
+        if(url==u".uno:ArrowShapes") return // modules/scalc/toolbar/arrowshapes.xml
+            ".uno:ArrowShapes.right-arrow\000Right Arrow\000"
+            ".uno:ArrowShapes.left-arrow\000Left Arrow\000"
+            ".uno:ArrowShapes.down-arrow\000Down Arrow\000"
+            ".uno:ArrowShapes.up-arrow\000Up Arrow\000"
+            ".uno:ArrowShapes.left-right-arrow\000Left and Right Arrow\000"
+            ".uno:ArrowShapes.up-down-arrow\000Up and Down Arrow\000"
+            "|.uno:ArrowShapes.circular-arrow\000Circular Arrow\000"
+            ".uno:ArrowShapes.s-sharped-arrow\000S-shaped Arrow\000"
+            ".uno:ArrowShapes.split-arrow\000Split Arrow\000"
+            ".uno:ArrowShapes.split-round-arrow\000Right or Left Arrow\000"
+            ".uno:ArrowShapes.quad-arrow\0004-way Arrow\000"
+            ".uno:ArrowShapes.corner-right-arrow\000Corner Right Arrow\000"
+            "|.uno:ArrowShapes.chevron\000Chevron\000"
+            ".uno:ArrowShapes.pentagon-right\000Pentagon\000"
+            ".uno:ArrowShapes.striped-right-arrow\000Striped Right Arrow\000"
+            ".uno:ArrowShapes.up-right-down-arrow\000Up, Right and Down Arrow\000"
+            ".uno:ArrowShapes.notched-right-arrow\000Notched Right Arrow\000"
+            ".uno:ArrowShapes.up-right-arrow\000Up and Right Arrow\000"
+            "|.uno:ArrowShapes.right-arrow-callout\000Right Arrow Callout\000"
+            ".uno:ArrowShapes.left-arrow-callout\000Left Arrow Callout\000"
+            ".uno:ArrowShapes.down-arrow-callout\000Down Arrow Callout\000"
+            ".uno:ArrowShapes.up-arrow-callout\000Up Arrow Callout\000"
+            ".uno:ArrowShapes.left-right-arrow-callout\000Left and Right Arrow Callout\000"
+            ".uno:ArrowShapes.up-down-arrow-callout\000Up and Down Arrow Callout\000"
+            "|.uno:ArrowShapes.quad-arrow-callout\0004-way Arrow Callout\000"
+            ".uno:ArrowShapes.up-right-arrow-callout\000Up and Right Arrow Callout\000";
+        if(url==u".uno:FlowChartShapes") return // modules/scalc/toolbar/flowchartshapes.xml
+            ".uno:FlowChartShapes.flowchart-process\000Flowchart: Process\000"
+            ".uno:FlowChartShapes.flowchart-alternate-process\000Flowchart: Alternate Process\000"
+            ".uno:FlowChartShapes.flowchart-decision\000Flowchart: Decision\000"
+            ".uno:FlowChartShapes.flowchart-data\000Flowchart: Data\000"
+            ".uno:FlowChartShapes.flowchart-predefined-process\000Flowchart: Predefined Process\000"
+            ".uno:FlowChartShapes.flowchart-internal-storage\000Flowchart: Internal Storage\000"
+            "|.uno:FlowChartShapes.flowchart-document\000Flowchart: Document\000"
+            ".uno:FlowChartShapes.flowchart-multidocument\000Flowchart: Multidocument\000"
+            ".uno:FlowChartShapes.flowchart-terminator\000Flowchart: Terminator\000"
+            ".uno:FlowChartShapes.flowchart-preparation\000Flowchart: Preparation\000"
+            ".uno:FlowChartShapes.flowchart-manual-input\000Flowchart: Manual Input\000"
+            ".uno:FlowChartShapes.flowchart-manual-operation\000Flowchart: Manual Operation\000"
+            "|.uno:FlowChartShapes.flowchart-connector\000Flowchart: Connector\000"
+            ".uno:FlowChartShapes.flowchart-off-page-connector\000Flowchart: Off-page Connector\000"
+            ".uno:FlowChartShapes.flowchart-card\000Flowchart: Card\000"
+            ".uno:FlowChartShapes.flowchart-punched-tape\000Flowchart: Punched Tape\000"
+            ".uno:FlowChartShapes.flowchart-summing-junction\000Flowchart: Summing Junction\000"
+            ".uno:FlowChartShapes.flowchart-or\000Flowchart: Or\000"
+            "|.uno:FlowChartShapes.flowchart-collate\000Flowchart: Collate\000"
+            ".uno:FlowChartShapes.flowchart-sort\000Flowchart: Sort\000"
+            ".uno:FlowChartShapes.flowchart-extract\000Flowchart: Extract\000"
+            ".uno:FlowChartShapes.flowchart-merge\000Flowchart: Merge\000"
+            ".uno:FlowChartShapes.flowchart-stored-data\000Flowchart: Stored Data\000"
+            ".uno:FlowChartShapes.flowchart-delay\000Flowchart: Delay\000"
+            "|.uno:FlowChartShapes.flowchart-sequential-access\000Flowchart: Sequential Access\000"
+            ".uno:FlowChartShapes.flowchart-magnetic-disk\000Flowchart: Magnetic Disc\000"
+            ".uno:FlowChartShapes.flowchart-direct-access-storage\000Flowchart: Direct Access Storage\000"
+            ".uno:FlowChartShapes.flowchart-display\000Flowchart: Display\000";
+        if(url==u".uno:CalloutShapes") return // modules/scalc/toolbar/calloutshapes.xml
+            ".uno:CalloutShapes.rectangular-callout\000Rectangular Callout\000"
+            ".uno:CalloutShapes.round-rectangular-callout\000Rounded Rectangular Callout\000"
+            ".uno:CalloutShapes.round-callout\000Round Callout\000"
+            ".uno:CalloutShapes.cloud-callout\000Cloud\000"
+            "|.uno:CalloutShapes.line-callout-1\000Line Callout 1\000"
+            ".uno:CalloutShapes.line-callout-2\000Line Callout 2\000"
+            ".uno:CalloutShapes.line-callout-3\000Line Callout 3\000";
+        if(url==u".uno:StarShapes") return // modules/scalc/toolbar/starshapes.xml
+            ".uno:StarShapes.star4\0004-Point Star\000"
+            ".uno:StarShapes.star5\0005-Point Star\000"
+            ".uno:StarShapes.star6\0006-Point Star\000"
+            ".uno:StarShapes.star8\0008-Point Star\000"
+            ".uno:StarShapes.star12\00012-Point Star\000"
+            ".uno:StarShapes.star24\00024-Point Star\000"
+            "|.uno:StarShapes.bang\000Explosion\000"
+            ".uno:StarShapes.vertical-scroll\000Vertical Scroll\000"
+            ".uno:StarShapes.horizontal-scroll\000Horizontal Scroll\000"
+            ".uno:StarShapes.signet\000Signet\000"
+            ".uno:StarShapes.doorplate\000Doorplate\000"
+            ".uno:StarShapes.concave-star6\0006-Point Star, Concave\000";
+        if(url==u".uno:ArrowsToolbox") return // modules/scalc/toolbar/arrowsbar.xml
+            ".uno:LineArrowEnd\000Line Ends with Arrow\000"
+            ".uno:LineCircleArrow\000Line with Circle/Arrow\000"
+            ".uno:LineSquareArrow\000Line with Square/Arrow\000"
+            ".uno:LineArrows\000Line with Arrows\000"
+            "|.uno:LineArrowStart\000Line Starts with Arrow\000"
+            ".uno:LineArrowCircle\000Line with Arrow/Circle\000"
+            ".uno:LineArrowSquare\000Line with Arrow/Square\000"
+            ".uno:Line\000Line\000"
+            "|.uno:MeasureLine\000Dimension Line\000"
+            ".uno:Line_Diagonal\000Line (45 degrees)\000";
+        if(url==u".uno:LineToolbox") return // modules/scalc/toolbar/linesbar.xml
+            ".uno:BezierFill\000Curve, Filled\000"
+            ".uno:Polygon\000Polygon, Filled\000"
+            ".uno:Polygon_Diagonal\000Polygon (45 degrees), Filled\000"
+            ".uno:Freeline\000Freeform Line, Filled\000"
+            "|.uno:Bezier_Unfilled\000Curve\000"
+            ".uno:Polygon_Unfilled\000Polygon\000"
+            ".uno:Polygon_Diagonal_Unfilled\000Polygon (45 degrees)\000"
+            ".uno:Freeline_Unfilled\000Freeform Line\000";
+        if(url==u".uno:ConnectorToolbox") return // modules/scalc/toolbar/connectorsbar.xml
+            ".uno:ConnectorArrowEnd\000Connector Ends with Arrow\000"
+            ".uno:ConnectorLineArrowEnd\000Straight Connector ends with Arrow\000"
+            ".uno:ConnectorCurveArrowEnd\000Curved Connector Ends with Arrow\000"
+            ".uno:ConnectorLinesArrowEnd\000Line Connector Ends with Arrow\000"
+            "|.uno:Connector\000Connector\000"
+            ".uno:ConnectorLine\000Straight Connector\000"
+            ".uno:ConnectorCurve\000Curved Connector\000"
+            ".uno:ConnectorLines\000Line Connector\000"
+            "|.uno:ConnectorArrows\000Connector with Arrows\000"
+            ".uno:ConnectorLineArrows\000Straight Connector with Arrows\000"
+            ".uno:ConnectorCurveArrows\000Curved Connector with Arrows\000"
+            ".uno:ConnectorLinesArrows\000Line Connector with Arrows\000";
+        if(url==u".uno:ObjectAlign") return // modules/scalc/toolbar/alignmentbar.xml
+            ".uno:ObjectAlignLeft\000Left\000"
+            ".uno:AlignCenter\000Centered\000"
+            ".uno:ObjectAlignRight\000Right\000"
+            "|.uno:AlignUp\000Top\000"
+            ".uno:AlignMiddle\000Middle\000"
+            ".uno:AlignDown\000Bottom\000";
+        if(url==u".uno:FontworkShapeType") return // modules/scalc/toolbar/fontworkshapetype.xml
+            ".uno:FontworkShapeType.fontwork-plain-text\000Plain Text\000"
+            ".uno:FontworkShapeType.fontwork-wave\000Wave\000"
+            ".uno:FontworkShapeType.fontwork-inflate\000Inflate\000"
+            ".uno:FontworkShapeType.fontwork-stop\000Stop\000"
+            ".uno:FontworkShapeType.fontwork-curve-up\000Curve Up\000"
+            ".uno:FontworkShapeType.fontwork-curve-down\000Curve Down\000"
+            "|.uno:FontworkShapeType.fontwork-triangle-up\000Triangle Up\000"
+            ".uno:FontworkShapeType.fontwork-triangle-down\000Triangle Down\000"
+            ".uno:FontworkShapeType.fontwork-fade-right\000Fade Right\000"
+            ".uno:FontworkShapeType.fontwork-fade-left\000Fade Left\000"
+            ".uno:FontworkShapeType.fontwork-fade-up\000Fade Up\000"
+            ".uno:FontworkShapeType.fontwork-fade-down\000Fade Down\000"
+            "|.uno:FontworkShapeType.fontwork-slant-up\000Slant Up\000"
+            ".uno:FontworkShapeType.fontwork-slant-down\000Slant Down\000"
+            ".uno:FontworkShapeType.fontwork-fade-up-and-right\000Fade Up and Right\000"
+            ".uno:FontworkShapeType.fontwork-fade-up-and-left\000Fade Up and Left\000"
+            ".uno:FontworkShapeType.fontwork-chevron-up\000Chevron Up\000"
+            ".uno:FontworkShapeType.fontwork-chevron-down\000Chevron Down\000"
+            "|.uno:FontworkShapeType.fontwork-arch-up-curve\000Arch Up (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-down-curve\000Arch Down (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-left-curve\000Arch Left (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-right-curve\000Arch Right (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-circle-curve\000Circle (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-open-circle-curve\000Open Circle (Curve)\000"
+            "|.uno:FontworkShapeType.fontwork-arch-up-pour\000Arch Up (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-down-pour\000Arch Down (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-left-pour\000Arch Left (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-right-pour\000Arch Right (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-circle-pour\000Circle (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-open-circle-pour\000Open Circle (Pour)\000";
+        if(url==u".uno:GraphicFilterToolbox") return // modules/scalc/toolbar/graffilterbar.xml
+            ".uno:GraphicFilterInvert\000Invert\000"
+            ".uno:GraphicFilterSmooth\000Smooth\000"
+            ".uno:GraphicFilterSharpen\000Sharpen\000"
+            ".uno:GraphicFilterRemoveNoise\000Remove Noise\000"
+            "|.uno:GraphicFilterSolarize\000Solarization\000"
+            ".uno:GraphicFilterSepia\000Aging\000"
+            ".uno:GraphicFilterPoster\000Posterize\000"
+            ".uno:GraphicFilterPopart\000Pop Art\000"
+            "|.uno:GraphicFilterSobel\000Charcoal Sketch\000"
+            ".uno:GraphicFilterRelief\000Relief\000"
+            ".uno:GraphicFilterMosaic\000Mosaic\000";
         if(url==u".uno:SetBorderStyle") return // native/scalc/SetBorderStyle
             "@border0\000No Borders\000"
             "@border1\000Outer Borders\000"
@@ -167,6 +730,81 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             "@stroke16\000Double Thin\000"
             "@stroke17\000Dash Dot\000"
             "@stroke18\000Dash Dot Dot\000";
+        if(url==u".uno:XLineStyle") return // native/scalc/XLineStyle
+            "@line0\000No Line\000"
+            "@line1\000Solid\000"
+            "@line2\000Dashed\000"
+            "@dashList\000Dash Pattern...\000"
+            ".uno:FormatLine\000Line Properties...\000";
+        if(url==u".uno:LineEndStyle") return // native/scalc/LineEndStyle
+            "@startList\000Start Marker...\000"
+            "@endList\000End Marker...\000"
+            "@removeStart\000Remove Start Marker\000"
+            "@removeEnd\000Remove End Marker\000"
+            ".uno:FormatLine\000Line and Arrow Styles...\000";
+        if(url==u".uno:LineSpacing") return // native/scalc/LineSpacing
+            ".uno:SpacePara1\000Single\000"
+            ".uno:SpacePara115\0001.15 lines\000"
+            ".uno:SpacePara15\0001.5 lines\000"
+            ".uno:SpacePara2\000Double\000"
+            ".uno:ParagraphDialog\000Paragraph...\000";
+        if(url==u".uno:FontworkAlignmentFloater") return // native/scalc/FontworkAlignmentFloater
+            "@align0\000Left\000"
+            "@align1\000Center\000"
+            "@align2\000Right\000"
+            "@align4\000Stretch Justify\000";
+        if(url==u".uno:FontworkCharacterSpacingFloater") return // native/scalc/FontworkCharacterSpacingFloater
+            "@space0\000Very Tight\000"
+            "@space1\000Tight\000"
+            "@space2\000Normal\000"
+            "@space3\000Loose\000"
+            "@space4\000Very Loose\000"
+            "@space5\000Custom...\000"
+            "@space6\000Enable Pair Kerning\000"
+            "@space7\000Disable Pair Kerning\000";
+        if(url==u".uno:ExtrusionDirectionFloater") return // native/scalc/ExtrusionDirectionFloater
+            "@direction0\000Top left\000"
+            "@direction1\000Top\000"
+            "@direction2\000Top right\000"
+            "@direction3\000Left\000"
+            "@direction4\000None\000"
+            "@direction5\000Right\000"
+            "@direction6\000Bottom left\000"
+            "@direction7\000Bottom\000"
+            "@direction8\000Bottom right\000"
+            "@direction9\000Perspective\000"
+            "@direction10\000Parallel\000";
+        if(url==u".uno:ExtrusionLightingFloater") return // native/scalc/ExtrusionLightingFloater
+            "@lighting0\000Top left\000"
+            "@lighting1\000Top\000"
+            "@lighting2\000Top right\000"
+            "@lighting3\000Left\000"
+            "@lighting4\000Center\000"
+            "@lighting5\000Right\000"
+            "@lighting6\000Bottom left\000"
+            "@lighting7\000Bottom\000"
+            "@lighting8\000Bottom right\000"
+            "@lighting9\000Bright\000"
+            "@lighting10\000Normal\000"
+            "@lighting11\000Dim\000";
+        if(url==u".uno:ExtrusionSurfaceFloater") return // native/scalc/ExtrusionSurfaceFloater
+            "@surface0\000Wire Frame\000"
+            "@surface1\000Matte\000"
+            "@surface2\000Plastic\000"
+            "@surface3\000Metal\000"
+            "@surface4\000Metal (MS compatible)\000";
+        if(url==u".uno:ExtrusionDepthFloater") return // native/scalc/ExtrusionDepthFloater
+            "@depth0\0000\000"
+            "@depth1\00010 mm\000"
+            "@depth2\00025 mm\000"
+            "@depth3\00050 mm\000"
+            "@depth4\000100 mm\000"
+            "@depth5\0000.5 in\000"
+            "@depth6\0001 in\000"
+            "@depth7\0002 in\000"
+            "@depth8\0004 in\000"
+            "@depth9\000Infinity\000"
+            "@depth10\000Custom...\000";
     }
     if(tools==sdrawTools) {
         if(url==u".uno:BasicShapes") return // modules/sdraw/toolbar/basicshapes.xml
@@ -367,6 +1005,56 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             ".uno:DistributeVertCenter\000Distribute Vertically Center\000"
             ".uno:DistributeVertDistance\000Distribute Vertically Spacing\000"
             ".uno:DistributeVertBottom\000Distribute Vertically Bottom\000";
+        if(url==u".uno:OptimizeTable") return // modules/sdraw/toolbar/optimizetablebar.xml
+            ".uno:SetMinimalRowHeight\000Minimal Row Height\000"
+            ".uno:SetMinimalColumnWidth\000Minimal Column Width\000"
+            ".uno:SetOptimalRowHeight\000Optimal Row Height\000"
+            ".uno:SetOptimalColumnWidth\000Optimal Column Width\000"
+            ".uno:DistributeRows\000Distribute Rows Evenly\000"
+            ".uno:DistributeColumns\000Distribute Columns Evenly\000";
+        if(url==u".uno:FontworkShapeType") return // modules/sdraw/toolbar/fontworkshapetype.xml
+            ".uno:FontworkShapeType.fontwork-plain-text\000Plain Text\000"
+            ".uno:FontworkShapeType.fontwork-wave\000Wave\000"
+            ".uno:FontworkShapeType.fontwork-inflate\000Inflate\000"
+            ".uno:FontworkShapeType.fontwork-stop\000Stop\000"
+            ".uno:FontworkShapeType.fontwork-curve-up\000Curve Up\000"
+            ".uno:FontworkShapeType.fontwork-curve-down\000Curve Down\000"
+            "|.uno:FontworkShapeType.fontwork-triangle-up\000Triangle Up\000"
+            ".uno:FontworkShapeType.fontwork-triangle-down\000Triangle Down\000"
+            ".uno:FontworkShapeType.fontwork-fade-right\000Fade Right\000"
+            ".uno:FontworkShapeType.fontwork-fade-left\000Fade Left\000"
+            ".uno:FontworkShapeType.fontwork-fade-up\000Fade Up\000"
+            ".uno:FontworkShapeType.fontwork-fade-down\000Fade Down\000"
+            "|.uno:FontworkShapeType.fontwork-slant-up\000Slant Up\000"
+            ".uno:FontworkShapeType.fontwork-slant-down\000Slant Down\000"
+            ".uno:FontworkShapeType.fontwork-fade-up-and-right\000Fade Up and Right\000"
+            ".uno:FontworkShapeType.fontwork-fade-up-and-left\000Fade Up and Left\000"
+            ".uno:FontworkShapeType.fontwork-chevron-up\000Chevron Up\000"
+            ".uno:FontworkShapeType.fontwork-chevron-down\000Chevron Down\000"
+            "|.uno:FontworkShapeType.fontwork-arch-up-curve\000Arch Up (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-down-curve\000Arch Down (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-left-curve\000Arch Left (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-arch-right-curve\000Arch Right (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-circle-curve\000Circle (Curve)\000"
+            ".uno:FontworkShapeType.fontwork-open-circle-curve\000Open Circle (Curve)\000"
+            "|.uno:FontworkShapeType.fontwork-arch-up-pour\000Arch Up (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-down-pour\000Arch Down (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-left-pour\000Arch Left (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-arch-right-pour\000Arch Right (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-circle-pour\000Circle (Pour)\000"
+            ".uno:FontworkShapeType.fontwork-open-circle-pour\000Open Circle (Pour)\000";
+        if(url==u".uno:GraphicFilterToolbox") return // modules/sdraw/toolbar/graffilterbar.xml
+            ".uno:GraphicFilterInvert\000Invert\000"
+            ".uno:GraphicFilterSmooth\000Smooth\000"
+            ".uno:GraphicFilterSharpen\000Sharpen\000"
+            ".uno:GraphicFilterRemoveNoise\000Remove Noise\000"
+            "|.uno:GraphicFilterSolarize\000Solarization\000"
+            ".uno:GraphicFilterSepia\000Aging\000"
+            ".uno:GraphicFilterPoster\000Posterize\000"
+            ".uno:GraphicFilterPopart\000Pop Art\000"
+            "|.uno:GraphicFilterSobel\000Charcoal Sketch\000"
+            ".uno:GraphicFilterRelief\000Relief\000"
+            ".uno:GraphicFilterMosaic\000Mosaic\000";
         if(url==u".uno:XLineStyle") return // native/sdraw/XLineStyle
             "@line0\000No Line\000"
             "@line1\000Solid\000"
@@ -386,6 +1074,99 @@ static const char* palette251(const Tool251* tools,const OUString& url) {
             "@fill3\000Hatch\000"
             "@fill4\000Bitmap\000"
             ".uno:FormatArea\000Area Properties...\000";
+        if(url==u".uno:LineSpacing") return // native/sdraw/LineSpacing
+            ".uno:SpacePara1\000Single\000"
+            ".uno:SpacePara115\0001.15 lines\000"
+            ".uno:SpacePara15\0001.5 lines\000"
+            ".uno:SpacePara2\000Double\000"
+            ".uno:ParagraphDialog\000Paragraph...\000";
+        if(url==u".uno:LineStyle") return // native/sdraw/LineStyle
+            "@stroke0\000None\000"
+            "@stroke1\000Solid\000"
+            "@stroke2\000Dotted\000"
+            "@stroke3\000Dashed\000"
+            "@stroke4\000Double\000"
+            "@stroke5\000Thin Thick Small Gap\000"
+            "@stroke6\000Thin Thick Medium Gap\000"
+            "@stroke7\000Thin Thick Large Gap\000"
+            "@stroke8\000Thick Thin Small Gap\000"
+            "@stroke9\000Thick Thin Medium Gap\000"
+            "@stroke10\000Thick Thin Large Gap\000"
+            "@stroke11\000Embossed\000"
+            "@stroke12\000Engraved\000"
+            "@stroke13\000Outset\000"
+            "@stroke14\000Inset\000"
+            "@stroke15\000Fine Dashed\000"
+            "@stroke16\000Double Thin\000"
+            "@stroke17\000Dash Dot\000"
+            "@stroke18\000Dash Dot Dot\000";
+        if(url==u".uno:SetBorderStyle") return // native/sdraw/SetBorderStyle
+            "@tableClear\000No Borders\000"
+            "@border1\000Outer Borders\000"
+            "@border2\000All Borders\000"
+            "@border4\000Left Border\000"
+            "@border5\000Right Border\000"
+            "@border6\000Top Border\000"
+            "@border7\000Bottom Border\000"
+            "@border10\000Top and Bottom\000"
+            "@border11\000Left and Right\000";
+        if(url==u".uno:FontworkAlignmentFloater") return // native/sdraw/FontworkAlignmentFloater
+            "@align0\000Left\000"
+            "@align1\000Center\000"
+            "@align2\000Right\000"
+            "@align4\000Stretch Justify\000";
+        if(url==u".uno:FontworkCharacterSpacingFloater") return // native/sdraw/FontworkCharacterSpacingFloater
+            "@space0\000Very Tight\000"
+            "@space1\000Tight\000"
+            "@space2\000Normal\000"
+            "@space3\000Loose\000"
+            "@space4\000Very Loose\000"
+            "@space5\000Custom...\000"
+            "@space6\000Enable Pair Kerning\000"
+            "@space7\000Disable Pair Kerning\000";
+        if(url==u".uno:ExtrusionDirectionFloater") return // native/sdraw/ExtrusionDirectionFloater
+            "@direction0\000Top left\000"
+            "@direction1\000Top\000"
+            "@direction2\000Top right\000"
+            "@direction3\000Left\000"
+            "@direction4\000None\000"
+            "@direction5\000Right\000"
+            "@direction6\000Bottom left\000"
+            "@direction7\000Bottom\000"
+            "@direction8\000Bottom right\000"
+            "@direction9\000Perspective\000"
+            "@direction10\000Parallel\000";
+        if(url==u".uno:ExtrusionLightingFloater") return // native/sdraw/ExtrusionLightingFloater
+            "@lighting0\000Top left\000"
+            "@lighting1\000Top\000"
+            "@lighting2\000Top right\000"
+            "@lighting3\000Left\000"
+            "@lighting4\000Center\000"
+            "@lighting5\000Right\000"
+            "@lighting6\000Bottom left\000"
+            "@lighting7\000Bottom\000"
+            "@lighting8\000Bottom right\000"
+            "@lighting9\000Bright\000"
+            "@lighting10\000Normal\000"
+            "@lighting11\000Dim\000";
+        if(url==u".uno:ExtrusionSurfaceFloater") return // native/sdraw/ExtrusionSurfaceFloater
+            "@surface0\000Wire Frame\000"
+            "@surface1\000Matte\000"
+            "@surface2\000Plastic\000"
+            "@surface3\000Metal\000"
+            "@surface4\000Metal (MS compatible)\000";
+        if(url==u".uno:ExtrusionDepthFloater") return // native/sdraw/ExtrusionDepthFloater
+            "@depth0\0000\000"
+            "@depth1\00010 mm\000"
+            "@depth2\00025 mm\000"
+            "@depth3\00050 mm\000"
+            "@depth4\000100 mm\000"
+            "@depth5\0000.5 in\000"
+            "@depth6\0001 in\000"
+            "@depth7\0002 in\000"
+            "@depth8\0004 in\000"
+            "@depth9\000Infinity\000"
+            "@depth10\000Custom...\000";
     }
     return nullptr;
 }
@@ -437,6 +1218,56 @@ static bool preset251(const ToolbarTarget251& target,const OUString& url,const O
         int i=suffix.toInt32();
         return i>=0 && i<limit && suffix==OUString::number(i) ? i : -1;
     };
+    if(url==u".uno:FontworkAlignmentFloater") {
+        int i=index(u"@align"_ustr,5);
+        return i>=0 && i!=3 && send(u".uno:FontworkAlignment"_ustr,u"FontworkAlignment"_ustr,sal_Int32(i));
+    }
+    if(url==u".uno:FontworkCharacterSpacingFloater") {
+        int i=index(u"@space"_ustr,8);
+        if(i<0) return false;
+        if(i>=6) return send(u".uno:FontworkKernCharacterPairs"_ustr,u"FontworkKernCharacterPairs"_ustr,i==6);
+        if(i==5) {
+            LineCatalog251 query{};
+            query.kind=LineCatalog251::Kind::Spacing;
+            sal_Int32 spacing=0;
+            return target.current(&query) && (query.value>>=spacing) &&
+                   send(u".uno:FontworkCharacterSpacingDialog"_ustr,u"FontworkCharacterSpacing"_ustr,spacing);
+        }
+        constexpr sal_Int32 step[]={80,90,100,120,150};
+        return send(u".uno:FontworkCharacterSpacing"_ustr,u"FontworkCharacterSpacing"_ustr,step[i]);
+    }
+    if(url==u".uno:ExtrusionDirectionFloater") {
+        int i=index(u"@direction"_ustr,11);
+        if(i<0) return false;
+        if(i>=9) return send(u".uno:ExtrusionProjection"_ustr,u"ExtrusionProjection"_ustr,sal_Int32(i-9));
+        constexpr sal_Int32 skew[]={135,90,45,180,0,-360,-135,-90,-45};
+        return send(u".uno:ExtrusionDirection"_ustr,u"ExtrusionDirection"_ustr,skew[i]);
+    }
+    if(url==u".uno:ExtrusionLightingFloater") {
+        int i=index(u"@lighting"_ustr,12);
+        if(i>=9) return send(u".uno:ExtrusionLightingIntensity"_ustr,u"ExtrusionLightingIntensity"_ustr,sal_Int32(i-9));
+        return i>=0 && send(u".uno:ExtrusionLightingDirection"_ustr,u"ExtrusionLightingDirection"_ustr,sal_Int32(i));
+    }
+    if(url==u".uno:ExtrusionSurfaceFloater") {
+        int i=index(u"@surface"_ustr,5);
+        return i>=0 && send(u".uno:ExtrusionSurface"_ustr,u"ExtrusionSurface"_ustr,sal_Int32(i));
+    }
+    if(url==u".uno:ExtrusionDepthFloater") {
+        int i=index(u"@depth"_ustr,11);
+        if(i<0) return false;
+        if(i==10) {
+            LineCatalog251 query{};
+            query.kind=LineCatalog251::Kind::Depth;
+            if(!target.current(&query)) return false;
+            uno::Sequence<beans::PropertyValue> args(2);
+            auto* p=args.getArray();
+            p[0].Name=u"Depth"_ustr;p[0].Value=query.value;
+            p[1].Name=u"Metric"_ustr;p[1].Value=query.cap;
+            return target.dispatch(u".uno:ExtrusionDepthDialog"_ustr,args);
+        }
+        constexpr double depth[]={0,1000,2500,5000,10000,1270,2540,5080,10160,338666.6};
+        return send(u".uno:ExtrusionDepth"_ustr,u"ExtrusionDepth"_ustr,depth[i]);
+    }
     if(url==u".uno:InsertTable") {
         if(!token.startsWith(u"@table") || token.getLength()!=9 || token[7]!='x' ||
            token[6]<'1' || token[6]>'9' || token[8]<'1' || token[8]>'9') return false;
@@ -474,11 +1305,12 @@ static bool preset251(const ToolbarTarget251& target,const OUString& url,const O
         return i>=0 && send(url,u"LineStyle"_ustr, i==0 ? empty : line(sal_Int16(i-1),15));
     }
     if(url!=u".uno:SetBorderStyle") return false;
-    int i=index(u"@border"_ustr,12);
+    const bool clearTable=token==u"@tableClear";
+    int i=clearTable?0:index(u"@border"_ustr,12);
     if(i<0) return false;
     // As in DispatchBorders in svx/source/tbxctrls/tbcontrl.cxx, clear
     // both independent diagonals on None. Do not touch them for a side.
-    if(i==0 || i==3 || i==8 || i==9) {
+    if(!clearTable && (i==0 || i==3 || i==8 || i==9)) {
         auto diagonal=i==0?empty:line(table::BorderLineStyle::SOLID,1);
         if(i!=9 && !send(u".uno:BorderTLBR"_ustr,u"BorderTLBR"_ustr,diagonal)) return false;
         if(i!=8 && !send(u".uno:BorderBLTR"_ustr,u"BorderBLTR"_ustr,diagonal)) return false;
@@ -622,6 +1454,8 @@ static const char* documentColor251(const OUString& command) {
     if(command==u".uno:Color" || command==u".uno:FontColor") return "Text Color";
     if(command==u".uno:CharBackColor") return "Highlight Color";
     if(command==u".uno:BackgroundColor") return "Background Color";
+    if(command==u".uno:TableCellBackgroundColor") return "Table Cell Background Color";
+    if(command==u".uno:Extrusion3DColor") return "Extrusion Color";
     if(command==u".uno:FrameLineColor") return "Border Color";
     if(command==u".uno:XLineColor") return "Line Color";
     if(command==u".uno:FillColor") return "Fill Color";

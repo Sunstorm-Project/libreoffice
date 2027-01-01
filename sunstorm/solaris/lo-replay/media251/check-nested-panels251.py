@@ -54,6 +54,7 @@ struct Part251 {
     std::weak_ptr<FormModel251> content;
 };
 struct FormModel251 {
+    std::weak_ptr<FormModel251> inlineOwner;
     std::weak_ptr<FormModel251> pageOwner;
     Part251* pageHost=nullptr;
 #include "fragment-model251.inc"
@@ -75,6 +76,26 @@ struct Container : Peer {
 """ + container + r"""
 };
 int main(){
+    {
+        auto host=std::make_shared<FormModel251>(), popup=std::make_shared<FormModel251>();
+        host->inlinePanel=true;host->inlineOwner=host;host->top.kind=GROUPBOX251;
+        popup->popup=true;
+        Part251 content{u"GtkGrid",-1,&popup->top};
+        auto move=[&](bool attach){
+            return host->lendPopup251(host->top,popup,popup->top,content,attach);
+        };
+        assert(!move(true));
+        popup->children.push_back(1);
+        for(int i=0;i<2;++i) {
+            assert(move(true) && !move(true));
+            assert(host->top.content.lock()==popup && popup->pageHost==&host->top);
+            popup->layoutChanged251();
+            assert(move(false) && !move(false));
+            assert(host->top.content.expired() && !popup->pageHost && popup->pageOwner.expired());
+        }
+        assert(requests==6);
+        requests=0;
+    }
     {
         FormModel251 panel;
         panel.inlinePanel=true;

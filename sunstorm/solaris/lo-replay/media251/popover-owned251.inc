@@ -1,4 +1,5 @@
 void popup_at_rect(Widget* parent,const tools::Rectangle& rect,Placement placement) override {
+    if(model->pageHost) fail251(model->file,part.id,"popover already embedded");
     if(model->running) return;
     int args[3]={-1};
     if(auto* peer=dynamic_cast<Peer251*>(parent);peer && peer->part251()->operate(ANCHOR251,args)) {
@@ -25,7 +26,7 @@ void resize_to_request() override {
 
 void openPopup251(unsigned long window,int x,int y,std::function<void()> closed) override {
     auto hold=model;
-    if(hold->running) fail251(hold->file,part.id,__func__);
+    if(hold->running || hold->pageHost) fail251(hold->file,part.id,__func__);
     hold->popupWindow=window;
     hold->anchorX=x;hold->anchorY=y;
     auto token=life251();

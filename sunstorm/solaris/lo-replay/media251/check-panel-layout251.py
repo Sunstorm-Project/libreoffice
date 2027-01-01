@@ -76,7 +76,8 @@ static Widget XtCreateWidget(char *name,int k,Widget p,Arg *a,Cardinal n) {
 static void XtAddCallback(Widget w,int event,int action,void *data) {
     ++callbacks[action];
 }
-enum {EnterWindowMask=16,cascade_enter251=32,XtListTail=1};
+static int menuProbe251;
+enum {EnterWindowMask=16,cascade_enter251=32,XtListTail=1,XmNmapCallback=33,pane_posted251=34};
 static void XtInsertEventHandler(Widget w,int mask,int nonmask,int action,void *data,int order) {
     assert(w==kids[0] && mask==EnterWindowMask && !nonmask && action==cascade_enter251);
     assert(!data && order==XtListTail);
@@ -84,6 +85,11 @@ static void XtInsertEventHandler(Widget w,int mask,int nonmask,int action,void *
 }
 ''' + layout + menu + r'''
 int main(void) {
+    struct slot251 pair[]={{26,22,2,0,0},{26,22,0,0,0},{15,22,-1,0,0}};
+    assert(wrap251(pair,3,60)==46);
+    assert(pair[1].x==0 && pair[2].x==28 && pair[1].y==pair[2].y);
+    assert(vertical251(pair,3,50)==54);
+    assert(pair[1].y==0 && pair[2].y==24 && pair[1].x==pair[2].x);
     struct toolbar_layout251 l;
     int enabled,kind,cascade,checked,axis,iteration;
     Cardinal i;

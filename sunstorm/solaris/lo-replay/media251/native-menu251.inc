@@ -16,6 +16,7 @@ static void forget_closed251(Widget pane,XtPointer data,XtPointer call) {
 }
 static void queue_closed251(Widget pane,XtPointer data,XtPointer call) {
     struct closed_menu251 *item;
+    native_menu_stage251('U');
     for(item=closed_menus251;item;item=item->next) if(item->pane==pane) return;
     item=(struct closed_menu251*)XtMalloc(sizeof(*item));
     item->pane=pane;

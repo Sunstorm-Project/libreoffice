@@ -10,7 +10,7 @@
 // pointers or command listeners survive a toolbar activation.
 using ToolbarFrame251=css::uno::Reference<css::frame::XFrame>;
 struct LineCatalog251 {
-    enum class Kind { Dash, Start, End, Classification, Media } kind;
+    enum class Kind { Dash, Start, End, Classification, Media, Depth, Spacing } kind;
     std::vector<OUString> names;
     OUString selected;
     css::uno::Any value,cap;
@@ -20,7 +20,8 @@ using ToolbarSource251=ToolbarFrame251(*)(void*,LineCatalog251*);
 
 // One native gadget per visible occurrence. The core owns the listeners
 // and drops them when the panel releases its subscription.
-struct ToolState251 { const char* command; void* gadget; };
+using FieldState251=void(*)(void*,int,const char*);
+struct ToolState251 { const char* command; void* gadget; FieldState251 field=nullptr; };
 using PaintState251=void(*)(void*,int,int);
 struct ToolbarSubscription251 {
     virtual ~ToolbarSubscription251()=default;

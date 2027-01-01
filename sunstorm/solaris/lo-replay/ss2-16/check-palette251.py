@@ -99,9 +99,25 @@ static void exercise(const Tool251 *tools,const OUString& command) {
 }
 int main() {
     assert(!palette251(swriterTools,u".uno:RowOperations"));
-    assert(!palette251(scalcTools,u".uno:BasicShapes"));
+    assert(!palette251(scalcTools,u".uno:OptimizeTable"));
     assert(!palette251(sdrawTools,u".uno:BasicShapes.rectangle"));
 '''
+# Every nested command must terminate. Selecting its own parent is a
+# deliberate dispatch (for example Insert Table opens the full dialog).
+routes = {}
+for module,parent,path,entries,packed in table['packed_records'](data):
+    if (module,parent) in routes:
+        raise ValueError(('duplicate route',module,parent))
+    routes[module,parent] = [row.split('\0')[0].removeprefix('|') for row in entries]
+def walk(module,parent,ancestors):
+    if parent in ancestors or len(ancestors)>=8:
+        raise ValueError(('invalid toolbar menu path',module,ancestors,parent))
+    for child in routes[module,parent]:
+        if child!=parent and (module,child) in routes:
+            walk(module,child,ancestors+(parent,))
+for module,parent in routes:
+    walk(module,parent,())
+
 total = 0
 for module,(_,buttons) in table['FAMILIES'].items():
     for name in buttons.split()+list(table['PRESETS'][module]):

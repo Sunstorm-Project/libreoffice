@@ -9,14 +9,52 @@ import tempfile
 
 catalog, controls = map(Path,sys.argv[1:])
 media = Path(__file__).resolve().parents[1]/'media251'
+source = (media/'toolbar-source251.inc').read_text()
+interface = (media/'toolbar-source251.hxx').read_text()
 code = r"""
 #include <cassert>
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <initializer_list>
+#include <string>
 #include "toolbar251.hxx"
 #include "extra-tools251.hxx"
 
+struct OString {
+    std::string value;
+    OString(const char* s=""):value(s){}
+    bool operator==(const OString&) const=default;
+    const char *getStr() const {return value.c_str();}
+};
+""" + interface[interface.index('using FieldState251'):interface.index('using PaintState251')] + source[
+    source.index('class FieldSnapshot251'):source.index('class FieldListener251')] + r"""
+struct Field {
+    int paints=0,enabled=-1;
+    std::string text;
+    static void update(void* ptr,int enabled,const char *value) {
+        auto& field=*static_cast<Field*>(ptr);
+        ++field.paints;
+        field.enabled=enabled;
+        field.text=value;
+    }
+};
+static void checkFields() {
+    Field a,b;
+    FieldSnapshot251 first({".uno:AbsoluteRecord",&a,Field::update});
+    FieldSnapshot251 second({".uno:AbsoluteRecord",&b,Field::update});
+    first.publish(false,"");
+    assert(a.paints==1 && !a.enabled);
+    first.publish(true,"42");
+    a.text="123";
+    first.publish(true,"42");
+    second.publish(true,"42");
+    assert(a.paints==2 && a.text=="123" && b.paints==1 && b.text=="42");
+    first.publish(true,"43");
+    assert(a.text=="43" && a.enabled);
+    first.publish(false,"43");
+    assert(a.paints==4 && !a.enabled && b.enabled);
+}
 static const char *text(unsigned offset) {
     assert(offset<sizeof(extraText251)-1);
     assert(!offset || !extraText251[offset-1]);
@@ -25,6 +63,7 @@ static const char *text(unsigned offset) {
     return extraText251+offset;
 }
 int main() {
+    checkFields();
     unsigned next=0;
     const char *modules[]={"swriter","scalc","sdraw"};
     bool used[std::size(extraBits251)]={};
@@ -70,6 +109,9 @@ with tempfile.TemporaryDirectory() as folder:
     handlers = native[native.index('void *native_named_tool251'):native.index('void native_rebind_find251')]
     for line in subprocess.check_output([exe],text=True).splitlines():
         path,command,icon = line.split('\t')
+        if command in ('.uno:AbsoluteRecord','.uno:ScalingFactor','.uno:RecTotal',
+                        '.uno:JumpToSpecificPage','.uno:MailMergeCurrentEntry','.uno:MailMergeExcludeEntry') and int(icon)!=-1:
+            raise ValueError(('field incorrectly mapped to icon',path,command))
         if int(icon)==-1 and '"'+command+'"' not in handlers:
             raise ValueError(('no named control route',path,command))
         actual[path].append(command)

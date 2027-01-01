@@ -1,18 +1,20 @@
 #ifndef WRAP251_H
 #define WRAP251_H
-/* boundary 2 starts a toolbar, 1 starts a separator group. */
+/* 2 starts a toolbar, 1 a group, -1 joins a split button. */
 struct slot251 { int width,height,boundary,x,y; };
 static int wrap251(struct slot251 *a, int count, int width) {
     int i=0,x=0,y=0,h=0;
     while(i<count) {
         int j=i+1, span=a[i].width;
-        while(j<count && !a[j].boundary) span+=2+a[j++].width;
+        while(j<count && a[j].boundary<=0) span+=2+a[j++].width;
         if(x && (a[i].boundary==2 || x+8+span>width)) {
             y+=h+2; x=h=0;
         }
         if(x) x+=8;
         for(;i<j;++i) {
-            if(x && x+a[i].width>width) {y+=h+2; x=h=0;}
+            int need=a[i].width;
+            if(i+1<j && a[i+1].boundary<0) need+=2+a[i+1].width;
+            if(x && a[i].boundary>=0 && x+need>width) {y+=h+2; x=h=0;}
             a[i].x=x; a[i].y=y;
             if(a[i].height>h) h=a[i].height;
             x+=a[i].width;

@@ -97,13 +97,16 @@ native and executable entry points. Keep the prior sealed files intact.
 
 The v4 toolbar changes require a full kit and placement review. Compare the
 transfer to the pinned 746 archive with the same review command. The allowed
-object changes are the new layout manager overlay, its menu window caller
-and the Writer mail merge handler. The review checks the previous object
+object changes are the new layout manager overlay, its menu window caller,
+the Weld builder for interim toolbar popups and the Writer mail merge handler. The review checks the previous object
 hashes, both Writer links, the executable and plugin pairing, and unchanged
 provider helpers. A v3 executable cannot drive a v4 plugin.
 
 Regenerate the catalog from the matching installed package and fixed icons
-when changing toolbar definitions or palette data.
+when changing toolbar definitions or palette data. The popup checks compare
+each generated resource with the matching staged plugin. Run the full host
+suite against the new package before starting guest qualification. An older
+plugin cannot establish that newly added popup records are present.
 
 ```sh
 python3 -IB ss2-16/toolbar-catalog251.py "$package" "$kit/icons" > media251/extra-tools251.hxx

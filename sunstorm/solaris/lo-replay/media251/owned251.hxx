@@ -410,6 +410,32 @@ struct FormModel251 {
         if(window.session && (!window.invoke || !window.invoke(window.session,WREMOUNT251)))
             fail251(file,dialogId,"native dialog page change");
     }
+    // InterimToolbarPopup lends the single popover subtree to a separate
+    // clipping window. Keep the original model for IDs, signals and state.
+    // The flattened popover itself contributes no native row.
+    bool lendPopup251(Part251& host,const std::shared_ptr<FormModel251>& child,
+                      Part251& top,Part251& row,bool attach) {
+        if(!inlinePanel || &host!=find(dialogId) || host.kind!=GROUPBOX251 ||
+           !child || child.get()==this || !child->popup || child->running ||
+           &top!=child->find(child->dialogId) || row.logicalParent!=&top ||
+           child->children251(top).size()!=1) return false;
+        if(attach) {
+            auto owner=inlineOwner.lock();
+            if(owner.get()!=this || child->pageHost || child->fragment ||
+               !host.content.expired() || fragments || !children251(host).empty()) return false;
+            child->pageOwner=owner;
+            child->pageHost=&host;
+            host.content=child;
+        } else {
+            if(child->pageHost!=&host || child->pageOwner.lock().get()!=this ||
+               host.content.lock()!=child) return false;
+            host.content.reset();
+            child->pageHost=nullptr;
+            child->pageOwner.reset();
+        }
+        layoutChanged251();
+        return true;
+    }
     void releasePanel251() {
         auto outer=pageOwner.lock();
         if(!outer || !pageHost || pageHost->kind==PAGE251 || pageHost->type==u"WizardPage") return;
@@ -2246,7 +2272,8 @@ static void interimCombo251(Part251& p) {
 #include "owned-adapters251.inc"
 static std::unique_ptr<Container> parentContainer251(const std::shared_ptr<FormModel251>& form,Part251& child) {
     if(child.detached) return nullptr;
-    if(child.logicalParent)
+    if(child.logicalParent && !(form->popup && form->pageHost &&
+                                child.logicalParent==form->find(form->dialogId)))
         return std::make_unique<OwnedContainer251>(form,*child.logicalParent);
     if(form->pageHost)
         if(auto outer=form->pageOwner.lock())

@@ -121,9 +121,33 @@ def compile_editors(output, private):
     old = "case FN_MAILMERGE_CURRENT_ENTRY: /* don't move the result set, just update the document */ break;"
     if text.count(old)!=1:
         raise ValueError('review current mail merge record dispatch')
+    state = """                // just trigger calling statusChanged() of MMExcludeEntryController
+                // resp. MMCurrentEntryController
+                rSet.InvalidateItem(nWhich);"""
+    if text.count(state)!=1:
+        raise ValueError('review mail merge position and exclusion state')
+    text = text.replace(state,"""                // Publish the values read by the original toolbar controllers.
+                // Do not acquire a connection or move the cursor for a state query.
+                auto config = pActView ? pActView->GetMailMergeConfigItem() : nullptr;
+                const sal_Int32 position = config ? config->GetResultSetPosition() : 0;
+                if (!config)
+                    rSet.DisableItem(nWhich);
+                else if (nWhich == FN_MAILMERGE_CURRENT_ENTRY)
+                    rSet.Put(SfxInt32Item(nWhich, position));
+                else if (position > 0)
+                    rSet.Put(SfxBoolItem(nWhich, config->IsRecordExcluded(position)));
+                else
+                    rSet.DisableItem(nWhich);""")
     target = output/'changed'/path
     target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text('#include <svl/intitem.hxx>\n'+text.replace(old,"""case FN_MAILMERGE_CURRENT_ENTRY:
+                    if (const auto* exclude = rReq.GetArg<SfxBoolItem>(FN_MAILMERGE_EXCLUDE_ENTRY))
+                    {
+                        if (nPos > 0)
+                            xConfigItem->ExcludeRecord(nPos, exclude->GetValue());
+                        pView->GetViewFrame().GetBindings().Invalidate(FN_MAILMERGE_EXCLUDE_ENTRY);
+                        return;
+                    }
                     if (const auto* record = rReq.GetArg<SfxInt32Item>(nWhich))
                     {
                         if (record->GetValue()<=0 || record->GetValue()==nPos)

@@ -101,9 +101,9 @@ def review(kit, result, tmp):
     receipt = new/'desktop/objects.tsv'
     runpy.run_path(str(api/'desktop-batch251.py'))['verify_receipt'](receipt)
     a,b = objects(old),objects(new)
-    extra,changed = ('objects/overlay/2093/layoutmanager.o',menu) if v4 else (menu,builder)
-    require(b.keys()==a.keys()|{extra} and {k for k in a if a[k]!=b[k]}=={changed}
-            and a[changed][0]==b[changed][0],'unexpected desktop object delta')
+    extra,changed = ('objects/overlay/2093/layoutmanager.o',{menu,builder}) if v4 else (menu,{builder})
+    require(b.keys()==a.keys()|{extra} and {k for k in a if a[k]!=b[k]}==changed
+            and all(a[k][0]==b[k][0] for k in changed),'unexpected desktop object delta')
     if v4:
         def editor_rows(folder):
             return (folder/'odf/objects.tsv').read_text().splitlines()

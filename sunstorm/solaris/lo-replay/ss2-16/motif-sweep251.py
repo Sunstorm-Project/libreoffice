@@ -161,6 +161,20 @@ def inventory(cfg, generated, bars, source):
     palettes['link_controls'](report['controls'],data,
         (cfg.parents[2]/'program/libvclplug_genlo.so').read_bytes())
     report['toolbars'] = toolbar_review(report['controls'], cfg)
+    # Check specialised controllers against the staged definitions too.
+    # A repeated URL on the menu bar cannot satisfy a toolbar binding.
+    routes = {(module,parent):path for module,parent,path,_,_ in palettes['packed_records'](data)}
+    for row in report['controls']:
+        if row.get('detail') not in ('native','other') or row['area']!='toolbar':
+            continue
+        controller = row.get('controller',{})
+        if not controller.get('Controller','').endswith('.SubToolBarController'):
+            continue
+        module = row['control'].split('/')[1]
+        name = controller['Value'].split(';')[0]
+        expected = f'modules/{module}/toolbar/{name}.xml'
+        if routes.get((module,row['command']))!=expected:
+            raise ValueError(('wrong native sub-toolbar',row['control'],row['command'],expected))
     report['resources'] = {}
     files = ('owned251.hxx','commands-owned251.hxx','motif-builder251.hxx')
     literals = set(re.findall(r'u"([\w-]+)"','\n'.join((HERE/f).read_text() for f in files)))

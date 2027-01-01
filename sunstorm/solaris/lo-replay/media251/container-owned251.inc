@@ -26,11 +26,19 @@ void move(weld::Widget* widget,weld::Container* parent) override {
     }
     if(!parent && item && item->detachPage251(model.get(),&part)) return;
     if(!item) fail251(model->file,part.id,__func__);
+    auto* peer=dynamic_cast<Peer251*>(parent);
+    if(peer && peer->formModel251() && peer->formModel251()!=model.get()) {
+        auto* other=peer->formModel251();
+        if(item->formModel251()==model.get() && other->file==u"svt/ui/interimparent.ui" &&
+           other->lendPopup251(*peer->part251(),model,part,*item->part251(),true)) return;
+        if(item->formModel251()==other && model->file==u"svt/ui/interimparent.ui" &&
+           model->lendPopup251(part,part.content.lock(),*peer->part251(),*item->part251(),false)) return;
+        fail251(model->file,part.id,"cross-builder move");
+    }
     Part251* found=nullptr;
     if(item) for(auto& row:model->parts) if(item->part251()==&row && (row.detached || row.logicalParent==&part)) found=&row;
     if(!found) fail251(model->file,part.id,__func__);
     auto& child=*found;
-    auto* peer=dynamic_cast<Peer251*>(parent);
     Part251* target=nullptr;
     if(parent) {
         if(peer) for(auto& row:model->parts) if(&row==peer->part251()) target=&row;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "toolbar-source251.hxx"
 #include <algorithm>
+#include <string_view>
 #include <sfx2/frame.hxx>
 #include <sfx2/viewfrm.hxx>
 #include <sfx2/objsh.hxx>
@@ -13,6 +14,8 @@
 #include <sfx2/dispatch.hxx>
 #include <svl/ctloptions.hxx>
 #include <svl/intitem.hxx>
+#include <svl/stritem.hxx>
+#include <sfx2/sfxsids.hrc>
 #include <svl/srchitem.hxx>
 #include <i18nutil/transliteration.hxx>
 #include <comphelper/propertysequence.hxx>
@@ -62,6 +65,20 @@ static ToolbarFrame251 toolbarSource251(void* key,LineCatalog251* request) {
     // Fetch only names on open. Resolve geometry again by name on Apply.
     using Kind=LineCatalog251::Kind;
     auto& query=*request;
+    if(query.kind==Kind::Depth || query.kind==Kind::Spacing) {
+        auto fetch=[&](const OUString& command,css::uno::Any& result) {
+            auto* slot=SfxSlotPool::GetSlotPool(owner).GetUnoSlot(command);
+            if(!slot) return false;
+            std::unique_ptr<SfxPoolItem> state;
+            return owner->GetBindings().QueryState(slot->GetSlotId(),state)>=SfxItemState::DEFAULT &&
+                   state && state->QueryValue(result);
+        };
+        if(query.kind==Kind::Depth) {
+            if(!fetch(u".uno:ExtrusionDepth"_ustr,query.value) ||
+               !fetch(u".uno:MetricUnit"_ustr,query.cap)) return {};
+        } else if(!fetch(u".uno:FontworkCharacterSpacing"_ustr,query.value)) return {};
+        return frame;
+    }
     if(query.kind==Kind::Media) {
         // Fetch the selected object's values only during activation. Preserve
         // the provider's Any types and change only the requested mask bits.
@@ -203,11 +220,26 @@ static bool entryAction251(void* key,const char* command,const char* bytes,unsig
         if(value>(SAL_MAX_INT32-digit)/10) return false;
         value=value*10+digit;
     }
-    if(!value) return false;
+    if(!value && url!=u".uno:MailMergeExcludeEntry") return false;
     auto* dispatcher=view->GetDispatcher();
     const auto* slot=SfxSlotPool::GetSlotPool(view).GetUnoSlot(url);
     if(!slot || !dispatcher) return false;
     auto id=slot->GetSlotId();
+    if(url==u".uno:MailMergeExcludeEntry") {
+        // The checkbox slot supplies state only. Deliver its value through
+        // Writer's synchronous current-entry handler without navigating.
+        if(view!=SfxViewFrame::Current() || value>1) return false;
+        auto* current=SfxSlotPool::GetSlotPool(view).GetUnoSlot(u".uno:MailMergeCurrentEntry"_ustr);
+        if(!current) return false;
+        SfxBoolItem exclude(id,value!=0);
+        dispatcher->ExecuteList(current->GetSlotId(),SfxCallMode::SYNCHRON,{&exclude});
+        return true;
+    }
+    if(url==u".uno:AbsoluteRecord") {
+        SfxInt32Item position(TypedWhichId<SfxInt32Item>(FN_PARAM_1),value);
+        dispatcher->ExecuteList(id,SfxCallMode::SYNCHRON,{&position});
+        return true;
+    }
     if(url==u".uno:MailMergeCurrentEntry") {
         // SwModule::ExecOther uses the active view. Do not queue a record
         // move that might run after a different document becomes active.
@@ -257,8 +289,45 @@ public:
         paint(gadget,available,pressed);
     }
 };
+// Only live data fields keep a text snapshot. Repeated binding notices
+// must not erase an edit or reset the caret while the user is typing.
+class FieldSnapshot251 {
+    void* gadget;
+    FieldState251 paint;
+    OString previous;
+    int enabled=-1;
+public:
+    explicit FieldSnapshot251(const ToolState251& tool):gadget(tool.gadget),paint(tool.field) {}
+    void publish(bool available,const OString& bytes) {
+        if(available==enabled && bytes==previous) return;
+        enabled=available;
+        previous=bytes;
+        paint(gadget,available,bytes.getStr());
+    }
+};
+class FieldListener251 final : public SfxControllerItem {
+    FieldSnapshot251 snapshot;
+    bool total;
+public:
+    explicit FieldListener251(const ToolState251& tool)
+        : snapshot(tool),total(std::string_view(tool.command)==".uno:RecTotal") {}
+    void StateChangedAtToolBoxControl(sal_uInt16,SfxItemState state,const SfxPoolItem* item) override {
+        OUString value;
+        if(state>=SfxItemState::DEFAULT && item) {
+            if(auto* count=dynamic_cast<const SfxStringItem*>(item))
+                value=count->GetValue();
+            else if(auto* position=dynamic_cast<const SfxInt32Item*>(item))
+                value=OUString::number(position->GetValue());
+            else if(auto* scale=dynamic_cast<const SvxZoomSliderItem*>(item))
+                value=OUString::number(scale->GetValue());
+        }
+        bool available=state!=SfxItemState::DISABLED;
+        if(total && value.isEmpty()) value=u"?"_ustr;
+        snapshot.publish(available,OUStringToOString(value,osl_getThreadTextEncoding()));
+    }
+};
 struct ToolGroup251 final : ToolbarSubscription251 {
-    std::vector<std::unique_ptr<ToolListener251>> items;
+    std::vector<std::unique_ptr<SfxControllerItem>> items;
     bool bound() const override {
         // The SfxBindings destructor unbinds all controllers when a view
         // goes away. Do not retain the view or dereference a dead binding.
@@ -284,7 +353,9 @@ static std::unique_ptr<ToolbarSubscription251> listenTools251(void* key,const st
             std::fprintf(stderr,"Motif toolbar state has no slot for %s\n",tool.command);
             continue;
         }
-        auto observer=std::make_unique<ToolListener251>(tool.gadget,paint);
+        std::unique_ptr<SfxControllerItem> observer;
+        if(tool.field) observer=std::make_unique<FieldListener251>(tool);
+        else observer=std::make_unique<ToolListener251>(tool.gadget,paint);
         observer->Bind(slot->GetSlotId(),&bindings);
         observers->items.push_back(std::move(observer));
     }

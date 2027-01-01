@@ -93,19 +93,45 @@ def controls(cfg, bars):
                           '.uno:XLineColor','.uno:FillColor'))
     if b'Text Color\0' in binary and b'Document color (#RRGGBB)\0' in binary:
         selectors.update(('.uno:Color','.uno:FontColor'))
+    if b'Document color (#RRGGBB)\0' in binary:
+        if b'Table Cell Background Color\0' in binary:
+            selectors.add('.uno:TableCellBackgroundColor')
+        if b'Extrusion Color\0' in binary:
+            selectors.add('.uno:Extrusion3DColor')
+    if b'Classification\0' in binary and b'sst251_ui_v4\0' in binary:
+        selectors.add('.uno:ClassificationApply')
     if selectors:
         for module in EDITORS:
-            for bar,sections in bars[module].items():
+            visible=dict(bars[module])
+            if b'sst251_ui_v4\0' in binary:
+                folder=cfg/'modules'/module/'toolbar'
+                for file in sorted(folder.glob('*.xml')):
+                    if file.stem not in visible:
+                        visible[file.stem]=[[cmd for _,cmd,_,detail in toolbar(ET.parse(file).getroot(),None)
+                                             if detail=='other']]
+            for bar,sections in visible.items():
+                seen=set()
                 for section in sections:
                     for command in section:
-                        if command not in selectors:
+                        if command not in selectors or command in seen:
                             continue
+                        seen.add(command)
                         source=cfg/'native'/module/bar/command[5:]
                         yield from occurrences(cfg,EDITORS[module],'form',source,
                             [('XmPushButton','',(command,),name) for name in ('Apply','Cancel')])
     # Presets have no XML child rows. Keep the plugin's parameter token
     # distinct from the public command, and count only installed panels.
     palettes=runpy.run_path(str(Path(__file__).with_name('palette251.py')))
+    if b'sst251_ui_v4\0' in binary:
+        for file in sorted((cfg/'modules/swriter/toolbar').glob('*.xml')):
+            arrows=[]
+            for _,cmd,_,detail in toolbar(ET.parse(file).getroot(),None):
+                menu=palettes['SPLIT'].get(cmd.removeprefix('.uno:'))
+                if detail!='hidden' and menu:
+                    arrows.append(('XmArrowButton','.uno:'+menu,(cmd,),'split'))
+            if arrows:
+                yield from occurrences(cfg,EDITORS['swriter'],'form',
+                    cfg/'native/swriter'/file.stem/'arrows',arrows)
     for module,menus in palettes['PRESETS'].items():
         for parent in menus:
             entries=palettes['preset_records'](module,parent)

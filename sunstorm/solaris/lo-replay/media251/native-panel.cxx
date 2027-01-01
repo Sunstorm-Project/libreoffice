@@ -38,6 +38,10 @@ void* native_named_tool251(void*,const char*,int,const char*,int);
 __attribute__((visibility("hidden")))
 void native_rebind_find251(void*,void*,unsigned long);
 void native_tool_state251(void*,int,int);
+__attribute__((visibility("hidden")))
+void native_field_state251(void*,int,const char*);
+__attribute__((visibility("hidden")))
+void* native_split251(void*,const char*);
 void native_destroy(void*);
 void *native_strip(void**);
 int native_dock(void*,void*,unsigned long,int,int,int,int);
@@ -132,6 +136,7 @@ static Watch251 watchTool251(const char* command) {
         "MirrorHorz","MirrorVert","SplitCell","MergeCells","TransformDialog"
     };
     static constexpr std::string_view toggles[]={
+        "TrackChanges","ShowTrackedChanges","MailMergeExcludeEntry",
         "Bold","Italic","Underline","Strikeout","SuperScript","SubScript",
         "ControlCodes","WrapText","ToggleMergeCells","FreezePanes","SplitWindow",
         "StartPara","EndPara","CenterPara","JustifyPara","AlignLeft","AlignRight",
@@ -329,14 +334,19 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
             if(!target.dispatch(url,args)) fprintf(stderr,"Motif: media action failed\n");
             return;
         }
-        // Only the conditional-format controller has a second resource
-        // menu. A leaf can be the same URL as its parent (Insert Table).
-        for(int depth=0;depth<2;++depth) {
+        // The Insert toolbar can open both the field menu and the table
+        // picker. A leaf with the same URL as its parent executes directly.
+        // Detect nontrivial cycles before posting another native menu.
+        const char* visited[8]={};
+        for(unsigned depth=0;;++depth) {
             const char* records=palette251(tools,url);
-            if(!records) {
-                if(depth) { fprintf(stderr,"Missing submenu %s\n",command); return; }
-                break;
+            if(!records) break;
+            if(depth==std::size(visited) ||
+               std::find(visited,visited+depth,records)!=visited+depth) {
+                fprintf(stderr,"Invalid nested toolbar menu %s\n",command);
+                return;
             }
+            visited[depth]=records;
             const char* selected=nullptr;
             if(native_palette251(anchor,records,&selected)<0) {
                 fprintf(stderr,"Motif popup failed for toolbar %s\n",command);
@@ -356,9 +366,9 @@ extern "C" void native_command251(void *ptr,const char *command,void *anchor) {
                     fprintf(stderr,"Unavailable toolbar selection %s %s\n",command,selected);
                 return;
             }
+            if(url.equalsAscii(selected)) break;
             command=selected;
             url=OUString::createFromAscii(selected);
-            if(url!=u".uno:ConditionalFormatConditionMenu") break;
         }
         const char* colorTitle=documentColor251(url);
         const bool parameterized=colorTitle || url==u".uno:ClassificationApply" || url==u".uno:LineWidth" ||
@@ -480,7 +490,16 @@ int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
                 button=native_named_tool251(mainTools,text.getStr(),item.boundary,command,toggle);
             ready=button!=nullptr;
             if(!ready) fprintf(stderr,"Motif: failed creating %s on %s\n",command,extraText251+group->name);
-            if(ready && watch!=Watch251::None) observed.push_back({command,button});
+            std::string_view url(command);
+            if(ready && buttons==swriterTools && (url==".uno:TrackChanges" || url==".uno:ShowTrackedChanges")) {
+                const char* menu=url==".uno:TrackChanges"?".uno:RecordTrackedChangesMenu":".uno:ShowTrackedChangesMenu";
+                auto* arrow=native_split251(mainTools,menu);
+                if(!arrow) {fprintf(stderr,"Motif: cannot attach %s\n",menu);ready=false;break;}
+                observed.push_back({command,arrow});
+            }
+            if(ready && (url==".uno:AbsoluteRecord" || url==".uno:RecTotal" || url==".uno:MailMergeCurrentEntry" || url==".uno:ScalingFactor"))
+                observed.push_back({command,button,native_field_state251});
+            else if(ready && watch!=Watch251::None) observed.push_back({command,button});
         }
     }
     if(!ready) {
@@ -509,7 +528,9 @@ int sst251_ui_v4(void *key,MenuBar *bar,unsigned long parent,int x,int y,int wid
     return height;
 }
 extern "C" int native_focus(void *,void *);
+extern "C" __attribute__((visibility("hidden"))) void native_menu_stage251(char);
 extern "C" int native_keyboard(unsigned long parent,void *key) {
+    native_menu_stage251('K');
     if(std::getenv("SST251_MENU_TRACE"))
         fprintf(stderr,"menu lookup parent=%lu panels=%u\n",parent,unsigned(panels.size()));
     for(auto &p:panels)

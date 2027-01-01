@@ -119,7 +119,12 @@ def generate(package, icons):
                         raise ValueError((file,cmd))
                     title = 'Media Playback' if cmd=='.uno:AVMediaToolBox' else names[cmd]
                     label = title.replace('~~','\x01').replace('~','').replace('\x01','~')
-                    if cmd in shared:
+                    # An existing artwork file does not make a record
+                    # position field into a push button.
+                    if cmd in ('.uno:AbsoluteRecord','.uno:ScalingFactor','.uno:RecTotal',
+                               '.uno:JumpToSpecificPage','.uno:MailMergeCurrentEntry','.uno:MailMergeExcludeEntry'):
+                        icon = -1
+                    elif cmd in shared:
                         icon = -2-shared[cmd]
                     else:
                         packed = image(cmd)

@@ -45,12 +45,52 @@ PRESETS = {
     },
 }
 
+# These slots share the same argument contract across document types.
+# Diagonal cell borders remain Calc-only.
+for module in ('swriter','scalc'):
+    for slot in ('XLineStyle','LineEndStyle'):
+        PRESETS[module][slot] = PRESETS['sdraw'][slot]
+for module in ('scalc','sdraw'):
+    PRESETS[module]['LineSpacing'] = PRESETS['swriter']['LineSpacing']
+for module in ('swriter','sdraw'):
+    PRESETS[module]['LineStyle'] = PRESETS['scalc']['LineStyle']
+    PRESETS[module]['SetBorderStyle'] = [
+        (('@tableClear' if key=='@border0' else key),label)
+        for key,label in PRESETS['scalc']['SetBorderStyle']
+        if key not in ('@border3','@border8','@border9')]
+
+# Commands and argument values follow svx/source/tbxctrls/{extrusioncontrols,
+# fontworkgallery}.cxx. Both sets of physical depth presets are explicit.
+COMPASS = ['Top left','Top','Top right','Left','Center','Right','Bottom left','Bottom','Bottom right']
+for menus in PRESETS.values():
+    menus.update({
+        'FontworkAlignmentFloater': [('@align'+str(i),s) for i,s in
+                                    ((0,'Left'),(1,'Center'),(2,'Right'),(4,'Stretch Justify'))],
+        'FontworkCharacterSpacingFloater': [('@space'+str(i),s) for i,s in enumerate(
+            ['Very Tight','Tight','Normal','Loose','Very Loose','Custom...',
+             'Enable Pair Kerning','Disable Pair Kerning'])],
+        'ExtrusionDirectionFloater': [('@direction'+str(i),s) for i,s in enumerate(
+            COMPASS[:4]+['None']+COMPASS[5:]+['Perspective','Parallel'])],
+        'ExtrusionLightingFloater': [('@lighting'+str(i),s) for i,s in enumerate(
+            COMPASS+['Bright','Normal','Dim'])],
+        'ExtrusionSurfaceFloater': [('@surface'+str(i),s) for i,s in enumerate(
+            ['Wire Frame','Matte','Plastic','Metal','Metal (MS compatible)'])],
+        'ExtrusionDepthFloater': [('@depth'+str(i),s) for i,s in enumerate(
+            ['0','10 mm','25 mm','50 mm','100 mm','0.5 in','1 in','2 in','4 in','Infinity','Custom...'])],
+    })
+
+SHARED_SHAPES = ('SymbolShapes ArrowShapes FlowChartShapes CalloutShapes StarShapes '
+                 'ArrowsToolbox LineToolbox ConnectorToolbox ObjectAlign ')
+SHARED_ART = 'FontworkShapeType GraphicFilterToolbox'
+SPLIT = {'TrackChanges':'RecordTrackedChangesMenu','ShowTrackedChanges':'ShowTrackedChangesMenu'}
 FAMILIES = {
-    'swriter': ('Writer', 'InsertFieldCtrl BasicShapes'),
-    'scalc': ('Calc', 'RowOperations ColumnOperations ConditionalFormatMenu ConditionalFormatConditionMenu'),
+    'swriter': ('Writer', 'InsertFieldCtrl BasicShapes AnchorMenu InsertCtrl OptimizeTable RecordTrackedChangesMenu ShowTrackedChangesMenu ' +
+                SHARED_SHAPES + SHARED_ART),
+    'scalc': ('Calc', 'RowOperations ColumnOperations ConditionalFormatMenu ConditionalFormatConditionMenu '
+              'AnchorMenu InsertCtrl InsCellsCtrl Config BasicShapes ' + SHARED_SHAPES + SHARED_ART),
     'sdraw': ('DrawImpress', 'BasicShapes SymbolShapes ArrowShapes FlowChartShapes '
               'CalloutShapes StarShapes ArrowsToolbox LineToolbox ConnectorToolbox '
-              'Objects3DToolbox AdvancedMode ObjectPosition ObjectAlign DistributeSelection'),
+              'Objects3DToolbox AdvancedMode ObjectPosition ObjectAlign DistributeSelection OptimizeTable ' + SHARED_ART),
 }
 
 
@@ -99,6 +139,17 @@ def generate(cfg, source, bars):
                     labels[cmd] = (props.get('ContextLabel') or props['Label']) if (
                         cmd.startswith('.uno:ConditionalFormatEasy?')) else props['Label']
         visible = {c for sections in bars[module].values() for group in sections for c in group}
+        for bar in (cfg/'modules'/module/'toolbar').glob('*.xml'):
+            if bar.stem not in bars[module]:
+                visible.update(item.attrib[HREF] for item in ET.parse(bar).getroot()
+                               if item.tag==TOOL+'toolbaritem' and item.get(TOOL+'visible')!='false')
+        if module=='swriter':
+            for action,menu in SPLIT.items():
+                if '.uno:'+action not in visible or not any(
+                        prop.get('Command')=='.uno:'+action and prop.get('Value')=='.uno:'+menu
+                        for prop in controllers):
+                    raise ValueError(('review split menu',action,menu))
+                visible.add('.uno:'+menu)
         lines.append('    if(tools=='+module+'Tools) {')
         nested = set()
         for button in buttons.split()+list(PRESETS[module]):
@@ -154,9 +205,11 @@ def link_controls(rows, data, binary):
     owners = {}
     for row in rows:
         path = row['control'].split('#')[0]
-        if row['area']=='toolbar' and row['detail']=='native':
+        if row['kind']=='XmArrowButton' and row['detail']=='split':
             owners.setdefault((path.split('/')[1],row['command']),[]).append(row['control'])
-        elif row['kind']=='XmPushButtonGadget' or (row['area']=='toolbar' and row['detail']=='other') or (
+        if row['area']=='toolbar' and row['detail'] in ('native','other'):
+            owners.setdefault((path.split('/')[1],row['command']),[]).append(row['control'])
+        if row['kind']=='XmPushButtonGadget' or (row['area']=='toolbar' and row['detail']=='other') or (
                 row['area']=='popupmenu' and row['kind']=='item'):
             sources.setdefault(path,[]).append(row)
     for module,parent,path,records,packed in packed_records(data):

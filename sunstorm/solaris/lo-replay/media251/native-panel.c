@@ -1,7 +1,9 @@
 #include <string.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <Xm/Xm.h>
 #include <Xm/TextF.h>
+#include <Xm/ArrowB.h>
 #include <Xm/Label.h>
 #include <Xm/RowColumn.h>
 #include <Xm/CascadeB.h>
@@ -63,10 +65,26 @@ static void panel_pointer251(Widget w,XtPointer data,XEvent *event,Boolean *disp
 static void trace_panel251(Widget w) {
     XtInsertEventHandler(w,ButtonPressMask|ButtonReleaseMask,False,panel_pointer251,NULL,XtListHead);
 }
+/* Private SS2 regression channel. One fixed marker per menu transition.
+   Never write typed characters, document names, menu text or event payloads. */
+static int menuProbe251;
+__attribute__((visibility("hidden")))
+void native_menu_stage251(char stage) {
+    if(menuProbe251) {
+        char record[3]={'@',stage,'\n'};
+        if(write(4,record,sizeof(record))!=sizeof(record)) {
+            menuProbe251=0;
+            fprintf(stderr,"Motif: menu probe write failed\n");
+        }
+    }
+}
+static void pane_posted251(Widget pane,XtPointer data,XtPointer call) {
+    native_menu_stage251('M');
+}
 extern void native_activate(void *);
 extern void native_fill(void *,void *);
 extern void native_free(void *);
-static void run(Widget w,XtPointer data,XtPointer unused) {native_activate(data);}
+static void run(Widget w,XtPointer data,XtPointer unused) {native_menu_stage251('A');native_activate(data);}
 static void release(Widget w,XtPointer data,XtPointer unused) {native_free(data);}
 #include "native-menu251.inc"
 static void fill(Widget w,XtPointer data,XtPointer unused) {
@@ -76,6 +94,7 @@ static void fill(Widget w,XtPointer data,XtPointer unused) {
     forget_closed251(pane,NULL,NULL);
     clear_entries251(pane);
     XtVaGetValues(pane,XmNnumChildren,&count,NULL);
+    native_menu_stage251('F');
     native_fill(data,pane);
     manage_entries251(pane,count);
     if(getenv("SST251_MENU_TRACE")) {
@@ -125,6 +144,8 @@ int native_start(void) {
     char *argv[]={name,NULL};
     int argc=1;
     tracePointer251=getenv("SST251_POINTER_TRACE")!=NULL;
+    menuProbe251=getenv("SST251_MENU_FD") && !strcmp(getenv("SST251_MENU_FD"),"4");
+    native_menu_stage251('R');
     XtToolkitInitialize();
     ctx=XtCreateApplicationContext();
     display=XtOpenDisplay(ctx,NULL,name,"Office",NULL,0,&argc,argv);
@@ -329,6 +350,31 @@ void *native_extra_tool251(void *handle,const char *label,int boundary,const uns
 }
 extern __attribute__((visibility("hidden")))
 int native_entry251(void*,const char*,const char*,unsigned);
+__attribute__((visibility("hidden")))
+void native_field_state251(void *field,int enabled,const char *value) {
+    Widget w=(Widget)field;
+    if(XtIsSensitive(w)!=!!enabled) XtSetSensitive(w,enabled?True:False);
+    if(XmIsTextField(w)) {
+        char *old=XmTextFieldGetString(w);
+        if(!old || strcmp(old,value)) XmTextFieldSetString(w,(char*)value);
+        if(old) XtFree(old);
+    } else {
+        XmString text=XmStringCreateLocalized((char*)value);
+        XtVaSetValues(w,XmNlabelString,text,NULL);
+        XmStringFree(text);
+    }
+}
+/* Negative boundary binds an arrow to its preceding action even in
+   a separator group wider than the current window. */
+__attribute__((visibility("hidden")))
+void *native_split251(void *handle,const char *command) {
+    struct toolbar251 *t=(struct toolbar251*)handle;
+    Widget arrow=XtVaCreateWidget("choices",xmArrowButtonWidgetClass,t->parent,
+        XmNuserData,(XtPointer)(long)-1,XmNarrowDirection,XmARROW_DOWN,
+        XmNwidth,15,XmNheight,22,XmNshadowThickness,1,XmNhighlightThickness,1,NULL);
+    if(arrow) XtAddCallback(arrow,XmNactivateCallback,run_tool251,(XtPointer)command);
+    return arrow;
+}
 static void entry_submit251(struct toolbar251 *t,Widget field,const char *command,unsigned options) {
     char *text=XmTextFieldGetString(field);
     if(text && *text && !native_entry251(t->owner,command,text,options))
@@ -347,6 +393,14 @@ static int search_tool251(struct toolbar251 *t,const char *command,XtPointer dat
        (call->event->xkey.state&ShiftMask) && !strcmp(command,".uno:FindText")) options|=8;
     entry_submit251(t,t->search,command,options);
     return 1;
+}
+static void exclude_record251(Widget w,XtPointer command,XtPointer data) {
+    struct toolbar251 *t=NULL;
+    Boolean proposed=XmToggleButtonGadgetGetState(w);
+    XtVaGetValues(XtParent(w),XmNuserData,&t,NULL);
+    XmToggleButtonGadgetSetState(w,!proposed,False);
+    if(!t || !native_entry251(t->owner,(const char*)command,proposed?"1":"0",0))
+        fprintf(stderr,"Motif: rejected mail merge exclusion\n");
 }
 static void submit_tool251(Widget w,XtPointer command,XtPointer data) {
     struct toolbar251 *t=NULL;
@@ -367,7 +421,7 @@ void *native_named_tool251(void *handle,const char *label,int boundary,const cha
     XmString text;
     Widget *local=NULL;
     int search=!strcmp(command,".uno:FindText");
-    int record=!strcmp(command,".uno:MailMergeCurrentEntry");
+    int record=!strcmp(command,".uno:MailMergeCurrentEntry") || !strcmp(command,".uno:AbsoluteRecord");
     if(search || record || !strcmp(command,".uno:JumpToSpecificPage") || !strcmp(command,".uno:ScalingFactor")) {
         w=XtVaCreateWidget(search?"findText":"numeric",xmTextFieldWidgetClass,t->parent,
             XmNuserData,(XtPointer)(long)boundary,XmNcolumns,search?20:record?10:5,
@@ -381,10 +435,24 @@ void *native_named_tool251(void *handle,const char *label,int boundary,const cha
        || !strcmp(command,".uno:RecFromText") || !strcmp(command,".uno:RecTotal")
        || !strcmp(command,".uno:BorderDialog-label") || !strcmp(command,".uno:FormatArea-label")
        || !strcmp(command,".uno:FormatLine-label")) {
-        text=XmStringCreateLocalized((char*)label);
+        int total=!strcmp(command,".uno:RecTotal");
+        text=XmStringCreateLocalized(total?"0000000000":(char*)label);
         w=XtVaCreateWidget("toolLabel",xmLabelWidgetClass,t->parent,
             XmNuserData,(XtPointer)(long)boundary,XmNlabelString,text,XmNmarginHeight,1,NULL);
         XmStringFree(text);
+        if(total) {
+            text=XmStringCreateLocalized("?");
+            XtVaSetValues(w,XmNrecomputeSize,False,XmNlabelString,text,NULL);
+            XmStringFree(text);
+        }
+        return w;
+    }
+    if(!strcmp(command,".uno:MailMergeExcludeEntry")) {
+        text=XmStringCreateLocalized((char*)label);
+        w=XtVaCreateWidget("excludeRecord",xmToggleButtonGadgetClass,t->parent,
+            XmNuserData,(XtPointer)(long)boundary,XmNlabelString,text,XmNmarginHeight,1,NULL);
+        XmStringFree(text);
+        XtAddCallback(w,XmNvalueChangedCallback,exclude_record251,(XtPointer)command);
         return w;
     }
     if(!strcmp(command,".uno:MatchCase")) local=&t->matchCase;
@@ -517,6 +585,7 @@ void native_add(Widget parent,const char *label,int cascade,int enabled,int kind
         XtSetArg(args[n],XmNsubMenuId,pane); ++n;
         w=XtCreateWidget("menu",xmCascadeButtonWidgetClass,parent,args,n);
         if(pane) {
+            if(menuProbe251) XtAddCallback(pane,XmNmapCallback,pane_posted251,NULL);
             XtAddCallback(pane,XmNunmapCallback,queue_closed251,NULL);
             XtAddCallback(pane,XmNdestroyCallback,forget_closed251,NULL);
             XtAddCallback(w,XmNcascadingCallback,fill,(XtPointer)data);
@@ -640,6 +709,7 @@ int native_focus(Widget menu, XKeyEvent *key) {
     Cardinal count,i;
     KeySym wanted=NoSymbol;
     int trace=getenv("SST251_MENU_TRACE")!=NULL;
+    native_menu_stage251('H');
     if(trace) fprintf(stderr,"menu focus state=%x mapped=%d\n",key->state,XtIsRealized(menu));
     if(!XtIsRealized(menu)) return 0;
     if(key->state & Mod1Mask) {
@@ -680,10 +750,12 @@ int native_focus(Widget menu, XKeyEvent *key) {
             event.xbutton.button=Button1;
             event.xbutton.state=0;
             event.xbutton.same_screen=True;
+            native_menu_stage251('S');
             XtCallActionProc(child,"MenuBarSelect",&event,NULL,0);
             event.xbutton.type=ButtonRelease;
             event.xbutton.state=Button1Mask;
             XtCallActionProc(child,"DoSelect",&event,NULL,0);
+            native_menu_stage251('D');
         }
         XFlush(display);
         return 1;
