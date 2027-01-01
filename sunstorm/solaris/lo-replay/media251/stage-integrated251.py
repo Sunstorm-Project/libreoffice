@@ -260,7 +260,7 @@ live_providers = {
     'libXm.so.3': {'XmListSetKbdItemPos','XmScaleGetValue','XmTextCopy','XmTextCut',
                    'XmTextFieldGetEditable','XmTextGetEditable','XmTextPaste',
                    'XmToggleButtonGadgetGetState','XmToggleButtonGadgetSetState',
-                   'XmWidgetGetBaselines','xmSeparatorWidgetClass'},
+                   'XmWidgetGetBaselines','xmSeparatorWidgetClass','xmArrowButtonGadgetClass'},
     'libX11.so.4': {'XDrawArc','XDrawLine','XDrawLines','XFillPolygon','XSetLineAttributes'},
     'libXt.so.4': {'XtCallCallbacks','XtGetMultiClickTime','XtSetMappedWhenManaged'}}
 # Pin the actual SAL versions used by the native toolbar's label conversions,

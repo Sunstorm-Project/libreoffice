@@ -20,12 +20,11 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
             if title!=target:
                 raise ValueError(('wrong history window',target,title))
             return selectors['selector_bounds'](frame)
-        before,frame,bounds=self.split_button('.uno:'+cmd,'.uno:'+menu,case,target,identify)
+        before,frame,_=self.split_button('.uno:'+cmd,'.uno:'+menu,case,target,identify)
         result='blocked'
         actual='response not clicked'
         try:
-            left,_,right,bottom=bounds
-            x,y=docs['tools']['caption_point'](frame,(left+3,bottom-34,right-3,bottom-5),response)
+            x,y=selectors['response_point'](frame,response,cmd)
             self.position(x,y)
             try:
                 self.send('mouse_button 1',.25)

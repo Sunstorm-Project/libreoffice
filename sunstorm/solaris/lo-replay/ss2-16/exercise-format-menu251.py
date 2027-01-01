@@ -150,13 +150,15 @@ class MenuFormatting(fmt['Formatting']):
             return
         # Only keep fixed stage codes. Never archive shell or login text.
         names=dict(R='ready',K='key-routed',H='host-found',S='heading-selected',
-                   F='populate',M='map',D='selection-returned',U='unmap',A='activate')
+                   F='populate',M='map',D='selection-returned',U='unmap',A='activate',
+                   P='key-press',L='key-release',B='button-press',E='button-release',
+                   C='crossing',O='focus-out',N='no-event',X='other-event',T='retire-panel')
         def stages(offset):
             with (self.vm/'serial.log').open('rb') as stream:
                 stream.seek(offset)
                 data=stream.read()
                 return stream.tell(),[names[m.decode()] for m in
-                    re.findall(rb'(?m)^@([RKHSFMDUA])\r?$',data)]
+                    re.findall(rb'(?m)^@([RKHSFMDUAPLBECONXT])\r?$',data)]
         start,prior=stages(self.offset)
         if 'ready' not in prior:
             raise RuntimeError('guest menu probe not ready')

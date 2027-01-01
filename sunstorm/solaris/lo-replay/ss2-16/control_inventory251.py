@@ -135,7 +135,7 @@ def controls(cfg, bars):
                     if detail=='hidden' or not split_command:
                         continue
                     source=cfg/'native'/module/file.stem
-                    arrows.append(('XmArrowButton','.uno:'+split_command,(cmd,),'split'))
+                    arrows.append(('XmArrowButtonGadget','.uno:'+split_command,(cmd,),'split'))
                     if split_command in ('GetUndoStrings','GetRedoStrings'):
                         action=cmd.removeprefix('.uno:')
                         yield from occurrences(cfg,app,'form',source/split_command,

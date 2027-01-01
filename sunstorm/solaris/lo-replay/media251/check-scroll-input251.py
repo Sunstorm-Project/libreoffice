@@ -13,6 +13,10 @@ for target in ('bar', 'shell'):
     if creation.count('!pass_editor_keys251(item->' + target + ')') != 1:
         raise ValueError('missing keyboard propagation on ' + target)
 panel = Path(__file__).with_name('native-panel.c').read_text()
+# A windowed arrow takes X keyboard events before its manager does.
+# The embedded text fields are intentionally separate focus owners.
+if panel.count('XtVaCreateWidget("choices",xmArrowButtonGadgetClass,t->parent,')!=1:
+    raise ValueError('split arrow must share the passive toolbar key route')
 for requirement in ('"tools",xmBulletinBoardWidgetClass,toolbar,',
                     'XtAddCallback(shell,XmNdestroyCallback,destroy_toolbar251,(XtPointer)toolbar)',
                     'Widget toolbar=XtParent(tools);',

@@ -55,6 +55,30 @@ def caption_point(frame,rect,caption):
     return hits[0]
 
 
+def character_page_bounds(frame):
+    # A notebook remount sizes the shell for the current page. The Font
+    # page and the Font Effects page do not share fixed coordinates.
+    if frame.size!=(1152,900):
+        return None
+    active=(178,77,122)
+    pixels=frame.load()
+    edges=[x for x in range(1152) if pixels[x,450]==active]
+    if not edges or not edges[0]<576<edges[-1] or edges[-1]-edges[0]<340:
+        return None
+    left,right=edges[0],edges[-1]
+    ys=[y for y in range(900) if pixels[left,y]==pixels[right,y]==active]
+    if not ys or not ys[0]<450<ys[-1]:
+        return None
+    top,bottom=ys[0],ys[-1]
+    if words(frame,(left+25,top+4,right-5,top+22)).strip()!='Character':
+        return None
+    # Reset, OK, Cancel, Help in the installed Writer action area.
+    x,y=left+228,bottom-18
+    if words(frame,(x-36,y-9,x+38,y+11)).strip()!='Cancel':
+        return None
+    return left,top,right,bottom
+
+
 def character_cancel(frame):
     # The modal CDE frame, not the inactive Writer behind it, must have
     # focus. OCR the two separate regions to avoid merging preview text
@@ -177,13 +201,17 @@ class Toolbar(desktop['Desktop']):
             deadline=time.monotonic()+40
             while True:
                 frame=self.shot(case+'-character')
-                if character_cancel(frame):
+                bounds=character_page_bounds(frame)
+                if bounds and bounds[3]-bounds[1]>=300:
                     break
                 if time.monotonic()>=deadline:
+                    if bounds:
+                        raise ValueError(('Character page collapsed',bounds))
                     raise ValueError('focused Writer Character dialog missing')
                 time.sleep(.5)
             evidence.append(case+'-character.png')
-            x,y=caption_point(frame,(321,137,839,245),'Font Effects')
+            left,top,right,bottom=bounds
+            x,y=caption_point(frame,(left+4,top+23,right-4,top+122),'Font Effects')
             self.position(x,y)
             self.send('mouse_button 1')
             self.send('mouse_button 0',1)

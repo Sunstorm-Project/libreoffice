@@ -124,7 +124,7 @@ def build(listing, assets, runtime, fonts, root):
     for name in stage['live_imports']:
         version = ('@SUNW_1.2' if name in stage['live_providers']['libXm.so.3'] else
                    stage['live_string_versions'].get(name,''))
-        obj = name=='xmSeparatorWidgetClass'
+        obj = name in ('xmSeparatorWidgetClass','xmArrowButtonGadgetClass')
         syms[name+version,'OBJECT' if obj else 'FUNC','GLOBAL','DEFAULT',True,'0' if obj else ''] += 1
     for name in stage['line_slots']:
         syms[name,'OBJECT','WEAK','DEFAULT',False,'4'] += 1

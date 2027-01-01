@@ -125,7 +125,7 @@ for line in controls.read_text().splitlines():
     if row['area']=='toolbar' and row['detail'] in ('native','other'):
         module=path.split('/')[1]
         requests.append((module,Path(path).stem,row['command']))
-    if row['kind']=='XmArrowButton' and row['detail']=='split':
+    if row['kind']=='XmArrowButtonGadget' and row['detail']=='split':
         arrows[path].append((row['parents'],row['command']))
     if row['area']=='toolbar' and row['detail']=='other':
         expected[row['control'].split('#')[0]].append(row['command'])

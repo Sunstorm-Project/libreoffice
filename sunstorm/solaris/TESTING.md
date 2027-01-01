@@ -32504,3 +32504,39 @@ inventory remained 24,396 occurrences. Neither host result gives
 live control credit. The Writer Character crash, selector launch,
 large-document delay and remaining editor groups require 64 MiB QEMU
 verification. Physical hardware and 16 MiB remain unqualified.
+
+## 748 integrated 64 MiB SS2 campaign and follow-up
+
+QEMU, Solaris 2.5.1, 8-bit CDE. The run stopped with status 130
+after two Draw readiness failures. The scheduler terminated through
+its cleanup trap. All session disk directories were removed. Writer
+passed 10 of 16 groups and Calc 12 of 13. Neither attempted Draw
+group reached an action. Nine Draw groups were left unrun. Keep the
+original observations unchanged, including the incomplete campaign.
+
+Writer opened Character without the earlier abort, but only tabs and
+actions appeared in a 158-pixel-high frame. The selected notebook page
+was being managed after its containing grid was measured. The revised
+bottom-up layout is exercised in check-notebook-layout251.py. The
+large Writer round trip verified 1,106 paragraphs and identical saved
+and returned bytes. The page reappeared 17.21 seconds after the Saving
+indicator. The 17.81-second whole-guest interval read 1,755,136 bytes
+and wrote 1,289,216. Avoid attributing the timing change to a patch.
+
+Writer drag formatting left the selection on 303 and 314 when targeting
+304 and 315. Both preceding Italic gestures ended at (615,93), over
+the bullet split arrow. A windowed arrow can consume keys before the
+toolbar manager. Check editor input over both main and split buttons,
+and verify the resulting ODF styles. The separate mnemonic failure
+posted Format and then unmapped before Strikeout. Additional diagnostics
+record event categories without collecting text or key values.
+
+Replay check-dialog-captures251.py with the retained 748 session and
+kit153/icons. The corrected check accepts Writer's explicit 100 percent
+loext:opacity only for foreground Apply when the guard has no override.
+See xmloff/source/text/txtprmap.cxx, MAP_EXT for CharTransparence.
+The saved and returned selector archives matched and passed offline.
+The same replay checks Undo and Cancel, Save As, the collapsed page
+and the 46 visible Draw toolbar occurrences without an object selected.
+The remaining 22 object toolbar entries stay in the inventory. Exercise
+them with an object selected. Offline checks earn no live passes.

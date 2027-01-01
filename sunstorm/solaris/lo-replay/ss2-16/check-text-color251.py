@@ -24,7 +24,15 @@ def fixture(app,damage=None):
         if cmd=='Color':
             if damage=='cancel' and action=='Cancel':
                 values=attrs['Color']
+            if action=='Cancel' and damage=='cancel-opacity':
+                values='loext:opacity="100%"'
             if action=='Apply':
+                if damage=='opaque':
+                    values+=' loext:opacity="100%"'
+                if damage=='transparent':
+                    values+=' loext:opacity="40%"'
+                if damage=='unrelated':
+                    values+=' fo:font-weight="bold"'
                 if damage=='missing':
                     values=''
                 elif damage=='wrong':
@@ -62,7 +70,12 @@ for app in ('writer','calc'):
     assert test['plan'](app).count(('Color','Apply'))==2
     assert test['plan'](app).count(('Color','Cancel'))==2
     test['check'](app,fixture(app))
-    for fault in ('cancel','missing','wrong','background','both'):
+    faults=['cancel','missing','wrong','background','both','transparent','cancel-opacity','unrelated']
+    if app=='writer':
+        test['check'](app,fixture(app,'opaque'))
+    else:
+        faults.append('opaque')
+    for fault in faults:
         try:
             test['check'](app,fixture(app,fault))
         except ValueError as error:

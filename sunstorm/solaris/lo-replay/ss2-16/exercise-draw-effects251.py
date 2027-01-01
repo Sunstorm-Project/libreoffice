@@ -89,13 +89,30 @@ class Drawing(docs['Documents']):
 
     def edit(self):
         self.blank_paper()
-        for bar in bars:
-            for state in ('grid','clear'):
-                case=bar+'-'+state
-                self.exercise(bar,'.uno:GridVisible',case,state,
-                              lambda before:self.observe(case,state,grid_state))
+        for state in ('grid','clear'):
+            case='standardbar-'+state
+            self.exercise('standardbar','.uno:GridVisible',case,state,
+                          lambda before:self.observe(case,state,grid_state))
         result=super().edit()
         plain=self.editor('rectangle-plain').crop(page)
+        # Draw requests the object bar only while an object is selected.
+        # Inspect the unobstructed full-width paper below the rectangle
+        # after Esc. Clearing the grid must also restore the entire image.
+        frame_bottom=525-page[1]
+        empty=(0,frame_bottom,plain.width,plain.height)
+        if frame_bottom<=0 or grid_state(plain.crop(empty))!='clear':
+            raise ValueError('grid measurement area is not empty')
+        def below(area):
+            status=grid_state(area.crop(empty))
+            if status=='clear' and area.tobytes()!=plain.tobytes():
+                return 'drawing changed'
+            return status
+        for state in ('grid','clear'):
+            case='drawingobjectbar-'+state
+            self.click(625,415)
+            self.position(157,217)
+            self.exercise('drawingobjectbar','.uno:GridVisible',case,state,
+                          lambda before:self.observe(case,state,below))
         for bar in bars:
             for state in ('shadow','plain'):
                 case=bar+'-'+state

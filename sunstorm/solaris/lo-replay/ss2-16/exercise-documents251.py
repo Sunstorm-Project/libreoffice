@@ -147,12 +147,18 @@ class Documents(shapes['CanvasToolbar']):
                 time.sleep(.10)
         raise TimeoutError('no complete Calc grid in the fixed fixture')
 
-    def park_on_control(self,command):
-        frame,rows=self.scan('key-route')
+    def park_on_control(self,command,*,split=False):
+        case='split-key-route' if split else 'key-route'
+        frame,rows=self.scan(case)
         row,=[r for r in rows if r['command']==command]
         (x,y),=row['centers']
+        if split:
+            entry=self.evidence.resolve(f'native/s{self.app}/standardbar/arrows','.uno:SaveAsMenu','split')
+            if entry['parents']!=[command] or entry['kind']!='XmArrowButtonGadget':
+                raise ValueError('expected a windowless Save split')
+            x+=22  # Same adjacent 15px arrow as Toolbar.split_button.
         self.position(x,y)
-        target=self.editor('key-route-target')
+        target=self.editor(case+'-target')
         rect=(x-8,y-8,x+8,y+8)
         if frame.crop(rect).tobytes()==target.crop(rect).tobytes():
             raise ValueError('pointer arrival over toolbar not verified')
@@ -283,7 +289,9 @@ class Documents(shapes['CanvasToolbar']):
                 if self.toolbar_keys:
                     self.await_shape('before-history','rectangle')
                     self.park_on_control('.uno:BasicShapes.rectangle')
-                    for cycle in (1,2):
+                    for cycle in (1,2,3):
+                        if cycle==3:
+                            self.park_on_control('.uno:Save',split=True)
                         self.send('sendkey ctrl-z',2)
                         self.await_shape('key-undo'+str(cycle),'empty')
                         self.send('sendkey ctrl-y',2)
@@ -295,7 +303,12 @@ class Documents(shapes['CanvasToolbar']):
                 self.park_on_control('.uno:Save')
             keys=('1 2 3 4 5 ret 6 7 8 9 0' if self.app=='writer' else
                   '2 1 ret equal shift-a 1 shift-8 2 ret')
-            for key in keys.split():
+            for pos,key in enumerate(keys.split()):
+                # Keep direct typing coverage over the main button, then
+                # require Return and the next row with the pointer over
+                # the arrow. Archive checks prove both halves arrived.
+                if self.toolbar_keys and pos==(5 if self.app=='writer' else 2):
+                    self.park_on_control('.uno:Save',split=True)
                 self.send('sendkey '+key,1.5 if key=='ret' else .2)
             time.sleep(2)
         if self.app=='writer':

@@ -243,7 +243,7 @@ def link_controls(rows, data, binary):
     owners = {}
     for row in rows:
         path = row['control'].split('#')[0]
-        if row['kind']=='XmArrowButton' and row['detail']=='split':
+        if row['kind']=='XmArrowButtonGadget' and row['detail']=='split':
             owners.setdefault((path.split('/')[1],row['command']),[]).append(row['control'])
         if (row['area']=='toolbar' and row['detail'] in ('native','other') and
                 row['command'].removeprefix('.uno:') not in STYLE_SPLIT):

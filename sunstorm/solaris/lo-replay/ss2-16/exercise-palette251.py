@@ -51,7 +51,7 @@ def verify(app,data):
     return cases[app][-1]
 
 
-def first_row(frame,center,label):
+def first_row(frame,center,label,*,split=False):
     # Fixed 1152x900 CDE fixture. Exclude the anchor icon, popup border,
     # second row and neighbouring column. Read the entire caption.
     x,y=center
@@ -64,7 +64,11 @@ def first_row(frame,center,label):
     if len(edges)!=1:
         raise ValueError(('missing or ambiguous popup bevel',edges))
     top=edges[0]
-    if words(frame,(x-9,top+4,x+128,top+21)).strip()!=label:
+    # The menu starts at the left edge of the activating control.
+    # A 15px arrow has a different center offset than a 26px tool.
+    # Keep the same four-pixel inset so the bevel cannot become text.
+    left=x-(7 if split else 13)+4
+    if words(frame,(left,top+4,x+128,top+21)).strip()!=label:
         raise ValueError(('unverified popup row',label))
     return x+25,top+13
 

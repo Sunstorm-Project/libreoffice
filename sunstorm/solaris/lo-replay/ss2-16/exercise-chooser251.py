@@ -121,7 +121,7 @@ class Chooser(docs['Documents']):
         palette=runpy.run_path(str(Path(__file__).with_name('exercise-palette251.py')))
         entry=self.evidence.resolve(f'native/s{self.app}/SaveAsMenu','.uno:SaveAs','Save As...')
         _,_,point=self.split_button('.uno:Save','.uno:SaveAsMenu',case,'Save As...',
-            lambda frame,center:palette['first_row'](frame,center,'Save As...'))
+            lambda frame,center:palette['first_row'](frame,center,'Save As...',split=True))
         outcome,actual='blocked','no selection'
         expected='Save chooser with Cancel'
         try:

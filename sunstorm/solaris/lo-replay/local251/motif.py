@@ -68,12 +68,13 @@ def run(source, package, icons, scratch):
             ('form', ()), ('assistant', ()), ('form-contract', ()), ('interim-forms', (source,)), ('nested-panels', (ui,)),
             ('tree-selection', (source, ui, media)), ('tree-cells', ()),
             ('tool-host', ()), ('cascade', (ui,)), ('scroll-input', ()),
-            ('window-origin', ()), ('native-paint', ()), ('panel-layout', ()), ('panel-events', ()),
+            ('window-origin', ()), ('native-paint', ()), ('notebook-layout', ()), ('panel-layout', ()), ('panel-events', ()),
             ('icon-upload', (icons, '--all-tools'))):
         case(name, media/f'check-{name}251.py', *args)
     case('combo-options', media/'check-combo-options251.py', source)
     case('metric-display', media/'check-metric-display251.py')
     case('text-color-effects', ss2/'check-text-color251.py')
+    case('draw-effects', ss2/'check-draw-effects251.py', controls, requires=('controls',))
     case('scroll-lifetime', here/'check-scroll.py')
     case('private-media', ss2/'check-private-media251.py')
     case('setup-acks', ss2/'check-install-ufs251.py')

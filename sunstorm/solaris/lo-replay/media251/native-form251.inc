@@ -1038,7 +1038,12 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     }
     if(layout) {
         if(!group_sizes251(f)) {return reject_form251(s,"size groups",-1);}
+        /* Rows are parent-first. Manage the selected page after its
+           descendants have negotiated their sizes, before an enclosing
+           grid or split measures the book. Otherwise an XmForm can pin
+           the book to the height of its tab strip for the entire mount. */
         for(i=fields-1;i>=0;--i) {
+            if(items[i].kind==BOOK251) show_page251(f,i);
             if((items[i].kind==GRID251 ||
                 (items[i].kind==GROUPBOX251 && XmIsForm(f->widgets[i]))) && !arrange_grid251(f,i))
                 return reject_form251(s,"grid",i);
@@ -1068,9 +1073,6 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
             dismiss_dialog251,(XtPointer)s);
         if(!s->cancelButton)
             XtInsertEventHandler(shell,KeyPressMask,False,dialog_escape251,(XtPointer)s,XtListHead);
-    }
-    if(layout) for(i=0;i<fields;i++) if(items[i].kind==BOOK251) {
-        show_page251(f,i);
     }
     s->parent=parent;
     s->window=(!popup && layout && count)?layout[0].window:NULL;

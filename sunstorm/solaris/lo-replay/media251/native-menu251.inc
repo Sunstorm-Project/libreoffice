@@ -16,7 +16,23 @@ static void forget_closed251(Widget pane,XtPointer data,XtPointer call) {
 }
 static void queue_closed251(Widget pane,XtPointer data,XtPointer call) {
     struct closed_menu251 *item;
-    native_menu_stage251('U');
+    /* Distinguish a keyboard cancellation, pointer crossing and teardown.
+       No key values, labels or typed data leave the private test desktop. */
+    if(menuProbe251) {
+        XmAnyCallbackStruct *reason=(XmAnyCallbackStruct *)call;
+        XEvent *event=reason?reason->event:NULL;
+        switch(event?event->type:0) {
+            case KeyPress: native_menu_stage251('P'); break;
+            case KeyRelease: native_menu_stage251('L'); break;
+            case ButtonPress: native_menu_stage251('B'); break;
+            case ButtonRelease: native_menu_stage251('E'); break;
+            case EnterNotify: case LeaveNotify: native_menu_stage251('C'); break;
+            case FocusOut: native_menu_stage251('O'); break;
+            case 0: native_menu_stage251('N'); break;
+            default: native_menu_stage251('X'); break;
+        }
+        native_menu_stage251('U');
+    }
     for(item=closed_menus251;item;item=item->next) if(item->pane==pane) return;
     item=(struct closed_menu251*)XtMalloc(sizeof(*item));
     item->pane=pane;

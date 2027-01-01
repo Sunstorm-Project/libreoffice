@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Replay 748 originals without changing any guest verdicts or artifacts."""
+from pathlib import Path
+from PIL import Image
+import json
+import runpy
+import sys
+
+here=Path(__file__).resolve().parent
+n,icons=map(Path,sys.argv[1:])
+choices=runpy.run_path(str(here/'exercise-toolbar-choice251.py'))
+palette=runpy.run_path(str(here/'exercise-palette251.py'))
+tools=choices['tools']
+
+
+def reject(fn,*args,**kwargs):
+    try:
+        fn(*args,**kwargs)
+    except ValueError:
+        return
+    raise AssertionError('damaged or incorrect control accepted')
+
+
+for app,ext in [('writer','odt'),('calc','ods')]:
+    folder=n/app/'selectors'
+    returned=(folder/('returned.'+ext)).read_bytes()
+    assert returned==(folder/('saved.'+ext)).read_bytes()
+    assert len(choices['check'](app,returned))==len(choices['plan'](app))
+    with Image.open(n/app/'history/history-list-Undo-Cancel-posted.png') as frame:
+        assert choices['selector_title'](frame)=='Undo Actions'
+        x,y=choices['response_point'](frame,'Cancel','Undo')
+        assert choices['response_point'](frame,'Undo','Undo')==(x-90,y)
+        reject(choices['response_point'],frame,'Cancel','Redo')
+        broken=frame.copy()
+        broken.paste((174,178,195),(x-26,y-7,x+26,y+8))
+        reject(choices['response_point'],broken,'Cancel','Undo')
+    for i in range(1,2 if app=='writer' else 3):
+        folder=n/app/'choosers'
+        case='save-as'+str(i)
+        rows=json.loads((folder/(case+'-start.json')).read_text())
+        (x,y),=next(r['centers'] for r in rows if r['command']=='.uno:Save')
+        with Image.open(folder/(case+'-posted.png')) as frame:
+            point=palette['first_row'](frame,(x+22,y),'Save As...',split=True)
+            reject(palette['first_row'],frame,(x+22,y),'Save',split=True)
+            assert point[1]>y
+
+with Image.open(n/'writer/character/outlinecb-302-open-result.png') as frame:
+    bounds=tools['character_page_bounds'](frame)
+    assert bounds and bounds[3]-bounds[1]==158
+    assert not tools['character_cancel'](frame)
+for case in ('popup','save'):
+    with Image.open(n/'draw'/case/'initial-opening.png') as frame:
+        rows=list(tools['locate'](frame,icons,'draw'))
+        assert len(rows)==46 and all(len(r['centers'])==1 for r in rows)
+        assert len({tuple(r['centers'][0]) for r in rows})==46
+        assert not any('drawingobjectbar' in r['source'] for r in rows)
+        for name in ('SelectObject','GridVisible','BasicShapes.rectangle'):
+            (x,y),=next(r['centers'] for r in rows if r['command']=='.uno:'+name)
+            broken=frame.copy()
+            broken.paste((174,178,195),(x-8,y-8,x+8,y+8))
+            assert any(not r['centers'] for r in tools['locate'](broken,icons,'draw'))
+print('748 archives, history buttons, Save As panes, collapsed notebook and Draw toolbar contexts verified offline')

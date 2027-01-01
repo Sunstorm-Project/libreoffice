@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <Xm/Xm.h>
 #include <Xm/TextF.h>
-#include <Xm/ArrowB.h>
+#include <Xm/ArrowBG.h>
 #include <Xm/Label.h>
 #include <Xm/RowColumn.h>
 #include <Xm/CascadeB.h>
@@ -370,7 +370,10 @@ void native_field_state251(void *field,int enabled,const char *value) {
 __attribute__((visibility("hidden")))
 void *native_split251(void *handle,const char *command) {
     struct toolbar251 *t=(struct toolbar251*)handle;
-    Widget arrow=XtVaCreateWidget("choices",xmArrowButtonWidgetClass,t->parent,
+    /* A separate arrow window intercepts editor keys when a dismissed
+       menu leaves the pointer over the split. Use the same X window and
+       toolbar_key251 routing as the adjoining button. */
+    Widget arrow=XtVaCreateWidget("choices",xmArrowButtonGadgetClass,t->parent,
         XmNuserData,(XtPointer)(long)-1,XmNarrowDirection,XmARROW_DOWN,
         XmNwidth,15,XmNheight,22,XmNshadowThickness,1,XmNhighlightThickness,1,NULL);
     if(arrow) XtAddCallback(arrow,XmNactivateCallback,run_tool251,(XtPointer)command);
@@ -585,7 +588,11 @@ int native_place(Widget shell,Window parent,int x,int y,unsigned width,Widget me
     XFlush(display);
     return height+menuHeight;
 }
-void native_destroy(Widget shell) {finish_icons251();XtDestroyWidget(shell);}
+void native_destroy(Widget shell) {
+    native_menu_stage251('T');
+    finish_icons251();
+    XtDestroyWidget(shell);
+}
 void native_add(Widget parent,const char *label,int cascade,int enabled,int kind,int checked,unsigned mnemonic,const char *shortcut,void *data) {
     Widget w;
     Arg args[6];

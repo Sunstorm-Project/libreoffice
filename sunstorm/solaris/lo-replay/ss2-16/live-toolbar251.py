@@ -63,11 +63,22 @@ def search(frame, rect):
 def locate(frame, icons, app):
     if frame.size!=(1152,900):
         raise ValueError('unexpected display geometry')
-    horizontal = search(frame,(5,55,1147,108))
-    vertical = search(frame,(5,108,65,840)) if app=='draw' else None
+    inventory=list(assets(icons,app))
+    # On the fixed SS2 desktop the side strip starts immediately under
+    # the active horizontal bars. Its first tool positively identifies
+    # the one-row layout. Never infer hidden controls from missing pixels.
+    single=False
+    if app=='draw':
+        select,=[icon for _,cmd,icon,side in inventory if side and cmd=='.uno:SelectObject']
+        single=list(search(frame,(5,82,36,106))(select))==[(20,94)]
+    boundary=82 if single else 108
+    horizontal = search(frame,(5,55,1147,boundary))
+    vertical = search(frame,(5,boundary,65,840)) if app=='draw' else None
     rows=[]
     bars={False:[],True:[]}
-    for source,cmd,icon,side in assets(icons,app):
+    for source,cmd,icon,side in inventory:
+        if single and source=='modules/sdraw/toolbar/drawingobjectbar.xml':
+            continue
         row=dict(source=source,command=cmd,centers=list((vertical if side else horizontal)(icon)))
         rows.append(row)
         bars[side].append(row)

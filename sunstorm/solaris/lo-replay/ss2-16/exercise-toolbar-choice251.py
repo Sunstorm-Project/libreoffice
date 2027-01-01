@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 fmt=runpy.run_path(str(Path(__file__).with_name('exercise-format251.py')))
 tools=fmt['tools']
-ns=fmt['ns']
+ns=dict(fmt['ns'],loext='urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0')
 key=fmt['key']
 choices={'CharFontName':('Font Name','Liberation Mono'),
          'FontHeight':('Font Size','17.5'),
@@ -78,6 +78,13 @@ def check(app,data):
         if cmd in ('Color','CharBackColor','BackgroundColor') or response=='Cancel':
             excluded=set() if response=='Cancel' else {
                 key('fo:color' if cmd=='Color' else 'fo:background-color')}
+            # Writer exports CharTransparence as the inverse percentage
+            # in loext:opacity (xmloff/source/text/txtprmap.cxx). Only
+            # explicit full opacity equals this fixture's implicit default.
+            opacity='{'+ns['loext']+'}opacity'
+            if (app=='writer' and cmd=='Color' and response=='Apply'
+                    and opacity not in props[0] and props[i].get(opacity)=='100%'):
+                excluded.add(opacity)
             def remaining(row):
                 return {k:v for k,v in row.items() if k not in excluded}
             valid=valid and remaining(props[i])==remaining(props[0])
@@ -108,17 +115,27 @@ def selector_title(frame):
     return tools['words'](frame,(left+25,top+4,right-5,top+22)).strip()
 
 
-def response_point(frame,response):
+def response_point(frame,response,action='Apply'):
+    if action not in ('Apply','Undo','Redo') or response not in (action,'Cancel'):
+        raise ValueError(('unknown response pair',action,response))
     # Match both button captions inside the active CDE dialog. The size
     # prompt has no list, so its action row is higher than the others.
     left,_,_,bottom=selector_bounds(frame)
     y=bottom-19
     points={}
     for name,offset,expected in (
-        ('Apply',47,'54cdb4b4cc2d792b9c78285238fa22b16ad0e013dd2abc9937a4790bb32cb389'),
+        (action,47,'54cdb4b4cc2d792b9c78285238fa22b16ad0e013dd2abc9937a4790bb32cb389'),
         ('Cancel',137,'6d7060fe24912310760dd37e558f4dfe5d74e40e171fa8ebeb71f8dd9e271648')):
         x=left+offset
-        mask=frame.crop((x-35,y-9,x+35,y+10)).convert('L').point(lambda v:255 if not v else 0)
+        rect=(x-35,y-9,x+35,y+10)
+        # Keep the existing exact Apply and Cancel glyph checks. History
+        # uses the same Motif action row with the operation as its label.
+        if name in ('Undo','Redo'):
+            if tools['words'](frame,rect).strip()!=name:
+                raise ValueError(('unverified history operation',name,x,y))
+            points[name]=(x,y)
+            continue
+        mask=frame.crop(rect).convert('L').point(lambda v:255 if not v else 0)
         box=mask.getbbox()
         if box is None or sha256(mask.crop(box).tobytes()).hexdigest()!=expected:
             raise ValueError(('unverified selector button',name,x,y))
