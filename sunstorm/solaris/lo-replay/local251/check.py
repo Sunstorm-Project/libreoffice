@@ -94,5 +94,5 @@ with tempfile.TemporaryDirectory() as folder:
     target = tmp/'received/editors/soffice.bin'
     assert target.read_bytes() == source.read_bytes() and target.stat().st_mode & 0o100
     target.write_bytes(b'changed')
-    reject(lambda: core['compare'](tmp,archive))
+    reject(lambda: core['compare'](tmp,archive,'test'))
 print('Unsafe transfer paths, symbolic links, execute bit and changed editor checks passed')

@@ -56,9 +56,11 @@ def review(kit, result, tmp):
         archive = baseline/'work/transfer.tar'
         require(digest(archive)=='9e8820a7d03d7e6a391b84db9cbaa844327414f88da98b64de52cf89d519ec29',
                 'wrong 746 transfer')
-        require(digest(result/'font-check')==digest(baseline/'font-check')==
+        require(digest(baseline/'font-check')==
                 '60b9f1ba64f8d52e5050d8e089938595c14bed51de03597ca568d1e5ef79d631',
                 'changed 746 font probe')
+        require(digest(result/'font-check')==core['font_probe'](digest(kit/'SHA256SUMS')),
+                'changed native font probe for this kit')
     else:
         baseline = result.parent/'motif743'
         archive = baseline/'transfer.tar'

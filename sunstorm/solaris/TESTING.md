@@ -32765,3 +32765,20 @@ and the Motif host checks passed. No live Save/Open credit yet.
 The 755 contract check rejected mblen, __ctype and _ctype. The launcher
 exports LC_ALL=C. The revised prefix search needs no locale imports and
 avoids splitting UTF-8 sequences. The same sanitizer fixture passed.
+
+## 756 native list build and independent probe comparison
+
+The full 01b6787a7 build passed the native contract. The standalone SPARC
+font probe includes native-columns251.inc and changed as expected. The
+first review stopped at the original 746 binary digest. Compiling the
+probe separately from kits 159 and 161 in the pinned worker with the
+same absolute paths reproduced the old and new files byte for byte.
+Only native-columns251.inc differed among the probe sources. Both
+import lists matched. The new digest is bound to the exact kit 161
+manifest in core.py. The earlier reference probe is still required.
+
+Independent review-motif.py, local251/check.py, staged ABI and provider
+checks and all 35 Motif host checks passed. All four layouts match their
+754 counterparts outside the separately reviewed plugin, with 3,261
+files per layout. The 751 guest campaign uses its own captured drivers.
+This build still requires a live chooser and editor run.

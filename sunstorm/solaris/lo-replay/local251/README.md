@@ -150,18 +150,18 @@ audits and 64 MiB SS2 regression session.
 
 ## Suite replay and new source revisions
 
-This is the diagnostic 754 build, based on the sealed kit159 and its reviewed
+This is the diagnostic 756 build, based on the sealed kit161 and its reviewed
 transfer and provider bundle. The compiler uses the original cross toolchain
 and historical absolute names inside a read-only volume. The full replay uses
 private writable copies for generated makefiles, library staging, links and
 scratch files. Its object lists still depend on the archived build products.
-The reviewed 754 transfer is the replay reference. The 746 transfer remains
+The reviewed 756 transfer is the replay reference. The 746 transfer remains
 the reference for the independent UI change review. The newly returned files
 and provider bundle supply the full package assembly. Comparison covers paths,
 contents and owner execute bits of suite outputs except top-level diagnostic
 logs, plus the provider manifest and the native font probe. All four package layouts must match the reviewed checksums outside
 the separately verified native plugin. The comparison with 742 also checks
-that the file inventory and library interfaces remain unchanged. For 747 through 754
+that the file inventory and library interfaces remain unchanged. For 747 through 756
 the Writer engine must match the reviewed raw link's code in all four
 layouts. All other library code outside the plugin must remain identical.
 
@@ -197,7 +197,7 @@ archive remain immutable. The package receipt records the overlay separately.
 The incremental worker receives the sealed media recipes, icons and selected overlay through
 stdin. The compiler cache keys each of six objects on the baseline, command,
 working directory and preprocessed source. The worker returns only the plugin
-and checksum. All four package variants must match their approved 754 manifests outside
+and checksum. All four package variants must match their approved 756 manifests outside
 the native plugin. A repeat invocation validates the package contents before reuse.
 A mismatch stops the run. Use `--rebuild` to regenerate damaged local output
 after diagnosing the cause.
@@ -212,9 +212,9 @@ after diagnosing the cause.
   its `overlay.tar` as the second argument to `lo-replay/replay.sh`.
   All these inputs remain local and outside Git.
 * Keep `work/lo-runs/assembly/{build508,plain508}`, `work/lo-runs/prngd-trial`,
-  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746, 747, 748, 749, 750, 752 and 754
+  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746, 747, 748, 749, 750, 752, 754 and 756
   transfers, provider bundles and font probes, the 747, 748 and 750 placement inputs
-  and kits 151, 153, 154, 156, 157 and 159 under `work/lo-assembly`, the full UI source in
+  and kits 151, 153, 154, 156, 157, 159 and 161 under `work/lo-assembly`, the full UI source in
   `repos/libreoffice` and the private QEMU lab in `work/ss2-lab`.
   The login helper and firmware stay outside Git.
 * Docker keeps the baseline, SDK, one object cache and a staging volume.
