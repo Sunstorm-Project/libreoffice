@@ -32540,3 +32540,24 @@ The same replay checks Undo and Cancel, Save As, the collapsed page
 and the 46 visible Draw toolbar occurrences without an object selected.
 The remaining 22 object toolbar entries stay in the inventory. Exercise
 them with an object selected. Offline checks earn no live passes.
+
+## 749 Motif build and package review
+
+The full SPARC cross-build of e8713a72b and the independent payload
+review passed. Kits 153 and 154 share the same provider bundle, desktop
+and object input digests. The former negative pairing test incorrectly
+rejected that reuse. Check each tuple against the reviewed mapping and
+reject a damaged digest in every position, including the bundle.
+
+The initial attempt to reuse the 748 desktop manifests failed. Comparing
+all 3,261 final files with 748 found changes to the native plugin and
+soffice.bin only. All 7,917 differing bytes in the latter fall inside
+.dynsym and .dynstr. The 749 stage checks every symbol in index order
+against the 748 identity, including resolved spelling, address, size,
+binding, visibility and section, plus all bytes outside those tables.
+The exact four layout manifests were reproduced and pinned separately.
+
+local251/run.py build passed for kit154. All 34 local251/motif.py
+checks passed with the staged files and matching icons. check-session.py
+and check-dialog-captures251.py passed using the 748 captures for the
+latter. These are host results only. Guest validation is pending.

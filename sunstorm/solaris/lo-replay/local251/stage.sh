@@ -23,6 +23,7 @@ python3 -IB - "$a/suite742" "$tmp/suite" "$kit" <<'PY'
 from hashlib import sha256
 from pathlib import Path
 import runpy
+import struct
 import sys
 
 audit = runpy.run_path('suite-stage251.py')['audit']
@@ -56,7 +57,30 @@ approved = {
 elf = runpy.run_path('resident-stage251.py')['Elf']
 kit = sha256((Path(sys.argv[3])/'SHA256SUMS').read_bytes()).hexdigest()
 # Match the reviewed Writer mail merge handler in every package layout.
-writer_kits = {'2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2',
+def desktop_identity(path):
+    # A plugin import change can reorder the desktop lookup strings.
+    # Retain all other bytes plus every indexed symbol's resolved spelling,
+    # address, size, binding, visibility and section, in original order.
+    data = bytearray(path.read_bytes())
+    exe = runpy.run_path('resident-stage251.py')['Executable'](bytes(data))
+    for section in ('.dynsym', '.dynstr'):
+        offset, size = exe.sec[section][4:6]
+        data[offset:offset+size] = bytes(size)
+    result = sha256(data)
+    for name, record in zip(exe.names, exe.sy, strict=True):
+        result.update(name + b'\0')
+        result.update(struct.pack('>IIBBH', *record[1:]))
+    return result.hexdigest()
+
+kit749 = '48b8c594bb9b3becf3876e8567689e9bca4b233e036f7c8531e8a595a4cefb2f'
+approved[kit749] = {
+    'plain': '86dc625fb5ce1581a8c6cadd86d4c9b8e016df6923cfed6cb7a87469821adc4c',
+    'preclass': '424caeb38ce13044e4f5a451a716f6c11517966b1affe91ea9c35e40b8904d16',
+    'shared': '16dce2585a42eec52a7de8e95fed1d287497178202242b1d260c0d9d7da62e7d',
+    'final': '99932c4b415c41bceb12037420d800ef1757077ccd3a40e78278ea28e7234685',
+}
+writer_kits = {kit749,
+               '2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2',
                'e1bf0ead6af3a5630c6e23d88a219806ee8a5931540888959e3253a971bfcaec'}
 writer = 'libreoffice/program/libswlo.so'
 writer_code = ('d847f2eba857e57dd1f1666eaea107db2742df67745f8ec6c6a73ced70f1c391',
@@ -95,6 +119,10 @@ for tag in ('plain','preclass','shared','final'):
         for field in ('needed','defs','refs','weak_refs','soname'):
             if getattr(prior,field)!=getattr(current,field):
                 raise ValueError(('changed package ABI',tag,key,field))
+    if kit == kit749 and tag == 'final':
+        identity = desktop_identity(Path(sys.argv[2])/tag/'tree/libreoffice/program/soffice.bin')
+        if identity != '8c446d11599a97b2ced8e9ba16cc11c3259946ee3dcd1d31c1cbe66b2b54a599':
+            raise ValueError(('desktop differs beyond 748 symbol spelling placement', identity))
     comparison[tag] = sha256(''.join(rows).encode()).hexdigest()
     print(tag,len(new),'files',len(changed),'changed',comparison[tag],flush=True)
 if comparison and comparison!=approved.get(kit):

@@ -93,13 +93,22 @@ def check_build_pairs():
     for desktop,bundle in reviewed.items():
         check(desktop,bundle)
         reject(lambda:check(desktop,'0'*64))
+        for index in range(len(desktop)):
+            damaged = desktop[:index]+('0'*64,)+desktop[index+1:]
+            reject(lambda:check(damaged,bundle))
         for other in reviewed:
             if other==desktop:
                 continue
-            reject(lambda:check(other,bundle))
+            # Different UI kits may share byte-identical provider builds.
+            if reviewed[other] == bundle:
+                check(other,bundle)
+            else:
+                reject(lambda:check(other,bundle))
             for index,value in enumerate(other):
                 mixed = desktop[:index]+(value,)+desktop[index+1:]
-                if mixed!=desktop:
+                if reviewed.get(mixed) == bundle:
+                    check(mixed,bundle)
+                else:
                     reject(lambda:check(mixed,bundle))
 
 

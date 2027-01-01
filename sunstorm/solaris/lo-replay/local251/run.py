@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Offline suite replay, incremental plugin build and SS2 suite runner for the 748 baseline."""
+"""Offline suite replay, incremental plugin build and SS2 suite runner for the 749 baseline."""
 import argparse
 import fcntl
 import hashlib
@@ -20,13 +20,13 @@ ss2 = here.parent/'ss2-16'
 root = Path.home()/'development/sunstorm'
 runs = root/'work/lo-runs'
 cache = runs/'local251'
-kit = root/'work/lo-assembly/kit153'
-archive = runs/'motif748/work/transfer.tar'
+kit = root/'work/lo-assembly/kit154'
+archive = runs/'motif749/work/transfer.tar'
 plugin = 'libvclplug_genlo.so'
-revision = '659434c1bc18f5e9dae287da3d1c4d2650e788cb'
-original = '05879e66f61c11bea90cd60fe568b1b3457f363435cb520b7b22a4056694cadc'
-kit_hash = 'e1bf0ead6af3a5630c6e23d88a219806ee8a5931540888959e3253a971bfcaec'
-transfer_hash = '31d86371a1d0ae5409c95355e7266ebf7252d8991ebae86497ce31c17ceb2429'
+revision = 'e8713a72b5b8aa1f45b878f0d8138d6f89e43a39'
+original = 'c29f11e4b5c0d301453c7d31bf17c8f36393f89e525fcdd2077b81e25dc113d9'
+kit_hash = '48b8c594bb9b3becf3876e8567689e9bca4b233e036f7c8531e8a595a4cefb2f'
+transfer_hash = '3490ed21f58c94c6dfcf8a3375af79b68354e2141c0851e38b50e8dfdbadcd8f'
 
 
 def digest(path):
@@ -61,7 +61,8 @@ def inputs():
         name = name.removeprefix('sunstorm/solaris/lo-replay/')
         p = here.parent/name
         if name.startswith(('local251/', 'ss2-16/')) or name in (
-                'media251/provider-stage251.py','media251/check-icon-upload251.py','replay.sh','replay-source.sha256'):
+                'media251/provider-stage251.py','media251/check-suite-stage251.py',
+                'media251/check-icon-upload251.py','replay.sh','replay-source.sha256'):
             continue
         if not (p.parent == media and p.is_file() and not p.is_symlink() and
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
@@ -70,7 +71,7 @@ def inputs():
                 (kit/'current'/name).is_file()):
             raise ValueError(f'full suite build required for {name}')
         changed[name] = digest(p)
-    files = [media/'provider-stage251.py', *[here/n for n in
+    files = [media/'provider-stage251.py',media/'check-suite-stage251.py', *[here/n for n in
              ('run.py','worker.sh','build.sh','compiler.py','stage.sh','full.sh','replay-core.sh','members','core.py')]]
     return dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,
                 tools={p.name:digest(p) for p in files})
@@ -117,7 +118,7 @@ def panel_build(tmp, key):
 
 
 def build(tmp, key, full=False):
-    bundle = runs/'motif748/providers/bundle'
+    bundle = runs/'motif749/providers/bundle'
     if full:
         if key['overlay']:
             raise ValueError('seal edited native sources in a new kit before a full replay')

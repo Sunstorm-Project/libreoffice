@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 749. Identical desktop objects and providers, revised Motif panel.
+    ('48b8c594bb9b3becf3876e8567689e9bca4b233e036f7c8531e8a595a4cefb2f',
+     '76ae0b48113cdf186de94288a4537040230adc8d99e1926aba4d5288794d51e7',
+     '4b904157841ae14e54435db1d346b82b349af54e21b0722d1a210ebfbffb2e87'):
+        'b74e38984328eea8368968ae86e7f87c1ff039e9fc4da4c75c48025b9f140fb9',
     # 748. Shared Motif option surfaces and single-pass menu layout.
     ('e1bf0ead6af3a5630c6e23d88a219806ee8a5931540888959e3253a971bfcaec',
      '76ae0b48113cdf186de94288a4537040230adc8d99e1926aba4d5288794d51e7',
