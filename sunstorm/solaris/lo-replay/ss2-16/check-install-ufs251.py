@@ -46,6 +46,28 @@ with TemporaryDirectory() as d:
                 assert type(stop) is int and steps[stop][0] in str(exc) and len(sent)==stop+1
             else:
                 assert stop in (None,'panel') and sent[-1]=='halt\n'
+        sent=[]
+        try:
+            setup['editor'](guest,send)
+        except ValueError:
+            assert not sent
+        else:
+            raise AssertionError('editor mount accepted an uncapped guest')
+        mode.write_text('ram_MiB=64\nrole=ui-development\ndisk_bytes_per_second=4194304\n')
+        steps=setup['editor_steps']
+        assert [key for key,_,_ in steps]==['terminal','pointer','mount','office']
+        for stop in [None,*range(len(steps)),'stale']:
+            sent=[]
+            serial.write_text(f'lo{token}0ok\r\n')
+            try:
+                setup['editor'](guest,send)
+            except TimeoutError:
+                assert stop=='stale' and len(sent)==1
+            except RuntimeError as exc:
+                assert type(stop) is int and steps[stop][0] in str(exc) and len(sent)==stop+1
+            else:
+                assert stop is None and len(sent)==len(steps)
+        mode.write_text('ram_MiB=64\nrole=ui-development\n')
     for invalid in ('phase52','text-profile251.json','reads.trace','qualification'):
         sent = []
         flag = guest/invalid

@@ -32448,3 +32448,22 @@ shared and optional controls. The inventory digest was
 `0693b1d901a8ec8bbded1cde08221fbef85e70d22a58f7c9a02cef160ee1333d`.
 These checks establish no live control passes. The 747 integrated
 QEMU session and physical hardware qualification are separate.
+
+The first 747 guest setup stopped before the Writer process launched.
+The single shell command did not provide a mount acknowledgement.
+The individual cause could not be recovered from that run. The revised
+setup checks terminal readiness, pointer settings, mount and access to
+the installed executable separately. `ss2-16/check-install-ufs251.py`
+and `local251/check-session.py` passed. The second run confirmed all
+four setup steps on both the initial and replacement Writer guests.
+
+The 747 SS2 session passed Writer scroll and Return, Insert Field and
+the heavy document round trip. Opening Character from the Format menu
+aborted Writer with signal 6 during option preparation for
+`cbWestLanguage`. The guest reported the failed options stage and
+then rejected asynchronous dialog startup. Preserve the failing case
+even if the rest of the session passes. For the large document,
+the saved-page observation took 55.57 seconds after the Saving
+indicator, with 1,795,072 bytes read and the same amount written
+across the guest over 56.15 seconds. This single observation does
+not isolate I/O, CPU or scheduling costs.

@@ -33,7 +33,12 @@ A failed case retires its guest. If cases remain, status 75 requests a
 fresh overlay for the next unattempted case. The original failure stays in
 session.jsonl and the editor status remains nonzero. Each replacement
 must match the plan, inventory, receipt and verified backing disk.
-Other editors use independent overlays.
+Other editors use independent overlays. Before running a case on a newly
+booted editor guest, the runner checks terminal readiness, pointer settings,
+the read-only mount and executable access in order. Each step requires a
+fresh serial acknowledgement. The per-guest setup log identifies the last
+confirmed step without retaining the login stream. A failed mount stops
+the run. Never repeat it on an uncertain guest.
 The automatic Writer scrollbar and keyboard menu cases enable QEMU
 input and Sun serial-controller traces only around their synthetic gestures.
 Consult the corresponding editor log for the relative movement or translated
@@ -199,7 +204,9 @@ after diagnosing the cause.
   its `overlay.tar` as the second argument to `lo-replay/replay.sh`.
   All these inputs remain local and outside Git.
 * Keep `work/lo-runs/assembly/{build508,plain508}`, `work/lo-runs/prngd-trial`,
-  `work/lo-runs/motif743/{transfer.tar,bundle}`, the full UI source in
+  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746 and 747
+  transfers, provider bundles and font probes, the 747 placement inputs
+  and kit151 under `work/lo-assembly`, the full UI source in
   `repos/libreoffice` and the private QEMU lab in `work/ss2-lab`.
   The login helper and firmware stay outside Git.
 * Docker keeps the baseline, SDK, one object cache and a staging volume.

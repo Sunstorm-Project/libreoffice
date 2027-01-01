@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Install only in a fresh private setup guest with a focused root terminal."""
+"""Prepare private setup and editor guests from a focused terminal."""
 from pathlib import Path
 import secrets
 import subprocess
@@ -33,9 +33,30 @@ def install(vm, send=keys, *, panel=False):
         raise ValueError('expected a 64 MiB setup guest without a disk cap')
     if any((vm/name).exists() for name in ('phase52','text-profile251.json','reads.trace')):
         raise ValueError('refusing to install in a traced guest')
+    acknowledged(vm,send,steps,panel)
+    send(vm, 'halt\n')
+    print('Halt requested. Check firmware stop and verify the offline UFS inventory.')
+
+
+editor_steps = (
+    ('terminal','/bin/true',30),
+    ('pointer','/usr/openwin/bin/xset m 1 1',30),
+    ('mount','mount -F lofs -o ro /export/home/lo37 /mnt',45),
+    ('office','test -x /mnt/libreoffice/program/soffice.bin',30),
+)
+
+
+def editor(vm,send=keys):
+    mode=(vm/'test-mode.txt').read_text().splitlines()
+    if mode!=['ram_MiB=64','role=ui-development','disk_bytes_per_second=4194304']:
+        raise ValueError('expected the capped 64 MiB editor guest')
+    acknowledged(vm,send,editor_steps)
+
+
+def acknowledged(vm,send,commands,panel=False):
     serial = vm/'serial.log'
     nonce = secrets.token_hex(4)
-    for index,(stage, line, timeout) in enumerate(steps):
+    for index,(stage, line, timeout) in enumerate(commands):
         if panel and stage=='applications':
             line += '-panel'
         marker = f'lo{nonce}{index}'
@@ -72,14 +93,15 @@ def install(vm, send=keys, *, panel=False):
                     continue
                 break
         print(stage, 'acknowledged', flush=True)
-    send(vm, 'halt\n')
-    print('Halt requested. Check firmware stop and verify the offline UFS inventory.')
 
 
 if __name__ == '__main__':
     guest = Path(sys.argv[1]).resolve()
     if guest.parent != Path('/private/tmp') or not guest.name.startswith('lo-ss2.') or not (guest/'monitor').is_socket():
         raise ValueError('expected a private lo-ss2 guest monitor')
-    if sys.argv[2:] not in ([], ['--panel']):
-        raise ValueError('expected an optional --panel after the guest directory')
-    install(guest, panel=bool(sys.argv[2:]))
+    if sys.argv[2:]==['--editor']:
+        editor(guest)
+    elif sys.argv[2:] in ([], ['--panel']):
+        install(guest, panel=bool(sys.argv[2:]))
+    else:
+        raise ValueError('expected --editor or an optional --panel after the guest directory')

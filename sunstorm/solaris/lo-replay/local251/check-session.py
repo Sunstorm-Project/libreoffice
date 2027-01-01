@@ -85,7 +85,11 @@ if 'sendkey ctrl-t' in sys.argv:
 """)
     (ss2/'install-ufs251.py').write_text("""import sys
 from pathlib import Path
-(Path(sys.argv[1])/'screen.ppm').write_text('Program terminated')
+if sys.argv[2]=='--editor':
+    (Path(sys.argv[1])/'ready').touch()
+else:
+    assert sys.argv[2]=='--panel'
+    (Path(sys.argv[1])/'screen.ppm').write_text('Program terminated')
 """)
     (ss2/'package-ufs251.py').write_text("""import sys
 from pathlib import Path
@@ -97,6 +101,7 @@ if '--iso' in sys.argv:
     shutil.copyfile(here.parent/'ss2-16/control-results251.py',ss2/'control-results251.py')
     (ss2/'exercise-session251.py').write_text("""import os,sys
 from pathlib import Path
+assert (Path(sys.argv[1])/'ready').is_file()
 assert sys.argv[-2]=='--fixture' and Path(sys.argv[-1]).is_file()
 drivers=Path(sys.argv[3]).parent/'drivers'
 assert Path(__file__).parent==drivers and (drivers/'SHA256SUMS').is_file()

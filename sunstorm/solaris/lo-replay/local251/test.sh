@@ -159,13 +159,12 @@ for app in writer calc draw; do
         shasum -a256 -c "$n/provenance305.txt"
         verify_drivers
         boot "$name" SS2_DISK_CAP=4 "SS2_UFS_BASE=$base/root.qcow2"
-        marker=mounted$(python3 -c 'import secrets;print(secrets.token_hex(4))')
-        python3 keys.py "$vm" "/usr/openwin/bin/xset m 1 1 && mount -F lofs -o ro /export/home/lo37 /mnt && echo $marker >/dev/cua/a"$'\n' 0
-        for i in {1..45}; do
-            if grep -q "$marker" "$vm/serial.log"; then break; fi
-            sleep 1
-        done
-        grep -q "$marker" "$vm/serial.log"
+        # A terminal title can appear before the shell accepts input.
+        # Require a fresh response at each stage and never replay a mount.
+        python3 -IB install-ufs251.py "$vm" --editor >"$n/$name-setup.log" 2>&1 || {
+            cat "$n/$name-setup.log" >&2
+            exit 1
+        }
         if SST251_SESSION_INPUT="$vm" python3 -IBu "$drivers/exercise-session251.py" "$vm" "$app" "$n/$app" "$icons" "$n/controls.jsonl" "$n/provenance305.txt" --fixture "$fixture" >"$n/$name-session.log" 2>&1; then
             rc=0
         else
