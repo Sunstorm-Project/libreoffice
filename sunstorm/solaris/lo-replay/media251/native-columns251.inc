@@ -113,10 +113,59 @@ static int cell_pad251(struct column251 *c,int tag,int width,int target,int used
     if(slack>0) pad+=align==2?slack:align==1?slack/2:0;
     return pad>0?(pad+space/2)/space:target?1:0;
 }
+/* Only shorten the display copy. The packed model still owns the complete
+   name, sort key and selection. A trailing column may scroll freely. */
+static int last_visible251(struct layout251 *l) {
+    int j=l->ncols;
+    while(j && !l->columns[j-1].visible) --j;
+    return j-1;
+}
+struct fitted251 { size_t bytes; int dots,width,pad; };
+static struct fitted251 fit_cell251(XmFontList font,struct column251 *c,int tag,
+    const char *text,size_t len,int width,int target,int used,int space,int trailing) {
+    struct fitted251 fit={len,0,width,0};
+    int room,dots;
+    size_t lo=0,hi=len;
+    fit.pad=cell_pad251(c,tag,width,target,used,space);
+    room=target+c->measured-used-fit.pad*space-space;
+    if(trailing || !c->width || width<=room) return fit;
+    /* Keep a native marker's reserved space even in an undersized column. */
+    if(tag&MARK_CELL251) {
+        lo=len<4?len:4;
+        if(lo==len) return fit;
+    }
+    fit.bytes=lo;
+    fit.width=lo?prefix_width251(font,text,lo):0;
+    dots=cell_width251(font,"...");
+    if(fit.width+dots>room) return fit;
+    fit.dots=3;
+    fit.width+=dots;
+    while(lo+1<hi) {
+        size_t mid=lo+(hi-lo)/2,end=mid;
+        int measured;
+        if(MB_CUR_MAX>1) {
+            /* Advance to a complete character in the same locale as XmString. */
+            end=lo;
+            mblen(NULL,0);
+            while(end<mid) {
+                int step=mblen(text+end,len-end);
+                if(step<=0) return fit;
+                end+=step;
+            }
+            if(end>=hi) {hi=mid;continue;}
+        }
+        measured=prefix_width251(font,text,end)+dots;
+        if(measured<=room) {
+            fit.bytes=lo=end;
+            fit.width=measured;
+        } else hi=mid;
+    }
+    return fit;
+}
 typedef void (*cell_mark251)(void *,int,int,int);
 static int visit_toggles251(struct layout251 *l,XmFontList font,const char *row,int x,
                             cell_mark251 draw,void *data) {
-    int j,used=0,target=0,space=1;
+    int j,used=0,target=0,space=1,last=last_visible251(l);
     const char *p=row+strlen(row)+1;
     if(font) {
         used=cell_width251(font,row);
@@ -126,22 +175,24 @@ static int visit_toggles251(struct layout251 *l,XmFontList font,const char *row,
     for(j=0;j<l->ncols;j++) {
         struct column251 *c=&l->columns[j];
         int tag=(unsigned char)*p++;
+        size_t len=strlen(p);
         if(c->visible) {
             if(!font) {
                 if(tag&16) return j;
             } else {
                 int width=cell_width251(font,p);
-                used+=cell_pad251(c,tag,width,target,used,space)*space;
+                struct fitted251 fit=fit_cell251(font,c,tag,p,len,width,target,used,space,j==last);
+                used+=fit.pad*space;
                 if(tag&MARK_CELL251) {
                     int side=prefix_width251(font,p,3);
                     if(draw) draw(data,used,side,tag);
                     else if(x>=used && x<used+side) return j;
                 }
                 target+=c->measured;
-                used+=width;
+                used+=fit.width;
             }
         }
-        p+=strlen(p)+1;
+        p+=len+1;
     }
     return -1;
 }
@@ -150,10 +201,11 @@ static int toggle_at251(struct layout251 *l,XmFontList font,const char *row,int 
 }
 static XmString column_row251(struct row_batch251 *batch,struct layout251 *l,const char **next) {
     const char *p=*next;
-    int j,used,target=0,space=batch->space;
+    int j,last,used,target=0,space=batch->space;
     size_t n=strlen(p);
     *next=p+n+1;
     if(!l || !l->ncols) return XmStringCreateLtoR((char *)p,XmFONTLIST_DEFAULT_TAG);
+    last=last_visible251(l);
     used=read_width251(batch,p);
     if(n>=batch->capacity) {
         batch->capacity=n+64;
@@ -164,19 +216,24 @@ static XmString column_row251(struct row_batch251 *batch,struct layout251 *l,con
     for(j=0;j<l->ncols;j++) {
         struct column251 *c=l->columns+j;
         int tag=*p;
-        int width,pad;
+        int width;
+        struct fitted251 fit;
         size_t len=strlen(++p);
         if(!c->visible) {p+=len+1;continue;}
         width=c->width?cell_width251(batch->font,p):read_width251(batch,p);
-        pad=cell_pad251(c,tag,width,target,used,space);
-        if(n+pad+len>=batch->capacity) {
-            batch->capacity=n+pad+len+64;
+        fit=fit_cell251(batch->font,c,tag,p,len,width,target,used,space,j==last);
+        if(n+fit.pad+fit.bytes+fit.dots>=batch->capacity) {
+            batch->capacity=n+fit.pad+fit.bytes+fit.dots+64;
             batch->line=XtRealloc(batch->line,batch->capacity);
         }
-        memset(batch->line+n,' ',pad);
-        memcpy(batch->line+n+pad,p,len+1);
-        n+=pad+len;
-        used+=pad*space+width;
+        memset(batch->line+n,' ',fit.pad);
+        n+=fit.pad;
+        memcpy(batch->line+n,p,fit.bytes);
+        n+=fit.bytes;
+        memset(batch->line+n,'.',fit.dots);
+        n+=fit.dots;
+        batch->line[n]=0;
+        used+=fit.pad*space+fit.width;
         target+=c->measured;
         p+=len+1;
     }

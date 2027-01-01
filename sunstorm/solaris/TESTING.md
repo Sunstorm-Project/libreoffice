@@ -32744,3 +32744,20 @@ and checks each caption independently. Replay passed on all 18 previous
 chooser images and the new Open capture, and rejected a wrong verb
 and damaged titles, file labels or Cancel buttons. Keep that live
 failure and the Character and history failures in the 751 report.
+
+## Fixed-width list cells and Save/Open round trips
+
+In the 751 Open capture a long OSL_PIPE name displaced later cells.
+The new check-tree-cells251.py fixture against ce82950e8 aborts at the
+expected abbreviated name. With the change it passes under ASan and UBSan.
+It exercises the actual row builder and hit testing, hidden and trailing
+columns, narrow cells, a proportional font model and intact packed data.
+The UTF-8 cases run where that locale is available. The live chooser
+geometry still needs confirmation.
+
+The files group saves an edit from an untitled editor into a new private
+directory and opens the result through a second untitled session. Require
+the named editor, visible content and matching ODF after both actions.
+Opening must leave the bytes unchanged. Keep this separate from Cancel
+coverage. Host media checks, archived chooser replay, simulated scheduling
+and the Motif host checks passed. No live Save/Open credit yet.

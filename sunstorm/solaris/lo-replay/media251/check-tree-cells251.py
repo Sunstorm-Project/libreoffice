@@ -6,10 +6,17 @@ import tempfile
 
 here = Path(__file__).resolve().parent
 code = (here/'native-columns251.inc').read_text()
-body = code[code.index('static int cell_pad251'):code.index('static XmString column_row251')]
+body = code[code.index('struct row_batch251 {'):code.index('static int measure_columns251')]
+body += code[code.index('static int cell_pad251'):code.index('static int fill_rows251')]
 test = r"""
 #include "form251.h"
 #include <assert.h>
+#include <stdlib.h>
+#include <locale.h>
+typedef unsigned short Dimension;
+typedef char *XmString;
+#define XtRealloc realloc
+#define XmStringCreateLtoR(s,t) (s)
 #include <string.h>
 typedef void *XmFontList;
 static int prefix_width251(XmFontList font,const char *text,int n) {
@@ -71,6 +78,38 @@ int main(void) {
     c[1].visible=0;paint.count=0;
     visit_toggles251(&l,&l,marks,0,record_marker,&paint);
     assert(paint.count==2 && toggle_at251(&l,&l,marks,paint.x[0])==2);
+    struct row_batch251 batch={.font=&l,.space=3};
+    const char packed[]="\0" "\0OSL_PIPE_very_long_name.odt\0" "\0hidden\0"
+                        "\020    \0" "\0unshortened final column\0" "next";
+    const char *next=packed;
+    c[0].width=39;
+    char *shown=column_row251(&batch,&l,&next);
+    assert(!strcmp(next,"next"));
+    assert(!strcmp(packed+2,"OSL_PIPE_very_long_name.odt"));
+    assert(!strncmp(shown,"OSL... ",7));
+    assert(!strstr(shown,"hidden") && strstr(shown,"unshortened final column"));
+    assert(toggle_at251(&l,&l,packed,38)==-1);
+    assert(toggle_at251(&l,&l,packed,39)==2);
+    assert(toggle_at251(&l,&l,packed,48)==-1);
+    assert(prefix_width251(&l,shown,strstr(shown,"unshortened")-shown)==78);
+    c[0].width=c[0].measured=12;
+    next=packed;
+    shown=column_row251(&batch,&l,&next);
+    assert(!strstr(shown,"OSL") && toggle_at251(&l,&l,packed,12)==2);
+    c[2].visible=c[3].visible=0;
+    next=packed;
+    assert(!strcmp(column_row251(&batch,&l,&next),packed+2));
+    c[2].visible=1;
+    if(setlocale(LC_CTYPE,"en_US.UTF-8") && MB_CUR_MAX>1) {
+        const char utf[]="\0" "\0a\303\251longname\0" "\0hidden\0" "\020    \0" "\0end\0";
+        next=utf;
+        c[0].width=c[0].measured=33;
+        assert(!strncmp(column_row251(&batch,&l,&next),"a... ",5));
+        next=utf;
+        c[0].width=c[0].measured=39;
+        assert(!strncmp(column_row251(&batch,&l,&next),"a\303\251... ",7));
+    }
+    free(batch.line);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:

@@ -199,7 +199,7 @@ class Documents(shapes['CanvasToolbar']):
         self.before_submit(step)
         self.send('sendkey ret',1)
 
-    def open_file(self,step,command,*,timeout=120):
+    def open_file(self,step,command,*,timeout=120,untitled=False):
         self.offset=(self.vm/'serial.log').stat().st_size
         self.shell(command,step)
         if command.startswith('/bin/ksh /mnt/session251.sh '):
@@ -231,7 +231,8 @@ class Documents(shapes['CanvasToolbar']):
             frame=self.shot(step+'-opening')
             if tools['desktop']['maximized'](frame):
                 title=words(frame,(300,3,855,25)).lower()
-                if self.app in title and 'sample' in title:
+                expected='untitled 1' if untitled else 'sample'
+                if self.app in title and expected in title:
                     if all(r['centers'] for r in tools['locate'](frame,self.icons,self.app)):
                         return self.editor(step+'-ready')
             time.sleep(2)

@@ -25,7 +25,7 @@ case "$1" in
         exit 0 ;;
 esac
 [ "$#" = 5 ] || exit 2
-case "$1" in new|again|menu) ;; *) exit 2 ;; esac
+case "$1" in new|again|menu|chooser) ;; *) exit 2 ;; esac
 case "$2" in ????????) ;; *) exit 2 ;; esac
 case "$2" in *[!0-9a-f]*) exit 2 ;; esac
 case "$3" in odt|ods|odg) ;; *) exit 2 ;; esac
@@ -35,6 +35,22 @@ case "$5" in *[!0-9a-f]*) exit 2 ;; esac
 dir=/var/tmp/ss$2
 p=$dir/sample.$3
 run_document() {
+    if [ "$1" = chooser ]; then
+        case "$4" in
+            saved) mkdir "$dir" || return $? ;;
+            returned) test -d "$dir" && test ! -L "$dir" &&
+                      test -s "$p" && test ! -L "$p" || return 1 ;;
+            *) return 2 ;;
+        esac
+        case "$3" in odt) app=writer ;; ods) app=calc ;; odg) app=draw ;; esac
+        # Both launches are deliberately untitled. Only the UI supplies
+        # the filename. Do not launch an existing document by argument.
+        echo "opening$5" >/dev/cua/a || return $?
+        /bin/ksh /mnt/office-run.sh "$app" || return $?
+        test -f "$p" && test -s "$p" && test ! -L "$p" || return 1
+        uuencode "$p" "$4" >/dev/cua/a
+        return $?
+    fi
     if [ "$1" != again ]; then
         mkdir "$dir" && cp "/mnt/blank.$3" "$p" && chmod 600 "$p" || return $?
     fi

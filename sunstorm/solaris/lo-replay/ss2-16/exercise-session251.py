@@ -31,6 +31,7 @@ def plan(app):
     yield 'save', 'query-save', [app, 'save']
     yield 'discard', 'query-save', [app, 'discard']
     yield 'document', 'documents', [app, '--toolbar-keys']
+    yield 'files','file-io',[app]
     yield 'history','history',[app]
     if app == 'draw':
         yield 'shape-menu','history',[app,'--edit-menu']
@@ -91,6 +92,26 @@ def verify(folder, app, case):
             raise ValueError('missing or inconsistent large Writer evidence')
     elif not (folder/'observations.jsonl').read_text().strip():
         raise ValueError('missing control evidence')
+    if case=='files':
+        result=json.loads((folder/'files.json').read_text())
+        events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]
+        routes=['draw-insert'] if app=='draw' else []
+        routes+=['choose-save','choose-save-accept','choose-open','choose-open-accept']
+        saved=(folder/('saved'+ext)).read_bytes()
+        if (result['app']!=app or result['sha256']!=sha256(saved).hexdigest()
+                or result['content']!=runpy.run_path(str(here/'exercise-documents251.py'))['verify'](app,saved)
+                or [e['case'] for e in events]!=routes
+                or any(e['outcome']!='effect' or e['package']!=result['package'] or
+                       e['app']!=app for e in events)):
+            raise ValueError('incomplete file chooser round trip')
+        inventory=folder.parent.parent/'controls.jsonl'
+        records=map(json.loads,inventory.read_text().splitlines())
+        buttons=[e['control'] for e in records if e['control'].rsplit('#',1)[0]=='fps/ui/explorerfiledialog.ui'
+                 and e['kind']=='GtkButton' and e['detail']=='open']
+        for event,name in zip(events[-3::2],('saved','returned')):
+            if (buttons!=[event['control']] or
+                    event['artifacts'].get(name+ext)!=result['sha256']):
+                raise ValueError('unverified dialog button archive')
     if case=='font-choices':
         events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]
         expected=[(name+'-'+str(cycle),'cancelled') for cycle in (1,2)

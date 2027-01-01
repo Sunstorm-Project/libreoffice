@@ -47,4 +47,30 @@ with TemporaryDirectory() as folder:
         assert invoke(again,7)==['document-failed 7']
         os.environ['FAIL']='0'
         assert invoke(again.replace(again.split()[3],'../bogus'),2)==[]
-print('Private setup and editor routing, no overwrite, error propagation and path guards verified')
+    # A chooser trial launches only a blank editor. Model user acceptance,
+    # cancellation, I/O error and an already occupied destination.
+    launch=runpy.run_path(str(here/'exercise-file-io251.py'))['launch']
+    (root/'office-run.sh').write_text(
+        'test "$#" = 1 && test "$1" = "$APP" || exit 8\n'
+        'if test "$WRITE" = yes; then echo document >"$FILE"; fi\nexit "$FAIL"\n')
+    for app,ext in [('writer','odt'),('calc','ods'),('draw','odg')]:
+        token=os.urandom(4).hex()
+        file=root/('ss'+token)/('sample.'+ext)
+        os.environ.update(APP=app,FILE=str(file),WRITE='yes',FAIL='0')
+        save=launch(app,token,'saved')
+        load=launch(app,token,'returned')
+        assert invoke(load,1)==['document-failed 1']
+        assert invoke(save)==['saved','document']
+        assert invoke(save,1)==['document-failed 1']
+        os.environ['WRITE']='no'
+        assert invoke(load)==['returned','document']
+        os.environ['FAIL']='7'
+        assert invoke(load,7)==['document-failed 7']
+        os.environ['FAIL']='0'
+        file.unlink()
+        file.symlink_to(root/('blank.'+ext))
+        assert invoke(load,1)==['document-failed 1']
+        assert invoke(launch(app,os.urandom(4).hex(),'saved'),1)==['document-failed 1']
+        assert invoke(load.replace('returned','prepared'),2)==['document-failed 2']
+        assert invoke(load.replace(token,'../bogus'),2)==[]
+print('Private setup, launch, chooser I/O, no overwrite, error propagation and path guards verified')

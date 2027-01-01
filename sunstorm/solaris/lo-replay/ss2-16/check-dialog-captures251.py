@@ -212,3 +212,61 @@ if len(sys.argv)>4:
             changed.paste((174,178,195),rect)
             reject(chooser,changed,'Open')
     print('Verified CDE Open and Save titles at both captured dialog heights')
+
+if len(sys.argv)>4:
+    io=runpy.run_path(str(here/'exercise-file-io251.py'))
+    locate=io['filename_field']
+    for app in ('writer','calc','draw'):
+        for verb in ('open','save'):
+            with Image.open(Path(sys.argv[3])/app/'choosers'/(verb+'1-dialog.png')) as f:
+                assert locate(f,verb.title())==(250,474)
+                damaged=f.copy()
+                damaged.paste((174,178,195),(249,461,350,462))
+                reject(locate,damaged,verb.title())
+    with Image.open(Path(sys.argv[4])/'writer/choosers/open1-dialog.png') as f:
+        assert locate(f,'Open')==(250,473)
+    print('Verified file name focus on all editors, both heights and rejected missing input focus')
+
+if len(sys.argv)>3:
+    # Synthetic logs and real saved documents check the evidence gate
+    # offline. Never add these observations to a guest coverage report.
+    import tempfile
+    from hashlib import sha256
+    verify=runpy.run_path(str(here/'exercise-session251.py'))['verify']
+    docs=runpy.run_path(str(here/'exercise-documents251.py'))
+    old=Path(sys.argv[3])
+    with tempfile.TemporaryDirectory() as temp:
+        root=Path(temp)
+        source='fps/ui/explorerfiledialog.ui#'
+        records=[json.loads(s) for s in (old/'controls.jsonl').read_text().splitlines()]
+        buttons={r['detail']:r for r in records if r['control'].startswith(source)}
+        (root/'controls.jsonl').write_text('\n'.join(json.dumps(row) for row in buttons.values()))
+        for app,ext in docs['exts'].items():
+            folder=root/app/'files'
+            folder.mkdir(parents=True)
+            archive=(old/app/'document'/('saved.'+ext)).read_bytes()
+            returned=folder/('returned.'+ext)
+            returned.write_bytes(archive)
+            (folder/('saved.'+ext)).write_bytes(archive)
+            stamp=sha256(archive).hexdigest()
+            (folder/'files.json').write_text(json.dumps(dict(package='fixture',app=app,sha256=stamp,
+                                                             content=docs['verify'](app,archive))))
+            cases=(['draw-insert'] if app=='draw' else [])+[
+                'choose-save','choose-save-accept','choose-open','choose-open-accept']
+            events=[dict(case=case,package='fixture',app=app,outcome='effect') for case in cases]
+            for e,name in zip(events[-3::2],('saved','returned')):
+                e.update(control=buttons['open']['control'],artifacts={name+'.'+ext:stamp})
+            log=folder/'observations.jsonl'
+            original='\n'.join(json.dumps(e) for e in events)
+            log.write_text(original)
+            verify(folder,app,'files')
+            returned.write_bytes(archive+b'changed')
+            reject(verify,folder,app,'files')
+            returned.write_bytes(archive)
+            for broken in (original.replace(buttons['open']['control'],buttons['cancel']['control']),
+                           original.replace('effect','cancelled',1),
+                           original.replace(stamp,'0'*64,1),
+                           original.rsplit('\n',1)[0]):
+                log.write_text(broken)
+                reject(verify,folder,app,'files')
+    print('Checked ODF and button identity, cancellation, absent event and archive mismatch rejection')
