@@ -57,9 +57,16 @@ def first_row(frame,center,label):
     x,y=center
     if frame.size!=(1152,900) or x<9 or x+128>frame.width or y+32>frame.height:
         raise ValueError('unexpected popup placement')
-    if words(frame,(x-9,y+15,x+128,y+32)).strip()!=label:
+    # Motif shifts a tall pane upward to fit the display. Require one
+    # continuous two-pixel CDE top bevel before reading or clicking a row.
+    edges=[i for i in range(y,y+12)
+           if frame.crop((x+28,i,x+105,i+2)).getcolors()==[(154,(220,222,229))]]
+    if len(edges)!=1:
+        raise ValueError(('missing or ambiguous popup bevel',edges))
+    top=edges[0]
+    if words(frame,(x-9,top+4,x+128,top+21)).strip()!=label:
         raise ValueError(('unverified popup row',label))
-    return x+25,y+24
+    return x+25,top+13
 
 
 class Popup(docs['Documents']):

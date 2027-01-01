@@ -6,11 +6,36 @@ from pathlib import Path
 import runpy
 import secrets
 import time
+from PIL import ImageChops
 
 docs = runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
 
 
 class ReturnTrial(docs['Documents']):
+    def scrollbar(self, before):
+        # Anchor at the nearest edge. The Sun mouse reports relative motion,
+        # and a long diagonal can lose packets during a document repaint.
+        if before.size!=(1152,900):
+            raise ValueError('unexpected Writer display geometry')
+        for _ in range(18):
+            self.send('mouse_move 75 -75', .12)
+        self.send('mouse_move -13 0')
+        for dy in (60,60,60,60,60,33):
+            self.send('mouse_move 0 '+str(dy))
+        # Input acknowledgement can precede the X server's redraw. Observe
+        # the original motion only, never press or repeat it while uncertain.
+        rect=(1131,326,1146,345)
+        original=before.crop(rect)
+        deadline=time.monotonic()+12
+        while True:
+            frame=self.editor('scrollbar-target')
+            diff=ImageChops.difference(original,frame.crop(rect))
+            if sum(pixel!=(0,0,0) for pixel in diff.getdata())>=12:
+                return
+            if time.monotonic()>=deadline:
+                raise ValueError('pointer arrival on Writer scrollbar not verified')
+            time.sleep(.25)
+
     def trial(self, scroll, park):
         base = '/var/tmp/rt' + secrets.token_hex(4)
         target = base + '/sample.odt'
@@ -25,7 +50,7 @@ class ReturnTrial(docs['Documents']):
         if '12345' not in docs['words'](first, region):
             raise ValueError('initial digits missing')
         if scroll:
-            self.position(1138,333)
+            self.scrollbar(first)
             for delta in (55,-55):
                 try:
                     self.send('mouse_button 1')
@@ -37,7 +62,7 @@ class ReturnTrial(docs['Documents']):
                 if ('12345' in docs['words'](frame, region)) != (delta < 0):
                     raise ValueError('text did not move out of view and back')
         if park == 'bar' and not scroll:
-            self.position(1138,333)
+            self.scrollbar(first)
         elif park == 'page':
             self.position(415,345)
         start = time.monotonic()
