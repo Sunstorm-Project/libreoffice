@@ -52,10 +52,7 @@ if menu:
     OUString popup_at_rect(Widget* parent,const tools::Rectangle& r,Placement place) override {
         if(std::none_of(commands().entries.begin(),commands().entries.end(),[](auto& e){return e.visible && e.kind!=1;})) return {};
         int x=place==Placement::End?r.Right():r.Left(),y=place==Placement::End?r.Top():r.Bottom();
-        unsigned long window=model->handle();
-        int args[3]={-1};
-        if(auto* peer=dynamic_cast<Peer251*>(parent);peer && peer->part251()->operate(ANCHOR251,args))
-            window=static_cast<unsigned int>(args[0]);
+        const auto window=model->popupAnchor251(parent,part.id);
         auto token=life251();int i=showCommands251(window,x,y);
         if(token.expired()) return {};
         if(!commands().choose(i)) return {};

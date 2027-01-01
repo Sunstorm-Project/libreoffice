@@ -1204,8 +1204,9 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         focus=NULL;
         for(i=0;i<fields;++i) if(layout[i].ops && (layout[i].ops->inputFlags&INITIAL251)
            && items[i].enabled && layout[i].ops->canFocus!=0) {focus=f->widgets[i];break;}
-    } else if(popup) place_popup251(shell,parent,layout[count].width,layout[count].height,width,height,sw,sh);
-    else if(s->window) {
+    } else if(popup) {
+        if(!place_popup251(s,width,height,sw,sh)) return reject_form251(s,"popover anchor",-1);
+    } else if(s->window) {
         if(!invoke_window251(s,WPLACE251)) {return reject_form251(s,"placement",-1);}
         if(!s->window->resizable)
             XtVaSetValues(shell,XtNminWidth,width,XtNmaxWidth,width,XtNminHeight,height,XtNmaxHeight,height,NULL);

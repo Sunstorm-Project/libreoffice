@@ -1980,6 +1980,16 @@ struct FormModel251 {
         }
         return resultCode;
     }
+    unsigned long popupAnchor251(weld::Widget* target,const OUString& id) {
+        unsigned long window;
+        if(auto* peer=dynamic_cast<Peer251*>(target)) {
+            int args[3]={-1};
+            if(!peer->part251()->operate(ANCHOR251,args)) fail251(file,id,"popup anchor");
+            window=static_cast<unsigned int>(args[0]);
+        } else window=handle();
+        if(!window) fail251(file,id,"popup window");
+        return window;
+    }
     unsigned long handle(){
         auto* data=parent?parent->GetSystemData():nullptr;
         return data?data->GetWindowHandle(nullptr):0;
