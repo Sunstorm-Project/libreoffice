@@ -50,6 +50,7 @@ def plan(app):
         yield 'font-choices','font-choices',[]
     yield 'headings','headings',[app]
     yield 'cascades','cascades',[app]
+    yield 'views','views',[app]
     # Last only. This leaves an unsaved document on workspace Three.
     yield 'front-panel', 'front-panel', [app,'--workspace-three','--choosers']
 
@@ -207,6 +208,32 @@ def verify(folder, app, case):
                 [('font','effect')]+expected+[('font-cancel','cancelled'),('save','effect')] or
                 any(e['case']+'-restored.png' not in e['artifacts'] for e in events[1:7])):
             raise ValueError('incomplete font choice cancellations')
+    if case=='views':
+        tool=runpy.run_path(str(here/'exercise-views251.py'))
+        inventory=folder.parent.parent/'controls.jsonl'
+        entries=list(map(json.loads,inventory.read_text().splitlines()))
+        controls=tool['audit'](folder,app,entries)
+        events=list(map(json.loads,(folder/'observations.jsonl').read_text().splitlines()))
+        views=[e for e in events if e['case'].startswith('view-')]
+        if len(views)!=len(controls):
+            raise ValueError('incomplete View actions')
+        for event,(cmd,entry) in zip(views,controls.items()):
+            if (event['case']!='view-'+cmd or event['command']!=entry['command'] or
+                    event['control']!=entry['control'] or event['app']!=app or
+                    event['outcome']!='effect' or event['observed']!=event['expected'] or
+                    set(event['frames'])!={cmd+'-before.png',cmd+'-hidden.png'} or
+                    set(event['artifacts'])!=set(tool['artifacts'](cmd))):
+                raise ValueError(('unverified View action',cmd))
+        strip=tool['navigation']['results'](folder,app,entries)
+        nav=[e for e in events if e['case'].startswith('strip-')]
+        if len(nav)!=len(strip):
+            raise ValueError('incomplete navigation strip observations')
+        for event,(row,outcome,expected,before,after,proof) in zip(nav,strip):
+            if (event['control']!=row['control'] or event['case']!='strip-'+row['detail'] or
+                    event['app']!=app or event['outcome']!=outcome or event['expected']!=expected or
+                    event['observed']!=expected or set(event['frames'])!={before,after} or
+                    set(event.get('artifacts',{}))!=set(proof)):
+                raise ValueError(('unverified navigation action',row['detail']))
     if case=='cascades':
         tool=runpy.run_path(str(here/'exercise-cascades251.py'))
         inventory=folder.parent.parent/'controls.jsonl'

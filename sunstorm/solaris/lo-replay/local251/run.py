@@ -69,6 +69,7 @@ def inputs(trace_clip=False):
         if not (p.parent == media and p.is_file() and not p.is_symlink() and
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
                            'toolbar-choice251.inc','native-menu251.inc','native-scroll251.inc',
+                           'native-strip251.inc',
                            'native-warning251.inc','native-cde-icon251.inc',
                            'native-row-art251.inc','native-button-icon251.inc',
                            'native-widgetops251.inc','native-celledit251.inc',

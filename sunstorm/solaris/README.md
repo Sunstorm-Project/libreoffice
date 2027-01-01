@@ -7,11 +7,13 @@ Calc and Draw. Some shared libraries also contain code from other modules.
 
 ## Engineering goal
 
-Keep a minimal graphical editor resident for one document application at a
-time. Writer, Calc and Draw must each support responsive editing on a Solaris
-SPARC system with at most 16 MiB of total RAM, 8-bit X and BlueSCSI-class
-storage. This remains an engineering target. See [TESTING.md](TESTING.md)
-for measured results and limitations.
+The current target is reliable interactive editing in Writer, Calc and
+Draw on a 64 MiB SPARCstation 2 running Solaris 2.5.1 with 8-bit CDE
+and BlueSCSI-class storage. Complete the native Motif controls, preserve
+document rendering and document colors, and avoid VCL UI fallbacks.
+Verify actual effects against the installed button and menu inventory.
+A visible control alone does not count as an exercised command.
+See [TESTING.md](TESTING.md) for measurements and limitations.
 
 Prioritize whole subsystems over isolated allocation changes. Separate
 optional code from the executable, reduce repeated UNO discovery and service
@@ -27,13 +29,11 @@ and print resources when their last user finishes. Never unload code while
 objects, callbacks or worker threads can still reference it. Preserve
 feature availability, trust checks and missing-provider errors.
 
-Use a 64 MiB SS2 guest for development, debugging and functional checks.
-Work across the architecture in large integrated batches. Start with
-the link between the main executable and optional UNO providers. Trace
-their incoming references, keep shared helpers available and move whole
-providers behind first-use boundaries. Aim for a reduction measured in
-MiB of active working set. A smaller file or fewer modeled page misses
-alone cannot demonstrate that reduction.
+Use the [local SS2 runner](lo-replay/local251/README.md) and the existing
+compiler worker. Implement related changes in large batches and run the
+integrated editor sessions at checkpoints. Reuse each clean guest across
+its cases. Address redundant work in VCL first, followed by SFX2, SVX
+and the editors. Separate emulated results from hardware qualification.
 
 Reserve the 16 MiB guest for qualification after substantial architectural
 work across these areas. Avoid rerunning the pressure workload for
@@ -65,13 +65,20 @@ not compile or qualify the suite.
 
 ## Build environment
 
-For the integrated 743 Solaris 2.5.1 build, use the [isolated SS2 runner](lo-replay/local251/README.md).
-The command below rebuilds the integrated suite from the pinned kit and its
-archived SPARC objects, then verifies the complete installed file set on the Mac.
+The [isolated SS2 runner](lo-replay/local251/README.md) verifies the
+sealed suite and builds tracked native plugin changes on the permanent
+worker. Use the following to verify the installed files on the Mac.
 
-    python3 -IB lo-replay/local251/run.py full
+    python3 -IB lo-replay/local251/run.py build
 
-### Solaris 7 source bootstrap
+The separate full replay requires a sealed kit without pending native
+overlays. Follow the local runner instructions for edited core sources.
+
+### Archived Solaris 7 source bootstrap
+
+The following describes the original provisioning workflow for provenance.
+It creates a temporary container and is outside the active development
+workflow. Use the permanent worker above for Solaris 2.5.1 builds.
 
 Work in a disposable copy of this directory. Place the gbuild archive and
 three external tarballs listed in `lo-full/recipe-baseline.sha256` under

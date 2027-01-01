@@ -29,13 +29,13 @@ Reprovisioning is a separate operator decision outside the build commands.
 
 ```sh
 cd ~/development/sunstorm/work/lo-solaris-dev/sunstorm/solaris/lo-replay
-python3 -IB local251/run.py full
+python3 -IB local251/run.py build
 ```
 
 | Command argument | Work performed |
 | --- | --- |
 | `verify` | Read back the Linux baseline, including paths and symlinks. |
-| `full` | Rebuild startup, native plugin, shared desktop, Calc, editor and provider batches from the sealed kit and archived objects. Compare to the archived build and run the package audits. |
+| `full` | Requires no edited native overlays. Rebuild startup, native plugin, shared desktop, Calc, editor and provider batches from the sealed kit and archived objects. Compare to the archived build and run the package audits. |
 | `build` | Check the sealed kit, build the native plugin when needed and verify the package. |
 | `media` | Also generate the control inventory and verify an install ISO, then remove the ISO. |
 | `test` | Also install into a private 64 MiB SS2, audit the stopped UFS disk and run the existing Writer, Calc and Draw session groups. |
@@ -91,7 +91,7 @@ chooser and cancelling must restore the same untitled content. This case
 runs last because the edit stays open
 in the disposable guest. Its launch evidence is separate from control results.
 
-The 47 groups include first-use and repeat Undo and Redo on each editor,
+The 53 groups include first-use and repeat Undo and Redo on each editor,
 history lists, and Draw clipboard actions through both menu and toolbar.
 The history cases verify the edited document again after saving and
 reopening it. Preserve failures for inaccessible controls and missing
@@ -105,6 +105,16 @@ observed. A populated row is not evidence of activation. Edit > Select All
 is checked separately against text selection, sheet coverage or eight
 rectangle handles. Calc Cut and Paste move a formula out and back using
 both toolbar and menu routes. An extra populated cell fails the ODS check.
+
+The cascades group hovers over direct submenus and checks their native
+population, matching command and visible content. This earns no credit
+for the individual commands inside the pane. The views group toggles
+the status bar in all three editors, Writer boundaries and whitespace,
+and Calc grid lines, headers and the formula bar. Check each change,
+the restored display and the sequence of menu states in the same run.
+The sheet and layer arrows are inactive in the initial fixture. The
+Calc Add button must produce a second empty sheet, preserve the first
+sheet's values and formula, and survive Save and reopen.
 
 After the three sessions, `coverage.jsonl` joins every installed occurrence
 to verified observations from that run. `coverage.log` groups the results

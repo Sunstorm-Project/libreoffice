@@ -33288,3 +33288,32 @@ All four isolated package layouts passed with 3,261 files apiece.
 The trace-enabled final manifest was
 173a4647b6dbb658e40dafdea4024eb86ca0cd07cff4f44a4ff57704bef1cac5.
 Host checks and offline replay passed. Guest 779 predates these changes.
+
+### Navigation buttons and View commands, 791
+
+In 779 the four disabled sheet and layer buttons had CDE bevels and
+empty interiors. Calc's enabled Add button retained its plus sign.
+Create an explicit insensitive pixmap on first disable with the existing
+Motif bottom shadow and background pixels. Retain it only for the life
+of that button. On unchanged refreshes avoid repeated sensitivity,
+geometry, mapping and flush requests. The Xt recorder tests all seven
+icons, failed image and keyboard setup, cleanup and repeated updates.
+
+The views group follows the direct submenu group and precedes the CDE
+launch group. It checks eight View commands across the three editors.
+Before application, locate the reviewed menu label and indicator and
+require the correct highlighted row. Verify the visible change and its
+reversal, plus the corresponding native check sequence on the launched
+document. Treat interrupted observations as blocked or failed. Normal
+editing, save, close and reopen still apply. Disabled arrows are checked
+by their actual shape and color. They receive no activation credit.
+The Calc Add control must produce exactly two sheets with the original
+formula on the first and no values or formulas on the second.
+
+42 host checks, lifecycle checks, earlier offline replay and source
+verification passed. On 779 the starting surface and menu label matched
+all seven Writer and Calc targets. The arrow checks rejected both old
+blank strips. All four isolated 3,261-file layouts passed staging. The
+final diagnostic manifest was
+3c9d7932f075c563adbef165615d7f044cd28c6ba51244af44b430fe35cf4b61.
+The new navigation rendering and command sequences await live checks.
