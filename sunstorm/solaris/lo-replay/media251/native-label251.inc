@@ -110,7 +110,25 @@ static void mnemonic251(Widget w,XtPointer data,XEvent *event,Boolean *dispatch)
     struct form251 *f=b->form;
     int i;
     KeySym key;
-    if(!b->state || !f->layout || event->type!=KeyPress || !(event->xkey.state&Mod1Mask)) return;
+    if(!*dispatch || !b->state || !f->layout || event->type!=KeyPress) return;
+    /* Reuse the bound control's key handler. Only page shortcuts walk
+       the ancestor chain, starting at the innermost visible notebook. */
+    if((event->xkey.state&(ControlMask|Mod1Mask))==ControlMask) {
+        int step=book_direction251(XLookupKeysym(&event->xkey,0),event->xkey.state,0);
+        if(!step) return;
+        for(i=b->rowPlusOne-1;i>=0 && i<f->count;) {
+            int parent;
+            if(f->items[i].kind==BOOK251 && !f->layout[i].hidden && f->layout[i].count>1) {
+                if(book_step251(f,i,step,0)) *dispatch=False;
+                return;
+            }
+            parent=f->layout[i].parent;
+            if(parent>=i) return;
+            i=parent;
+        }
+        return;
+    }
+    if(!(event->xkey.state&Mod1Mask)) return;
     key=XLookupKeysym(&event->xkey,0);
     for(i=0;i<f->count;i++) {
         struct widgetops251 *ops=f->layout[i].ops;

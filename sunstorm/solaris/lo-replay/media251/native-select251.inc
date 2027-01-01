@@ -152,6 +152,55 @@ static Widget create_combo251(Widget parent,struct item251 *a,struct binding251 
     XtManageChild(combo);
     return combo;
 }
+/* Route the same page request as a native tab click. The controller
+   may veto it, replace the whole notebook, or close the dialog. */
+static int book_step251(struct form251 *f,int book,int step,int focusTab) {
+    int current,count,best,i,chosen=-1;
+    Widget target=NULL;
+    if(!attached_form251(f) || f->updating || f->result!=-2 ||
+       !f->layout || book<0 || book>=f->count || f->items[book].kind!=BOOK251 ||
+       f->layout[book].hidden) return 0;
+    current=f->layout[book].value;
+    count=f->layout[book].count;
+    if(current<0 || current>=count || count<2) return 0;
+    best=count;
+    for(i=book+1;i<f->count;++i) {
+        Widget tab=NULL;
+        int distance;
+        if(f->items[i].kind!=PAGE251 || f->layout[i].parent!=book ||
+           !f->items[i].enabled) continue;
+        distance=(f->layout[i].value-current)*step;
+        if(distance<0) distance+=count;
+        if(!distance || distance>=best) continue;
+        XtVaGetValues(f->widgets[i],XmNuserData,&tab,NULL);
+        if(!tab || !XtIsManaged(tab) || !XtIsSensitive(tab)) continue;
+        best=distance;
+        target=tab;
+        chosen=f->layout[i].value;
+    }
+    if(!target) return 0;
+    form_change251(target,(XtPointer)&f->bindings[book],NULL);
+    if(focusTab && attached_form251(f) && f->result==-2 &&
+       f->layout[book].value==chosen)
+        XmProcessTraversal(target,XmTRAVERSE_CURRENT);
+    return 1;
+}
+static int book_direction251(KeySym key,unsigned state,int tab) {
+    unsigned mods=state&(ShiftMask|ControlMask|Mod1Mask|Mod4Mask);
+    if(tab && !mods) return key==XK_Left?-1:key==XK_Right?1:0;
+    if(mods==ControlMask && key==XK_Next) return 1;
+    if((mods&~ShiftMask)!=ControlMask) return 0;
+    if(key==XK_Prior) return -1;
+    if(key==XK_Tab) return mods&ShiftMask?-1:1;
+    return 0;
+}
+static void tab_key251(Widget tab,XtPointer data,XEvent *event,Boolean *dispatch) {
+    struct binding251 *b=(struct binding251 *)data;
+    int step;
+    if(!*dispatch || event->type!=KeyPress) return;
+    step=book_direction251(XLookupKeysym(&event->xkey,0),event->xkey.state,1);
+    if(step && book_step251(b->form,b->index,step,1)) *dispatch=False;
+}
 static void show_page251(struct form251 *f,int index) {
     Widget incoming=NULL;
     int i;

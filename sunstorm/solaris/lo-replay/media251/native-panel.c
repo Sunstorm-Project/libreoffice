@@ -221,7 +221,12 @@ void native_tool_state251(void *button,int enabled,int down) {
     /* Solaris Motif remeasures an insensitive gadget with no alternate
        pixmap as an empty label. Keep the icon, remove the raised border
        and change sensitivity together, without moving adjacent tools. */
-    if(XtIsSensitive(w)!=!!enabled)
+    Boolean local=XtIsSensitive(w);
+    /* Ancestor sensitivity masks a still-enabled child. Read its own
+       flag before skipping a disable while the whole bar is inactive. */
+    if(!local && !XtIsSensitive(XtParent(w)))
+        XtVaGetValues(w,XmNsensitive,&local,NULL);
+    if(!!local!=!!enabled)
         XtVaSetValues(w,XmNsensitive,enabled?True:False,
                       XmNshadowThickness,enabled?1:0,NULL);
     if(XmIsToggleButtonGadget(w) && !!XmToggleButtonGadgetGetState(w)!=!!down)
@@ -375,7 +380,7 @@ int native_entry251(void*,const char*,const char*,unsigned);
 __attribute__((visibility("hidden")))
 void native_field_state251(void *field,int enabled,const char *value) {
     Widget w=(Widget)field;
-    if(XtIsSensitive(w)!=!!enabled) XtSetSensitive(w,enabled?True:False);
+    XtSetSensitive(w,enabled?True:False);
     if(XmIsTextField(w)) {
         char *old=XmTextFieldGetString(w);
         if(!old || strcmp(old,value)) XmTextFieldSetString(w,(char*)value);

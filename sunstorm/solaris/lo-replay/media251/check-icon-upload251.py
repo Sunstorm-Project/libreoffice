@@ -112,13 +112,17 @@ static struct node gadget;
 static int released,called;
 static const char *expected;
 #define XtParent(w) (((struct node*)(w))->parent)
-#define XtVaGetValues(w,k,p,end) (*(p)=((struct node*)(w))->state)
+typedef unsigned char Boolean;
+#define XtVaGetValues(w,k,p,end) get_##k(w,p)
+#define get_XmNuserData(w,p) (*(p)=((struct node*)(w))->state)
+#define get_XmNsensitive(w,p) (*(p)=sensitive)
 static int is_toggle,selected,sensitive=1,notifications,shadow=1;
 #define XtVaSetValues(w,k,...) set_##k(w,__VA_ARGS__)
 #define set_XmNuserData(w,p,end) (((struct node*)(w))->state=(p))
 #define set_XmNsensitive(w,p,k,v,end) do {sensitive=(p);shadow=(v);} while(0)
 #define set_XmNindicatorOn(w,...) ((void)0)
-#define XtIsSensitive(w) sensitive
+static int parent_enabled=1;
+#define XtIsSensitive(w) (parent_enabled && ((w)!=&gadget || sensitive))
 #define True 1
 #define XmIsToggleButtonGadget(w) is_toggle
 #define XmToggleButtonGadgetGetState(w) selected
@@ -156,6 +160,13 @@ static void check_toolbar(void) {
     assert(handle && handle==parent.state);
     assert(!native_tool(handle,"Invalid",0,-1,".uno:Invalid",0));
     expected=".uno:Save";
+    gadget.parent=&parent;
+    parent_enabled=0;
+    native_tool_state251(&gadget,0,0);
+    parent_enabled=1;
+    assert(!XtIsSensitive(&gadget) && !shadow);
+    native_tool_state251(&gadget,1,0);
+    assert(XtIsSensitive(&gadget) && shadow);
     native_tool_state251(&gadget,0,0);
     assert(!sensitive && !selected && !shadow);
     native_tool_state251(&gadget,1,0);

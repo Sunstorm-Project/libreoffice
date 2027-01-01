@@ -60,6 +60,7 @@ static Widget layout_widget251(Widget parent,struct item251 *a,struct layout251 
                 outer=XtVaCreateManagedWidget("tab",xmToggleButtonWidgetClass,tabs,
                     XmNindicatorOn,False,XmNuserData,l->value+1,NULL);
                 label251(outer,a->text);
+                XtInsertEventHandler(outer,KeyPressMask,False,tab_key251,(XtPointer)binding,XtListHead);
                 XtAddCallback(outer,XmNvalueChangedCallback,form_change251,(XtPointer)binding);
             }
             w=XtVaCreateWidget("page",xmRowColumnWidgetClass,parent,
