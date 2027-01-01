@@ -12,6 +12,7 @@ from unittest.mock import patch
 from PIL import Image
 
 here = Path(__file__).resolve().parent
+runpy.run_path(str(here/'check-worker.py'))
 runner = runpy.run_path(str(here/'run.py'))
 Desktop = runpy.run_path(str(here.parent/'ss2-16/exercise-controls251.py'))['Desktop']
 

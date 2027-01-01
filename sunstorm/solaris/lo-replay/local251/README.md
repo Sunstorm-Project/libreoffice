@@ -42,6 +42,11 @@ python3 -IB local251/run.py build
 | `build --rebuild` | Repeat the link and package audits with the object cache enabled. |
 
 Run `python3 -IB local251/check.py` for host-only harness checks.
+A private command recorder exercises the four upload modes with a
+running, missing, stopped, mismatched or busy worker. The check requires
+inspection before any upload, reuse of the inspected ID, byte-preserving
+transfer and propagation of lock contention. Any lifecycle command fails
+the check. No Docker daemon is needed for this test.
 Run `python3 -IB local251/check-session.py` on the Mac to simulate both
 success and an editor failure with dummy monitors and disposable test files.
 The private lab needs its original owner-only `private/ss2-root` input

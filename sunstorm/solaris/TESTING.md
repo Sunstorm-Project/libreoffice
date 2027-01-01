@@ -33317,3 +33317,17 @@ blank strips. All four isolated 3,261-file layouts passed staging. The
 final diagnostic manifest was
 3c9d7932f075c563adbef165615d7f044cd28c6ba51244af44b430fe35cf4b61.
 The new navigation rendering and command sequences await live checks.
+
+### Permanent worker regression, 792
+
+Run `python3 -IB local251/check.py` from lo-replay. The offline recorder
+uses a private PATH. It rejected the launcher from the parent of
+41fcdc61d at its volume inspection. The current launcher passed all
+20 mode and worker-state combinations. Incremental, full, placement
+and verification requests must inspect the running worker before using
+its ID. The recorder checks the binary stream and lock arguments,
+rejects lifecycle commands and checks for exit 75 on contention.
+Missing, stopped and mismatched workers receive no upload. The session
+simulation and source verification also passed. No guest or compiler
+container is created by these checks. The live worker still has the ID
+and start time recorded during the full replay in 778.
