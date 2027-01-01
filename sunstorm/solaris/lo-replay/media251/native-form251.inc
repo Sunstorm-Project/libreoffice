@@ -98,6 +98,23 @@ static void form_change251(Widget,XtPointer,XtPointer);
 #include "native-layout251.inc"
 static int map_session251(Widget,int);
 static void sync_rows251(struct form251 *,int,int);
+/* Weld identifies a choice by its entry or option manager. Xt can
+   instead report the sibling arrow or the option button gadget. Do
+   not count unrelated children of a shared container as this row. */
+static Widget choice_button251(Widget w) {
+    Widget arrow=NULL;
+    if(!XmIsTextField(w)) return XmOptionButtonGadget(w);
+    XtVaGetValues(w,XmNuserData,&arrow,NULL);
+    return arrow;
+}
+static int focus_member251(const struct form251 *f,int i,Widget focus) {
+    Widget w;
+    if(!focus || !f || i<0 || i>=f->count || !(w=f->widgets[i])) return 0;
+    if(w==focus) return 1;
+    if(f->items[i].kind!=COMBO251) return 0;
+    if(XtParent(focus)!=(XmIsTextField(w)?XtParent(w):w)) return 0;
+    return choice_button251(w)==focus;
+}
 #include "native-widgetops251.inc"
 static int restore_cursor251(struct form251 *f,int i) {
     int pos;
@@ -468,7 +485,7 @@ static int remember_form251(struct form251 *f) {
         int axis;
         if(!ops || !ops->handle) continue;
         binding=(struct widget_binding251*)ops->handle;
-        if(focus && f->widgets[i]==focus && f->items[i].enabled && ops->canFocus!=0)
+        if(focus_member251(f,i,focus) && f->items[i].enabled && ops->canFocus!=0)
             selected=i;
         if(f->items[i].kind==LIST251 && f->items[i].length>0) {
             int pos[2]={0,0};
@@ -488,7 +505,9 @@ static int remember_form251(struct form251 *f) {
         for(i=0;i<f->count;i++) if(f->layout[i].ops)
             f->layout[i].ops->inputFlags&=~INITIAL251;
         ops->inputFlags|=INITIAL251;
-        if(XmIsText(focus) || XmIsTextField(focus)) {
+        /* An editable choice's arrow owns no text. Read its paired entry. */
+        Widget editor=f->widgets[selected];
+        if(XmIsText(editor) || XmIsTextField(editor)) {
             if(!f->change || f->change(f->model,REMEMBER_FIELD251,NULL,selected)!=1 ||
                !ops->edit || !ops->op || !ops->op(ops->handle,READTEXT251,NULL)) return 0;
             ops->edit->positioned=1;
@@ -621,7 +640,7 @@ static void dialog_help251(Widget w,XtPointer data,XtPointer call) {
     if(!attached_form251(f) || !f->change || f->updating || f->result!=-2) return;
     focus=XmGetFocusWidget(s->shell);
     while(focus && focus!=s->shell && row<0) {
-        for(i=0;i<f->count;i++) if(f->widgets[i]==focus) {row=i;break;}
+        for(i=0;i<f->count;i++) if(focus_member251(f,i,focus)) {row=i;break;}
         focus=XtParent(focus);
     }
     status=f->change(f->model,HELP_ROW251,NULL,row);
@@ -1003,8 +1022,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     if(layout) for(i=0;i<count;i++) {
         struct widgetops251 *ops=layout[i].ops;
         if(!ops) continue;
-        bind_widget251(f->widgets[i],ops,popup,f);
-        if(ops->handle) ((struct widget_binding251*)ops->handle)->rowPlusOne=i+1;
+        bind_widget251(f->widgets[i],ops,popup,f,i);
         if(items[i].kind==CHECK251 && items[i].checked==2) mixed_state251(ops->handle,1);
         if(items[i].kind==LIST251 && !restore_cursor251(f,i))
             return reject_form251(s,"list cursor",i);
@@ -1083,7 +1101,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
     if(s->window && !embedded) {
         struct widgetops251 *ops=s->window->ops;
         f->rootOps=ops;
-        bind_widget251(board,ops,0,f);
+        bind_widget251(board,ops,0,f,-1);
         if(ops && ops->local && (!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL))) {return reject_form251(s,"local events after layout",i);}
         XtVaSetValues(shell,XtNallowShellResize,True,NULL);
     }
@@ -1091,7 +1109,7 @@ static struct form_session251 *make_form251(unsigned long parent,const char *tit
         struct widgetops251 *ops=layout[count].ops;
         s->popupOps=ops;
         f->rootOps=ops;
-        bind_widget251(board,ops,1,f);
+        bind_widget251(board,ops,1,f,-1);
         if(ops->local && (!ops->op || !ops->op(ops->handle,ATTACHLOCAL251,NULL))) {return reject_form251(s,"window events",-1);}
     }
     if((embedded || f->rootOps) && change) XtAddCallback(board,XmNhelpCallback,dialog_help251,(XtPointer)s);

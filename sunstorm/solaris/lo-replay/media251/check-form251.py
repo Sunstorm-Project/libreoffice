@@ -453,7 +453,13 @@ static void verify_text_changes(void) {
 }
 static Widget currentFocus;
 #define XmGetFocusWidget(shell) currentFocus
-''' + viewStruct + viewScroll + section('static int remember_form251(struct form251 *f) {','static void drain_form251') + r'''
+static Widget optionOwner,entryOwner,choiceArrow,optionButton;
+#undef XtParent
+#define XtParent(w) ((w)==optionButton?optionOwner:NULL)
+#define XmOptionButtonGadget(w) ((w)==optionOwner?optionButton:NULL)
+#undef XtVaGetValues
+#define XtVaGetValues(w,k,v,end) do {assert((w)==entryOwner && (k)==XmNuserData);*(v)=choiceArrow;} while(0)
+''' + viewStruct + viewScroll + section('static Widget choice_button251(', '#include "native-widgetops251.inc"') + section('static int remember_form251(struct form251 *f) {','static void drain_form251') + r'''
 static int topRow,scrollEvents;
 static int remember_op(void *ptr,int op,int *args) {
     struct widget_binding251 *b=ptr;
@@ -520,6 +526,32 @@ static void verify_remount(void) {
     assert(remember_form251(f));
     assert(topRow==12 && edit.positioned && edit.cursor==9 && edit.anchor==4);
     assert(managedAxes[0].mask==31 && observedAxes[1].mask==1);
+    /* XmGetFocusWidget can return either of the two private gadgets.
+       Verify an unrelated sibling and an insensitive row cannot steal
+       the previously selected target during a remount. */
+    {
+        struct widget arrow={0},button={0},sibling={0};
+        entryOwner=widgets+1;choiceArrow=&arrow;
+        optionOwner=widgets+3;optionButton=&button;
+        items[1].kind=items[3].kind=COMBO251;
+        ops[3].canFocus=items[3].enabled=1;
+        currentFocus=optionButton;
+        assert(remember_form251(f));
+        assert(!(ops[1].inputFlags&INITIAL251) && (ops[3].inputFlags&INITIAL251));
+        currentFocus=&sibling;
+        assert(remember_form251(f) && (ops[3].inputFlags&INITIAL251));
+        currentFocus=choiceArrow;
+        items[1].enabled=0;
+        assert(remember_form251(f) && (ops[3].inputFlags&INITIAL251));
+        items[1].enabled=1;
+        edit.positioned=edit.cursor=edit.anchor=0;
+        assert(remember_form251(f));
+        assert(!(ops[3].inputFlags&INITIAL251) && (ops[1].inputFlags&INITIAL251));
+        assert(edit.positioned && edit.cursor==9 && edit.anchor==4);
+        items[1].kind=FIELD251;items[3].kind=VIEW251;
+        currentFocus=entryOwner;
+        entryOwner=choiceArrow=optionOwner=optionButton=NULL;
+    }
     session.embedded=0;f->rootOps=&root;
     live_form251=f;
     XmScrollBarCallbackStruct event={.value=19};
@@ -534,6 +566,10 @@ static void verify_remount(void) {
     live_form251=NULL;
     currentFocus=NULL;
 }
+#undef XtParent
+#define XtParent(w) (w)
+#undef XtVaGetValues
+#define XtVaGetValues(...) abort()
 static int clicks,activation;
 static int activate(void *data,int i,const char *value,int state) {
     assert(i==35 && !value && state==ENTRY_ACTIVATE251);

@@ -41,6 +41,14 @@ static void apply_widget251(struct widget_binding251 *b) {
     Arg args[9];
     Cardinal n=0;
     Widget host=(XmIsText(w) || XmIsTextField(w))?edit_parent251(w):NULL;
+    /* An option button and an editable arrow are separate gadgets.
+       Limit traversal to the requested control without disabling the
+       container or making its popup choices inaccessible. */
+    if(p->canFocus>=0 && b->rowPlusOne>0 &&
+       b->form->items[b->rowPlusOne-1].kind==COMBO251) {
+        Widget button=choice_button251(w);
+        if(button) XtVaSetValues(button,XmNtraversalOn,p->canFocus!=0,NULL);
+    }
     /* A non-focusable layout still contains focusable children. Motif
        traversalOn on a manager controls traversal of the entire subtree. */
     if(p->canFocus>=0 && !(XmIsForm(w) || XmIsFrame(w) || XmIsRowColumn(w) || XmIsScrolledWindow(w))) {
@@ -475,6 +483,7 @@ static int widget_op251(void *handle,int operation,int *args) {
     case HASCHILDFOCUS251:
         if(!XtIsRealized(w)) return 0;
         focused=XmGetFocusWidget(w);
+        if(focus_member251(b->form,b->rowPlusOne-1,focused)) return 1;
         if(operation==HASCHILDFOCUS251)
             while(focused && focused!=w) focused=XtParent(focused);
         return focused==w;
@@ -546,11 +555,11 @@ static void destroy_binding251(Widget w,XtPointer data,XtPointer unused) {
     unlink_widget251(b);
     XtFree(data);
 }
-static void bind_widget251(Widget w,struct widgetops251 *p,int popup,struct form251 *form) {
+static void bind_widget251(Widget w,struct widgetops251 *p,int popup,struct form251 *form,int row) {
     struct widget_binding251 *b;
     if(!p || !w || !XtIsWidget(w)) return;
     b=(struct widget_binding251 *)XtCalloc(1,sizeof(*b));
-    b->w=w;b->form=form;b->state=p;b->popup=popup;
+    b->w=w;b->form=form;b->state=p;b->popup=popup;b->rowPlusOne=row+1;
     if(XmIsManager(w) || XmIsPrimitive(w))
         XtVaGetValues(w,XmNbackground,&b->originalBg,XmNforeground,&b->originalFg,NULL);
     p->handle=b;p->op=widget_op251;p->snapshot=snapshot251;

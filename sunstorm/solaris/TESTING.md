@@ -32873,3 +32873,31 @@ verifies invalid app and archive combinations, modified contents,
 empty and linked targets and the original fixture. The 35 host checks,
 simulated scheduler and 748/749/751 capture replay passed. These checks
 do not establish live toolbar activation or Writer paint correctness.
+
+## Build 751 combined SS2 result and native dropdown focus
+
+The 64 MiB Solaris 2.5.1 QEMU run retained status 75. Writer passed
+13/16 groups, Calc 11/13 and Draw 6/11. The three Front Panel groups
+failed at Open recognition after restore. The revised offline reader
+found Cancel at (285,682) in all three. Keep those failures, Character
+and all four Draw toolbar failures until exercised live. Writer history
+paint and Calc Format posting remain open. The large Writer save and
+reopen retained the new paragraph plus all 1,105 original paragraphs.
+The guest recorded 1,809,408 bytes read and 1,864,704 bytes written
+during the 16.73 second save interval, including other guest work.
+The coverage join retained 144 observed occurrences out of 24,396
+catalogued, including 123 with at least one effect. The inventory
+includes optional forms. Neither counts nor group results establish
+complete coverage. All private VM disks were removed.
+
+Build 758 was staged again and its UFS image verified. Its frozen test
+session predates the following focus changes. An option button gadget
+and the arrow beside an editable choice belong to the same Weld row
+as their manager or entry. Query, help and remount now share that
+association. The row index is available during the initial traversal
+configuration. Remount reads the selection from the entry itself.
+The previous remember_form251 failed the option gadget assertion in
+the expanded check-form251 fixture. The replacement passed under
+ASan and UBSan, including disabled and unrelated targets, plus all
+35 host checks, offline replay and simulated session scheduling.
+Actual Xt focus transitions still need guest verification.
