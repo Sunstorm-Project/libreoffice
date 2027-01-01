@@ -451,6 +451,48 @@ static void verify_text_changes(void) {
     assert(edit_op251(&b,WRITETEXT251));
     assert(items[3].select_all==COMBO_ROWS251 && items[3].text==(const char*)&combo);
 }
+struct collapsed251 {Dimension width,height;};
+static int geometryReads,denyGeometry;
+static int invoke_window251(struct form_session251 *s,int operation) {
+    assert(operation==WREAD251);
+    ++geometryReads;
+    if(denyGeometry) return 0;
+    s->window->placed=1;
+    s->window->width=1114;
+    s->window->height=550;
+    return 1;
+}
+''' + section('static int retire_geometry251(', 'static void retire_form251(') + r'''
+static void verify_geometry(struct form_session251 *session) {
+    /* A measured Font page must not override the next page's request. */
+    struct window251 window={.width=1114,.height=550};
+    struct collapsed251 collapsed={710,627};
+    session->window=&window;
+    assert(retire_geometry251(session));
+    assert(!geometryReads && !window.width && !window.height && !window.placed);
+    session->requestedHeight=700;
+    window.width=1114;window.height=550;
+    assert(retire_geometry251(session));
+    assert(!geometryReads && !window.width && window.height==700);
+    session->requestedWidth=560;session->requestedHeight=0;
+    window.x=100;window.y=70;window.placed=1;
+    assert(retire_geometry251(session));
+    assert(!geometryReads && window.width==560 && !window.height &&
+           window.placed && window.x==100 && window.y==70);
+    window.resizable=1;
+    assert(retire_geometry251(session));
+    assert(geometryReads==1 && window.width==1114 && window.height==550);
+    session->remount=window.resizable=0;
+    session->collapsed=&collapsed;
+    assert(retire_geometry251(session));
+    assert(geometryReads==2 && window.width==710 && window.height==627);
+    session->collapsed=NULL;
+    denyGeometry=1;
+    assert(!retire_geometry251(session));
+    session->embedded=1;
+    assert(retire_geometry251(session) && geometryReads==3);
+    session->window=NULL;session->embedded=denyGeometry=0;
+}
 static Widget currentFocus;
 #define XmGetFocusWidget(shell) currentFocus
 static Widget optionOwner,entryOwner,choiceArrow,optionButton;
@@ -516,6 +558,7 @@ static void verify_remount(void) {
     widgets[1].managed=1; /* XmTextField in this fixture */
     currentFocus=widgets+1;
     assert(remember_form251(f));
+    verify_geometry(&session);
     assert(topRow==12 && edit.positioned && edit.cursor==9 && edit.anchor==4);
     assert(ops[0].inputFlags==PRESSKEY251 && ops[1].inputFlags==INITIAL251);
     assert(managedAxes[0].mask==31 && managedAxes[1].value==18);

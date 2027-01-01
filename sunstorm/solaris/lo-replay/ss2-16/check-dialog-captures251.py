@@ -21,6 +21,78 @@ def reject(fn,*args,**kwargs):
     raise AssertionError('damaged or incorrect control accepted')
 
 
+def check_revision_properties(data):
+    from io import BytesIO
+    from zipfile import ZipFile
+    from xml.etree import ElementTree as ET
+    # Give the first Cancel target its own style without changing its
+    # visible properties. Verify real differences still fail the check.
+    from copy import deepcopy
+    ns=choices['ns']
+    key=choices['key']
+    for attr,value in [('{http://openoffice.org/2009/office}paragraph-rsid','1a2B3c4D'),
+                       ('{http://openoffice.org/2009/office}rsid','broken'),
+                       ('{urn:unrelated}paragraph-rsid','12345678'),
+                       (key('fo:color'),'#123456'),(key('fo:font-size'),'19pt')]:
+        changed=BytesIO()
+        with ZipFile(BytesIO(data)) as src,ZipFile(changed,'w') as out:
+            for member in src.infolist():
+                body=src.read(member)
+                if member.filename=='content.xml':
+                    doc=ET.fromstring(body)
+                    row=doc.findall('office:body/office:text/text:p',ns)[1]
+                    styles=doc.find('office:automatic-styles',ns)
+                    original,=[s for s in styles if s.get(key('style:name'))==row.get(key('text:style-name'))]
+                    copy=deepcopy(original)
+                    copy.set(key('style:name'),'CancelProbe')
+                    row.set(key('text:style-name'),'CancelProbe')
+                    copy.find('style:text-properties',ns).set(attr,value)
+                    styles.append(copy)
+                    body=ET.tostring(doc)
+                out.writestr(member,body)
+        if value=='1a2B3c4D':
+            assert choices['check']('writer',changed.getvalue())==choices['check']('writer',data)
+        else:
+            reject(choices['check'],'writer',changed.getvalue())
+
+
+check_revision_properties((n/'writer/selectors/returned.odt').read_bytes())
+
+
+def check_page_field(root):
+    from io import BytesIO
+    from zipfile import ZipFile
+    folder=root/'writer/popup'
+    check=palette['page_number_ink']
+    saved=(folder/'saved.odt').read_bytes()
+    assert saved==(folder/'returned.odt').read_bytes()
+    assert palette['verify']('writer',saved)=='page number field'
+    for step in ('popup-effect','saved-before-close','reopen-ready','returned-before-close'):
+        with Image.open(folder/(step+'.png')) as f:
+            check(f)
+            for box in [(294,237,301,254),(301,237,302,239),(259,224,289,232)]:
+                broken=f.copy()
+                broken.paste((255,0,0),box)
+                reject(check,broken)
+    with Image.open(folder/'popup-before.png') as f:
+        reject(check,f)
+    for replacement in (b'1',b'<text:page-number text:select-page="next">1</text:page-number>',
+                        b'<text:page-number text:select-page="current"></text:page-number>1'):
+        changed=BytesIO()
+        with ZipFile(BytesIO(saved)) as src, ZipFile(changed,'w') as out:
+            for member in src.infolist():
+                data=src.read(member)
+                if member.filename=='content.xml':
+                    original=b'<text:page-number text:select-page="current">1</text:page-number>'
+                    assert data.count(original)==1
+                    data=data.replace(original,replacement)
+                out.writestr(member,data)
+        reject(palette['verify'],'writer',changed.getvalue())
+
+
+for sample_root in sys.argv[1:2]+sys.argv[3:5]:
+    check_page_field(Path(sample_root))
+
 for app,ext in [('writer','odt'),('calc','ods')]:
     folder=n/app/'selectors'
     returned=(folder/('returned.'+ext)).read_bytes()

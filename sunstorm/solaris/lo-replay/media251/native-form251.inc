@@ -404,6 +404,7 @@ struct form_session251 {
     int popup,grabbed,hidden,embedded;
     Widget cancelButton;
     int clientWidth,clientHeight;
+    int remount,requestedWidth,requestedHeight;
     struct collapsed251 *collapsed;
     Window parent;
     struct window251 *window;
@@ -478,6 +479,7 @@ static int remember_form251(struct form251 *f) {
     int i,selected=-1;
     /* Inline panels bind their real first child instead of a dialog root. */
     if(!f->layout || (!f->rootOps && !((struct form_session251*)f)->embedded)) return 1;
+    ((struct form_session251*)f)->remount=1;
     focus=XmGetFocusWidget(((struct form_session251*)f)->shell);
     for(i=0;i<f->count;i++) {
         struct widgetops251 *ops=f->layout[i].ops;
@@ -547,6 +549,23 @@ static void free_session251(struct form_session251 *s) {
 static void release_form251(Widget shell,XtPointer data,XtPointer unused) {
     free_session251((struct form_session251 *)data);
 }
+/* A fixed notebook is measured anew for the incoming page. WREAD251
+   writes both the old frame origin and its actual dimensions. Replaying
+   those as requests clips tall pages and pins narrow ones to the old
+   frame. Keep explicit requests, including single-axis requests, and
+   let the original placement policy position the new shell. */
+static int retire_geometry251(struct form_session251 *s) {
+    struct window251 *v=s->window;
+    if(s->embedded) return 1;
+    if(s->remount && !v->resizable) {
+        v->width=s->requestedWidth;
+        v->height=s->requestedHeight;
+        return 1;
+    }
+    if(!invoke_window251(s,WREAD251)) return 0;
+    if(s->collapsed) {v->width=s->collapsed->width;v->height=s->collapsed->height;}
+    return 1;
+}
 static void retire_form251(struct form_session251 *s) {
     int i;
     s->f.updating=1;
@@ -567,9 +586,8 @@ static void retire_form251(struct form_session251 *s) {
         unlink_widget251((struct widget_binding251 *)s->popupOps->handle);
     if(s->window && s->window->session==s) {
         struct window251 *v=s->window;
-        if(!s->embedded && !invoke_window251(s,WREAD251))
+        if(!retire_geometry251(s))
             fprintf(stderr,"weld251 cannot read native dialog frame before destruction\n");
-        if(s->collapsed) {v->width=s->collapsed->width;v->height=s->collapsed->height;}
         if(v->ops && v->ops->handle) unlink_widget251((struct widget_binding251 *)v->ops->handle);
         v->session=NULL;v->invoke=NULL;v->xid=0;v->display=NULL;v->visual=NULL;
         s->window=NULL;

@@ -77,6 +77,9 @@ static int invoke_window251(void *ptr,int op) {
     case WSIZE251: {
         XtWidgetGeometry preferred;
         int w=v->width,h=v->height;
+        /* Readback for get_size() must not become a future request. */
+        s->requestedWidth=w;
+        s->requestedHeight=h;
         memset(&preferred,0,sizeof(preferred));
         XtQueryGeometry(s->board,NULL,&preferred);
         if(w<=0) w=(preferred.request_mode&CWWidth)?preferred.width:width;

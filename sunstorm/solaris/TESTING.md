@@ -32901,3 +32901,42 @@ the expanded check-form251 fixture. The replacement passed under
 ASan and UBSan, including disabled and unrelated targets, plus all
 35 host checks, offline replay and simulated session scheduling.
 Actual Xt focus transitions still need guest verification.
+
+## Fixed Motif dialog geometry and Writer archive verification
+
+On 758 the Character tab switch reached Font Effects. The fixed shell
+kept the wide Font page dimensions, with the preview below the visible
+area. On a remount, WREAD251 saved the retiring shell's measured size
+as a request for the incoming page, including the previous frame origin.
+Keep explicit size requests on fixed remounts and let Motif measure
+unrequested axes again. Leave resizable geometry, embedded panels and
+ordinary final close on their own paths. The prior retirement fragment
+failed the new geometry assertion. The current check-form251 passed
+under ASan and UBSan. This is pending live verification.
+
+The 760 SPARC build passed independent review after checking all six
+font-probe inputs and the output against 757. The initial review rejected
+the new kit ID until it was mapped to the existing verified probe hash.
+Kit 163 includes the combo focus changes. The two additional private
+panel includes for 761 are native-form251.inc and native-window251.inc.
+Both are compiled via native-warning251.inc into the plugin. The rebuilt
+plugin hash before package layout is
+8cc0f1b0b1b933537d9fb37b7b532c53f807bbcaf81d41c88104536952523953.
+All four isolated layouts verified 3,261 files, code and ABI constraints
+and the previously approved non-plugin manifests. The 35 host checks
+and lifecycle replay passed. The running 758 package was preserved.
+
+On the 758 Writer popup frames the first check saw the page number.
+The next frame differed only at the 34 pixels of the caret and was read
+as a bracket. The new check uses exact verified 749 paragraph captures
+for the three caret states. Replay on 748, 749, 751 and the failed 758
+frames passed. Archive checks reject literal digits, an empty field and
+a next-page reference. The failed 758 group did not reach the archive.
+
+The saved and reopened 758 selector archives matched byte for byte.
+The original comparison rejected Cancel on row 3 solely because of an
+officeooo:paragraph-rsid. The Writer style reader now separates both
+validated revision identifiers from formatting for all callers. All 22
+rows passed offline. The 748/749/751 replay also rejected changed color,
+size, malformed revision IDs and an unrelated namespace. No 758 guest
+result or recorded coverage was changed by offline verification.

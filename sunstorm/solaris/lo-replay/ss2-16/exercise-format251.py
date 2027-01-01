@@ -11,6 +11,7 @@ from hashlib import sha256
 import io
 import json
 from pathlib import Path
+import re
 import runpy
 import time
 from xml.etree import ElementTree as ET
@@ -127,6 +128,12 @@ def read_styles(app,data,*,row_count=None):
                 if len(p)!=1 or p[0].tag!=key('text:span') or len(p[0]) or p[0].text!=label:
                     raise ValueError(('partial or mixed formatting',i))
                 props.update(properties(p[0],'text','text:style-name'))
+            # XML_RSID and XML_PARRSID in xmloff's txtprmap.cxx identify
+            # revisions, not formatting. A paragraph may lack either ID.
+            for attr in ('rsid','paragraph-rsid'):
+                stamp=props.pop('{http://openoffice.org/2009/office}'+attr,None)
+                if stamp is not None and not re.fullmatch(r'[0-9a-fA-F]{8}',stamp):
+                    raise ValueError(('malformed Writer revision identifier',i,attr))
             pos=key('style:text-position')
             if pos in props:
                 props[pos]=props[pos].split()[0]

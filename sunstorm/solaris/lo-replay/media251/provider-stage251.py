@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 760. Same desktop and providers, dropdown focus across remounts.
+    ('1aa840767c1fee72f6dc3e62c99b8a353be74646292d4acd233336bfb0624328',
+     '57ee8acba923db07d4e749e02d8e46300e9293e64f7a71eca0e69aac44e67fb4',
+     '326cf5cb8df891982e5c64f5e41376cd4b589230ee25e7ebeaf6ba17a36e23f3'):
+        'dbc74fc790125facefd1d3fbb4bae5ba74582212f0fdd98f36f227be76c3c212',
     # 757. Same desktop and providers, expanding grid tracks.
     ('038ee65da55bf3ade65c13860067363f3efd58d78ba156c9d69934ae47b86904',
      '57ee8acba923db07d4e749e02d8e46300e9293e64f7a71eca0e69aac44e67fb4',

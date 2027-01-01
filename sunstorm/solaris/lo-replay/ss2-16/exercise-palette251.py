@@ -2,6 +2,7 @@
 """Activate native controller rows and require the effect to survive an ODF round trip."""
 import argparse
 import io
+from hashlib import sha256
 import runpy
 import time
 from pathlib import Path
@@ -35,8 +36,10 @@ def verify(app,data):
         paragraphs=root.findall('office:body/office:text/text:p',ns)
         if [''.join(p.itertext()) for p in paragraphs]!=['12345','678901']:
             raise ValueError('unexpected text around page number')
-        if len(paragraphs[1].findall('.//text:page-number',ns))!=1:
-            raise ValueError('missing native page number field')
+        fields=root.findall('.//text:page-number',ns)
+        if (len(fields)!=1 or fields[0] not in paragraphs[1].iter() or
+                fields[0].text!='1' or fields[0].get('{'+ns['text']+'}select-page')!='current'):
+            raise ValueError('expected one current-page field rendering the final digit')
     else:
         rows=root.findall('office:body/office:spreadsheet/table:table/table:table-row',ns)
         if len(rows)<3 or any(int(r.get('{'+ns['table']+'}number-rows-repeated',1))!=1 for r in rows[:3]):
@@ -73,6 +76,22 @@ def first_row(frame,center,label,*,split=False):
     return x+25,top+13
 
 
+def page_number_ink(frame):
+    # Verified 749 Writer fixture, 100% zoom. Check both paragraphs,
+    # field shading and the blank area below. The top margin rule at
+    # y=219 changes shade on reopen. No digit or caret pixel is masked.
+    if frame.size!=(1152,900):
+        raise ValueError('unexpected Writer desktop size')
+    ink=frame.crop((252,220,490,301)).convert('RGB')
+    digest=sha256(ink.tobytes()).hexdigest()
+    if digest not in (
+        '523e179fe10984d037efb8e71a5cd65ecf8969baedcfd51269b48856d3acea71', # off
+        'f39f48ac2d66a7b4df44546cf82fe0f0656eba87de373ffd4fb060ebb032f829', # after field
+        '677331cc2fb86aab533773fdf87665f136c4d7600c8e8550251258f415908e40', # reopened
+    ):
+        raise ValueError(('unexpected page field pixels',digest))
+
+
 class Popup(docs['Documents']):
     verify_saved=staticmethod(verify)
 
@@ -80,9 +99,7 @@ class Popup(docs['Documents']):
         if not self.selected:
             return super().show_content(frame)
         if self.app=='writer':
-            lines=words(frame,(252,219,490,301)).replace(' ','').split()
-            if lines!=['12345','678901']:
-                raise ValueError(('missing page field',lines))
+            page_number_ink(frame)
         elif self.app=='calc':
             cells=[words(frame,(78,y,117,y+14)).strip() for y in (167,183)]
             if cells!=['21','42']:

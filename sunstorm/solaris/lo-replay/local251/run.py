@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Offline suite replay, incremental plugin build and SS2 suite runner for the 757 baseline."""
+"""Offline suite replay, incremental plugin build and SS2 suite runner for the 760 baseline."""
 import argparse
 import fcntl
 import hashlib
@@ -20,13 +20,13 @@ ss2 = here.parent/'ss2-16'
 root = Path.home()/'development/sunstorm'
 runs = root/'work/lo-runs'
 cache = runs/'local251'
-kit = root/'work/lo-assembly/kit162'
-archive = runs/'motif757/work/transfer.tar'
+kit = root/'work/lo-assembly/kit163'
+archive = runs/'motif760/work/transfer.tar'
 plugin = 'libvclplug_genlo.so'
-revision = 'f0af43a689a09016d1d14d79196f31f9ea9f1585'
-original = '2f808b1daf39ac1154efc40575392eea66e64d3c930f1d9cf30c5cd947852753'
-kit_hash = '038ee65da55bf3ade65c13860067363f3efd58d78ba156c9d69934ae47b86904'
-transfer_hash = '2b7ba4b755c261c481f33d02b16ba7f925d1757e39af5e296727a068f6783453'
+revision = '73b16f7fac87b93eab27c886bf9f4ca446f7c1f0'
+original = '5d63bb9a0428cb763f523f27effe75680ed879d6acade3407f9ff0044e673f39'
+kit_hash = '1aa840767c1fee72f6dc3e62c99b8a353be74646292d4acd233336bfb0624328'
+transfer_hash = '3427f6a61040d7b55dfb46938b0caa03e9e7d0420bb8c890826d313f0d4985ab'
 
 
 def digest(path):
@@ -62,18 +62,19 @@ def inputs():
         p = here.parent/name
         if name.startswith(('local251/', 'ss2-16/')) or name in (
                 'media251/provider-stage251.py','media251/check-suite-stage251.py',
-                'media251/check-icon-upload251.py','media251/check-panel-events251.py',
+                'media251/check-icon-upload251.py','media251/check-panel-events251.py','media251/check-form251.py',
                 'replay.sh','replay-source.sha256'):
             continue
         if not (p.parent == media and p.is_file() and not p.is_symlink() and
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
                            'toolbar-choice251.inc','native-menu251.inc','native-scroll251.inc',
-                           'native-warning251.inc','native-cde-icon251.inc') and
+                           'native-warning251.inc','native-cde-icon251.inc',
+                           'native-form251.inc','native-window251.inc') and
                 (kit/'current'/name).is_file()):
             raise ValueError(f'full suite build required for {name}')
         changed[name] = digest(p)
     files = [media/'provider-stage251.py',media/'check-suite-stage251.py',
-             media/'check-panel-events251.py', *[here/n for n in
+             media/'check-panel-events251.py',media/'check-form251.py', *[here/n for n in
              ('run.py','worker.sh','build.sh','compiler.py','stage.sh','full.sh','replay-core.sh','members','core.py')]]
     return dict(kit=kit_hash, transfer=transfer_hash, overlay=changed,
                 tools={p.name:digest(p) for p in files})
@@ -120,7 +121,7 @@ def panel_build(tmp, key):
 
 
 def build(tmp, key, full=False):
-    bundle = runs/'motif757/providers/bundle'
+    bundle = runs/'motif760/providers/bundle'
     if full:
         if key['overlay']:
             raise ValueError('seal edited native sources in a new kit before a full replay')
