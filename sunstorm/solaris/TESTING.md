@@ -33127,3 +33127,41 @@ an intact read-only subtree. Reuse the installation provider check in
 core replay. The older single provider hash rejected the reviewed 771
 link. Changing the kit, desktop object receipt, executable or provider
 manifest independently fails the paired check.
+
+### Writer selection and preview evidence, 779–784
+
+In the 64 MiB emulated SS2 campaign, the Writer history sequence in
+779 passed both Undo and Redo routes. After Ctrl+End and Return, the
+second line had 109 dark interior pixels. The next two caret frames
+showed zero and 17 dark pixels in the insertion column. The second
+paragraph was visible before Save, survived reopening, and was present
+in the ODT. This confirms the previous history failure changed. It
+does not establish correct selection painting in general.
+
+Both clipboard routes failed. After Ctrl+Home and Shift+End the first
+selected line ended in a black column at screen x=294, rows 220–235.
+Before either Copy command, that column went white and x=295 went
+black. The black mark at x=295 persisted into all three intact1 frames
+after Ctrl+End. On the second line, one column showed a two-row
+fragment in one phase and the complementary 15 rows in the other.
+Both routes retained the same digit pixels. The archived 758 intact1
+frames also have the two-row fragment, although OCR accepted them.
+Keep the failures. The first-column history mask alone cannot
+distinguish the cause of the second-column damage.
+
+With local251/run.py test --trace-clip the two clipboard drivers now
+use the private cliplive mode. Only numeric transitions go to descriptor
+4. The initial document and history tests still collect their records
+after exit. The call number counts inversions, including repeats between
+transitions. Each column has its own mask, low bit first. An empty
+rectangle list has no explicit clip rectangles. A failed edit may leave
+caret-partial.json solely for diagnosis. A partial trace never satisfies
+the check for a complete nonce-delimited trace. The original paragraph
+check requires exact pixels and exact OCR in the same frame.
+
+The Character page in 779 displayed the full preview initially. Reset
+cleared Hidden but left no paper. The later native canvas update merges
+invalidations without first erasing the old pixels. The next campaign
+must show Outline on the selected digits, restore the plain digits on
+Reset, then show the requested effect and verify the document archives.
+Offline frames are controls only. No guest verdict is inferred from them.

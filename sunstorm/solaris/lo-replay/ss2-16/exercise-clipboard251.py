@@ -5,12 +5,33 @@ Start at a focused dtterm as for exercise-documents251. This checks the
 toolbar or Edit menu and the document. It cannot prove X11 interchange.
 """
 import argparse
+import json
+from hashlib import sha256
 from pathlib import Path
 import runpy
 import time
 from PIL import Image
 
 docs = runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
+
+
+def original_paragraphs(frame):
+    # The fixed 100% Writer fixture has a white gutter after both lines.
+    # 758 and 779 agree byte-for-byte on the unselected digits. Only a
+    # complete 2x17 caret may occupy the second-line insertion position.
+    if frame.size!=(1152,900):
+        return 'unexpected desktop size'
+    area=frame.crop((256,220,490,301)).convert('RGB')
+    if area.crop((38,0,40,17)).getcolors()!=[(34,(255,255,255))]:
+        return 'stale pixels beside first paragraph'
+    caret=(38,17,40,34)
+    if area.crop(caret).getcolors()==[(34,(0,0,0))]:
+        area.paste((255,255,255),caret)
+    elif area.crop(caret).getcolors()!=[(34,(255,255,255))]:
+        return 'partial second-line caret'
+    if sha256(area.tobytes()).hexdigest()!='42db0d150521a56af0b7ddfd4597f45dc1c0556059d996ac16699be579679c6e':
+        return 'changed paragraph pixels'
+    return None
 
 
 def cleared(frame):
@@ -172,8 +193,37 @@ class Clipboard(docs['Documents']):
             self.send('sendkey ' + key, .35)
         time.sleep(1)
 
+    live_clip=True
+
+    def edit(self):
+        try:
+            return self.clipboard_edit()
+        except Exception as failure:
+            if getattr(self,'trace_clip',False):
+                try:
+                    with (self.vm/'serial.log').open('rb') as stream:
+                        stream.seek(self.offset)
+                        data=stream.read()
+                    events=docs['clip_records'](data,self.clip_nonce,partial=True)
+                    (self.folder/'caret-partial.json').write_text(json.dumps(events,indent=2)+'\n')
+                except Exception as error:
+                    failure.add_note('Partial caret trace unavailable: '+str(error))
+            raise
+
     def lines(self, name):
-        return self.writer_lines(name,('12345 67890','12345 12345'))
+        # Preserve strict text recognition and check the complete rendering
+        # on the same frame. OCR alone can miss a partially inverted caret.
+        for attempt in range(3):
+            if attempt:
+                time.sleep(.45)
+            frame=self.editor(name+('' if not attempt else '-blink'+str(attempt)))
+            problem=original_paragraphs(frame)
+            if not problem:
+                lines=' '.join(docs['words'](frame,(252,219,490,301)).replace(' ','').split())
+                if lines=='12345 67890':
+                    return lines
+                problem='unexpected paragraph text '+repr(lines)
+        raise ValueError((name,problem))
 
     def selection(self, case, top):
         # Verify the blue selection outline around both ends of the
@@ -234,7 +284,7 @@ class Clipboard(docs['Documents']):
             if destination('undone')!='empty':
                 raise ValueError('paste undo did not clear A3')
 
-    def edit(self):
+    def clipboard_edit(self):
         expected = super().edit()
         if self.app=='calc':
             self.calc_clipboard()
@@ -294,6 +344,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     desk = Clipboard(args.vm, args.app, args.output)
     desk.edit_menu_clipboard=args.edit_menu
+    desk.enable_clip_trace()
     with desk.monitor:
         desk.evidence = docs['tools']['Evidence'](
             args.output, args.inventory, args.vm, desk.app, args.receipt)

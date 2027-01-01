@@ -108,18 +108,20 @@ with TemporaryDirectory() as folder:
         'if test "$SST251_CLIP_TRACE" = 1; then\n'
         'mkdir "$PWD/lo251.$$" || exit 9\n'
         'echo "unrelated diagnostic" >"$PWD/lo251.$$/log"\n'
-        'echo "clip251 1 252 213 2 17 1142 870 2 00000003" >>"$PWD/lo251.$$/log"\n'
-        'echo "clip251 2 290 213 1 17 1142 870 1 0001ffff" >>"$PWD/lo251.$$/log"\n'
+        'echo "clip251 1 252 213 2 17 1142 870 2 1 00000003 0001ffff 00000000 00000000" >>"$PWD/lo251.$$/log"\n'
+        'echo "clip251 2 290 213 1 17 1142 870 1 3 0001ffff 00000000 00000000 00000000" >>"$PWD/lo251.$$/log"\n'
+        'if test "$SST251_CLIP_LIVE" = 1; then grep "^clip251 " "$PWD/lo251.$$/log" >&4; fi\n'
         'fi\nexit "$FAIL"\n'.replace('$PWD/',folder+'/'))
     os.environ.update(FAIL='0',SST251_HISTORY_PROBE='1')
-    for cls in (doc['Documents'],history['History']):
+    clipboard=runpy.run_path(str(here/'exercise-clipboard251.py'))['Clipboard']
+    for cls in (doc['Documents'],history['History'],clipboard):
         desk=object.__new__(cls)
         desk.vm=root
         desk.app='writer'
         desk.enable_clip_trace()
         launch=desk.fixture_command()
         first=launch('saved',True)
-        assert len(first)<80 and first.split()[2]=='clip'
+        assert len(first)<80 and first.split()[2]==('cliplive' if cls is clipboard else 'clip')
         assert invoke(first.replace(' odt ',' ods '),2)==[]
         assert invoke(first.replace(' saved ',' returned '),2)==[]
         result=invoke(first)
@@ -127,7 +129,25 @@ with TemporaryDirectory() as folder:
         data='\r\n'.join(result).encode()
         records=doc['clip_records'](data,desk.clip_nonce)
         assert [r['first_column_mask'] for r in records]==[3,131071]
+        assert [r['column_masks'] for r in records]==[[3,131071],[131071]]
+        if cls is clipboard:
+            desk.folder=root
+            desk.offset=0
+            (root/'serial.log').write_bytes(data.split(b'clip-end-')[0])
+            def fail_edit():
+                raise ValueError('failed selection')
+            desk.clipboard_edit=fail_edit
+            try:
+                desk.edit()
+            except ValueError as error:
+                assert str(error)=='failed selection'
+            else:
+                raise AssertionError('clipboard failure lost')
+            import json
+            assert json.loads((root/'caret-partial.json').read_text())==records
         for bad in (data+ b'\n'+data,data.replace(b'clip-end-',b'wrong-'),
+                    data.replace(b'870 1 3',b'870 1 1'),
+                    data.replace(b'00000000',b'00000001'),
                     data.replace(b'clip251 2',b'clip251 1'),data.replace(b'0001ffff',b'0003ffff'),
                     data.replace(b'clip251 1',b'other 1'),data.replace(b'00000003',b'0000oops')):
             try:

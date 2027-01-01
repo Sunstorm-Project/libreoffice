@@ -46,6 +46,7 @@ extern "C" void __real__ZN11CairoCommon6invertEllll9SalInvertb(
     ++calls;
 }
 int main() {
+    if (std::getenv("SST251_CLIP_LIVE")) assert(dup2(1,4)==4);
     int surface=0;
     CairoCommon c{&surface,{}};
     auto blink=[&] {
@@ -55,9 +56,11 @@ int main() {
     for (int i=0; i<1000; ++i) blink();
     c.m_aClipRegion.rects[1].l=252;
     blink();
+    c.m_aClipRegion.rects={{0,0,252,500}};
+    blink();
     c.m_aClipRegion.rects.clear();
     blink();
-    assert(calls==1002);
+    assert(calls==1003);
 }
 """)
     exe=root/'test'
@@ -65,10 +68,16 @@ int main() {
                     root/'test.cxx','-o',exe],check=True)
     env=os.environ.copy()
     env.pop('SST251_CLIP_TRACE',None)
+    env.pop('SST251_CLIP_LIVE',None)
     assert not subprocess.run([exe],check=True,env=env,capture_output=True).stderr
     env['SST251_CLIP_TRACE']='1'
     data=subprocess.run([exe],check=True,env=env,capture_output=True).stderr
     records=reader(b'clip-start-01234567\n'+data+b'clip-end-01234567\n','01234567')
-    assert [r['first_column_mask'] for r in records]==[3,131071,0]
-    assert [r['rectangles'] for r in records]==[2,2,0]
-    print('1002 invert calls preserved, three clip transitions, private trace disabled by default')
+    assert [r['column_masks'] for r in records]==[[3,131071],[131071,131071],[131071,0],[0,0]]
+    assert [r['rectangles'] for r in records]==[2,2,1,0]
+    assert [r['call'] for r in records]==[1,1001,1002,1003]
+    env['SST251_CLIP_LIVE']='1'
+    live=subprocess.run([exe],check=True,env=env,capture_output=True)
+    assert live.stdout==data and not live.stderr
+    assert reader(b'clip-start-01234567\n'+live.stdout,'01234567',partial=True)==records
+    print('1003 inversions preserved, right-edge clipping, live and deferred recording checked')

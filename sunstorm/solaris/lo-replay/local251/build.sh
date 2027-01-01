@@ -21,8 +21,9 @@ python3 -IB /build/source/media251/panel-batch251.py \
     /tmp/routes502.U72diDOw/plugin/trial/linked/objects.list /build/icons \
     /tmp/share198.03ipFELS/shared/libstdc++.so.6 /tmp/font197.Gdv6WLRU/shared /build/panel "${probe[@]}" >&2
 if (( ${#probe[@]} )); then
-    grep -aq 'clip251 %' panel/trial/libvclplug_genlo.so
+    grep -aq 'SST251_CLIP_TRACE' panel/trial/libvclplug_genlo.so
+    grep -aq 'SST251_CLIP_LIVE' panel/trial/libvclplug_genlo.so
 else
-    ! grep -aq 'clip251 %' panel/trial/libvclplug_genlo.so || exit 1
+    ! grep -aqE 'clip251 %|SST251_CLIP_TRACE|SST251_CLIP_LIVE' panel/trial/libvclplug_genlo.so || exit 1
 fi
 tar cf - panel/SHA256SUMS panel/trial/libvclplug_genlo.so

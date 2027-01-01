@@ -64,24 +64,29 @@ def verify(app,data):
     return 'rectangle'
 
 
-def clip_records(data,nonce):
+def clip_records(data,nonce,*,partial=False):
     if not re.fullmatch('[0-9a-f]{8}',nonce):
         raise ValueError('invalid clip nonce')
     lines=data.splitlines()
     start,=[i for i,line in enumerate(lines) if line==('clip-start-'+nonce).encode()]
-    end,=[i for i,line in enumerate(lines) if line==('clip-end-'+nonce).encode()]
+    if partial:
+        end=len(lines)
+    else:
+        end,=[i for i,line in enumerate(lines) if line==('clip-end-'+nonce).encode()]
     if not 1<=end-start-1<256:
         raise ValueError('empty or saturated caret trace')
     records=[]
     for index,line in enumerate(lines[start+1:end],1):
-        if not re.fullmatch(rb'clip251 \d+ -?\d+ -?\d+ \d+ \d+ -?\d+ -?\d+ \d+ [0-9a-f]{8}',line):
+        if not re.fullmatch(rb'clip251 \d+ -?\d+ -?\d+ \d+ \d+ -?\d+ -?\d+ \d+ \d+(?: [0-9a-f]{8}){4}',line):
             raise ValueError('invalid caret record')
-        seq,x,y,w,h,sw,sh,count=map(int,line.split()[1:-1])
-        rows=int(line.split()[-1],16)
-        if seq!=index or not (1<=w<=4 and 1<=h<=32) or rows>>h or (not count and rows):
+        seq,x,y,w,h,sw,sh,count,call=map(int,line.split()[1:-4])
+        masks=[int(v,16) for v in line.split()[-4:]]
+        if (seq!=index or not (1<=w<=4 and 1<=h<=32)
+                or any(v>>h for v in masks) or any(masks[w:]) or (not count and any(masks))
+                or (call!=1 if not records else call<=records[-1]['call'])):
             raise ValueError('inconsistent caret trace')
         records.append(dict(seq=seq,x=x,y=y,width=w,height=h,surface=[sw,sh],
-                            rectangles=count,first_column_mask=rows))
+                            rectangles=count,call=call,column_masks=masks[:w],first_column_mask=masks[0]))
     return records
 
 
@@ -366,7 +371,7 @@ class Documents(shapes['CanvasToolbar']):
                 if initial and getattr(self,'trace_clip',False):
                     if mode!='new' or name!='saved' or ext!='odt':
                         raise ValueError('unexpected clip fixture')
-                    mode='clip'
+                    mode='cliplive' if getattr(self,'live_clip',False) else 'clip'
                     self.clip_nonce=nonce
                 return f'/bin/ksh /mnt/session251.sh {mode} {token} {ext} {name} {nonce}'
             return guest_command

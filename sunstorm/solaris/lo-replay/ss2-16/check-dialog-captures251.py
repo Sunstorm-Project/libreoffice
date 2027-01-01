@@ -71,6 +71,23 @@ def check_character_layouts(lab,live):
                     with Image.open(folder/f'{cmd}-{value}-reset.png') as restored:
                         assert preview(restored,value)
                         assert not fonts['styled_preview'](restored,cmd,value)
+    paragraphs=runpy.run_path(str(here/'exercise-clipboard251.py'))['original_paragraphs']
+    for route in ('clipboard','clipboard-menu'):
+        with Image.open(live/'writer'/route/'edited.png') as clean:
+            assert paragraphs(clean) is None
+            blink=clean.copy()
+            blink.paste((0,0,0),(294,237,296,254))
+            assert paragraphs(blink) is None
+            for x in (294,295):
+                stale=blink.copy()
+                stale.paste((0,0,0),(x,220,x+1,236))
+                assert paragraphs(stale)=='stale pixels beside first paragraph'
+            blink.paste((255,255,255),(295,237,296,254))
+            assert paragraphs(blink)=='partial second-line caret'
+        with Image.open(live/'writer'/route/'intact1.png') as partial:
+            assert paragraphs(partial)=='partial second-line caret'
+        with Image.open(live/'writer'/route/'duplicate1-inserted.png') as changed:
+            assert paragraphs(changed)=='changed paragraph pixels'
     with Image.open(live/'writer/character/outlinecb-302-before.png') as clipped:
         assert tools['disabled_captions'](clipped)
         assert not preview(clipped,302) and not tools['character_preview'](clipped)

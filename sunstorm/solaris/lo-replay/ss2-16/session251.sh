@@ -26,7 +26,7 @@ case "$1" in
 esac
 [ "$#" = 5 ] || exit 2
 case "$1" in
-    clip) [ "$3" = odt ] && [ "$4" = saved ] || exit 2 ;;
+    clip|cliplive) [ "$3" = odt ] && [ "$4" = saved ] || exit 2 ;;
     large) [ "$3" = odt ] && [ "$4" = saved ] || exit 2 ;;
     new|again|menu|chooser|catalog) ;;
     *) exit 2 ;;
@@ -63,6 +63,16 @@ run_document() {
     fi
     test -d "$dir" && test ! -L "$dir" && test -f "$p" && test -s "$p" && test ! -L "$p" || return 1
     echo "opening$5" >/dev/cua/a || return $?
+    if [ "$1" = cliplive ]; then
+        # Preserve numeric events even when a failed clipboard assertion
+        # prevents a normal close. Never send application stderr to serial.
+        exec 4>/dev/cua/a || return 1
+        echo "clip-start-$5" >&4 || return $?
+        SST251_CLIP_TRACE=1 SST251_CLIP_LIVE=1 /bin/ksh /mnt/office-run.sh reopen "$p" || return $?
+        echo "clip-end-$5" >&4 || return $?
+        uuencode "$p" "$4" >&4
+        return $?
+    fi
     if [ "$1" = catalog ] || [ "$1" = clip ]; then
         # Fresh blank fixture only. Collect the launcher's own numeric
         # records after it exits, never the rest of its stderr.
