@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 748. Shared Motif option surfaces and single-pass menu layout.
+    ('e1bf0ead6af3a5630c6e23d88a219806ee8a5931540888959e3253a971bfcaec',
+     '76ae0b48113cdf186de94288a4537040230adc8d99e1926aba4d5288794d51e7',
+     '4b904157841ae14e54435db1d346b82b349af54e21b0722d1a210ebfbffb2e87'):
+        'b74e38984328eea8368968ae86e7f87c1ff039e9fc4da4c75c48025b9f140fb9',
     # 747. Frame-owned Motif v4 toolbar and Writer record controls.
     ('2612f4d3d7f4eb062fb5cf4e796a177067b6a52e199cc9495522bf3b20cbd0d2',
      'f61ba650a74c10b0862f09431bd73e66706eefcda22eb70a1f8d4e080f5f96b8',

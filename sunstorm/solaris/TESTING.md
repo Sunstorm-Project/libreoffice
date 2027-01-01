@@ -32485,3 +32485,22 @@ The host metric fixture now requires an unmodified mixed checkbox
 caption. The mixed dash is painted within the native toggle indicator
 by native-mixed251.inc. The source guard checks both creation and
 updates, with live appearance still requiring the target desktop.
+
+## 748 native combo and private test media checkpoint
+
+Source 659434c1b, sealed kit153. The placement and full isolated
+cross-builds and review-motif.py completed. The trial has 72,931
+verified text spans and 38,986 constant spans. The stage check
+initially stopped before installation for manifest review. The second
+run reproduced all four approved 3,261-file manifests after code,
+provider and ABI verification. The application package excludes the
+private session helper and upstream large document.
+
+The matching local251/motif.py run passed all 32 host checks. The
+strict single-byte fixture exercised 425 language captions, positions,
+shared images and option changes. The separate check-session.py
+simulation checked scheduled arguments and session cleanup. The
+inventory remained 24,396 occurrences. Neither host result gives
+live control credit. The Writer Character crash, selector launch,
+large-document delay and remaining editor groups require 64 MiB QEMU
+verification. Physical hardware and 16 MiB remain unqualified.

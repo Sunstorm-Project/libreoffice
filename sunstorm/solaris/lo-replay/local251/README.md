@@ -46,6 +46,14 @@ keys. Never enable input tracing at login or on interactive user desktops.
 The overall result preserves the first editor failure. Installation,
 provenance and cleanup errors stop the batch.
 
+The private test media includes session251.sh alongside the large
+document. Its checksum and mode are verified on the ISO and installed
+UFS image. Each editor guest invokes the helper by its installed path
+before mounting /mnt. Common document fixtures use short commands with
+a fresh serial receipt for each launch. A missing receipt stops the
+case without repeating the command. The editor must still paint and
+return the expected document. The helper is absent from release packages.
+
 The Writer session also exercises scrolling away and back, Return, delayed
 typing and saving, then edits and reopens the 1,105-paragraph upstream
 fixture. The document-only cases verify disk provenance and saved content
@@ -142,18 +150,18 @@ audits and 64 MiB SS2 regression session.
 
 ## Suite replay and new source revisions
 
-This is the diagnostic 747 build, based on the sealed kit151 and its reviewed
+This is the diagnostic 748 build, based on the sealed kit153 and its reviewed
 transfer and provider bundle. The compiler uses the original cross toolchain
 and historical absolute names inside a read-only volume. The full replay uses
 private writable copies for generated makefiles, library staging, links and
 scratch files. Its object lists still depend on the archived build products.
-The reviewed 747 transfer is the replay reference. The 746 transfer remains
+The reviewed 748 transfer is the replay reference. The 746 transfer remains
 the reference for the independent UI change review. The newly returned files
 and provider bundle supply the full package assembly. Comparison covers paths,
 contents and owner execute bits of suite outputs except top-level diagnostic
 logs, plus the provider manifest and the native font probe. All four package layouts must match the reviewed checksums outside
 the separately verified native plugin. The comparison with 742 also checks
-that the file inventory and library interfaces remain unchanged. For 747
+that the file inventory and library interfaces remain unchanged. For 747 and 748
 the Writer engine must match the reviewed raw link's code in all four
 layouts. All other library code outside the plugin must remain identical.
 
@@ -189,7 +197,7 @@ archive remain immutable. The package receipt records the overlay separately.
 The incremental worker receives the sealed media recipes, icons and selected overlay through
 stdin. The compiler cache keys each of six objects on the baseline, command,
 working directory and preprocessed source. The worker returns only the plugin
-and checksum. All four package variants must match their approved 747 manifests outside
+and checksum. All four package variants must match their approved 748 manifests outside
 the native plugin. A repeat invocation validates the package contents before reuse.
 A mismatch stops the run. Use `--rebuild` to regenerate damaged local output
 after diagnosing the cause.
@@ -204,9 +212,9 @@ after diagnosing the cause.
   its `overlay.tar` as the second argument to `lo-replay/replay.sh`.
   All these inputs remain local and outside Git.
 * Keep `work/lo-runs/assembly/{build508,plain508}`, `work/lo-runs/prngd-trial`,
-  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746 and 747
-  transfers, provider bundles and font probes, the 747 placement inputs
-  and kit151 under `work/lo-assembly`, the full UI source in
+  `work/lo-runs/motif743/{transfer.tar,bundle}`, the reviewed 746, 747 and 748
+  transfers, provider bundles and font probes, the 747 and 748 placement inputs
+  and kits 151 and 153 under `work/lo-assembly`, the full UI source in
   `repos/libreoffice` and the private QEMU lab in `work/ss2-lab`.
   The login helper and firmware stay outside Git.
 * Docker keeps the baseline, SDK, one object cache and a staging volume.
