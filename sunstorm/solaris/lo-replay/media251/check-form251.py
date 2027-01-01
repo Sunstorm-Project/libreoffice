@@ -4,6 +4,23 @@ from subprocess import run
 from tempfile import TemporaryDirectory
 root=Path(__file__).resolve().parent
 src=(root/'native-form251.inc').read_text()
+# The skip in sync_rows251 depends on mounted caption setters updating
+# the actual widget before clearing the change bit.
+model=(root/'owned251.hxx').read_text()
+publish=model[model.index('    void publish251('):model.index('    void activate(Part251&')]
+assert publish.index('p.operate(CONTROLVALUE251')<publish.index('if(caption) p.dirtyText=false;')
+assert 'publish251(p,true);' in publish
+ops=(root/'native-widgetops251.inc').read_text()
+control=ops[ops.index('case CONTROLVALUE251:'):ops.index('case LISTEN251:')]
+assert 'a->text=value->caption;' in control and 'label251(target,a->text)' in control
+assert 'return form_caption251(b->form,i);' in control
+assert 'range_resources251(w,a);' in control
+assert 'XmScaleSetValue(w,a->checked);' in control and 'busy_state251(w,a->checked);' in control
+setters=(root/'owned251.py').read_text()
+for token in ('part.percent=v;', 'part.active=true;', 'part.active=false;',
+              'part.rangeState251().{field}=v;', 'part.rangeState251().page=b;'):
+    assert token+'part.dirtyState=true;model->publish251(part);' in setters
+assert 'XmScaleSetValue(scale,next);' in (root/'native-scale251.inc').read_text()
 tiles=(root/'native-icon-grid251.inc').read_text()
 navigation=tiles[tiles.index('static int enabled_row251'):tiles.index('static void tile_scroll251')]
 selection=(root/'native-tree251.inc').read_text()
@@ -89,7 +106,8 @@ static int fieldReads,fieldWrites;
 #define XmTextFieldGetLastPosition(w) ((w)->pos)
 #define XmTextGetString(...) (abort(),NULL)
 #define XmIsTextField(...) (abort(),0)
-#define XmScaleSetValue(...) abort()
+static int meterWrites,busyWrites;
+#define XmScaleSetValue(...) (++meterWrites)
 #define XmListDeleteAllItems(...) abort()
 #define XmListAddItemUnselected(...) abort()
 #define XmStringFree(...) abort()
@@ -97,13 +115,14 @@ static int fieldReads,fieldWrites;
 #define column_row251(...) (abort(),NULL)
 #define watch_rows251(...) abort()
 #define queue_rows251(...) abort()
-#define busy_state251(...) abort()
-#define mixed_state251(...) abort()
+#define busy_state251(...) (++busyWrites)
+static int mixedChecks,captionChecks,labelWrites,toggleWrites,wrapped;
+#define mixed_state251(handle,value) (++mixedChecks)
 #define show_page251(...) abort()
 #define refresh_pane251(...) (abort(),0)
 #define combo_rows251(...) abort()
 #define update_calendar251(...) abort()
-#define wrap_label251(...) abort()
+#define wrap_label251(...) (++wrapped)
 #define button_icon251(...) (abort(),0)
 static int ranges;
 #define range_resources251(w,a) (++ranges)
@@ -114,10 +133,10 @@ static int ranges;
 #define XmTextFieldGetString(w) (++fieldReads,(char*)NULL)
 #define XtFree(s) free(s)
 #define XmToggleButtonGetState(w) ((w)->checked)
-#define XmToggleButtonSetState(w,v,notify) do { assert(!(notify)); (w)->checked=(v); } while(0)
+#define XmToggleButtonSetState(w,v,notify) do { assert(!(notify)); ++toggleWrites; (w)->checked=(v); } while(0)
 #define XtSetSensitive(w,v) ((w)->enabled=(v))
-#define label251(w,s) 0
-#define form_caption251(f,i) 1
+#define label251(w,s) (++labelWrites,0)
+#define form_caption251(f,i) (++captionChecks,1)
 ''' + section('struct form251 {','static int label251') + navigation + scale + expand + selection + section('static struct form251 *live_form251;', 'void sst251_indicator_v1') + 'static void sync_rows251(struct form251 *,int,int);\n' + section('static void sync_change251(struct form251 *,int,int);', 'static void spin_commit251') + r'''
 typedef unsigned long Window;
 #define True 1
@@ -423,6 +442,51 @@ static void verify_popup_events(void) {
     combo_popup251(NULL,&binding,&event);
     assert(popupCalls==3);
 }
+static int bound_op(void *data,int op,int *args) { abort(); }
+static void verify_direct_changes(void) {
+    struct widget widgets[9]={0};
+    Widget ptrs[9];
+    struct item251 items[9]={0};
+    struct layout251 layout[9]={0};
+    struct widgetops251 state[9]={0};
+    int kinds[]={LABEL251,CHECK251,RADIO251,TOGGLE251,ACTION251,LINK251,PUSH251,MENU251,GROUPBOX251};
+    struct form251 f={.count=9,.items=items,.widgets=ptrs,.layout=layout,.result=-2};
+    struct style251 style={.wrap=1};
+    struct canvas251 icon={0};
+    for(int i=0;i<9;++i) {
+        ptrs[i]=&widgets[i];
+        items[i]=(struct item251){.kind=kinds[i],.text="~Widget",.enabled=1};
+        state[i].handle=ptrs[i];state[i].op=bound_op;
+        layout[i].ops=&state[i];
+    }
+    layout[8].frame=1;
+    labelWrites=captionChecks=toggleWrites=mixedChecks=wrapped=0;
+    for(int i=0;i<100;++i) sync_change251(&f,0,1);
+    assert(labelWrites==0 && toggleWrites==0 && captionChecks==800 && mixedChecks==100);
+    items[1].checked=1;items[2].checked=1;items[3].checked=1;
+    items[0].enabled=0;
+    sync_change251(&f,0,1);
+    assert(toggleWrites==3 && !widgets[0].enabled && captionChecks==808);
+    items[1].checked=2;
+    sync_change251(&f,0,1);
+    assert(toggleWrites==4 && !widgets[1].checked && mixedChecks==102);
+    state[0].style=&style;state[6].icon=&icon;state[4].handle=NULL;
+    state[5].op=NULL;layout[7].ops=NULL;
+    sync_change251(&f,0,1);
+    assert(labelWrites==4 && wrapped==1 && toggleWrites==4);
+    style.wrap=0;
+    sync_change251(&f,0,1);
+    assert(labelWrites==9 && wrapped==1 && f.result==-2);
+    f.count=4;
+    items[0].kind=RANGE251;items[1].kind=SCROLL251;
+    items[2].kind=METER251;items[3].kind=BUSY251;
+    for(int i=0;i<100;++i) sync_change251(&f,0,1);
+    assert(!ranges && !meterWrites && !busyWrites);
+    f.layout=NULL;
+    sync_change251(&f,0,1);
+    assert(ranges==2 && meterWrites==1 && busyWrites==1);
+    ranges=meterWrites=busyWrites=0;
+}
 static void verify_text_changes(void) {
     struct widget widgets[4]={{.managed=1},{.managed=1},{.managed=2},{.managed=1}};
     Widget ptrs[]={widgets,widgets+1,widgets+2,widgets+3};
@@ -723,6 +787,7 @@ int main(void) {
     verify_insertion();
     verify_input();
     verify_clipboard();
+    verify_direct_changes();
     verify_text_changes();
     verify_popup_events();
     verify_remount();

@@ -250,12 +250,29 @@ static void sync_change251(struct form251 *f,int async,int ok) {
     if (!ok) { f->result=-1; return; }
     sync_rows251(f,0,f->count);
 }
+/* Mounted Weld setters publish plain captions synchronously through
+   CONTROLVALUE251. No text snapshot is needed. Keep the row protocol
+   for unbound controls, wrapping changes and icon composition. */
+static int direct_value251(const struct widgetops251 *ops) {
+    return ops && ops->handle && ops->op;
+}
+static int direct_caption251(const struct widgetops251 *ops,int kind) {
+    if(!direct_value251(ops) || ops->style || ops->icon) return 0;
+    switch(kind) {
+        case GROUPBOX251: case LABEL251: case CHECK251: case RADIO251:
+        case TOGGLE251: case ACTION251: case LINK251: case PUSH251: case MENU251:
+            return 1;
+        default: return 0;
+    }
+}
 static void sync_rows251(struct form251 *f,int first,int end) {
     int i;
     for (i=first;i<end;i++) {
         struct item251 *a=f->items+i;
+        struct widgetops251 *ops=f->layout?f->layout[i].ops:NULL;
         if(a->kind==TOOLHOST251) continue; /* managed by the toolbar */
-        if(a->kind==GROUPBOX251 && f->layout && f->layout[i].frame==1) {
+        if(a->kind==GROUPBOX251 && f->layout && f->layout[i].frame==1
+           && !direct_caption251(ops,a->kind)) {
             Widget title=XtNameToWidget(f->widgets[i],"caption");
             if(title && a->text && *a->text) {label251(title,a->text);XtManageChild(title);}
             else if(title) XtUnmanageChild(title);
@@ -270,7 +287,10 @@ static void sync_rows251(struct form251 *f,int first,int end) {
         if(a->kind==FIELD251 || a->kind==SPIN251 || a->kind==MULTILINE251) continue;
         if (a->kind==RANGE251 || a->kind==SCROLL251) {
             XtSetSensitive(f->widgets[i],a->enabled);
-            range_resources251(f->widgets[i],a);
+            /* Mouse and scale key events read the installed native value.
+               Programmatic changes, including changes by the handler,
+               arrive through CONTROLVALUE251 once the range is valid. */
+            if(!direct_value251(ops)) range_resources251(f->widgets[i],a);
             continue;
         }
         if (a->kind==TOOLS251) {
@@ -286,7 +306,6 @@ static void sync_rows251(struct form251 *f,int first,int end) {
             f->updating=1;
             XtSetSensitive(f->widgets[i],a->enabled && (state->entry || a->length>0));
             if(state->entry && (a->select_all&COMBO_TEXT251)) {
-                struct widgetops251 *ops=f->layout[i].ops;
                 a->select_all&=~COMBO_TEXT251;
                 XmTextFieldSetString(f->widgets[i],(char *)state->entry);
                 if(ops && ops->edit && ops->edit->positioned) {
@@ -317,18 +336,19 @@ static void sync_rows251(struct form251 *f,int first,int end) {
             continue;
         }
         if (a->kind==BUSY251) {
-            busy_state251(f->widgets[i],a->checked);
+            if(!direct_value251(ops)) busy_state251(f->widgets[i],a->checked);
             continue;
         }
         if (a->kind==METER251) {
-            XmScaleSetValue(f->widgets[i],a->checked);
+            if(!direct_value251(ops)) XmScaleSetValue(f->widgets[i],a->checked);
             continue;
         }
         XtSetSensitive(f->widgets[i],a->enabled);
         if (a->kind==TOGGLE251 || a->kind==CHECK251 || a->kind==RADIO251) {
             if(a->kind==CHECK251 && f->layout && f->layout[i].ops)
                 mixed_state251(f->layout[i].ops->handle,a->checked==2);
-            XmToggleButtonSetState(f->widgets[i],a->checked==1,False);
+            if(!!XmToggleButtonGetState(f->widgets[i])!=(a->checked==1))
+                XmToggleButtonSetState(f->widgets[i],a->checked==1,False);
         }
         if (a->kind==LIST251) {
             int rebuilt=a->select_all;
@@ -349,10 +369,13 @@ static void sync_rows251(struct form251 *f,int first,int end) {
                 queue_rows251(binding);
             }
         } else if (a->kind!=FIELD251 && a->kind!=MULTILINE251) {
-            struct widgetops251 *ops=f->layout?f->layout[i].ops:NULL;
-            if(ops && ops->style && ops->style->wrap) wrap_label251(f->widgets[i],a->text,ops->width);
-            else if(label251(f->widgets[i],a->text) && ops && ops->icon && ops->handle
-                    && !button_icon251(ops->handle)) {f->result=-1;return;}
+            if(!direct_caption251(ops,a->kind)) {
+                if(ops && ops->style && ops->style->wrap) wrap_label251(f->widgets[i],a->text,ops->width);
+                else if(label251(f->widgets[i],a->text) && ops && ops->icon && ops->handle
+                        && !button_icon251(ops->handle)) {f->result=-1;return;}
+            }
+            /* Sensitivity can change through an ancestor independently
+               of the caption. Keep the 8-bit disabled image in sync. */
             if(!form_caption251(f,i)) {f->result=-1;return;}
         }
     }

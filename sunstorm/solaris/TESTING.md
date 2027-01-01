@@ -33165,3 +33165,34 @@ invalidations without first erasing the old pixels. The next campaign
 must show Outline on the selected digits, restore the plain digits on
 Reset, then show the requested effect and verify the document archives.
 Offline frames are controls only. No guest verdict is inferred from them.
+
+### Direct Motif form changes, 785
+
+The shared form callback previously rebuilt plain captions after
+CONTROLVALUE251 had already published the label and mnemonic. It also
+reapplied unchanged toggle, scale, scrollbar, progress and spinner
+values. The native handler now leaves those values with the mounted
+control and its setter. Unbound forms still consume their row data.
+Styled labels, wrapping changes, icons, sensitivity, disabled-caption
+images and mixed checkbox state keep their own processing.
+
+A host comparison compiled the actual sync_change251 and sync_rows251
+from e3959550d and this revision using the same instrumented widget
+functions in check-form251.py. Run 100 unchanged updates on the first
+eight controls in verify_direct_changes, then 100 on the four numeric
+and progress controls. Counts exclude creation and initial assignment.
+
+| Operation | e3959550d | 785 |
+| --- | ---: | ---: |
+| Plain label conversions | 800 | 0 |
+| Toggle writes | 300 | 0 |
+| Scale and scrollbar resource writes | 200 | 0 |
+| Progress value writes | 100 | 0 |
+| Spinner updates | 100 | 0 |
+| Sensitivity caption checks | 800 | 800 |
+| Mixed checkbox checks | 100 | 100 |
+
+The committed test also checks group titles, actual toggle changes,
+style and icon handling, and loss of the binding. The toggle guard
+reads the current Motif state. The counts measure skipped operations,
+not elapsed time or memory. Guest 779 predates this change.
