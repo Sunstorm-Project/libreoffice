@@ -367,8 +367,8 @@ class FieldListener251 final : public SfxControllerItem {
     FieldSnapshot251 snapshot;
     bool total;
 public:
-    explicit FieldListener251(const ToolState251& tool)
-        : snapshot(tool),total(std::string_view(tool.command)==".uno:RecTotal") {}
+    FieldListener251(const ToolState251& tool,const OUString& url)
+        : snapshot(tool),total(url==u".uno:RecTotal") {}
     void StateChangedAtToolBoxControl(sal_uInt16,SfxItemState state,const SfxPoolItem* item) override {
         OUString value;
         if(state>=SfxItemState::DEFAULT && item) {
@@ -412,7 +412,7 @@ static std::unique_ptr<ToolbarSubscription251> listenTools251(void* key,const st
             continue;
         }
         std::unique_ptr<SfxControllerItem> observer;
-        if(tool.field) observer=std::make_unique<FieldListener251>(tool);
+        if(tool.field) observer=std::make_unique<FieldListener251>(tool,url);
         else observer=std::make_unique<ToolListener251>(tool.gadget,paint);
         observer->Bind(slot->GetSlotId(),&bindings);
         observers->items.push_back(std::move(observer));

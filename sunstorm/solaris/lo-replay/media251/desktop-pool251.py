@@ -157,7 +157,21 @@ def verify(before, after, proof, pool, selected):
     check(old.sec==new.sec and old.names==new.names and len(old.b)==len(new.b),
           'changed desktop layout')
     ro = old.bytes('.rodata')
-    base = old.sec['.rodata'][3]+ro.index(seed)
+    start = ro.find(seed)
+    if start < 0:
+        # Merged ELF strings can borrow a suffix from a new literal.
+        # Identify the first displaced record before the worker exits.
+        offset = ro.find(seed[:256])
+        if offset >= 0 and ro.count(seed[:256]) == 1:
+            for pos, word in data['records'](seed):
+                if ro[offset+pos:offset+pos+len(word)] != word:
+                    suffix = word.rstrip(b'\0')+b'\0'
+                    where = ro.find(suffix)
+                    host = ro[ro.rfind(b'\0',0,where)+1:where+len(suffix)] if where >= 0 else None
+                    raise ValueError(('displaced pooled record',before.name,pos,word[:128],
+                                      host[:160] if host else None))
+        raise ValueError(('missing merged string pool',before.name))
+    base = old.sec['.rodata'][3]+start
     check(base%8==0 and seed!=blob and ro.count(seed)==1 and len(seed)==len(blob),'seed bounds')
     rows = data['records'](seed)
     dest = data['records'](blob)
