@@ -181,3 +181,18 @@ for save_error in (None,ValueError('incorrect archive')):
             assert error is failure and error.__cause__ is save_error
         else:
             raise AssertionError('late paint failure suppressed')
+
+if len(sys.argv)>4:
+    choices=runpy.run_path(str(here/'exercise-font-choices251.py'))
+    with Image.open(Path(sys.argv[4])/'writer/character/outlinecb-302-open-result.png') as frame:
+        for name in choices['controls']:
+            x,y,left=choices['locate'](frame,name)
+            reject(choices['popup'],frame,frame,left,y)
+            broken=frame.copy()
+            broken.paste((255,255,255),(x-6,y-6,x+6,y+6))
+            reject(choices['locate'],broken,name)
+    with Image.open(Path(sys.argv[3])/'writer/history/menuUndo1-menu.png') as pane:
+        with Image.open(Path(sys.argv[3])/'writer/document/initial-ready.png') as before:
+            assert choices['popup'](before,pane,50,41)[0]==50
+            reject(choices['popup'],before,pane,119,41)
+    print('Verified three Western arrows, damaged controls and native menu borders')

@@ -45,6 +45,8 @@ def plan(app):
         yield 'reverse', 'reverse', [app]
         yield 'drag', 'format-menu', [app, '--gesture', 'drag', '--effects']
         yield 'mnemonic', 'format-menu', [app, '--gesture', 'mnemonic']
+    if app=='writer':
+        yield 'font-choices','font-choices',[]
     yield 'headings','headings',[app]
     # Last only. This leaves an unsaved document on workspace Three.
     yield 'front-panel', 'front-panel', [app,'--workspace-three','--choosers']
@@ -89,6 +91,14 @@ def verify(folder, app, case):
             raise ValueError('missing or inconsistent large Writer evidence')
     elif not (folder/'observations.jsonl').read_text().strip():
         raise ValueError('missing control evidence')
+    if case=='font-choices':
+        events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]
+        expected=[(name+'-'+str(cycle),'cancelled') for cycle in (1,2)
+                  for name in ('cbWestStyle','cbWestSize','cbWestLanguage')]
+        if (app!='writer' or [(e['case'],e['outcome']) for e in events]!=
+                [('font','effect')]+expected+[('font-cancel','cancelled'),('save','effect')] or
+                any(e['case']+'-restored.png' not in e['artifacts'] for e in events[1:7])):
+            raise ValueError('incomplete font choice cancellations')
     if case=='headings':
         commands=runpy.run_path(str(here/'exercise-headings251.py'))['commands'](app)
         events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]

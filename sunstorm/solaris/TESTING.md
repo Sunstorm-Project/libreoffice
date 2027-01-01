@@ -32701,3 +32701,23 @@ The next driver records passive samples through 20 seconds after input
 and checks the private saved and reopened ODF even if the live check
 failed. Replay tests assert the original failure survives a correct
 archive and a separate archive failure.
+
+## Editable selector demand and coverage
+
+Menus for editable combos now populate at posting. Closed fields keep
+their current text, row data and arrow sensitivity. Native range cascades
+limit the number of visible rows on the SS2 and defer decorated buttons
+until their group is visited. Noneditable option menus still need their
+selected native item at creation. The host demand fixture walks up to
+2,401 rows, checks recent entries and separators, repeated branch access,
+model clearing, detached forms and failed allocation. It does not measure
+guest CPU, memory or physical display behavior.
+
+The installed inventory adds 689 GtkComboBox and GtkComboBoxText
+occurrences, including 102 optional ones. All original 24,396 records
+match by ID. The 751 Font capture identifies the three Western arrows.
+The expanded 44-group driver plan opens and dismisses each twice on
+Writer's Font page, checks unchanged contents, cancels Character, then
+edits, saves and reopens. This only credits cancellation for each field.
+The new routes passed scheduler simulation and archived locator checks.
+Live selector operation and actual choice changes are unverified.

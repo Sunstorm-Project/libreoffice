@@ -163,7 +163,15 @@ def controls(cfg, bars):
         if file.relative_to(cfg).as_posix()=='modules/BasicIDE/ui/sortmenu.ui':
             # Also opened by cui/source/customize/cfgutil.cxx.
             app='shared'
-        yield from occurrences(cfg, app, 'form', file, form(ET.parse(file).getroot()))
+        root=ET.parse(file).getroot()
+        def installed():
+            yield from form(root)
+            # Append combo arrows after the original controls to keep
+            # all existing occurrence IDs stable, including hidden forms.
+            for obj in root.iter('object'):
+                if obj.get('class') in ('GtkComboBox','GtkComboBoxText'):
+                    yield obj.get('class'),'',(),obj.get('id','')
+        yield from occurrences(cfg, app, 'form', file, installed())
 
 
 def occurrences(cfg, app, area, file, rows):

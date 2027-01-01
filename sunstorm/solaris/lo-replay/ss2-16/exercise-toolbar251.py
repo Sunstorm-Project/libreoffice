@@ -191,7 +191,7 @@ class Toolbar(desktop['Desktop']):
         (self.folder/(name+'.json')).write_text(json.dumps(rows,indent=2))
         return frame,rows
 
-    def font_effects(self,case,expected,observe):
+    def font_effects(self,case,expected,observe,*,switch_tab=True):
         # The Color tool owns the document color selector. Access the
         # Character notebook through the installed Writer menu occurrence.
         entry=self.evidence.resolve('modules/swriter/menubar/menubar.xml','.uno:FontDialog')
@@ -238,11 +238,12 @@ class Toolbar(desktop['Desktop']):
                     raise ValueError('focused Writer Character dialog missing')
                 time.sleep(.5)
             evidence.append(case+'-character.png')
-            x,y=effects_tab(frame,bounds)
-            self.position(x,y)
-            self.send('mouse_button 1')
-            self.send('mouse_button 0',1)
-            self.position(157,217)
+            if switch_tab:
+                x,y=effects_tab(frame,bounds)
+                self.position(x,y)
+                self.send('mouse_button 1')
+                self.send('mouse_button 0',1)
+                self.position(157,217)
             actual=observe(start)
             if actual!=expected:
                 raise ValueError((case,expected,actual))
