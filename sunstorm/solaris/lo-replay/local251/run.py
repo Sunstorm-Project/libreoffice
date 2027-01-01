@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Offline suite replay, incremental plugin build and SS2 suite runner for the 743 baseline."""
+"""Offline suite replay, incremental plugin build and SS2 suite runner for the 746 baseline."""
 import argparse
 import fcntl
 import hashlib
@@ -20,13 +20,13 @@ ss2 = here.parent/'ss2-16'
 root = Path.home()/'development/sunstorm'
 runs = root/'work/lo-runs'
 cache = runs/'local251'
-kit = root/'work/lo-assembly/kit138'
-archive = runs/'motif743/transfer.tar'
+kit = root/'work/lo-assembly/kit145'
+archive = runs/'motif746/work/transfer.tar'
 plugin = 'libvclplug_genlo.so'
-revision = '3c1fb44edfcffd669eba0d2755616fc9fed2c7ea'
-original = '9c5110ffe5ccd391740cf25c80aa98d1a55f9a2abb8ed69b0161dc25bca2a1d2'
-kit_hash = '9b0b6af62eb3aa1c1c0c3111e0ad4f968138853939e65668d66404af5ef7e3d1'
-transfer_hash = '3784979d657e45d0d9ba33e5fde3e368478306aadeb34cf4eebfc874d9d710eb'
+revision = '3331947d527733e3ed8897d98e3beb9e7e2d6ef8'
+original = 'c27cef5c4084a8ca34d42a6167f17d2a7109b369ea60127f465cea01fdb36e5d'
+kit_hash = '940dc4fccc378451d2f47a01d09ba9e0989cecbdf381a3c36cdb00d823ed253b'
+transfer_hash = '9e8820a7d03d7e6a391b84db9cbaa844327414f88da98b64de52cf89d519ec29'
 
 
 def digest(path):
@@ -88,6 +88,10 @@ def panel_build(tmp, key):
     received = tmp/'received'
     received.mkdir()
     run('tar','xf',archive,'-C',received)
+    if not key['overlay']:
+        # The sealed transfer already contains the audited plugin. Only
+        # rebuild it when there are actual native source changes.
+        return received/'panel'
     # Use only sealed inputs and the explicitly recorded working-tree changes.
     source = tmp/'source'
     shutil.copytree(kit/'current/media251',source/'media251')
@@ -113,7 +117,7 @@ def panel_build(tmp, key):
 
 
 def build(tmp, key, full=False):
-    bundle = runs/'motif743/bundle'
+    bundle = runs/'motif746/providers/bundle'
     if full:
         if key['overlay']:
             raise ValueError('seal edited native sources in a new kit before a full replay')
@@ -129,7 +133,7 @@ def build(tmp, key, full=False):
         check(panel/'trial'/plugin,original)
     print('staging',digest(panel/'trial'/plugin),flush=True)
     with (cache/'stage.log').open('w') as log:
-        run('bash',here/'stage.sh',root,tmp,bundle,stdout=log,stderr=subprocess.STDOUT)
+        run('bash',here/'stage.sh',root,tmp,bundle,kit,stdout=log,stderr=subprocess.STDOUT)
     if inputs() != key:
         raise ValueError('inputs changed during build')
     new = tmp/'suite/final'

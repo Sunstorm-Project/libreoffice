@@ -86,16 +86,19 @@ audits and 64 MiB SS2 regression session.
 
 ## Suite replay and new source revisions
 
-This is the diagnostic 743 build, based on the sealed kit138 and its reviewed
+This is the diagnostic 746 build, based on the sealed kit145 and its reviewed
 transfer and provider bundle. The compiler uses the original cross toolchain
 and historical absolute names inside a read-only volume. The full replay uses
 private writable copies for generated makefiles, library staging, links and
 scratch files. Its object lists still depend on the archived build products.
-The original 743 transfer is a comparison reference. The newly returned files
+The reviewed 746 transfer is the replay reference. The 743 transfer remains
+the reference for the independent UI change review. The newly returned files
 and provider bundle supply the full package assembly. Comparison covers paths,
 contents and owner execute bits of suite outputs except top-level diagnostic
-logs, plus the provider manifest and the native font probe. The 743 package
-still has to pass all four comparisons against 742.
+logs, plus the provider manifest and the native font probe. All four package layouts must match the reviewed checksums outside
+the separately verified native plugin. The comparison with 742 also checks
+that the files and library interfaces are unchanged and that library code
+outside the plugin remains identical.
 
 The explicit `--sealed-types` option verifies the kit138 manifest and the
 reviewed shared interface list. Omit it to regenerate that same list from
@@ -103,10 +106,14 @@ the four original build508 executables when the full archive is available.
 
 For an edited core, commit the recipe and create a **new** kit with the
 existing suite-batch command. Use absolute paths and the digest printed
-by preparation. Use a new destination outside the kit.
+by each preparation. The draft and final kit must use the same source revision.
+The placement worker verifies the desktop and returns only the four link and
+string ordering records. Use new destinations outside the kits.
 
 ```sh
-python3 -IB media251/suite-batch251.py prepare "$baseline" "$kit" --placement "$placement" --trace-services --sealed-types
+python3 -IB media251/suite-batch251.py prepare "$baseline" "$draft" --placement "$placement" --trace-services --sealed-types
+python3 -IB local251/core.py "$draft" "$draft_digest" "$proofs" --placement-only
+python3 -IB media251/suite-batch251.py prepare "$baseline" "$kit" --placement "$proofs" --trace-services --sealed-types
 python3 -IB local251/core.py "$kit" "$digest" "$destination"
 ```
 
@@ -125,8 +132,8 @@ archive remain immutable. The package receipt records the overlay separately.
 The incremental worker receives the sealed media recipes, icons and selected overlay through
 stdin. The compiler cache keys each of six objects on the baseline, command,
 working directory and preprocessed source. The worker returns only the plugin
-and checksum. All four package variants must match 742 outside the native
-plugin. A repeat invocation validates the package contents before reuse.
+and checksum. All four package variants must match their approved 746 manifests outside
+the native plugin. A repeat invocation validates the package contents before reuse.
 A mismatch stops the run. Use `--rebuild` to regenerate damaged local output
 after diagnosing the cause.
 

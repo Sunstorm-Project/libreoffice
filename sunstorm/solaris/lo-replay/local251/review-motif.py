@@ -53,7 +53,7 @@ def review(kit, result, tmp):
     # Reconstruct the entire new probe from the pinned original, including
     # the destination, opcode and every other byte of the ELF file.
     original = baseline/'font-check'
-    require(digest(original)==core['font'],'changed reference font probe')
+    require(digest(original)=='635fbe60cbaa1aac23b588087cc732b2809b76c0a131a8d1248151e920ea8bd4','changed reference font probe')
     probe = bytearray(original.read_bytes())
     for offset in (7420,7432,7496,7520):
         word = int.from_bytes(probe[offset:offset+4],'big')

@@ -5,8 +5,8 @@ root=$1
 tmp=$2
 a="$root/work/lo-assembly"
 runs="$root/work/lo-runs"
-kit="$a/kit138"
-bundle=${3:-"$runs/motif743/bundle"}
+kit=${4:?sealed build kit}
+bundle=${3:?verified providers}
 r="$tmp/received"
 export SST251_UI_SOURCE="$root/repos/libreoffice" SST251_ADAPTERS_ONLY=1
 cd "$(dirname "$0")/../media251"
@@ -19,7 +19,8 @@ prog="$tmp/suite/final/tree/libreoffice/program"
 python3 -IB check-provider-boundaries251.py "$prog"
 python3 -IB check-service-bootstrap251.py "$prog"
 python3 -IB ../ss2-16/check-provider-libraries251.py
-python3 -IB - "$a/suite742" "$tmp/suite" <<'PY'
+python3 -IB - "$a/suite742" "$tmp/suite" "$kit" <<'PY'
+from hashlib import sha256
 from pathlib import Path
 import runpy
 import sys
@@ -29,10 +30,50 @@ def files(pkg):
     audit['manifest'](pkg)
     return {name: h for h, name in [line.split('  ',1) for line in (pkg/'SHA256SUMS').read_text().splitlines()]}
 
+# A desktop change also relocates direct calls in its clients. Keep a
+# separate reviewed manifest per layout, omitting only the plugin already
+# checked against the sealed receipt and versioned native ABI.
+approved = {
+    '940dc4fccc378451d2f47a01d09ba9e0989cecbdf381a3c36cdb00d823ed253b': {
+        'plain': 'e20b423d35bd63a8a9fc168f7d95ad79cea299f4ce5d6166b4854e980f54bdb4',
+        'preclass': 'ba5f48ca7f18d98a1d568adb1005891d921c49097311c54279aee068c91f2706',
+        'shared': 'b3033becdc9e769e6b533d88b06e7df38e6ac26f1a121e01a15f1827eafd5537',
+        'final': 'a2b8d32fa2afec1cebbca5802b49885e75575a8323f369be401c283eaafec683',
+    },
+}
+elf = runpy.run_path('resident-stage251.py')['Elf']
+kit = sha256((Path(sys.argv[3])/'SHA256SUMS').read_bytes()).hexdigest()
+comparison = {}
 for tag in ('plain','preclass','shared','final'):
-    old, new = [files(Path(p)/tag) for p in sys.argv[1:]]
+    old, new = [files(Path(p)/tag) for p in sys.argv[1:3]]
     changed = {k for k in old.keys() | new.keys() if old.get(k) != new.get(k)}
-    if changed != {'libreoffice/program/libvclplug_genlo.so'}:
-        raise ValueError((tag, sorted(changed)))
-    print(tag, len(new), 'files, only native plugin changed')
+    plugin = 'libreoffice/program/libvclplug_genlo.so'
+    if kit=='9b0b6af62eb3aa1c1c0c3111e0ad4f968138853939e65668d66404af5ef7e3d1':
+        if changed != {plugin}:
+            raise ValueError((tag, sorted(changed)))
+        print(tag,len(new),'files, only native plugin changed')
+        continue
+    if old.keys()!=new.keys() or not {plugin,'libreoffice/program/soffice.bin'} <= changed:
+        raise ValueError(('unexpected desktop inventory',tag,sorted(changed)))
+    rows = []
+    for key in sorted(new):
+        if key!=plugin:
+            rows.append(f'{new[key]}  {key}\n')
+        if key not in changed or key==plugin:
+            continue
+        if Path(key).parent!=Path('libreoffice/program'):
+            raise ValueError(('unrelated resource change',tag,key))
+        pair = [Path(p)/tag/'tree'/key for p in sys.argv[1:3]]
+        if Path(key).name!='soffice.bin':
+            before,after = (elf(file.read_bytes()) for file in pair)
+            if before.bytes('.text')!=after.bytes('.text'):
+                raise ValueError(('changed code outside the UI build',tag,key))
+        prior,current = [audit['Image'](file) for file in pair]
+        for field in ('needed','defs','refs','weak_refs','soname'):
+            if getattr(prior,field)!=getattr(current,field):
+                raise ValueError(('changed package ABI',tag,key,field))
+    comparison[tag] = sha256(''.join(rows).encode()).hexdigest()
+    print(tag,len(new),'files',len(changed),'changed',comparison[tag],flush=True)
+if comparison and comparison!=approved.get(kit):
+    raise ValueError('review all four desktop manifests before installation')
 PY

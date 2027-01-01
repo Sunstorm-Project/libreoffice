@@ -22,6 +22,11 @@ legacy = (
     '6b4b8b250914bbdeda78a9b7c4b7612a1359f11403d547ddc11e8e8f0e54094b',
     '0b5b3ae65e999b83834d313da114bcadd68d2aec3ead0df6f26bf06236f3b927')
 reviewed = {
+    # 746. Motif v33 forms and v3 live toolbar. Identical provider libraries.
+    ('940dc4fccc378451d2f47a01d09ba9e0989cecbdf381a3c36cdb00d823ed253b',
+     '9aa170c38a1802f0d226c958dfd742cae8d26d116dc66543aa5b6b56950b8f1f',
+     'b755d3daf48b5df304f608d9fd698d01a79a830c15e34af2aac375464a75defd'):
+        '994791c4b270a076ea348bc7767b28e4690723288af682b8d191e42c5ada761d',
     # 743. Identical program and links to 742, regenerated ownership tables.
     ('9b0b6af62eb3aa1c1c0c3111e0ad4f968138853939e65668d66404af5ef7e3d1',
      'cbcf898ec6d959016f4dc46e56d59ae002fcc7cb7549691f0d4438e0e369bce3',
