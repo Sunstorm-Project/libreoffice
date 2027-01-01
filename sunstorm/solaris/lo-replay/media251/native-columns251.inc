@@ -143,17 +143,11 @@ static struct fitted251 fit_cell251(XmFontList font,struct column251 *c,int tag,
     while(lo+1<hi) {
         size_t mid=lo+(hi-lo)/2,end=mid;
         int measured;
-        if(MB_CUR_MAX>1) {
-            /* Advance to a complete character in the same locale as XmString. */
-            end=lo;
-            mblen(NULL,0);
-            while(end<mid) {
-                int step=mblen(text+end,len-end);
-                if(step<=0) return fit;
-                end+=step;
-            }
-            if(end>=hi) {hi=mid;continue;}
-        }
+        /* office-run.sh pins LC_ALL=C. Also keep a UTF-8 sequence
+           intact if the same list is used with UTF-8 data. */
+        while(end<hi && ((unsigned char)text[end]&0xc0)==0x80 &&
+              (unsigned char)text[end-1]>=0x80) ++end;
+        if(end>=hi) {hi=mid;continue;}
         measured=prefix_width251(font,text,end)+dots;
         if(measured<=room) {
             fit.bytes=lo=end;

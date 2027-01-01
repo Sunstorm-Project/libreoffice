@@ -32752,7 +32752,7 @@ The new check-tree-cells251.py fixture against ce82950e8 aborts at the
 expected abbreviated name. With the change it passes under ASan and UBSan.
 It exercises the actual row builder and hit testing, hidden and trailing
 columns, narrow cells, a proportional font model and intact packed data.
-The UTF-8 cases run where that locale is available. The live chooser
+The UTF-8 boundary cases are independent of the host locale. The live chooser
 geometry still needs confirmation.
 
 The files group saves an edit from an untitled editor into a new private
@@ -32761,3 +32761,7 @@ the named editor, visible content and matching ODF after both actions.
 Opening must leave the bytes unchanged. Keep this separate from Cancel
 coverage. Host media checks, archived chooser replay, simulated scheduling
 and the Motif host checks passed. No live Save/Open credit yet.
+
+The 755 contract check rejected mblen, __ctype and _ctype. The launcher
+exports LC_ALL=C. The revised prefix search needs no locale imports and
+avoids splitting UTF-8 sequences. The same sanitizer fixture passed.

@@ -12,7 +12,6 @@ test = r"""
 #include "form251.h"
 #include <assert.h>
 #include <stdlib.h>
-#include <locale.h>
 typedef unsigned short Dimension;
 typedef char *XmString;
 #define XtRealloc realloc
@@ -100,7 +99,7 @@ int main(void) {
     next=packed;
     assert(!strcmp(column_row251(&batch,&l,&next),packed+2));
     c[2].visible=1;
-    if(setlocale(LC_CTYPE,"en_US.UTF-8") && MB_CUR_MAX>1) {
+    {
         const char utf[]="\0" "\0a\303\251longname\0" "\0hidden\0" "\020    \0" "\0end\0";
         next=utf;
         c[0].width=c[0].measured=33;
