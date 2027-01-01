@@ -123,7 +123,7 @@ def build(listing, assets, runtime, fonts, root):
             raise ValueError(('unexpected prior toolbar ABI',name))
     for name in stage['live_imports']:
         version = ('@SUNW_1.2' if name in stage['live_providers']['libXm.so.3'] else
-                   '@UDK_3_0_0' if name in stage['live_strings'] else '')
+                   stage['live_string_versions'].get(name,''))
         obj = name=='xmSeparatorWidgetClass'
         syms[name+version,'OBJECT' if obj else 'FUNC','GLOBAL','DEFAULT',True,'0' if obj else ''] += 1
     for name in stage['line_slots']:

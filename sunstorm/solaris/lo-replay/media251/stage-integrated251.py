@@ -263,7 +263,16 @@ live_providers = {
                    'XmWidgetGetBaselines','xmSeparatorWidgetClass'},
     'libX11.so.4': {'XDrawArc','XDrawLine','XDrawLines','XFillPolygon','XSetLineAttributes'},
     'libXt.so.4': {'XtCallCallbacks','XtGetMultiClickTime','XtSetMappedWhenManaged'}}
-live_strings = {'rtl_ustr_shortenedCompare_WithLength','rtl_ustr_toInt32','rtl_ustr_valueOfInt32'}
+# Pin the actual SAL versions used by the native toolbar's label conversions,
+# numeric command arguments and supplementary character handling.
+live_string_versions = dict.fromkeys((
+    'rtl_ustr_shortenedCompare_WithLength','rtl_ustr_toInt32','rtl_ustr_valueOfInt32',
+    'rtl_str_reverseCompare_WithLength','rtl_str_toInt32','rtl_str_valueOfInt64',
+    'rtl_ustr_ascii_compare_WithLength','rtl_ustr_indexOfChar_WithLength',
+    'rtl_ustr_valueOfInt64'), '@UDK_3_0_0')
+live_string_versions.update(rtl_convertStringToUString='@UDK_3.8',
+                            rtl_uString_iterateCodePoints='@UDK_3.6')
+live_strings = set(live_string_versions)
 live_imports = set().union(*live_providers.values(),live_strings,{frame_dispatch,'strftime'})
 live_removed = {'XmCreateMenuBar',global_dispatch}
 live_exports = line_slots | {'sst251_ui_v4'}

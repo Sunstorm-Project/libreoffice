@@ -112,7 +112,8 @@ def review(kit, result, tmp):
         row, = [s for s in rows if s.startswith(unit+'\t')]
         _,original,control,trial = row.split('\t')
         require(original==control=='85166665e539ded2768a167877013c4148dce296e30a5436eed666d92adeb55c'
-                and len(trial)==64 and trial!=control and int(trial,16)>0,'invalid Writer object receipt')
+                and trial=='76bd753540ca811e8e296a69487bd62db34099aa365497ae3b179e643816d4f6',
+                'invalid Writer object receipt')
         rows.remove(row)
         require(rows==editor_rows(old),'unrelated editor object changes')
         for key in writer:
