@@ -70,7 +70,7 @@ def compile_objects(paths, assets, root):
                 raise ValueError(('unexpected native object identity',obj))
 
 
-def build(listing, assets, runtime, fonts, root):
+def build(listing, assets, runtime, fonts, root, clip_probe=None):
     paths = inventory(listing)
     root.mkdir()
     compile_objects(paths,assets,root)
@@ -91,6 +91,23 @@ def build(listing, assets, runtime, fonts, root):
         d.liblists[plugin] = out/'objects.list'
         d.liblists[plugin].write_text(''.join(str(out/p.name if p.name in units else p)+'\n'
                                               for p in paths))
+        if tag=='trial' and clip_probe is not None:
+            # Diagnostic link only. Keep the original fill251.o and its
+            # control link intact. The exact SPARC ABI is checked twice.
+            symbol='_ZN11CairoCommon6invertEllll9SalInvertb'
+            fill,=[p for p in paths if p.name=='fill251.o']
+            imports=subprocess.check_output(['sparc-sun-solaris2.7-nm','-u',fill],text=True)
+            if imports.split().count(symbol)!=1:
+                raise ValueError('review the SPARC rectangular invert call')
+            recipe=(here/'native-gen251.sh').read_text()
+            flags=recipe[recipe.index('w=/tmp/check/workdir'):recipe.index('python3 native-gen251.py')]
+            obj=out/'clip-probe.o'
+            subprocess.run(['bash','-euc',flags+'sparc-sun-solaris2.7-g++ "${flags[@]}" '
+                '-UVCL_DLLIMPLEMENTATION -DVCLPLUG_GEN_IMPLEMENTATION -c "$1" -o "$2"',
+                'bash',clip_probe,obj],cwd=out,check=True)
+            d.flags=[*d.flags,'-Wl,--wrap='+symbol]
+            with d.liblists[plugin].open('a') as listing_file:
+                print(obj,file=listing_file)
         if d.link(plugin,out,omit={'libepoxy.so'}):
             raise RuntimeError((d.logs/plugin).read_text()[-1600:])
         subprocess.run(['sparc-sun-solaris2.7-strip','--strip-unneeded',out/plugin],check=True)

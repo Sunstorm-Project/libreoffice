@@ -99,6 +99,48 @@ with TemporaryDirectory() as folder:
         assert invoke(desk.fixture_command()('saved',True),1)==['document-failed 1']
         os.environ.update(TRACE='full',FAIL='7')
         assert invoke(desk.fixture_command()('saved',True),7)==['document-failed 7']
+    # The private clip build traces only the initial blank Writer launches.
+    # Rows 0 and 1 visible versus all 17 rows, with no text transferred.
+    doc=runpy.run_path(str(here/'exercise-documents251.py'))
+    history=runpy.run_path(str(here/'exercise-history251.py'))
+    (root/'office-run.sh').write_text(
+        'test "$1" = reopen || exit 8\n'
+        'if test "$SST251_CLIP_TRACE" = 1; then\n'
+        'mkdir "$PWD/lo251.$$" || exit 9\n'
+        'echo "unrelated diagnostic" >"$PWD/lo251.$$/log"\n'
+        'echo "clip251 1 252 213 2 17 1142 870 2 00000003" >>"$PWD/lo251.$$/log"\n'
+        'echo "clip251 2 290 213 1 17 1142 870 1 0001ffff" >>"$PWD/lo251.$$/log"\n'
+        'fi\nexit "$FAIL"\n'.replace('$PWD/',folder+'/'))
+    os.environ.update(FAIL='0',SST251_HISTORY_PROBE='1')
+    for cls in (doc['Documents'],history['History']):
+        desk=object.__new__(cls)
+        desk.vm=root
+        desk.app='writer'
+        desk.enable_clip_trace()
+        launch=desk.fixture_command()
+        first=launch('saved',True)
+        assert len(first)<80 and first.split()[2]=='clip'
+        assert invoke(first.replace(' odt ',' ods '),2)==[]
+        assert invoke(first.replace(' saved ',' returned '),2)==[]
+        result=invoke(first)
+        assert result[-2:]==['saved','fixture'] and len(result)==6,result
+        data='\r\n'.join(result).encode()
+        records=doc['clip_records'](data,desk.clip_nonce)
+        assert [r['first_column_mask'] for r in records]==[3,131071]
+        for bad in (data+ b'\n'+data,data.replace(b'clip-end-',b'wrong-'),
+                    data.replace(b'clip251 2',b'clip251 1'),data.replace(b'0001ffff',b'0003ffff'),
+                    data.replace(b'clip251 1',b'other 1'),data.replace(b'00000003',b'0000oops')):
+            try:
+                doc['clip_records'](bad,desk.clip_nonce)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('accepted malformed caret data')
+        assert invoke(launch('returned'))==['returned','fixture']
+        desk.app='calc'
+        desk.enable_clip_trace()
+        assert desk.fixture_command()('saved',True).split()[2]=='new'
+    del os.environ['SST251_HISTORY_PROBE']
     # A chooser trial launches only a blank editor. Model user acceptance,
     # cancellation, I/O error and an already occupied destination.
     launch=runpy.run_path(str(here/'exercise-file-io251.py'))['launch']

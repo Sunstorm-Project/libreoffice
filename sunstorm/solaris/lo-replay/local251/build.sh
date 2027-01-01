@@ -15,7 +15,14 @@ if [[ ! -d /tmp/desktop251-local/lib ]]; then
     cp -a /seed/tmp/desktop251-local/lib /tmp/desktop251-local/new
     mv /tmp/desktop251-local/{new,lib}
 fi
+probe=()
+if [[ -f /build/source/clip-probe.cxx ]]; then probe=(/build/source/clip-probe.cxx); fi
 python3 -IB /build/source/media251/panel-batch251.py \
     /tmp/routes502.U72diDOw/plugin/trial/linked/objects.list /build/icons \
-    /tmp/share198.03ipFELS/shared/libstdc++.so.6 /tmp/font197.Gdv6WLRU/shared /build/panel >&2
+    /tmp/share198.03ipFELS/shared/libstdc++.so.6 /tmp/font197.Gdv6WLRU/shared /build/panel "${probe[@]}" >&2
+if (( ${#probe[@]} )); then
+    grep -aq 'clip251 %' panel/trial/libvclplug_genlo.so
+else
+    ! grep -aq 'clip251 %' panel/trial/libvclplug_genlo.so || exit 1
+fi
 tar cf - panel/SHA256SUMS panel/trial/libvclplug_genlo.so

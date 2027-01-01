@@ -77,6 +77,7 @@ def run(source, package, icons, scratch):
     case('draw-effects', ss2/'check-draw-effects251.py', controls, requires=('controls',))
     case('scroll-lifetime', here/'check-scroll.py')
     case('private-media', ss2/'check-private-media251.py')
+    case('caret-clipping', here/'check-clip.py')
     case('setup-acks', ss2/'check-install-ufs251.py')
     report = dict(scope='host only', source=str(source), package=str(package),
                   icons=str(icons), checks=results, live_controls_verified=0)

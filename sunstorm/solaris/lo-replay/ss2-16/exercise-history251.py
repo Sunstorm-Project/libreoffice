@@ -226,6 +226,7 @@ if __name__=='__main__':
     if args.edit_menu and args.app!='draw':
         parser.error('only Draw has separate shape clipboard routes')
     desk=History(args.vm,args.app,args.output)
+    desk.enable_clip_trace()
     with desk.monitor:
         desk.icons=args.icons
         desk.edit_menu_clipboard=args.edit_menu

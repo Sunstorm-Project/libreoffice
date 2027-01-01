@@ -32963,3 +32963,37 @@ row separately from interior ink to distinguish selection from glyphs.
 The 35 host checks, lifecycle simulation and captured dialog replay
 passed using 748, 749, 751 and the available 758 Writer frames.
 The new selection sequence has only been checked with mock input.
+
+### Private SS2 caret clipping comparison, 764–765
+
+Build 758 passed Writer clipboard and clipboard-menu independently,
+including two cycles of cutting, pasting and retyping. Format also passed.
+These leave the live Writer history failure unresolved.
+
+The local panel list reuses the baseline fill251.o. Its rectangular
+CairoCommon::invert reference is the call being measured. For a private
+integrated campaign, use local251/run.py test --trace-clip. The worker
+checks the original SPARC import, wraps only the trial link and enforces
+the same dynamic symbol and dependency contract. The receipt includes
+the probe source digest. Omitting the flag restores the normal build.
+No release recipe enables the diagnostic.
+
+Only the initial blank Writer document and history fixtures request
+the trace. Each private launcher returns the numeric records from its
+own log with a fresh nonce. Inspect caret-clip.json alongside the frames
+and history-ink.jsonl. Coordinates are drawable-relative. For a 17-row
+caret, first_column_mask 3 indicates only the first two rows intersect
+the reported region, while 131071 indicates all 17. Zero rectangles
+mean no explicit rectangles were reported. Do not infer zero visible
+rows from that case. Adjacent identical records are collapsed, so the
+sequence measures changes, not elapsed time. Missing, malformed and
+saturated traces fail validation. No document text is logged by the probe.
+
+The first private link passed all four isolated 3,261-file layouts.
+After compaction, both SPARC links passed the contract checks. The
+ordinary plugin still matched 761 byte for byte and the diagnostic
+plugin before layout was
+cb65f9f473bb2e8f9d5649e595079aee9f887a6f6ffef5d78c0068e2b427dc8e.
+The wrapper fixture forwarded 1,002 calls, produced only three state
+changes and emitted nothing when disabled. All 36 host gates passed.
+The compact version still needs package staging and live comparison.

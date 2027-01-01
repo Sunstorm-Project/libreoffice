@@ -64,6 +64,27 @@ def verify(app,data):
     return 'rectangle'
 
 
+def clip_records(data,nonce):
+    if not re.fullmatch('[0-9a-f]{8}',nonce):
+        raise ValueError('invalid clip nonce')
+    lines=data.splitlines()
+    start,=[i for i,line in enumerate(lines) if line==('clip-start-'+nonce).encode()]
+    end,=[i for i,line in enumerate(lines) if line==('clip-end-'+nonce).encode()]
+    if not 1<=end-start-1<256:
+        raise ValueError('empty or saturated caret trace')
+    records=[]
+    for index,line in enumerate(lines[start+1:end],1):
+        if not re.fullmatch(rb'clip251 \d+ -?\d+ -?\d+ \d+ \d+ -?\d+ -?\d+ \d+ [0-9a-f]{8}',line):
+            raise ValueError('invalid caret record')
+        seq,x,y,w,h,sw,sh,count=map(int,line.split()[1:-1])
+        rows=int(line.split()[-1],16)
+        if seq!=index or not (1<=w<=4 and 1<=h<=32) or rows>>h or (not count and rows):
+            raise ValueError('inconsistent caret trace')
+        records.append(dict(seq=seq,x=x,y=y,width=w,height=h,surface=[sw,sh],
+                            rectangles=count,first_column_mask=rows))
+    return records
+
+
 def decode(data,name):
     lines=data.replace(b'\r',b'').split(b'\n')
     start,=[index for index,line in enumerate(lines)
@@ -260,6 +281,8 @@ class Documents(shapes['CanvasToolbar']):
                 self.shot(name+'-command-error')
                 raise RuntimeError(f'{name} launcher or archive command exited {int(error[1])}')
             if b'\nend\n' in data.replace(b'\r',b''):
+                if name=='saved' and getattr(self,'trace_clip',False):
+                    self.clip_capture=data
                 result=decode(data,name)
                 (self.folder/(name+'.'+exts[self.app])).write_bytes(result)
                 return result
@@ -319,6 +342,11 @@ class Documents(shapes['CanvasToolbar']):
             return 'two paragraphs'
         return self.show_content(self.editor('edited'))
 
+    def enable_clip_trace(self):
+        self.trace_clip=self.app=='writer' and os.environ.get('SST251_HISTORY_PROBE')=='1'
+        if self.trace_clip and not self.private_fixture():
+            raise ValueError('clip trace requires private session media')
+
     def private_fixture(self):
         return ('SST251_PRIVATE_MEDIA' in os.environ and
                 os.environ['SST251_PRIVATE_MEDIA']==str(self.vm))
@@ -334,7 +362,13 @@ class Documents(shapes['CanvasToolbar']):
                 if name not in ('saved','prepared','returned','discard','save'):
                     raise ValueError('unexpected returned archive name')
                 mode=('large' if large else 'new') if initial else 'again'
-                return f'/bin/ksh /mnt/session251.sh {mode} {token} {ext} {name} {secrets.token_hex(4)}'
+                nonce=secrets.token_hex(4)
+                if initial and getattr(self,'trace_clip',False):
+                    if mode!='new' or name!='saved' or ext!='odt':
+                        raise ValueError('unexpected clip fixture')
+                    mode='clip'
+                    self.clip_nonce=nonce
+                return f'/bin/ksh /mnt/session251.sh {mode} {token} {ext} {name} {nonce}'
             return guest_command
         base='/var/tmp/ss'+secrets.token_hex(4)
         def command(name,initial=False):
@@ -376,6 +410,10 @@ class Documents(shapes['CanvasToolbar']):
         second=self.close_file('returned')
         if second!=self.saved or self.verify_saved(self.app,second)!=expected:
             raise ValueError('close after reopen modified the saved document')
+        if getattr(self,'trace_clip',False):
+            records=clip_records(self.clip_capture,self.clip_nonce)
+            (self.folder/'caret-clip.json').write_text(json.dumps(records,indent=2)+'\n')
+            del self.clip_capture
         (self.folder/'roundtrip.json').write_text(json.dumps(dict(app=self.app,content=expected,
             package=self.evidence.package,sha256=sha256(second).hexdigest()))+'\n')
         if self.grid_trace:
@@ -409,6 +447,7 @@ if __name__=='__main__':
         parser.add_argument(key,type=Path)
     args=parser.parse_args()
     desk=Documents(args.vm,args.app,args.output)
+    desk.enable_clip_trace()
     desk.toolbar_keys=args.toolbar_keys
     if args.grid_trace and args.app!='calc':
         parser.error('--grid-trace requires calc')

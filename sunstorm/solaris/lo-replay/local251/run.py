@@ -69,7 +69,7 @@ def inputs():
                 p.name in ('native-panel.c','native-panel.cxx','icon-pixmap251.h',
                            'toolbar-choice251.inc','native-menu251.inc','native-scroll251.inc',
                            'native-warning251.inc','native-cde-icon251.inc',
-                           'native-form251.inc','native-window251.inc') and
+                           'native-form251.inc','native-window251.inc','panel-batch251.py') and
                 (kit/'current'/name).is_file()):
             raise ValueError(f'full suite build required for {name}')
         changed[name] = digest(p)
@@ -92,7 +92,7 @@ def panel_build(tmp, key):
     received = tmp/'received'
     received.mkdir()
     run('tar','xf',archive,'-C',received)
-    if not key['overlay']:
+    if not key['overlay'] and 'clip_probe' not in key:
         # The sealed transfer already contains the audited plugin. Only
         # rebuild it when there are actual native source changes.
         return received/'panel'
@@ -102,6 +102,9 @@ def panel_build(tmp, key):
     for name, value in key['overlay'].items():
         shutil.copyfile(here.parent/name,source/name)
         check(source/name,value)
+    if 'clip_probe' in key:
+        shutil.copyfile(here/'clip-probe.cxx',source/'clip-probe.cxx')
+        check(source/'clip-probe.cxx',key['clip_probe'])
     with (tmp/'request.tar').open('wb') as stream, tarfile.open(fileobj=stream,mode='w') as tf:
         for p in (source, kit/'icons', here/'compiler.py'):
             tf.add(p, arcname=p.name)
@@ -162,7 +165,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['verify','build','full','media','test'])
     parser.add_argument('--rebuild',action='store_true',help='rerun linking and all package gates')
+    parser.add_argument('--trace-clip',action='store_true',help='private Writer caret diagnostic build')
     args = parser.parse_args()
+    if args.trace_clip and args.mode not in ('build','test'):
+        parser.error('--trace-clip requires build or test')
     os.umask(0o077)
     if args.mode == 'verify':
         run('bash',here/'worker.sh','verify')
@@ -174,6 +180,8 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
         start = time.monotonic()
         key = inputs()
+        if args.trace_clip:
+            key['clip_probe']=digest(here/'clip-probe.cxx')
         stamp = cache/'receipt.json'
         old = json.loads(stamp.read_text()) if stamp.exists() else {}
         if args.mode == 'full' or args.rebuild or key != old.get('inputs'):
@@ -192,7 +200,8 @@ def main():
             raise ValueError('package execute permissions changed')
         print(len(files),'files verified in',round(time.monotonic()-start,2),'seconds',pkg,flush=True)
         if args.mode in ('media','test'):
-            run('bash',here/'test.sh',root,cache,args.mode)
+            run('bash',here/'test.sh',root,cache,args.mode,
+                env=dict(os.environ,SST251_HISTORY_PROBE='1' if args.trace_clip else '0'))
 
 
 if __name__ == '__main__':

@@ -26,6 +26,7 @@ case "$1" in
 esac
 [ "$#" = 5 ] || exit 2
 case "$1" in
+    clip) [ "$3" = odt ] && [ "$4" = saved ] || exit 2 ;;
     large) [ "$3" = odt ] && [ "$4" = saved ] || exit 2 ;;
     new|again|menu|chooser|catalog) ;;
     *) exit 2 ;;
@@ -62,19 +63,25 @@ run_document() {
     fi
     test -d "$dir" && test ! -L "$dir" && test -f "$p" && test -s "$p" && test ! -L "$p" || return 1
     echo "opening$5" >/dev/cua/a || return $?
-    if [ "$1" = catalog ]; then
+    if [ "$1" = catalog ] || [ "$1" = clip ]; then
         # Fresh blank fixture only. Collect the launcher's own numeric
-        # menu records after it exits, never the rest of its stderr.
+        # records after it exits, never the rest of its stderr.
         [ "$4" = saved ] || return 2
-        SST251_CONTROL_TRACE=1 /bin/ksh /mnt/office-run.sh reopen "$p" &
+        if [ "$1" = clip ]; then
+            prefix=clip251
+            SST251_CLIP_TRACE=1 /bin/ksh /mnt/office-run.sh reopen "$p" &
+        else
+            prefix=control251
+            SST251_CONTROL_TRACE=1 /bin/ksh /mnt/office-run.sh reopen "$p" &
+        fi
         launcher=$!
         wait "$launcher" || return $?
         log=/var/tmp/lo251.$launcher/log
         test -f "$log" && test ! -L "$log" || return 1
         {
-            echo "catalog-start-$5" || return $?
-            grep '^control251 ' "$log" || return $?
-            echo "catalog-end-$5" || return $?
+            echo "$1-start-$5" || return $?
+            grep "^$prefix " "$log" || return $?
+            echo "$1-end-$5" || return $?
             uuencode "$p" "$4"
         } >/dev/cua/a
         return $?
