@@ -115,28 +115,6 @@ def formula_location(frame):
 
 
 class Clipboard(docs['Documents']):
-    @staticmethod
-    def verify_saved(app,data):
-        expected=docs['verify'](app,data)
-        if app=='calc':
-            ns=docs['ns']
-            with docs['ZipFile'](docs['io'].BytesIO(data)) as z:
-                root=docs['ET'].fromstring(z.read('content.xml'))
-            rows=root.findall('office:body/office:spreadsheet/table:table/table:table-row',ns)
-            table='{'+ns['table']+'}'
-            office='{'+ns['office']+'}'
-            for index,row in enumerate(rows):
-                if index<2 and row.get(table+'number-rows-repeated','1')!='1':
-                    raise ValueError('unexpected repeated fixture row')
-                for col,cell in enumerate(row.findall('table:table-cell',ns)):
-                    if index<2 and col==0:
-                        if cell.get(table+'number-columns-repeated','1')!='1':
-                            raise ValueError('unexpected repeated fixture column')
-                    elif (cell.get(table+'formula') or cell.get(office+'value-type')
-                          or cell.get(office+'value') or ''.join(cell.itertext()).strip()):
-                        raise ValueError('extra saved cell after move')
-        return expected
-
     def all_content(self):
         if self.app=='calc':
             def data_area(before):

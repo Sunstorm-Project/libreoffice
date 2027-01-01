@@ -29,7 +29,40 @@ ns={name:'urn:oasis:names:tc:opendocument:xmlns:'+suffix+':1.0'
                         ('style','style'),('office','office'),('fo','xsl-fo-compatible')]}
 
 
-def verify(app,data):
+def calc_content(root,added):
+    # A1 and A2 must be real cells on the original sheet. Flattening
+    # rows from several sheets can mistake Sheet2.A1 for Sheet1.A2.
+    table='{'+ns['table']+'}'
+    office='{'+ns['office']+'}'
+    sheets=root.findall('office:body/office:spreadsheet/table:table',ns)
+    names=['Sheet1','Sheet2'] if added else ['Sheet1']
+    if [sheet.get(table+'name') for sheet in sheets]!=names:
+        raise ValueError(('unexpected Calc worksheets',names))
+    rows=sheets[0].findall('table:table-row',ns)
+    if len(rows)<2:
+        raise ValueError('expected two original Calc rows')
+    expected=set()
+    for row,value,formula in zip(rows,('21','42'),(None,'of:=[.A1]*2')):
+        cell=next((c for c in row if c.tag in (table+'table-cell',table+'covered-table-cell')),None)
+        if (cell is None or cell.tag!=table+'table-cell' or
+                row.get(table+'number-rows-repeated','1')!='1' or
+                cell.get(table+'number-columns-repeated','1')!='1' or
+                cell.get(office+'value-type')!='float' or cell.get(office+'value')!=value or
+                cell.get(table+'formula')!=formula):
+            raise ValueError(('unexpected Calc fixture cell',value,formula))
+        expected.add(cell)
+    for sheet in sheets:
+        for cell in sheet.iter():
+            if cell.tag not in (table+'table-cell',table+'covered-table-cell') or cell in expected:
+                continue
+            if (table+'formula' in cell.attrib or
+                    any(k.startswith(office) and 'value' in k for k in cell.attrib) or
+                    ''.join(cell.itertext()).strip()):
+                raise ValueError(('extra Calc cell',sheet.get(table+'name')))
+    return '21 and formula 42'
+
+
+def verify(app,data,*,added=False):
     with ZipFile(io.BytesIO(data)) as archive:
         if archive.testzip() or len(archive.namelist())!=len(set(archive.namelist())):
             raise ValueError('corrupt or ambiguous ODF archive')
@@ -43,15 +76,7 @@ def verify(app,data):
             raise ValueError('paragraph content changed')
         return 'two paragraphs'
     if app=='calc':
-        rows=root.findall('office:body/office:spreadsheet/table:table/table:table-row',ns)
-        cells=[r.find('table:table-cell',ns) for r in rows[:2]]
-        if len(cells)!=2 or any(c is None for c in cells):
-            raise ValueError('missing rows')
-        numbers=[c.get('{'+ns['office']+'}value') for c in cells]
-        formula=cells[1].get('{'+ns['table']+'}formula')
-        if numbers!=['21','42'] or formula!='of:=[.A1]*2':
-            raise ValueError(('unexpected values or formula',numbers,formula))
-        return '21 and formula 42'
+        return calc_content(root,added)
     pages=root.findall('office:body/office:drawing/draw:page',ns)
     if len(pages)!=1:
         raise ValueError('unexpected number of Draw pages')

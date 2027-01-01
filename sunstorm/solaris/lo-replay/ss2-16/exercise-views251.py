@@ -228,7 +228,20 @@ class Views(top['Headings']):
             navigation['add_sheet'](self)
         return expected
 
+    @staticmethod
+    def verify_saved(app,data):
+        if app=='calc':
+            return navigation['workbook'](data)
+        return top['docs']['verify'](app,data)
+
     def run_document(self):
+        try:
+            self.check_views()
+        except Exception as error:
+            navigation['record_failures'](self,error)
+            raise
+
+    def check_views(self):
         self.attempts={}
         expected='View control hidden and restored with native state'
         try:

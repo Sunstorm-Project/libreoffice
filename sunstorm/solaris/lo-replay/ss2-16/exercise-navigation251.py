@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 """Navigation controls in the fixed 8-bit, one-sheet or one-page fixture."""
-import io
 from pathlib import Path
 import runpy
-from xml.etree import ElementTree as ET
-from zipfile import ZipFile
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile
 from PIL import Image
 
 docs=runpy.run_path(str(Path(__file__).with_name('exercise-documents251.py')))
@@ -26,24 +25,28 @@ def coords(pattern):
     return {(x-min(i for i,_ in points),y-min(j for _,j in points)) for x,y in points}
 
 
-def marks(frame,app):
+def mark(frame,app,i):
     if app not in ('calc','draw') or frame.size!=(1152,900):
         raise ValueError('expected maximized Calc or Draw')
     first=11 if app=='calc' else 182
+    left=first+20*i
+    color=ink if i==4 else shadow
+    if any(frame.getpixel((left,y))!=light or frame.getpixel((left+19,y))!=shadow
+           for y in range(852,870)):
+        raise ValueError(('unexpected navigation button',order[i]))
+    pixels=frame.crop((left+1,852,left+19,870))
+    points={(x,y) for y in range(18) for x in range(18) if pixels.getpixel((x,y))!=base}
+    if not points or any(pixels.getpixel(point)!=color for point in points):
+        raise ValueError(('blank or wrong navigation color',order[i]))
+    x0=min(x for x,_ in points)
+    y0=min(y for _,y in points)
+    if not 4<=x0<=7 or not 3<=y0<=6 or {(x-x0,y-y0) for x,y in points}!=coords(patterns[i]):
+        raise ValueError(('wrong navigation mark',order[i]))
+
+
+def marks(frame,app):
     for i in range(5 if app=='calc' else 4):
-        left=first+20*i
-        color=ink if i==4 else shadow
-        if any(frame.getpixel((left,y))!=light or frame.getpixel((left+19,y))!=shadow
-               for y in range(852,870)):
-            raise ValueError(('unexpected navigation button',order[i]))
-        pixels=frame.crop((left+1,852,left+19,870))
-        points={(x,y) for y in range(18) for x in range(18) if pixels.getpixel((x,y))!=base}
-        if not points or any(pixels.getpixel(point)!=color for point in points):
-            raise ValueError(('blank or wrong navigation color',order[i]))
-        x0=min(x for x,_ in points)
-        y0=min(y for _,y in points)
-        if not 4<=x0<=7 or not 3<=y0<=6 or {(x-x0,y-y0) for x,y in points}!=coords(patterns[i]):
-            raise ValueError(('wrong navigation mark',order[i]))
+        mark(frame,app,i)
 
 
 def entries(inventory,app):
@@ -68,17 +71,7 @@ def tabs(frame,added):
 
 
 def workbook(data):
-    docs['verify']('calc',data)
-    ns=docs['ns']
-    with ZipFile(io.BytesIO(data)) as archive:
-        root=ET.fromstring(archive.read('content.xml'))
-    sheets=root.findall('office:body/office:spreadsheet/table:table',ns)
-    if ([s.get('{'+ns['table']+'}name') for s in sheets]!=['Sheet1','Sheet2'] or
-            len(sheets[0].findall('table:table-row',ns))<2 or
-            any(any(name in cell.attrib for name in ('{'+ns['office']+'}value-type',
-                '{'+ns['table']+'}formula')) or ''.join(cell.itertext()).strip()
-                for cell in sheets[1].iterfind('.//table:table-cell',ns))):
-        raise ValueError('expected original worksheet and one empty new sheet')
+    return docs['verify']('calc',data,added=True)
 
 
 def add_sheet(desk):
@@ -95,30 +88,73 @@ def add_sheet(desk):
     desk.observe('sheet-first-selected',desk.show_content)
 
 
+def check_add(folder,proof):
+    for name in ('sheet-before.png','sheet-added.png','sheet-first-selected.png','returned-before-close.png'):
+        if name=='sheet-before.png' or name in proof:
+            with Image.open(folder/name) as frame:
+                tabs(frame,name!='sheet-before.png')
+    if 'saved.ods' in proof:
+        saved=(folder/'saved.ods').read_bytes()
+        workbook(saved)
+        if 'returned.ods' in proof and saved!=(folder/'returned.ods').read_bytes():
+            raise ValueError('changed two-sheet workbook')
+
+
+add_proof=('sheet-add-target.png','sheet-add-pressed.png','sheet-first-selected.png',
+           'returned-before-close.png','saved.ods','returned.ods')
+add_result='one empty sheet added and retained'
+arrow_result='inactive navigation arrow visible'
+first='StatusBarVisible-before.png'
+last='StatusBarVisible-restored.png'
+
+
 def results(folder,app,inventory):
     rows=entries(inventory,app)
     if not rows:
         return []
-    first='StatusBarVisible-before.png'
-    last='StatusBarVisible-restored.png'
     for name in (first,last):
         with Image.open(folder/name) as frame:
             marks(frame,app)
-    records=[(entry,'disabled','inactive navigation arrow visible',first,last,())
-             for entry in rows[:4]]
+    records=[(entry,'disabled',arrow_result,first,last,()) for entry in rows[:4]]
     if app=='calc':
-        for name,added in [('sheet-before',False),('sheet-added',True),('sheet-first-selected',True),
-                           ('returned-before-close',True)]:
-            with Image.open(folder/(name+'.png')) as frame:
-                tabs(frame,added)
-                if not added:
-                    marks(frame,app)
-        saved=(folder/'saved.ods').read_bytes()
-        if saved!=(folder/'returned.ods').read_bytes():
-            raise ValueError('changed two-sheet workbook')
-        workbook(saved)
-        records.append((rows[4],'effect','one empty sheet added and retained',
-                        'sheet-before.png','sheet-added.png',
-                        ('sheet-add-target.png','sheet-add-pressed.png','sheet-first-selected.png',
-                         'returned-before-close.png','saved.ods','returned.ods')))
+        with Image.open(folder/'sheet-before.png') as frame:
+            marks(frame,app)
+        check_add(folder,add_proof+('sheet-added.png',))
+        records.append((rows[4],'effect',add_result,'sheet-before.png','sheet-added.png',add_proof))
     return records
+
+
+def record_failures(desk,error):
+    # Require a focused editor after restoring the status bar. A failed
+    # View toggle alone tells us nothing about the arrows.
+    folder=desk.folder
+    if desk.app=='writer' or not (folder/'StatusBarVisible-restored-posted.png').is_file():
+        return
+    rows=entries(desk.evidence.entries,desk.app)
+    with Image.open(folder/first) as before, Image.open(folder/last) as restored:
+        for i,row in enumerate(rows):
+            expected=arrow_result if i<4 else 'active Add icon visible'
+            try:
+                mark(before,desk.app,i)
+                mark(restored,desk.app,i)
+            except ValueError as problem:
+                outcome,observed='failed',repr(problem)
+            else:
+                if i==4:
+                    continue
+                outcome,observed='disabled',expected
+            desk.evidence.record(row,'strip-'+row['detail'],expected,observed,first,last,outcome)
+    if desk.app!='calc' or not (folder/'sheet-add-target.png').is_file():
+        return
+    # An interrupted save is not proof that adding a sheet was broken.
+    proof=[name for name in (*add_proof,'sheet-added.png') if (folder/name).is_file()]
+    outcome,observed='blocked',repr(error)
+    if 'sheet-add-pressed.png' in proof:
+        try:
+            check_add(folder,proof)
+        except (BadZipFile,ParseError,KeyError,ValueError) as problem:
+            outcome,observed='failed',repr(problem)
+    after=next(name for name in reversed(proof) if name.endswith('.png'))
+    proof.remove(after)
+    desk.evidence.record(rows[4],'strip-add',add_result,observed,'sheet-before.png',
+                         after,outcome,artifacts=proof)

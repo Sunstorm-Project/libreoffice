@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 """Synthetic View state tests, plus optional offline replay on original desktops."""
+import copy
 import json
+import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 import runpy
 import sys
@@ -99,9 +102,33 @@ for app in ('calc','draw'):
             broken.putpixel((x+6+px,856+py),other)
         reject(nav['marks'],broken,app)
     print(app,'navigation blanks and incorrect sensitivity rejected')
+    with tempfile.TemporaryDirectory() as directory:
+        folder=Path(directory)
+        events=[]
+        desk=SimpleNamespace(folder=folder,app=app,evidence=SimpleNamespace(
+            entries=entries,record=lambda row,*args,**kwargs:events.append((row['detail'],args[-1]))))
+        frame.save(folder/nav['first'])
+        broken.save(folder/nav['last'])
+        nav['record_failures'](desk,ValueError('View unavailable'))
+        assert not events
+        frame.save(folder/'StatusBarVisible-restored-posted.png')
+        nav['record_failures'](desk,ValueError('wrong sensitivity'))
+        assert events==[(row['detail'],'disabled') for row in buttons[:-1]]+[(buttons[-1]['detail'],'failed')]
+        if app=='calc':
+            frame.save(folder/nav['last'])
+            for name in ('sheet-before','sheet-add-target','sheet-add-pressed'):
+                frame.save(folder/(name+'.png'))
+            events.clear()
+            nav['record_failures'](desk,ValueError('interrupted after button press'))
+            assert events[-1]==('add','blocked')
+            frame.save(folder/'sheet-added.png')
+            events.clear()
+            nav['record_failures'](desk,ValueError('second tab absent'))
+            assert events[-1]==('add','failed')
+    print(app,'navigation failures separated from disabled and interrupted actions')
 
 
-def workbook(names,dirty=False):
+def workbook(names,dirty=False,mutation=None):
     from io import BytesIO
     from zipfile import ZipFile
     from xml.etree import ElementTree as ET
@@ -118,6 +145,8 @@ def workbook(names,dirty=False):
                                    {tag('office:value'):n,tag('office:value-type'):'float'})
                 if n=='42':
                     cell.set(tag('table:formula'),'of:=[.A1]*2')
+    if mutation:
+        mutation(sheet)
     data=BytesIO()
     with ZipFile(data,'w') as out:
         out.writestr('mimetype','application/vnd.oasis.opendocument.spreadsheet')
@@ -131,3 +160,25 @@ for invalid in (names[:1],names[::-1],names+['Sheet3']):
     reject(nav['workbook'],workbook(invalid))
 reject(nav['workbook'],workbook(names,True))
 print('Add Sheet archive requires exactly one new empty worksheet')
+
+
+# Retain A1 and A2 while introducing errors outside the two-value check.
+def extras(sheet):
+    sheet[0].append(copy.deepcopy(sheet[0][1]))
+
+
+def moved(sheet):
+    sheet[1].append(sheet[0][1])
+    sheet[0].remove(sheet[0][1])
+
+
+for mutation in (extras,moved,
+                 lambda s:s[0][0].set('{'+nav['docs']['ns']['table']+'}number-rows-repeated','2'),
+                 lambda s:s[0][1][0].set('{'+nav['docs']['ns']['table']+'}number-columns-repeated','2'),
+                 lambda s:s[0][0][0].set('{'+nav['docs']['ns']['table']+'}formula','of:=21')):
+    reject(nav['workbook'],workbook(names,mutation=mutation))
+    reject(nav['docs']['verify'],'calc',workbook(names[:1],mutation=mutation) if mutation!=moved
+           else workbook(names,mutation=mutation))
+assert nav['docs']['verify']('calc',workbook(names[:1]))=='21 and formula 42'
+reject(nav['docs']['verify'],'calc',workbook(names))
+print('Clipboard and Add reject extra cells, repetition, formulas and cross-sheet moves')

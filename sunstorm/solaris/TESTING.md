@@ -33331,3 +33331,23 @@ Missing, stopped and mismatched workers receive no upload. The session
 simulation and source verification also passed. No guest or compiler
 container is created by these checks. The live worker still has the ID
 and start time recorded during the full replay in 778.
+
+### Calc fixture scope and navigation failures, 793
+
+The previous Add Sheet verifier accepted an extra A3 value on Sheet1.
+With the same synthetic workbook from check-views251.py, the shared
+formula check now rejects that value. It checks A1 and A2 on Sheet1,
+the formula, row and column repeats, additional cells and the exact
+list of sheets. Only the Add Sheet group expects an empty Sheet2.
+Clipboard and View now share this check without parsing content.xml
+twice for each verification. The other Calc fixtures retain their own
+content requirements. In particular, selector tests use 301 onward.
+
+Across archives 748, 749, 751, 758 and the Calc part of 779, all 21
+available saved spreadsheets from document, files, history, clipboard,
+clipboard-menu and headings passed. The synthetic checks now distinguish
+a missing or incorrectly dimmed glyph from its neighbours. An interrupted
+Add without proof of an incorrect result stays blocked. A disabled
+arrow earns no activation credit. The 42 host checks, lifecycle
+simulation, earlier desktop replay and source checks passed. Live
+View and Add coverage still requires the next private SS2 session.
