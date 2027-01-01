@@ -1676,6 +1676,14 @@ static const char* documentColor251(const OUString& command) {
     return nullptr;
 }
 
+static void appendCodePoint251(OUStringBuffer& label,sal_uInt32 code) {
+    // Keep at least four digits, including for zero. Supplementary
+    // characters need five or six digits even on an 8-bit desktop.
+    label.append(u"U+"_ustr);
+    for(int shift=code>0xfffff?20:code>0xffff?16:12;shift>=0;shift-=4)
+        label.append(u"0123456789ABCDEF"[(code>>shift)&15]);
+}
+
 static bool symbolChoice251(const ToolbarTarget251& target,void* anchor) {
     LineCatalog251 query{};
     query.kind=LineCatalog251::Kind::Characters;
@@ -1700,11 +1708,8 @@ static bool symbolChoice251(const ToolbarTarget251& target,void* anchor) {
            OStringToOUString(bytes,osl_getThreadTextEncoding())==symbol)
             label.append(symbol).append(u"  "_ustr);
         for(sal_Int32 j=0;j<symbol.getLength();) {
-            auto code=symbol.iterateCodePoints(&j);
-            auto hex=OUString::number(sal_Int32(code),16).toAsciiUpperCase();
-            label.append(u"U+"_ustr);
-            for(sal_Int32 k=hex.getLength();k<4;++k) label.append(u'0');
-            label.append(hex).append(u' ');
+            appendCodePoint251(label,symbol.iterateCodePoints(&j));
+            label.append(u' ');
         }
         label.append(font);
         append(menuText251(label.makeStringAndClear()));
@@ -1736,9 +1741,10 @@ static bool documentBullets251(const ToolbarTarget251& target,
     for(sal_Int32 i=0;i<symbols.getLength();++i) {
         auto& item=symbols[i];
         if(item.isEmpty()) return false;
-        auto hex=u"0000"_ustr+OUString::number(sal_Int32(item[0]),16);
-        auto title=u"U+"_ustr+hex.copy(hex.getLength()-4).toAsciiUpperCase()+u"  "_ustr+item.copy(1);
-        order.emplace_back(title,i);
+        OUStringBuffer title;
+        appendCodePoint251(title,item[0]);
+        title.append(u"  "_ustr).append(item.subView(1));
+        order.emplace_back(title.makeStringAndClear(),i);
     }
     std::sort(order.begin(),order.end());
     std::vector<OUString> names;

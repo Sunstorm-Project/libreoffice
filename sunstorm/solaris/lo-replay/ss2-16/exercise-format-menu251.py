@@ -5,6 +5,10 @@ Record only the leaf reached through both posted menus. Verify
 the saved styles with the toolbar fixture and its untouched guard rows.
 """
 import argparse
+import json
+import os
+import re
+from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 import runpy
@@ -120,6 +124,45 @@ class MenuFormatting(fmt['Formatting']):
     include_effects=False
     extra_properties=dict(extra,Strikeout=('style:text-line-through-style','solid'))
 
+    def probe_enabled(self):
+        return self.gesture=='mnemonic' and os.environ.get('SST251_SESSION_INPUT')==str(self.vm)
+
+    def fixture_command(self):
+        launch=super().fixture_command()
+        def command(name,initial=False):
+            text=launch(name,initial=initial)
+            if not initial or not self.probe_enabled():
+                return text
+            old='/bin/ksh /mnt/office-run.sh reopen $p'
+            if text.count(old)!=1:
+                raise ValueError('review mnemonic test launcher')
+            return text.replace(old,'SST251_MENU_FD=4 '+old+' 4>/dev/cua/a')
+        return command
+
+    @contextmanager
+    def menu_probe(self,case):
+        if not self.probe_enabled():
+            yield
+            return
+        # Only keep fixed stage codes. Never archive shell or login text.
+        names=dict(R='ready',K='key-routed',H='host-found',S='heading-selected',
+                   F='populate',M='map',D='selection-returned',U='unmap',A='activate')
+        def stages(offset):
+            with (self.vm/'serial.log').open('rb') as stream:
+                stream.seek(offset)
+                data=stream.read()
+                return stream.tell(),[names[m.decode()] for m in
+                    re.findall(rb'(?m)^@([RKHSFMDUA])\r?$',data)]
+        start,prior=stages(self.offset)
+        if 'ready' not in prior:
+            raise RuntimeError('guest menu probe not ready')
+        try:
+            yield
+        finally:
+            end,events=stages(start)
+            with (self.folder/'menu-stages.jsonl').open('a') as stream:
+                print(json.dumps(dict(case=case,start=start,end=end,stages=events)),file=stream)
+
     def commands(self):
         return plan(self.app,self.include_effects)
 
@@ -174,7 +217,7 @@ class MenuFormatting(fmt['Formatting']):
         if tools['words'](before,(5,29,700,52)).split()[:5]!=['File','Edit','View','Insert','Format']:
             raise ValueError('unexpected menu headings')
         if self.gesture=='mnemonic':
-            with self.input_trace('menu'):
+            with self.menu_probe(case), self.input_trace('menu'):
                 self.send('sendkey alt-o',.25)
                 self.wait_for_pane(case+'-parent',lambda frame:parent_point(self.app,parent,frame))
                 self.send('sendkey '+parent_keys[parent],.25)

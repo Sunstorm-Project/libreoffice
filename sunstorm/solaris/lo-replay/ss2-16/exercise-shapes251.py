@@ -161,6 +161,10 @@ class Shapes(CanvasToolbar):
             self.disabled_history('Redo',name+'-no-redo')
             self.exercise('standardbar','.uno:Undo',name+'-undo','empty',
                           lambda before:self.verify(name+'-removed','empty'))
+            self.exercise('standardbar','.uno:Redo',name+'-redo',name,
+                          lambda before:self.verify(name+'-toolbar-restored',name))
+            self.exercise('standardbar','.uno:Undo',name+'-second-undo','empty',
+                          lambda before:self.verify(name+'-second-removal','empty'))
             self.edit_menu('Redo',name+'-menu-redo',name,
                            lambda before:self.verify(name+'-redrawn',name))
             self.edit_menu('Undo',name+'-menu-undo','empty',

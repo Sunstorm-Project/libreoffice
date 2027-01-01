@@ -119,7 +119,7 @@ class FontEffects(fmt['Formatting']):
             if selection_preview(frame,301+i):
                 return 'incorrect disabled captions'
             return 'missing Font Effects preview'
-        self.exercise('textobjectbar','.uno:Color',case+'-open','preview '+str(301+i),opened)
+        self.font_effects(case+'-open','preview '+str(301+i),opened)
         before=self.shot(case+'-before')
         if self.reset and cmd=='outlinecb':
             before=self.reset_effects(case,before,301+i)

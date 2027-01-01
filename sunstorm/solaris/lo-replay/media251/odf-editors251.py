@@ -175,8 +175,10 @@ def compile_editors(output, private):
 
     def compile_pair(stem):
         module = stem.split('/')[0]
+        # The active options478 Writer build splits only objects present
+        # in modules57/split. apphdl keeps its single .text section.
         split = stem in properties['split'] or stem in models['inputs'] or module=='sd' or stem in (
-            reader,writer,grid['stem'],'sw/source/filter/xml/xmlimp',typing['keyboard'],mail_entry)
+            reader,writer,grid['stem'],'sw/source/filter/xml/xmlimp',typing['keyboard'])
         unit = (stem, None, 'stock+split' if split else 'stock')
         prior = original(private,stem)
         hashes = [sha256(prior.read_bytes()).hexdigest()]

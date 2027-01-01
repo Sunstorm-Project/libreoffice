@@ -17,12 +17,13 @@ key=fmt['key']
 choices={'CharFontName':('Font Name','Liberation Mono'),
          'FontHeight':('Font Size','17.5'),
          'StyleApply':('Paragraph Style','Title'),
+         'Color':('Text Color','006699'),
          'CharBackColor':('Highlight Color','ff8000'),
          'BackgroundColor':('Background Color','ff8000')}
 
 
 def plan(app):
-    commands=['CharFontName','FontHeight']
+    commands=['CharFontName','FontHeight','Color']
     commands+=['StyleApply','CharBackColor'] if app=='writer' else ['BackgroundColor']
     return [None]+[(cmd,response) for _ in range(2) for cmd in commands
                    for response in ('Cancel','Apply')]+[None]
@@ -36,13 +37,23 @@ def check(app,data):
     paragraphs=root.findall('office:body/office:text/text:p',ns)
     families={f.get(key('style:name')):f.get('{urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0}font-family','').strip("'")
               for f in root.findall('office:font-face-decls/style:font-face',ns)}
+    # Writer exports full-paragraph character formatting as a derived
+    # paragraph style. Compare its named parent and the direct properties,
+    # never the per-document automatic style identifiers (P1, P2, ...).
+    parents={s.get(key('style:name')):s.get(key('style:parent-style-name'))
+             for s in root.findall('office:automatic-styles/style:style',ns)
+             if s.get(key('style:family'))=='paragraph'}
     actual=[]
     for i,row in enumerate(props):
         font=row.get(key('style:font-name'))
         family=families.get(font,font)
         size=row.get(key('fo:font-size'))
         style=paragraphs[i].get(key('text:style-name')) if app=='writer' else None
-        actual.append((family,size,style,row.get(key('fo:background-color'))))
+        if style in parents:
+            if not parents[style]:
+                raise ValueError(('missing paragraph parent',style))
+            style=parents[style]
+        actual.append((family,size,style,row.get(key('fo:background-color')),row.get(key('fo:color'))))
     base=actual[0]
     if base!=actual[-1] or any(v in base for v in ('Liberation Mono','17.5pt','Title')):
         raise ValueError(('unexpected guard formatting',base,actual[-1]))
@@ -50,7 +61,7 @@ def check(app,data):
         if not case:
             continue
         cmd,response=case
-        family,size,style,background=actual[i]
+        family,size,style,background,color=actual[i]
         if response=='Cancel':
             valid=actual[i]==base
         elif cmd=='CharFontName':
@@ -59,8 +70,17 @@ def check(app,data):
             valid=size=='17.5pt' and family==base[0]
         elif cmd=='StyleApply':
             valid=style=='Title'
+        elif cmd=='Color':
+            valid=(color or '').lower()=='#006699' and color!=base[4] and actual[i][:4]==base[:4]
         else:
-            valid=(background or '').lower()=='#ff8000' and background!=base[3] and actual[i][:3]==base[:3]
+            valid=((background or '').lower()=='#ff8000' and background!=base[3]
+                   and actual[i][:3]==base[:3] and color==base[4])
+        if cmd in ('Color','CharBackColor','BackgroundColor') or response=='Cancel':
+            excluded=set() if response=='Cancel' else {
+                key('fo:color' if cmd=='Color' else 'fo:background-color')}
+            def remaining(row):
+                return {k:v for k,v in row.items() if k not in excluded}
+            valid=valid and remaining(props[i])==remaining(props[0])
         if not valid:
             raise ValueError(('incorrect selector effect',i,case,actual[i],base))
     return actual

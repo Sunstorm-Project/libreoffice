@@ -132,12 +132,12 @@ class Desktop:
         for _ in range(12):
             time.sleep(2)
             frame = self.shot('color')
-            text = words(frame, (45,45,1107,850))
-            if re.search(r'\bCharacter\b',text,re.I) and re.search(r'\bCancel\b',text,re.I):
+            if (words(frame,(466,344,718,362)).strip()=='Text Color'
+                    and words(frame,(537,558,613,579)).strip()=='Cancel'):
                 self.send('sendkey esc',2)
                 self.editor('dismissed')
                 return
-        raise ValueError('Character dialog and Cancel were not observed')
+        raise ValueError('Text Color dialog and Cancel were not observed')
 
     def calc(self):
         blank = self.editor('blank')

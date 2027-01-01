@@ -28,6 +28,33 @@ def locate_word(frame,label):
     return tuple((2*int(row[a])+int(row[b]))//4 for a,b in [('left','width'),('top','height')])
 
 
+def caption_point(frame,rect,caption):
+    """Require one complete CDE label including every word on the same line."""
+    left,top,right,bottom=rect
+    image=frame.crop(rect)
+    buf=io.BytesIO()
+    image.resize((image.width*3,image.height*3)).save(buf,format='PNG')
+    result=subprocess.run(['tesseract','stdin','stdout','--psm','11','tsv'],
+                          input=buf.getvalue(),stdout=subprocess.PIPE,check=True)
+    lines={}
+    for row in csv.DictReader(result.stdout.decode().splitlines(),delimiter='\t',quoting=csv.QUOTE_NONE):
+        if row['level']!='5':
+            continue
+        line=tuple(row[k] for k in ('block_num','par_num','line_num'))
+        lines.setdefault(line,[]).append(row)
+    hits=[]
+    for rows in lines.values():
+        text=' '.join(r['text'] for r in rows)
+        if text not in (caption,caption+'...',caption+'…') or min(float(r['conf']) for r in rows)<75:
+            continue
+        first=rows[0]
+        hits.append((left+(int(first['left'])+int(first['width'])//2)//3,
+                     top+(int(first['top'])+int(first['height'])//2)//3))
+    if len(hits)!=1:
+        raise ValueError(('missing or ambiguous label',caption))
+    return hits[0]
+
+
 def character_cancel(frame):
     # The modal CDE frame, not the inactive Writer behind it, must have
     # focus. OCR the two separate regions to avoid merging preview text
@@ -115,6 +142,63 @@ class Toolbar(desktop['Desktop']):
         rows = list(locate(frame,self.icons,self.app))
         (self.folder/(name+'.json')).write_text(json.dumps(rows,indent=2))
         return frame,rows
+
+    def font_effects(self,case,expected,observe):
+        # The Color tool owns the document color selector. Access the
+        # Character notebook through the installed Writer menu occurrence.
+        entry=self.evidence.resolve('modules/swriter/menubar/menubar.xml','.uno:FontDialog')
+        if self.app!='writer' or entry['parents']!=['.uno:FormatMenu']:
+            raise ValueError('wrong Character menu path')
+        self.position(157,217)
+        start=self.editor(case+'-start')
+        if words(start,(5,29,700,52)).split()[:5]!=['File','Edit','View','Insert','Format']:
+            raise ValueError('unexpected menu headings')
+        result='blocked'
+        actual='Character not opened'
+        evidence=[]
+        try:
+            self.click(229,41,trace=case+'-heading')
+            deadline=time.monotonic()+20
+            while True:
+                pane=self.shot(case+'-format')
+                try:
+                    x,y=caption_point(pane,(207,55,367,670),'Character')
+                    break
+                except ValueError:
+                    if time.monotonic()>=deadline:
+                        raise
+                    time.sleep(.4)
+            evidence.append(case+'-format.png')
+            self.position(x,y)
+            self.shot(case+'-character-target')
+            self.send('mouse_button 1')
+            self.send('mouse_button 0',1)
+            result='failed'
+            deadline=time.monotonic()+40
+            while True:
+                frame=self.shot(case+'-character')
+                if character_cancel(frame):
+                    break
+                if time.monotonic()>=deadline:
+                    raise ValueError('focused Writer Character dialog missing')
+                time.sleep(.5)
+            evidence.append(case+'-character.png')
+            x,y=caption_point(frame,(321,137,839,245),'Font Effects')
+            self.position(x,y)
+            self.send('mouse_button 1')
+            self.send('mouse_button 0',1)
+            self.position(157,217)
+            actual=observe(start)
+            if actual!=expected:
+                raise ValueError((case,expected,actual))
+            result='effect'
+        except Exception as exc:
+            actual=str(exc)
+            raise
+        finally:
+            self.shot(case+'-result')
+            self.evidence.record(entry,case,expected,actual,case+'-start.png',
+                                 case+'-result.png',result,artifacts=evidence)
 
     def exercise(self, bar, command, case, expected, observe):
         source = f'modules/s{self.app}/toolbar/{bar}.xml'
@@ -251,7 +335,7 @@ class Toolbar(desktop['Desktop']):
     def writer(self):
         # Check the reported failure before preparing a history fixture.
         for run in (1,2):
-            case = 'color'+str(run)
+            case = 'character'+str(run)
             def dialog(before):
                 for i in range(12):
                     shot = self.shot(case+'-dialog')
@@ -263,7 +347,7 @@ class Toolbar(desktop['Desktop']):
                 if not character_preview(shot):
                     return 'clipped or absent font preview'
                 return 'incorrect disabled captions'
-            self.exercise('textobjectbar','.uno:Color',case,'Character dialog with Cancel',dialog)
+            self.font_effects(case,'Character dialog with Cancel',dialog)
             entry = self.evidence.resolve('modules/swriter/ui/characterproperties.ui','','cancel')
             before = self.shot(case+'-cancel')
             outcome,observed = 'blocked','no Cancel'

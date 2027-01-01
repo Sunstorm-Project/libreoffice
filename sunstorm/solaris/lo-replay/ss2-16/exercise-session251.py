@@ -31,7 +31,9 @@ def plan(app):
     yield 'save', 'query-save', [app, 'save']
     yield 'discard', 'query-save', [app, 'discard']
     yield 'document', 'documents', [app, '--toolbar-keys']
+    yield 'history','history',[app]
     if app == 'draw':
+        yield 'shape-menu','history',[app,'--edit-menu']
         yield 'effects', 'draw-effects', []
         yield 'layers', 'draw-order', []
         for bar in ('toolbar','drawingobjectbar'):
