@@ -19,7 +19,11 @@ def writer_ink(frame):
     def count(rect):
         # Writer glyph edges are antialiased on the 8-bit desktop.
         return sum(frame.crop(rect).convert('L').histogram()[:128])
-    return dict(first=count((257,224,292,234)),second=count((257,241,292,251)),
+    # Report the full extent of non-white rows as well. Selection
+    # highlights can be lighter than the glyph threshold.
+    rows=[y for y in range(237,254)
+          if frame.crop((256,y,296,y+1)).convert('RGB').getextrema()!=((255,255),)*3]
+    return dict(last_visible_row=rows[-1] if rows else None,first=count((257,224,292,234)),second=count((257,241,292,251)),
                 end_column=count((294,237,295,254)))
 
 
@@ -141,13 +145,26 @@ class History(docs['Documents'],docs['shapes']['Shapes']):
                         break
         return 'two paragraphs'
 
+    def close_file(self,name,*,timeout=70):
+        # Keep the original passive and post-save captures. Only then
+        # disturb the selection in the failed, private two-line fixture.
+        if self.app=='writer' and name=='saved' and self.history_failure is not None:
+            self.editor('history-post-save')
+            for key in ('shift-home','ctrl-end','ctrl-home','ctrl-shift-end','right'):
+                self.send('sendkey '+key,1)
+                self.editor('history-probe-'+key)
+        return super().close_file(name,timeout=timeout)
+
     def record_ink(self):
         # Preserve the full sequence even when save or reopen fails.
         from PIL import Image
         frames=['history-list-Redo-Redo-result','history-ctrl-end','history-ret',
                 'history-result','history-result-blink1','history-result-blink2',
                 'history-wait-5','history-wait-10','history-wait-20',
-                'save-before','saved-before-close','reopen-ready','reopen-paint',
+                'save-before','history-post-save','history-probe-shift-home',
+                'history-probe-ctrl-end','history-probe-ctrl-home',
+                'history-probe-ctrl-shift-end','history-probe-right',
+                'saved-before-close','reopen-ready','reopen-paint',
                 'returned-before-close']
         with (self.folder/'history-ink.jsonl').open('x') as out:
             for name in frames:

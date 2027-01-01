@@ -21,6 +21,59 @@ def reject(fn,*args,**kwargs):
     raise AssertionError('damaged or incorrect control accepted')
 
 
+def check_character_layouts(lab,live):
+    fonts=runpy.run_path(str(here/'exercise-font-effects251.py'))
+    target=fonts['target']
+    preview=fonts['selection_preview']
+    for i in (1,2):
+        folder=lab/'check736/panel-color'
+        with Image.open(folder/f'color{i}-dialog.png') as frame:
+            assert tools['character_preview'](frame)
+            assert tools['character_cancel'](frame)==(545,798)
+        with Image.open(folder/f'color{i}-target-cancel.png') as frame:
+            assert tools['character_cancel'](frame)==(545,798)
+    for name in ('writer','writer-second'):
+        folder=lab/'check742'/name/'character'
+        for cmd,value in [('outlinecb',302),('shadowcb',303),('outlinecb',305),('shadowcb',306)]:
+            with Image.open(folder/f'{cmd}-{value}-before.png') as frame:
+                assert preview(frame,value) and not preview(frame,value+1)
+                assert tools['disabled_captions'](frame)
+                point=target(frame,cmd)
+                assert point==fonts['buttons'][cmd][0]
+                assert not fonts['FontEffects'].checked(frame,*point)
+                for rect in [(332,688,390,706),(332,742,821,756),(566,670,588,698)]:
+                    damaged=frame.copy()
+                    damaged.paste((174,178,195),rect)
+                    assert not preview(damaged,value)
+                # Translate the whole dialog, retaining title, action
+                # anchors, all bevels and the actual selected text.
+                moved=Image.new('RGB',frame.size)
+                moved.paste(frame.crop((316,109,845,820)),(344,127))
+                assert preview(moved,value)
+                assert target(moved,cmd)==(point[0]+28,point[1]+18)
+                assert target(moved,'ok')==(478,816)
+            with Image.open(folder/f'{cmd}-{value}-checked.png') as marked:
+                assert fonts['FontEffects'].checked(marked,*point)
+    with Image.open(live/'writer/character/outlinecb-302-before.png') as clipped:
+        assert tools['disabled_captions'](clipped)
+        assert not preview(clipped,302) and not tools['character_preview'](clipped)
+        assert tools['preview_paper'](clipped) is None
+        for cmd,expect in [('individualwordscb',(172,490)),('hiddencb',(472,553)),
+                           ('outlinecb',(381,590)),('shadowcb',(471,590)),
+                           ('ok',(153,732)),('reset',(68,732))]:
+            assert target(clipped,cmd)==expect
+            broken=clipped.copy()
+            x,y=expect
+            left=x-12 if cmd in ('reset','ok') else x+16
+            broken.paste((255,0,0),(left,y-5,left+14,y+4))
+            reject(target,broken,cmd)
+    print('Verified Character captions, selection, navigation and clipping on 736, 742 and 758')
+
+
+if len(sys.argv)>5:
+    check_character_layouts(n.parent.parent,Path(sys.argv[5]))
+
+
 def check_revision_properties(data):
     from io import BytesIO
     from zipfile import ZipFile
@@ -254,15 +307,33 @@ for save_error in (None,ValueError('incorrect archive')):
         else:
             raise AssertionError('late paint failure suppressed')
 
+for app,stage,failed_paint in [('writer','saved',True),('writer','saved',False),
+                               ('writer','returned',True),('calc','saved',True)]:
+    events=[]
+    desk.app=app
+    desk.history_failure=failure if failed_paint else None
+    desk.editor=lambda frame: events.append(frame)
+    desk.send=lambda cmd,delay: events.append(cmd)
+    with patch.object(driver['docs']['Documents'],'close_file',return_value=b'archive') as close:
+        assert desk.close_file(stage,timeout=91)==b'archive'
+        close.assert_called_once_with(stage,timeout=91)
+    expected=[]
+    if app=='writer' and stage=='saved' and failed_paint:
+        expected=['history-post-save']
+        for key in ('shift-home','ctrl-end','ctrl-home','ctrl-shift-end','right'):
+            expected.extend(['sendkey '+key,'history-probe-'+key])
+        assert desk.history_failure is failure
+    assert events==expected,events
+
 if len(sys.argv)>4:
     captures=Path(sys.argv[4])/'writer'
     with Image.open(captures/'history/history-result-blink2.png') as failed:
         ink=driver['writer_ink'](failed)
-        assert ink['first']>60 and ink['second']==0 and ink['end_column']==2,ink
+        assert ink['first']>60 and ink['second']==0 and ink['end_column']==2 and ink['last_visible_row']==238,ink
     for name in ('return-scroll/delay0.png','document/edited.png'):
         with Image.open(captures/name) as success:
             ink=driver['writer_ink'](success)
-            assert ink['first']>60 and ink['second']>60,ink
+            assert ink['first']>60 and ink['second']>60 and ink['last_visible_row']>=250,ink
     choices=runpy.run_path(str(here/'exercise-font-choices251.py'))
     with Image.open(Path(sys.argv[4])/'writer/character/outlinecb-302-open-result.png') as frame:
         for name in choices['controls']:

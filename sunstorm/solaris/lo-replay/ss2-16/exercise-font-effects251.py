@@ -17,29 +17,37 @@ buttons={
     'hiddencb':((745,489),(751,477,810,502),'344ab041434c2c59be4d0cd48e01f683a76747c7e14c7d0f366d63e804dd517f'),
     'reset':((365,798),(329,786,399,807),'ad49f42f59326bdd6ec6c572ff4b31491a10f05c1ae5ed4b20c16c8a4c9e7255'),
     'outlinecb':((662,526),(673,515,732,539),'02bcac2645c1ac9d50d2dbe6fabbe3f57a53d38d795930304811255cde5aee8f'),
-    'shadowcb':((744,526),(756,515,824,539),'d3223aec8d717a3cbd4f9439726e397daeec0e47cebb5e30ef6d99fe27cfada6'),
+    'shadowcb':((744,526),(756,515,816,539),'051baa2761283980ce625f79b5ae7c91a30ab7624548587af3ed6852ec588e92'),
     'ok':((450,798),(415,789,493,810),'855f368552b032cabd7200efcd7b7f6e62f80d5340532d2fd143df7cf8db0cb9'),
 }
 
 
 def target(frame,name):
     point,rect,expected=buttons[name]
-    if not tools['character_cancel'](frame) or sha256(frame.crop(rect).tobytes()).hexdigest()!=expected:
-        raise ValueError(('unverified Character control',name))
-    return point
+    bounds=tools['character_page_bounds'](frame)
+    if not bounds or bounds[3]-bounds[1]<300:
+        raise ValueError(('missing Character dialog',name))
+    if name in ('reset','ok'):
+        dx,dy=bounds[0]-318,bounds[3]-817
+        x,y,r,b=rect
+        if sha256(frame.crop((x+dx,y+dy,r+dx,b+dy)).tobytes()).hexdigest()!=expected:
+            raise ValueError(('unverified Character action',name))
+    else:
+        dx,dy=tools['character_label'](frame,bounds,rect,expected)
+    return point[0]+dx,point[1]+dy
 
 
 def selection_preview(frame,number):
     # A selection replaces the blank dialog's sample text. Check the
     # selected digits between the baselines and the entire viewport.
-    if not tools['character_cancel'](frame):
+    paper=tools['preview_paper'](frame)
+    if not paper:
         return False
-    if any(frame.getpixel((x,y))!=(255,255,255)
-           for x in (344,580,816) for y in (644,735)):
+    x,y,end=paper
+    center=(x+end)//2
+    if any(frame.getpixel((i,y+67))!=(0,0,0) for i in (x+12,end-5)):
         return False
-    if any(frame.getpixel((x,698))!=(0,0,0) for x in (344,816)):
-        return False
-    return tools['words'](frame,(564,682,590,698)).strip()==str(number)
+    return tools['words'](frame,(center-12,y+51,center+14,y+67)).strip()==str(number)
 
 
 class FontEffects(fmt['Formatting']):
@@ -70,7 +78,8 @@ class FontEffects(fmt['Formatting']):
         # Test the disabled control while no decoration is selected, then
         # deliberately dirty this page. Reset must leave the dialog open.
         prev=before
-        for x,y in ((745,489),(461,424)):
+        hidden=target(before,'hiddencb')
+        for x,y in (hidden,target(before,'individualwordscb')):
             if before.crop((x-4,y-4,x+4,y+4)).getcolors()!=[(64,(174,178,195))]:
                 raise ValueError(('expected unchecked effect',x,y))
         source=case+'-before.png'
@@ -88,12 +97,13 @@ class FontEffects(fmt['Formatting']):
                     observed='dialog lost'
                     break
                 if name=='individualwordscb':
-                    area=(450,412,600,435)
+                    area=(x-11,y-12,x+139,y+11)
                     valid=frame.crop(area).tobytes()==before.crop(area).tobytes()
                 elif name=='hiddencb':
                     valid=self.checked(frame,x,y)
                 else:
-                    area=(741,485,749,493)
+                    hx,hy=hidden
+                    area=(hx-4,hy-4,hx+4,hy+4)
                     valid=(frame.crop(area).tobytes()==before.crop(area).tobytes()
                            and tools['disabled_captions'](frame) and selection_preview(frame,number))
                 if valid:

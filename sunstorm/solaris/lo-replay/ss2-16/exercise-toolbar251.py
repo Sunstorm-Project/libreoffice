@@ -72,13 +72,17 @@ def character_page_bounds(frame):
     top,bottom=ys[0],ys[-1]
     # Compare the full title, excluding the cursor and window controls.
     # The center stays fixed as CDE resizes the notebook around a page.
-    title=frame.crop((540,top+3,641,top+21))
+    mid=(left+right)//2
+    title=frame.crop((mid-40,top+3,mid+61,top+21))
     if sha256(title.tobytes()).hexdigest()!='24f3a7451edfe76d2b2d41fb53f1b3292098d229d5277f2f938b98840375efb3':
         return None
     # Reset, OK, Cancel, Help in the installed Writer action area.
-    x,y=left+228,bottom-18
-    if words(frame,(x-36,y-9,x+38,y+11)).strip()!='Cancel':
-        return None
+    x,y=left+227,bottom-19
+    rect=(x-36,y-9,x+38,y+11)
+    if sha256(frame.crop(rect).tobytes()).hexdigest()!='46f4ba4af49418a3751a3f14e75a2116be9dd5c997d47799f4089d722bedc25c':
+        # On the final pre-click capture the pointer covers the label.
+        if words(frame,rect).strip()!='Cancel':
+            return None
     return left,top,right,bottom
 
 
@@ -104,16 +108,59 @@ def effects_tab(frame,bounds):
 
 
 def character_cancel(frame):
-    # The modal CDE frame, not the inactive Writer behind it, must have
-    # focus. OCR the two separate regions to avoid merging preview text
-    # with the action row in this 1152x900 test configuration.
-    if frame.size!=(1152,900) or any(frame.getpixel((x,y))!=(178,77,122)
-            for x in (318,842) for y in (120,810)):
+    bounds=character_page_bounds(frame)
+    if not bounds or bounds[3]-bounds[1]<300:
         return None
-    if (words(frame,(519,115,641,132)).strip()=='Character' and
-            words(frame,(509,789,583,809)).strip()=='Cancel'):
-        return (545,798)
-    return None
+    return bounds[0]+227,bounds[3]-19
+
+
+def character_label(frame,bounds,box,digest):
+    # Rectangles are relative to the verified 742 Character page.
+    # Motif distributes extra width across the three grid columns.
+    # Match the complete caption, never the indicator or just a word.
+    left,top,right,bottom=bounds
+    x,y,r,b=box
+    hits=[]
+    for dy in range(top-111-6,top-111+7):
+        for dx in range(left-318-3,left-318+33):
+            if x+dx<=left or r+dx>=right or b+dy>=bottom-35:
+                continue
+            if sha256(frame.crop((x+dx,y+dy,r+dx,b+dy)).tobytes()).hexdigest()==digest:
+                hits.append((dx,dy))
+    if len(hits)!=1:
+        raise ValueError(('missing or ambiguous Character caption',box))
+    return hits[0]
+
+
+def preview_paper(frame):
+    # Locate the real recessed 124-row canvas. Require both bevels
+    # and the complete lower edge above the action row. A scrollbar
+    # with just a sliver of paper visible cannot meet these checks.
+    bounds=character_page_bounds(frame)
+    if not bounds:
+        return None
+    left,top,right,bottom=bounds
+    x=left+14
+    pixels=frame.load()
+    white=(255,255,255)
+    shadow=(93,96,105)
+    light=(220,222,229)
+    hits=[]
+    for y in range(max(top+310,bottom-220),bottom-160):
+        if not (pixels[x,y-2]==pixels[x,y-1]==shadow and pixels[x,y]==white
+                and pixels[x,y+124]==pixels[x,y+125]==light):
+            continue
+        end=x
+        while end<right-2 and pixels[end,y]==white:
+            end+=1
+        if end-x<489 or pixels[end,y]!=light or pixels[end+1,y]!=light:
+            continue
+        if any(pixels[i,j]!=white for i in (x+12,(x+end)//2,end-5) for j in (y+13,y+104)):
+            continue
+        if frame.crop((x,y+123,end,y+124)).getcolors()!=[(end-x,white)]:
+            continue
+        hits.append((x,y,end))
+    return hits[0] if len(hits)==1 else None
 
 
 def disabled_captions(frame):
@@ -125,22 +172,31 @@ def disabled_captions(frame):
         ((461,592,539,610),'bfd15ba10f62750442ff68056903458dc1b013c5e4cb0b85ba9d8f2afaddb68b'),
         ((472,415,600,433),'1e8b5315991ca9e26df5b15328f5f501101f465318534763eb0d3f88ddfa4d01'),
     )
-    return all(sha256(frame.crop(box).tobytes()).hexdigest()==expected
-               for box,expected in captions)
+    bounds=character_page_bounds(frame)
+    if not bounds:
+        return False
+    try:
+        for box,expected in captions:
+            character_label(frame,bounds,box,expected)
+    except ValueError:
+        return False
+    return True
 
 
 def character_preview(frame):
     # The SS2 Character / Font Effects preview used to paint only a
     # 114x55 corner. Require paper across the viewport and text in its
     # middle, so a cleared but undrawn canvas cannot satisfy this check.
-    paper=(255,255,255)
-    if any(frame.getpixel((x,y))!=paper for x in (344,580,816) for y in (644,735)):
+    paper=preview_paper(frame)
+    if not paper:
         return False
+    x,top,end=paper
+    center=(x+end)//2
     # A horizontal baseline alone can supply hundreds of dark pixels.
     # Require glyph strokes on several rows in both sample runs.
-    for left,right in ((482,561),(583,671)):
+    for left,right in ((center-94,center-15),(center+7,center+95)):
         lines=sum(4<=sum(max(frame.getpixel((x,y)))<100 for x in range(left,right))
-                  <right-left-4 for y in range(662,720))
+                  <right-left-4 for y in range(top+31,top+89))
         if lines<6:
             return False
     return True

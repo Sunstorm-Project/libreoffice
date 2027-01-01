@@ -32940,3 +32940,26 @@ validated revision identifiers from formatting for all callers. All 22
 rows passed offline. The 748/749/751 replay also rejected changed color,
 size, malformed revision IDs and an unrelated namespace. No 758 guest
 result or recorded coverage was changed by offline verification.
+
+### Character page and Writer history replay, 762–763
+
+On the 64 MiB SS2 QEMU 758 run, the Character dialog reached Font
+Effects with a clipped preview. Locate page controls from the CDE
+frame and verified captions, check the indicator next to each target,
+and require both preview bevels and the whole viewport. The new offline
+replay recognizes moved controls and rejects the clipped 758 preview.
+The larger dialog layout in 761 still needs a guest run.
+
+Writer history reproduced the 751 failure. After Redo, Ctrl+End and
+Return, only rows 237 and 238 of the caret appeared. The second line
+was still missing at 20 seconds and before close. The reopened ODT
+showed both lines and the two archives were identical. Toolbar clipboard
+editing on 758 passed both cycles including retyping the second line.
+The next history driver preserves the passive and post-save frames,
+then records selection and navigation only on a failed live edit.
+It keeps that failure through save and reopen. Check the last nonwhite
+row separately from interior ink to distinguish selection from glyphs.
+
+The 35 host checks, lifecycle simulation and captured dialog replay
+passed using 748, 749, 751 and the available 758 Writer frames.
+The new selection sequence has only been checked with mock input.
