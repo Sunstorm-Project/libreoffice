@@ -33196,3 +33196,30 @@ The committed test also checks group titles, actual toggle changes,
 style and icon handling, and loss of the binding. The toggle guard
 reads the current Motif state. The counts measure skipped operations,
 not elapsed time or memory. Guest 779 predates this change.
+
+### Direct submenu regression, 786
+
+The cascades group follows headings on each private desktop. It clicks
+each main heading, follows the visible Motif cascade arrows in order,
+and dismisses the panes with Escape. It never selects a leaf. The
+parent list comes from that launch's private native menu trace. Match
+the ordered enabled cascade tokens to the rendered arrows, require the
+armed bevel, a new readable child pane, a native population for the same
+path and restoration of the toolbar. Preserve the normal ODF edit, save
+and reopen checks. The session verifier independently recomputes the
+result from the archived trace, frames and installed inventory.
+
+An ambiguous command, a dynamic item that became a cascade or a missing
+inventory binding gets no action credit. Keep these rows in cascades.json.
+A submenu opening does not exercise its children. Disabled entries and
+deeper levels need their own fixtures. The tests assume the reviewed
+English 1152 by 900 CDE desktop and fixed 8-bit palette.
+
+On the host, synthetic traces matched 50 Writer, 46 Calc and 33 Draw
+direct submenu definitions including alternative Forms entries. Negative
+cases cover changed kinds, duplicate bindings, truncated traces and
+unstable parents. Archived Writer and Calc renders distinguish an armed
+submenu from a parent alone, a different row or damaged pixels. In the
+earlier 779 Writer heading survey the 38 enabled runtime arrows agreed
+with the visible count under each of 11 headings. These are routing
+checks only. No live cascade group has been credited by this comparison.

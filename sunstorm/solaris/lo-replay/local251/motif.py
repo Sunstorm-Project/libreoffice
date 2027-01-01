@@ -80,6 +80,7 @@ def run(source, package, icons, scratch):
     case('scroll-lifetime', here/'check-scroll.py')
     case('private-media', ss2/'check-private-media251.py')
     case('caret-clipping', here/'check-clip.py')
+    case('submenu-bindings', ss2/'check-cascades251.py', controls, requires=('controls',))
     case('popover-lifetime', here/'check-popover.py')
     case('setup-acks', ss2/'check-install-ufs251.py')
     report = dict(scope='host only', source=str(source), package=str(package),

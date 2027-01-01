@@ -49,6 +49,7 @@ def plan(app):
     if app=='writer':
         yield 'font-choices','font-choices',[]
     yield 'headings','headings',[app]
+    yield 'cascades','cascades',[app]
     # Last only. This leaves an unsaved document on workspace Three.
     yield 'front-panel', 'front-panel', [app,'--workspace-three','--choosers']
 
@@ -203,6 +204,22 @@ def verify(folder, app, case):
                 [('font','effect')]+expected+[('font-cancel','cancelled'),('save','effect')] or
                 any(e['case']+'-restored.png' not in e['artifacts'] for e in events[1:7])):
             raise ValueError('incomplete font choice cancellations')
+    if case=='cascades':
+        tool=runpy.run_path(str(here/'exercise-cascades251.py'))
+        inventory=folder.parent.parent/'controls.jsonl'
+        entries=list(map(json.loads,inventory.read_text().splitlines()))
+        results=tool['audit'](folder,app,entries)
+        if results!=json.loads((folder/'cascades.json').read_text()) or any('error' in r for r in results):
+            raise ValueError('unverified submenu rendering')
+        expected=[(r['control'],r['case']) for r in results if 'control' in r]
+        events=list(map(json.loads,(folder/'observations.jsonl').read_text().splitlines()))
+        menus=[e for e in events if e['case'].startswith('scan-')]
+        if ([(e['control'],e['case']) for e in menus]!=expected
+            or any(e['outcome']!='effect' or e['app']!=app or
+                   e['expected']!=e['observed'] or
+                   e['case']+'.png' not in e['frames'] or
+                   not {'menus.trace','cascades.json'}<=e['artifacts'].keys() for e in menus)):
+            raise ValueError('missing or inconsistent submenu evidence')
     if case=='headings':
         commands=runpy.run_path(str(here/'exercise-headings251.py'))['commands'](app)
         events=[json.loads(s) for s in (folder/'observations.jsonl').read_text().splitlines()]

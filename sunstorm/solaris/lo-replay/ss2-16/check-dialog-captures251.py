@@ -292,7 +292,30 @@ if len(sys.argv)>3:
         assert not order['two_segments'](first,damaged)
     print('749 Draw visibility, recoloured endpoint and missing stroke rejection verified')
 
-    menus=runpy.run_path(str(here/'exercise-headings251.py'))
+    cascade=runpy.run_path(str(here/'exercise-cascades251.py'))
+    menus=cascade['top']
+    if len(sys.argv)>4:
+        for editor,cmd,index in [('writer','Bold',0),('calc','Bold',0),('calc','NumberFormatCurrency',2)]:
+            folder=Path(sys.argv[5])/editor/'drag' if len(sys.argv)>5 else Path(sys.argv[4])/editor/'drag'
+            images=sorted(folder.glob('drag-'+cmd+'-*-cascade.png'))
+            if not images:
+                raise ValueError(('missing archived submenu',editor,cmd))
+            for image in images:
+                prefix=image.name.removesuffix('-cascade.png')
+                with Image.open(folder/(prefix+'-before.png')) as before:
+                    span=menus['headings'](editor,before)[4]
+                with Image.open(folder/(prefix+'-parent.png')) as parent, Image.open(image) as posted:
+                    left,right,ys=cascade['targets'](parent,span)
+                    box=cascade['child'](posted,left,right,ys[index])
+                    reject(cascade['child'],parent,left,right,ys[index])
+                    reject(cascade['child'],posted,left,right,ys[index+1])
+                    erased=posted.copy()
+                    erased.paste((174,178,195),box)
+                    reject(cascade['child'],erased,left,right,ys[index])
+                    erased=posted.copy()
+                    erased.paste((174,178,195),(right-16,ys[index]-5,right-8,ys[index]+5))
+                    reject(cascade['child'],erased,left,right,ys[index])
+        print('Checked Writer and Calc cascades, missing panes, wrong rows and erased arrows')
     root=Path(sys.argv[3])
     controls=[json.loads(s) for s in (root/'controls.jsonl').read_text().splitlines()]
     for app in menus['titles']:
