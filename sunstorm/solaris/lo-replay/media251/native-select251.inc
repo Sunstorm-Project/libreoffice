@@ -146,6 +146,22 @@ static int range_size251(int length,int limit) {
     if(groups>20) groups=20;
     return 1+(length-1)/groups;
 }
+/* The Solaris 2.5.1 C headers predate snprintf. A positive SPARC
+   int has at most ten digits, followed by two bounded caption parts. */
+static void range_caption251(char caption[80],unsigned ordinal,const char *first,const char *last) {
+    char digits[10],*out=caption;
+    unsigned n=0,i;
+    do {
+        digits[n++]='0'+ordinal%10;
+        ordinal/=10;
+    } while(ordinal);
+    while(n) *out++=digits[--n];
+    *out++='.';*out++=' ';
+    for(i=0;i<22 && first[i];++i) *out++=first[i];
+    memcpy(out," ... ",5);out+=5;
+    for(i=0;i<22 && last[i];++i) *out++=last[i];
+    *out=0;
+}
 static void range_choices251(Widget menu,const struct choice_range251 *range) {
     struct binding251 *b=range->binding;
     struct form251 *f=b->form;
@@ -187,7 +203,7 @@ static void range_choices251(Widget menu,const struct choice_range251 *range) {
         sub=XmCreatePulldownMenu(menu,"range",NULL,0);
         if(!sub) {f->result=-1;return;}
         /* The ordinal disambiguates equal prefixes and repeated names. */
-        snprintf(caption,sizeof(caption),"%d. %.22s ... %.22s",first+1,left,right);
+        range_caption251(caption,first+1,left,right);
         label=XmStringCreateLtoR(caption,XmFONTLIST_DEFAULT_TAG);
         w=XtVaCreateManagedWidget("choicesRange",xmCascadeButtonWidgetClass,menu,
                 XmNsubMenuId,sub,XmNlabelString,label,NULL);

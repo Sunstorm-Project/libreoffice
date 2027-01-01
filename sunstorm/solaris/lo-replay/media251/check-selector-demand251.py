@@ -96,7 +96,9 @@ static void visit(Widget w) {
     }
 }
 int main(void) {
-    char rows[48020],*p=rows;
+    char rows[48020],*p=rows,caption[80];
+    range_caption251(caption,2147483647U,"abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    assert(!strcmp(caption,"2147483647. abcdefghijklmnopqrstuv ... ABCDEFGHIJKLMNOPQRSTUV"));
     for(int i=0;i<2401;++i) {
         indices[i]=i<3?20-i:i-3;
         if(i==9) {indices[i]=-1;*p++=0;}
